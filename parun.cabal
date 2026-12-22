@@ -1536,6 +1536,8 @@ library
     Parun.Codec.Optionality
     Parun.Codec.OptionalitySpec
     Parun.Codec.OrElse
+    Parun.Codec.OrElseLoop
+    Parun.Codec.OrElseLoopSpec
     Parun.Codec.OrElseSpec
     Parun.Codec.OrTapped
     Parun.Codec.OrTappedSpec
@@ -3630,6 +3632,7 @@ library
     Parun.Types.OptionalDecision
     Parun.Types.Optionality
     Parun.Types.OrElse
+    Parun.Types.OrElseLoop
     Parun.Types.OrTapped
     Parun.Types.OtherCandidates
     Parun.Types.OutsideCard

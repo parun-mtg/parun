@@ -101,6 +101,7 @@ import qualified Parun.Codec.OperandSpec
 import qualified Parun.Codec.OptionalCostSpec
 import qualified Parun.Codec.OptionalDecisionSpec
 import qualified Parun.Codec.OptionalitySpec
+import qualified Parun.Codec.OrElseLoopSpec
 import qualified Parun.Codec.OrElseSpec
 import qualified Parun.Codec.OrTappedSpec
 import qualified Parun.Codec.OtherCandidatesSpec
@@ -204,6 +205,7 @@ spec s = do
   Parun.Codec.OptionalCostSpec.spec s
   Parun.Codec.OptionalDecisionSpec.spec s
   Parun.Codec.OptionalitySpec.spec s
+  Parun.Codec.OrElseLoopSpec.spec s
   Parun.Codec.OrElseSpec.spec s
   Parun.Codec.OrTappedSpec.spec s
   Parun.Codec.OutsideCardSpec.spec s

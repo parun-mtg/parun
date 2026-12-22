@@ -6,6 +6,7 @@ import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ClauseIndex as ClauseIndex
+import qualified Parun.Types.OrElseLoop as OrElseLoop
 import qualified Parun.Types.PlayerRef as PlayerRef
 
 -- | CR 608.2d's "or": the sibling clauses this one is exclusive with, and WHO
@@ -89,6 +90,14 @@ data OrElse = MkOrElse
     -- Unprinted: more than one branch by choice, more than the group holds, a
     -- random villainous choice, or a random group naming a chooser;
     -- Parun.CardSpec's cardBranchesAreAsymmetric keeps all four out of card data.
-    count :: Natural.Natural
+    count :: Natural.Natural,
+    -- | CR 608.2f: the whole choice made and performed once for each member of a
+    -- slot, `chooser` read with that member bound; Nothing where it is made
+    -- once. Every member of a group must agree on it. Proved by the scenario
+    -- hunted-by-the-family-is-faced-once-for-each-creature.
+    --
+    -- Unprinted: a loop over a choice that isn't villainous;
+    -- Parun.CardSpec's cardBranchesAreAsymmetric keeps it out of card data.
+    forEach :: Maybe OrElseLoop.OrElseLoop
   }
   deriving (Eq, Ord, Show)

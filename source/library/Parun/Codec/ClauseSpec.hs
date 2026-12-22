@@ -114,7 +114,7 @@ spec s = Spec.describe s "Parun.Codec.Clause" $ do
       s
       toJson
       fromJson
-      (Clause.MkClause Nothing Nothing (Just (OrElse.MkOrElse (Set.singleton (ClauseIndex.MkClauseIndex 1)) (PlayerRef.Relative PlayerRelation.You) False CardSelection.ByChoice 1)) Optionality.Mandatory Nothing Seq.empty)
+      (Clause.MkClause Nothing Nothing (Just (OrElse.MkOrElse (Set.singleton (ClauseIndex.MkClauseIndex 1)) (PlayerRef.Relative PlayerRelation.You) False CardSelection.ByChoice 1 Nothing)) Optionality.Mandatory Nothing Seq.empty)
       " {\"orElse\":{\"siblings\":[1]}} "
   -- CR 118.12a: Mana Leak's "unless its controller pays {3}" is what the
   -- payGate key encodes, and it is emitted only when there is one.

@@ -1127,8 +1127,8 @@ data Prompt r where
   -- gave (CR 101.4b).
   ChooseOptional :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> ModeIndex.ModeIndex -> ClauseIndex.ClauseIndex -> Seq.Seq (PlayerId.PlayerId, OptionalDecision.OptionalDecision) -> Prompt OptionalDecision.OptionalDecision
   -- | CR 608.2d's "or": which of a mode's mutually exclusive clauses happens,
-  -- announced at resolution once per group and per chooser
-  -- (Parun.Types.OrElse.chooser), before ChooseOptional. Carries only the
+  -- announced at resolution once per group, chooser
+  -- (Parun.Types.OrElse.chooser) and member, before ChooseOptional. Carries only the
   -- branches CR 608.2d leaves to choose, and is elided where one or none
   -- survives that filter (Parun.Engine.Resolve.chosenBranch) -- except a CR
   -- 701.55a villainous choice (Parun.Types.OrElse.villainous), where rule 701.55b
@@ -1138,8 +1138,10 @@ data Prompt r where
   -- at cast. The Seq is the branches the choosers before this one already
   -- announced (CR 101.4b). The Bool offers "neither" (Nothing) where every
   -- branch carries a decline of its own (CR 603.5, CR 118.12), so the one
-  -- answer settles all three outcomes (Parun.Engine.Resolve.chosenBranch).
-  ChooseClause :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> ModeIndex.ModeIndex -> NonEmpty.NonEmpty ClauseIndex.ClauseIndex -> Bool -> Seq.Seq (PlayerId.PlayerId, Maybe ClauseIndex.ClauseIndex) -> Prompt (Maybe ClauseIndex.ClauseIndex)
+  -- answer settles all three outcomes (Parun.Engine.Resolve.chosenBranch). The
+  -- Recipient is the member a choice made per member is for (CR 608.2f,
+  -- Parun.Types.OrElse.forEach).
+  ChooseClause :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> ModeIndex.ModeIndex -> Maybe Recipient.Recipient -> NonEmpty.NonEmpty ClauseIndex.ClauseIndex -> Bool -> Seq.Seq (PlayerId.PlayerId, Maybe ClauseIndex.ClauseIndex) -> Prompt (Maybe ClauseIndex.ClauseIndex)
   -- | CR 608.2g: whether the player casts the card a resolving effect allows
   -- them to (CR 310.12b), the CardName being the half CR 712.8a puts on the
   -- stack; never elided, and not raised for CR 608.2g's "instructs".

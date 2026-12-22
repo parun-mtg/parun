@@ -87,10 +87,12 @@ import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeInstance as ModeInstance
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Onset as Onset
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.OrElse as OrElse
+import qualified Parun.Types.OrElseLoop as OrElseLoop
 import qualified Parun.Types.PayBranch as PayBranch
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PayObligation as PayObligation
@@ -181,12 +183,11 @@ mayDefinedSlots mode =
 
 -- The same for CR 608.2d's either-or: the seats whose announced branch is being
 -- performed (Binding.facingPlayers, stamped by chosenBranch and, per CR 701.55d,
--- villainousPass). A mode printing no either-or binds nothing, so a card reading
--- that name outside one is still caught by the dataflow lint.
+-- villainousPass), and the member a per-member one is considering
+-- (OrElseLoop.slot). A mode printing no either-or binds nothing, so a card
+-- reading either name outside one is still caught by the dataflow lint.
 orElseDefinedSlots :: Mode.Mode card ability -> Set.Set SlotName.SlotName
-orElseDefinedSlots mode
-  | Foldable.any (Maybe.isJust . Clause.orElse) (Mode.clauses mode) = Set.singleton Binding.facingPlayers
-  | otherwise = Set.empty
+orElseDefinedSlots = foldMap (foldMap (Set.insert Binding.facingPlayers . foldMap (Set.singleton . OrElseLoop.slot) . OrElse.forEach) . Clause.orElse) . Mode.clauses
 
 -- CR 700.2d: run ONE chosen instance's clauses with its own namespace for the
 -- slots its mode DEFINES mid-resolution -- Effect.MoveToZone's CR 400.7
@@ -1413,7 +1414,7 @@ chosenBranch resolving source controller idx cIdx legal eligible limbOf picked c
                         announcedHere <- case NonEmpty.nonEmpty mine of
                           Nothing -> pure Nothing
                           Just (only :| []) | not neither -> pure (Just only)
-                          Just opts -> fmap (filtered opts) (Game.choose (Prompt.ChooseClause (Decide.deciderFor chooser gs1) chooser resolving idx opts neither made))
+                          Just opts -> fmap (filtered opts) (Game.choose (Prompt.ChooseClause (Decide.deciderFor chooser gs1) chooser resolving idx Nothing opts neither made))
                         pure (made |> (chooser, announcedHere))
                     )
                     Seq.empty
@@ -1557,31 +1558,51 @@ facedVillainously picked cIdx clause = case Clause.orElse clause of
 -- performed that many times for that seat, one at a time, each its own choice
 -- read off the board the previous one left. Parun.ResolveSpec's "CR 701.55c The
 -- Valeyard: an opponent faces the choice twice" proves it.
+--
+-- CR 608.2f: a choice made for each member of a slot (OrElse.forEach) runs that
+-- whole process once per member, in Common.forEachOrder's order -- rule
+-- 701.55d's APNAP order over the members' controllers, and the resolving
+-- controller's among one player's. The member is bound on the resolving object,
+-- where the limb reads it. The scenario
+-- hunted-by-the-family-is-faced-once-for-each-creature proves it.
 villainousPass :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> ModeIndex.ModeIndex -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> OrElse.OrElse -> NonEmpty.NonEmpty ClauseIndex.ClauseIndex -> (ClauseIndex.ClauseIndex -> Set.Set PlayerId.PlayerId -> acc -> Game.Type.Game acc) -> acc -> Game.Type.Game acc
 villainousPass resolving source controller idx legal orElse limbs performLimb acc0 =
-  let face chooser (acc, made) = do
+  let face member chooser (acc, made) = do
         gs1 <- State.get
         -- No "neither": CR 701.55a's chooser performs one option or the other.
-        answered <- Game.choose (Prompt.ChooseClause (Decide.deciderFor chooser gs1) chooser resolving idx limbs False made)
+        answered <- Game.choose (Prompt.ChooseClause (Decide.deciderFor chooser gs1) chooser resolving idx member limbs False made)
         let chosen = case answered of
               Just branch | Foldable.elem branch limbs -> branch
               _ -> NonEmpty.head limbs
         State.modify' (bindPlayersSlot resolving Binding.facingPlayers (Set.singleton chooser))
         performed <- performLimb chosen (Set.singleton chooser) acc
         pure (performed, made |> (chooser, Just chosen))
-   in do
+      -- One instruction to face the choice: every seat `chooser` names, in turn.
+      instruct member legalHere acc = do
         gs <- State.get
-        -- CR 101.4b: each seat is told the choices the seats before it made. No test
-        -- drives two seats through this pass, so the payload is unproven here.
-        fmap fst $
+        Foldable.foldlM
+          ( \seat chooser -> do
+              outcome <- Event.applyReplacements (ProposedEvent.WouldPerform PlayerInstruction.FaceVillainousChoice Nothing chooser 1)
+              let times = maybe 0 (Natural.toIntSaturating . snd) (outcome >>= Replacement.asPerformed PlayerInstruction.FaceVillainousChoice)
+              Foldable.foldlM (\faced _ -> face member chooser faced) seat (List.replicate times ())
+          )
+          acc
+          (Common.apnapDecidersOf (OrElse.chooser orElse) legalHere resolving source controller gs)
+      bindMember slot member gs = gs {GameState.objects = Map.adjust (\o -> o {Object.bindings = Map.insert slot (Binding.toRecipients (Set.singleton member)) (Object.bindings o)}) resolving (GameState.objects gs)}
+   in -- CR 101.4b: each seat is told the choices made before its own, proved by the
+      -- scenario hunted-by-the-family-tells-each-chooser-which-creature-is-meant.
+      fmap fst $ case OrElse.forEach orElse of
+        Nothing -> instruct Nothing legal (acc0, Seq.empty)
+        Just (OrElseLoop.MkOrElseLoop members slot) -> do
+          swept <- State.gets (\gs -> Common.objectRefRecipients legal resolving controller source gs (ObjectRef.InSlot members))
+          ordered <- Common.forEachOrder resolving Nothing (const (Just controller)) swept
           Foldable.foldlM
-            ( \seat chooser -> do
-                outcome <- Event.applyReplacements (ProposedEvent.WouldPerform PlayerInstruction.FaceVillainousChoice Nothing chooser 1)
-                let times = maybe 0 (Natural.toIntSaturating . snd) (outcome >>= Replacement.asPerformed PlayerInstruction.FaceVillainousChoice)
-                Foldable.foldlM (\faced _ -> face chooser faced) seat (List.replicate times ())
+            ( \acc member -> do
+                State.modify' (bindMember slot member)
+                instruct (Just member) (Map.insert slot (Set.singleton member) legal) acc
             )
             (acc0, Seq.empty)
-            (Common.apnapDecidersOf (OrElse.chooser orElse) legal resolving source controller gs)
+            ordered
 
 -- CR 603.5 / 608.2d: does this clause's instruction list happen at all? A
 -- mandatory clause always does; an optional one is its controller's call, made

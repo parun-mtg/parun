@@ -243,7 +243,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.ChooseDistributedMovedCounters _ _ _ spread offered recipients -> spreadMoved spread offered (NonEmpty.toList recipients)
   -- CR 608.2d: any branch left to choose, or neither where each branch
   -- carries its own decline.
-  Prompt.ChooseClause _ _ _ _ branches neither _ -> Generator.pick ((if neither then NonEmpty.cons Nothing else id) (fmap Just branches))
+  Prompt.ChooseClause _ _ _ _ _ branches neither _ -> Generator.pick ((if neither then NonEmpty.cons Nothing else id) (fmap Just branches))
   Prompt.ChooseGuess {} -> Generator.pick (GuessAnswer.Holds :| [GuessAnswer.DoesNotHold])
   -- CR 107.1c: an unbounded number, a bid's included, reaches one past its
   -- floor, so a bid tops the high bid by one or declines.
