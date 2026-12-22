@@ -121,7 +121,7 @@ exiledWith oid gs = do
 -- grant it writes is the same one Parun.Engine.Resolve.Effect's
 -- Effect.GrantLookAtExiled writes for the player its payload names.
 --
--- SAMPLED rather than hooked for Parun.Engine.Engine.checkControlContinuity's
+-- SAMPLED rather than hooked for Parun.Engine.Summoning.checkControlContinuity's
 -- reason -- control is DERIVED (CR 613.1b), so no resolution announces the
 -- change a grant could hang on -- and CR 117.5's settle is where
 -- Parun.Engine.Engine takes it, CR 704.3's "whenever a player would get priority"

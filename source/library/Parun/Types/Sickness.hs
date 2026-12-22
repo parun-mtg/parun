@@ -17,7 +17,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 --
 -- Two writers, for CR 302.6's continuity: Engine.settleAll writes
 -- `Settled pid` as pid's turn begins for everything pid controls; and
--- Engine.checkControlContinuity DROPS a `Settled p` whose object p no longer
+-- Summoning.checkControlContinuity DROPS a `Settled p` whose object p no longer
 -- controls. Control is DERIVED, so nothing announces a change and the check
 -- samples wherever the board can change -- the same diff Event.sampleControl
 -- takes for CR 603.2, taken again rather than read off the event log, for the

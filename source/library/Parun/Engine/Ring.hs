@@ -651,7 +651,7 @@ tempt pid = do
 -- Lift the designation from every permanent whose controller is no longer the
 -- player it was designated for.
 --
--- A SAMPLE of derived state, and a near-clone of Engine.checkControlContinuity
+-- A SAMPLE of derived state, and a near-clone of Summoning.checkControlContinuity
 -- (CR 302.6) for the same reason: control is computed by CR 613.1b's layer 2, so
 -- nothing announces a change to it, while this designation is stored.
 -- Event.sampleControl mints a GameEvent.ControlChanged off the same difference for

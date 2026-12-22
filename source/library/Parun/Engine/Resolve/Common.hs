@@ -73,6 +73,7 @@ import qualified Parun.Engine.Sba as Sba
 import qualified Parun.Engine.SourceContext as SourceContext
 import qualified Parun.Engine.Star as Star
 import qualified Parun.Engine.Sticker as Sticker
+import qualified Parun.Engine.Summoning as Summoning
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Int as Int
@@ -122,6 +123,7 @@ import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ColorScope as ColorScope
+import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControlSides as ControlSides
 import qualified Parun.Types.ControlSlots as ControlSlots
 import qualified Parun.Types.ControllerRelation as ControllerRelation
@@ -188,6 +190,7 @@ import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KeywordTally as KeywordTally
 import qualified Parun.Types.LastKnown as LastKnown
+import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LentCards as LentCards
 import qualified Parun.Types.LentKeyword as LentKeyword
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
@@ -5612,14 +5615,46 @@ installControl legal resolving controller source recipient duration ref mSlot gs
           -- control never changed.
           Nothing -> gs
           -- CR 613.1b / 608.2h: the new controller is baked in now. CR 302.6
-          -- re-Sicks it, unless control does not actually move, which is why
-          -- Cost.storeControl asks PER OBJECT and against the PROJECTED
-          -- controller rather than against Object.owner.
-          --
-          -- CR 611.2b: a duration that has yet to begin moves nothing now;
-          -- Engine.checkControlContinuity re-Sicks once a later instruction
-          -- begins it.
+          -- re-Sicks what moved once the action is over (observeControl).
           Just expiry -> objectsBound resolving mSlot targets (Cost.storeControl source recipient expiry targets gs)
+
+-- CR 608.2f / 613.7b: the control effects stored since `before`, by one action
+-- taken for several members at once, are one effect at one timestamp. Projection's
+-- layerTwo applies them together, so Control Magic waits for all of them
+-- (CR 613.8a).
+asOneControlEffect :: GameState.GameState -> GameState.GameState -> GameState.GameState
+asOneControlEffect before gs =
+  let least = Bookkeeping.nextTimestamp (GameState.bookkeeping before)
+      stamp eff
+        | ContinuousEffect.timestamp eff >= least, Projection.layer (ContinuousEffect.modification eff) == Layer.Control = eff {ContinuousEffect.timestamp = least}
+        | otherwise = eff
+   in gs {GameState.stored = (GameState.stored gs) {StoredEffects.continuousEffects = fmap stamp (StoredEffects.continuousEffects (GameState.stored gs))}}
+
+-- What a change of controller an action made ends or triggers, observed before
+-- the next action can make another. Nothing while an event is open
+-- (Event.eventOpen): the members of one action change hands simultaneously (CR
+-- 608.2f), so a board partway through never exists, and whoever closes the event
+-- observes. data/scenarios's four the-fall-of-lord-konda-* Control Magic
+-- scenarios prove it, one per sample. `resolving` is Expiry.sweepConditional's.
+observeControl :: Maybe ObjectId.ObjectId -> Game.Type.Game ()
+observeControl resolving = do
+  open <- State.gets Event.eventOpen
+  Monad.unless open $ do
+    -- CR 611.2b: a "for as long as" duration this action ended, ended
+    -- before the next one reads the board, and before the samples below, so the
+    -- control it handed back is observed; one this resolution stored that has
+    -- yet to begin, begun or held off the board likewise.
+    Monad.void (Expiry.sweepConditional resolving)
+    -- CR 603.2 / 603.10d: the control change itself.
+    Monad.void Event.sampleControl
+    -- CR 302.6: a permanent its controller has not held continuously.
+    Monad.void Summoning.checkControlContinuity
+    -- CR 506.4: a combatant moved to another controller, or no longer a
+    -- creature, leaves combat before the board is filed (Trigger.fileBoards).
+    -- data/scenarios's
+    -- glyph-of-life-gains-nothing-from-a-fighting-attacker-that-just-returned-to-its-owner
+    -- proves it.
+    State.modify' Combat.removeChanged
 
 -- CR 101.2: `oids` less what `gainer` can't gain control of (Guardian Beast) --
 -- installControl's narrowing and effectIsImpossible's, so the "may" offered and

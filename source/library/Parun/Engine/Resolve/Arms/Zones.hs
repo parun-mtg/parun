@@ -43,6 +43,7 @@ import qualified Parun.Engine.Event.Outside as Event
 import qualified Parun.Engine.Event.Propose as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Event.Reveal as Event
+import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Foretell as Foretell
@@ -1398,13 +1399,24 @@ forEach settle applyEffectWith loopOffers runSubgame resolving source controller
             -- and
             -- cr-614-6-chaos-is-my-plaything-puts-the-rest-beneath-the-land-it-sacrificed
             -- prove it.
-            afterPass = Settle.entryEffects settle (const True)
+            --
+            -- CR 608.2f: and what the pass's control changes end or trigger is
+            -- observed then too, no member's before the last one's, and the
+            -- board the pass left is filed (CR 603.4). Regression fences: no
+            -- test reads either between two actions of one loop, and after the
+            -- last the instruction holding the loop does both.
+            afterPass = do
+              Settle.entryEffects settle (const True)
+              Common.observeControl (Just resolving)
+              State.modify' Trigger.fileBoards
             actionMajor state0 =
               Foldable.foldlM
                 ( \state (choices, action) -> do
                     chosenFor <- overMembers (not (Foldable.null choices)) (\member state' -> Foldable.foldlM (step member) state' choices) state
                     let pass effect = do
+                          before <- State.get
                           ((made', asked'), unentered) <- Event.enteringAtOnce settle Common.intoCombatAfterEntry (overMembers False (\member state' -> step member state' effect) chosenFor)
+                          State.modify' (Common.asOneControlEffect before)
                           pure (fmap (Common.withoutObjects unentered) made', asked')
                     maybe (pure chosenFor) ((<* afterPass) . Event.simultaneously . Event.together . pass) action
                 )

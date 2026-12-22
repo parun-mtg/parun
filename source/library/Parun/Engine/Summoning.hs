@@ -10,9 +10,15 @@
 -- not tap (#205). A single predicate makes that disagreement unrepresentable.
 module Parun.Engine.Summoning where
 
+import qualified Control.Monad as Monad
+import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
+import qualified Parun.Engine.Projection.View as Projection
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Object as Object
@@ -44,3 +50,28 @@ settledOrHastyGiven pcs pid oid gs = case Game.lookupObject oid gs of
   Just obj ->
     Object.sickness obj == Sickness.Settled pid
       || Projection.hasKeywordGiven pcs Keyword.Haste oid gs
+
+-- CR 302.6 asks for control held CONTINUOUSLY, so a settle must not outlive the
+-- control it was made about. This drops any `Settled p` on the battlefield whose
+-- object `p` no longer controls, and samples rather than hooks because control is
+-- DERIVED, no resolution announcing a change for a re-sickening to hang on. It
+-- only ever CLEARS, which is what makes the sampling sound: a discrepancy proves
+-- control changed, while granting from a sample would invent continuity across
+-- the gap between two samples. Derives the check the same way Engine.settleAll writes
+-- it, so the two cannot disagree about who controls what. Reports whether it
+-- dropped any.
+--
+-- Run at every settle, after every action of a resolution
+-- (Resolve.Common.observeControl) and as a cost moves control: the one writer
+-- of a lost settle.
+checkControlContinuity :: Game.Type.Game Bool
+checkControlContinuity = do
+  gs <- State.get
+  let grants = Projection.controlGrants gs
+      interrupted oid = case Object.sickness <$> Game.lookupObject oid gs of
+        Just (Sickness.Settled p) -> Projection.controllerOfGiven grants oid gs /= Just p
+        _ -> False
+      resickened = filter interrupted (Set.toList (GameState.battlefield gs))
+  Monad.unless (Foldable.null resickened) $
+    State.put gs {GameState.objects = Foldable.foldr (Map.adjust (\obj -> obj {Object.sickness = Sickness.Sick})) (GameState.objects gs) resickened}
+  pure (not (Foldable.null resickened))
