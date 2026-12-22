@@ -311,8 +311,9 @@ data TriggerCondition
     -- those walked away from. A look-back.
     SelfPlaneswalkedAwayFrom
   | -- | CR 706.2 / 701.52a: "whenever you roll a 6" (Night Shift of the Living
-    -- Dead), once per die whose result, after every modifier, is the stated
-    -- number; for a roll to visit, the one result the visit reads.
+    -- Dead) or "a 4 or higher" (Mr. House, President and CEO), once per die whose
+    -- result, after every modifier, compares so with the stated number; for a
+    -- roll to visit, the one result the visit reads.
     PlayerRollsResult RollTrigger.RollTrigger
   | -- | CR 702.159a: Visit -- its controller rolled to visit their Attractions
     -- and the result is lit up on this one.

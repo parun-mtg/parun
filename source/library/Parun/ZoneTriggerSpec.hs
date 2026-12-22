@@ -2340,12 +2340,14 @@ everyTriggerCondition =
     TriggerCondition.PlayerFacesDilemma PlayerRelation.You,
     TriggerCondition.PlayerCommitsCrime PlayerRelation.You,
     TriggerCondition.PlayerExpends (PlayerExpends.MkPlayerExpends PlayerRelation.You 4),
-    TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.You 6 RollKind.AnyRoll RollReading.FinalResult),
-    TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.Opponent 6 RollKind.AnyRoll RollReading.FinalResult),
+    TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.You Comparison.Exactly 6 RollKind.AnyRoll RollReading.FinalResult),
+    TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.Opponent Comparison.Exactly 6 RollKind.AnyRoll RollReading.FinalResult),
     -- Critical Hit's natural 20.
-    TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.You 20 RollKind.AnyRoll RollReading.NaturalResult),
+    TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.You Comparison.Exactly 20 RollKind.AnyRoll RollReading.NaturalResult),
+    -- Mr. House, President and CEO's 4 or higher.
+    TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.You Comparison.AtLeast 4 RollKind.AnyRoll RollReading.FinalResult),
     -- "Lifetime" Pass Holder's roll to visit.
-    TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.You 6 RollKind.ToVisit RollReading.FinalResult),
+    TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.You Comparison.Exactly 6 RollKind.ToVisit RollReading.FinalResult),
     TriggerCondition.Visit,
     TriggerCondition.ChaosEnsues,
     TriggerCondition.DaytimeChanges,

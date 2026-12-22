@@ -3,8 +3,9 @@
 module Parun.Types.Comparison where
 
 -- | How a measured number relates to its threshold: a Parun.Types.Condition's
--- two Quantities, or a Parun.Types.Filter Measures atom's candidate measure and
--- operand. Parun.Engine.Filter.compares is the one reader.
+-- two Quantities, a Parun.Types.Filter Measures atom's candidate measure and
+-- operand, or a Parun.Types.RollTrigger's die result and stated number.
+-- Parun.Engine.Filter.compares is the one reader.
 --
 -- AtLeast's producer is Galvanic Blast's metalcraft clause -- "if you control
 -- three or more artifacts", the pool's first nonzero threshold.
