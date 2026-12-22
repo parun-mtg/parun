@@ -80,8 +80,8 @@
                                 "type": "Members"
                               },
                               "filter": {
-                                "type": "IsBound",
-                                "value": "buried"
+                                "type": "IsInZone",
+                                "value": "Graveyard"
                               },
                               "scope": {
                                 "type": "OverBound",
