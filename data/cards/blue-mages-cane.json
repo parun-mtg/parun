@@ -100,12 +100,15 @@
                                   "copied": true,
                                   "offer": {
                                     "payingInstead": {
-                                      "mana": [
-                                        {
-                                          "type": "Generic",
-                                          "value": 3
-                                        }
-                                      ]
+                                      "type": "Stated",
+                                      "value": {
+                                        "mana": [
+                                          {
+                                            "type": "Generic",
+                                            "value": 3
+                                          }
+                                        ]
+                                      }
                                     }
                                   },
                                   "ref": {

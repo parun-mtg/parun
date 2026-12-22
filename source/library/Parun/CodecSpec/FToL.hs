@@ -68,6 +68,7 @@ import qualified Parun.Codec.InZoneSpec
 import qualified Parun.Codec.InherentTriggerSourceSpec
 import qualified Parun.Codec.InitiativeTargetSpec
 import qualified Parun.Codec.InstanceOrdinalSpec
+import qualified Parun.Codec.InsteadCostSpec
 import qualified Parun.Codec.InstructionRSpec
 import qualified Parun.Codec.InstructionRewriteSpec
 import qualified Parun.Codec.InterveningCheckSpec
@@ -200,6 +201,7 @@ spec s = do
   Parun.Codec.HostOfBoundSpec.spec s
   Parun.Codec.HybridSpec.spec s
   Parun.Codec.IfTakenSpec.spec s
+  Parun.Codec.InsteadCostSpec.spec s
   Parun.Codec.IgnoredAbilitySpec.spec s
   Parun.Codec.IllegalTargetSpec.spec s
   Parun.Codec.ImpendingSpec.spec s

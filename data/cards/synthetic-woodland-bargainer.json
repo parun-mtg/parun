@@ -22,22 +22,25 @@
                         "value": {
                           "offer": {
                             "payingInstead": {
-                              "components": [
-                                {
-                                  "type": "Sacrifice",
-                                  "value": {
-                                    "count": {
-                                      "type": "Fixed",
-                                      "value": 1
-                                    },
-                                    "whichPermanents": {
-                                      "type": "HasSubtype",
-                                      "value": "Forest"
+                              "type": "Stated",
+                              "value": {
+                                "components": [
+                                  {
+                                    "type": "Sacrifice",
+                                    "value": {
+                                      "count": {
+                                        "type": "Fixed",
+                                        "value": 1
+                                      },
+                                      "whichPermanents": {
+                                        "type": "HasSubtype",
+                                        "value": "Forest"
+                                      }
                                     }
                                   }
-                                }
-                              ],
-                              "mana": []
+                                ],
+                                "mana": []
+                              }
                             }
                           },
                           "ref": {

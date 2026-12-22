@@ -18,6 +18,7 @@ import qualified Parun.Codec.PermissionVerb as PermissionVerb
 import qualified Parun.Codec.PlayerRelation as PlayerRelation
 import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.Codec.Subtype as Subtype
+import qualified Parun.Codec.TapState as TapState
 import qualified Parun.Codec.WithCounters as WithCounters
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -29,6 +30,7 @@ import qualified Parun.Types.PermissionLimit as PermissionLimit
 import qualified Parun.Types.PermissionPool as PermissionPool
 import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.PlayerRelation as PlayerRelation.Type
+import qualified Parun.Types.TapState as TapState.Type
 import qualified Parun.Types.Zone as Zone
 
 -- | A bare object keyed by the record's field names. The zone reference is
@@ -40,7 +42,7 @@ import qualified Parun.Types.Zone as Zone
 -- verb to Cast, which is what a permission naming no land play grants. The pool
 -- defaults to the whole zone, the additional costs to none, the spending to
 -- mana as produced, and the alternative cost, the entry counters and the added creature types to
--- none, the exile rider to absent, and outside the game to unopened.
+-- none, the entry to untapped (CR 110.5b), the exile rider to absent, and outside the game to unopened.
 --
 -- The zone defaults to none, which only a permission opening outside the game
 -- may write (Wish): one opening neither opens nothing, and is refused.
@@ -67,6 +69,7 @@ codec =
       <*> Fields.defaulted "spending" ManaSpending.Type.AsProduced ManaSpending.codec CastFromZone.spending
       <*> Fields.defaulted "alternativeCost" Nothing (Common.maybe PermissionCost.codec) CastFromZone.alternativeCost
       <*> Fields.defaulted "entersWith" Nothing (Common.maybe WithCounters.codec) CastFromZone.entersWith
+      <*> Fields.defaulted "spellEnters" TapState.Type.Untapped TapState.codec CastFromZone.spellEnters
       <*> Fields.defaulted "exiledInstead" Nothing (Common.maybe PlayerRelation.codec) CastFromZone.exiledInstead
       <*> Fields.defaulted "amount" Nothing (Common.maybe Quantity.codec) CastFromZone.amount
       <*> Fields.defaulted "creatureTypes" Set.empty (Common.set Subtype.codec) CastFromZone.creatureTypes
