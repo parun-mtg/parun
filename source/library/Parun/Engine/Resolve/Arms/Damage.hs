@@ -1714,7 +1714,7 @@ chooseCastSpell resolving source controller legal (ChooseCastSpell.MkChooseCastS
 -- Zenos yae Galvus scenarios prove it.
 choosePermanents :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ChoosePermanents.ChoosePermanents -> Game.Type.Game ()
 choosePermanents resolving source controller legal (ChoosePermanents.MkChoosePermanents choice slot pileChooser rest linked act) = do
-  let offered = maybe Common.Present (\x -> Common.Possible (Common.mayBeActedOn x resolving source controller)) act
+  let offered = maybe Common.Present (\x -> Common.Possible State.get (Common.mayBeActedOn x resolving source controller)) act
   candidates <- State.gets (\gs -> Slots.chosenCandidates legal resolving controller source gs choice)
   picked <- case pileChooser of
     Nothing -> do
@@ -2437,10 +2437,11 @@ sacrifice settle resolving source controller legal chosen (SacrificeEffect.MkSac
   -- sacrificing Rest in Peace beside another coloured permanent exiles both.
   -- Parun.EventSpec's All Is Dust case is the proof.
   -- CR 608.2d: a pick is offered only what this resolution can cause to be
-  -- sacrificed.
-  victims <- Common.askingObjects (Common.Possible (Common.sacrificeable sacrificer resolving source controller)) Nothing resolving source controller legal chosen ref
+  -- sacrificed, judged where the funnel judges it (Common.actionBoard).
+  board <- Common.actionBoard resolving source
+  victims <- Common.askingObjects (Common.Possible (pure board) (Common.sacrificeable sacrificer resolving source controller)) Nothing resolving source controller legal chosen ref
   gs <- State.get
-  Event.sacrificeAll settle (Maybe.mapMaybe (Common.sacrificerFor sacrificer controller gs) victims)
+  Event.sacrificeAll settle (Maybe.mapMaybe (Common.sacrificerFor sacrificer controller board) victims)
   -- "That many" is what the funnel SACRIFICED, never what the sweep named
   -- (Common.sacrificedBetween). Bound even at zero, the Destroy arm's `slot` and
   -- for its reason.
