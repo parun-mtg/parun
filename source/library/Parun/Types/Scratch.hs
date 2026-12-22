@@ -17,6 +17,7 @@ import qualified Parun.Types.EnteringTogether as EnteringTogether
 import qualified Parun.Types.EntryOrigin as EntryOrigin
 import qualified Parun.Types.FloatingCandidate as FloatingCandidate
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.LoopPick as LoopPick
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Removal as Removal
@@ -145,9 +146,9 @@ data Scratch = MkScratch
     actionTops :: !(Maybe (Map.Map PlayerId.PlayerId ObjectId.ObjectId)),
     -- | CR 101.4b: Nothing outside a Parun.Types.ForEach loop; inside one, the
     -- permanents each ChoosePermanents of it has picked so far, beside who
-    -- picked them, which a later pick's prompt carries
-    -- (Parun.Engine.Resolve.Arms.Zones.forEach).
-    loopPicks :: !(Maybe (Seq.Seq (PlayerId.PlayerId, Set.Set ObjectId.ObjectId))),
+    -- picked them, which a later pick's prompt carries where its chooser may
+    -- know them (Parun.Engine.Resolve.Common.earlierPicks).
+    loopPicks :: !(Maybe (Seq.Seq LoopPick.LoopPick)),
     -- | CR 608.2d: the names of the enclosing Parun.Types.ForEach loops whose
     -- members a player chose, while their bodies run, so a target the body
     -- states by that name is a player's choice (BecameTarget.chosen).

@@ -148,6 +148,7 @@ import qualified Parun.Types.LifeExchange as LifeExchange
 import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.LoopMembers as LoopMembers
+import qualified Parun.Types.LoopPick as LoopPick
 import qualified Parun.Types.MakeForetold as MakeForetold
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.MatchScope as MatchScope
@@ -1432,7 +1433,14 @@ forEach settle applyEffectWith loopOffers runSubgame resolving source controller
         -- proves it.
         let memberObjects = ListUtils.nubOrd (Maybe.mapMaybe Recipient.objectOf members)
         Monad.unless (Foldable.null memberObjects) (State.modify' (Common.overHolderBindings resolving (Map.insert slot (Binding.toObjects (Seq.fromList memberObjects)))))
-        Monad.when opened (State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.loopPicks = Nothing}}))
+        -- Card text's "then those choices are revealed" (Call to the Void):
+        -- the secret picks, together, once every member's are made.
+        Monad.when opened $ do
+          picks <- State.gets (Maybe.fromMaybe Seq.empty . Scratch.loopPicks . GameState.scratch)
+          Foldable.for_ (Seq.filter LoopPick.secret picks) $ \pick ->
+            Foldable.for_ (LoopPick.picked pick) $ \oid ->
+              State.modify' (Event.recordEvent (GameEvent.ChoiceRevealed (SecretChoice.MkSecretChoice (LoopPick.chooser pick) source (AnnouncedChoice.MkCard oid))))
+          State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.loopPicks = Nothing}})
   Foldable.for_ (zip [0 :: Int ..] runs) $ \(i, (members, body)) -> do
     -- Each loop reads the board it starts from, the first the one before the
     -- offers; a later one's member name holds no group an earlier one left.

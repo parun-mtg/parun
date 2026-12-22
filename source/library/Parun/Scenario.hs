@@ -2689,14 +2689,20 @@ renderView gs asked viewIs =
               pure (Label.unwrap voter <> Text.pack " voted " <> choice)
             secretly verb c = do
               chooser <- labelOf (SecretChoice.player c)
-              pure [Label.unwrap chooser <> Text.pack verb <> (case SecretChoice.choice c of AnnouncedChoice.MkSubtype subtype -> Text.pack (show subtype); AnnouncedChoice.MkNumber n -> Text.pack (show n); other -> Text.pack (show other))]
+              what <- case SecretChoice.choice c of
+                AnnouncedChoice.MkSubtype subtype -> pure (Text.pack (show subtype))
+                AnnouncedChoice.MkNumber n -> pure (Text.pack (show n))
+                AnnouncedChoice.MkCard oid -> describeObject gs oid
+                other -> pure (Text.pack (show other))
+              pure [Label.unwrap chooser <> Text.pack verb <> what]
             shown logged = case LoggedEvent.event logged of
               GameEvent.Revealed revealed -> pure [nameOf (Revealed.characteristics revealed)]
               GameEvent.Looked looked -> pure [nameOf (Looked.characteristics looked)]
               GameEvent.Voted vote -> fmap pure (voted (Voted.ballot vote))
               GameEvent.VotesRevealed ballots -> traverse voted (Foldable.toList ballots)
               -- A Killer Among Us's ruling: "<player> secretly chose
-              -- <subtype>" (or a number), then "<player> revealed <subtype>".
+              -- <subtype>" (or a number, or a permanent), then "<player> revealed
+              -- <subtype>".
               GameEvent.ChoseSecretly c -> secretly " secretly chose " (ChoseSecretly.choice c)
               GameEvent.ChoiceRevealed c -> secretly " revealed " c
               -- CR 608.2d: "<guesser> guessed yes" (or "no"), Liar's
