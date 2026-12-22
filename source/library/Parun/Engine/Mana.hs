@@ -790,7 +790,7 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
         if Foldable.any readsPool (ManaOption.steps option)
           then
             let fixed = pricedOn (Mana.MkMana []) option
-                probed manaType = unitsOf (pricedOn (Mana.MkMana [probeUnit manaType]) option) \\ unitsOf fixed
+                probed manaType = unitsOf (pricedOn (Mana.MkMana [ManaUnit.plain manaType]) option) \\ unitsOf fixed
              in MkYield
                   { yieldMana = fixed,
                     yieldDoubling = Map.fromList (filter (not . Foldable.null . snd) (fmap (\manaType -> (manaType, probed manaType)) (Set.toList everyManaType))),
@@ -806,18 +806,6 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
           ( Maybe.listToMaybe
               (fmap snd (filter (\(offered, _) -> offered == option) (manaRepricingsGiven (Just pid) Map.empty (setPool pid pool gs) pcs oid gs)))
           )
-      probeUnit manaType =
-        ManaUnit.MkManaUnit
-          { ManaUnit.manaType = manaType,
-            ManaUnit.tags = Set.empty,
-            ManaUnit.retention = ManaRetention.Ordinary,
-            ManaUnit.restrictions = Set.empty,
-            ManaUnit.rider = Nothing,
-            ManaUnit.spendTrigger = Nothing,
-            ManaUnit.sourceChoices = Nothing,
-            ManaUnit.sourceLastExiled = Nothing,
-            ManaUnit.producer = Nothing
-          }
       -- CR 601.2h / 608.2h on the supply side: a yield reading the permanent
       -- its cost sacrifices, exiles or untaps -- Priest of Yawgmoth's "equal to the
       -- sacrificed artifact's mana value", Food Chain's "1 plus the exiled
@@ -1754,18 +1742,7 @@ unitsOf (Mana.MkMana units) = units
 -- source (ManaAdded.source); Channel is not snow and has chosen and exiled
 -- nothing, so ManaUnit's facts about a source are all empty.
 lifeForManaUnit :: ManaType.ManaType -> ManaUnit.ManaUnit
-lifeForManaUnit manaType =
-  ManaUnit.MkManaUnit
-    { ManaUnit.manaType = manaType,
-      ManaUnit.tags = Set.empty,
-      ManaUnit.retention = ManaRetention.Ordinary,
-      ManaUnit.restrictions = Set.empty,
-      ManaUnit.rider = Nothing,
-      ManaUnit.spendTrigger = Nothing,
-      ManaUnit.sourceChoices = Nothing,
-      ManaUnit.sourceLastExiled = Nothing,
-      ManaUnit.producer = Nothing
-    }
+lifeForManaUnit = ManaUnit.plain
 
 -- The types in one yield, in printed order.
 typesOf :: Mana.Mana -> [ManaType.ManaType]

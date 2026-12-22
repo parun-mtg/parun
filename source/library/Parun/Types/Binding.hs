@@ -113,7 +113,9 @@ data Binding = MkBinding
     -- | CR 118.12 / 603.2: the mana a resolution-time payment spent, under
     -- Parun.Engine.Binding's reserved paidMana slot -- on the resolving object
     -- that offered it, and on a trigger of the act it marks (PayGate.marks),
-    -- Balduvian Fallen's "each {B} or {R} spent this way". Nothing elsewhere.
+    -- Balduvian Fallen's "each {B} or {R} spent this way"; and CR 106.12a's
+    -- types of mana produced, a unit each, under producedMana (C.A.M.P.).
+    -- Nothing elsewhere.
     mana :: Maybe Mana.Mana,
     -- | CR 122.6 / 603.2: the kinds of counter a counter trigger's event moved
     -- and how many of each, under Parun.Engine.Binding's reserved thoseKinds

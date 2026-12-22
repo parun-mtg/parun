@@ -34,6 +34,7 @@ import qualified Parun.Engine.Cloak as Cloak
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Contraption as Contraption
 import qualified Parun.Engine.Cost as Cost
+import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.CounterRestriction as CounterRestriction
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Detain as Detain
@@ -2065,6 +2066,10 @@ bindLeaders resolving source controller legal (BindLeaders.MkBindLeaders among m
           max
           ( do
               oid <- Slots.objectRefObjects legal resolving controller source gs (ObjectRef.InSlot among)
+              -- CR 701.9c: a card discarded unrevealed into a library measures
+              -- nothing, so its owner is not ranked:
+              -- docs/decisions/whether-an-undefined-mana-value-rivals-the-greatest.md.
+              Monad.guard (Count.findableAfterMove gs oid)
               owner <- Maybe.maybeToList (Game.ownerWithLastKnown oid gs)
               n <- Maybe.maybeToList (Filter.measureOf measure =<< viewOf oid)
               pure (owner, n)

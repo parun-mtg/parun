@@ -268,5 +268,6 @@ exist and on an entry the index misses.
 - [Whether a cast permission judges a defined X at the spell's mana value](whether-a-cast-permission-judges-a-defined-x-at-the-spells-mana-value.md)
 - [Which range bounds a damage redirection's destination](which-range-bounds-a-damage-redirections-destination.md)
 - [The controller of an until move puts the object back](the-controller-of-an-until-move-puts-the-object-back.md)
-- [Whether Breath of Fury moves when its host can't be sacrificed](whether-breath-of-fury-moves-when-its-host-cant-be-sacrificed.md)
 - [Whether Barrin's Spite returns a creature when neither can be sacrificed](whether-barrins-spite-returns-a-creature-when-neither-can-be-sacrificed.md)
+- [Whether Breath of Fury moves when its host can't be sacrificed](whether-breath-of-fury-moves-when-its-host-cant-be-sacrificed.md)
+- [Whether an undefined mana value rivals the greatest](whether-an-undefined-mana-value-rivals-the-greatest.md)

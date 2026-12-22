@@ -133,6 +133,7 @@ import qualified Parun.Types.CostModifier as CostModifier
 import qualified Parun.Types.CostSubject as CostSubject
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CountedAgainst as CountedAgainst
+import qualified Parun.Types.CountedDiscard as CountedDiscard
 import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.CounterGrouping as CounterGrouping
 import qualified Parun.Types.CounterHolder as CounterHolder
@@ -154,6 +155,7 @@ import qualified Parun.Types.DealtDamageTo as DealtDamageTo
 import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.DestructionR as DestructionR
 import qualified Parun.Types.DestructionRewrite as DestructionRewrite
+import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.DiscardCards as DiscardCards
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Duration as Duration
@@ -448,8 +450,8 @@ jsonAtoms :: Text.Text -> Value.Value -> Int
 jsonAtoms = occurrences . Value.String . String.MkString
 
 -- The PlayerRef.Together atoms a face's encoding carries less those that are an
--- Effect.GainLife's own player, a pay gate's payer or an Effect.ChooseQuality's
--- choosers.
+-- Effect.GainLife's, Effect.Draw's or counted Effect.Discard's own player, a pay
+-- gate's payer or an Effect.ChooseQuality's choosers.
 strayTogethers :: CardSpec.Surveyed -> Int
 strayTogethers face =
   let count = jsonAtoms (Text.pack "Together")
@@ -458,6 +460,16 @@ strayTogethers face =
           ( do
               Effect.GainLife gain <- CardSpec.surveyedAuthoredEffects face
               pure (count (Codec.encode PlayerRef.Codec.codec (PlayerQuantity.player gain)))
+          )
+        - Foldable.sum
+          ( do
+              Effect.Draw drawing <- CardSpec.surveyedAuthoredEffects face
+              pure (count (Codec.encode PlayerRef.Codec.codec (Draw.player drawing)))
+          )
+        - Foldable.sum
+          ( do
+              Effect.Discard (Discard.Counted counted) <- CardSpec.surveyedAuthoredEffects face
+              pure (count (Codec.encode PlayerRef.Codec.codec (CountedDiscard.player counted)))
           )
         - Foldable.sum
           ( do
@@ -2490,6 +2502,25 @@ spentManaAnchorOffends card =
 spentManaAnchorAtoms :: Value.Value -> Int
 spentManaAnchorAtoms = decodedAtoms "Shares" (\atom -> case atom of Filter.Type.Shares _ Anchor.SpentMana -> True; _ -> False)
 
+-- How many Filter.Shares Color atoms anchored at a slot holding mana this card
+-- asks in a clause's own condition, and how many elsewhere: the one position a
+-- card is known to ask it in, read through
+-- Parun.Engine.Resolve.Slots.framedByMana.
+boundManaColorCounts :: CardSpec.Surveyed -> (Int, Int)
+boundManaColorCounts card =
+  let atoms framing = Foldable.sum (fmap (\(_, f) -> boundManaColorAtoms (atomJson f)) (filter (\(position, _) -> framing position) (CardSpec.surveyedFilters card)))
+   in (atoms (== CardSpec.ClauseGateFramed), atoms (/= CardSpec.ClauseGateFramed))
+
+-- The atom asked elsewhere, or the traversal and the codec disagreeing about
+-- how many the card holds (hostOfSourceOffends' fence).
+boundManaColorOffends :: CardSpec.Surveyed -> Bool
+boundManaColorOffends card =
+  let (framed, elsewhere) = boundManaColorCounts card
+   in elsewhere /= 0 || framed + elsewhere /= boundManaColorAtoms (CardSpec.surveyedEncoding card)
+
+boundManaColorAtoms :: Value.Value -> Int
+boundManaColorAtoms = decodedAtoms "Shares" (\atom -> case atom of Filter.Type.Shares Trait.Color (Anchor.Bound _ slot) -> Foldable.elem slot [Binding.producedMana, Binding.paidMana]; _ -> False)
+
 -- How many Filter.HeldByMatching atoms this card asks where `sourceFramed`
 -- admits them, and how many elsewhere: the positions
 -- Parun.Engine.SourceContext.framedWith fills Filter.Context's holderMatches in.
@@ -3857,7 +3888,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- modes, whose bound counts the graveyard of each candidate's controller;
     -- and Entrancing Lyre, against power, on an ACTIVATED ability.
     --
-    -- Exactly, against the mana value: Chthonian Nightmare, Shelob, Dread
+    -- Exactly, against the mana value: HELIOS One, Chthonian Nightmare, Shelob, Dread
     -- Weaver, Ink-Eyes, Servant of Oni Avatar, Gelatinous Cube, Geth, Lord of the Vault, Likeness Looter, Lazav, the Multifarious, League Guildmage (a spell's), Linessa, Zephyr Mage (an activated ability's announced X), The Mycosynth Gardens, Rydia, Summoner of Mist, Tamiyo, Compleated Sage, Sorin, Vengeful Bloodlord (an activated ability's announced X), Synthetic Counted, Announced, Wide, Paired, Total and Divided
     -- Verdict, Synthetic Wide Muster on a modal trigger, Spell Blast, Detonate, Disembowel, Kaervek's Purge, Deepfire Elemental, Ent-Draught Basin, Gorilla Shaman, Hearth Kami and Plaguebearer (an activated ability's announced X), Molder, Lullmage's Domination, Entrancing Melody, Dominate and Stolen by the Fae in a slot, and Fear of Change and Ornate Imitations in a reference
     -- pick, at the top level and
@@ -3930,6 +3961,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "each author's one operand is in the slot that names its bound"
       enclosingAmountCounts
       [ ("Celestine, the Living Saint", 1),
+        ("HELIOS One", 1),
         ("Puca's Covenant", 1),
         ("Puca's Mischief", 1),
         ("Kozilek's Command", 1),
@@ -4381,6 +4413,21 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             }
     Spec.assertEqWith s "a planted anchor in a target slot is an offence" (spentManaAnchorCounts (CardSpec.survey slotted)) (0, 1)
     Spec.assertBool s (spentManaAnchorOffends (CardSpec.survey slotted)) "and the lint says so"
+  -- Unprinted: a slot's mana compared anywhere but a clause's own "if"; only a
+  -- resolution's own context fills it (Parun.Engine.Resolve.Slots.framedByMana).
+  Spec.it s "CR 106.12a no card compares colors with a slot's mana outside a clause's condition" $ do
+    let offenders = fmap fst (filter (Foldable.any boundManaColorOffends . snd) pool)
+    Spec.assertEqWith s "the atom sits only in a clause's condition" (fmap (S.nameOf . Printing.card) offenders) []
+    assertAuthors s registry pool "each author's atom is in a clause's condition" boundManaColorCounts [("C.A.M.P.", 1)]
+    -- The rejected side: the atom in a target slot.
+    piker <- S.printingOf s registry "Goblin Piker"
+    let slotted =
+          (S.combinedFace piker)
+            { Face.spell =
+                Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Creatures (Just (Filter.Type.Shares Trait.Color (Anchor.Bound Nothing Binding.producedMana))))) Seq.empty
+            }
+    Spec.assertEqWith s "a planted atom in a target slot is an offence" (boundManaColorCounts (CardSpec.survey slotted)) (0, 1)
+    Spec.assertBool s (boundManaColorOffends (CardSpec.survey slotted)) "and the lint says so"
   Spec.it s "CR 303.4b no card asks IsHostOfSource where the source's host is unknown" $ do
     let offenders = fmap fst (filter (Foldable.any hostOfSourceOffends . snd) pool)
     Spec.assertEqWith s "the atom sits only where the host is supplied" (fmap (S.nameOf . Printing.card) offenders) []
@@ -6107,20 +6154,22 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "a planted reference is seen" (atoms planted) 1
   -- Unprinted: a PlayerRef.Together anywhere but an Effect.GainLife's player,
   -- whose arm alone sums a player it names twice into one event (CR 119.3,
-  -- Angel of Destiny's ruling), or a pay gate's payer or a quality's choosers,
+  -- Angel of Destiny's ruling), a draw's or a counted discard's, whose arms
+  -- take the named players as a set (CR 101.4, Cait, Cage Brawler's "you and
+  -- defending player each"), or a pay gate's payer or a quality's choosers,
   -- whose readers (Resolve.Common.apnapDecidersOf) ask once per seat (CR
   -- 118.12, Rhystic Lightning's "that permanent's controller or that player";
-  -- CR 101.4, Expert-Level Safe's "you and target opponent each"); every
-  -- other reader would act once per naming.
-  Spec.it s "CR 119.3 no card writes a PlayerRef.Together outside a life gain, a payer or a quality's choosers" $ do
+  -- CR 101.4, Expert-Level Safe's "you and target opponent each"); another
+  -- reader may act once per naming, as a mill's does.
+  Spec.it s "CR 119.3 no card writes a PlayerRef.Together outside a life gain, a draw, a counted discard, a payer or a quality's choosers" $ do
     let offenders = fmap fst (filter (Foldable.any ((/= 0) . strayTogethers) . snd) pool)
-    Spec.assertEqWith s "every Together is a life gain's, a payer or a quality's choosers" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "every Together is a life gain's, a draw's, a counted discard's, a payer or a quality's choosers" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: the same counter over a hand-built face finds one under a
-    -- draw and passes one under a gain.
+    -- mill and passes one under a gain.
     piker <- S.printingOf s registry "Goblin Piker"
     let together = PlayerRef.Together (PlayerRef.Relative PlayerRelation.You :| [PlayerRef.Relative PlayerRelation.Opponent])
         planted effect = (S.combinedFace piker) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger (TriggerCondition.Enters (EntersTrigger.matching (Filter.Type.HasCardType CardType.Creature))) effect]}
-    Spec.assertEqWith s "a planted draw is seen" (strayTogethers (CardSpec.survey (planted (Effect.Draw (Draw.MkDraw together (Quantity.Type.Literal 1) Nothing Nothing))))) 1
+    Spec.assertEqWith s "a planted mill is seen" (strayTogethers (CardSpec.survey (planted (Effect.Mill (Mill.MkMill together (Quantity.Type.Literal 1) Nothing Nothing))))) 1
     Spec.assertEqWith s "a planted gain is not" (strayTogethers (CardSpec.survey (planted (Effect.GainLife (PlayerQuantity.MkPlayerQuantity together (Quantity.Type.Literal 1)))))) 0
     lightning <- S.printingOf s registry "Rhystic Lightning"
     let struck = CardSpec.survey (S.combinedFace lightning)
@@ -6128,6 +6177,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     safe <- S.printingOf s registry "Expert-Level Safe"
     let cracked = CardSpec.survey (S.combinedFace safe)
     Spec.assertEqWith s "Expert-Level Safe's two choosers are passed" (CardSpec.surveyedAtoms (Text.pack "Together") cracked, strayTogethers cracked) (1, 0)
+    cait <- S.printingOf s registry "Cait, Cage Brawler"
+    let brawling = CardSpec.survey (S.combinedFace cait)
+    Spec.assertEqWith s "Cait, Cage Brawler's drawers and discarders are passed" (CardSpec.surveyedAtoms (Text.pack "Together") brawling, strayTogethers brawling) (2, 0)
   -- Unprinted: a "loses all abilities" that takes only the mana abilities
   -- (Modification.LoseAllAbilities).
   Spec.it s "CR 613.1f no card loses only its mana abilities" $ do

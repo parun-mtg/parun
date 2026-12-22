@@ -819,7 +819,7 @@ eventBindingsOver board atEvent gs bearerBecame becameInGraveyard bearer you con
   -- reason: matchesTrigger accepts only a GameEvent.TappedForMana whose
   -- permanent IS the bearer's host, so the id is always there.
   (TriggerCondition.TappedForMana (TappedForManaTrigger.MkTappedForManaTrigger TappedPermanent.Attached _ _), GameEvent.TappedForMana tapped) ->
-    Binding.setManaSource (TappedForMana.permanent tapped) Map.empty
+    Binding.setProducedMana (TappedForMana.mana tapped) (Binding.setManaSource (TappedForMana.permanent tapped) Map.empty)
   -- The same slot for the bystander reading: Vernal Bloom's "its controller"
   -- reads it through PlayerRef.HolderOfBound. "That player" is the tapping
   -- player instead (Manabarbs, Mana Flare), who differs where an effect lets
@@ -829,7 +829,7 @@ eventBindingsOver board atEvent gs bearerBecame becameInGraveyard bearer you con
   -- only a GameEvent.TappedForMana, which carries the permanent and the player
   -- outright.
   (TriggerCondition.TappedForMana (TappedForManaTrigger.MkTappedForManaTrigger (TappedPermanent.Matching _) _ _), GameEvent.TappedForMana tapped) ->
-    Binding.setTriggerPlayer (TappedForMana.player tapped) (Binding.setManaSource (TappedForMana.permanent tapped) Map.empty)
+    Binding.setTriggerPlayer (TappedForMana.player tapped) (Binding.setProducedMana (TappedForMana.mana tapped) (Binding.setManaSource (TappedForMana.permanent tapped) Map.empty))
   -- CR 605.1b's resolution read off the bearer's own mana ability: the permanent
   -- needs no slot -- it IS the bearer, whom Binding.triggerSource already names
   -- -- and what the payload reads instead is how much mana the activation made,
@@ -2108,12 +2108,13 @@ eventBindingSlots cond = case cond of
   TriggerCondition.BecomesTapState watched -> case BecomesTapState.batching watched of
     Batching.EachOccurrence -> Set.singleton (Binding.tapStatePermanent (BecomesTapState.status watched))
     Batching.OneOrMore -> Set.singleton Binding.eventAmount
-  -- The permanent tapped for mana, which the arm above stamps for every
-  -- match: Wild Growth reads it through PlayerRef.HolderOfBound. The same slot
-  -- for the bystander reading and the tapping player beside it.
+  -- The permanent tapped for mana and the mana it produced, which the arm above
+  -- stamps for every match: Wild Growth reads the first through
+  -- PlayerRef.HolderOfBound, C.A.M.P. the second. The same slots for the
+  -- bystander reading and the tapping player beside them.
   TriggerCondition.TappedForMana t -> case TappedForManaTrigger.permanent t of
-    TappedPermanent.Attached -> Set.singleton Binding.manaSource
-    TappedPermanent.Matching _ -> Set.fromList [Binding.manaSource, Binding.triggerPlayer]
+    TappedPermanent.Attached -> Set.fromList [Binding.manaSource, Binding.producedMana]
+    TappedPermanent.Matching _ -> Set.fromList [Binding.manaSource, Binding.producedMana, Binding.triggerPlayer]
   -- A deliberate empty: Caged Sun's "that color" is the bearer's chosen color,
   -- and it names no source. A card that did would take manaSource.
   TriggerCondition.AbilityAddsMana {} -> Set.empty

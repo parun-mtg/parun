@@ -145,8 +145,6 @@ import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.Mana as Mana.Type
-import qualified Parun.Types.ManaRetention as ManaRetention
-import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.ManaValueIs as ManaValueIs
 import qualified Parun.Types.MatchScope as MatchScope
@@ -753,7 +751,7 @@ stage registry board =
                     GameState.turnsBegun = Map.singleton TurnKind.AnyTurn (turnsBegunBy base active (Board.turn board)),
                     GameState.manaPool =
                       Map.fromList
-                        (fmap (\(seat, pid) -> (pid, Mana.Type.MkMana (fmap plainUnit (Seat.manaPool seat)))) (filter (\(seat, _) -> not (Foldable.null (Seat.manaPool seat))) (NonEmpty.toList seated))),
+                        (fmap (\(seat, pid) -> (pid, Mana.Type.MkMana (fmap ManaUnit.plain (Seat.manaPool seat)))) (filter (\(seat, _) -> not (Foldable.null (Seat.manaPool seat))) (NonEmpty.toList seated))),
                     GameState.players = Map.mapWithKey (\pid p -> p {Player.life = Map.findWithDefault (Player.life p) pid lives, Player.counters = Map.findWithDefault (Player.counters p) pid counters, Player.graveyardOrder = Map.findWithDefault (Player.graveyardOrder p) pid orders, Player.draftNotes = Map.findWithDefault (Player.draftNotes p) pid notes, Player.speed = Map.findWithDefault (Player.speed p) pid speeds, Player.eventTeam = Map.findWithDefault (Player.eventTeam p) pid eventTeams}) (GameState.players base),
                     GameState.crowns = crowns
                   }
@@ -836,21 +834,6 @@ recordStickerSheets registry seated board =
             gs = Staged.state sofar
         pure sofar {Staged.state = gs {GameState.players = Map.adjust bring pid (GameState.players gs)}}
    in Foldable.foldlM record board seated
-
--- | One unrestricted unit of a type, as a board floats it (CR 106.4).
-plainUnit :: ManaType.ManaType -> ManaUnit.ManaUnit
-plainUnit manaType =
-  ManaUnit.MkManaUnit
-    { ManaUnit.manaType = manaType,
-      ManaUnit.tags = Set.empty,
-      ManaUnit.retention = ManaRetention.Ordinary,
-      ManaUnit.restrictions = Set.empty,
-      ManaUnit.rider = Nothing,
-      ManaUnit.spendTrigger = Nothing,
-      ManaUnit.sourceChoices = Nothing,
-      ManaUnit.sourceLastExiled = Nothing,
-      ManaUnit.producer = Nothing
-    }
 
 -- | CR 506.2 / CR 507.1: a board past the beginning of combat has its defending
 -- players settled already, so the turn-based action that step would have taken
