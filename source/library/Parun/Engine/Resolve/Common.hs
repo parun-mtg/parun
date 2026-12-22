@@ -4787,7 +4787,7 @@ expandGrant legal resolving controller source gs modification = case modificatio
               let pc = lenderOf oid
                   abilities = filter (Projection.lendsKind only loyalty) (Projection.intrinsicManaAbilitiesOf pc <> PC.activatedAbilities pc)
                   keywords = foldMap (\(k, n) -> recorded k n Nothing []) (Map.toAscList (PC.keywords pc)) <> foldMap (\l -> recorded (LentKeyword.keyword l) (LentKeyword.instances l) (Just (LentKeyword.lender l)) (LentKeyword.restrictions l)) (PC.lentKeywords pc)
-               in fmap (Modification.GainAbility . GrantedAbility.Activated . named . withDelayed oid) abilities <> fmap Modification.GainLentKeyword keywords <> fmap (Modification.GainAbility . GrantedAbility.Player) (Projection.lentCostRows resolving pc)
+               in fmap (Modification.GainAbility . GrantedAbility.Activated . named . withDelayed oid) abilities <> fmap Modification.GainLentKeyword keywords <> fmap (Modification.GainAbility . GrantedAbility.Player) (Projection.lentCostRows resolving (fmap named abilities) keywords pc)
          in foldMap lent lenders
   _ -> [modification]
 
