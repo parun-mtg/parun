@@ -371,8 +371,8 @@ data Face card = MkFace
     copyability :: Copyability.Copyability,
     -- | CR 118.8: this face's printed additional costs, paid at the same time as
     -- the spell's mana cost (Village Rites). Read off the card, or the copy
-    -- stamp's values where it carries one (Game.castingFaceOf), less a layer-6
-    -- wipe reaching the spell (CR 113.6d, Parun.Engine.Projection.View.wipedFace). CR 118.8d: this does not
+    -- stamp's values where it carries one (Game.castingFaceOf), as the spell
+    -- states it on the stack (Parun.Engine.Projection.View.faceAsCast). CR 118.8d: this does not
     -- change the card's mana cost, so 'manaCost' above and every reader of mana
     -- value is unaffected.
     --

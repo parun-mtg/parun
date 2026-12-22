@@ -70,6 +70,7 @@ import qualified Parun.Codec.InstructionRSpec
 import qualified Parun.Codec.InstructionRewriteSpec
 import qualified Parun.Codec.InterveningCheckSpec
 import qualified Parun.Codec.JoinAttackSpec
+import qualified Parun.Codec.KeepOneOfTopSpec
 import qualified Parun.Codec.KeptDrawUnrevealedSpec
 import qualified Parun.Codec.KeywordCostPartSpec
 import qualified Parun.Codec.KeywordCostRestrictionSpec
@@ -143,6 +144,7 @@ spec s = do
   Parun.Codec.LethalDamageSpec.spec s
   Parun.Codec.LegalityTableSpec.spec s
   Parun.Codec.LentKeywordSpec.spec s
+  Parun.Codec.KeepOneOfTopSpec.spec s
   Parun.Codec.KeptDrawUnrevealedSpec.spec s
   Parun.Codec.FromAnywhereSpec.spec s
   Parun.Codec.FacedDilemmaSpec.spec s

@@ -15,6 +15,7 @@ import qualified Parun.Codec.TriggeredAbilitySourceSpec as TriggeredAbilitySourc
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Acquisition as Acquisition
+import qualified Parun.Types.AloneAmong as AloneAmong
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
@@ -110,8 +111,10 @@ spec s = Spec.describe s "Parun.Codec.LastKnown" $ do
           LastKnown.chosenObjects = Map.singleton Acquisition.Own (Set.singleton (ObjectId.MkObjectId 11)),
           LastKnown.acquisition = Acquisition.Copied (Timestamp.MkTimestamp 5),
           LastKnown.attacking = False,
+          LastKnown.attackingAlone = Set.empty,
           LastKnown.attackTarget = Nothing,
           LastKnown.blocking = Just (Set.fromList [ObjectId.MkObjectId 12, ObjectId.MkObjectId 13]),
+          LastKnown.blockingAlone = True,
           LastKnown.bandmates = Set.singleton (ObjectId.MkObjectId 14),
           LastKnown.protector = Just (PlayerId.MkPlayerId 7),
           LastKnown.paidCosts = Map.singleton (Keyword.Offspring (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) [])) (Map.singleton (KeywordInstance.Own 1) 1),
@@ -148,7 +151,7 @@ spec s = Spec.describe s "Parun.Codec.LastKnown" $ do
           <> minimalJson
           <> ",\"face\":\"Angelic Enforcer\""
           <> ",\"attached\":[9],\"host\":{\"type\":\"ToPlayer\",\"value\":11}"
-          <> ",\"chosenNames\":[{\"key\":{\"type\":\"Own\"},\"value\":{\"8\":[\"Goblin Piker\"]}}],\"chosenPlayers\":[{\"key\":{\"type\":\"Copied\",\"value\":5},\"value\":[{\"key\":{\"type\":\"Promised\",\"value\":[{\"type\":\"Food\"},{\"type\":\"Own\",\"value\":1}]},\"value\":3}]}],\"chosenColors\":[{\"key\":{\"type\":\"Own\"},\"value\":[\"Green\"]}],\"chosenSubtype\":[{\"key\":{\"type\":\"Copied\",\"value\":6},\"value\":[\"Goblin\"]}],\"chosenCardType\":[{\"key\":{\"type\":\"Own\"},\"value\":[\"Creature\",\"Land\"]}],\"chosenNumber\":[{\"key\":{\"type\":\"Own\"},\"value\":[5,7]}],\"chosenNumberBy\":[{\"key\":{\"type\":\"Own\"},\"value\":{\"3\":2}}],\"chosenObjects\":[{\"key\":{\"type\":\"Own\"},\"value\":[11]}],\"acquisition\":{\"type\":\"Copied\",\"value\":5},\"attacking\":false,\"attackTarget\":null,\"blocking\":[12,13],\"bandmates\":[14],\"protector\":7"
+          <> ",\"chosenNames\":[{\"key\":{\"type\":\"Own\"},\"value\":{\"8\":[\"Goblin Piker\"]}}],\"chosenPlayers\":[{\"key\":{\"type\":\"Copied\",\"value\":5},\"value\":[{\"key\":{\"type\":\"Promised\",\"value\":[{\"type\":\"Food\"},{\"type\":\"Own\",\"value\":1}]},\"value\":3}]}],\"chosenColors\":[{\"key\":{\"type\":\"Own\"},\"value\":[\"Green\"]}],\"chosenSubtype\":[{\"key\":{\"type\":\"Copied\",\"value\":6},\"value\":[\"Goblin\"]}],\"chosenCardType\":[{\"key\":{\"type\":\"Own\"},\"value\":[\"Creature\",\"Land\"]}],\"chosenNumber\":[{\"key\":{\"type\":\"Own\"},\"value\":[5,7]}],\"chosenNumberBy\":[{\"key\":{\"type\":\"Own\"},\"value\":{\"3\":2}}],\"chosenObjects\":[{\"key\":{\"type\":\"Own\"},\"value\":[11]}],\"acquisition\":{\"type\":\"Copied\",\"value\":5},\"attacking\":false,\"attackTarget\":null,\"blocking\":[12,13],\"blockingAlone\":true,\"bandmates\":[14],\"protector\":7"
           <> ",\"paidCosts\":[{\"key\":{\"type\":\"Offspring\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}},\"value\":[{\"key\":{\"type\":\"Own\",\"value\":1},\"value\":1}]}]"
           <> ",\"castUsing\":{\"type\":\"Flash\"}"
           <> ",\"spliced\":[16,17],\"targets\":{\"target\":[{\"type\":\"ToCreature\",\"value\":18}]}"
@@ -195,8 +198,10 @@ spec s = Spec.describe s "Parun.Codec.LastKnown" $ do
           LastKnown.chosenObjects = Map.empty,
           LastKnown.acquisition = Acquisition.Own,
           LastKnown.attacking = True,
+          LastKnown.attackingAlone = Set.singleton AloneAmong.EveryAttacker,
           LastKnown.attackTarget = Just (AttackTarget.OfPlaneswalker (ObjectId.MkObjectId 8)),
           LastKnown.blocking = Nothing,
+          LastKnown.blockingAlone = False,
           LastKnown.bandmates = Set.empty,
           LastKnown.protector = Nothing,
           LastKnown.paidCosts = Map.empty,
@@ -229,7 +234,7 @@ spec s = Spec.describe s "Parun.Codec.LastKnown" $ do
           <> ",\"copiable\":"
           <> minimalJson
           <> ",\"attached\":[]"
-          <> ",\"chosenNames\":[],\"attacking\":true,\"attackTarget\":{\"type\":\"OfPlaneswalker\",\"value\":8},\"blocking\":null,\"protector\":null"
+          <> ",\"chosenNames\":[],\"attacking\":true,\"attackingAlone\":[\"EveryAttacker\"],\"attackTarget\":{\"type\":\"OfPlaneswalker\",\"value\":8},\"blocking\":null,\"protector\":null"
           <> ",\"zone\":\"Stack\"} "
       )
   Spec.it s "has a schema" $

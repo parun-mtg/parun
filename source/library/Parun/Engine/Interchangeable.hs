@@ -1023,7 +1023,8 @@ attackedLastTurnNames oid entry = case entry of
 -- token's creator (CR 201.5a, textNames), a spell or ability on the stack that
 -- took it as a target (CR 601.2c) or that named it as something an instruction
 -- produced, and a spell whose gift promise is for the instance it grants (CR
--- 702.174a, Parun.Types.KeywordInstance). Binding's other three fields carry no
+-- 702.174a, Parun.Types.KeywordInstance) or that was cast for the blitz it
+-- grants (CR 702.152b, Object.castInstance). Binding's other three fields carry no
 -- object -- an amount, a Seq of mode indices, and a copiable-values snapshot,
 -- but for a copied or merged token's creator, which textNames reads off the
 -- stamp.
@@ -1033,7 +1034,8 @@ attackedLastTurnNames oid entry = case entry of
 -- granters of a promised gift for mana, so dropping it leaves the suite green.
 -- So is the creator arm: no board in the suite chooses between two mana
 -- sources one of which created an emblem. So is the damage arm: no board
--- chooses between two sources one of which damaged an Ogre Enforcer.
+-- chooses between two sources one of which damaged an Ogre Enforcer. So is the
+-- blitz arm: no board chooses between two sources one of which granted it.
 --
 -- A spell's targets reach Object.bindings at CR 601.2c (Cast.castProposed), so
 -- the window CR 601.2g opens for that same cast sees them, as it does every
@@ -1060,6 +1062,7 @@ namedByAnother oid gs =
           && ( (Object.attachedTo obj >>= Recipient.objectOf) == Just oid
                  || Foldable.any (bindingNames oid) (Map.elems (Object.bindings obj))
                  || Foldable.any (Monoid.getAny . Mentions.playerChoiceNames (unread oid)) (foldMap Map.keys (Object.chosenPlayers obj))
+                 || Foldable.any (Monoid.getAny . Mentions.keywordInstanceNames (unread oid)) (Object.castInstance obj)
                  || Foldable.any (Set.member oid) (Object.chosenObjects obj)
                  || Object.creator obj == Just oid
                  || Map.member oid (Object.damageBySource obj)

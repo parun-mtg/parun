@@ -21,10 +21,12 @@ import qualified Parun.Types.QualityChooser as QualityChooser.Type
 -- | A bare object keyed by the record's field names, @linked@ and @secret@
 -- defaulting to False and @chooser@ to the resolving controller. Refuses each
 -- player choosing anything but a word or one subtype at the first ordinal in
--- the open, or a number in secret (ChooseQuality.chooser).
+-- the open, or a number in secret (ChooseQuality.chooser), and a card name,
+-- which Effect.ChooseCardName chooses.
 codec :: Codec.Codec ChooseQuality.ChooseQuality
 codec =
   let printed choice = case (ChooseQuality.chooser choice, ChooseQuality.quality choice) of
+        (_, ChosenQuality.Type.CardName _) -> Left (Text.pack "ChooseQuality: a card name chosen as an effect resolves is ChooseCardName's")
         (QualityChooser.Type.Player _, _) -> Right choice
         (QualityChooser.Type.EachPlayer _, ChosenQuality.Type.Word _)
           | not (ChooseQuality.secret choice) -> Right choice

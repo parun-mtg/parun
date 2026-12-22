@@ -984,7 +984,7 @@ stackIdOf pending gs = maybe (Game.freshObjectId gs) (\abilId -> (abilId, gs)) (
 perGameRecord :: PendingTrigger.PendingTrigger -> Maybe AbilityTriggered.AbilityTriggered
 perGameRecord pending = case TriggeredAbility.limit (PendingTrigger.ability pending) of
   TriggerLimit.Unlimited -> Nothing
-  TriggerLimit.OncePerTurn _ -> Nothing
+  TriggerLimit.PerTurn _ -> Nothing
   TriggerLimit.OncePerGame ->
     Just
       AbilityTriggered.MkAbilityTriggered

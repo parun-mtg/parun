@@ -39,6 +39,7 @@ import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.ActiveCopy as ActiveCopy
 import qualified Parun.Types.ActiveCopyCast as ActiveCopyCast
+import qualified Parun.Types.AloneAmong as AloneAmong
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
 import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.AttackTarget as AttackTarget
@@ -1178,6 +1179,23 @@ recordDefending oid c =
 isAttacking :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isAttacking oid gs = Map.member oid (Combat.attackers (TurnRegisters.combat (GameState.turn gs)))
 
+-- CR 506.5 / 506.6: the AloneAmong groups among which this creature is attacking
+-- alone; empty for a creature that is not attacking. The one reading behind the
+-- live Filter.attackingAlone and CR 608.2h's LastKnown.attackingAlone.
+attackingAloneAmong :: ObjectId.ObjectId -> GameState.GameState -> Set.Set AloneAmong.AloneAmong
+attackingAloneAmong oid gs =
+  let attackers = Combat.attackers (TurnRegisters.combat (GameState.turn gs))
+   in case Map.lookup oid attackers of
+        Nothing -> Set.empty
+        Just target ->
+          let others = Map.delete oid attackers
+              alone group = case group of
+                AloneAmong.EveryAttacker -> Map.null others
+                AloneAmong.AttackersOfItsPlayer -> case target of
+                  AttackTarget.OfPlayer _ -> Foldable.notElem target (Map.elems others)
+                  _ -> False
+           in Set.fromList (filter alone [minBound .. maxBound])
+
 -- CR 508.1b: what this creature is attacking. Nothing for a creature CR 506.4c
 -- has left attacking nothing, whose Combat.attackers entry stands but which "is
 -- not attacking any player, planeswalker, or battle" -- Combat.attackingNothing
@@ -1339,6 +1357,15 @@ overLastKnownChoices field f lk = case field of
 -- differently -- sourceIsToken's posture one field over.
 isBlocking :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isBlocking oid = Maybe.isJust . blockingOf oid
+
+-- CR 506.5: is this creature blocking, and no other creature? A creature left
+-- blocking nothing (Combat.blockingNothing) still counts, as itself or as the
+-- other. The one reading behind the live Filter.blockingAlone and CR 608.2h's
+-- LastKnown.blockingAlone.
+isBlockingAlone :: ObjectId.ObjectId -> GameState.GameState -> Bool
+isBlockingAlone oid gs =
+  let c = TurnRegisters.combat (GameState.turn gs)
+   in Set.unions (Combat.blockingNothing c : Map.elems (Combat.blockers c)) == Set.singleton oid
 
 -- CR 509.1g: WHICH attackers this creature is blocking, Nothing where it is not
 -- blocking. The ONE fold: an empty set is a creature in Combat.blockingNothing,

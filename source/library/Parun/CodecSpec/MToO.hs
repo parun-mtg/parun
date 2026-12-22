@@ -69,6 +69,7 @@ import qualified Parun.Codec.MovedBetweenSpec
 import qualified Parun.Codec.MovedKindsSpec
 import qualified Parun.Codec.MovedSpec
 import qualified Parun.Codec.NameChooserSpec
+import qualified Parun.Codec.NameSourceSpec
 import qualified Parun.Codec.NamedCopySourceSpec
 import qualified Parun.Codec.NamesAreSpec
 import qualified Parun.Codec.NextDamageOutcomeSpec
@@ -216,3 +217,4 @@ spec s = do
   Parun.Codec.NoteKindSpec.spec s
   Parun.Codec.NotedSpec.spec s
   Parun.Codec.ModeMemorySpec.spec s
+  Parun.Codec.NameSourceSpec.spec s

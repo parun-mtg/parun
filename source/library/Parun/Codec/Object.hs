@@ -175,6 +175,7 @@ codec =
       <*> Fields.defaulted "castBy" (Object.castBy defaults) (Common.maybe PlayerId.codec) Object.castBy
       <*> Fields.defaulted "landPlayedBy" (Object.landPlayedBy defaults) (Common.maybe PlayerId.codec) Object.landPlayedBy
       <*> Fields.defaulted "castUsing" (Object.castUsing defaults) (Common.maybe Keyword.codec) Object.castUsing
+      <*> Fields.defaulted "castInstance" (Object.castInstance defaults) (Common.maybe KeywordInstance.codec) Object.castInstance
       <*> Fields.defaulted "enteredUsing" (Object.enteredUsing defaults) (Common.maybe Keyword.codec) Object.enteredUsing
       <*> Fields.defaulted "castGrants" (Object.castGrants defaults) (Common.list Keyword.codec) Object.castGrants
       <*> Fields.defaulted "castCostChanges" (Object.castCostChanges defaults) (Common.list CostReduction.codec) Object.castCostChanges

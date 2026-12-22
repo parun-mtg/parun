@@ -235,6 +235,7 @@ spec s = Spec.describe s "Parun.Codec.Object" $ do
           Object.castBy = Just (PlayerId.MkPlayerId 2),
           Object.landPlayedBy = Just (PlayerId.MkPlayerId 3),
           Object.castUsing = Just Keyword.JumpStart,
+          Object.castInstance = Just (KeywordInstance.Own 3),
           Object.enteredUsing = Just Keyword.Persist,
           Object.castGrants = [Keyword.Retrace, Keyword.Convoke],
           Object.castCostChanges = [CostReduction.MkCostReduction (ManaCost.MkManaCost [ManaSymbol.Generic 8]) [] (Quantity.Literal 1) Nothing Nothing True CostDirection.More],
@@ -296,6 +297,7 @@ spec s = Spec.describe s "Parun.Codec.Object" $ do
           <> ",\"announcedX\":20,\"castFrom\":{\"type\":\"FromZone\",\"value\":\"Graveyard\"}"
           <> ",\"castBy\":2,\"landPlayedBy\":3"
           <> ",\"castUsing\":{\"type\":\"JumpStart\"}"
+          <> ",\"castInstance\":{\"type\":\"Own\",\"value\":3}"
           <> ",\"enteredUsing\":{\"type\":\"Persist\"}"
           <> ",\"castGrants\":[{\"type\":\"Retrace\"},{\"type\":\"Convoke\"}]"
           <> ",\"castCostChanges\":[{\"amount\":[{\"type\":\"Generic\",\"value\":8}],\"perEach\":{\"type\":\"Literal\",\"value\":1},\"noneTargeted\":true,\"direction\":\"More\"}]"

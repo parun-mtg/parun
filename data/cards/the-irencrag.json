@@ -88,7 +88,10 @@
                           },
                           "modification": {
                             "type": "SetName",
-                            "value": "Everflame, Heroes' Legacy"
+                            "value": {
+                              "type": "Printed",
+                              "value": "Everflame, Heroes' Legacy"
+                            }
                           },
                           "ref": {
                             "type": "InSlot",

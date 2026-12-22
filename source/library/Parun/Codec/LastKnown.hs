@@ -6,6 +6,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Parun.Codec.Acquisition as Acquisition
+import qualified Parun.Codec.AloneAmong as AloneAmong
 import qualified Parun.Codec.AttackTarget as AttackTarget
 import qualified Parun.Codec.CardName as CardName
 import qualified Parun.Codec.CardType as CardType
@@ -67,8 +68,10 @@ codec =
       <*> Fields.defaulted "chosenObjects" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.set ObjectId.codec))) LastKnown.chosenObjects
       <*> Fields.defaulted "acquisition" Acquisition.Own Acquisition.codec LastKnown.acquisition
       <*> Fields.required "attacking" Common.boolean LastKnown.attacking
+      <*> Fields.defaulted "attackingAlone" Set.empty (Common.set AloneAmong.codec) LastKnown.attackingAlone
       <*> Fields.required "attackTarget" (Common.maybe AttackTarget.codec) LastKnown.attackTarget
       <*> Fields.required "blocking" (Common.maybe (Common.set ObjectId.codec)) LastKnown.blocking
+      <*> Fields.defaulted "blockingAlone" False Common.boolean LastKnown.blockingAlone
       <*> Fields.defaulted "bandmates" Set.empty (Common.set ObjectId.codec) LastKnown.bandmates
       <*> Fields.required "protector" (Common.maybe PlayerId.codec) LastKnown.protector
       <*> Fields.defaulted "paidCosts" Map.empty (Common.keyedList (Common.keyValue Keyword.codec (Common.keyedList (Common.keyValue KeywordInstance.codec Common.natural)))) LastKnown.paidCosts

@@ -123,6 +123,7 @@ import qualified Parun.Types.StickerRef as StickerRef
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.Supertype as Supertype
+import qualified Parun.Types.TallyShare as TallyShare
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.TimeTravelChoice as TimeTravelChoice
@@ -936,7 +937,7 @@ combatReplaySpec s =
         -- between the exile and the sacrifice. What the second assertion pins is
         -- that a ChooseSacrifices entry still does not answer it.
         Spec.it s "ChooseExilesTotalling records and replays a Set ObjectId" $ do
-          let p = Prompt.ChooseExilesTotalling decider S.alice oid CardTally.ManaValue [(oid, 1), (ObjectId.MkObjectId 8, 2)] Comparison.AtLeast 3 0
+          let p = Prompt.ChooseExilesTotalling decider S.alice oid CardTally.ManaValue [(oid, TallyShare.Amount 1), (ObjectId.MkObjectId 8, TallyShare.Amount 2)] Comparison.AtLeast 3 0
               answer = Set.singleton (ObjectId.MkObjectId 8)
           Spec.assertEqWith s "round trip" (Replay.decode p (Replay.encode p answer)) (Just answer)
           Spec.assertEqWith
@@ -951,7 +952,7 @@ combatReplaySpec s =
           Spec.assertEqWith
             s
             "every candidate"
-            (Replay.defaultAnswer (Prompt.ChooseExilesTotalling decider S.alice oid CardTally.ManaValue [(oid, 1), (ObjectId.MkObjectId 8, 2)] Comparison.AtLeast 3 0))
+            (Replay.defaultAnswer (Prompt.ChooseExilesTotalling decider S.alice oid CardTally.ManaValue [(oid, TallyShare.Amount 1), (ObjectId.MkObjectId 8, TallyShare.Amount 2)] Comparison.AtLeast 3 0))
             (Set.fromList [oid, ObjectId.MkObjectId 8])
         -- CR 702.122a / 701.21a: the act decides the Response, so a tap answer
         -- never pays a sacrifice nor the reverse.

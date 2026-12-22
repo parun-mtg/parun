@@ -3597,7 +3597,8 @@ acquireChoices copiedSpell acquisition mOriginal subject =
           Object.chosenNumber = maybe Map.empty (\o -> maybe Map.empty (Map.singleton acquisition) (Map.lookup (Object.acquisition o) (Object.chosenNumber o))) mOriginal,
           Object.boughtBack = Foldable.any Object.boughtBack mOriginal,
           Object.unannounced = Maybe.isNothing mOriginal,
-          Object.castUsing = mOriginal >>= Object.castUsing
+          Object.castUsing = mOriginal >>= Object.castUsing,
+          Object.castInstance = mOriginal >>= Object.castInstance
         }
 
 -- CR 702.34a / 702.127a / 702.133a / 702.180a: the exile-as-it-leaves-the-stack

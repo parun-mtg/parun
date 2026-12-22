@@ -12,6 +12,7 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Traversable as Traversable
@@ -171,6 +172,9 @@ chooseEntryOptionAs candidate options oid = do
 -- (CR 607.5, Game.linkedPile) that the Filter matches, and is marked on its
 -- link, the pile's other cards unmarked (Game.markChosenExile). Proved by
 -- data/scenarios/koh-the-face-stealer-has-the-triggered-ability-of-the-last-chosen-card.json.
+--
+-- A card name (CR 201.4) is always asked, its offer being the Oracle card
+-- reference, and judged by Parun.Interpreter.policingCardNames.
 chooseQuality :: ChosenQuality.ChosenQuality Keyword.Type.Keyword -> PlayerId.PlayerId -> Maybe AbilityName.AbilityName -> Acquisition.Acquisition -> ObjectId.ObjectId -> Game.Type.Game [AnnouncedChoice.AnnouncedChoice]
 chooseQuality quality chooser reader acquisition oid = case quality of
   ChosenQuality.Colors range offered among -> do
@@ -274,6 +278,11 @@ chooseQuality quality chooser reader acquisition oid = case quality of
     picked <- Game.chooseAmong (\decider who -> Prompt.ChooseCardFromAmong decider who oid) chooser candidates
     Foldable.for_ picked $ \card -> State.modify' (Game.markChosenExile (Set.fromList whole) (Just card))
     pure (fmap AnnouncedChoice.MkCard (Maybe.maybeToList picked))
+  ChosenQuality.CardName restriction -> do
+    gs <- State.get
+    name <- Game.choose (Prompt.ChooseCardName (Decide.deciderFor chooser gs) chooser oid restriction Seq.empty) >>= Game.lookUpChosenName
+    State.modify' (Game.recordChoice Chosen.Names acquisition (const (Just (Map.singleton chooser (Set.singleton name)))) oid)
+    pure [AnnouncedChoice.MkName name]
 
 -- CR 608.2d: `chooser` picks a number from `least` through `most` (unbounded
 -- above where Nothing) for `oid`, less those in `except`: Nothing where none is
@@ -396,3 +405,4 @@ restoreQuality quality acquisition oid before = case quality of
     let mine = Map.keysSet (Map.filter (\link -> ExileLink.source link == oid && ExileLink.acquisition link == acquisition) (GameState.exiledWith gs))
         marked = Map.keysSet (Map.filter ExileLink.chosen (Map.restrictKeys (GameState.exiledWith before) mine))
      in Game.markChosenExile mine (Set.lookupMin marked) gs
+  ChosenQuality.CardName _ -> Game.restoreChoice Chosen.Names acquisition oid before

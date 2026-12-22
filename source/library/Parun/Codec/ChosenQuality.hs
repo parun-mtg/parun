@@ -81,7 +81,8 @@ codec keywordCodec =
           Arm.nullary "Parity" ChosenQuality.Parity,
           Arm.payload "Word" (Common.nonEmpty Common.text) ChosenQuality.Word (\x -> case x of ChosenQuality.Word y -> Just y; _ -> Nothing),
           Arm.nullary "Letter" ChosenQuality.Letter,
-          Arm.payload "ExiledCard" exiledCard (uncurry ChosenQuality.ExiledCard) (\x -> case x of ChosenQuality.ExiledCard pile cards -> Just (pile, cards); _ -> Nothing)
+          Arm.payload "ExiledCard" exiledCard (uncurry ChosenQuality.ExiledCard) (\x -> case x of ChosenQuality.ExiledCard pile cards -> Just (pile, cards); _ -> Nothing),
+          Arm.payload "CardName" (Filter.codec keywordCodec) ChosenQuality.CardName (\x -> case x of ChosenQuality.CardName y -> Just y; _ -> Nothing)
         ]
 
 tagOf :: ChosenQuality.ChosenQuality keyword -> String
@@ -94,3 +95,4 @@ tagOf x = case x of
   ChosenQuality.Word {} -> "Word"
   ChosenQuality.Letter -> "Letter"
   ChosenQuality.ExiledCard {} -> "ExiledCard"
+  ChosenQuality.CardName {} -> "CardName"

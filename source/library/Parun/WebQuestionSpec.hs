@@ -109,6 +109,7 @@ import qualified Parun.Types.GraveyardArrangement as GraveyardArrangement
 import qualified Parun.Types.HandActionIndex as HandActionIndex
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaCost as ManaCost
@@ -163,6 +164,7 @@ import qualified Parun.Types.TeamId as TeamId
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.ThrowResult as ThrowResult
+import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.WordFamily as WordFamily
 import qualified Parun.Types.Zone as Zone
@@ -278,6 +280,16 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "Cancel withdraws" (cancel (requestFor announcing prompt)) (Just (Question.Web.MkAnswer (R.Number 2)))
     Spec.assertEqWith s "and reads as the unpayable cost" (Protocol.decodeAnswer prompt (R.Number 2)) (Right CandidateCost.unpayable)
     Spec.assertEqWith s "no Cancel outside an announcement" (cancel (requestFor g1 prompt)) Nothing
+
+  Spec.it s "CR 702.152b two equal blitz instances are told apart by who granted one" $ do
+    bears <- S.printingOf s registry "Grizzly Bears"
+    let (granter, gs) = S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers)
+        cost = Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) []
+        blitzed which = (CandidateCost.plain (Just (Keyword.Blitz cost)) cost) {CandidateCost.instanced = Just which}
+        prompt = Prompt.ChooseCost (Decider.MkDecider S.alice) S.alice granter [blitzed (KeywordInstance.Own 1), blitzed (KeywordInstance.Granted granter (Timestamp.MkTimestamp 1) 1)] Seq.empty CostStep.Elsewhere
+        shown = Html.content (Question.Web.view Wording.unnamed (requestFor gs prompt) Question.Web.blank)
+    Spec.assertBool s (Text.isInfixOf (Text.pack "(blitz)") shown) "its own names nobody"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "(blitz from Grizzly Bears)") shown) "the granted one names its granter"
 
   Spec.it s "CR 122.1 an amount per permanent within the offer's total, refused outside it" $ do
     bears <- S.printingOf s registry "Grizzly Bears"

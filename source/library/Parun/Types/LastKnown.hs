@@ -8,6 +8,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Acquisition as Acquisition
+import qualified Parun.Types.AloneAmong as AloneAmong
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
@@ -214,6 +215,9 @@ data LastKnown = MkLastKnown
     -- A Bool, the whole of what Filter.attacking reports; what it was attacking
     -- is `attackTarget` below, because CR 506.4c separates the two.
     attacking :: !Bool,
+    -- | CR 506.5 / 506.6 / 608.2h: among which attackers it was attacking alone
+    -- as it left (Game.attackingAloneAmong).
+    attackingAlone :: !(Set.Set AloneAmong.AloneAmong),
     -- | CR 702.49c: WHAT it was attacking as it left, through Game.attackTargetOf
     -- -- the question ninjutsu asks of the creature it returned to hand,
     -- ObjectRef.AttackedBy of a Scorch Spitter killed in response, and
@@ -237,6 +241,9 @@ data LastKnown = MkLastKnown
     -- blocker: Baneclaw Marauder's "a creature blocking this creature dies"
     -- (Parun.Engine.Count.lastKnownView's Filter.blocked).
     blocking :: !(Maybe (Set.Set ObjectId.ObjectId)),
+    -- | CR 506.5 / 608.2h: was it blocking alone as it left
+    -- (Game.isBlockingAlone).
+    blockingAlone :: !Bool,
     -- | CR 702.22c: the creatures still attacking in its band as it left,
     -- through Game.bandmatesOf, read off TurnRegisters.combat before the object
     -- ceased: CR 506.4 then takes it out of combat, emptying the live read, and

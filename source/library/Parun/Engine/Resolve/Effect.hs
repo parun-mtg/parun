@@ -145,6 +145,7 @@ import qualified Parun.Types.PendingOrigin as PendingOrigin
 import qualified Parun.Types.PendingReplacementEffect as PendingReplacementEffect
 import qualified Parun.Types.PendingTrigger as PendingTrigger
 import qualified Parun.Types.PermanentActed as PermanentActed
+import qualified Parun.Types.PermissionCost as PermissionCost
 import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.PlanarDieRolled as PlanarDieRolled
 import qualified Parun.Types.PlanarRollCause as PlanarRollCause
@@ -315,8 +316,9 @@ instructionGatePaid runSubgame resolving source controller legal gate = do
 --      702.102a's fused face for a fuse card in the caster's hand, less the face
 --      CR 702.162a's or CR 702.146a's alternative cost is the only road to, when
 --      this offer states an alternative cost of its own (CR 118.9a).
---   3. WHAT IT COSTS (CR 118.9): `withoutPayingManaCost` or a stated
---      `payingInstead` (CR 702.94a); otherwise CR 601.2b's own candidates, and
+--   3. WHAT IT COSTS (CR 118.9): `withoutPayingManaCost`, the half's own mana
+--      value (`payingManaValue`) or a stated `payingInstead` (CR 702.94a);
+--      otherwise CR 601.2b's own candidates, and
 --      how mana may be spent toward it (CR 118.14's `spending`).
 --   4. MAY IT BE CAST AT ALL -- Cast.castableWhenOffered, asked BEFORE the
 --      prompt so no cast is offered that the announcement would reverse, and
@@ -349,11 +351,11 @@ instructionGatePaid runSubgame resolving source controller legal gate = do
 offerCastOnce :: Game.Type.Game Result.Result -> Filter.Context -> (ObjectId.ObjectId -> Filter.View -> Bool) -> [ObjectId.ObjectId] -> PlayerId.PlayerId -> CastObligation.CastObligation -> PermissionVerb.PermissionVerb -> Maybe PlayerId.PlayerId -> CastOffer.CastOffer -> Game.Type.Game (Maybe (ObjectId.ObjectId, Maybe ObjectId.ObjectId))
 offerCastOnce runSubgame context fits named caster optionality verb retake offer = do
   gs <- State.get
-  let -- Whether this offer states CR 118.9's alternative cost, in either of the
-      -- two wordings `applied` below reads. NOT `transformed`, which is CR
+  let -- Whether this offer states CR 118.9's alternative cost, in any of the
+      -- wordings `applied` below reads. NOT `transformed`, which is CR
       -- 712.8a's rider about which face goes on the stack and says nothing about
       -- payment.
-      alternative = CastOffer.withoutPayingManaCost offer || Maybe.isJust (CastOffer.payingInstead offer)
+      alternative = CastOffer.withoutPayingManaCost offer || Maybe.isJust (CastOffer.payingManaValue offer) || Maybe.isJust (CastOffer.payingInstead offer)
       -- CR 712.8a for the transformed rider; CR 709.3, CR 712.8b, CR 716.3 and
       -- CR 721.3 otherwise, via Game.castableFacesOf. Nothing for a card with no back face,
       -- CR 712.8a's cast having no face to put on the stack: an offer that cannot
@@ -418,8 +420,8 @@ offerCastOnce runSubgame context fits named caster optionality verb retake offer
       proposal oid face =
         let name = Face.name face
             -- CR 118.9a: at most ONE alternative cost, so the applied one
-            -- replaces the candidates rather than joining them; the two riders
-            -- are asked in order, free first. CR 118.9d in both cases -- an
+            -- replaces the candidates rather than joining them; the riders
+            -- are asked in order, free first. CR 118.9d in every case -- an
             -- alternative replaces only the MANA cost, so the face's additional
             -- costs ride along.
             --
@@ -440,6 +442,7 @@ offerCastOnce runSubgame context fits named caster optionality verb retake offer
             -- Cost.withOptionalAdditions add the same way.
             appliedOne
               | CastOffer.withoutPayingManaCost offer = Just (CandidateCost.plain (CastOffer.offeredBy offer) (Cost.withoutPayingManaCost priced))
+              | Just payment <- CastOffer.payingManaValue offer = Just (CandidateCost.plain (CastOffer.offeredBy offer) (Cost.permissionCost (PermissionCost.PayManaValue payment) priced))
               | otherwise = fmap (\c -> CandidateCost.plain (CastOffer.offeredBy offer) (c {Cost.Type.components = Cost.Type.components c <> Face.additionalCosts priced})) (CastOffer.payingInstead offer)
             applied = fmap (Cost.withSpendRules priced) . Foldable.concatMap (Cost.withOptionalAdditions caster oid proposed) . Foldable.concatMap (Cost.withOffering (Map.keysSet (Cost.spellKeywords caster oid proposed)) caster oid proposed) $ Foldable.concatMap (Cost.choiceVariants priced) (Maybe.maybeToList appliedOne)
             -- CR 708.4: a cast proposed face down is measured against the
@@ -448,9 +451,9 @@ offerCastOnce runSubgame context fits named caster optionality verb retake offer
             -- printing no text.
             proposed = Cast.asProposed oid name facing gs
             --
-            -- CR 113.6d: less the cost abilities a layer-6 wipe took from the
-            -- spell (Projection.wipedFace).
-            priced = Projection.wipedFace (Cost.asSpellProjected caster oid proposed) (if Facing.isFaceDown facing then Maybe.fromMaybe face (Cast.proposedFace oid name proposed) else face)
+            -- CR 113.6d / 612.1: its costs as the spell states them
+            -- (Projection.faceAsCast).
+            priced = Projection.faceAsCast (Cost.asSpellProjected caster oid proposed) (if Facing.isFaceDown facing then Maybe.fromMaybe face (Cast.proposedFace oid name proposed) else face)
             -- CR 601.2f: the offer's own reduction (CastOffer.reduction) rides
             -- every candidate, the printed cost and an alternative alike, so it
             -- applies after any increase. The cast is then handed these
