@@ -127,13 +127,26 @@
                           "ref": {
                             "type": "InSlot",
                             "value": "self"
-                          }
+                          },
+                          "slot": "placed"
                         }
                       },
                       {
-                        "type": "ArmDelayedTrigger",
+                        "type": "ForEachNumber",
                         "value": {
-                          "name": "damage"
+                          "body": [
+                            {
+                              "type": "ArmDelayedTrigger",
+                              "value": {
+                                "name": "damage"
+                              }
+                            }
+                          ],
+                          "slot": "occurrence",
+                          "upTo": {
+                            "type": "InSlot",
+                            "value": "placed"
+                          }
                         }
                       }
                     ]

@@ -252,13 +252,26 @@
                           "ref": {
                             "type": "InSlot",
                             "value": "self"
-                          }
+                          },
+                          "slot": "placed"
                         }
                       },
                       {
-                        "type": "ArmDelayedTrigger",
+                        "type": "ForEachNumber",
                         "value": {
-                          "name": "counter and trample"
+                          "body": [
+                            {
+                              "type": "ArmDelayedTrigger",
+                              "value": {
+                                "name": "counter and trample"
+                              }
+                            }
+                          ],
+                          "slot": "occurrence",
+                          "upTo": {
+                            "type": "InSlot",
+                            "value": "placed"
+                          }
                         }
                       }
                     ]

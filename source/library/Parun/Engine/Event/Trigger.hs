@@ -3818,8 +3818,8 @@ isReflexive entry = TriggeredAbility.condition (DelayedTrigger.ability entry) ==
 -- One firing, whatever the batch holds. CR 603.12a's second sentence wants
 -- exactly that for a cost payable several times, and delayedPending's `spent`
 -- retires the entry immediately after, an expiry-less entry having CR 603.7b's one
--- shot. Not implemented: that rule's FIRST sentence, once per occurrence
--- (#2121).
+-- shot. That rule's FIRST sentence, once per occurrence, is one entry armed per
+-- occurrence (TriggerCondition.Reflexive).
 reflexiveFiring :: DelayedTrigger.DelayedTrigger -> PendingTrigger.PendingTrigger
 reflexiveFiring entry =
   PendingTrigger.MkPendingTrigger
