@@ -7630,7 +7630,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
           Effect.RollDie rollDie ->
             let hasOther = Maybe.isJust (RollDie.other rollDie)
                 several = not (oneRoller (RollDie.roller rollDie))
-                notAPair = RollDie.count rollDie /= Quantity.Type.Literal 2 || RollDie.ignore rollDie /= 0 || several
+                notAPair = RollDie.count rollDie /= Quantity.Type.Literal 2 || Maybe.isJust (RollDie.keep rollDie) || several
              in case RollDie.reading rollDie of
                   DiceReading.ChooseOne -> hasOther && notAPair
                   DiceReading.Total -> hasOther

@@ -52,12 +52,13 @@ import qualified Parun.Types.SlotName as SlotName
 -- rather than left to the card to re-derive, FlipCoin's `misses` and for its
 -- reason. Nothing for every roll that reads one result.
 --
--- `ignore` is CR 706.6's count of the lowest rolls the instruction ITSELF
--- throws away -- Berserker's Frenzy's "roll two d20 and ignore the lower roll"
--- is a count of two and an ignore of one. It seeds Parun.Types.Throw's
+-- `keep` is how many of the highest rolls the instruction ITSELF leaves, CR
+-- 706.6 ignoring the rest: one for Berserker's Frenzy's "ignore the lower roll"
+-- of two, and one for Iron Mastiff's "ignore all but the highest roll" of
+-- however many it throws. The rest of `count` seeds Parun.Types.Throw's
 -- `ignored`, which a replacement over the roll may then raise (Pixie Guide), so
--- the ignored roll never reaches CR 706.2b's modifiers or the log a "whenever
--- you roll" trigger reads. Zero for every other roll.
+-- an ignored roll never reaches CR 706.2b's modifiers or the log a "whenever
+-- you roll" trigger reads. Nothing for every other roll, which ignores none.
 --
 -- `reading` is how `slot` reads the results where the instruction threw more
 -- than one: the roller's choice of one (the Endeavor cycle), their total
@@ -96,7 +97,7 @@ import qualified Parun.Types.SlotName as SlotName
 data RollDie = MkRollDie
   { sides :: Natural.Natural,
     count :: Quantity.Quantity,
-    ignore :: Natural.Natural,
+    keep :: Maybe Natural.Natural,
     modifier :: Maybe Quantity.Quantity,
     reading :: DiceReading.DiceReading,
     slot :: SlotName.SlotName,
