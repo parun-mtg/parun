@@ -2,6 +2,7 @@
 
 module Parun.Types.AttackerTarget where
 
+import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -15,6 +16,6 @@ data AttackerTarget
   | -- | CR 508.3a's second sentence: a permanent CR 508.1b announced that the
     -- Filter admits.
     Permanent (Filter.Filter Keyword.Keyword)
-  | -- | CR 702.105a: the player with the most life or tied for most life.
-    PlayerWithMostLife
+  | -- | CR 508.3a: a player this holds for, read as PlayerRef.Candidate.
+    PlayerWho Condition.Condition
   deriving (Eq, Ord, Show)

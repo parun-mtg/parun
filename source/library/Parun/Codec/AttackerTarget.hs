@@ -2,6 +2,7 @@
 
 module Parun.Codec.AttackerTarget where
 
+import qualified Parun.Codec.Condition as Condition
 import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.PlayerRelation as PlayerRelation
@@ -16,7 +17,7 @@ codec =
     [ Arm.nullary "AnyTarget" AttackerTarget.AnyTarget,
       Arm.payload "Defending" PlayerRelation.codec AttackerTarget.Defending (\x -> case x of AttackerTarget.Defending y -> Just y; _ -> Nothing),
       Arm.payload "Permanent" (Filter.codec Keyword.codec) AttackerTarget.Permanent (\x -> case x of AttackerTarget.Permanent y -> Just y; _ -> Nothing),
-      Arm.nullary "PlayerWithMostLife" AttackerTarget.PlayerWithMostLife
+      Arm.payload "PlayerWho" Condition.codec AttackerTarget.PlayerWho (\x -> case x of AttackerTarget.PlayerWho y -> Just y; _ -> Nothing)
     ]
 
 tagOf :: AttackerTarget.AttackerTarget -> String
@@ -24,4 +25,4 @@ tagOf x = case x of
   AttackerTarget.AnyTarget -> "AnyTarget"
   AttackerTarget.Defending {} -> "Defending"
   AttackerTarget.Permanent {} -> "Permanent"
-  AttackerTarget.PlayerWithMostLife -> "PlayerWithMostLife"
+  AttackerTarget.PlayerWho {} -> "PlayerWho"

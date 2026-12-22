@@ -1707,14 +1707,20 @@ candidateFillable seed pid oid name proposed candidate =
 -- castable only at an X where both hold: of the cost's own values (`costXs`,
 -- gateXs) and the bound's (Activatable.boundXs), the ones its targets fill at.
 -- `costXs` unchanged otherwise. The cast scenarios "Stir the Grave is not
--- offered where no X pays the cost and names a target" prove it.
+-- offered where no X pays the cost and names a target" prove it. The bound's
+-- are asked only of an X the caster announces: CR 107.3b's fixed 0 and CR
+-- 107.3c's defined X are `costXs` already, and the scenarios
+-- stir-the-grave-is-*-free-under-omniscience-* prove the first.
 fillableXs :: PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> CandidateCost.CandidateCost -> Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural] -> [Natural.Type.Natural]
 fillableXs pid oid name proposed candidate cost costXs = case proposedFace oid name proposed of
   Just face
     | Activatable.boundReadsX (Face.spell face) ->
         let board = proposedFor pid oid (CandidateCost.keyword candidate) proposed
             fillsAt x = candidateFillable (Map.singleton Binding.variableX (Binding.toAmount x)) pid oid name proposed candidate
-         in filter fillsAt (Activatable.boundXs (Cost.maximumX pid oid face board) (leastX (Just face) cost) (Face.spell face) board costXs)
+            askedXs = case candidateChoice pid oid board candidate {CandidateCost.cost = cost} of
+              VariableChoice.Announced -> Activatable.boundXs (Cost.maximumX pid oid face board) (leastX (Just face) cost) (Face.spell face) board costXs
+              _ -> costXs
+         in filter fillsAt askedXs
   _ -> costXs
 
 -- CR 601.3e / 719.3a: CR 601.3's zone permission asked of ONE candidate, on the
@@ -3702,7 +3708,7 @@ playLandAs settle offered asCopy pid oid mName = do
   -- CR 614.3: the row watched this one entry, so one the entry left unapplied
   -- (a CR 614.6 redirect, PayToEnter's CR 614.1a graveyard) goes with it.
   Monad.forM_ entryRow $ \ts ->
-    State.modify' (\g -> g {GameState.stored = (GameState.stored g) {StoredEffects.replacements = filter ((/= ts) . ActiveReplacement.timestamp) (StoredEffects.replacements (GameState.stored g))}})
+    State.modify' (Replacement.forgetRow ts)
   refused <- State.gets (maybe False (Set.member oid) . Scratch.refusedEntries . GameState.scratch)
   State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.refusedEntries = Nothing}})
   Monad.unless (Seq.null moved && not refused) $ do
@@ -4387,7 +4393,7 @@ candidateQuantity :: Maybe Keyword.Type.Keyword -> Integer -> Quantity.Quantity 
 candidateQuantity castFor paid q = case q of
   Quantity.Literal n -> Just n
   Quantity.TimesPaid _ -> Just paid
-  Quantity.CastUsing designator -> Just (if any (Keyword.designatesCast designator) castFor then 1 else 0)
+  Quantity.CastUsing designator -> Just (if any (Keyword.designatesCast Set.empty designator) castFor then 1 else 0)
   _ -> Nothing
 
 -- The TimesPaid readings the pre-announcement gates union over: every optional
@@ -5219,14 +5225,20 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
               -- one predicate over one cost instead of two spellings of when the
               -- gate applies.
               let announcedAtX = maybe chargedCost (\x -> Cost.substituteX x chargedCost) mAmount
-                  -- CR 107.3b: the X CR 601.2c's record stamps on the spell, which
-                  -- is 0 where the face's mana cost has an {X} and the chosen cost
-                  -- left none to announce, so a Filter measuring against X at
-                  -- resolution (Operand.AmountInSlot) reads a number. The scenario
-                  -- mind-into-matter-cast-free-* proves it.
+                  -- CR 107.3b: the X bound on the spell from here on, which is 0
+                  -- where the face's mana cost has an {X} and the chosen cost left
+                  -- none to announce, so its flash window, its targets' bound and
+                  -- a Filter measuring against X at resolution
+                  -- (Operand.AmountInSlot) all read a number. The scenarios
+                  -- silver-scrutiny-is-cast-free-*, stir-the-grave-cast-free-* and
+                  -- mind-into-matter-cast-free-* prove each.
+                  -- aimedSets' read below is a fence: it only picks the mana routes
+                  -- offered, and no test pays a hybrid or Phyrexian cost lacking {X}
+                  -- for a face with one.
                   boundX = case mAmount of
                     Nothing | Cost.hasVariable (Cost.Type.MkCost (Face.manaCost face) []) -> Just 0
                     _ -> mAmount
+                  announcedX = Binding.fromChoices Map.empty boundX Seq.empty
                   -- CR 601.2e / 202.3e: the spell's mana value with X announced,
                   -- read off the stack incarnation as CR 601.2c's record will
                   -- stamp it. PlayerEffect.choiceCouldEscape let the cast
@@ -5238,7 +5250,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                   -- The payability gate and the announcement below read the same
                   -- board, so a cost modifier naming a mana value sees the X the
                   -- CR 601.2f total will.
-                  withX o = o {Object.bindings = Map.union (Binding.fromChoices Map.empty mAmount Seq.empty) (Object.bindings o)}
+                  withX o = o {Object.bindings = Map.union announcedX (Object.bindings o)}
                   announcedBoard = bestowedGs {GameState.objects = Map.adjust withX sid (GameState.objects bestowedGs)}
                   -- The board's reads, one gather each for every reader of
                   -- them below (#9713).
@@ -5289,7 +5301,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                   -- route the payer is entitled to. Parun.ManaSymbolSpec's "CR
                   -- 601.2f Dismember under Hinata offers both mana routes" proves
                   -- it.
-                  let aimedSets = Target.legalSets StackObjectKind.Spell Nothing requirements (Just pid) False (Binding.fromChoices Map.empty mAmount Seq.empty) sid slots announcedBoard
+                  let aimedSets = Target.legalSets StackObjectKind.Spell Nothing requirements (Just pid) False announcedX sid slots announcedBoard
                       gatheredFor targets = CostAdjustments.Engine.plusReductions chosenReductions (Cost.spellAdjustments announcedSpell (Cost.announcedRecords announcedAtX) targets pid sid announcedBoard)
                       gathered = gatheredFor Map.empty
                       -- Merged by value: aimings counting alike total alike. The
@@ -5353,7 +5365,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                   -- would reverse a casting rule 601.2c allows. Parun.TargetSpec's
                   -- "CR 601.2c the joint check re-derives a jointly judged slot
                   -- against the announced X" is what proves the two agree.
-                  let seed = Map.union paidOptional (Binding.fromChoices Map.empty mAmount Seq.empty)
+                  let seed = Map.union paidOptional announcedX
                       sets = Target.legalSets StackObjectKind.Spell Nothing requirements (Just pid) False seed sid slots bestowedGs
                   (chosen, drawn, seats) <- Target.chooseTargets Nothing pid sid sid seed (Maybe.fromMaybe 0 mAmount) slots sets
                   if not (Target.selectionLegal StackObjectKind.Spell Nothing requirements (Just pid) seed sid (Maybe.fromMaybe 0 mAmount) slots sets chosen bestowedGs)

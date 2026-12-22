@@ -3361,8 +3361,8 @@ protectionOffences face =
 -- Subtype became a Filter (#499). A new Filter-bearing keyword needs its arm
 -- added here by hand.
 -- The Filter positions an entry rider has: the counter KINDS it is keyed by (CR
--- 122.1b's keyword counter carries a whole Keyword) and each kind's entrant gate
--- (CR 614.12), the COUNTS it holds (CR 122.6, each a Quantity, which may carry a
+-- 122.1b's keyword counter carries a whole Keyword), each kind's entrant gate and
+-- the tapped one (CR 614.12), the COUNTS it holds (CR 122.6, each a Quantity, which may carry a
 -- Count whose Filter is card text), and the host filter CR 303.4f's choice is
 -- narrowed by, under the framing the carrying arm's reader earns it.
 -- One function so the effect arms that carry a rider cannot sweep different
@@ -3374,6 +3374,7 @@ riderFilters hostFraming riders =
         EntryHost.Chosen _ _ f -> [(hostFraming, f)]
    in concatMap (counterKindFilters . EntryCounter.kind) (Map.keys (EntryRiders.counters riders))
         <> concatMap (foldMap (\f -> [(Unframed, f)]) . EntryCounter.onlyIf) (Map.keys (EntryRiders.counters riders))
+        <> foldMap (\f -> [(Unframed, f)]) (EntryRiders.tappedIf riders)
         <> concatMap quantityFilters (Map.elems (EntryRiders.counters riders))
         -- CR 611.2e's effects, ModifyTarget's modification read.
         <> foldMap (modificationFilters Unframed) (EntryRiders.characteristics riders)
@@ -4737,6 +4738,12 @@ triggerConditionFilters triggerCondition =
                       AttackCompany.WithAnother f <- [company]
                       pure f
               )
+              <> foldMap
+                (frame Unframed . conditionFilters)
+                ( do
+                    AttackerTarget.PlayerWho condition <- [target]
+                    pure condition
+                )
               <> foldMap (frame Unframed . conditionFilters) while_
           AttackTrigger.Attacked t ->
             unframed

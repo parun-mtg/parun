@@ -396,7 +396,7 @@ createTokens settle controller shapes die n tapped entering attached marks = do
               -- counters whenever they were written. What CR 614.12 does rest on is
               -- `Mint.placeObject` having materialized every token first, which is what
               -- enterLots' `siblingsOf` then hands each entry loop.
-              Monad.mapM_ (\x -> Counters.placeRiderCounters x entering) kept
+              Monad.mapM_ (\x -> Monad.void (Counters.placeRiderCounters x entering)) kept
               let keptLots = filter (not . null) (fmap (filter (\x -> elem x kept)) byLot)
               -- Inside enteringAtOnce the lots wait for the action's other
               -- creations, and enter with them as it ends.
