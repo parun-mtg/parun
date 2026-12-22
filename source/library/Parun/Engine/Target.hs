@@ -714,17 +714,16 @@ poolHeldLastKnown pool view =
 --   * WHAT IS AIMING. CR 702.11d's variant adds a quality the SOURCE must have
 --     -- "[quality] spells your opponents control or abilities your opponents
 --     control from [quality] sources" -- which `sourceView` answers and plain
---     hexproof never asks. Rule 702.16b asks that question of the same view, in
---     the same two halves ("spells with the stated quality" and "abilities from a
---     source with the stated quality"), and asks nothing else.
+--     hexproof never asks, but for "from activated and triggered abilities",
+--     which `kind` answers (`stops` below). Rule 702.16b asks that question of
+--     the same view, in the same two halves ("spells with the stated quality" and
+--     "abilities from a source with the stated quality"), and asks nothing else.
 --
 -- The quality is matched against the source with the CANDIDATE's controller as
 -- the Context's perspective, not the targeting player's: rule 702.11d's ability,
 -- and rule 702.16b's, is a static ability of the candidate, so CR 109.5 fixes its
--- "you" as the candidate's controller. No quality in the pool reads a perspective at all --
--- CR 702.16a's list of what a quality may be is "any characteristic value or
--- information", and every printed one is a colour or a card type -- but the frame
--- has to be right before one does.
+-- "you" as the candidate's controller, whether or not a printed quality reads a
+-- perspective (CR 702.16a: "any characteristic value or information").
 --
 -- MEMBERSHIP, never the projection's per-keyword count, which CR 702.18b, CR
 -- 702.11h and CR 702.16m all say outright. Membership OF EACH KEY rather than of
@@ -788,9 +787,15 @@ targetable kind pcs rowsOf perspective source sourceView gs recipient =
             -- 702.11d's Just stops only the ones whose source has the quality. CR
             -- 702.11f's card has several of these and is stopped by ANY of them,
             -- that rule making it several abilities rather than one compound one.
+            --
+            -- "Hexproof from activated and triggered abilities" (Volatile
+            -- Stormdrake) names the aiming object and not its source, so IsAbility
+            -- answers from `kind` here. `protects` below keeps the source's own
+            -- answer: an ability of a coloured spell is from a source with "from
+            -- colored spells"' quality (CR 702.16b).
             stops quality = case quality of
               Nothing -> True
-              Just f -> Filter.matches (Filter.contextIn gs controller (Just source)) sourceView f
+              Just f -> Filter.matches (Filter.contextIn gs controller (Just source)) sourceView {Filter.ability = kind /= StackObjectKind.Spell} f
             -- CR 702.16b's qualities, read off the same keys for hexproof's
             -- reason: CR 702.16g makes "protection from [A] and from [B]" two
             -- abilities, so a permanent's protection abilities are however many
@@ -801,9 +806,10 @@ targetable kind pcs rowsOf perspective source sourceView gs recipient =
             -- so this disjunct carries no opponentOf -- a black spell its own
             -- controller casts cannot target their own creature with protection
             -- from black, where hexproof from black would have let it through.
-            -- What it asks OF THE SOURCE is `stops (Just f)` above, down to the
-            -- Context: rule 702.16b's ability is the CANDIDATE's, so CR 109.5
-            -- fixes its "you" as the candidate's controller too.
+            -- What it asks OF THE SOURCE is `stops (Just f)` above but for
+            -- IsAbility, down to the Context: rule 702.16b's ability is the
+            -- CANDIDATE's, so CR 109.5 fixes its "you" as the candidate's
+            -- controller too.
             --
             -- CR 702.16k's chosen player is the CANDIDATE's, and so does not go
             -- in `source`: rule 702.16b's quality is matched against the aiming
