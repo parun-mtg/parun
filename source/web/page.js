@@ -204,7 +204,11 @@ let arrived = [];
 // Writes a prop. An input's value and checkedness stop following their
 // attributes once the user has touched the control, so those go in as DOM
 // properties too, and only when they differ, to leave a caret where it is.
+// A pile the view holds open (Parun.Web.Board's opening) is afterwards as
+// the player left it: open if it was before and they have not closed it.
+const heldOpen = new WeakMap();
 function setProp(element, name, value) {
+  if (name === "open" && element.tagName === "DETAILS") heldOpen.set(element, element.open);
   element.setAttribute(name, value);
   if (name === "value" && ["INPUT", "TEXTAREA", "SELECT"].includes(element.tagName)) {
     if (element.value !== value) element.value = value;
@@ -215,7 +219,9 @@ function setProp(element, name, value) {
 
 // Removes a prop, with the property that setProp wrote beside it.
 function removeProp(element, name) {
+  const stays = name === "open" && element.tagName === "DETAILS" && element.open && heldOpen.get(element);
   element.removeAttribute(name);
+  if (stays) element.open = true;
   if (name === "value" && ["INPUT", "TEXTAREA"].includes(element.tagName)) {
     if (element.value !== "") element.value = "";
   } else if ((name === "checked" && element.tagName === "INPUT") || (name === "selected" && element.tagName === "OPTION")) {

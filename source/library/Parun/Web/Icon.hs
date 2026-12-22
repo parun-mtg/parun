@@ -69,6 +69,8 @@ data Icon
     MkDungeon
   | -- | Phased out (CR 702.26b): a card's dashed outline.
     MkPhasedOut
+  | -- | The cards seen in a hidden zone (CR 400.2): an eye.
+    MkSeen
   deriving (Bounded, Enum, Eq, Ord, Show)
 
 -- | The id of an icon's @<symbol>@ in the sprite.
@@ -102,6 +104,7 @@ iconId i = Text.pack . ("ui-" <>) $ case i of
   MkSpeed -> "speed"
   MkDungeon -> "dungeon"
   MkPhasedOut -> "phased-out"
+  MkSeen -> "seen"
 
 -- | A zone's icon, where it has one.
 zoneIcon :: Zone.Zone -> Maybe Icon

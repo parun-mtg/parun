@@ -83,7 +83,7 @@ import qualified Parun.Web.Side as Side
 
 -- | How a tile looks beyond the object itself, and what tapping it sends.
 data Cue msg = MkCue
-  { -- | Extra classes: "playable", "choosable", "chosen", "reads".
+  { -- | Extra classes: "playable", "choosable", "chosen", "offered", "reads".
     marks :: [String],
     tap :: msg,
     -- | What a pointer resting on the tile sends, what leaving it does, and
@@ -104,6 +104,15 @@ data Pointer
   | MkBlocks ObjectId.ObjectId
   | MkTargets Recipient.Recipient
   deriving (Eq, Show)
+
+-- | Whether the prompt lets the seat pick the tile's object.
+picking :: Cue msg -> Bool
+picking = Foldable.any (\m -> Foldable.elem m ["choosable", "chosen", "focused", "offered"]) . marks
+
+-- | A back for a card the seat cannot see (CR 402.3), of which the view says
+-- only that it is there: no button, and naming no object.
+unseen :: Html.Html msg
+unseen = Element.el "span" ["card-back"] [] [Element.string "Hidden card"]
 
 -- | An object's tile: its name and cost, type line, keywords, and a foot of
 -- its status and stats.
