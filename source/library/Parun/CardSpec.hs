@@ -2509,12 +2509,14 @@ cardCastLimitMovable card =
    in Foldable.any offends rows
 
 -- Unprinted: a split card whose halves both print an optional cost (CR
--- 118.8b), which Parun.Engine.Card.merge2 joins into one list a fused cast
--- (CR 702.102b) binds per index, so the right half would read the left's count.
-cardSplitsOptionalCosts :: Card.Type.Card -> Bool
-cardSplitsOptionalCosts card =
-  Card.Type.layout card == Layout.Split
-    && Foldable.length (filter (not . Foldable.null . Face.optionalCosts) (Foldable.toList (Card.Type.faces card))) > 1
+-- 118.8b), or both a choice of costs, which Parun.Engine.Card.merge2 joins into
+-- one list a fused cast (CR 702.102b) binds per index, so the right half would
+-- read the left's count or option.
+cardSplitsIndexedCosts :: Card.Type.Card -> Bool
+cardSplitsIndexedCosts card =
+  let onBoth none = Foldable.length (filter (not . none) (Foldable.toList (Card.Type.faces card))) > 1
+   in Card.Type.layout card == Layout.Split
+        && (onBoth (Foldable.null . Face.optionalCosts) || onBoth (Foldable.null . Face.additionalCostChoices))
 
 -- Unprinted: a cast limit counted from now anywhere but a resolution's "this
 -- turn" (CR 611.2a), or one card data bakes itself. Only a resolution begins
@@ -2811,6 +2813,8 @@ reservedSlots =
   -- Binding.optionalCostPaid for each index a face could print; Primitive
   -- Justice prints the most, two.
   Set.fromList (fmap Binding.optionalCostPaid [0 .. 3])
+    -- Likewise Binding.additionalCostChosen.
+    <> Set.fromList (fmap Binding.additionalCostChosen [0 .. 3])
     <> Set.fromList
       [ Binding.variableX,
         Binding.chosenForOthers,
@@ -7386,6 +7390,9 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         --   * Binding.optionalCostPaid at each index into Face.optionalCosts:
         --     Parun.Engine.Cast binds every one, so Taste of Paradise's "for
         --     each additional {1}{G} you paid" is an ordinary slot read.
+        --   * Binding.additionalCostChosen at each index into
+        --     Face.additionalCostChoices, for the same reason: Lethal
+        --     Throwdown's "if the modified creature was sacrificed".
         --   * Binding.modeChooser, and only when the face names a chooser other
         --     than its caster (Face.modeChooser): Parun.Engine.Cast stamps CR
         --     700.2e's chooser for exactly those, so Fatal Lore's "that player"
@@ -7426,7 +7433,8 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
                   then Set.empty
                   else Set.singleton Binding.printedAlternativeCost
               optional = Set.fromList (zipWith const (fmap Binding.optionalCostPaid [0 ..]) (Face.optionalCosts card))
-           in modalSlotsOffend (armedReads card) (Set.unions [Set.fromList [Binding.you, Binding.triggerSource], announcedX, revealed, sacrificed, discarded, exiled, exiledPermanents, tapped, recorded, chooser, alternative, optional, payGateBound (Face.spell card)]) (Face.spell card)
+              choices = Set.fromList (zipWith const (fmap Binding.additionalCostChosen [0 ..]) (Face.additionalCostChoices card))
+           in modalSlotsOffend (armedReads card) (Set.unions [Set.fromList [Binding.you, Binding.triggerSource], announcedX, revealed, sacrificed, discarded, exiled, exiledPermanents, tapped, recorded, chooser, alternative, optional, choices, payGateBound (Face.spell card)]) (Face.spell card)
         sweeps = anyFaceOrMinted cardOffends
         offenders = fmap fst (filter (anySurveyedOrMinted cardOffends . snd) pool)
         slot = SlotName.MkSlotName (Text.pack "creature")
@@ -8513,22 +8521,27 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         doctored = face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.effect = costly (PlayerStaticAbility.effect ability)}) (Face.playerAbilities face)}
     Spec.assertBool s (not (cardCastLimitMovable face)) "Phyrexian Censor's non-Phyrexian spells are accepted"
     Spec.assertBool s (cardCastLimitMovable doctored) "a limit on spells with mana value 4 or greater is rejected"
-  -- Unprinted: a split card whose halves both print an optional cost: the
-  -- corpus half.
-  Spec.it s "CR 702.102b no split card prints an optional cost on both halves" $ do
-    Spec.assertEqWith s "no optional cost on both halves" (fmap (S.nameOf . Printing.card) (filter (cardSplitsOptionalCosts . Printing.card) (fmap fst pool))) []
+  -- Unprinted: a split card whose halves both print an optional cost or a
+  -- choice of costs: the corpus half.
+  Spec.it s "CR 702.102b no split card prints an optional cost or a cost choice on both halves" $ do
+    Spec.assertEqWith s "no optional cost or cost choice on both halves" (fmap (S.nameOf . Printing.card) (filter (cardSplitsIndexedCosts . Printing.card) (fmap fst pool))) []
   -- And the rejecting direction, against Alive // Well misauthored on purpose
   -- with Taste of Paradise's {1}{G}.
-  Spec.it s "the lint itself catches an optional cost on both halves of a split card" $ do
+  Spec.it s "the lint itself catches an optional cost or a cost choice on both halves of a split card" $ do
     card <- S.cardOf s registry "Alive"
     taste <- S.printingOf s registry "Taste of Paradise"
     let optional = Face.optionalCosts (S.combinedFace taste)
         costing face = face {Face.optionalCosts = optional}
         oneHalf = card {Card.Type.faces = NonEmpty.zipWith ($) (costing :| [id]) (Card.Type.faces card)}
         bothHalves = card {Card.Type.faces = fmap costing (Card.Type.faces card)}
-    Spec.assertBool s (not (cardSplitsOptionalCosts card)) "Alive // Well, printing none, is accepted"
-    Spec.assertBool s (not (cardSplitsOptionalCosts oneHalf)) "the {1}{G} on Alive alone is accepted"
-    Spec.assertBool s (cardSplitsOptionalCosts bothHalves) "the {1}{G} on both halves is rejected"
+    Spec.assertBool s (not (cardSplitsIndexedCosts card)) "Alive // Well, printing none, is accepted"
+    Spec.assertBool s (not (cardSplitsIndexedCosts oneHalf)) "the {1}{G} on Alive alone is accepted"
+    Spec.assertBool s (cardSplitsIndexedCosts bothHalves) "the {1}{G} on both halves is rejected"
+    -- And a choice of additional costs, Lethal Throwdown's.
+    throwdown <- S.printingOf s registry "Lethal Throwdown"
+    let choosing face = face {Face.additionalCostChoices = Face.additionalCostChoices (S.combinedFace throwdown)}
+    Spec.assertBool s (not (cardSplitsIndexedCosts card {Card.Type.faces = NonEmpty.zipWith ($) (choosing :| [id]) (Card.Type.faces card)})) "the choice on Alive alone is accepted"
+    Spec.assertBool s (cardSplitsIndexedCosts card {Card.Type.faces = fmap choosing (Card.Type.faces card)}) "the choice on both halves is rejected"
   -- CR 701.13a: the engine takes an effect's controller for who exiles.
   Spec.it s "no card forbids an exile another player's spell or ability causes" $ do
     Spec.assertEqWith s "no exile forbidden of another's cause" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardForbidsAnothersExile . snd) pool)) []
