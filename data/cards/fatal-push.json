@@ -17,6 +17,38 @@
           {
             "clauses": [
               {
+                "effects": [
+                  {
+                    "type": "BindAmount",
+                    "value": {
+                      "quantity": {
+                        "type": "Count",
+                        "value": {
+                          "aggregation": {
+                            "type": "Members"
+                          },
+                          "filter": {
+                            "type": "HeldBy",
+                            "value": {
+                              "holder": "Controller",
+                              "relation": "You"
+                            }
+                          },
+                          "scope": {
+                            "type": "InHistory",
+                            "value": {
+                              "type": "MovedFrom",
+                              "value": "Battlefield"
+                            }
+                          }
+                        }
+                      },
+                      "slot": "revolt"
+                    }
+                  }
+                ]
+              },
+              {
                 "condition": {
                   "type": "All",
                   "value": [
@@ -58,26 +90,8 @@
                       "value": {
                         "comparison": "Exactly",
                         "measured": {
-                          "type": "Count",
-                          "value": {
-                            "aggregation": {
-                              "type": "Members"
-                            },
-                            "filter": {
-                              "type": "HeldBy",
-                              "value": {
-                                "holder": "Controller",
-                                "relation": "You"
-                              }
-                            },
-                            "scope": {
-                              "type": "InHistory",
-                              "value": {
-                                "type": "MovedFrom",
-                                "value": "Battlefield"
-                              }
-                            }
-                          }
+                          "type": "InSlot",
+                          "value": "revolt"
                         },
                         "threshold": {
                           "type": "Literal",
@@ -142,26 +156,8 @@
                       "value": {
                         "comparison": "AtLeast",
                         "measured": {
-                          "type": "Count",
-                          "value": {
-                            "aggregation": {
-                              "type": "Members"
-                            },
-                            "filter": {
-                              "type": "HeldBy",
-                              "value": {
-                                "holder": "Controller",
-                                "relation": "You"
-                              }
-                            },
-                            "scope": {
-                              "type": "InHistory",
-                              "value": {
-                                "type": "MovedFrom",
-                                "value": "Battlefield"
-                              }
-                            }
-                          }
+                          "type": "InSlot",
+                          "value": "revolt"
                         },
                         "threshold": {
                           "type": "Literal",

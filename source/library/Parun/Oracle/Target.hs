@@ -157,6 +157,11 @@ youSlot = SlotName.MkSlotName (Text.pack "you")
 xSlot :: SlotName.SlotName
 xSlot = SlotName.MkSlotName (Text.pack "X")
 
+-- | The slot the engine binds the permanent sacrificed to pay the cost to (CR
+-- 608.2h).
+sacrificedSlot :: SlotName.SlotName
+sacrificedSlot = SlotName.MkSlotName (Text.pack "thatSacrificedPermanent")
+
 -- | The slot naming the permanent that granted the ability being read (CR
 -- 113.3d), which a granted ability's cost may name.
 grantingSlot :: SlotName.SlotName

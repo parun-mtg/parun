@@ -21,34 +21,48 @@
           {
             "clauses": [
               {
+                "effects": [
+                  {
+                    "type": "BindAmount",
+                    "value": {
+                      "quantity": {
+                        "type": "Count",
+                        "value": {
+                          "aggregation": {
+                            "type": "Members"
+                          },
+                          "filter": {
+                            "type": "CardsInZone",
+                            "value": {
+                              "margin": {
+                                "type": "AtLeast",
+                                "value": 8
+                              },
+                              "zone": "Graveyard"
+                            }
+                          },
+                          "scope": {
+                            "type": "OverPlayers",
+                            "value": {
+                              "type": "Relative",
+                              "value": "Opponent"
+                            }
+                          }
+                        }
+                      },
+                      "slot": "full"
+                    }
+                  }
+                ]
+              },
+              {
                 "condition": {
                   "type": "Compares",
                   "value": {
                     "comparison": "AtMost",
                     "measured": {
-                      "type": "Count",
-                      "value": {
-                        "aggregation": {
-                          "type": "Members"
-                        },
-                        "filter": {
-                          "type": "CardsInZone",
-                          "value": {
-                            "margin": {
-                              "type": "AtLeast",
-                              "value": 8
-                            },
-                            "zone": "Graveyard"
-                          }
-                        },
-                        "scope": {
-                          "type": "OverPlayers",
-                          "value": {
-                            "type": "Relative",
-                            "value": "Opponent"
-                          }
-                        }
-                      }
+                      "type": "InSlot",
+                      "value": "full"
                     },
                     "threshold": {
                       "type": "Literal",
@@ -93,29 +107,8 @@
                   "value": {
                     "comparison": "AtLeast",
                     "measured": {
-                      "type": "Count",
-                      "value": {
-                        "aggregation": {
-                          "type": "Members"
-                        },
-                        "filter": {
-                          "type": "CardsInZone",
-                          "value": {
-                            "margin": {
-                              "type": "AtLeast",
-                              "value": 8
-                            },
-                            "zone": "Graveyard"
-                          }
-                        },
-                        "scope": {
-                          "type": "OverPlayers",
-                          "value": {
-                            "type": "Relative",
-                            "value": "Opponent"
-                          }
-                        }
-                      }
+                      "type": "InSlot",
+                      "value": "full"
                     },
                     "threshold": {
                       "type": "Literal",

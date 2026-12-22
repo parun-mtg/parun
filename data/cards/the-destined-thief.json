@@ -145,16 +145,30 @@
               {
                 "clauses": [
                   {
+                    "effects": [
+                      {
+                        "type": "BindAmount",
+                        "value": {
+                          "quantity": {
+                            "type": "PartySize",
+                            "value": {
+                              "type": "Relative",
+                              "value": "You"
+                            }
+                          },
+                          "slot": "party"
+                        }
+                      }
+                    ]
+                  },
+                  {
                     "condition": {
                       "type": "Compares",
                       "value": {
                         "comparison": "AtMost",
                         "measured": {
-                          "type": "PartySize",
-                          "value": {
-                            "type": "Relative",
-                            "value": "You"
-                          }
+                          "type": "InSlot",
+                          "value": "party"
                         },
                         "threshold": {
                           "type": "Literal",
@@ -200,11 +214,8 @@
                       "value": {
                         "comparison": "AtLeast",
                         "measured": {
-                          "type": "PartySize",
-                          "value": {
-                            "type": "Relative",
-                            "value": "You"
-                          }
+                          "type": "InSlot",
+                          "value": "party"
                         },
                         "threshold": {
                           "type": "Literal",

@@ -1,16 +1,18 @@
 {-# LANGUAGE Safe #-}
 
--- Costs of activated abilities (CR 118, CR 602.1a) and the kinds of counter
--- they and instructions name (CR 122.1).
+-- Costs of activated abilities (CR 118, CR 602.1a), additional costs of spells
+-- (CR 118.8) and the kinds of counter they and instructions name (CR 122.1).
 module Parun.Oracle.Syntax.Cost where
 
 import qualified Control.Monad as Monad
+import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Numeric.Natural as Natural
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Oracle.Cost as Cost
 import qualified Parun.Oracle.Filter as Oracle.Filter
@@ -20,10 +22,17 @@ import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Target as Target
+import qualified Parun.Types.Behold as Behold
+import qualified Parun.Types.BlightCost as BlightCost
 import qualified Parun.Types.CardSelection as CardSelection
+import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CardsFromHand as CardsFromHand
+import qualified Parun.Types.ChosenCounters as ChosenCounters
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAmount as CostAmount
+import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostDestination as CostDestination
 import qualified Parun.Types.CounterKind as CounterKind
@@ -32,17 +41,32 @@ import qualified Parun.Types.CounterSpread as CounterSpread
 import qualified Parun.Types.CountersFromPermanents as CountersFromPermanents
 import qualified Parun.Types.CountersOnThis as CountersOnThis
 import qualified Parun.Types.DiscardCards as DiscardCards
+import qualified Parun.Types.DiscardCause as DiscardCause
+import qualified Parun.Types.ExilePermanents as ExilePermanents
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hybrid as Hybrid
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
+import qualified Parun.Types.MoveThisFrom as MoveThisFrom
+import qualified Parun.Types.MoveTopOfLibrary as MoveTopOfLibrary
 import qualified Parun.Types.ObjectCount as ObjectCount
+import qualified Parun.Types.OptionalCost as OptionalCost
+import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.ReturnPermanents as ReturnPermanents
 import qualified Parun.Types.Sacrifice as Sacrifice
+import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.TapPermanents as TapPermanents
+import qualified Parun.Types.TapState as TapState
+import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.WhichCounters as WhichCounters
+import qualified Parun.Types.Zone as Zone
 
 type Grammar = Reference.Grammar
 
@@ -140,11 +164,113 @@ cost =
           Grammar.embed (make free) (Just . Cost.Type.components) components
         ]
 
+-- | A cost's words partway through a sentence.
+lowered :: Grammar a -> Grammar a
+lowered g = g {Grammar.render = \s c -> fmap (\(t, after) -> (Text.toLower (Text.take 1 t) <> Text.drop 1 t, after)) (Grammar.render g s c)}
+
+-- | What casting a spell costs besides its mana cost (CR 118.8).
+data Additional
+  = -- | Every one of these.
+    Paid [Component]
+  | -- | One of these (CR 601.2b).
+    OneOf CostChoice.CostChoice
+  | -- | This, as often as it allows or not at all (CR 118.8b).
+    Optional OptionalCost.OptionalCost
+  deriving (Eq, Ord, Show)
+
+-- | "As an additional cost to cast ~, sacrifice a creature or pay {2}", without
+-- its period.
+additional :: Grammar Additional
+additional =
+  let free = Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost []), Cost.Type.components = []}
+      payable = Grammar.choice [resolving, waterbending]
+      oneOf = Grammar.embed (OneOf . CostChoice.MkCostChoice) (\a -> case a of OneOf c -> Just (CostChoice.unwrap c); _ -> Nothing)
+      several cs = Monad.guard (Foldable.length cs > 1 && Foldable.notElem free cs) *> NonEmpty.nonEmpty cs
+      -- A choice of it or nothing.
+      declinable :: Grammar (Cost.Type.Cost Keyword.Keyword) -> Grammar (NonEmpty (Cost.Type.Cost Keyword.Keyword))
+      declinable = Grammar.embed (:| [free]) (\cs -> case cs of c :| [_] -> Just c; _ -> Nothing)
+      refusable :: Grammar (Cost.Type.Cost Keyword.Keyword) -> Grammar (NonEmpty (Cost.Type.Cost Keyword.Keyword))
+      refusable = Grammar.embed (\c -> free :| [c]) (\cs -> case cs of _ :| [c] -> Just c; _ -> Nothing)
+      optional limit = Grammar.embed (\c -> Optional OptionalCost.MkOptionalCost {OptionalCost.cost = c, OptionalCost.limit = limit}) (\a -> case a of Optional c -> Just (OptionalCost.cost c); _ -> Nothing)
+      -- Card data writes "you may" as a choice of the cost or nothing, or as a
+      -- count of at most one, which mana always is.
+      bare = Grammar.admitting (\_ c -> Foldable.null (Cost.Type.components c)) payable
+      acted = Grammar.admitting (\_ c -> not (Foldable.null (Cost.Type.components c))) payable
+   in Grammar.before ("As an additional cost to cast " <> Reference.self <> ", ") $
+        Grammar.choice
+          [ Grammar.embed Paid (\a -> case a of Paid cs -> Just cs; _ -> Nothing) (Grammar.listed "and" (lowered component)),
+            oneOf (Grammar.embed NonEmpty.singleton (Just . NonEmpty.head) waterbending),
+            oneOf (Grammar.partial several (several . NonEmpty.toList Monad.>=> Just . NonEmpty.toList) (Grammar.listed "or" payable)),
+            Grammar.before "you may " $
+              Grammar.choice
+                [ optional (Just 1) bare,
+                  optional Nothing (Grammar.after payable " any number of times"),
+                  oneOf (declinable acted),
+                  Reference.laxly (oneOf (refusable acted)),
+                  Reference.laxly (optional (Just 1) acted)
+                ]
+          ]
+
+-- | "Waterbend {5}": mana the payer may tap artifacts and creatures for (CR
+-- 701.67b).
+waterbending :: Grammar (Cost.Type.Cost Keyword.Keyword)
+waterbending =
+  let make sort amount = Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost [sort]), Cost.Type.components = [CostComponent.Waterbend amount]}
+      fixed n = make (ManaSymbol.Generic (Integer.toNaturalSaturating n)) (CostAmount.Fixed (Integer.toNaturalSaturating n))
+   in Grammar.before "waterbend {" . (\g -> Grammar.after g "}") $
+        Grammar.choice
+          [ Grammar.exactly "X" (make ManaSymbol.Variable (CostAmount.Announced Target.xSlot)),
+            Grammar.embed fixed (\c -> case Cost.Type.components c of [CostComponent.Waterbend (CostAmount.Fixed n)] -> Just (toInteger n); _ -> Nothing) Grammar.digits
+          ]
+
+-- | Whether paying one of these announces X (CR 601.2b).
+announcing :: [Component] -> Bool
+announcing =
+  let varying a = case a of
+        CostAmount.Announced slot -> slot == Target.xSlot
+        CostAmount.Fixed _ -> False
+      several n = case n of
+        ObjectCount.Exactly a -> varying a
+        ObjectCount.Every -> False
+      -- Every component 'component' reads an X in.
+      announces c = case c of
+        CostComponent.PayLife a -> varying a
+        CostComponent.PayEnergy a -> varying a
+        CostComponent.Sacrifice s -> several (Sacrifice.count s)
+        CostComponent.DiscardCards d -> several (DiscardCards.count d)
+        CostComponent.MoveCardsFromGraveyard m -> several (MoveCardsFromGraveyard.count m)
+        CostComponent.MoveCardsFromHand m -> varying (MoveCardsFromHand.count m)
+        CostComponent.RevealCardsFromHand r -> several (CardsFromHand.count r)
+        CostComponent.ReturnPermanents r -> varying (ReturnPermanents.count r)
+        CostComponent.TapPermanents t -> varying (TapPermanents.count t)
+        CostComponent.RemoveCounters r -> several (CountersFromPermanents.count r)
+        CostComponent.Blight b -> varying (BlightCost.amount b)
+        CostComponent.CollectEvidence a -> varying a
+        CostComponent.PutCountersOnThis p -> varying (CountersOnThis.count p)
+        _ -> False
+   in Foldable.any announces
+
+-- | What the one permanent these sacrifice may be called afterward: "the
+-- sacrificed creature" (CR 608.2h).
+victims :: [Component] -> [Text.Text]
+victims cs =
+  let typed f = case f of
+        Filter.And fs -> foldMap typed fs
+        Filter.Or fs -> foldMap typed fs
+        Filter.HasCardType t -> [t]
+        Filter.HasSubtype s | Maybe.isJust (Subtype.creatureTypeWord s) -> [CardType.Creature]
+        _ -> []
+      nouns ts = case fmap (Oracle.Filter.cardType Oracle.Filter.Singular) (ListUtils.nubOrd ts) of
+        [t] -> [t, Text.pack "permanent"]
+        types -> Text.pack "permanent" : types
+   in case Maybe.mapMaybe (\c -> case c of CostComponent.Sacrifice s -> Just s; _ -> Nothing) cs of
+        [s] | Sacrifice.count s == ObjectCount.Exactly (CostAmount.Fixed 1) -> nouns (typed (Sacrifice.whichPermanents s))
+        _ -> []
+
 -- | A cost paid as an ability resolves: "pay {2}", "discard a card".
 resolving :: Grammar (Cost.Type.Cost Keyword.Keyword)
 resolving =
   let make m cs = Cost.Type.MkCost {Cost.Type.mana = Just m, Cost.Type.components = cs}
-      lowered g = g {Grammar.render = \s c -> fmap (\(t, after) -> (Text.toLower (Text.take 1 t) <> Text.drop 1 t, after)) (Grammar.render g s c)}
       it :: Grammar Component
       it =
         Grammar.partial
@@ -213,28 +339,65 @@ component =
       number a = case a of
         CostAmount.Fixed n -> Just (toInteger n)
         CostAmount.Announced _ -> Nothing
-      amount = Grammar.choice [Grammar.embed fixed number Grammar.digits, Grammar.exactly "X" (CostAmount.Announced Target.xSlot)]
+      amount = Grammar.choice [Grammar.embed fixed number Grammar.digits, variable]
       -- CR 107.14.
       energy = Grammar.choice [Grammar.embed fixed number (Number.symbols "{E}"), Grammar.exactly "X {E}" (CostAmount.Announced Target.xSlot)]
-      quantified =
-        Grammar.partial
-          (\q -> case q of Quantity.Literal n -> Just (fixed n); Quantity.InSlot s | s == Target.xSlot -> Just (CostAmount.Announced s); _ -> Nothing)
-          (\a -> case a of CostAmount.Fixed n -> Just (Quantity.Literal (toInteger n)); CostAmount.Announced s | s == Target.xSlot -> Just (Quantity.InSlot s); _ -> Nothing)
-      sacrifice (n, f) = CostComponent.Sacrifice Sacrifice.MkSacrifice {Sacrifice.count = ObjectCount.Exactly (fixed n), Sacrifice.whichPermanents = f, Sacrifice.differentIn = Set.empty}
+      quantified = Grammar.partial toAmount toQuantity
+      toAmount q = case q of
+        Quantity.Literal n -> Just (fixed n)
+        Quantity.InSlot s | s == Target.xSlot -> Just (CostAmount.Announced s)
+        _ -> Nothing
+      toQuantity a = case a of
+        CostAmount.Fixed n -> Just (Quantity.Literal (toInteger n))
+        CostAmount.Announced s | s == Target.xSlot -> Just (Quantity.InSlot s)
+        _ -> Nothing
+      sacrifice (n, f) = CostComponent.Sacrifice Sacrifice.MkSacrifice {Sacrifice.count = ObjectCount.Exactly n, Sacrifice.whichPermanents = f, Sacrifice.differentIn = Set.empty}
+      -- Only its controller sacrifices a permanent (CR 701.21a), which card data
+      -- may say and the words do not.
       sacrificed c = case c of
-        CostComponent.Sacrifice s | ObjectCount.Exactly a <- Sacrifice.count s -> fmap (\n -> (n, Sacrifice.whichPermanents s)) (number a)
+        CostComponent.Sacrifice s | ObjectCount.Exactly n <- Sacrifice.count s, sacrifice (n, Sacrifice.whichPermanents s) == c -> Just (n, Noun.conjunction (filter (/= Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)) (Noun.conjuncts (Sacrifice.whichPermanents s))))
         _ -> Nothing
-      one :: Grammar (Integer, Noun.Conjunct)
-      one = Grammar.partial (\f -> Just (1, f)) (\(n, f) -> if n == 1 then Just f else Nothing) (articled Noun.Permanent)
-      many = Grammar.both (Grammar.after Number.several " ") (Noun.filtered (others (Noun.phrase Noun.Permanent Oracle.Filter.Plural)))
+      one :: Grammar (CostAmount.CostAmount, Noun.Conjunct)
+      one = lone Noun.Permanent ""
+      -- One object of a description or several, with the words after each.
+      lone, many :: Noun.Kind -> String -> Grammar (CostAmount.CostAmount, Noun.Conjunct)
+      lone kind end = Grammar.partial (\f -> Just (CostAmount.Fixed 1, f)) (\(n, f) -> Monad.guard (n == CostAmount.Fixed 1) *> Just f) (Grammar.after (articled kind) end)
+      many kind end = Grammar.both (Grammar.after several " ") (Grammar.after (Noun.filtered (others (Noun.phrase kind Oracle.Filter.Plural))) end)
+      several = Grammar.choice [Grammar.embed fixed number Number.several, variable]
+      variable = Grammar.exactly "X" (CostAmount.Announced Target.xSlot)
+      numbered kind end = Grammar.choice [lone kind end, many kind end]
+      -- For the components that hold a number and no X.
+      certain :: Grammar (CostAmount.CostAmount, a) -> Grammar (Natural.Natural, a)
+      certain = Grammar.partial (\(n, a) -> fmap (\k -> (k, a)) (known n)) (\(n, a) -> Just (CostAmount.Fixed n, a))
+      known a = case a of
+        CostAmount.Fixed n -> Just n
+        CostAmount.Announced _ -> Nothing
       others g = Grammar.choice [Grammar.before "other " (Reference.other g), g]
-      discard n = whole (ObjectCount.Exactly n) CardSelection.ByChoice
-      whole count selection = CostComponent.DiscardCards DiscardCards.MkDiscardCards {DiscardCards.count = count, DiscardCards.whichCards = Filter.And [], DiscardCards.selection = selection, DiscardCards.sharing = Nothing}
-      randomly = whole (ObjectCount.Exactly (CostAmount.Fixed 1)) CardSelection.AtRandom
-      everything = whole ObjectCount.Every CardSelection.ByChoice
+      discarding how (n, f) = CostComponent.DiscardCards DiscardCards.MkDiscardCards {DiscardCards.count = ObjectCount.Exactly n, DiscardCards.whichCards = f, DiscardCards.selection = how, DiscardCards.sharing = Nothing}
       discarded c = case c of
-        CostComponent.DiscardCards d | ObjectCount.Exactly n <- DiscardCards.count d -> Just n
+        CostComponent.DiscardCards d | ObjectCount.Exactly n <- DiscardCards.count d -> Just (n, DiscardCards.whichCards d)
         _ -> Nothing
+      everything = CostComponent.DiscardCards DiscardCards.MkDiscardCards {DiscardCards.count = ObjectCount.Every, DiscardCards.whichCards = Filter.And [], DiscardCards.selection = CardSelection.ByChoice, DiscardCards.sharing = Nothing}
+      exhuming players sharing (n, f) = CostComponent.MoveCardsFromGraveyard MoveCardsFromGraveyard.MkMoveCardsFromGraveyard {MoveCardsFromGraveyard.count = ObjectCount.Exactly n, MoveCardsFromGraveyard.whichCards = f, MoveCardsFromGraveyard.destination = CostDestination.Exile, MoveCardsFromGraveyard.players = PlayerScope.Related players, MoveCardsFromGraveyard.sharing = sharing}
+      exhumed c = case c of
+        CostComponent.MoveCardsFromGraveyard m | ObjectCount.Exactly n <- MoveCardsFromGraveyard.count m -> Just (n, MoveCardsFromGraveyard.whichCards m)
+        _ -> Nothing
+      fromHand (n, f) = CostComponent.MoveCardsFromHand MoveCardsFromHand.MkMoveCardsFromHand {MoveCardsFromHand.count = n, MoveCardsFromHand.whichCards = f, MoveCardsFromHand.destination = CostDestination.Exile}
+      exiling (n, f) = CostComponent.ExilePermanents ExilePermanents.MkExilePermanents {ExilePermanents.count = n, ExilePermanents.whichPermanents = f, ExilePermanents.zone = Zone.Battlefield}
+      revealing (n, f) = CostComponent.RevealCardsFromHand CardsFromHand.MkCardsFromHand {CardsFromHand.count = ObjectCount.Exactly n, CardsFromHand.whichCards = f, CardsFromHand.sharing = Nothing}
+      returning (n, f) = CostComponent.ReturnPermanents ReturnPermanents.MkReturnPermanents {ReturnPermanents.count = n, ReturnPermanents.whichPermanents = f}
+      tapping (n, f) = CostComponent.TapPermanents TapPermanents.MkTapPermanents {TapPermanents.count = n, TapPermanents.whichPermanents = f, TapPermanents.sharing = Nothing, TapPermanents.becoming = TapState.Tapped}
+      beholding (n, f) = CostComponent.Behold Behold.MkBehold {Behold.count = n, Behold.whichObjects = f, Behold.chosenType = Nothing, Behold.cardZone = Zone.Hand}
+      blighting n = CostComponent.Blight BlightCost.MkBlightCost {BlightCost.amount = n, BlightCost.plain = Nothing}
+      placing ((n, kind), f) = CostComponent.Blight BlightCost.MkBlightCost {BlightCost.amount = n, BlightCost.plain = Just ChosenCounters.MkChosenCounters {ChosenCounters.kind = kind, ChosenCounters.whichPermanent = f}}
+      gaining (n, kind) = CostComponent.PutCountersOnThis CountersOnThis.MkCountersOnThis {CountersOnThis.kind = kind, CountersOnThis.count = n, CountersOnThis.holder = Nothing}
+      milling zone n = CostComponent.MoveTopOfLibrary MoveTopOfLibrary.MkMoveTopOfLibrary {MoveTopOfLibrary.count = n, MoveTopOfLibrary.destination = zone}
+      milled c = case c of
+        CostComponent.MoveTopOfLibrary m -> Just (MoveTopOfLibrary.count m)
+        _ -> Nothing
+      leaving zone = CostComponent.MoveThisFrom MoveThisFrom.MkMoveThisFrom {MoveThisFrom.zone = zone, MoveThisFrom.destination = CostDestination.Exile}
+      tallies = Grammar.partial (\(q, kind) -> fmap (\n -> (n, kind)) (toAmount q)) (\(n, kind) -> fmap (\q -> (q, kind)) (toQuantity n)) tallied
+      count g = Grammar.partial known (Just . CostAmount.Fixed) (quantified g)
       -- An announced X is a RemoveCounters: Cost.componentDemandGrowsWith bounds
       -- that one by the counters there (CR 118.3).
       removing kind n = case n of
@@ -265,11 +428,34 @@ component =
             Grammar.exactly ("Sacrifice " <> Reference.self) CostComponent.SacrificeThis,
             Grammar.embed CostComponent.PayLife (\c -> case c of CostComponent.PayLife a -> Just a; _ -> Nothing) (Grammar.before "Pay " (Grammar.after amount " life")),
             Grammar.embed CostComponent.PayEnergy (\c -> case c of CostComponent.PayEnergy a -> Just a; _ -> Nothing) (Grammar.before "Pay " energy),
-            Grammar.embed discard discarded (Grammar.before "Discard " (quantified (Number.counted "card" "cards"))),
-            Grammar.exactly "Discard a card at random" randomly,
+            Grammar.embed (discarding CardSelection.ByChoice) discarded (Grammar.before "Discard " (numbered Noun.Card "")),
+            Grammar.embed (discarding CardSelection.AtRandom) discarded (Grammar.before "Discard " (numbered Noun.Card " at random")),
+            Grammar.exactly ("Discard " <> Reference.self) (CostComponent.DiscardThis DiscardCause.Ordinary),
             Grammar.exactly "Discard your hand" everything,
             Grammar.exactly ("Exert " <> Reference.self) CostComponent.ExertThis,
-            Grammar.embed sacrifice sacrificed (Grammar.before "Sacrifice " (Grammar.choice [one, many, Grammar.heard (Grammar.after one " of their choice")]))
+            Grammar.partial (Just . sacrifice) sacrificed (Grammar.before "Sacrifice " (Grammar.choice [numbered Noun.Permanent "", Grammar.heard (Grammar.after one " of their choice")])),
+            Grammar.exactly ("Exile " <> Reference.self) (leaving Zone.Battlefield),
+            Grammar.exactly ("Exile " <> Reference.self <> " from your graveyard") (leaving Zone.Graveyard),
+            Grammar.exactly ("Exile " <> Reference.self <> " from your hand") (leaving Zone.Hand),
+            Grammar.exactly ("Return " <> Reference.self <> " to its owner's hand") CostComponent.ReturnThis,
+            Grammar.embed (exhuming PlayerRelation.You Nothing) exhumed (Grammar.before "Exile " (numbered Noun.Card " from your graveyard")),
+            Grammar.embed (exhuming PlayerRelation.AnyPlayer Nothing) exhumed (Grammar.before "Exile " (lone Noun.Card " from a graveyard")),
+            Grammar.embed (exhuming PlayerRelation.AnyPlayer (Just Trait.Owner)) exhumed (Grammar.before "Exile " (many Noun.Card " from a single graveyard")),
+            Grammar.embed fromHand (\c -> case c of CostComponent.MoveCardsFromHand m -> Just (MoveCardsFromHand.count m, MoveCardsFromHand.whichCards m); _ -> Nothing) (Grammar.before "Exile " (numbered Noun.Card " from your hand")),
+            Grammar.embed exiling (\c -> case c of CostComponent.ExilePermanents e -> Just (ExilePermanents.count e, ExilePermanents.whichPermanents e); _ -> Nothing) (Grammar.before "Exile " (certain (numbered Noun.Permanent ""))),
+            Grammar.embed revealing (\c -> case c of CostComponent.RevealCardsFromHand h | ObjectCount.Exactly n <- CardsFromHand.count h -> Just (n, CardsFromHand.whichCards h); _ -> Nothing) (Grammar.before "Reveal " (numbered Noun.Card " from your hand")),
+            Grammar.embed returning (\c -> case c of CostComponent.ReturnPermanents p -> Just (ReturnPermanents.count p, ReturnPermanents.whichPermanents p); _ -> Nothing) (Grammar.before "Return " (Grammar.choice [lone Noun.Permanent " to its owner's hand", many Noun.Permanent " to their owner's hand"])),
+            Grammar.embed tapping (\c -> case c of CostComponent.TapPermanents p -> Just (TapPermanents.count p, TapPermanents.whichPermanents p); _ -> Nothing) (Grammar.before "Tap " (numbered Noun.Permanent "")),
+            Grammar.embed beholding (\c -> case c of CostComponent.Behold b -> Just (Behold.count b, Behold.whichObjects b); _ -> Nothing) (Grammar.before "Behold " (certain (numbered Noun.Permanent ""))),
+            Grammar.embed CostComponent.BeholdAndExile (\c -> case c of CostComponent.BeholdAndExile f -> Just f; _ -> Nothing) (Grammar.before "Behold " (Grammar.after (articled Noun.Permanent) " and exile it")),
+            Grammar.embed blighting (\c -> case c of CostComponent.Blight b -> Just (BlightCost.amount b); _ -> Nothing) (Grammar.before "Blight " amount),
+            Grammar.embed placing (\c -> case c of CostComponent.Blight b -> fmap (\p -> ((BlightCost.amount b, ChosenCounters.kind p), ChosenCounters.whichPermanent p)) (BlightCost.plain b); _ -> Nothing) (Grammar.before "Put " (Grammar.both (Grammar.after tallies " on ") (articled Noun.Permanent))),
+            Grammar.embed gaining (\c -> case c of CostComponent.PutCountersOnThis p -> Just (CountersOnThis.count p, CountersOnThis.kind p); _ -> Nothing) (Grammar.before "Put " (Grammar.after tallies (" on " <> Reference.self))),
+            Grammar.embed CostComponent.CollectEvidence (\c -> case c of CostComponent.CollectEvidence n -> Just n; _ -> Nothing) (Grammar.before "Collect evidence " amount),
+            Grammar.exactly "Forage" (CostComponent.Forage (Filter.And [])),
+            Grammar.embed (milling Zone.Graveyard) milled (Grammar.before "Mill " (count (Number.counted "card" "cards"))),
+            Grammar.exactly "Exile the top card of your library" (milling Zone.Exile 1),
+            Grammar.embed (milling Zone.Exile) milled (Grammar.before "Exile the top " (Grammar.after (Grammar.partial known (Just . CostAmount.Fixed) several) " cards of your library"))
           ]
             <> fmap removal counterKinds
         )

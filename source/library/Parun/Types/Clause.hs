@@ -97,6 +97,11 @@ data Clause card ability = MkClause
     -- once at CR 601.2b -- so an earlier clause's effects can flip it. Nothing
     -- is the unmarked case every other card in the corpus takes.
     --
+    -- So a printed "instead" or "otherwise", decided once, is no pair of
+    -- opposite conditions where the first clause can make the second's hold:
+    -- a Parun.Types.Effect.BindAmount ahead of both takes the number each then
+    -- compares (Visions of Beyond's ruling of 2018-12-07).
+    --
     -- NOT Parun.Types.Effect.Replace's own Maybe Condition: that one gates
     -- whether a floating replacement effect gets INSTALLED and travels with the
     -- installed row, while this one gates whether the clause's instructions run

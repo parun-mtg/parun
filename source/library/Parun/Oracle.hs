@@ -33,6 +33,7 @@ import qualified Parun.Oracle.Normalise as Normalise
 import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Replacement as Replacement
 import qualified Parun.Oracle.Syntax.Ability as Ability
+import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Static as Static
 import qualified Parun.Oracle.Target as Target
@@ -145,6 +146,13 @@ attachedTo face = do
   -- Free: a later reference may be "that creature" (Unstable Mutation).
   [word <> Text.pack " " <> one, Text.pack "that " <> one]
 
+-- | What casting a face costs besides its mana cost (CR 118.8).
+additionalCosts :: Face.Face Card.Card -> [Syntax.Cost.Additional]
+additionalCosts face =
+  (Monad.guard (not (Foldable.null (Face.additionalCosts face))) *> [Syntax.Cost.Paid (Face.additionalCosts face)])
+    <> fmap Syntax.Cost.OneOf (Face.additionalCostChoices face)
+    <> fmap Syntax.Cost.Optional (Face.optionalCosts face)
+
 -- | The scope a face's abilities are rendered in.
 scopeOf :: Face.Face Card.Card -> Scope.Scope
 scopeOf face =
@@ -155,9 +163,17 @@ scopeOf face =
       printedAbove = case List.break (Text.isPrefixOf (Text.pack "backup ")) (Text.lines (Normalise.withoutReminders (Text.toLower (Foldable.fold (Face.oracleText face))))) of
         (lines', _ : _) -> Set.fromList (Foldable.concatMap (Foldable.concat . take 1 . Ability.keywords . Text.strip) lines')
         _ -> Set.empty
+      opening = Text.pack "as an additional cost"
+      -- What the text says is paid besides the mana cost.
+      paid = do
+        Monad.guard (Text.isInfixOf opening (Text.toLower (Foldable.fold (Face.oracleText face))))
+        passage <- filter (Text.isPrefixOf opening) (passages face)
+        Ability.Additional (Syntax.Cost.Paid cs) <- take 1 (Ability.parse Scope.empty [] passage)
+        cs
    in Scope.empty
         { Scope.above = printedAbove,
-          Scope.announced = Foldable.any (Foldable.elem ManaSymbol.Variable . ManaCost.unwrap) (Face.manaCost face),
+          Scope.victim = Syntax.Cost.victims paid,
+          Scope.announced = Syntax.Cost.announcing paid || Foldable.any (Foldable.elem ManaSymbol.Variable . ManaCost.unwrap) (Face.manaCost face),
           Scope.host = fmap Text.toLower (attachedTo face) <> becoming,
           Scope.kinds = Set.map Filter.HasCardType (TypeLine.types (Face.typeLine face)) <> Set.fromList (fmap Filter.HasSubtype (TypeLine.subtypes (Face.typeLine face)))
         }
@@ -176,7 +192,8 @@ passages = passagesBy Normalise.selfReferences
 -- reads no other way (CR 201.5).
 readings :: Face.Face Card.Card -> [(Text.Text, [Ability.Ability])]
 readings face =
-  let reading passage = (passage, Ability.parse (scopeOf face) [] passage)
+  let scope = scopeOf face
+      reading passage = (passage, Ability.parse scope [] passage)
       others = fmap (\by -> passagesBy by face) [Normalise.fullReferences, \_ t -> Normalise.nounReferences t]
       settle (passage, candidates) = Maybe.fromMaybe (reading passage) (Foldable.find (not . Foldable.null . snd) (fmap reading (ListUtils.nubOrd (passage : candidates))))
       aligned = filter ((== Foldable.length own) . Foldable.length) others
@@ -301,7 +318,7 @@ described face =
       context = (contextOf self host) {Target.types = Set.toList (TypeLine.types (Face.typeLine face)), Target.delayed = Face.delayedAbilities face}
       -- A printed loyalty (CR 306.5a) or vanguard modifier (CR 313.6, CR
       -- 313.7) is no Oracle text, as power is not.
-      rest = face {Face.loyalty = Nothing, Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.attackRequirements = [], Face.untapRestrictions = [], Face.counterability = Counterability.Counterable, Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing, Face.countsAsNamedFor = Set.empty, Face.costReductions = [], Face.castingRestrictions = [], Face.delayedAbilities = if Set.isSubsetOf (Map.keysSet (Face.delayedAbilities face)) armed then Map.empty else Face.delayedAbilities face}
+      rest = face {Face.loyalty = Nothing, Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.attackRequirements = [], Face.untapRestrictions = [], Face.counterability = Counterability.Counterable, Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing, Face.countsAsNamedFor = Set.empty, Face.costReductions = [], Face.castingRestrictions = [], Face.additionalCosts = [], Face.additionalCostChoices = [], Face.optionalCosts = [], Face.delayedAbilities = if Set.isSubsetOf (Map.keysSet (Face.delayedAbilities face)) armed then Map.empty else Face.delayedAbilities face}
       -- The delayed abilities the spell's own instructions arm, which they word.
       armed =
         Set.fromList
@@ -317,7 +334,8 @@ described face =
       -- What 'Parun.Oracle.Syntax' says, which adds to the wordings written
       -- here until it says them all, of a face it reads: how it words another's
       -- abilities is no claim about that face's text.
-      also old new x = ListUtils.nubOrd (old x <> ((<>) <$> (Text.empty : headings) <*> new x))
+      also old new x = ListUtils.nubOrd (old x <> headed (new x))
+      headed = (<*>) ((<>) <$> (Text.empty : headings))
       heard = readings face
       legible = not (qualified face) && not (Foldable.any (Foldable.null . snd) heard)
       worded a = Monad.guard (legible || Foldable.any (Foldable.elem a . snd) heard) *> wording a
@@ -357,7 +375,7 @@ described face =
       domainSentence = Text.pack "Domain \8212 For each basic land type among lands you control, " <> Target.self context <> Text.pack " has landwalk of that type."
    in grouped Keyword (Face.keywords face) (Keyword.abilities self (Face.keywords face))
         <> each Enchant (Continuous.enchant context) (Face.enchant face)
-        <> each DefiningPowerToughness (Continuous.defining context (Face.power face) (Face.toughness face)) (Maybe.maybeToList (Face.characteristicPT face))
+        <> each DefiningPowerToughness (headed . Continuous.defining context (Face.power face) (Face.toughness face)) (Maybe.maybeToList (Face.characteristicPT face))
         <> each DefiningColors (colorDefining self) (Maybe.maybeToList (Face.characteristicColors face))
         <> grouped Static (filter (\y -> Foldable.notElem y statics) (Face.staticAbilities face), filter (\y -> Foldable.notElem y combat) (Face.combatRestrictions face)) joint
         <> each Static (Continuous.static context attached (Face.enchant face)) (filter (\y -> Foldable.notElem y domain) statics)
@@ -369,6 +387,7 @@ described face =
         <> each PlayerRule (also (Continuous.playerRule context) (worded . Ability.Rule)) (Face.playerAbilities face)
         <> each Static (\u -> alone (Ability.Static mempty {Static.untapping = [u]})) (Face.untapRestrictions face)
         <> each Static (worded . Ability.Uncounterable) (case Face.counterability face of Counterability.CantBeCountered c -> [c]; Counterability.Counterable -> [])
+        <> fmap (\c -> MkDescribed Static (show c) (worded (Ability.Additional c))) (additionalCosts face)
         <> grouped Spell (Face.spell face) spell
         <> each Activated (also (activated context context) (worded . Ability.Activated)) (Face.activatedAbilities face)
         <> each CastingRestriction castingRestriction (Face.castingRestrictions face)

@@ -51,6 +51,7 @@ import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
+import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.Quantity as Quantity
@@ -545,16 +546,19 @@ evasive' context attached enchants statics rs =
 
 -- | A characteristic-defining ability (CR 604.3) giving the power or
 -- toughness the face prints as a star (CR 208.2): "Nightmare's power and
--- toughness are each equal to the number of Swamps you control." One
--- defining both by different numbers (Tarmogoyf) is not spelled out here.
+-- toughness are each equal to the number of Swamps you control." A toughness
+-- printed as one more than the star is "that number plus 1" (Souls of the
+-- Lost); any other pair of different numbers is not spelled out here.
 defining :: Target.Context -> Maybe Power.Power -> Maybe Toughness.Toughness -> CharacteristicPT.CharacteristicPT -> [Text.Text]
 defining context power toughness pt = do
-  let starred = do
-        (word, Just Quantity.Star, q) <- [("power", fmap Power.unwrap power, CharacteristicPT.power pt), ("toughness", fmap Toughness.unwrap toughness, CharacteristicPT.toughness pt)]
-        pure (word, q)
-  (subject, q) <- case starred of
-    [(word, q)] -> [(Text.pack (word <> " is"), q)]
-    [_, (_, q)] | Foldable.all ((== q) . snd) starred -> [(Text.pack "power and toughness are each", q)]
+  let printed = [("power", fmap Power.unwrap power, CharacteristicPT.power pt), ("toughness", fmap Toughness.unwrap toughness, CharacteristicPT.toughness pt)]
+      defined = filter (\(_, n, _) -> case n of Just (Quantity.Literal _) -> False; _ -> Maybe.isJust n) printed
+      plus' a b = Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus a b))
+      oneMore n = Foldable.elem n [plus' (Quantity.Literal 1) Quantity.Star, plus' Quantity.Star (Quantity.Literal 1)]
+  (subject, q, more) <- case defined of
+    [(word, Just Quantity.Star, q)] -> [(Text.pack (word <> " is"), q, Text.empty)]
+    [(_, Just Quantity.Star, p), (_, Just Quantity.Star, q)] | p == q -> [(Text.pack "power and toughness are each", q, Text.empty)]
+    [(_, Just Quantity.Star, p), (_, Just n, q)] | p == q, oneMore n -> [(Text.pack "power is", q, Text.pack " and its toughness is equal to that number plus 1")]
     _ -> []
   a <- Target.amounts context q
   e <- do
@@ -563,7 +567,7 @@ defining context power toughness pt = do
   Monad.guard (Foldable.null (Target.names a))
   -- Free: a count over several card types reads "and/or" (Shambling Suit's
   -- "artifacts and/or enchantments you control").
-  let sentence = Prose.sentence (Target.possessive (Target.self context) <> Text.pack " " <> subject <> Text.pack " equal to " <> e)
+  let sentence = Prose.sentence (Target.possessive (Target.self context) <> Text.pack " " <> subject <> Text.pack " equal to " <> e <> more)
   let alternative = Text.Extra.replace ('a' :| "rtifacts and enchantments") (Text.pack "artifacts and/or enchantments") sentence
   sentence : (Monad.guard (alternative /= sentence) *> [alternative])
 
