@@ -5714,6 +5714,21 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (Foldable.null slots)) "Nurturing Pixie binds its unrevealed return"
     Spec.assertBool s (hiddenMoveCountOffendsIn (CardSpec.cardAuthoredEffects face) (Value.Array (Array.MkArray (fmap asBound slots)))) "the return counted as bound is rejected"
 
+  -- CR 113.7a / 303.4b / 608.2h, swept over the pool. See standingHostReads.
+  Spec.it s "CR 608.2h no resolving ability asks HasAttached of its own source" $ do
+    let count = Foldable.sum . fmap (standingHostReads . CardSpec.encodeFace) . Card.Type.faces . Printing.card
+        offenders = fmap fst (filter (Foldable.any ((/= 0) . standingHostReads . CardSpec.surveyedEncoding) . snd) pool)
+    Spec.assertEqWith s "only the cards no departure changes" (List.sort (fmap (S.nameOf . Printing.card) offenders)) (List.sort (fmap (CardName.MkCardName . Text.pack) standingHostReaders))
+    -- The accepted side: a duration, a trigger condition and a static ability
+    -- an effect gives are asked while the source is there.
+    aegis <- S.printingOf s registry "Assimilation Aegis"
+    earthbind <- S.printingOf s registry "Earthbind"
+    Spec.assertEqWith s "a duration and a given static ability are accepted" (count aegis, count earthbind) (0, 0)
+    -- The rejected side is the list above, whose reads are target slots, an
+    -- intervening "if" and an effect's subject.
+    secret <- S.printingOf s registry "Secret Invasion"
+    web <- S.printingOf s registry "Arachnus Web"
+    Spec.assertEqWith s "a target slot, a subject and an intervening if are rejected" (count secret, count web) (2, 1)
   -- CR 113.7a / 603.4 / 608.2h, swept over the pool. See standingSourceReads.
   Spec.it s "CR 608.2h no resolving ability reads its own source off the battlefield" $ do
     let offenders = fmap fst (filter (Foldable.any ((/= 0) . standingSourceReads . CardSpec.surveyedEncoding) . snd) pool)
@@ -6228,25 +6243,52 @@ standingSourceReads :: Value.Value -> Int
 standingSourceReads =
   let source = FilterPositionLintSpec.atomJson Filter.Type.IsSource
       text = Value.String . String.MkString . Text.pack
-      under key pairs = fmap Pair.value (filter ((== Text.pack key) . String.unwrap . Pair.name) pairs)
       fields v = case v of Value.Object o -> Object.unwrap o; _ -> []
-      conjuncts v = case (under "type" (fields v), under "value" (fields v)) of
+      conjuncts v = case (valuesUnder "type" (fields v), valuesUnder "value" (fields v)) of
         ([t], [Value.Array a]) | t == text "And" -> Foldable.concatMap conjuncts (Array.unwrap a)
         _ -> [v]
-      onBattlefield v = under "type" (fields v) == [text "InZone"] && Foldable.concatMap (under "zone" . fields) (under "value" (fields v)) == [text "Battlefield"]
-      members v = under "type" (fields v) == [text "Members"]
+      onBattlefield v = valuesUnder "type" (fields v) == [text "InZone"] && Foldable.concatMap (valuesUnder "zone" . fields) (valuesUnder "value" (fields v)) == [text "Battlefield"]
+      members v = valuesUnder "type" (fields v) == [text "Members"]
       offends pairs =
-        let asked = Foldable.concatMap conjuncts (under "filter" pairs)
-         in Foldable.any onBattlefield (under "scope" pairs)
+        let asked = Foldable.concatMap conjuncts (valuesUnder "filter" pairs)
+         in Foldable.any onBattlefield (valuesUnder "scope" pairs)
               && Foldable.elem source asked
-              && (Foldable.any (/= source) asked || not (Foldable.all members (under "aggregation" pairs)))
-      resolves = fmap Text.pack ["intervening", "modes"]
+              && (Foldable.any (/= source) asked || not (Foldable.all members (valuesUnder "aggregation" pairs)))
+   in resolvingReads offends
+
+-- CR 113.7a / 608.2h / 303.4b: how many times a resolving ability asks what its
+-- own source is attached to by Filter.HasAttached, which a source that has left
+-- is no longer among. Filter.IsHostOfSource answers with the host it had.
+standingHostReads :: Value.Value -> Int
+standingHostReads =
+  let attached = FilterPositionLintSpec.atomJson (Filter.Type.HasAttached Filter.Type.IsSource)
+   in resolvingReads (\pairs -> Value.Object (Object.MkObject pairs) == attached)
+
+-- The cards standingHostReads finds, and why each stays.
+standingHostReaders :: [String]
+standingHostReaders =
+  -- The effect touches only the Aura.
+  ["Arachnus Web", "Domestication", "Kjeldoran Pride"]
+    -- The exclusion was settled as the target was chosen.
+    <> ["Due Diligence", "Pain for All", "Veteran's Voice"]
+    -- The same exclusion, and a copy that ends as the Aura leaves.
+    <> ["Secret Invasion"]
+
+-- The values under a key.
+valuesUnder :: String -> [Pair.Pair Value.Value] -> [Value.Value]
+valuesUnder key = fmap Pair.value . filter ((== Text.pack key) . String.unwrap . Pair.name)
+
+-- How many objects satisfying `offends` an encoding holds where a resolving
+-- ability reads them. A static ability an effect gives is read afterwards.
+resolvingReads :: ([Pair.Pair Value.Value] -> Bool) -> Value.Value -> Int
+resolvingReads offends =
+  let resolves = fmap Text.pack ["intervening", "modes"]
       stands = fmap Text.pack ["duration", "modifications", "replacementEffects", "restrictions", "staticAbilities", "while"]
       go resolving v = case v of
         Value.Array a -> Foldable.sum (fmap (go resolving) (Array.unwrap a))
         Value.Object o ->
           let pairs = Object.unwrap o
-              ability = not (Foldable.null (under "modal" pairs))
+              ability = not (Foldable.null (valuesUnder "modal" pairs)) || not (Foldable.null (valuesUnder "affected" pairs) || Foldable.null (valuesUnder "modifications" pairs))
               at key = Foldable.elem key resolves || (resolving && not ability && Foldable.notElem key stands)
            in fromEnum (resolving && offends pairs) + Foldable.sum (fmap (\p -> go (at (String.unwrap (Pair.name p))) (Pair.value p)) pairs)
         Value.String _ -> 0
