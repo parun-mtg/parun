@@ -91,33 +91,19 @@
                                                   "type": "Members"
                                                 },
                                                 "filter": {
-                                                  "type": "And",
-                                                  "value": [
-                                                    {
-                                                      "type": "IsSource"
-                                                    },
-                                                    {
-                                                      "type": "Measures",
-                                                      "value": {
-                                                        "comparison": "AtMost",
-                                                        "measure": "Toughness",
-                                                        "operand": {
-                                                          "type": "Literal",
-                                                          "value": 3
-                                                        }
-                                                      }
+                                                  "type": "Measures",
+                                                  "value": {
+                                                    "comparison": "AtMost",
+                                                    "measure": "Toughness",
+                                                    "operand": {
+                                                      "type": "Literal",
+                                                      "value": 3
                                                     }
-                                                  ]
+                                                  }
                                                 },
                                                 "scope": {
-                                                  "type": "InZone",
-                                                  "value": {
-                                                    "player": {
-                                                      "type": "Relative",
-                                                      "value": "AnyPlayer"
-                                                    },
-                                                    "zone": "Battlefield"
-                                                  }
+                                                  "type": "OverBound",
+                                                  "value": "self"
                                                 }
                                               }
                                             },

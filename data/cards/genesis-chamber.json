@@ -45,28 +45,14 @@
                     "type": "Members"
                   },
                   "filter": {
-                    "type": "And",
-                    "value": [
-                      {
-                        "type": "IsSource"
-                      },
-                      {
-                        "type": "Not",
-                        "value": {
-                          "type": "IsTapped"
-                        }
-                      }
-                    ]
+                    "type": "Not",
+                    "value": {
+                      "type": "IsTapped"
+                    }
                   },
                   "scope": {
-                    "type": "InZone",
-                    "value": {
-                      "player": {
-                        "type": "Relative",
-                        "value": "AnyPlayer"
-                      },
-                      "zone": "Battlefield"
-                    }
+                    "type": "OverBound",
+                    "value": "self"
                   }
                 }
               },

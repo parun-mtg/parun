@@ -58,39 +58,25 @@
                     "type": "Members"
                   },
                   "filter": {
-                    "type": "And",
+                    "type": "Or",
                     "value": [
                       {
-                        "type": "IsSource"
+                        "type": "DeclaredThisTurn",
+                        "value": {
+                          "type": "Attacked"
+                        }
                       },
                       {
-                        "type": "Or",
-                        "value": [
-                          {
-                            "type": "DeclaredThisTurn",
-                            "value": {
-                              "type": "Attacked"
-                            }
-                          },
-                          {
-                            "type": "DeclaredThisTurn",
-                            "value": {
-                              "type": "Blocked"
-                            }
-                          }
-                        ]
+                        "type": "DeclaredThisTurn",
+                        "value": {
+                          "type": "Blocked"
+                        }
                       }
                     ]
                   },
                   "scope": {
-                    "type": "InZone",
-                    "value": {
-                      "player": {
-                        "type": "Relative",
-                        "value": "AnyPlayer"
-                      },
-                      "zone": "Battlefield"
-                    }
+                    "type": "OverBound",
+                    "value": "self"
                   }
                 }
               },

@@ -46,38 +46,24 @@
                     "type": "Members"
                   },
                   "filter": {
-                    "type": "And",
-                    "value": [
-                      {
-                        "type": "IsSource"
-                      },
-                      {
-                        "type": "HasAttached",
-                        "value": {
-                          "type": "Or",
-                          "value": [
-                            {
-                              "type": "HasSubtype",
-                              "value": "Aura"
-                            },
-                            {
-                              "type": "HasSubtype",
-                              "value": "Equipment"
-                            }
-                          ]
+                    "type": "HasAttached",
+                    "value": {
+                      "type": "Or",
+                      "value": [
+                        {
+                          "type": "HasSubtype",
+                          "value": "Aura"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Equipment"
                         }
-                      }
-                    ]
+                      ]
+                    }
                   },
                   "scope": {
-                    "type": "InZone",
-                    "value": {
-                      "player": {
-                        "type": "Relative",
-                        "value": "AnyPlayer"
-                      },
-                      "zone": "Battlefield"
-                    }
+                    "type": "OverBound",
+                    "value": "self"
                   }
                 }
               },

@@ -101,25 +101,11 @@
                         "type": "Members"
                       },
                       "filter": {
-                        "type": "And",
-                        "value": [
-                          {
-                            "type": "IsSource"
-                          },
-                          {
-                            "type": "DeclaredAttackerThisCombat"
-                          }
-                        ]
+                        "type": "DeclaredAttackerThisCombat"
                       },
                       "scope": {
-                        "type": "InZone",
-                        "value": {
-                          "player": {
-                            "type": "Relative",
-                            "value": "AnyPlayer"
-                          },
-                          "zone": "Battlefield"
-                        }
+                        "type": "OverBound",
+                        "value": "self"
                       }
                     }
                   },
