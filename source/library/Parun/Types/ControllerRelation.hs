@@ -3,6 +3,7 @@
 module Parun.Types.ControllerRelation where
 
 import qualified Data.Set as Set
+import qualified Parun.Types.Neighbor as Neighbor
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.SlotName as SlotName
@@ -33,9 +34,9 @@ data ControllerRelation
     -- card cannot name a PlayerId, and Parun.EffectLintSpec keeps the pool from
     -- authoring one.
     Among (Set.Set PlayerId.PlayerId)
-  | -- | CR 800.5 / 103.1: the nearest player still in the game seated to the
-    -- left of the candidate's "you", or of the one player a slot names --
-    -- Bowie Base One's "the player to your left", Caught in a Parallel
-    -- Universe's "the player to their left".
-    LeftOf (Maybe SlotName.SlotName)
+  | -- | CR 800.5 / 103.1: this neighbor of the candidate's "you", or of the
+    -- one player a slot names -- Bowie Base One's "the player to your left",
+    -- Caught in a Parallel Universe's "the player to their left". PlayerRef's
+    -- arm of the same name is the player rather than a test.
+    Neighbor Neighbor.Neighbor (Maybe SlotName.SlotName)
   deriving (Eq, Ord, Show)

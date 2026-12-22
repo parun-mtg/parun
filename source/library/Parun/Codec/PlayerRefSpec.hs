@@ -18,6 +18,7 @@ import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.KeywordInstance as KeywordInstance
+import qualified Parun.Types.Neighbor as Neighbor
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
@@ -25,6 +26,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerMeasure as PlayerMeasure
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Superlative as Superlative
 import qualified Parun.Types.TurnRole as TurnRole
@@ -171,6 +173,13 @@ spec s = Spec.describe s "Parun.Codec.PlayerRef" $ do
       PlayerRef.codec
       (PlayerRef.InRole TurnRole.Defending)
       " {\"type\":\"InRole\",\"value\":\"Defending\"} "
+  -- Barroom Brawl's "the opponent to your left".
+  Spec.it s "Neighbor" $
+    Common.assertCodec
+      s
+      PlayerRef.codec
+      (PlayerRef.Neighbor (Neighbor.MkNeighbor SeatSide.Leftward PlayerRelation.Opponent))
+      " {\"type\":\"Neighbor\",\"value\":{\"side\":\"Leftward\",\"relation\":\"Opponent\"}} "
   Spec.it s "EachOpponentExcept" $
     Common.assertCodec
       s

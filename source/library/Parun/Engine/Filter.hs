@@ -95,6 +95,7 @@ import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.NameChooser as NameChooser
+import qualified Parun.Types.Neighbor as Neighbor
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OtherCandidates as OtherCandidates
@@ -114,6 +115,7 @@ import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RoomHalf as RoomHalf
+import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.SelfInclusion as SelfInclusion
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SourcePlayer as SourcePlayer
@@ -1618,8 +1620,8 @@ data Context = MkContext
     activePlayers :: [PlayerId.PlayerId],
     -- CR 800.5 / 103.1: the players still in the game in seating order, each
     -- seated to the left of the one before and the first to the left of the
-    -- last, for ControllerRelation.LeftOf. Filled by contextIn; empty, every LeftOf
-    -- names nobody.
+    -- last, for ControllerRelation.Neighbor. Filled by contextIn; empty, every
+    -- Neighbor names nobody.
     seated :: [PlayerId.PlayerId],
     -- The player the surrounding effect is CURRENTLY BEING APPLIED TO, for the
     -- atom that asks (HeldByRecipient) --
@@ -2380,19 +2382,32 @@ relationHolds context relation = PlayerRelation.holds (teams context) (readRelat
 readRelation :: Context -> PlayerRelation.PlayerRelation -> PlayerRelation.PlayerRelation
 readRelation context relation = if youIsTeam context then PlayerRelation.asPlanarTeam relation else relation
 
--- | CR 800.5 / 103.1: the player ControllerRelation.LeftOf names -- the nearest
--- seated player still in the game to the left of the perspective, or of the one
--- player the slot names. Nothing where the anchor is unreadable, or is alone. A
--- departed seat is passed over
--- (docs/decisions/whether-the-player-to-your-left-closes-up-over-a-seat-that-emptied.md).
-leftOfAnchor :: Context -> Maybe SlotName.SlotName -> Maybe PlayerId.PlayerId
-leftOfAnchor context anchor =
+-- | CR 800.5 / 103.1: the player ControllerRelation.Neighbor names, off the
+-- perspective or the one player the slot names. Nothing where the anchor is
+-- unreadable.
+neighborOfAnchor :: Context -> Neighbor.Neighbor -> Maybe SlotName.SlotName -> Maybe PlayerId.PlayerId
+neighborOfAnchor context neighbor anchor =
   let named = case anchor of
         Nothing -> perspective context
         Just slot -> soleInSlot slotPlayers slot context
-   in named >>= \pid -> case break (== pid) (seated context) of
-        (before, _ : after) -> Maybe.listToMaybe (after <> before)
-        _ -> Nothing
+   in named >>= neighborOf (teams context) (seated context) neighbor
+
+-- | CR 800.5 / 103.1: the nearest player to one side of @from@ standing in the
+-- neighbor's relation to them, over the players still in the game in seating
+-- order. A departed seat is passed over
+-- (docs/decisions/whether-the-player-to-your-left-closes-up-over-a-seat-that-emptied.md),
+-- and so is one outside the relation
+-- (docs/decisions/whether-the-opponent-to-your-left-passes-over-a-teammate.md).
+-- Nothing where @from@ is not seated, or nobody else stands in the relation.
+neighborOf :: Teams.Teams -> [PlayerId.PlayerId] -> Neighbor.Neighbor -> PlayerId.PlayerId -> Maybe PlayerId.PlayerId
+neighborOf roster seats neighbor from = case break (== from) seats of
+  (before, _ : after) ->
+    let leftward = after <> before
+        walked = case Neighbor.side neighbor of
+          SeatSide.Leftward -> leftward
+          SeatSide.Rightward -> reverse leftward
+     in Foldable.find (PlayerRelation.holds roster (Neighbor.relation neighbor) from) walked
+  _ -> Nothing
 
 -- The ONE object or player a slot names, `side` picking slotObjects or
 -- slotPlayers, for the readers that can take no more than one --
@@ -3210,7 +3225,7 @@ matches context view predicate = case predicate of
     (Just h, ControllerRelation.NamedBySource which) -> Foldable.any (Set.member h) (Map.lookup which (sourcePlayers context))
     (Just _, ControllerRelation.InSlot _) -> False
     (Just _, ControllerRelation.Among _) -> False
-    (Just h, ControllerRelation.LeftOf anchor) -> leftOfAnchor context anchor == Just h
+    (Just h, ControllerRelation.Neighbor neighbor anchor) -> neighborOfAnchor context neighbor anchor == Just h
   -- CR 508.5 / 702.39a: the candidate's controller IS the defending player, which
   -- the Context supplies because it is a fact about the combat record rather than
   -- about the candidate -- or, for a source with no attack, IS ONE of the
@@ -3465,7 +3480,7 @@ matches context view predicate = case predicate of
   -- candidate, which has no playerIdentity, and for a Related match with no
   -- perspective.
   --
-  -- Unprinted: an InSlot, Among or LeftOf relation, which admit nobody.
+  -- Unprinted: an InSlot, Among or Neighbor relation, which admit nobody.
   -- Parun.FilterPositionLintSpec's "CR 303.4b no card asks IsAttackingPlayer
   -- or HeldBy of a player the filter cannot read" rejects each.
   Filter.IsPlayer rel -> case (playerIdentity view, rel) of
@@ -3474,7 +3489,7 @@ matches context view predicate = case predicate of
     (Just candidate, ControllerRelation.NamedBySource which) -> Foldable.any (Set.member candidate) (Map.lookup which (sourcePlayers context))
     (Just _, ControllerRelation.InSlot _) -> False
     (Just _, ControllerRelation.Among _) -> False
-    (Just _, ControllerRelation.LeftOf _) -> False
+    (Just _, ControllerRelation.Neighbor _ _) -> False
   -- ControlledByRole's two readings, asked of the candidate PLAYER rather than
   -- an object's controller. Vacuously False for an object candidate. Vantress
   -- Gargoyle's CR 508.1c gate reads it per defending player; its scenario
@@ -3553,10 +3568,10 @@ matches context view predicate = case predicate of
     (Just a, ControllerRelation.NamedBySource which) -> Foldable.any (Set.member a) (Map.lookup which (sourcePlayers context))
     (Just a, ControllerRelation.InSlot slot) -> soleInSlot slotPlayers slot context == Just a
     (Just _, ControllerRelation.Among _) -> False
-    -- Unprinted: a player to someone's left attacked, which
+    -- Unprinted: someone's neighbor attacked, which
     -- Parun.FilterPositionLintSpec's "CR 303.4b no card asks IsAttackingPlayer
     -- or HeldBy of a player the filter cannot read" rejects.
-    (Just _, ControllerRelation.LeftOf _) -> False
+    (Just _, ControllerRelation.Neighbor _ _) -> False
   -- CR 508.1b: the atom above one arm of AttackTarget over, and the same posture
   -- in every respect -- the relation is answered against the perspective here, and
   -- either half being unreadable is vacuously False.
@@ -4230,7 +4245,8 @@ manaValueThresholds predicate = case predicate of
     -- (Parun.Engine.PlayerEffect.prohibitsCasting), and
     -- Parun.FilterPositionLintSpec's "CR 601.3a no player effect compares a mana
     -- value against anything but a literal" keeps every read of the candidate's
-    -- mana value through any other operand, on either side, out of that position.
+    -- mana value through any other operand, on either side, out of that position,
+    -- but for the shapes it exempts as needing no threshold.
     Operand.OfSource _ -> []
     Operand.OfSourceCounters _ -> []
     Operand.Own _ -> []

@@ -8,6 +8,7 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CounterSubject as CounterSubject
+import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -16,8 +17,14 @@ spec s = Spec.describe s "Parun.Codec.CounterSubject" $ do
     Common.assertCodec
       s
       CounterSubject.codec
-      CounterSubject.ByEffect
+      (CounterSubject.ByEffect Nothing)
       " {\"type\":\"ByEffect\"} "
+  Spec.it s "ByEffect of a keyword's ability (Zabaz, the Glimmerwasp)" $
+    Common.assertCodec
+      s
+      CounterSubject.codec
+      (CounterSubject.ByEffect (Just KeywordFamily.Modular))
+      " {\"type\":\"ByEffect\",\"value\":\"Modular\"} "
   Spec.it s "ByPlayer (Vorinclex, Monstrous Raider)" $
     Common.assertCodec
       s

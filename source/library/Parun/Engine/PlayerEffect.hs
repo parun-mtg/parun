@@ -2119,8 +2119,13 @@ contextFor you row gs =
 -- atom differently would be asking about a different criterion -- the caster's
 -- perspective and the ban's amount included.
 --
--- Unprinted: a ban whose amount bounds the mana value from above ("less than
--- the number of ..."), which X could escape past a bound reachableManaValues
+-- A ban on the one mana value its source's chosen number names needs no
+-- threshold: reachableXs samples three or more, and at most one is banned
+-- (Sanctum Prelate).
+--
+-- Unprinted: a ban whose amount or chosen number bounds the mana value from
+-- above ("less than the number of ..."), or which bans every mana value but the
+-- chosen one, which X could escape past a bound reachableManaValues
 -- does not sample to. Parun.FilterPositionLintSpec's "CR 601.3a no player
 -- effect compares a mana value against anything but a literal" keeps it out of
 -- card data.
