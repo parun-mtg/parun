@@ -6,6 +6,7 @@ import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.SlotName as SlotName
 import qualified Parun.JsonCodec.Codec as Codec
+import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.HostOfBound as HostOfBound
 
@@ -17,3 +18,4 @@ codec =
     HostOfBound.MkHostOfBound
       <$> Fields.required "slot" SlotName.codec HostOfBound.slot
       <*> Fields.optional "filter" (Filter.codec Keyword.codec) HostOfBound.filter
+      <*> Fields.defaulted "leftFirst" False Common.boolean HostOfBound.leftFirst

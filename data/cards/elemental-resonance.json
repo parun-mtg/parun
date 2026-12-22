@@ -55,16 +55,30 @@
                   {
                     "effects": [
                       {
+                        "type": "BindObjects",
+                        "value": {
+                          "objects": {
+                            "type": "HostOfBound",
+                            "value": {
+                              "slot": "self"
+                            }
+                          },
+                          "slot": "host"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "effects": [
+                      {
                         "type": "AddMana",
                         "value": {
                           "production": {
                             "type": "ManaCostOf",
                             "value": {
                               "among": {
-                                "type": "HasAttached",
-                                "value": {
-                                  "type": "IsSource"
-                                }
+                                "type": "IsBound",
+                                "value": "host"
                               }
                             }
                           }

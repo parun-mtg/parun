@@ -143,9 +143,9 @@
                             }
                           ],
                           "ref": {
-                            "type": "EachMatching",
+                            "type": "HostOfBound",
                             "value": {
-                              "type": "IsHostOfSource"
+                              "slot": "self"
                             }
                           },
                           "slot": "host"

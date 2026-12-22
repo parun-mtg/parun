@@ -1849,6 +1849,10 @@ exploitedCreature = SlotName.MkSlotName (Text.pack "thatExploitedCreature")
 -- two attachments are two events. Not a target (nothing was chosen), so the same
 -- CR 608.2b posture and the same "no card's targetSlots may name it" sweep as
 -- `blockingCreature`.
+--
+-- An activation stamps its source's host here as well
+-- (Parun.Engine.Activate.activateAbility): Plasma Caster's ruling judges its
+-- target against the creature equipped then.
 attachedHost :: SlotName.SlotName
 attachedHost = SlotName.MkSlotName (Text.pack "thatHost")
 

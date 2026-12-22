@@ -76,21 +76,9 @@
                           "original": {
                             "type": "OfObject",
                             "value": {
-                              "type": "EachMatching",
+                              "type": "HostOfBound",
                               "value": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Artifact"
-                                  },
-                                  {
-                                    "type": "HasAttached",
-                                    "value": {
-                                      "type": "IsSource"
-                                    }
-                                  }
-                                ]
+                                "slot": "self"
                               }
                             }
                           },

@@ -732,7 +732,7 @@ objectRefSlots ref = joinTwo (joinSlots (fmap playerRefSlots (objectRefPlayerRef
   ObjectRef.AttackedBy slot -> Map.singleton slot SlotArity.Many
   -- The attached object is read out of the slot, and the Filter over its host
   -- may name slots of its own.
-  ObjectRef.HostOfBound (HostOfBound.MkHostOfBound slot filter_) -> joinTwo (Map.singleton slot SlotArity.Many) (foldMap filterSlotsOf filter_)
+  ObjectRef.HostOfBound (HostOfBound.MkHostOfBound slot filter_ _) -> joinTwo (Map.singleton slot SlotArity.Many) (foldMap filterSlotsOf filter_)
   -- The Filter over the damage source may name slots of its own.
   ObjectRef.LastDamagerController filter_ -> filterSlotsOf filter_
   -- The Filters over the source and over a permanent dealt the damage, the
@@ -3550,8 +3550,11 @@ objectRefObjects legal resolving controller source gs ref = case ref of
   -- docs/decisions/the-creature-captured-by-the-consulate-redirects-to-after-it-leaves.md.
   -- A departed host is a new object (CR 400.7) with no last known information
   -- here, so it matches nothing and the target stays unchanged (CR 115.7a).
-  ObjectRef.HostOfBound (HostOfBound.MkHostOfBound slot filter_) ->
-    let hosts = ListUtils.nubOrd (Maybe.mapMaybe (\x -> Game.hostAsLastExisted x gs) (objectRefObjects legal resolving controller source gs (ObjectRef.InSlot slot)))
+  -- `leftFirst` keeps a host that left before the slot's object did:
+  -- docs/decisions/whether-a-creature-that-left-before-its-aura-still-deals-the-damage-the-aura-gives-it.md.
+  ObjectRef.HostOfBound (HostOfBound.MkHostOfBound slot filter_ leftFirst) ->
+    let hostOf = if leftFirst then Game.hostWithLastKnown else Game.hostAsLastExisted
+        hosts = ListUtils.nubOrd (Maybe.mapMaybe (\x -> hostOf x gs) (objectRefObjects legal resolving controller source gs (ObjectRef.InSlot slot)))
      in maybe hosts (\f -> matchingFromAmong legal resolving controller source gs f hosts) filter_
   -- Names a player and so no object; objectRefRecipients names them.
   ObjectRef.LastDamagerController _ -> []

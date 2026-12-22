@@ -116,6 +116,7 @@ exist and on an entry the index misses.
 - [Whether Shared Fate offers an opponent whose library is empty](whether-shared-fate-offers-an-opponent-whose-library-is-empty.md)
 - [One creature per opponent for Nihiloor](one-creature-per-opponent-for-nihiloor.md)
 - [The creature Captured by the Consulate redirects to after it leaves](the-creature-captured-by-the-consulate-redirects-to-after-it-leaves.md)
+- [Whether a creature that left before its Aura still deals the damage the Aura gives it](whether-a-creature-that-left-before-its-aura-still-deals-the-damage-the-aura-gives-it.md)
 - [Johan's waiver lapses once Johan leaves the battlefield](johans-waiver-lapses-once-johan-leaves-the-battlefield.md)
 - [A guess at a secret number offers only the numbers it could be](a-guess-at-a-secret-number-offers-only-the-numbers-it-could-be.md)
 - [Whether an attach to the host it is already on can be chosen](whether-an-attach-to-the-host-it-is-already-on-can-be-chosen.md)

@@ -80,10 +80,7 @@
                         "value": "Creature"
                       },
                       {
-                        "type": "HasAttached",
-                        "value": {
-                          "type": "IsSource"
-                        }
+                        "type": "IsHostOfSource"
                       },
                       {
                         "type": "Or",
@@ -136,10 +133,7 @@
                                 "value": "Creature"
                               },
                               {
-                                "type": "HasAttached",
-                                "value": {
-                                  "type": "IsSource"
-                                }
+                                "type": "IsHostOfSource"
                               },
                               {
                                 "type": "Or",

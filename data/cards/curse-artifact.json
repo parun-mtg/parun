@@ -99,10 +99,7 @@
                                     "value": "Artifact"
                                   },
                                   {
-                                    "type": "HasAttached",
-                                    "value": {
-                                      "type": "IsSource"
-                                    }
+                                    "type": "IsHostOfSource"
                                   }
                                 ]
                               }
