@@ -51,7 +51,7 @@
             }
           },
           "limit": {
-            "type": "OncePerTurn",
+            "type": "PerTurn",
             "value": {
               "type": "TakingInstruction",
               "value": 0

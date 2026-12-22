@@ -674,7 +674,7 @@ perCreatureCountersSpec s registry =
 -- is printed for +1/+1 counters -- but oracle:/counters are put on one or more/,
 -- same date, matches one
 -- printing that could watch them, Cloaked Cadet, and its "This ability triggers
--- only once each turn" (TriggerLimit.OncePerTurn) caps it at one trigger whatever
+-- only once each turn" (TriggerLimit.PerTurn) caps it at one trigger whatever
 -- the arity. A printing refuting the synthetic is one whose two clauses each place
 -- counters of a kind some printed batch condition watches with no per-turn limit.
 --

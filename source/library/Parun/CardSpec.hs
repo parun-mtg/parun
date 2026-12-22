@@ -2297,9 +2297,9 @@ playerKindUnreached counterTrigger = case CounterTrigger.kind counterTrigger of
 cardLimitDangles :: Face.Face Card.Type.Card -> Bool
 cardLimitDangles face =
   let dangles ability = case TriggeredAbility.limit ability of
-        TriggerLimit.OncePerTurn (SpentOn.TakingInstruction named) ->
+        TriggerLimit.PerTurn (SpentOn.TakingInstruction named) ->
           Foldable.any (Foldable.notElem named . zipWith (const . ClauseIndex.MkClauseIndex) [0 ..] . Foldable.toList . Mode.clauses) (Modal.modes (TriggeredAbility.modal ability))
-        TriggerLimit.OncePerTurn SpentOn.Triggering -> False
+        TriggerLimit.PerTurn (SpentOn.Triggering _) -> False
         TriggerLimit.Unlimited -> False
         TriggerLimit.OncePerGame -> False
    in Foldable.any dangles (Face.triggeredAbilities face)
@@ -7911,7 +7911,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     ps <- S.allPrintings s corpus
     planetarium <- S.printingOf s registry "Planetarium of Wan Shi Tong"
     let face = S.combinedFace planetarium
-        renamed n = face {Face.triggeredAbilities = fmap (\ability -> ability {TriggeredAbility.limit = TriggerLimit.OncePerTurn (SpentOn.TakingInstruction (ClauseIndex.MkClauseIndex n))}) (Face.triggeredAbilities face)}
+        renamed n = face {Face.triggeredAbilities = fmap (\ability -> ability {TriggeredAbility.limit = TriggerLimit.PerTurn (SpentOn.TakingInstruction (ClauseIndex.MkClauseIndex n))}) (Face.triggeredAbilities face)}
         offenders = filter (anyFace cardLimitDangles . Printing.card) ps
     Spec.assertBool s (not (Foldable.null (Face.triggeredAbilities face)) && not (cardLimitDangles face)) "Planetarium's limit names its second clause, and is accepted"
     Spec.assertBool s (not (cardLimitDangles (renamed 0))) "as is one naming its first"
