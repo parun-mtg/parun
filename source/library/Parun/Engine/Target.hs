@@ -715,9 +715,9 @@ poolHeldLastKnown pool view =
 --     -- "[quality] spells your opponents control or abilities your opponents
 --     control from [quality] sources" -- which `sourceView` answers and plain
 --     hexproof never asks, but for "from activated and triggered abilities",
---     which `kind` answers (`stops` below). Rule 702.16b asks that question of the same view, in
---     the same two halves ("spells with the stated quality" and "abilities from a
---     source with the stated quality"), and asks nothing else.
+--     which `kind` answers (`stops` below). Rule 702.16b asks that question of
+--     the same view, in the same two halves ("spells with the stated quality" and
+--     "abilities from a source with the stated quality"), and asks nothing else.
 --
 -- The quality is matched against the source with the CANDIDATE's controller as
 -- the Context's perspective, not the targeting player's: rule 702.11d's ability,
