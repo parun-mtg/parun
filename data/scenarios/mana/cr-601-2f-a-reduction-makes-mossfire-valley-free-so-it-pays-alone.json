@@ -1,0 +1,77 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Mossfire Valley",
+            "label": "valley",
+            "ready": true
+          },
+          {
+            "card": "Blossoming Tortoise"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Scarwood Goblins",
+            "label": "spell"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2f / 602.2b: a reduction to {0} makes a mana-eating land a source of its own",
+  "final": [
+    {
+      "Count": {
+        "card": "Scarwood Goblins",
+        "count": 1,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    }
+  ],
+  "note": "Blossoming Tortoise makes Mossfire Valley's {1}, {T} cost {T} alone, and it is the only untapped source, so it alone pays for Scarwood Goblins.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$valley"
+          ],
+          "object": "$spell"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
