@@ -68,6 +68,7 @@ import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Types.ActOnPermanents as ActOnPermanents
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActiveCopy as ActiveCopy
 import qualified Parun.Types.ActiveReplacement as ActiveReplacement
@@ -122,6 +123,8 @@ import qualified Parun.Types.DrawRewrite as DrawRewrite
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EnteringTogether as EnteringTogether
 import qualified Parun.Types.EntersWith as EntersWith
+import qualified Parun.Types.EntryAct as EntryAct
+import qualified Parun.Types.EntryExtent as EntryExtent
 import qualified Parun.Types.EntryOption as EntryOption
 import qualified Parun.Types.EntryPrice as EntryPrice
 import qualified Parun.Types.EntryR as EntryR
@@ -198,8 +201,6 @@ import qualified Parun.Types.ReplacementOrigin as ReplacementOrigin
 import qualified Parun.Types.ReplacementProvenance as ReplacementProvenance
 import qualified Parun.Types.RiderObligation as RiderObligation
 import qualified Parun.Types.Rounding as Rounding
-import qualified Parun.Types.SacrificeAnyNumber as SacrificeAnyNumber
-import qualified Parun.Types.SacrificeExtent as SacrificeExtent
 import qualified Parun.Types.Scaling as Scaling
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Scratch as Scratch
@@ -1576,7 +1577,7 @@ admitsEntry gs oid rewrite = case rewrite of
   -- below, and for its reason.
   EntryRewrite.EntersWith _ -> True
   EntryRewrite.UnderControlOf _ -> True
-  EntryRewrite.SacrificeAnyNumber {} -> True
+  EntryRewrite.ActOnPermanents {} -> True
   -- CR 614.1a states no condition: too few candidates is the card's "if you
   -- don't" branch, settled in Parun.Engine.Event's arm rather than here.
   EntryRewrite.PayToEnter {} -> True
@@ -1654,7 +1655,7 @@ admitsEntry gs oid rewrite = case rewrite of
   -- what Parun.ReplacementSpec's Kismet case asserts.
   --
   -- CR 109.5's "you" is the ENTERING object's controller, read live off the board
-  -- rather than off the candidate -- AsCopy's and SacrificeAnyNumber's posture,
+  -- rather than off the candidate -- AsCopy's and ActOnPermanents's posture,
   -- and what keeps `readsApplier` honest in answering False for this arm. The two
   -- coincide for a minted row, whose Filter.IsSource makes the entering permanent
   -- its own source; reading the object is what would still be right for a granted
@@ -1759,7 +1760,7 @@ entryCostOf rewrite = case rewrite of
   EntryRewrite.ChoiceOfCounters _ -> Nothing
   EntryRewrite.EntersWith _ -> Nothing
   EntryRewrite.UnderControlOf _ -> Nothing
-  EntryRewrite.SacrificeAnyNumber _ -> Nothing
+  EntryRewrite.ActOnPermanents _ -> Nothing
   EntryRewrite.ExileFromGraveyard _ -> Nothing
   EntryRewrite.EntersAttachedTo _ -> Nothing
   EntryRewrite.Riot -> Nothing
@@ -2134,7 +2135,7 @@ permanentContext gs you slots source =
 --
 -- Here rather than in Parun.Engine.Cost, which was where it lived while paying a
 -- cost was the only way to sacrifice anything: CR 614.1c's as-enters sacrifice
--- (EntryRewrite.SacrificeAnyNumber) asks the same question from Parun.Engine.Event.Core,
+-- (EntryRewrite.ActOnPermanents) asks the same question from Parun.Engine.Event.Core,
 -- which is BELOW Cost. One home keeps CR 701.21a's "a permanent they control"
 -- answered once.
 --
@@ -2485,7 +2486,7 @@ bucketOfEffect re = case re of
   -- CR 616.1e for the arm above's reason, one payload over: what the permanent
   -- enters WITH is neither whose it is, what it copies nor which face is up.
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.EntersWith _)) -> ReplacementBucket.Other
-  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.SacrificeAnyNumber {})) -> ReplacementBucket.Other
+  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ActOnPermanents {})) -> ReplacementBucket.Other
   -- CR 616.1e: whether the permanent enters at all is neither whose it is, what
   -- it copies nor which face is up.
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.PayToEnter {})) -> ReplacementBucket.Other
@@ -2674,11 +2675,11 @@ readsApplier re = case re of
   -- ENTERING object as both its source and its affected set, so nothing here is
   -- read off the applier.
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.EntersWith _)) -> False
-  -- CR 614.1c again, and NO despite performing a sacrifice: the sacrificing
+  -- CR 614.1c again, and NO despite sacrificing or removing counters: the acting
   -- player is the ENTERING object's controller, read live off the board at CR
   -- 614.12a's moment for AsCopy's reason, and the criterion and counter kind ride
   -- the effect. Two such rows would offer the same player the same permanents.
-  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.SacrificeAnyNumber {})) -> False
+  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ActOnPermanents {})) -> False
   -- CR 614.1a: NO, for the arm above's reason -- the sacrificing player is the
   -- ENTERING object's controller and the criterion rides the effect.
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.PayToEnter {})) -> False
@@ -2688,7 +2689,7 @@ readsApplier re = case re of
   -- effect. Two such rows would
   -- offer the same player the same cards.
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.RevealAnyNumber _)) -> False
-  -- CR 614.1c: NO despite spending a card, for SacrificeAnyNumber's reason. The
+  -- CR 614.1c: NO despite spending a card, for ActOnPermanents's reason. The
   -- chooser is the ENTERING object's controller, and the graveyards looked at
   -- are the ones the effect's scope names from that player's perspective (CR
   -- 109.5) -- "your graveyard", "a graveyard" -- read live off the board at CR
@@ -2749,7 +2750,7 @@ readsApplier re = case re of
   ReplacementEffect.EntryR (EntryR.MkEntryR _ EntryRewrite.Prepared) -> False
   -- CR 508.4: the chooser is the entering creature's controller, and no payload.
   ReplacementEffect.EntryR (EntryR.MkEntryR _ EntryRewrite.EntersAttacking) -> False
-  -- CR 614.1c: NO despite spending a resource, for SacrificeAnyNumber's reason.
+  -- CR 614.1c: NO despite spending a resource, for ActOnPermanents's reason.
   -- The payer is the ENTERING object's controller -- "you" in an "as this
   -- permanent enters" ability the permanent prints about itself -- read live off
   -- the board at CR 614.12a's moment, and the price rides the effect. The
@@ -2771,7 +2772,7 @@ readsApplier re = case re of
   -- the back face of the card the event already named, and which face that is
   -- comes from the card. Two such rows are the same write twice, Tapped's answer.
   ReplacementEffect.EntryR (EntryR.MkEntryR _ EntryRewrite.EntersTransformed) -> False
-  -- CR 614.1c's as-enters effects, Bloodthirst's and SacrificeAnyNumber's answer
+  -- CR 614.1c's as-enters effects, Bloodthirst's and ActOnPermanents's answer
   -- for their reason: Parun.Engine.Event's arm reads CR 109.5's "you" off the
   -- ENTERING object rather than off the candidate, so two rows alike in `effect`
   -- run the same effects for the same player whoever holds the row.
@@ -3483,7 +3484,11 @@ entryAccess gs seat oid =
         EntryRewrite.ChoiceOfCounters choice -> countsFrom (Just (ChoiceOfCounters.from choice))
         EntryRewrite.EntersWith with -> countsFrom (EntersWith.counters with)
         EntryRewrite.UnderControlOf _ -> mempty
-        EntryRewrite.SacrificeAnyNumber (SacrificeAnyNumber.MkSacrificeAnyNumber criterion _ _ _ extent) -> sacrificing criterion <> chosenBy extent
+        EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents criterion _ _ act extent) ->
+          let acting = case act of
+                EntryAct.Sacrifice _ -> sacrificing criterion
+                EntryAct.RemoveCounters -> removingCounters criterion
+           in acting <> chosenBy extent
         EntryRewrite.PayToEnter (PayToEnter.MkPayToEnter _ criterion PayToEnterBy.Sacrificing) -> sacrificing criterion
         -- Only the row's controller's own hand, so no other seat spends from it.
         EntryRewrite.PayToEnter (PayToEnter.MkPayToEnter _ _ PayToEnterBy.MayDiscarding) -> (spending [InHands] [InGraveyards]) {shared = Set.empty}
@@ -3515,13 +3520,18 @@ entryAccess gs seat oid =
       reading pools = mempty {records = Set.fromList pools}
       spending from to = mempty {removes = Set.fromList from, adds = Set.fromList to, shared = Set.fromList from}
       sacrificing criterion = leaving InGraveyards (sacrificeCandidates (Just seat) Map.empty seat (Just oid) criterion gs)
+      -- A removal takes counters off any player's permanents, which can change
+      -- what those permanents are, and what it can take depends on which are
+      -- still there (Sin, Unending Cataclysm beside Thunder-Thrash Elder).
+      removingCounters criterion =
+        reading [OnBattlefield] <> if Map.null (countersOnEntry seat oid criterion gs) then mempty else spending [Elsewhere] [OnBattlefield]
       -- CR 616.1: "each" chooses nothing, so its result records its
       -- controller's battlefield, which a same-seat member spending first
       -- changes and no later answer restores (Sheltered Valley beside
       -- Scorched Ruins).
       chosenBy extent = case extent of
-        SacrificeExtent.AnyNumber -> mempty
-        SacrificeExtent.EveryMatching -> mempty {ownRecords = Set.singleton OnBattlefield}
+        EntryExtent.AnyNumber -> mempty
+        EntryExtent.EveryMatching -> mempty {ownRecords = Set.singleton OnBattlefield}
       -- The row's controller's own permanents leaving for `to`, taking any static
       -- abilities they had with them.
       leaving to candidates =
@@ -3683,7 +3693,7 @@ recordsAChoice effect = case effect of
     EntryRewrite.ChoiceOfCounters _ -> False
     EntryRewrite.EntersWith _ -> False
     EntryRewrite.UnderControlOf _ -> False
-    EntryRewrite.SacrificeAnyNumber {} -> False
+    EntryRewrite.ActOnPermanents {} -> False
     EntryRewrite.PayToEnter {} -> False
     EntryRewrite.ExileFromGraveyard _ -> False
     EntryRewrite.EntersAttachedTo _ -> False
@@ -4112,6 +4122,16 @@ controlledOnEntry pid filter_ gs =
       matching oid = Filter.matches (Filter.contextIn gs Nothing Nothing) (viewOf oid) filter_
       board = GameState.battlefield (Projection.boardAsEntering gs)
    in filter (\oid -> Set.member oid board && matching oid) (List.sort (Projection.controls pid gs))
+
+-- The counters on each permanent matching a Filter, whoever controls it, that an
+-- as-enters removal may take (Sin, Unending Cataclysm), on controlledOnEntry's CR
+-- 614.12a board. One with no counters is left out: choosing it does nothing.
+countersOnEntry :: PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural)
+countersOnEntry pid entering filter_ gs =
+  let matching = matchesPermanent (Projection.viewsOf gs) gs (Just pid) Map.empty (Just entering) filter_
+      present = Map.restrictKeys (GameState.objects gs) (GameState.battlefield (Projection.boardAsEntering gs))
+      carried = Map.filter (not . Map.null) (fmap (Map.filter (> 0) . Object.counters) present)
+   in Map.filterWithKey (\oid _ -> matching oid) carried
 
 -- CR 614.3: a floating replacement whose `uses` is Once is spent by being
 -- applied. A permanent's STATIC replacement ability has no use count at all --

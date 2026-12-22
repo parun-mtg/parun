@@ -47,8 +47,12 @@
                 "type": "IsSource"
               },
               "rewrite": {
-                "type": "SacrificeAnyNumber",
+                "type": "ActOnPermanents",
                 "value": {
+                  "act": {
+                    "type": "Sacrifice",
+                    "value": "Ordinary"
+                  },
                   "each": {
                     "type": "Literal",
                     "value": 1

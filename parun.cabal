@@ -188,6 +188,8 @@ library
     Parun.Codec.ActiveReplacementSpec
     Parun.Codec.ActiveRuleWaiver
     Parun.Codec.ActiveRuleWaiverSpec
+    Parun.Codec.ActOnPermanents
+    Parun.Codec.ActOnPermanentsSpec
     Parun.Codec.Actor
     Parun.Codec.ActorSpec
     Parun.Codec.AddPhases
@@ -971,12 +973,16 @@ library
     Parun.Codec.EntriesTrigger
     Parun.Codec.EntriesTriggerSpec
     Parun.Codec.Entry
+    Parun.Codec.EntryAct
+    Parun.Codec.EntryActSpec
     Parun.Codec.EntryAttack
     Parun.Codec.EntryAttackSpec
     Parun.Codec.EntryBlock
     Parun.Codec.EntryBlockSpec
     Parun.Codec.EntryController
     Parun.Codec.EntryControllerSpec
+    Parun.Codec.EntryExtent
+    Parun.Codec.EntryExtentSpec
     Parun.Codec.EntryFlip
     Parun.Codec.EntryFlipSpec
     Parun.Codec.EntryHost
@@ -1940,14 +1946,10 @@ library
     Parun.Codec.RuleWaiver
     Parun.Codec.RuleWaiverSpec
     Parun.Codec.Sacrifice
-    Parun.Codec.SacrificeAnyNumber
-    Parun.Codec.SacrificeAnyNumberSpec
     Parun.Codec.SacrificeCause
     Parun.Codec.SacrificeCauseSpec
     Parun.Codec.SacrificeEffect
     Parun.Codec.SacrificeEffectSpec
-    Parun.Codec.SacrificeExtent
-    Parun.Codec.SacrificeExtentSpec
     Parun.Codec.Sacrificer
     Parun.Codec.SacrificerSpec
     Parun.Codec.SacrificeSpec
@@ -2867,6 +2869,7 @@ library
     Parun.Types.ActivePlayerEffect
     Parun.Types.ActiveReplacement
     Parun.Types.ActiveRuleWaiver
+    Parun.Types.ActOnPermanents
     Parun.Types.Actor
     Parun.Types.AddPhases
     Parun.Types.Affected
@@ -3308,10 +3311,12 @@ library
     Parun.Types.Entrant
     Parun.Types.EntriesTrigger
     Parun.Types.Entry
+    Parun.Types.EntryAct
     Parun.Types.EntryAttack
     Parun.Types.EntryBlock
     Parun.Types.EntryController
     Parun.Types.EntryCounter
+    Parun.Types.EntryExtent
     Parun.Types.EntryFlip
     Parun.Types.EntryHost
     Parun.Types.EntryLink
@@ -3885,10 +3890,8 @@ library
     Parun.Types.RulePermission
     Parun.Types.RuleWaiver
     Parun.Types.Sacrifice
-    Parun.Types.SacrificeAnyNumber
     Parun.Types.SacrificeCause
     Parun.Types.SacrificeEffect
-    Parun.Types.SacrificeExtent
     Parun.Types.Sacrificer
     Parun.Types.SacrificeTrigger
     Parun.Types.Saddling

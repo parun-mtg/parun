@@ -11,7 +11,7 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.RevealAnyNumber as RevealAnyNumber
 
 -- | A bare object keyed by the record's field names, as
--- Parun.Codec.SacrificeAnyNumber's.
+-- Parun.Codec.ActOnPermanents's.
 codec :: Codec.Codec RevealAnyNumber.RevealAnyNumber
 codec =
   Fields.object $

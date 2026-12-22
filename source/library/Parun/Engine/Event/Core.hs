@@ -88,6 +88,7 @@ import qualified Parun.Engine.Visibility as Visibility
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.Acquisition as Acquisition
+import qualified Parun.Types.ActOnPermanents as ActOnPermanents
 import qualified Parun.Types.ActiveReplacement as ActiveReplacement
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AnyNumberOf as AnyNumberOf
@@ -147,7 +148,9 @@ import qualified Parun.Types.Effect as Effect.Type
 import qualified Parun.Types.EnclosingEvent as EnclosingEvent
 import qualified Parun.Types.EnteringTogether as EnteringTogether
 import qualified Parun.Types.EntersWith as EntersWith
+import qualified Parun.Types.EntryAct as EntryAct
 import qualified Parun.Types.EntryCounter as EntryCounter
+import qualified Parun.Types.EntryExtent as EntryExtent
 import qualified Parun.Types.EntryFlip as EntryFlip
 import qualified Parun.Types.EntryOrigin as EntryOrigin
 import qualified Parun.Types.EntryPrice as EntryPrice
@@ -226,9 +229,7 @@ import qualified Parun.Types.RevealAnyNumber as RevealAnyNumber
 import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.RevealTiming as RevealTiming
 import qualified Parun.Types.Revealed as Revealed
-import qualified Parun.Types.SacrificeAnyNumber as SacrificeAnyNumber
 import qualified Parun.Types.SacrificeCause as SacrificeCause
-import qualified Parun.Types.SacrificeExtent as SacrificeExtent
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Sight as Sight
@@ -609,7 +610,7 @@ applyReplacements = applyReplacementsIn Settle.none Nothing Set.empty Set.empty
 --     timing plus the copy effect's own wording. CR 614.13a is the wrong cite for
 --     it -- that rule is about an entry effect moving OTHER objects to a
 --     different zone, and a copy target never changes zones.
---   * THE AS-ENTERS SACRIFICE (EntryRewrite.SacrificeAnyNumber). Here CR 614.13a
+--   * THE AS-ENTERS SACRIFICE (EntryRewrite.ActOnPermanents). Here CR 614.13a
 --     is exactly the rule, because a sacrificed permanent does change zones:
 --     "You can't choose the object that will become that permanent or any other
 --     object entering or leaving any zone at the same time that object is
@@ -1432,7 +1433,7 @@ apply settle batch applied batchPrevented candidate event =
       -- answer the rule allows is lost either -- the player answers each prompt
       -- as it comes, so any partition of the supply among the batch is reachable
       -- in this fixed order, and the rule only ever FORBIDS choices. An earlier
-      -- "each" member (SacrificeExtent.EveryMatching) takes its share unasked,
+      -- "each" member (EntryExtent.EveryMatching) takes its share unasked,
       -- so there the order is the choice, and Event.orderEntries asks it
       -- (Replacement.entryAccess).
       --
@@ -1455,7 +1456,7 @@ apply settle batch applied batchPrevented candidate event =
       -- starves a later member. Combat.attemptBlockDeclaration's rejected-set
       -- loop is the same shape. Parun.ReplacementSpec's Storm the Festival case
       -- proves it.
-      EntryRewrite.SacrificeAnyNumber (SacrificeAnyNumber.MkSacrificeAnyNumber criterion kind each cause extent) -> do
+      EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents criterion kind each act extent) -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         gs <- State.get
         case Projection.controllerOf oid gs of
@@ -1471,17 +1472,27 @@ apply settle batch applied batchPrevented candidate event =
             -- which is channel 3 of applyReplacementsIn's note and not this
             -- exclusion.
             let entering oid2 = oid2 == oid || Set.member oid2 batch
-                offered = filter (not . entering) (Replacement.sacrificeCandidates (Just controller) Map.empty controller (Just oid) criterion gs)
+                -- CR 614.12a: read before the choice, so what a removal takes is
+                -- what was there when it was offered. countersOnEntry's board
+                -- already leaves out the entering permanents.
+                carried = Replacement.countersOnEntry controller oid criterion gs
+                (purpose, offered) = case act of
+                  EntryAct.Sacrifice _ -> (AnyNumberOf.ToSacrifice, filter (not . entering) (Replacement.sacrificeCandidates (Just controller) Map.empty controller (Just oid) criterion gs))
+                  EntryAct.RemoveCounters -> (AnyNumberOf.Permanents, Map.keys carried)
                 -- CR 614.12b: the members still to come, the PayToEnter
                 -- arm's reading. An answer is legal when their costs stay
                 -- jointly payable, or were not payable to begin with -- then the
-                -- answer causes nothing.
+                -- answer causes nothing. A removal spends no permanent, so it
+                -- starves none of them.
                 stillEntering oid2 = entering oid2 || Map.member oid2 (Scratch.enteringSubjects (GameState.scratch gs))
                 owed = fmap (fmap (filter (not . stillEntering))) (Entry.pendingSacrifices controller gs)
-                legal chosen = Replacement.jointlyPayable chosen owed || not (Replacement.jointlyPayable Set.empty owed)
+                spent chosen = case act of
+                  EntryAct.Sacrifice _ -> chosen
+                  EntryAct.RemoveCounters -> Set.empty
+                legal chosen = Replacement.jointlyPayable (spent chosen) owed || not (Replacement.jointlyPayable Set.empty owed)
                 decider = Decide.deciderFor controller gs
                 ask rejected = do
-                  answer <- Game.choose (Prompt.ChooseAnyNumber decider controller oid AnyNumberOf.ToSacrifice offered Nothing Seq.empty)
+                  answer <- Game.choose (Prompt.ChooseAnyNumber decider controller oid purpose offered Nothing Seq.empty)
                   -- FILTERED, NOT TRUSTED (#222): an answer naming a permanent
                   -- that was never offered would otherwise sacrifice it and pay
                   -- for a counter with it.
@@ -1497,7 +1508,7 @@ apply settle batch applied batchPrevented candidate event =
               -- candidate the empty set is the only answer. ONE candidate is
               -- still asked, unlike Prompt.ChooseSacrifices' elision -- "any
               -- number" leaves two distinguishable answers there.
-              SacrificeExtent.AnyNumber ->
+              EntryExtent.AnyNumber ->
                 if Foldable.null offered
                   then pure Set.empty
                   else ask Set.empty
@@ -1508,46 +1519,56 @@ apply settle batch applied batchPrevented candidate event =
               -- being on the battlefield (CR 614.12).
               -- data/scenarios/replacement/sheltered-valley-sacrifices-each-other-sheltered-valley-you-control.json
               -- proves the sacrifice.
-              SacrificeExtent.EveryMatching -> pure (Set.fromList offered)
-            -- ONE batch (CR 608.2f): "sacrifice any number of permanents" is one
-            -- action on several objects, so every member's CR 616.1 loop reads the
-            -- board the batch began on. Parun.EventSpec's Shimatsu case is the
-            -- proof -- Rest in Peace among the chosen still exiles what follows it.
-            -- The row's cause rides on each sacrifice's event, CR 702.82b's
-            -- "devoured" being a fact about the sacrifice and not the permanent.
-            --
-            -- CR 614.1c / 609.1: the sacrifice is the effect of the entering
-            -- permanent's own ability, its controller's (candidateCause), never
-            -- the spell that put it there -- so Tamiyo, Collector of Tales
-            -- stops none of it. See
-            -- docs/decisions/which-spell-or-ability-causes-a-gain-or-a-draw-a-replacement-substitutes.md.
-            Caused.causedBy (Caused.candidateCause candidate) (sacrificeIn settle cause Nothing (fmap ((,) controller) (Set.toAscList chosen)))
-            -- "That many": the permanents CHOSEN, which is also the permanents
-            -- sacrificed -- every member was on the battlefield under this
-            -- player's control when it was offered, and nothing between there and
-            -- here moves one.
-            let many = Natural.length chosen
-            -- Recorded on the entering permanent BEFORE the counters, and
-            -- unconditionally, so a card that reads the sacrifice rather than
-            -- spending it on counters has it (Wood Elemental).
-            --
-            -- Every row ADDS its sacrificed permanents to
-            -- Binding.sacrificedAsEntered, devour's included: "Forests
-            -- sacrificed as it entered" names no ability (CR 614.1c, 702.82a).
-            -- data/scenarios/planechase/wood-elemental-under-jund-counts-a-devoured-forest.json
-            -- proves it. A devour row also ADDS them to Binding.devoured: CR
-            -- 702.82b's "it devoured" is every creature sacrificed to any of its
-            -- devour abilities (Jund's ruling), so a second instance must not
-            -- overwrite the first.
-            -- data/scenarios/planechase/marrow-chomper-under-jund-gains-life-for-both-devours.json
-            -- proves the union.
-            let adding slot bindings = Map.insert slot (Binding.toObjects (Foldable.fold (Binding.objectsOf slot bindings) <> Seq.fromList (Set.toAscList chosen))) bindings
-                sacrificed = adding Binding.sacrificedAsEntered
-                devoured = case cause of
-                  SacrificeCause.Devour -> adding Binding.devoured
-                  SacrificeCause.Ordinary -> id
-                note obj = obj {Object.bindings = devoured (sacrificed (Object.bindings obj))}
-            State.modify' $ \gs2 -> gs2 {GameState.objects = Map.adjust note oid (GameState.objects gs2)}
+              EntryExtent.EveryMatching -> pure (Set.fromList offered)
+            many <- case act of
+              EntryAct.Sacrifice cause -> do
+                -- ONE batch (CR 608.2f): "sacrifice any number of permanents" is one
+                -- action on several objects, so every member's CR 616.1 loop reads the
+                -- board the batch began on. Parun.EventSpec's Shimatsu case is the
+                -- proof -- Rest in Peace among the chosen still exiles what follows it.
+                -- The row's cause rides on each sacrifice's event, CR 702.82b's
+                -- "devoured" being a fact about the sacrifice and not the permanent.
+                --
+                -- CR 614.1c / 609.1: the sacrifice is the effect of the entering
+                -- permanent's own ability, its controller's (candidateCause), never
+                -- the spell that put it there -- so Tamiyo, Collector of Tales
+                -- stops none of it. See
+                -- docs/decisions/which-spell-or-ability-causes-a-gain-or-a-draw-a-replacement-substitutes.md.
+                Caused.causedBy (Caused.candidateCause candidate) (sacrificeIn settle cause Nothing (fmap ((,) controller) (Set.toAscList chosen)))
+                -- Recorded on the entering permanent BEFORE the counters, and
+                -- unconditionally, so a card that reads the sacrifice rather than
+                -- spending it on counters has it (Wood Elemental).
+                --
+                -- Every row ADDS its sacrificed permanents to
+                -- Binding.sacrificedAsEntered, devour's included: "Forests
+                -- sacrificed as it entered" names no ability (CR 614.1c, 702.82a).
+                -- data/scenarios/planechase/wood-elemental-under-jund-counts-a-devoured-forest.json
+                -- proves it. A devour row also ADDS them to Binding.devoured: CR
+                -- 702.82b's "it devoured" is every creature sacrificed to any of its
+                -- devour abilities (Jund's ruling), so a second instance must not
+                -- overwrite the first.
+                -- data/scenarios/planechase/marrow-chomper-under-jund-gains-life-for-both-devours.json
+                -- proves the union.
+                let adding slot bindings = Map.insert slot (Binding.toObjects (Foldable.fold (Binding.objectsOf slot bindings) <> Seq.fromList (Set.toAscList chosen))) bindings
+                    sacrificed = adding Binding.sacrificedAsEntered
+                    devoured = case cause of
+                      SacrificeCause.Devour -> adding Binding.devoured
+                      SacrificeCause.Ordinary -> id
+                    note obj = obj {Object.bindings = devoured (sacrificed (Object.bindings obj))}
+                State.modify' $ \gs2 -> gs2 {GameState.objects = Map.adjust note oid (GameState.objects gs2)}
+                -- "That many": the permanents CHOSEN, which is also the permanents
+                -- sacrificed -- every member was on the battlefield under this
+                -- player's control when it was offered, and nothing between there and
+                -- here moves one.
+                pure (Natural.length chosen)
+              -- "The number of counters removed this way" (Sin, Unending
+              -- Cataclysm): every kind counts (CR 122.1), and nothing is
+              -- sacrificed to record.
+              EntryAct.RemoveCounters -> do
+                let taken = Map.restrictKeys carried chosen
+                Foldable.for_ (Map.toList taken) $ \(permanent, kinds) ->
+                  Foldable.for_ (Map.toList kinds) (uncurry (Counters.removeCounters permanent))
+                pure (Foldable.sum (fmap Foldable.sum taken))
             -- CR 702.82a's "N +1/+1 counters ... for each creature sacrificed this
             -- way": the multiplier scales the COUNTERS, never the recorded count,
             -- which rule 702.82b keeps as the number of permanents. Shimatsu the
@@ -1576,7 +1597,7 @@ apply settle batch applied batchPrevented candidate event =
       -- The sacrifice is MANDATORY and FIXED, which is what makes it the one
       -- entry cost CR 614.12b's check has work to do for. Every other spending
       -- arm is optional or "any number", so paying each inside the loop in turn
-      -- loses no answer the rule allows (the SacrificeAnyNumber arm's argument);
+      -- loses no answer the rule allows (the ActOnPermanents arm's argument);
       -- this one can be starved by an earlier member's choice. So the offer is
       -- narrowed to the sets that leave every member still to come able to pay
       -- its own (Replacement.jointlyPayable) -- the members already moved have
@@ -1588,7 +1609,7 @@ apply settle batch applied batchPrevented candidate event =
       --
       -- CR 118.3: too few candidates is no payment at all, not a partial one.
       -- CR 614.13a: the object entering and its siblings are not candidates, the
-      -- SacrificeAnyNumber arm's exclusion.
+      -- ActOnPermanents arm's exclusion.
       --
       -- Parun.ReplacementSpec's "Fixed entry costs across a batch (CR 614.12b)"
       -- proves the narrowing, over Heart of Yavimaya with Lake of the Dead and
@@ -1623,7 +1644,7 @@ apply settle batch applied batchPrevented candidate event =
                         -- allowed sets would starve a later member or overpay.
                         pure (Maybe.fromMaybe forced (Foldable.find (\set -> Set.fromList set == answer) allowed))
                   -- CR 614.1a / 609.1: the row's own effect (candidateCause), the
-                  -- SacrificeAnyNumber arm's reading.
+                  -- ActOnPermanents arm's reading.
                   Caused.causedBy (Caused.candidateCause candidate) (sacrificeAll settle (fmap ((,) controller) chosen))
                   pure (Just event)
             -- "You may": declining is legal with a land card in hand, so a
@@ -1657,7 +1678,7 @@ apply settle batch applied batchPrevented candidate event =
       -- creature enters with a +1/+1 counter on it for each card revealed this
       -- way."
       --
-      -- The SacrificeAnyNumber arm above one zone over, and the difference is
+      -- The ActOnPermanents arm above one zone over, and the difference is
       -- that revealing SPENDS nothing (CR 701.20b): no card moves, so CR 614.12b's
       -- combined budget across a batch has nothing to divide and the same card may
       -- be revealed again by the next member of the batch, which is the rules
@@ -1714,7 +1735,7 @@ apply settle batch applied batchPrevented candidate event =
       -- CR 614.1c: "as this creature enters, exile an instant or sorcery card from
       -- your graveyard" (Living Lore), "exile any number of creature cards from
       -- your graveyard" (Sutured Ghoul), "exile a creature card from a graveyard"
-      -- (Dermotaxi). The SacrificeAnyNumber arm one zone over -- what it spends is
+      -- (Dermotaxi). The ActOnPermanents arm one zone over -- what it spends is
       -- a card in a graveyard rather than a permanent on the battlefield -- and
       -- CR 614.12b's combined budget across a batch falls out here for the same
       -- reason, the choice being made and paid inside the entry loop before the
@@ -1838,7 +1859,7 @@ apply settle batch applied batchPrevented candidate event =
       -- the choice is made before the permanent enters, so a creature entering
       -- beside it is no candidate. hostsFor sweeps GameState.battlefield, which
       -- already holds the materialized siblings, so the exclusion has to be
-      -- written -- the SacrificeAnyNumber arm's point above. Unproven on a
+      -- written -- the ActOnPermanents arm's point above. Unproven on a
       -- board: reaching it needs one effect putting an Equipment and a creature
       -- onto the battlefield together, and no test here drives that. Written
       -- because rule 614.12a requires it, not because a board shows it.
@@ -2401,7 +2422,7 @@ apply settle batch applied batchPrevented candidate event =
         pure (Just event)
       -- CR 614.1c / 119.4: "As this enters, pay any amount of life" (Phyrexian
       -- Processor), at most the cap where one is printed (Nameless Race), the
-      -- cap read as SacrificeAnyNumber's multiplier is. Where CR 119.4 or 119.8
+      -- cap read as ActOnPermanents's multiplier is. Where CR 119.4 or 119.8
       -- leaves only 0 payable, nothing is asked.
       --
       -- CR 607.2g: the amount CHOSEN is recorded under the entering acquisition
@@ -2471,7 +2492,7 @@ apply settle batch applied batchPrevented candidate event =
       --
       -- CR 109.5's "you" is the ENTERING object's controller, read live off the
       -- board rather than off the candidate -- Bloodthirst's and
-      -- SacrificeAnyNumber's posture, and what makes `readsApplier` answer False
+      -- ActOnPermanents's posture, and what makes `readsApplier` answer False
       -- for this arm. Read NOW rather than at the drain, because a later rewrite
       -- in the same CR 616.1 loop may hand the permanent to someone else
       -- (UnderControlOf).
@@ -4088,7 +4109,7 @@ apply settle batch applied batchPrevented candidate event =
         Replacement.consume (ReplacementCandidate.identity candidate)
         gs <- State.get
         case Projection.controllerOf oid gs of
-          -- Unreachable, and defensive for the SacrificeAnyNumber arm's reason:
+          -- Unreachable, and defensive for the ActOnPermanents arm's reason:
           -- the permanent is on the battlefield, so controllerOf falls back to
           -- its owner. Attaches nothing rather than guessing at a player.
           Nothing -> pure (Just event)
@@ -4251,7 +4272,7 @@ runEntry settle diverting origin given oid = do
   -- effect from their static abilities (see Scratch.enteringBeside). The
   -- subject's own are untouched, because `batch` never holds it. Saved and
   -- restored rather than cleared, since an entry rewrite can reach another entry
-  -- -- the SacrificeAnyNumber arm below runs a sacrifice, and RunEffects runs a
+  -- -- the ActOnPermanents arm below runs a sacrifice, and RunEffects runs a
   -- card's effects -- and the outer batch has to survive that.
   before <- State.gets (Scratch.enteringBeside . GameState.scratch)
   -- CR 614.12's OTHER half, one field over: the subject is materialized but not

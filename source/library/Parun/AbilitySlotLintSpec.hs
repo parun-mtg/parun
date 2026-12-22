@@ -78,6 +78,7 @@ import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.AbilityName as AbilityName
+import qualified Parun.Types.ActOnPermanents as ActOnPermanents
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.ActivationProhibition as ActivationProhibition
@@ -146,6 +147,7 @@ import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntersTrigger as EntersTrigger
+import qualified Parun.Types.EntryAct as EntryAct
 import qualified Parun.Types.EntryR as EntryR
 import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.EntryRiders as EntryRiders
@@ -229,7 +231,6 @@ import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.Sacrifice as Sacrifice
-import qualified Parun.Types.SacrificeAnyNumber as SacrificeAnyNumber
 import qualified Parun.Types.SacrificeCause as SacrificeCause
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.Sacrificer as Sacrificer
@@ -1820,9 +1821,10 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
               Set.fromList (Foldable.concatMap sacrificeSlots (fmap PrintedReplacement.effect (Face.replacementEffects face) <> Foldable.concatMap (\k -> KeywordExpansion.replacements (Keyword.Engine.expansionOf k) 1) (Map.keys (Face.keywords face))))
             ]
         sacrificeSlots effect = case effect of
-          ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.SacrificeAnyNumber row)) -> case SacrificeAnyNumber.cause row of
-            SacrificeCause.Devour -> [Binding.devoured]
-            SacrificeCause.Ordinary -> []
+          ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ActOnPermanents row)) -> case ActOnPermanents.act row of
+            EntryAct.Sacrifice SacrificeCause.Devour -> [Binding.devoured]
+            EntryAct.Sacrifice SacrificeCause.Ordinary -> []
+            EntryAct.RemoveCounters -> []
           _ -> []
         -- CR 107.3m: an enters-the-battlefield trigger's effects read the X
         -- announced for the spell (Engine.placeBorne's enteredX), so a face
@@ -2996,7 +2998,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
 --     slots the engine stamps on the object itself -- CR 400.7d's cost record
 --     (Binding.paidCostRecordSlots, written by Event.Core's
 --     changeZoneAttaching) and the as-enters sacrifices (Binding.sacrificedAsEntered
---     and CR 702.82b's Binding.devoured, its SacrificeAnyNumber arm) -- and CR
+--     and CR 702.82b's Binding.devoured, its ActOnPermanents arm) -- and CR
 --     113.7's source slot, which Condition.holds binds (Count.withSourceSlot).
 --   * its affected set and modifications: CR 113.7's source slot alone, which
 --     Projection.applyModification and Count.scopePlayers bind;

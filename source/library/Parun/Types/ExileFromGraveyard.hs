@@ -31,7 +31,7 @@ data ExileFromGraveyard = MkExileFromGraveyard
     -- there are two or more. Empty places nothing.
     kinds :: [CounterKind.CounterKind Keyword.Keyword],
     -- | How many counters of the chosen kind each card exiled buys,
-    -- SacrificeAnyNumber's `each`; inert where `kinds` is empty.
+    -- ActOnPermanents's `each`; inert where `kinds` is empty.
     each :: Quantity.Quantity
   }
   deriving (Eq, Ord, Show)

@@ -385,7 +385,7 @@ witheringAnthemBoard s registry = do
 -- sacrificed as it entered." Oracle text verified against Scryfall.
 --
 -- Its CDA counts the Forests among the permanents the entry replacement
--- (EntryRewrite.SacrificeAnyNumber) stamped on the permanent it made, so an
+-- (EntryRewrite.ActOnPermanents) stamped on the permanent it made, so an
 -- incarnation that never entered has nothing to count: CR 208.2a's 0, which the
 -- scenario named below proves.
 --

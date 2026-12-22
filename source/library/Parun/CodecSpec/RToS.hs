@@ -67,10 +67,8 @@ import qualified Parun.Codec.RuleAbilitiesSpec
 import qualified Parun.Codec.RuleFamilySpec
 import qualified Parun.Codec.RulePermissionSpec
 import qualified Parun.Codec.RuleWaiverSpec
-import qualified Parun.Codec.SacrificeAnyNumberSpec
 import qualified Parun.Codec.SacrificeCauseSpec
 import qualified Parun.Codec.SacrificeEffectSpec
-import qualified Parun.Codec.SacrificeExtentSpec
 import qualified Parun.Codec.SacrificeSpec
 import qualified Parun.Codec.SacrificeTriggerSpec
 import qualified Parun.Codec.SacrificerSpec
@@ -151,7 +149,6 @@ spec s = do
   Parun.Codec.RuleFamilySpec.spec s
   Parun.Codec.SacrificeTriggerSpec.spec s
   Parun.Codec.SacrificeCauseSpec.spec s
-  Parun.Codec.SacrificeExtentSpec.spec s
   Parun.Codec.SeatViewSpec.spec s
   Parun.Codec.RequestSpec.spec s
   Parun.Codec.SpellTallySpec.spec s
@@ -211,7 +208,6 @@ spec s = do
   Parun.Codec.RiderClauseSpec.spec s
   Parun.Codec.RoundingSpec.spec s
   Parun.Codec.RuleAbilitiesSpec.spec s
-  Parun.Codec.SacrificeAnyNumberSpec.spec s
   Parun.Codec.SacrificeEffectSpec.spec s
   Parun.Codec.SacrificerSpec.spec s
   Parun.Codec.SacrificeSpec.spec s
