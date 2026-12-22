@@ -680,17 +680,24 @@ acquiredFrom oid =
 isAcquired :: AbilityName.AbilityName -> Bool
 isAcquired = Text.isPrefixOf acquiredPrefix . AbilityName.unwrap
 
--- Whether acquiredFrom drew this name from `oid`.
+-- Whether acquiredFrom drew this name from `oid`, at any link of a lend of a
+-- lent ability.
 isAcquiredFrom :: ObjectId.ObjectId -> AbilityName.AbilityName -> Bool
-isAcquiredFrom oid name = pairOf (Just name) == Just (acquiredFrom oid Nothing)
+isAcquiredFrom oid = Foldable.elem oid . acquiredSources
 
--- The object acquiredFrom drew this name from, if it did.
+-- The object acquiredFrom drew this name from, if it did: the last to lend the
+-- ability.
 acquiredSource :: AbilityName.AbilityName -> Maybe ObjectId.ObjectId
-acquiredSource name = do
-  card <- pairOf (Just name)
-  case Text.Read.decimal (Text.drop (Text.length acquiredPrefix) (AbilityName.unwrap card)) of
-    Right (n, rest) | Text.null rest -> ObjectId.MkObjectId <$> Natural.toWord64 n
-    _ -> Nothing
+acquiredSource = Maybe.listToMaybe . acquiredSources
+
+-- Every object acquiredFrom drew this name from, the last to lend the ability
+-- first and the one that first granted it last.
+acquiredSources :: AbilityName.AbilityName -> [ObjectId.ObjectId]
+acquiredSources name = Maybe.fromMaybe [] $ do
+  digits <- Text.stripPrefix acquiredPrefix (AbilityName.unwrap name)
+  (n, rest) <- either (const Nothing) Just (Text.Read.decimal digits)
+  oid <- ObjectId.MkObjectId <$> Natural.toWord64 n
+  pure (oid : foldMap (acquiredSources . AbilityName.MkAbilityName) (Text.stripPrefix (Text.pack "/") rest))
 
 -- CR 603.3b: the name an ability carries as written, acquiredFrom's naming
 -- undone: its own name, or Nothing for an unnamed one.
@@ -1924,12 +1931,13 @@ toVotes tally = (toPlayers (Map.keysSet (Map.filter (> 0) tally))) {Binding.vote
 setTriggerSource :: ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setTriggerSource oid = Map.insert triggerSource (toObject oid)
 
--- CR 201.5a / 608.2h: bind the object an ability's name was acquired from
--- (acquiredFrom) under the reserved grantingPermanent slot, so the granted
--- ability reads its granter by slot, off its last known information once it
--- has left. Nothing is bound for a name acquiredFrom did not give.
+-- CR 201.5a / 608.2h: bind the object that first granted an ability, as its
+-- name records (acquiredSources), under the reserved grantingPermanent slot, so
+-- the granted ability reads its granter by slot, off its last known information
+-- once it has left, whatever has lent it on since. Nothing is bound for a name
+-- acquiredFrom did not give.
 setGranter :: Maybe AbilityName.AbilityName -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
-setGranter name = maybe id (Map.insert grantingPermanent . toObject) (acquiredSource =<< name)
+setGranter name = maybe id (Map.insert grantingPermanent . toObject) (Maybe.listToMaybe . reverse . acquiredSources =<< name)
 
 -- Bind a player under the reserved you slot.
 setYou :: PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding

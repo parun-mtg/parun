@@ -1206,20 +1206,27 @@ freezesLend from = case from of
 -- CR 113.2c / 201.5a / 607.5: an activated ability `src` grants `receiver`,
 -- named for its granter (Binding.acquiredFrom) where another object lends it,
 -- a rider counts its activations or a quantity of it reads the granter by
--- slot (readsGranter). A resolving lend has already named the counted one, and
--- its cost instruction with it (lentCostRows).
+-- slot (readsGranter). An ability a resolving lend named (Resolve.Common's
+-- expandGrant) keeps that name on every receiver: CR 609.4b's "those abilities"
+-- (ActivationScope.lentBy) reads the resolving ability off it, and
+-- Binding.setGranter the first granter. The scenarios
+-- grell-philosopher-s-horror-pays-a-lent-ability-as-any-color-with-blue and
+-- quicksilver-elemental-counts-the-arrows-on-the-aura-that-granted-a-gained-ability
+-- prove it.
 namedForGranter :: ObjectId.ObjectId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
 namedForGranter src receiver a
-  | src /= receiver || (Keyword.countsActivations a && not (Foldable.any Binding.isAcquired (ActivatedAbility.name a))) || readsGranter (ActivatedAbility.modal a) = a {ActivatedAbility.name = Just (Binding.acquiredFrom src (ActivatedAbility.name a))}
+  | Foldable.any Binding.isAcquired (ActivatedAbility.name a) = a
+  | src /= receiver || Keyword.countsActivations a || readsGranter (ActivatedAbility.modal a) = a {ActivatedAbility.name = Just (Binding.acquiredFrom src (ActivatedAbility.name a))}
   | otherwise = a
 
 -- CR 602.1b: a player ability `src` grants `receiver`, renamed as
 -- namedForGranter renames the activated ability whose cost it modifies: The
--- Dominion Bracelet's "This ability costs {X} less to activate". A keyword's
--- is left alone, as GainLentKeyword leaves the keyword's own name.
+-- Dominion Bracelet's "This ability costs {X} less to activate". One a
+-- resolving lend named (lentCostRows) is left alone, as its ability is, and so
+-- is a keyword's, as GainLentKeyword leaves the keyword's own name.
 costRowForGranter :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerStaticAbility.PlayerStaticAbility -> PlayerStaticAbility.PlayerStaticAbility
 costRowForGranter src receiver row = case costInstruction row of
-  Just (_, criteria) | src /= receiver && Maybe.isNothing (ActivationCriteria.grantedBy criteria) -> lentCostRow src row
+  Just (_, criteria) | src /= receiver && Maybe.isNothing (ActivationCriteria.grantedBy criteria) && not (Foldable.any Binding.isAcquired (ActivationCriteria.whichAbility criteria)) -> lentCostRow src row
   _ -> row
 
 -- CR 602.1b: the modifier and criteria of a player ability that is an
