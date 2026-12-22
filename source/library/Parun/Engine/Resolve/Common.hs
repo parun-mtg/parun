@@ -29,6 +29,7 @@ import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Blight as Blight
 import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Children as Children
+import qualified Parun.Engine.Claim as Claim
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Cost as Cost
@@ -156,6 +157,7 @@ import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.DeferredLot as DeferredLot
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.Designation as Designation
+import qualified Parun.Types.DestructionCause as DestructionCause
 import qualified Parun.Types.DieResult as DieResult
 import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.Discard as Discard
@@ -605,6 +607,28 @@ choiceAhead effect = case effect of
   Effect.ChoosePermanents {} -> True
   Effect.Divide {} -> True
   _ -> False
+
+-- CR 701.8a / 701.21a: does this instruction's action take permanents off the
+-- battlefield through the destroy or the sacrifice funnel?
+destroysOrSacrifices :: Effect.Effect card ability -> Bool
+destroysOrSacrifices effect = case effect of
+  Effect.Destroy {} -> True
+  Effect.Sacrifice {} -> True
+  Effect.PlayerSacrifices {} -> True
+  _ -> False
+
+-- CR 608.2f: run `act`, a loop's one action over all its members, against the
+-- one board it began on, where it destroys or sacrifices: each permanent's last
+-- known information (CR 608.2h) and the replacements in force are the ones from
+-- before any member's went. Any other action reads the live board. The Giant
+-- Albatross and Oath of Lim-Dûl scenarios ending neither-was-alone and
+-- neither-attacker-was-alone prove it.
+onOneBoard :: Effect.Effect card ability -> Game.Type.Game a -> Game.Type.Game a
+onOneBoard effect act
+  | destroysOrSacrifices effect = do
+      board <- State.get
+      Event.asPartOf board DestructionCause.ByEffect act
+  | otherwise = act
 
 -- CR 608.2e: a loop body cut into its actions, each the choices written ahead
 -- of it and the instruction that acts on them. A body ending on a choice has
@@ -4284,10 +4308,11 @@ effectIsImpossible asked resolving source controller legal gs effect =
         -- the pool here exactly as it does in the executing arm, and the amount is read
         -- per victim there too. Parun.ResolveSpec's "CR 608.2d Giant Opportunity's
         -- sacrifice of two Foods is not offered with one Food" proves the count.
-        Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices players who filter_ quantity _ _) ->
+        Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices players who filter_ also quantity _ _) ->
           let victims = playersWho viewOf context gs who (Slots.playerRefPlayers legal resolving source controller gs players)
+              poolOf victim f = Set.fromList (causable CausedAct.Sacrifice victim resolving source controller gs (Replacement.sacrificeCandidates (Filter.perspective context) (Binding.recipientsBySlot legal (Slots.slotBindings resolving gs)) victim (Just source) f gs))
               tooFewToGive victim = case evaluateForRecipient viewOf context gs resolving source victim quantity of
-                Just n | n > 0 -> n > List.genericLength (causable CausedAct.Sacrifice victim resolving source controller gs (Replacement.sacrificeCandidates (Filter.perspective context) (Binding.recipientsBySlot legal (Slots.slotBindings resolving gs)) victim (Just source) filter_ gs))
+                Just n | n > 0 -> not (Claim.countable (fmap (\f -> (poolOf victim f, Integer.toNaturalSaturating n)) (filter_ : also)))
                 _ -> False
            in not (Foldable.null victims) && Foldable.all tooFewToGive victims
         -- CR 701.38b lists the choices, and an object vote's empty list is the

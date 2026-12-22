@@ -111,4 +111,4 @@ Finished 2026-11-20.
   - Codec changes respelling no card: #9085 (`Scratch.spentEntries`), #9087
     (`DestructionR` parametric, `DestructionRewrite.RunEffects`), #9088
     (`ObjectDamage.to`), #9090 (`PutCounters.alternatives`), #9108
-    (`ReplacedDestruction` in `Snapshots`, `DestructionCause`).
+    (`EnclosingEvent` in `Snapshots`, `DestructionCause`).

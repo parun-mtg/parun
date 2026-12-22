@@ -34,6 +34,7 @@ import qualified Parun.Types.CostStep as CostStep
 import qualified Parun.Types.CounterCause as CounterCause
 import qualified Parun.Types.DestructionCause as DestructionCause
 import qualified Parun.Types.DiscardCause as DiscardCause
+import qualified Parun.Types.EnclosingEvent as EnclosingEvent
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
@@ -48,7 +49,6 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
-import qualified Parun.Types.ReplacedDestruction as ReplacedDestruction
 import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SlotName as SlotName
@@ -59,8 +59,9 @@ import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.Zone as Zone
 
 -- CR 614.6 / 608.2f / 704.3: run what a replacement put in place of a
--- destruction as part of that destruction's one event, whose board is `board`
--- (Snapshots.replacedDestruction): a destruction or a sacrifice among it reads
+-- destruction as part of that destruction's one event, or a loop's action as the
+-- one event it is (Resolve.Common.onOneBoard), whose board is `board`
+-- (Snapshots.enclosingEvent): a destruction or a sacrifice among it reads
 -- its replacements off `board`, so CR 614.4's effects that existed before the
 -- event apply though the event has since removed their source, and a
 -- destruction among it takes `cause`. Parun.ScenarioSpec's two
@@ -69,9 +70,9 @@ import qualified Parun.Types.Zone as Zone
 -- board, cr-122-1c-a-shield-counter-on-hyena-umbra-* the cause.
 asPartOf :: GameState.GameState -> DestructionCause.DestructionCause -> Game.Type.Game a -> Game.Type.Game a
 asPartOf board cause act = do
-  outer <- State.gets (Snapshots.replacedDestruction . GameState.snapshots)
-  let set replaced g = g {GameState.snapshots = (GameState.snapshots g) {Snapshots.replacedDestruction = replaced}}
-  State.modify' (set (Just ReplacedDestruction.MkReplacedDestruction {ReplacedDestruction.board = set Nothing board, ReplacedDestruction.cause = cause}))
+  outer <- State.gets (Snapshots.enclosingEvent . GameState.snapshots)
+  let set replaced g = g {GameState.snapshots = (GameState.snapshots g) {Snapshots.enclosingEvent = replaced}}
+  State.modify' (set (Just EnclosingEvent.MkEnclosingEvent {EnclosingEvent.board = set Nothing board, EnclosingEvent.cause = cause}))
   result <- act
   State.modify' (set outer)
   pure result

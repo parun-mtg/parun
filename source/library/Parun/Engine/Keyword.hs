@@ -6313,6 +6313,7 @@ annihilator n =
               (PlayerRef.EachInSlot Binding.triggerPlayer)
               Nothing
               (Filter.And [])
+              []
               (keywordCount n)
               Nothing
               CardSelection.ByChoice

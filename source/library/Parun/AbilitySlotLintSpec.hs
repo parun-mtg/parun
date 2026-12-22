@@ -1237,7 +1237,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         you = PlayerRef.Relative PlayerRelation.You
         positions =
           [ ("quantity", \n -> Effect.Draw (Draw.MkDraw you (Quantity.Type.AgainstExiledPile (AgainstExiledPile.MkAgainstExiledPile (pileOf n) (Quantity.Type.Literal 1))) Nothing Nothing)),
-            ("filter", \n -> Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices you Nothing (Filter.Type.IsExiledWithSource (pileOf n)) (Quantity.Type.Literal 1) Nothing CardSelection.ByChoice)),
+            ("filter", \n -> Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices you Nothing (Filter.Type.IsExiledWithSource (pileOf n)) [] (Quantity.Type.Literal 1) Nothing CardSelection.ByChoice)),
             ("permission pool", \n -> Effect.AffectPlayers (AffectPlayers.MkAffectPlayers Duration.UntilEndOfTurn (AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.You)) (PlayerEffect.CastFrom (CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Exile (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.Type.And []) PermissionLimit.Unlimited PermissionVerb.Cast (PermissionPool.InExiledPile (pileOf n)) [] 0 ManaSpending.AsProduced Nothing Nothing Nothing Nothing Set.empty False False))))
           ]
         fixture effect = (CardSpec.vanillaFace "Synthetic Dangling Pile" CardSpec.instantLine) {Face.activatedAbilities = [(CardSpec.oneEffectActivated Nothing effect) {ActivatedAbility.name = Just (named "warden")}]}

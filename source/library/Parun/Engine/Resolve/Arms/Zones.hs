@@ -27,6 +27,7 @@ import qualified Parun.Engine.Attach as Attach
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Children as Children
+import qualified Parun.Engine.Claim as Claim
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Decide as Decide
@@ -1427,7 +1428,7 @@ forEach settle applyEffectWith loopOffers runSubgame resolving source controller
                     chosenFor <- overMembers (not (Foldable.null choices)) (\member state' -> Foldable.foldlM (step member) state' choices) state
                     let pass effect = do
                           before <- State.get
-                          ((made', asked'), unentered) <- Event.enteringAtOnce settle Common.intoCombatAfterEntry (overMembers False (\member state' -> step member state' effect) chosenFor)
+                          ((made', asked'), unentered) <- Event.enteringAtOnce settle Common.intoCombatAfterEntry (Common.onOneBoard effect (overMembers False (\member state' -> step member state' effect) chosenFor))
                           State.modify' (Common.asOneControlEffect before)
                           pure (fmap (Common.withoutObjects unentered) made', asked')
                     maybe (pure chosenFor) ((<* afterPass) . Event.simultaneously . Event.together . pass) action
@@ -1490,7 +1491,11 @@ forEachNumber applyLoopBody numberOffers runSubgame resolving source controller 
       rescope = Common.rescopeRun resolving bodyDefined gs1
       -- What this number's run bound, against what the loop started from.
       produced = Common.producedAcross resolving bodyDefined gs1
-  runs <- Event.simultaneously . Event.together . Traversable.for numbers $ \n -> do
+      -- One board too, where the body is the one action (Common.onOneBoard).
+      onOneBoard = case Common.loopActions (Foldable.toList body) of
+        [(_, Just action)] -> Common.onOneBoard action
+        _ -> id
+  runs <- Event.simultaneously . Event.together . onOneBoard . Traversable.for numbers $ \n -> do
     State.modify' (Common.bindAmountSlot resolving source slot n . rescope)
     applyLoopBody runSubgame resolving source controller legal chosen bodyDefined body
     State.gets produced
@@ -2696,7 +2701,7 @@ decreaseSpeed resolving source controller legal d = do
 -- first, in APNAP order, and only then does anything leave the battlefield.
 -- The candidate lists are read off ONE `gs` for the same reason.
 playerSacrifices :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerSacrifices.PlayerSacrifices -> Game.Type.Game ()
-playerSacrifices settle resolving source controller legal (PlayerSacrifices.MkPlayerSacrifices players who filter_ quantity mPermanents selection) = do
+playerSacrifices settle resolving source controller legal (PlayerSacrifices.MkPlayerSacrifices players who filter_ also quantity mPermanents selection) = do
   gs <- State.get
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
@@ -2729,40 +2734,60 @@ playerSacrifices settle resolving source controller legal (PlayerSacrifices.MkPl
                 -- where none is left nothing is asked and the instruction
                 -- falls short below.
                 let slots = Binding.recipientsBySlot legal (Slots.slotBindings resolving gs)
-                    candidates = Common.causable CausedAct.Sacrifice victim resolving source controller gs (Replacement.sacrificeCandidates (Filter.perspective context) slots victim (Just source) filter_ gs)
+                    candidatesOf kind = Common.causable CausedAct.Sacrifice victim resolving source controller gs (Replacement.sacrificeCandidates (Filter.perspective context) slots victim (Just source) kind gs)
                     decider = Decide.deciderFor victim gs
                     -- `n > 0` above, so the clamp never decides anything here.
-                    count = Integer.toNaturalSaturating n
-                chosen <- case selection of
-                  -- CR 701.21a with nobody choosing, drawn off the game's
-                  -- random source and never asked. From every permanent the
-                  -- victim controls that matches, CR 101.2's "can't" included:
-                  -- Tyrant of Discord's ruling has a player who can't sacrifice
-                  -- still choose at random, so a drawn permanent that can't be
-                  -- sacrificed is chosen and stays (CR 101.3). The scenario
-                  -- tyrant-of-discord-draws-a-permanent-that-cant-be-sacrificed-and-stops
-                  -- proves it. Narrowed to the candidates for CR 603.12's
-                  -- shortfall below; the funnel refuses such a pick anyway.
-                  CardSelection.AtRandom -> do
-                    drawn <- Game.drawDistinct Prompt.RandomObject count (Replacement.sacrificePool (Filter.perspective context) slots victim (Just source) filter_ gs)
-                    pure (filter (\oid -> Foldable.elem oid candidates) drawn)
-                  CardSelection.ByChoice -> do
-                    picked <-
-                      if Natural.length candidates <= count
-                        then pure (Set.fromList candidates)
-                        else Game.choose (Prompt.ChooseSacrifices decider victim source candidates count (fmap (Bifunctor.second Set.fromList) made))
-                    -- FILTERED AND COMPLETED, not merely filtered: an edict is
-                    -- not "may", so an answer naming too few would cheat it, and
-                    -- CR 609.3 caps it at "as much as possible". Valid picks are
-                    -- honoured first, the rest made up from the remaining
-                    -- candidates in the order offered.
-                    let wanted = min count (Natural.length candidates)
-                        valid = filter (\oid -> Set.member oid picked) candidates
-                        filler = filter (\oid -> Foldable.notElem oid valid) candidates
-                    pure (List.genericTake wanted (valid <> filler))
+                    total = Integer.toNaturalSaturating n
+                    -- Several kinds are asked a permanent at a time, so each
+                    -- pick can leave the rest what they need.
+                    owed = case also of
+                      [] -> [(filter_, total)]
+                      _ : _ -> Foldable.concatMap (\kind -> List.genericReplicate total (kind, 1)) (filter_ : also)
+                    pickKinds taken pending = case pending of
+                      [] -> pure taken
+                      (kind, count) : rest -> do
+                        picks <- pickKind taken kind count (fmap fst rest)
+                        pickKinds (taken <> picks) rest
+                    -- CR 609.3: a permanent of two kinds goes for one, and never
+                    -- where that would shorten the whole (Claim.sparing): To the
+                    -- Slaughter's and Catch // Release's rulings. The scenario
+                    -- to-the-slaughter-takes-an-animated-planeswalker-and-a-creature-together
+                    -- proves it.
+                    spared taken later pool = Claim.sparing (fmap (Set.fromList . untaken taken . candidatesOf) later) (untaken taken pool)
+                    untaken taken = filter (\oid -> Foldable.notElem oid taken)
+                    pickKind taken kind count later = do
+                      let candidates = spared taken later (candidatesOf kind)
+                      case selection of
+                        -- CR 701.21a with nobody choosing, drawn off the game's
+                        -- random source and never asked. From every permanent the
+                        -- victim controls that matches, CR 101.2's "can't" included:
+                        -- Tyrant of Discord's ruling has a player who can't sacrifice
+                        -- still choose at random, so a drawn permanent that can't be
+                        -- sacrificed is chosen and stays (CR 101.3). The scenario
+                        -- tyrant-of-discord-draws-a-permanent-that-cant-be-sacrificed-and-stops
+                        -- proves it. Narrowed to the candidates for CR 603.12's
+                        -- shortfall below; the funnel refuses such a pick anyway.
+                        CardSelection.AtRandom -> do
+                          drawn <- Game.drawDistinct Prompt.RandomObject count (untaken taken (Replacement.sacrificePool (Filter.perspective context) slots victim (Just source) kind gs))
+                          pure (filter (\oid -> Foldable.elem oid candidates) drawn)
+                        CardSelection.ByChoice -> do
+                          picked <-
+                            if Natural.length candidates <= count
+                              then pure (Set.fromList candidates)
+                              else Game.choose (Prompt.ChooseSacrifices decider victim source candidates count (fmap (Bifunctor.second Set.fromList) made))
+                          -- FILTERED AND COMPLETED, not merely filtered: an edict is
+                          -- not "may", so an answer naming too few would cheat it, and
+                          -- CR 609.3 caps it at "as much as possible". Valid picks are
+                          -- honoured first, the rest made up from the remaining
+                          -- candidates in the order offered.
+                          let wanted = min count (Natural.length candidates)
+                              valid = filter (\oid -> Set.member oid picked) candidates
+                              filler = filter (\oid -> Foldable.notElem oid valid) candidates
+                          pure (List.genericTake wanted (valid <> filler))
+                chosen <- pickKinds [] owed
                 -- CR 603.12: too few to sacrifice is an instruction not done,
                 -- the Draw arm's shortfall (Common.instructionDone).
-                Monad.when (Natural.length chosen < count) Common.fallShort
+                Monad.when (Natural.length chosen < Foldable.sum (fmap snd owed)) Common.fallShort
                 pure (victim, chosen)
           _ -> pure (victim, [])
   doomed <- fmap Foldable.toList (Foldable.foldlM pickFor Seq.empty victims)

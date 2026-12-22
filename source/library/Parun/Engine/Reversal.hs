@@ -180,7 +180,7 @@ withoutAnnouncement before entry between closed =
         boardAtControlSample <- newest (Snapshots.boardAtControlSample . GameState.snapshots)
         heldBoards <- one (Snapshots.heldBoards . GameState.snapshots)
         boardAsCast <- mapOf (Snapshots.boardAsCast . GameState.snapshots)
-        replacedDestruction <- one (Snapshots.replacedDestruction . GameState.snapshots)
+        enclosingEvent <- one (Snapshots.enclosingEvent . GameState.snapshots)
         unbegunRows <- one (Snapshots.unbegunRows . GameState.snapshots)
         damageScannedThrough <- one (TurnRegisters.damageScannedThrough . GameState.turn)
         delayedTriggers <- seqOf (StoredEffects.delayedTriggers . GameState.stored)
@@ -456,7 +456,7 @@ withoutAnnouncement before entry between closed =
                     Snapshots.controlBarred = controlBarred,
                     Snapshots.heldBoards = heldBoards,
                     Snapshots.boardAsCast = boardAsCast,
-                    Snapshots.replacedDestruction = replacedDestruction,
+                    Snapshots.enclosingEvent = enclosingEvent,
                     Snapshots.unbegunRows = unbegunRows
                   },
               GameState.stored =

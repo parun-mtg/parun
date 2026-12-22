@@ -127,77 +127,27 @@
                   {
                     "type": "PlayerSacrifices",
                     "value": {
+                      "also": [
+                        {
+                          "type": "HasCardType",
+                          "value": "Creature"
+                        },
+                        {
+                          "type": "HasCardType",
+                          "value": "Enchantment"
+                        },
+                        {
+                          "type": "HasCardType",
+                          "value": "Land"
+                        },
+                        {
+                          "type": "HasCardType",
+                          "value": "Planeswalker"
+                        }
+                      ],
                       "filter": {
                         "type": "HasCardType",
                         "value": "Artifact"
-                      },
-                      "players": {
-                        "type": "Relative",
-                        "value": "AnyPlayer"
-                      },
-                      "quantity": {
-                        "type": "Literal",
-                        "value": 1
-                      }
-                    }
-                  },
-                  {
-                    "type": "PlayerSacrifices",
-                    "value": {
-                      "filter": {
-                        "type": "HasCardType",
-                        "value": "Creature"
-                      },
-                      "players": {
-                        "type": "Relative",
-                        "value": "AnyPlayer"
-                      },
-                      "quantity": {
-                        "type": "Literal",
-                        "value": 1
-                      }
-                    }
-                  },
-                  {
-                    "type": "PlayerSacrifices",
-                    "value": {
-                      "filter": {
-                        "type": "HasCardType",
-                        "value": "Enchantment"
-                      },
-                      "players": {
-                        "type": "Relative",
-                        "value": "AnyPlayer"
-                      },
-                      "quantity": {
-                        "type": "Literal",
-                        "value": 1
-                      }
-                    }
-                  },
-                  {
-                    "type": "PlayerSacrifices",
-                    "value": {
-                      "filter": {
-                        "type": "HasCardType",
-                        "value": "Land"
-                      },
-                      "players": {
-                        "type": "Relative",
-                        "value": "AnyPlayer"
-                      },
-                      "quantity": {
-                        "type": "Literal",
-                        "value": 1
-                      }
-                    }
-                  },
-                  {
-                    "type": "PlayerSacrifices",
-                    "value": {
-                      "filter": {
-                        "type": "HasCardType",
-                        "value": "Planeswalker"
                       },
                       "players": {
                         "type": "Relative",

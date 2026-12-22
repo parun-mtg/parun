@@ -186,43 +186,19 @@
                       {
                         "type": "PlayerSacrifices",
                         "value": {
+                          "also": [
+                            {
+                              "type": "HasCardType",
+                              "value": "Artifact"
+                            },
+                            {
+                              "type": "HasCardType",
+                              "value": "Land"
+                            }
+                          ],
                           "filter": {
                             "type": "HasCardType",
                             "value": "Creature"
-                          },
-                          "players": {
-                            "type": "EachInSlot",
-                            "value": "you"
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
-                          }
-                        }
-                      },
-                      {
-                        "type": "PlayerSacrifices",
-                        "value": {
-                          "filter": {
-                            "type": "HasCardType",
-                            "value": "Artifact"
-                          },
-                          "players": {
-                            "type": "EachInSlot",
-                            "value": "you"
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
-                          }
-                        }
-                      },
-                      {
-                        "type": "PlayerSacrifices",
-                        "value": {
-                          "filter": {
-                            "type": "HasCardType",
-                            "value": "Land"
                           },
                           "players": {
                             "type": "EachInSlot",
