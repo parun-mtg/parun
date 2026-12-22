@@ -5671,8 +5671,10 @@ designates designator keyword = case designator of
 -- | CR 118.9 / 607.5: does a designator name the ability whose alternative cost
 -- a spell was cast for (Object.castUsing)? `designates`, except that of an
 -- object's identical instances only the first is the one paid for: one
--- alternative cost is chosen (CR 601.2b). Which of two alike it came from, where
--- the permanent has lost one, is not implemented (#14084).
+-- alternative cost is chosen (CR 601.2b). Whether the object still has the
+-- instance paid for (Object.castInstance) is settled ahead of this read, by
+-- Parun.Engine.Stack.settleEvoke and
+-- Parun.Engine.Projection.View.mintsPaidStatics.
 designatesCast :: KeywordDesignator.KeywordDesignator Keyword.Keyword -> Keyword.Keyword -> Bool
 designatesCast designator keyword =
   designates designator keyword && case designator of
@@ -5681,13 +5683,14 @@ designatesCast designator keyword =
     KeywordDesignator.OfKeyword _ -> True
     KeywordDesignator.Printed _ -> True
 
--- | CR 702.152b: does a spell cast for this keyword's alternative cost record
--- which instance offered it (Object.castInstance), so that of two alike the
--- caster says which is paid? A wildcard, optionalCost's reason. Warp's
+-- | CR 702.152b / 607.5: does a spell cast for this keyword's alternative cost
+-- record which instance offered it (Object.castInstance), so that of two alike
+-- the caster says which is paid? A wildcard, optionalCost's reason. Warp's
 -- instances need no telling apart: CR 400.7g keeps a granted one on the spell.
 castPerInstance :: Keyword.Keyword -> Bool
 castPerInstance keyword = case keyword of
   Keyword.Blitz _ -> True
+  Keyword.Evoke _ -> True
   _ -> False
 
 -- | CR 607.5: is "if its [keyword] cost was paid" asked only by abilities linked

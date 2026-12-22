@@ -921,7 +921,8 @@ data Object = MkObject
     -- | CR 702.152b: which of the spell's instances of `castUsing` was paid
     -- for, where Parun.Types.CandidateCost's `instanced` says. Carried,
     -- cleared and copied with `castUsing`. Read by Parun.Engine.Stack's
-    -- armBecame.
+    -- armBecame and settleEvoke and Parun.Engine.Projection.View's
+    -- mintsPaidStatics.
     castInstance :: Maybe KeywordInstance.KeywordInstance,
     -- | CR 400.7: the rule-702 keyword whose ability's effect put this
     -- permanent onto the battlefield -- Malfegor Avatar's "if it was unearthed"
