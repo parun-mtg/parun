@@ -2247,8 +2247,9 @@ discard settle resolving source controller legal chosen discarding = case discar
     -- The SPLIT is a regression fence rather than a proven behaviour: interleaving
     -- the burials with the picks left the suite green, because `held` is read off
     -- the frozen `gs` either way and no printing lets one player's discard reach
-    -- another player's hand. The ORDER is proven -- ZoneChangeSpec's "CR 101.4:
-    -- asked in turn order from the active player" reads the sequence of prompts.
+    -- another player's hand. The ORDER is proven --
+    -- data/scenarios/zone-change/cr-701-9-101-4-noxious-toad-has-each-opponent-discard-in-apnap-order.json
+    -- reads the sequence of prompts.
     doomed <- traverse pickFor victims
     Common.buryDiscards settle resolving mDiscarded doomed
 
