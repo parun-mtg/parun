@@ -88,26 +88,12 @@
                                       "type": "Members"
                                     },
                                     "filter": {
-                                      "type": "And",
-                                      "value": [
-                                        {
-                                          "type": "IsSource"
-                                        },
-                                        {
-                                          "type": "HasSubtype",
-                                          "value": "Ninja"
-                                        }
-                                      ]
+                                      "type": "HasSubtype",
+                                      "value": "Ninja"
                                     },
                                     "scope": {
-                                      "type": "InZone",
-                                      "value": {
-                                        "player": {
-                                          "type": "Relative",
-                                          "value": "AnyPlayer"
-                                        },
-                                        "zone": "Battlefield"
-                                      }
+                                      "type": "OverBound",
+                                      "value": "self"
                                     }
                                   }
                                 },

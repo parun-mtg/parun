@@ -130,31 +130,17 @@
                     "type": "Members"
                   },
                   "filter": {
-                    "type": "And",
-                    "value": [
-                      {
-                        "type": "IsSource"
-                      },
-                      {
-                        "type": "DealtDamageTo",
-                        "value": {
-                          "party": {
-                            "type": "Another",
-                            "value": "Creature"
-                          }
-                        }
+                    "type": "DealtDamageTo",
+                    "value": {
+                      "party": {
+                        "type": "Another",
+                        "value": "Creature"
                       }
-                    ]
+                    }
                   },
                   "scope": {
-                    "type": "InZone",
-                    "value": {
-                      "player": {
-                        "type": "Relative",
-                        "value": "AnyPlayer"
-                      },
-                      "zone": "Battlefield"
-                    }
+                    "type": "OverBound",
+                    "value": "self"
                   }
                 }
               },

@@ -54,33 +54,19 @@
                     "type": "Members"
                   },
                   "filter": {
-                    "type": "And",
+                    "type": "Or",
                     "value": [
                       {
-                        "type": "IsSource"
+                        "type": "DeclaredAttackerThisCombat"
                       },
                       {
-                        "type": "Or",
-                        "value": [
-                          {
-                            "type": "DeclaredAttackerThisCombat"
-                          },
-                          {
-                            "type": "DeclaredBlockerThisCombat"
-                          }
-                        ]
+                        "type": "DeclaredBlockerThisCombat"
                       }
                     ]
                   },
                   "scope": {
-                    "type": "InZone",
-                    "value": {
-                      "player": {
-                        "type": "Relative",
-                        "value": "AnyPlayer"
-                      },
-                      "zone": "Battlefield"
-                    }
+                    "type": "OverBound",
+                    "value": "self"
                   }
                 }
               },
@@ -134,17 +120,12 @@
                               }
                             },
                             "filter": {
-                              "type": "IsSource"
+                              "type": "And",
+                              "value": []
                             },
                             "scope": {
-                              "type": "InZone",
-                              "value": {
-                                "player": {
-                                  "type": "Relative",
-                                  "value": "AnyPlayer"
-                                },
-                                "zone": "Battlefield"
-                              }
+                              "type": "OverBound",
+                              "value": "self"
                             }
                           }
                         },

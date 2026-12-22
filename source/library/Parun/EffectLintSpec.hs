@@ -28,6 +28,7 @@ import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
 import Data.List ((\\))
+import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -5651,6 +5652,42 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (Foldable.null slots)) "Nurturing Pixie binds its unrevealed return"
     Spec.assertBool s (hiddenMoveCountOffendsIn (CardSpec.cardAuthoredEffects face) (Value.Array (Array.MkArray (fmap asBound slots)))) "the return counted as bound is rejected"
 
+  -- CR 113.7a / 603.4 / 608.2h, swept over the pool. See standingSourceReads.
+  Spec.it s "CR 608.2h no resolving ability reads its own source off the battlefield" $ do
+    let offenders = fmap fst (filter (Foldable.any ((/= 0) . standingSourceReads . CardSpec.surveyedEncoding) . snd) pool)
+    Spec.assertEqWith s "only the cards whose question is the live board, or whose answer matters to the source alone" (List.sort (fmap (S.nameOf . Printing.card) offenders)) (List.sort (fmap (CardName.MkCardName . Text.pack) standingSourceReaders))
+  -- The REJECTING direction: real cards' last known reads rewritten as
+  -- battlefield counts, one per position; and positions that stay allowed.
+  Spec.it s "the lint itself catches a source read off the battlefield" $ do
+    let written name = fmap (Foldable.sum . fmap (standingSourceReads . CardSpec.encodeFace) . Card.Type.faces . Printing.card) (S.printingOf s registry name)
+        planted name = fmap (Foldable.sum . fmap (standingSourceReads . standing . CardSpec.encodeFace) . Card.Type.faces . Printing.card) (S.printingOf s registry name)
+        rejected (position, name) = do
+          real <- written name
+          Spec.assertEqWith s (name <> " is accepted as written") real 0
+          doctored <- planted name
+          Spec.assertBool s (doctored /= 0) (position <> " is rejected")
+        accepted (position, name) = do
+          real <- written name
+          Spec.assertEqWith s (position <> " is accepted") real 0
+    Foldable.traverse_
+      rejected
+      [ ("an intervening if", "Howling Mine"),
+        ("a clause condition", "Treasure Map"),
+        ("an amount", "Scroll of the Masters"),
+        ("a granted ability's condition", "Sorcerer's Wand"),
+        ("a delayed ability's intervening if", "Earthbender Ascension"),
+        ("an entry replacement's granted ability", "Progenitor Mimic")
+      ]
+    Foldable.traverse_
+      accepted
+      [ ("an untap restriction", "Winter Orb"),
+        ("a duration", "Zelyon Sword"),
+        ("an entry replacement's own condition", "Spark Double"),
+        ("an activation restriction", "Skarrgan Hellkite"),
+        ("a static ability an effect gives", "Chimeric Mass"),
+        ("whether the source is there at all", "Myr Servitor")
+      ]
+
 spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> [(Printing.Printing, [CardSpec.Surveyed])] -> n ()
 spec s registry corpus pool = Spec.describe s "Parun.Engine.Card" $ do
   effectLintSpec s registry corpus pool
@@ -6098,6 +6135,80 @@ hiddenMoveSlots effects =
         Monad.guard (unrevealed (MoveToZone.ref m))
         Just slot <- [MoveToZone.slot m]
         pure slot
+
+-- CR 113.7a / 603.4 / 608.2h: how many battlefield counts a resolving ability
+-- takes of its own source that ask it for a quality or an amount. A source that
+-- has left is no resident, so each reads nothing where Scope.OverBound on
+-- `self` reads it as it last existed. An intervening "if" and a mode resolve;
+-- the rest of an ability, and what is asked while the source is there (a
+-- duration, a static ability, an entry replacement), does not.
+standingSourceReads :: Value.Value -> Int
+standingSourceReads =
+  let source = FilterPositionLintSpec.atomJson Filter.Type.IsSource
+      text = Value.String . String.MkString . Text.pack
+      under key pairs = fmap Pair.value (filter ((== Text.pack key) . String.unwrap . Pair.name) pairs)
+      fields v = case v of Value.Object o -> Object.unwrap o; _ -> []
+      conjuncts v = case (under "type" (fields v), under "value" (fields v)) of
+        ([t], [Value.Array a]) | t == text "And" -> Foldable.concatMap conjuncts (Array.unwrap a)
+        _ -> [v]
+      onBattlefield v = under "type" (fields v) == [text "InZone"] && Foldable.concatMap (under "zone" . fields) (under "value" (fields v)) == [text "Battlefield"]
+      members v = under "type" (fields v) == [text "Members"]
+      offends pairs =
+        let asked = Foldable.concatMap conjuncts (under "filter" pairs)
+         in Foldable.any onBattlefield (under "scope" pairs)
+              && Foldable.elem source asked
+              && (Foldable.any (/= source) asked || not (Foldable.all members (under "aggregation" pairs)))
+      resolves = fmap Text.pack ["intervening", "modes"]
+      stands = fmap Text.pack ["duration", "modifications", "replacementEffects", "restrictions", "staticAbilities", "while"]
+      go resolving v = case v of
+        Value.Array a -> Foldable.sum (fmap (go resolving) (Array.unwrap a))
+        Value.Object o ->
+          let pairs = Object.unwrap o
+              ability = not (Foldable.null (under "modal" pairs))
+              at key = Foldable.elem key resolves || (resolving && not ability && Foldable.notElem key stands)
+           in fromEnum (resolving && offends pairs) + Foldable.sum (fmap (\p -> go (at (String.unwrap (Pair.name p))) (Pair.value p)) pairs)
+        Value.String _ -> 0
+        Value.Null _ -> 0
+        Value.Boolean _ -> 0
+        Value.Number _ -> 0
+   in go False
+
+-- The cards standingSourceReads finds, and why each stays.
+standingSourceReaders :: [String]
+standingSourceReaders =
+  -- The amount or the condition matters to the source alone.
+  ["Inferno of the Star Mounts", "_____ _____ Rocketship"]
+    -- A mana ability resolves at once (CR 605.3b).
+    <> ["Gyre Sage"]
+    -- No counter is put on or removed from a source that has left, so "if they
+    -- do" fails and "if you can't" holds.
+    <> ["Cheering Crowd", "Cocoon"]
+    -- A count of exactly none, which a departed source meets.
+    <> ["Erg Raiders"]
+    -- Its ruling exiles the token once Sauron has left.
+    <> ["Sauron, the Necromancer"]
+    -- Whether a melding card that has left is still controlled (gap #14849).
+    <> ["Gisela, the Broken Blade", "Graf Rats", "Hanweir Battlements", "Mishra, Claimed by Gix", "Titania, Voice of Gaea", "Urza, Lord Protector", "Vanille, Cheerful l'Cie"]
+
+-- Every last known read of the source in an encoding as the battlefield count
+-- standingSourceReads rejects.
+standing :: Value.Value -> Value.Value
+standing v = case v of
+  Value.Array (Array.MkArray vs) -> Value.Array (Array.MkArray (fmap standing vs))
+  Value.Object (Object.MkObject ps) ->
+    let named key = (== Text.pack key) . String.unwrap . Pair.name
+        lastKnown = Foldable.any (\p -> named "scope" p && Pair.value p == asBound Binding.triggerSource) ps
+        battlefield = Codec.encode (Scope.Codec.codec Keyword.Codec.codec) (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)) :: Scope.Scope Keyword.Keyword)
+        both f = Value.Object (Object.MkObject [Pair.MkPair (String.MkString (Text.pack "type")) (Value.String (String.MkString (Text.pack "And"))), Pair.MkPair (String.MkString (Text.pack "value")) (Value.Array (Array.MkArray [FilterPositionLintSpec.atomJson Filter.Type.IsSource, f]))])
+        rewritten p
+          | lastKnown && named "scope" p = p {Pair.value = battlefield}
+          | lastKnown && named "filter" p = p {Pair.value = both (Pair.value p)}
+          | otherwise = p {Pair.value = standing (Pair.value p)}
+     in Value.Object (Object.MkObject (fmap rewritten ps))
+  Value.String _ -> v
+  Value.Null _ -> v
+  Value.Boolean _ -> v
+  Value.Number _ -> v
 
 -- Scope.OverBound's AsBound reading of a slot, encoded, as a needle.
 asBound :: SlotName.SlotName -> Value.Value

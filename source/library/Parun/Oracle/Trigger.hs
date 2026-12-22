@@ -31,6 +31,7 @@ import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.BlockCount as BlockCount
 import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.BlockTrigger as BlockTrigger
+import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Compares as Compares
@@ -796,11 +797,22 @@ quantifier comparison k = case comparison of
   Comparison.AtMost | k > 0 -> [(const (Prose.cardinal k <> Text.pack " or fewer"), Filter.Plural)]
   _ -> []
 
+-- | The source's status, a count of it alone compared with one: "this creature
+-- is tapped" (Acrobatic Cheerleader).
+sourceStatus :: Target.Context -> Filter.Type.Filter Keyword.Keyword -> Comparison.Comparison -> Integer -> [Text.Text]
+sourceStatus context f comparison k = do
+  Monad.guard (comparison == Comparison.AtLeast && k == 1)
+  p <- Filter.phrase f (Target.keyword context)
+  Monad.guard (Foldable.null (Filter.nouns p) && Foldable.null (Filter.qualifiers p) && not (Foldable.null (Filter.adjectives p)))
+  status <- Filter.describe Filter.Singular (Filter.MkNoun Text.empty Nothing) p
+  [Target.self context <> Text.pack " is " <> status]
+
 -- | A count of members of a zone compared with a number: cards in a hand or
 -- in your graveyard, permanents a player controls or on the battlefield, or
 -- the source alone, whose status the condition is.
 counted :: Target.Context -> Count.Count Quantity.Quantity -> Comparison.Comparison -> Integer -> [Text.Text]
 counted context n comparison k = case Count.scope n of
+  Scope.OverBound BoundReading.AsBound slot | slot == Target.selfSlot -> sourceStatus context (Count.filter n) comparison k
   -- "there are seven or more cards in your graveyard" (CR 404.1).
   Scope.InZone (InZone.MkInZone Zone.Graveyard who@(PlayerRef.Relative PlayerRelation.You)) -> do
     p <- Filter.phrase (Count.filter n) (Target.keyword context)
@@ -825,15 +837,7 @@ counted context n comparison k = case Count.scope n of
           Filter.Type.And fs -> fs
           f -> [f]
     case (filter (== Filter.Type.IsSource) conjuncts, filter (/= Filter.Type.IsSource) conjuncts) of
-      -- The source's status: "this creature is tapped" (Acrobatic
-      -- Cheerleader).
-      ([_], rest)
-        | comparison == Comparison.AtLeast,
-          k == 1 -> do
-            p <- Filter.phrase (Filter.Type.And rest) (Target.keyword context)
-            Monad.guard (Foldable.null (Filter.nouns p) && Foldable.null (Filter.qualifiers p) && not (Foldable.null (Filter.adjectives p)))
-            status <- Filter.describe Filter.Singular (Filter.MkNoun Text.empty Nothing) p
-            [Target.self context <> Text.pack " is " <> status]
+      ([_], rest) -> sourceStatus context (Filter.Type.And rest) comparison k
       ([], _) -> do
         let controls f = case f of
               Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You) -> True

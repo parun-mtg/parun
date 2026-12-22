@@ -153,7 +153,7 @@ triggered =
       -- An X in the source's mana cost is no triggered ability's.
       unannounced = Reference.noting (\_ s -> s {Scope.announced = False}) Trigger.condition
       -- "If [condition]" after the event (CR 603.4).
-      intervening = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (Grammar.before "if " (Grammar.after Condition.condition ", "))]
+      intervening = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (Grammar.before "if " (Grammar.after Condition.resolving ", "))]
    in Grammar.embed make match (Grammar.both (Grammar.both (Grammar.after (Trigger.speaking unannounced) ", ") intervening) Effect.modal)
 
 ability :: Grammar Ability
