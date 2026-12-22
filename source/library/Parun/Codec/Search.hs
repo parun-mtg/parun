@@ -19,6 +19,7 @@ import qualified Parun.Codec.SearchDestination as SearchDestination
 import qualified Parun.Codec.SearchPortion as SearchPortion
 import qualified Parun.Codec.SlotName as SlotName
 import qualified Parun.Codec.TotalCap as TotalCap
+import qualified Parun.Codec.Trait as Trait
 import qualified Parun.Codec.WithCounters as WithCounters
 import qualified Parun.Codec.Zone as Zone
 import qualified Parun.JsonCodec.Codec as Codec
@@ -37,13 +38,14 @@ import qualified Parun.Types.Zone as Zone.Type
 -- Unprinted: a random @selection@ beside @descriptions@, @differentIn@,
 -- @exactly@ or @outsideTheGame@, and a @total@ beside a random @selection@,
 -- @exactly@, @outsideTheGame@, @descriptions@ or @differentIn@, or without
--- @upTo@, and a @destination@ beneath the top (Long-Term Plans' "third from
--- the top") for any quantity but one card. All three are refused, and
--- Parun.Codec.SearchSpec's "rejects a random find beside", "rejects a total
+-- @upTo@, a @sharing@ beside any of those or a @total@, or without @upTo@, and
+-- a @destination@ beneath the top (Long-Term Plans' "third from the top") for
+-- any quantity but one card. All four are refused, and Parun.Codec.SearchSpec's
+-- "rejects a random find beside", "rejects a total beside", "rejects a sharing
 -- beside" and "rejects a depth beside" cases prove it.
 codec :: Codec.Codec Search.Search
 codec =
-  Fields.objectWith (randomFindIsPrinted Monad.>=> totalIsPrinted Monad.>=> depthIsPrinted) $
+  Fields.objectWith (randomFindIsPrinted Monad.>=> totalIsPrinted Monad.>=> sharingIsPrinted Monad.>=> depthIsPrinted) $
     Search.MkSearch
       <$> Fields.required "searcher" PlayerRef.codec Search.searcher
       <*> Fields.required "owner" PlayerRef.codec Search.owner
@@ -100,6 +102,8 @@ codec =
       -- Defaulted: an absent key is a search that caps no total, which is every
       -- card file but one.
       <*> Fields.defaulted "total" Nothing (Common.maybe TotalCap.codec) Search.total
+      -- Optional: an absent key is a search whose finds need nothing in common.
+      <*> Fields.optional "sharing" Trait.codec Search.sharing
 
 randomFindIsPrinted :: Search.Search -> Either Text.Text Search.Search
 randomFindIsPrinted search
@@ -113,6 +117,13 @@ totalIsPrinted search
   | Maybe.isJust (Search.total search)
       && (Search.selection search == CardSelection.Type.AtRandom || Search.exactly search || Search.outsideTheGame search || not (Seq.null (Search.descriptions search)) || not (Set.null (Search.differentIn search)) || not (Search.upTo search)) =
       Left (Text.pack "Search: a total beside a random selection, exactly, outsideTheGame, descriptions or differentIn, or without upTo, is unprinted and not supported")
+  | otherwise = Right search
+
+sharingIsPrinted :: Search.Search -> Either Text.Text Search.Search
+sharingIsPrinted search
+  | Maybe.isJust (Search.sharing search)
+      && (Search.selection search == CardSelection.Type.AtRandom || Search.exactly search || Search.outsideTheGame search || not (Seq.null (Search.descriptions search)) || not (Set.null (Search.differentIn search)) || Maybe.isJust (Search.total search) || not (Search.upTo search)) =
+      Left (Text.pack "Search: a sharing beside a random selection, exactly, outsideTheGame, descriptions, differentIn or total, or without upTo, is unprinted and not supported")
   | otherwise = Right search
 
 depthIsPrinted :: Search.Search -> Either Text.Text Search.Search

@@ -17,6 +17,7 @@ import qualified Parun.Types.SearchDestination as SearchDestination
 import qualified Parun.Types.SearchPortion as SearchPortion
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TotalCap as TotalCap
+import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.Zone as Zone
 
 -- | CR 701.23's search: who looks, whose zones are looked through, how many
@@ -204,6 +205,15 @@ data Search = MkSearch
     -- Unprinted: a total beside a random selection, `exactly`,
     -- `outsideTheGame`, `descriptions` or `differentIn`, or without `upTo`.
     -- Parun.Codec.Search refuses it.
-    total :: Maybe TotalCap.TotalCap
+    total :: Maybe TotalCap.TotalCap,
+    -- | What the found cards must hold in common, if anything -- Myriad
+    -- Landscape's "up to two basic land cards that share a land type" (CR
+    -- 205.3i). Parun.Types.CardsFromHand's field, for its reason; one card
+    -- found alone has nothing to share with, so it stands.
+    --
+    -- Unprinted: a sharing beside a random selection, `exactly`,
+    -- `outsideTheGame`, `descriptions`, `differentIn` or `total`, or without
+    -- `upTo`. Parun.Codec.Search refuses it.
+    sharing :: Maybe Trait.Trait
   }
   deriving (Eq, Ord, Show)

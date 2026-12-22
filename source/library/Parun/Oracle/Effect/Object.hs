@@ -722,6 +722,7 @@ searched context s =
           && Maybe.isNothing (Search.portion s)
           && Search.selection s == CardSelection.ByChoice
           && Maybe.isNothing (Search.total s)
+          && Maybe.isNothing (Search.sharing s)
       card f =
         described f <> case f of
           -- Free: "card" after each description, with an article on the later
