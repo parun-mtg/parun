@@ -14,6 +14,9 @@ data Together
   | -- | Behold the Sinister Six!'s "with different names": no two targets
     -- share a value on the axis (CR 201.2b).
     Differing DifferentIn.DifferentIn
+  | -- | V.A.T.S.'s "with equal toughness": every target holds one value on the
+    -- axis in common (CR 601.2c).
+    Sharing DifferentIn.DifferentIn
   | -- | Selective Snare's "of the creature type of your choice": every target
     -- of one subtype of the family, which the caster chooses (CR 601.2c, 205.3m).
     OfChosenSubtype SubtypeFamily.SubtypeFamily
