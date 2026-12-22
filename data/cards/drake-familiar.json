@@ -63,20 +63,8 @@
                                 "value": 1
                               },
                               "whichPermanents": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Enchantment"
-                                  },
-                                  {
-                                    "type": "HeldBy",
-                                    "value": {
-                                      "holder": "Controller",
-                                      "relation": "You"
-                                    }
-                                  }
-                                ]
+                                "type": "HasCardType",
+                                "value": "Enchantment"
                               }
                             }
                           }

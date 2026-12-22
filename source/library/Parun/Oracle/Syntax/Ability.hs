@@ -71,6 +71,8 @@ data Ability
     Rule PlayerStaticAbility.PlayerStaticAbility
   | -- | It can't be countered, while the condition holds (CR 113.6g).
     Uncounterable (Maybe Condition.Type.Condition)
+  | -- | What casting it costs besides its mana cost (CR 118.8).
+    Additional Cost.Additional
   deriving (Eq, Ord, Show)
 
 -- | An activated ability (CR 602.1a) and the sentence restricting it.
@@ -100,7 +102,8 @@ paidFor =
   Reference.noting
     ( \c s ->
         s
-          { Scope.announced = Foldable.any (Foldable.elem ManaSymbol.Variable . ManaCost.unwrap) (Cost.Type.mana c),
+          { Scope.announced = Foldable.any (Foldable.elem ManaSymbol.Variable . ManaCost.unwrap) (Cost.Type.mana c) || Cost.announcing (Cost.Type.components c),
+            Scope.victim = Cost.victims (Cost.Type.components c),
             Scope.modes = True
           }
     )
@@ -165,6 +168,7 @@ ability =
       own (\a -> case a of Defining p t -> Just (p, t); _ -> Nothing) (uncurry Defining) Static.characteristic,
       own (\a -> case a of Rule r -> Just r; _ -> Nothing) Rule Static.governing,
       Grammar.exactly (Reference.self <> " can't be countered.") (Uncounterable Nothing),
+      Grammar.embed Additional (\a -> case a of Additional c -> Just c; _ -> Nothing) (Grammar.after Cost.additional "."),
       Grammar.embed Spell (\a -> case a of Spell m -> Just m; _ -> Nothing) Effect.modal
     ]
 
