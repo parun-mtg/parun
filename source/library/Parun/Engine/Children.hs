@@ -1496,8 +1496,8 @@ effectChildren c effect = case effect of
           AnotherCounter.EachKind each -> AnotherCounter.EachKind <$> onSlotStep each
           AnotherCounter.ChosenKind chosen -> AnotherCounter.ChosenKind <$> onSlotStep chosen
      in fmap Effect.Proliferate (traverse anotherCounter targeted)
-  Effect.ChooseCardName (ChooseCardName.MkChooseCardName who restriction among selection) ->
-    fmap Effect.ChooseCardName (ChooseCardName.MkChooseCardName <$> onPlayer c who <*> onFilter c restriction <*> traverse (onSlot c) among <*> pure selection)
+  Effect.ChooseCardName (ChooseCardName.MkChooseCardName who restriction among selection earlier) ->
+    fmap Effect.ChooseCardName (ChooseCardName.MkChooseCardName <$> onPlayer c who <*> onFilter c restriction <*> traverse (onSlot c) among <*> pure selection <*> pure earlier)
   Effect.ChooseQuality (ChooseQuality.MkChooseQuality quality linked secret chooser) -> fmap Effect.ChooseQuality (ChooseQuality.MkChooseQuality <$> chosenQualityChildren (onSubtype c) (onColor c) (onFilter c) quality <*> pure linked <*> pure secret <*> qualityChooserChildren (onPlayer c) chooser)
   Effect.Bolster quantity -> fmap Effect.Bolster (onQuantity c quantity)
   Effect.Adapt quantity -> fmap Effect.Adapt (onQuantity c quantity)

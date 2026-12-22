@@ -1105,7 +1105,7 @@ effectPlayerRefs effect = case effect of
   Effect.Proliferate _ -> []
   Effect.Rethrow -> []
   Effect.RerollStoredResults _ -> []
-  Effect.ChooseCardName (ChooseCardName.MkChooseCardName ref _ _ _) -> [ref]
+  Effect.ChooseCardName (ChooseCardName.MkChooseCardName ref _ _ _ _) -> [ref]
   -- The seat that picks -- Pale Wayfarer's "its controller".
   Effect.ChooseQuality choice -> case ChooseQuality.chooser choice of
     QualityChooser.Player ref -> [ref]
@@ -1342,7 +1342,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- CHOOSER's slot is effectPlayerRefs' half, joined at the head above (Petra
   -- Sphinx's "target player").
   -- The group the names are drawn from, ChosenCardFromAmong's read.
-  Effect.ChooseCardName (ChooseCardName.MkChooseCardName _ _ among _) -> foldMap (\y -> Map.singleton y SlotArity.Many) among
+  Effect.ChooseCardName (ChooseCardName.MkChooseCardName _ _ among _ _) -> foldMap (\y -> Map.singleton y SlotArity.Many) among
   Effect.ChooseQuality _ -> Map.empty
   -- No slot: the card comes from outside the game, where CR 400.11c lets nothing
   -- target and so nothing was announced (CR 601.2c).

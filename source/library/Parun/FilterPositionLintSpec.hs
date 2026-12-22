@@ -157,6 +157,7 @@ import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.DurationEvent as DurationEvent
 import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
+import qualified Parun.Types.EarlierChoices as EarlierChoices
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.EntersWith as EntersWith
@@ -3088,6 +3089,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Divining Witch", 3), -- its reveal, its move of the named card and its move of the rest
         ("Demonic Consultation", 3), -- Divining Witch's clauses, in a spell
         ("Brain Pry", 1), -- its discard's ObjectRef
+        ("Day of the Moon", 3), -- each chapter's goad
         ("Cabal Therapy", 1), -- its discard's hand sweep
         ("Nebuchadnezzar", 1), -- its discard of the revealed cards with the name
         ("Isperia the Inscrutable", 1), -- its clause gate
@@ -6601,7 +6603,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
               base {Face.enchant = [TargetSlot.required Pool.Permanents (Just buried)]}
             ),
             ( "CR 201.4a's own restriction on the choosing effect",
-              base {Face.spell = spellOf [Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) buried Nothing CardSelection.ByChoice)] Map.empty}
+              base {Face.spell = spellOf [Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) buried Nothing CardSelection.ByChoice EarlierChoices.Forgotten)] Map.empty}
             ),
             -- THE counter-example to the ObjectRef position accepted below, and
             -- the reason StandingHostFramed is a constructor of its own (#3320):

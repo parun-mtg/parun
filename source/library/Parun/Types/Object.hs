@@ -303,14 +303,14 @@ data Object = MkObject
     -- Names PER CHOOSER: Null Chamber's prohibition asks whether a name is any
     -- chooser's, Conundrum Sphinx's "the name they chose" asks after one
     -- player's (Filter.HasChosenName's NameChooser). One each, but two for CR
-    -- 702.106f's double agenda (Summoner's Bond). Empty for everything that
+    -- 702.106f's double agenda (Summoner's Bond), and as many as were chosen
+    -- where the instruction keeps the earlier ones (Day of the Moon). Empty for everything that
     -- never chose, which matches no card at all (CR 201.2a). Not a copiable value
     -- and per-incarnation, for chosenColors's reasons.
     --
-    -- ASSIGNED by every writer and never added to, which keeps one choice in force
-    -- for a PERMANENT that chooses on two separate resolutions: the later one is
-    -- the whole of what "the chosen name" then means (Petra Sphinx activated
-    -- twice, Parun.ResolveSpec).
+    -- ASSIGNED by every writer but a ChooseCardName that keeps the earlier names
+    -- (ChooseCardName.earlier): the later choice is otherwise the whole of what
+    -- "the chosen name" means (Petra Sphinx activated twice, Parun.ResolveSpec).
     chosenNames :: Map.Map Acquisition.Acquisition (Map.Map PlayerId.PlayerId (Set.Set CardName.CardName)),
     -- | CR 614.1c / 701.27i / 702.174a: the players chosen for this object, keyed
     -- by which choice -- the one its controller made as it entered (Stuffy Doll),

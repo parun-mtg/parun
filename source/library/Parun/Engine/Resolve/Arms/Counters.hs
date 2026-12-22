@@ -111,6 +111,7 @@ import qualified Parun.Types.CounteredEnd as CounteredEnd
 import qualified Parun.Types.Divide as Divide
 import qualified Parun.Types.DoesNotUntapNext as DoesNotUntapNext
 import qualified Parun.Types.Duration as Duration
+import qualified Parun.Types.EarlierChoices as EarlierChoices
 import qualified Parun.Types.Earthbend as Earthbend.Type
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EndTurnSignal as EndTurnSignal
@@ -493,28 +494,17 @@ putCounterOfEachKind resolving source controller legal chosen (PutCounterOfEachK
 -- Parun.Engine.Engine.runGameAsked, where the registry is, and covers this arm
 -- and the entry twin alike by covering the one Prompt they share.
 --
--- ASSIGNED and not unioned in, the entry twin's own write: "the chosen name" is
--- read as the one the resolving instruction chose, so a permanent that
--- resolves this instruction twice must answer about the SECOND name alone.
--- Petra Sphinx activated on two turns is the producer that made the difference
--- observable -- every earlier one was an instant or a sorcery, whose next cast
--- is a new object (CR 400.7) with an empty set of its own.
---
--- What the assignment costs, and no printing spends it: a resolution whose text
--- instructs a SECOND, separate choice keeps only the later name, where CR 201.4
--- read twice would leave two, and a permanent that chose as it entered (CR
--- 614.1c) would lose that name to a later resolution of its own. No card in
--- data/cards writes two ChooseCardName instructions, and none pairs an
--- as-enters choice with a resolution-time one -- Runed Halo and Alhammarret,
--- High Arbiter, the pool's as-enters choosers, have no activated ability, and
--- Conjurer's Ban names once (Oracle text, Scryfall, 2026-09-06). Either card
--- would refute this.
+-- CR 607.2d: whether the names replace those the source already carries is the
+-- instruction's (ChooseCardName.earlier), since the words reading them back
+-- decide it. "The chosen name" is the last alone, so a second activation of
+-- Petra Sphinx forgets the first's; "a name chosen for this enchantment" is any,
+-- so Day of the Moon's join, whoever chose the others.
 --
 -- Written to the SOURCE and not to `resolving`: Parun.Engine.PlayerEffect
 -- .contextFor and the resolution's own context both ask about a source (CR
 -- 113.7), and for a spell the two ids are the same object anyway.
 chooseCardName :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ChooseCardName.ChooseCardName -> Game.Type.Game ()
-chooseCardName resolving source controller legal (ChooseCardName.MkChooseCardName ref restriction among selection) = do
+chooseCardName resolving source controller legal (ChooseCardName.MkChooseCardName ref restriction among selection earlier) = do
   gs <- State.get
   -- CR 201.4a: a slot confines the offer to the names of its cards the
   -- restriction admits (Alhammarret, High Arbiter), Common.chooseNameAmong's
@@ -553,16 +543,18 @@ chooseCardName resolving source controller legal (ChooseCardName.MkChooseCardNam
         pure (maybe made (\name -> made |> (chooser, name)) picked)
   picked <- fmap (Map.fromList . fmap (fmap Set.singleton) . Foldable.toList) (Foldable.foldlM ask Seq.empty (Common.apnapDecidersOf ref legal resolving source controller gs))
   -- CR 101.3: a reference naming NOBODY leaves nothing to do, so the write is
-  -- skipped rather than assigning the empty set -- which would clear a name an
-  -- earlier instruction chose, and the assignment above is the whole reason
-  -- that would now be visible.
+  -- skipped rather than assigning the empty set, which would clear a name an
+  -- earlier instruction chose.
   --
   -- A source that has LEFT its zone gets the names on its last known
   -- information instead (CR 608.2h), which is where Game.choiceWithLastKnown
   -- reads them back: Conundrum Sphinx bounced with its trigger on the stack
   -- still keeps a named card (its CR 608.2h scenario under data/scenarios).
+  let record standing = case earlier of
+        EarlierChoices.Forgotten -> picked
+        EarlierChoices.Kept -> Map.unionWith Set.union picked (Maybe.fromMaybe Map.empty standing)
   Monad.unless (Map.null picked) $
-    State.modify' (Game.recordChoice Chosen.Names (Game.readingAcquisition resolving source gs source) (const (Just picked)) source)
+    State.modify' (Game.recordChoice Chosen.Names (Game.readingAcquisition resolving source gs source) (Just . record) source)
   -- CR 608.2d: each name announced.
   Foldable.for_ (Map.toList picked) $ \(chooser, names) -> Event.announce chooser source (fmap AnnouncedChoice.MkName (Set.toList names))
 
