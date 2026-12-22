@@ -15,8 +15,8 @@
         ],
         "graveyard": [
           {
-            "card": "Lightning Bolt",
-            "label": "bg"
+            "card": "Fog",
+            "label": "fog"
           },
           {
             "card": "Giant Growth",
@@ -43,7 +43,7 @@
             "card": "Island"
           }
         ],
-        "manaPool": "RR",
+        "manaPool": "RG",
         "name": "alice"
       },
       {
@@ -74,11 +74,11 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 608.2g a Lightning Bolt that Mavinda, Students' Advocate targeted owes no {8} when cast under Toshiro Umezawa's offer",
+  "description": "CR 608.2g a Fog that Mavinda, Students' Advocate targeted owes no {8} when cast under Toshiro Umezawa's offer",
   "final": [
     {
       "Count": {
-        "card": "Lightning Bolt",
+        "card": "Fog",
         "count": 1,
         "player": "alice",
         "zone": "Exile"
@@ -93,7 +93,7 @@
       }
     }
   ],
-  "note": "Alice's pool of {R}{R} pays for the two Bolts and no more.",
+  "note": "Alice's pool of {R}{G} pays for the Bolt and the Fog and no more. Fog has no target, so nothing waives the {8}.",
   "timeline": [
     {
       "do": {
@@ -101,7 +101,7 @@
           "ability": 0,
           "object": "$mavinda",
           "targets": [
-            "$bg"
+            "$fog"
           ]
         }
       },
@@ -139,7 +139,7 @@
       "do": {
         "ChooseTargets": {
           "target": [
-            "$bg"
+            "$fog"
           ]
         }
       },
@@ -159,36 +159,7 @@
       "turn": 1
     },
     {
-      "do": {
-        "ChooseTargets": {
-          "target": [
-            "$bob"
-          ]
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
       "do": "Pass",
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "check": {
-        "Life": {
-          "life": 17,
-          "player": "bob"
-        }
-      },
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
