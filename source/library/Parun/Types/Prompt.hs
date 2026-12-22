@@ -1017,7 +1017,8 @@ data Prompt r where
   -- (Parun.Engine.Event.Caused.madnessChoice). The candidates are filtered by
   -- payability at the first four, and an answer outside them is rejected.
   -- Each carries the keyword ability that offered it, so two equal costs
-  -- offered by different abilities are two answers (CR 601.2b, 702.152a).
+  -- offered by different abilities are two answers (CR 601.2b, 702.152a), and so
+  -- are two equal instances of blitz (CR 702.152b).
   -- The Seq is ChooseToPay's, empty at every moment but the first; the
   -- CostStep says whether this is CR 601.2b's moment.
   ChooseCost :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CandidateCost.CandidateCost] -> Seq.Seq (PlayerId.PlayerId, PayerAnswer.PayerAnswer) -> CostStep.CostStep -> Prompt CandidateCost.CandidateCost

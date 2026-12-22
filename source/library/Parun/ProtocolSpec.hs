@@ -103,6 +103,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GraveyardArrangement as GraveyardArrangement
 import qualified Parun.Types.HandActionIndex as HandActionIndex
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.KickerDecision as KickerDecision
 import qualified Parun.Types.Label as Label
 import qualified Parun.Types.LandOrNonland as LandOrNonland
@@ -159,6 +160,7 @@ import qualified Parun.Types.TargetCount as TargetCount
 import qualified Parun.Types.TeamId as TeamId
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.ThrowResult as ThrowResult
+import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
@@ -288,6 +290,12 @@ spec s registry = Spec.describe s "Protocol" $ do
         spending = PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseCost (Decider.MkDecider S.alice) S.alice oid [CandidateCost.plain Nothing cost, (CandidateCost.plain Nothing cost) {CandidateCost.granted = Just (FreeCast.price grant, [], Just (space, grant))}] Seq.empty CostStep.Elsewhere)
     Spec.assertEqWith s "CR 118.9 the budgets spent" (field "spending" spending) (Just (R.Array [R.Null, Reply.encode Reply.object Protocol.namer space]))
     Spec.assertEqWith s "and none where no candidate spends one" (field "spending" choosing) Nothing
+    -- CR 702.152b: whose effect granted each instance, only where equal candidates differ in that.
+    let blitzed which = (CandidateCost.plain (Just blitz) cost) {CandidateCost.instanced = Just which}
+        granted = KeywordInstance.Granted space (Timestamp.MkTimestamp 3) 1
+        instances whiches = PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseCost (Decider.MkDecider S.alice) S.alice oid (CandidateCost.plain Nothing cost : fmap blitzed whiches) Seq.empty CostStep.Elsewhere)
+    Spec.assertEqWith s "CR 702.152b the granters" (field "granters" (instances [KeywordInstance.Own 1, granted])) (Just (R.Array [R.Null, R.Null, Reply.encode Reply.object Protocol.namer space]))
+    Spec.assertEqWith s "and none for a lone instance" (field "granters" (instances [granted])) Nothing
 
   Spec.it s "CR 101.4b / 608.2f a may offers what earlier seats answered, and a loop's offer to pay names its member or number" $ do
     let oid = ObjectId.MkObjectId 7

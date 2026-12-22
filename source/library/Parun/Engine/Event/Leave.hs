@@ -28,6 +28,7 @@ import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Expiry as Expiry.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword.Type
+import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
@@ -191,7 +192,8 @@ staticGrantsTo spell gs =
 -- where a static ability grants it and part of it functions on the battlefield:
 -- that part lasts past the granter, so it is stored as the spell is cast.
 -- Ashling, the Limitless's ruling (2025-11-17) states it for evoke. One row,
--- one alternative cost being paid (CR 601.2b). An additional cost allows no
+-- one alternative cost being paid (CR 601.2b): of two equal grants, the one
+-- `instanced` names (Object.castInstance). An additional cost allows no
 -- cast, so its keyword is not stored
 -- (docs/decisions/whether-a-granted-offspring-outlives-its-granter.md).
 --
@@ -200,12 +202,17 @@ staticGrantsTo spell gs =
 -- Parun.Engine.Stack.carryGrants stores no second row for the permanent.
 -- Parun.Engine.Stack.armBecame, asking what the spell itself still has, reads
 -- past this row (withoutCastForGrant).
-castForGrant :: Maybe Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> [ContinuousEffect.ContinuousEffect Card.Type.Card]
-castForGrant castFor spell gs = case castFor of
-  Just keyword
-    | Keyword.functionsOnBattlefield keyword ->
-        take 1 (filter ((== Modification.GainKeyword keyword) . ContinuousEffect.modification) (staticGrantsTo spell gs))
-  _ -> []
+castForGrant :: Maybe Keyword.Type.Keyword -> Maybe KeywordInstance.KeywordInstance -> ObjectId.ObjectId -> GameState.GameState -> [ContinuousEffect.ContinuousEffect Card.Type.Card]
+castForGrant castFor instanced spell gs =
+  let paidFor row = case instanced of
+        Just (KeywordInstance.Granted src ts _) -> ContinuousEffect.source row == src && ContinuousEffect.timestamp row == ts
+        Just (KeywordInstance.Own _) -> False
+        Nothing -> True
+   in case castFor of
+        Just keyword
+          | Keyword.functionsOnBattlefield keyword ->
+              take 1 (filter (\row -> ContinuousEffect.modification row == Modification.GainKeyword keyword && paidFor row) (staticGrantsTo spell gs))
+        _ -> []
 
 -- CR 611.3a-b: the board without the row castForGrant stored for `spell`, cast
 -- for `castFor`: what grants the spell that keyword while it is on the stack,
@@ -214,10 +221,6 @@ castForGrant castFor spell gs = case castFor of
 -- The row is known by its shape. A resolved effect's grant lasting as long
 -- would read alike, but nothing gives a spell the keyword it was already cast
 -- for; Alchemy's "perpetually" is Expiry.Perpetual and stays.
---
--- Which of two equal instances was paid for is not implemented (#14033): the
--- keyword still counts while an equal grant remains, though CR 702.152b ties
--- the payment to one of them.
 withoutCastForGrant :: Maybe Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 withoutCastForGrant castFor spell gs = case castFor of
   Nothing -> gs

@@ -1388,6 +1388,31 @@ stampCastUsing castFor sid gs =
         Map.adjust (\o -> o {Object.castUsing = castFor}) sid (GameState.objects gs)
     }
 
+-- CR 702.152b: which instance of that keyword was paid for, stampCastUsing's
+-- neighbour (CandidateCost.instanced).
+stampCastInstance :: Maybe KeywordInstance.KeywordInstance -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+stampCastInstance instanced sid gs =
+  gs
+    { GameState.objects =
+        Map.adjust (\o -> o {Object.castInstance = instanced}) sid (GameState.objects gs)
+    }
+
+-- CR 702.152b: the candidate once per instance of its keyword the proposed
+-- spell `sid` has, for a Keyword.castPerInstance one. One for all the spell's
+-- own instances and one per grant: two of its own, or two from one grant, are
+-- kept and lost together, so nothing tells which was paid.
+candidatePerInstance :: ObjectId.ObjectId -> GameState.GameState -> CandidateCost.CandidateCost -> [CandidateCost.CandidateCost]
+candidatePerInstance sid board candidate =
+  let isFirst which = case which of
+        KeywordInstance.Own n -> n == 1
+        KeywordInstance.Granted _ _ n -> n == 1
+   in case CandidateCost.keyword candidate of
+        Just keyword
+          | Keyword.castPerInstance keyword,
+            instances@(_ : _) <- filter isFirst (Projection.keywordInstances keyword sid board) ->
+              fmap (\which -> candidate {CandidateCost.instanced = Just which}) instances
+        _ -> [candidate]
+
 -- CR 400.7g: record on the spell the granted ability that ALLOWED it to be cast,
 -- so that ability "continues to apply to the new object that card became".
 -- stampCastUsing's shape above -- an idempotent write of a field no layer
@@ -4968,7 +4993,8 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
           -- kicker is still paid on top of "without paying its mana cost". Each
           -- folded candidate the prompt shows is kept beside the one it came from.
           folded cost = withSplice (withBuyback (withKicker (withModeCost (withEscalate (withEntwine cost)))))
-          withFolded = fmap (\candidate -> (candidate {CandidateCost.cost = folded (CandidateCost.cost candidate)}, candidate)) candidateCosts
+          instancedCosts = Foldable.concatMap (\candidate -> candidatePerInstance sid (proposedUnder held pid sid (CandidateCost.keyword candidate) gs) candidate) candidateCosts
+          withFolded = fmap (\candidate -> (candidate {CandidateCost.cost = folded (CandidateCost.cost candidate)}, candidate)) instancedCosts
           payableUnder candidate (_, (extra, less, wayGives, alternative)) = case underAlternative allowed face alternative candidate of
             Nothing -> False
             Just cost ->
@@ -5074,6 +5100,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
               -- "if its evoke cost was paid" and CR 702.138b's "escaped".
               -- An evoke is recorded as printed (Keyword.paidAsPrinted).
               State.modify' (\g -> stampCastUsing (fmap (\keyword -> Projection.paidWording keyword sid g) castFor) sid g)
+              State.modify' (stampCastInstance (CandidateCost.instanced chosenCandidate) sid)
               -- CR 400.7g: and, where that keyword was GRANTED rather than
               -- printed, the spell keeps the ability itself. Stamped HERE and not
               -- beside armCastFromGraveyard's replacement below, because CR
@@ -5093,7 +5120,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
               -- CR 611.3d: and the ability it is cast for, where a static
               -- ability grants it. Read here, since a cost of this cast may take
               -- the granter away, and stored with the permission's rider below.
-              let castForGranted = Event.castForGrant castFor sid gsChosen
+              let castForGranted = Event.castForGrant castFor (CandidateCost.instanced chosenCandidate) sid gsChosen
               Monad.unless (not ownPermission && Maybe.isNothing permissionUsed) (State.modify' (stampCastCostChanges [] sid))
               -- CR 601.2b / 719.3b: the spell's colors once the announcement
               -- above has fixed its characteristics (the prototype stamp), ahead

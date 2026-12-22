@@ -645,6 +645,7 @@ objectWith before entry between closed =
         castBy <- field Object.castBy
         landPlayedBy <- field Object.landPlayedBy
         castUsing <- field Object.castUsing
+        castInstance <- field Object.castInstance
         enteredUsing <- field Object.enteredUsing
         castGrants <- field Object.castGrants
         castCostChanges <- field Object.castCostChanges
@@ -730,6 +731,7 @@ objectWith before entry between closed =
               Object.castBy = castBy,
               Object.landPlayedBy = landPlayedBy,
               Object.castUsing = castUsing,
+              Object.castInstance = castInstance,
               Object.enteredUsing = enteredUsing,
               Object.castGrants = castGrants,
               Object.castCostChanges = castCostChanges,
