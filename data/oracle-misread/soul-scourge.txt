@@ -1,0 +1,1 @@
+Names the ability, so that the leaves-the-battlefield ability can find the player it targeted.

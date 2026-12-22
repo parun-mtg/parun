@@ -123,14 +123,7 @@
                             "type": "InSlot",
                             "value": "creature"
                           }
-                        }
-                      ]
-                    }
-                  },
-                  {
-                    "type": "DealDamage",
-                    "value": {
-                      "parts": [
+                        },
                         {
                           "quantity": {
                             "type": "Literal",

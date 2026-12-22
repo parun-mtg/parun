@@ -81,16 +81,11 @@
               "spell": {
                 "type": "Matching",
                 "value": {
-                  "type": "And",
-                  "value": [
-                    {
-                      "type": "HeldBy",
-                      "value": {
-                        "holder": "Controller",
-                        "relation": "You"
-                      }
-                    }
-                  ]
+                  "type": "HeldBy",
+                  "value": {
+                    "holder": "Controller",
+                    "relation": "You"
+                  }
                 }
               }
             }

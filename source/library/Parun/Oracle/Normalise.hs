@@ -66,8 +66,8 @@ selfReferences name text =
       regnal = case List.unsnoc (Text.words short) of
         Just (rest@(_ : _ : _), numeral) | Text.all (\x -> elem x "ivxlc") numeral -> Text.unwords rest
         _ -> Text.empty
-      nouns = fmap (\noun -> Text.pack ("this " <> noun)) ["creature", "spell", "artifact", "enchantment", "land", "permanent", "card", "planeswalker", "aura", "equipment", "vehicle", "scheme"]
-      named = List.foldl' (\t needle -> replaceWord needle (Text.pack "~") t) text ([full, short, titled, regnal, beforeOf, epithet " the ", epithet " of "] <> nouns)
+      nouns = fmap (\noun -> Text.pack ("this " <> noun)) ["creature", "spell", "artifact", "enchantment", "land", "permanent", "card", "planeswalker", "aura", "equipment", "vehicle", "scheme", "class", "case", "saga", "siege", "spacecraft"]
+      named = List.foldl' (\t needle -> replaceWord needle (Text.pack "~") t) text (nouns <> [full, short, titled, regnal, beforeOf, epithet " the ", epithet " of "])
       pronouns = fmap (\pronoun -> (pronoun, "it")) ["he", "she", "him"] <> [("his owner", "its owner"), ("her owner", "its owner")]
    in List.foldl' (\t (pronoun, replacement) -> replaceWord (Text.pack pronoun) (Text.pack replacement) t) named pronouns
 
@@ -108,7 +108,27 @@ withoutReminders =
 -- renderer prints that is not an ability word fails the check until it is
 -- exempted here.
 withoutFlavorWords :: Text.Text -> Text.Text
-withoutFlavorWords =
+withoutFlavorWords = withoutHeadingsBut abilityWordKeys
+
+abilityWordKeys :: Set.Set Text.Text
+abilityWordKeys = Set.fromList (fmap (headingKey . Text.pack . show) [minBound .. maxBound :: AbilityWord.AbilityWord])
+
+-- | The ability words heading a text's lines (CR 207.2c), each with its dash.
+abilityWords :: Text.Text -> [Text.Text]
+abilityWords text = do
+  line <- Text.lines text
+  let dash = Text.pack " \8212 "
+      (heading, rest) = Text.Extra.breakOn dash line
+  Monad.guard (not (Text.null rest) && Set.member (headingKey heading) abilityWordKeys)
+  pure (heading <> dash)
+
+-- | A heading's letters and digits, as 'withoutHeadingsBut' looks it up.
+headingKey :: Text.Text -> Text.Text
+headingKey = Text.toLower . Text.filter Char.isAlphaNum
+
+-- | Oracle text with each heading dropped but those whose 'headingKey' is given.
+withoutHeadingsBut :: Set.Set Text.Text -> Text.Text -> Text.Text
+withoutHeadingsBut kept =
   let unheaded line = case Text.stripPrefix bullet line of
         Just mode -> bullet <> unbulleted ".:;(\"{" mode
         Nothing -> unbulleted ".,:;(\"{" line
@@ -121,11 +141,9 @@ withoutFlavorWords =
         maybe False (Char.isAlphaNum . fst) (Text.uncons heading)
           && not (Text.any (\x -> elem x punctuation) (withoutThousandsSeparators heading))
           && not (Text.all (\x -> elem x "IVX") heading)
-          && Set.notMember (key heading) abilityWords
+          && Set.notMember (headingKey heading) kept
       withoutThousandsSeparators heading =
         let cs = Text.unpack heading
          in Text.pack
               (fmap (\(_, c, _) -> c) (filter (\(before, c, after) -> not (c == ',' && Char.isDigit before && Char.isDigit after)) (List.zip3 (' ' : cs) cs (drop 1 cs <> " "))))
-      key = Text.toLower . Text.filter Char.isAlphaNum
-      abilityWords = Set.fromList (fmap (key . Text.pack . show) [minBound .. maxBound :: AbilityWord.AbilityWord])
    in Text.intercalate (Text.pack "\n") . fmap unheaded . Text.Extra.splitOn (pure '\n')

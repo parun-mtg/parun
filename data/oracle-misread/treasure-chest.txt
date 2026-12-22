@@ -1,0 +1,1 @@
+The passage is one row of a table of die results, which the data holds as one ability.

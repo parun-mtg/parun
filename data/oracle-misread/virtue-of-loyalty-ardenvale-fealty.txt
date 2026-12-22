@@ -1,0 +1,1 @@
+Names the creatures it put counters on in a slot, where "those creatures" is read as the same description again.

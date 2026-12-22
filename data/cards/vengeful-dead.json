@@ -43,17 +43,8 @@
                       "type": "IsSource"
                     },
                     {
-                      "type": "And",
-                      "value": [
-                        {
-                          "type": "HasSubtype",
-                          "value": "Zombie"
-                        },
-                        {
-                          "type": "HasCardType",
-                          "value": "Creature"
-                        }
-                      ]
+                      "type": "HasSubtype",
+                      "value": "Zombie"
                     }
                   ]
                 }
