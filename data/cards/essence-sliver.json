@@ -32,8 +32,17 @@
               "actor": {
                 "type": "Matching",
                 "value": {
-                  "type": "HasSubtype",
-                  "value": "Sliver"
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "HasSubtype",
+                      "value": "Sliver"
+                    },
+                    {
+                      "type": "IsInZone",
+                      "value": "Battlefield"
+                    }
+                  ]
                 }
               }
             }

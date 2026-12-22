@@ -47,8 +47,17 @@
                   ]
                 },
                 "whatSource": {
-                  "type": "HasSubtype",
-                  "value": "Desert"
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "HasSubtype",
+                      "value": "Desert"
+                    },
+                    {
+                      "type": "IsInZone",
+                      "value": "Battlefield"
+                    }
+                  ]
                 }
               },
               "rewrite": {
