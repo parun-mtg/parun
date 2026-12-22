@@ -32,6 +32,7 @@ import qualified Parun.Engine.Combat as Engine.Combat
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Engine as Engine
+import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Event.Library as Event
 import qualified Parun.Engine.Event.Mint as Mint
@@ -69,6 +70,7 @@ import qualified Parun.Types.Casting as Casting
 import qualified Parun.Types.Choices as Choices
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Combat as Combat
+import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.ControlDuration as ControlDuration
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CreateEmblem as CreateEmblem
@@ -88,6 +90,7 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.GameEvent as GameEvent
+import qualified Parun.Types.GameExit as GameExit
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Generator as Generator
@@ -98,6 +101,7 @@ import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
+import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.Move as Move
 import qualified Parun.Types.Moved as Moved
@@ -1072,6 +1076,117 @@ spec s registry = Spec.describe s "PlayerView" $ do
     Spec.assertEqWith s "CR 701.24a no card in alice's library carries the id bob holds from last turn's reveal" (filter (\x -> Foldable.elem x (Game.zoneMembers Zone.Library S.alice after)) heldByBob) []
     Spec.assertEqWith s "bob holds the Giant's id from last turn's reveal" heldByBob [giant]
     Spec.assertEqWith s "the Bears no seat saw keeps its id" (Game.zoneOf bears after) (Just Zone.Library)
+  Spec.describe s "CR 400.2 / 400.7 another seat's hand shows the cards seen in it earlier" $ do
+    let blue = ManaType.Colored Color.Blue
+        cardNamed = CardName.MkCardName . Text.pack
+        knownTo pid gs = foldMap SeatView.knownHand (seatOf S.bob (PlayerView.viewFor pid gs))
+        namesKnown pid gs = foldMap (foldMap (fmap (Text.unpack . CardName.unwrap) . Set.toList . ProjectedCharacteristics.names) . ObjectView.characteristics) (knownTo pid gs)
+        seenNow pid gs = fmap SeatView.hand (seatOf S.bob (PlayerView.viewFor pid gs))
+        stock pid = (S.playerSetup pid) {Seat.library = Seq.fromList (replicate 3 (S.cardSetup "Island"))}
+        acting = S.on S.precombatMain
+        casting ref targets = S.castAction (S.aliasRef ref) Choices.none {Choices.targets = Just targets}
+        choosing prompt ref = Move.Answer (Answer.MkAnswer (Text.pack prompt) (Reply.Text (Text.pack ref)) False)
+        -- Leashling's cost puts a card from bob's hand on his library, unseen.
+        puttingBack ref = [acting S.alice Move.Pass, acting S.bob (choosing "ChooseCardInHand" ref), acting S.bob (S.activateAction (S.aliasRef "leashling") Choices.none)]
+        played seats script = S.play s registry (S.board seats S.alice S.precombatMain) (S.turn 1 script) S.priorityGame
+        -- Alice's Duress takes the Bolt out of bob's four cards.
+        duress script =
+          played
+            ( (stock S.alice) {Seat.hand = Seq.singleton (S.aliased "duress" (S.cardSetup "Duress")), Seat.manaPool = [ManaType.Colored Color.Black]}
+                :| [ (stock S.bob)
+                       { Seat.hand = Seq.fromList [S.aliased "bears" (S.cardSetup "Grizzly Bears"), S.aliased "shock" (S.cardSetup "Shock"), S.aliased "bolt" (S.cardSetup "Lightning Bolt"), S.aliased "giant" (S.cardSetup "Hill Giant")],
+                         Seat.battlefield = Seq.singleton (S.settled "leashling" "Leashling"),
+                         Seat.manaPool = [ManaType.Colored Color.Red]
+                       }
+                   ]
+            )
+            ([acting S.alice (S.castAction (S.aliasRef "duress") Choices.none), acting S.alice Move.Pass, acting S.bob Move.Pass, acting S.alice (choosing "ChooseCardFromAmong" "$bolt")] <> script)
+        -- Alice returns bob's Viper and Giant to a hand holding a card she has
+        -- not seen.
+        unsummon script =
+          played
+            ( (stock S.alice) {Seat.hand = Seq.fromList [S.aliased "first" (S.cardSetup "Unsummon"), S.aliased "second" (S.cardSetup "Unsummon")], Seat.manaPool = [blue, blue]}
+                :| [ (stock S.bob)
+                       { Seat.hand = Seq.singleton (S.aliased "bears" (S.cardSetup "Grizzly Bears")),
+                         Seat.battlefield = Seq.fromList [S.settled "leashling" "Leashling", S.settled "viper" "Ambush Viper", S.settled "giant" "Hill Giant"],
+                         Seat.manaPool = [ManaType.Colored Color.Green, ManaType.Colored Color.Green]
+                       }
+                   ]
+            )
+            ([acting S.alice (casting "first" [S.aliasRef "viper"]), acting S.alice Move.Pass, acting S.bob Move.Pass, acting S.alice (casting "second" [S.aliasRef "giant"]), acting S.alice Move.Pass, acting S.bob Move.Pass] <> script)
+    Spec.it s "CR 701.20a the cards Duress left, once it has finished" $ do
+      gs <- duress []
+      Spec.assertEqWith s "none seen now" (seenNow S.alice gs) (Just [])
+      Spec.assertEqWith s "the three left are known" (List.sort (namesKnown S.alice gs)) ["Grizzly Bears", "Hill Giant", "Shock"]
+      Spec.assertEqWith s "as the cards in the hand" (Set.fromList (fmap ObjectView.object (knownTo S.alice gs))) (Set.fromList (Game.zoneMembers Zone.Hand S.bob gs))
+      Spec.assertEqWith s "bob's own hand needs no memory" (knownTo S.bob gs) []
+    Spec.it s "CR 701.20a still known on a later turn" $ do
+      gs <- duress []
+      let later = S.withLastTurn Seq.empty (S.withLastTurn (TurnRegisters.events (GameState.turn gs)) (Game.overTurn (\registers -> registers {TurnRegisters.events = Seq.empty}) gs))
+      Spec.assertEqWith s "the same cards" (knownTo S.alice later) (knownTo S.alice gs)
+    Spec.it s "CR 400.2 the creatures Unsummon returned, and not the card already there" $ do
+      gs <- unsummon []
+      Spec.assertEqWith s "none seen now" (seenNow S.alice gs) (Just [])
+      Spec.assertEqWith s "the two returned are known" (List.sort (namesKnown S.alice gs)) ["Ambush Viper", "Hill Giant"]
+      other <- S.printingOf s registry "Mindslaver"
+      Spec.assertEqWith s "as they were seen, whatever changed unseen since" (knownTo S.alice (perturbed other S.alice gs)) (knownTo S.alice gs)
+    Spec.it s "CR 601.2a a known card cast goes, and the others stay" $ do
+      afterDuress <- duress [acting S.alice Move.Pass, acting S.bob (casting "shock" [S.seatRef S.alice])]
+      Spec.assertEqWith s "bob cast his Shock" (fmap Player.life (Map.lookup S.alice (GameState.players afterDuress))) (Just 18)
+      Spec.assertEqWith s "after Duress" (List.sort (namesKnown S.alice afterDuress)) ["Grizzly Bears", "Hill Giant"]
+      afterUnsummon <- unsummon [acting S.alice Move.Pass, acting S.bob (S.castAction (S.namedRef "Ambush Viper" 1) Choices.none)]
+      Spec.assertEqWith s "after Unsummon" (namesKnown S.alice afterUnsummon) ["Hill Giant"]
+    Spec.it s "CR 400.2 / 401.2 a card put back unseen leaves nothing known, whichever it was" $ do
+      -- Leashling itself then returns to the hand in the open, known anew.
+      duressBears <- duress (puttingBack "$bears")
+      duressGiant <- duress (puttingBack "$giant")
+      unsummonKnown <- unsummon (puttingBack "Hill Giant")
+      unsummonUnknown <- unsummon (puttingBack "$bears")
+      let topOf gs = foldMap (\oid -> Projection.namesOf oid gs) (take 1 (Game.zoneMembers Zone.Library S.bob gs))
+      Spec.assertEqWith s "the cards put back" (fmap topOf [duressBears, duressGiant, unsummonKnown, unsummonUnknown]) (fmap (Set.singleton . cardNamed) ["Grizzly Bears", "Hill Giant", "Hill Giant", "Grizzly Bears"])
+      Spec.assertEqWith s "a known card and an unknown one, alike" (knownTo S.alice unsummonKnown) (knownTo S.alice unsummonUnknown)
+      Spec.assertEqWith s "one known card and another, alike" (knownTo S.alice duressBears) (knownTo S.alice duressGiant)
+      Spec.assertEqWith s "only what came since is known" (fmap (namesKnown S.alice) [duressBears, unsummonKnown]) [["Leashling"], ["Leashling"]]
+    Spec.it s "CR 701.20e the cards Peek showed, to the player who looked alone" $ do
+      gs <-
+        played
+          ( (stock S.alice) {Seat.hand = Seq.singleton (S.aliased "peek" (S.cardSetup "Peek")), Seat.manaPool = [blue]}
+              :| [(stock S.bob) {Seat.hand = Seq.fromList [S.cardSetup "Hill Giant", S.cardSetup "Shock"]}, stock S.carol]
+          )
+          [acting S.alice (casting "peek" [S.seatRef S.bob])]
+      Spec.assertEqWith s "alice" (List.sort (namesKnown S.alice gs)) ["Hill Giant", "Shock"]
+      Spec.assertEqWith s "carol" (knownTo S.carol gs) []
+      Spec.assertEqWith s "the Island alice drew unseen, to bob" (fmap SeatView.knownHand (seatOf S.alice (PlayerView.viewFor S.bob gs))) (Just [])
+    Spec.it s "CR 800.4a / 730.4a a hidden card leaving the game from another hand leaves this one known, and from this one nothing" $ do
+      built <-
+        S.buildBoardOrFail s registry $
+          S.board
+            (stock S.alice :| [(stock S.bob) {Seat.hand = Seq.fromList [S.aliased "giant" (S.cardSetup "Hill Giant"), S.aliased "shock" (S.cardSetup "Shock")]}, (stock S.carol) {Seat.hand = Seq.singleton (S.cardSetup "Lava Axe")}])
+            S.alice
+            S.precombatMain
+      let labelled name = maybe (Spec.assertFailure s ("no " <> name)) pure (Map.lookup (Label.MkLabel (Text.pack name)) (Staged.objects built))
+      giant <- labelled "giant"
+      shock <- labelled "shock"
+      let (_, shown) = Engine.runGamePure S.identityAnswer (Staged.state built) (Event.reveal RevealCause.Ordinary S.bob giant)
+          -- What a subgame bringing the Shock in records (Parun.Engine.Setup).
+          leaving = LoggedEvent.MkLoggedEvent {LoggedEvent.group = EventGroup.first, LoggedEvent.event = GameEvent.LeftTheGame (LeftTheGame.MkLeftTheGame shock Zone.Hand GameExit.IntoSubgame False)}
+          gone = Game.overTurn (\registers -> registers {TurnRegisters.events = TurnRegisters.events registers |> leaving}) shown
+          known gs = fmap ObjectView.object (knownTo S.carol gs)
+          knownToAlice gs = fmap ObjectView.object (knownTo S.alice gs)
+      Spec.assertEqWith s "the control: known to both" (known (settledReveals shown), knownToAlice (settledReveals shown)) ([giant], [giant])
+      Spec.assertEqWith s "carol concedes, her hand unseen" (knownToAlice (S.departs Departure.Type.Conceded S.carol (settledReveals shown))) [giant]
+      Spec.assertEqWith s "bob's Shock leaves unseen" (known (settledReveals gone)) []
+    Spec.it s "CR 713.8 both cards of a melded permanent returned to a hand, each by its own face" $ do
+      rats <- S.printingOf s registry "Graf Rats"
+      scavengers <- S.printingOf s registry "Midnight Scavengers"
+      let (_, g1) = S.addPermanent rats S.bob (Setup.emptyGame S.bothPlayers)
+          (_, g2) = S.addPermanent scavengers S.bob g1
+          atCombat = Game.overTurn (\registers -> registers {TurnRegisters.phase = Phase.Combat CombatStep.BeginningOfCombat, TurnRegisters.activePlayer = S.bob, TurnRegisters.priority = Just S.bob}) g2
+          melded = S.runPure S.identityAnswer atCombat (Engine.runStep >> Engine.priorityLoop)
+          hosts = Game.zoneMembers Zone.Battlefield S.bob melded
+          gs = S.runPure S.identityAnswer melded (Foldable.for_ hosts (\oid -> Event.changeZone Settle.none oid Zone.Hand))
+      Spec.assertEqWith s "one permanent" (fmap (\oid -> Projection.namesOf oid melded) hosts) [Set.singleton (cardNamed "Chittering Host")]
+      Spec.assertEqWith s "two known cards" (List.sort (namesKnown S.alice gs)) ["Graf Rats", "Midnight Scavengers"]
   Spec.it s "CR 700.3 Curator of Destinies's face-up pile is seen moving to the hand, and its face-down pile is not" $ do
     let islands = fmap (\n -> "i" <> show n) [1 :: Int .. 6]
         mine =
@@ -1268,6 +1383,10 @@ perturbed other pid gs =
                 Object.chosenNames = fmap (fmap (Set.map (const renamed))) (Object.chosenNames obj)
               }
    in interned {GameState.objects = Map.mapWithKey swap (GameState.objects interned)}
+
+-- The board once every reveal's window has closed (CR 701.20a).
+settledReveals :: GameState.GameState -> GameState.GameState
+settledReveals gs = gs {GameState.objects = fmap (\o -> o {Object.revealed = Set.empty}) (GameState.objects gs)}
 
 -- A game after setup: alice red, bob green, hands drawn.
 started :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState

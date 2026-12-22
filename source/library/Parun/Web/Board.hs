@@ -507,12 +507,17 @@ keyedTiles :: Naming.Naming -> Marks msg -> PlayerView.PlayerView -> [ObjectView
 keyedTiles naming marks board = fmap (\o -> (key o, Card.tile naming board (object marks o) o))
 
 -- | Another seat's hand, a chip by its count and how many of its cards the
--- viewer sees (CR 402.3, 701.20a), opening to those and a back for each of
--- the rest; held open while the prompt offers one of them.
+-- viewer sees (CR 402.3, 701.20a) or saw earlier (SeatView.knownHand),
+-- opening to those and a back for each of the rest; held open while the prompt
+-- offers one seen now.
 handPile :: Naming.Naming -> Marks msg -> PlayerView.PlayerView -> SeatView.SeatView -> Html.Html msg
 handPile naming marks board s =
   let size = SeatView.handSize s
-      seen = Natural.length (SeatView.hand s)
+      seen = Natural.length (SeatView.hand s) + Natural.length (SeatView.knownHand s)
+      -- Only its sheet to open, whatever the prompt offers.
+      recalling o =
+        let cue = object marks o
+         in cue {Card.marks = ["reads", Card.remembered], Card.tap = maybe (Card.tap cue) (\(_, _, open) -> open) (Card.peek cue), Card.proposed = []}
       hidden = Natural.minusSaturating size seen
       cards n = if n == 1 then "card" else "cards"
       said = "Hand, " <> show size <> " " <> cards size <> (if seen == 0 then "" else ", " <> show seen <> " seen")
@@ -523,6 +528,7 @@ handPile naming marks board s =
         ([Element.attr "title" (Text.pack "Cards in hand"), Element.attr "aria-label" (Text.pack said)] <> Card.traffic board (SeatView.player s) Zone.Hand)
         ([icon Icon.MkHand, Element.string (show size)] <> (Monad.guard (seen > 0) *> [icon Icon.MkSeen, Element.string (show seen)]))
         ( keyedTiles naming marks board (Wording.handOrder board (SeatView.hand s))
+            <> keyedTiles naming marks {object = recalling} board (Wording.handOrder board (SeatView.knownHand s))
             <> ( do
                    Monad.guard (hidden > 0)
                    [(Text.pack "unseen", Element.el "div" ["unseen"] [Element.attr "role" (Text.pack "img"), Element.attr "aria-label" (Text.pack (show hidden <> " unseen " <> cards hidden))] (List.genericReplicate hidden Card.unseen))]

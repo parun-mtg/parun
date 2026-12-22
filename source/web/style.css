@@ -2976,6 +2976,12 @@ details.pile[open] {
   padding: 0;
 }
 
+/* A card seen earlier (Parun.Web.Card's remembered), dimmed beside those the
+   seat sees now. */
+#app .pile-cards > .card.remembered {
+  opacity: 0.6;
+}
+
 .seen {
   flex-basis: 100%;
   align-items: center;

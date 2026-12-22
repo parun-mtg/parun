@@ -83,7 +83,8 @@ import qualified Parun.Web.Side as Side
 
 -- | How a tile looks beyond the object itself, and what tapping it sends.
 data Cue msg = MkCue
-  { -- | Extra classes: "playable", "choosable", "chosen", "offered", "reads".
+  { -- | Extra classes: "playable", "choosable", "chosen", "offered", "reads",
+    -- `remembered`.
     marks :: [String],
     tap :: msg,
     -- | What a pointer resting on the tile sends, what leaving it does, and
@@ -104,6 +105,11 @@ data Pointer
   | MkBlocks ObjectId.ObjectId
   | MkTargets Recipient.Recipient
   deriving (Eq, Show)
+
+-- | The mark of a card the seat saw earlier and cannot see now
+-- (SeatView.knownHand).
+remembered :: String
+remembered = "remembered"
 
 -- | Whether the prompt lets the seat pick the tile's object.
 picking :: Cue msg -> Bool
@@ -142,7 +148,7 @@ tile naming view cue o = case ObjectView.characteristics o of
              )
           <> (Monad.guard (not (Foldable.null (targetedBy view (ObjectView.object o)))) *> ["targeted"])
       )
-      ([Element.attr "type" (Text.pack "button"), Element.attr "aria-label" (summary view cue o), Element.on "click" (tap cue)] <> peeking cue <> objectData view o <> proposing cue)
+      ([Element.attr "type" (Text.pack "button"), Element.attr "aria-label" (summary view cue o), Element.on "click" (tap cue)] <> (Monad.guard (Foldable.elem remembered (marks cue)) *> [Element.attr "title" (Text.pack "Seen earlier")]) <> peeking cue <> objectData view o <> proposing cue)
       ( foldMap (pure . Art.art) (artName view o)
           <> [ Element.el "span" ["top"] [] $ [Element.el "span" ["name"] [] [Element.text (Wording.nameOf view o)]] <> foldMap (pure . Mana.cost) (ObjectView.characteristics o >>= ProjectedCharacteristics.manaCost),
                -- Every tile has the same lines, each empty or cut short rather than
@@ -576,6 +582,7 @@ summary view cue o =
         | Foldable.elem "focused" (marks cue) = [Text.pack "blocking with it: choose the attacker it blocks"]
         | Foldable.elem "chosen" (marks cue) = [Text.pack "chosen"]
         | Foldable.elem "choosable" (marks cue) = [Text.pack "can be chosen"]
+        | Foldable.elem remembered (marks cue) = [Text.pack "Seen earlier"]
         | otherwise = []
       typed =
         (Monad.guard (isLegendary o) *> [Text.pack "legendary"])

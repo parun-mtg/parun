@@ -33,6 +33,7 @@ codec =
       <*> Fields.required "counters" (Common.multiset PlayerCounterKind.codec) SeatView.counters
       <*> Fields.required "handSize" Common.natural SeatView.handSize
       <*> Fields.required "hand" (Common.list ObjectView.codec) SeatView.hand
+      <*> Fields.defaulted "knownHand" [] (Common.list ObjectView.codec) SeatView.knownHand
       <*> Fields.required "librarySize" Common.natural SeatView.librarySize
       <*> Fields.required "library" (Common.list ObjectView.codec) SeatView.library
       <*> Fields.required "graveyard" (Common.list ObjectView.codec) SeatView.graveyard

@@ -76,6 +76,12 @@ spec s = Spec.describe s "Parun.Codec.SeatView" $ do
       SeatView.codec
       testSeat {SeatView.ante = [ObjectViewSpec.hidden]}
       (Common.withMembers testSeatJson ("\"ante\":[" <> ObjectViewSpec.hiddenJson <> "]"))
+  Spec.it s "CR 400.2 the hand's cards seen earlier" $
+    Common.assertCodec
+      s
+      SeatView.codec
+      testSeat {SeatView.knownHand = [ObjectViewSpec.hidden]}
+      (Common.withMembers testSeatJson ("\"knownHand\":[" <> ObjectViewSpec.hiddenJson <> "]"))
   Spec.it s "CR 500.5 the mana the pool would lose" $
     Common.assertCodec
       s
@@ -96,6 +102,7 @@ testSeat =
       SeatView.counters = Map.empty,
       SeatView.handSize = 3,
       SeatView.hand = [ObjectViewSpec.hidden],
+      SeatView.knownHand = [],
       SeatView.librarySize = 40,
       SeatView.library = [],
       SeatView.graveyard = [],

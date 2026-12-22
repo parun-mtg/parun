@@ -42,19 +42,26 @@ import qualified Parun.Types.ComponentCard as ComponentCard
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
+import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.History as History
 import qualified Parun.Types.InherentTriggerSource as InherentTriggerSource
+import qualified Parun.Types.LastKnown as LastKnown
+import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LoggedEvent as LoggedEvent
+import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.MergeComponent as MergeComponent
+import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectLink as ObjectLink
+import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.ObjectView as ObjectView
 import qualified Parun.Types.Pairing as Pairing
+import qualified Parun.Types.PastTurn as PastTurn
 import qualified Parun.Types.PlayPermissionOrigin as PlayPermissionOrigin
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerChoice as PlayerChoice
@@ -63,16 +70,19 @@ import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.ReturnEnding as ReturnEnding
 import qualified Parun.Types.ReturnWatch as ReturnWatch
+import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.ShownComponent as ShownComponent
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.StackedAbility as StackedAbility
+import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Visibility as Visibility.Type
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
+import qualified Parun.Types.ZoneChange as ZoneChange
 
 -- | CR 400.2 / 724.4: everything `pid` may see of the game.
 viewFor :: PlayerId.PlayerId -> GameState.GameState -> PlayerView.PlayerView
@@ -151,6 +161,7 @@ seatView pid gs seat = do
         SeatView.counters = Player.counters player,
         SeatView.handSize = Natural.length (members Zone.Hand),
         SeatView.hand = hidden Zone.Hand,
+        SeatView.knownHand = knownHand pid gs seat,
         SeatView.librarySize = Natural.length (members Zone.Library),
         SeatView.library = hidden Zone.Library,
         SeatView.graveyard = public Zone.Graveyard,
@@ -165,6 +176,99 @@ seatView pid gs seat = do
         SeatView.draftNotes = Player.draftNotes player,
         SeatView.commanderDamage = Commander.commanderDamageTo seat gs
       }
+
+-- | CR 400.2: the cards in `seat`'s hand that `pid` cannot see now but saw
+-- there earlier in this game: revealed (CR 701.20a), looked at (CR 701.20e) or
+-- put there in the open, as what they are now (CR 400.7). Read newest event
+-- first, up to the latest card to leave that hand unseen, which may be any
+-- card known before it: only what `pid` witnessed and that a hidden card left
+-- reach the answer, never which one it was.
+--
+-- Not implemented: a card seen only through an effect that logs no event, a
+-- standing one (Telepathy) or control of its owner (CR 724.4), is not
+-- remembered once that ends (#14451).
+knownHand :: PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> [ObjectView.ObjectView]
+knownHand pid gs seat =
+  let held = Game.zoneMembers Zone.Hand seat gs
+      unseen = Set.fromList (filter (\oid -> Visibility.sees pid oid gs /= Visibility.Type.Visible) held)
+      newestFirst = foldMap (Foldable.toList . Seq.reverse) (Turn.eventsThisTurn gs : fmap PastTurn.events (Foldable.toList (Seq.reverse (History.pastTurns (GameState.history gs)))))
+      -- An owner no record gives may be this seat.
+      ofSeat oid = maybe True (== seat) (Game.liveOrLastKnown Object.owner LastKnown.owner oid gs)
+      -- `sought` are the cards no newer event has settled.
+      go known sought events = case events of
+        logged : older
+          | not (Set.null sought) ->
+              let saw = Visibility.witnessed pid logged == Visibility.Type.Visible
+                  showing oid characteristics
+                    | saw && Set.member oid sought = go (Map.insert oid characteristics known) (Set.delete oid sought) older
+                    | otherwise = go known sought older
+               in case LoggedEvent.event logged of
+                    GameEvent.Revealed revealed -> showing (Revealed.card revealed) (Revealed.characteristics revealed)
+                    GameEvent.Looked looked -> showing (Looked.card looked) (Looked.characteristics looked)
+                    GameEvent.Moved moved
+                      | not saw && ZoneChange.from (Moved.change moved) == Zone.Hand && Foldable.any ofSeat (Moved.departures moved) -> known
+                      | otherwise ->
+                          -- Nothing before a card's arrival names it.
+                          let arrived = Set.intersection sought (Set.fromList (Foldable.toList (Moved.arrivals moved)))
+                              learned = if saw then Map.fromSet (arrivedAs moved) arrived else Map.empty
+                           in go (Map.union known learned) (Set.difference sought arrived) older
+                    GameEvent.LeftTheGame left
+                      | not saw && LeftTheGame.from left == Zone.Hand && ofSeat (LeftTheGame.object left) -> known
+                    _ -> go known sought older
+        _ -> known
+      -- As it arrived, so a hidden change to it since is not shown; a melded
+      -- permanent's later cards (CR 713.8), which the move does not snapshot,
+      -- by their copiable values.
+      arrivedAs moved oid = case Moved.arrived moved of
+        Just snapshot | ObjectSnapshot.object snapshot == oid -> ObjectSnapshot.characteristics snapshot
+        _ -> Projection.View.copiableCharacteristics oid gs
+      remembered = go Map.empty unseen newestFirst
+   in if pid == seat || Set.null unseen
+        then []
+        else Maybe.mapMaybe (\oid -> fmap (asLastSeen seat oid) (Map.lookup oid remembered)) held
+
+-- | An object the viewer cannot see now by the characteristics it was last
+-- seen with, and nothing else of it.
+asLastSeen :: PlayerId.PlayerId -> ObjectId.ObjectId -> ProjectedCharacteristics.ProjectedCharacteristics -> ObjectView.ObjectView
+asLastSeen owner oid c =
+  ObjectView.MkObjectView
+    { ObjectView.object = oid,
+      ObjectView.owner = owner,
+      ObjectView.controller = Nothing,
+      ObjectView.tapped = TapState.Untapped,
+      ObjectView.damage = 0,
+      ObjectView.counters = Map.empty,
+      ObjectView.attachedTo = Nothing,
+      ObjectView.characteristics = Just c,
+      ObjectView.face = Nothing,
+      ObjectView.foretellCostReduction = Nothing,
+      ObjectView.ownEffects = Nothing,
+      ObjectView.printedPowerToughness = Nothing,
+      ObjectView.merged = Seq.empty,
+      ObjectView.beneathCopy = Nothing,
+      ObjectView.ability = Nothing,
+      ObjectView.targets = [],
+      ObjectView.modes = Seq.empty,
+      ObjectView.summoningSick = False,
+      ObjectView.ringBearerFor = Nothing,
+      ObjectView.protector = Nothing,
+      ObjectView.classLevel = Nothing,
+      ObjectView.unlockedHalves = Set.empty,
+      ObjectView.designations = Set.empty,
+      ObjectView.onAdventure = False,
+      ObjectView.ventureRoom = Nothing,
+      ObjectView.chosenColors = Map.empty,
+      ObjectView.chosenColorless = Map.empty,
+      ObjectView.chosenSubtype = Map.empty,
+      ObjectView.chosenCardType = Map.empty,
+      ObjectView.chosenNames = Map.empty,
+      ObjectView.chosenPlayers = Map.empty,
+      ObjectView.chosenNumber = Map.empty,
+      ObjectView.chosenNumberBy = Map.empty,
+      ObjectView.chosenObjects = Map.empty,
+      ObjectView.links = Seq.empty,
+      ObjectView.commanderTax = 0
+    }
 
 -- | CR 110.5: an object's status for anyone; its characteristics (as
 -- projected, CR 613, with CR 305.7's strip written in) for a seat that may see
