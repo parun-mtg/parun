@@ -661,6 +661,7 @@ countersMoved :: GameEvent.GameEvent -> Bool
 countersMoved event = case event of
   GameEvent.CountersPut {} -> True
   GameEvent.PlayerCountersPut {} -> True
+  GameEvent.PlayerCountersRemoved {} -> True
   GameEvent.CountersRemoved {} -> True
   _ -> False
 

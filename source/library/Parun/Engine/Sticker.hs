@@ -13,6 +13,7 @@ import qualified Data.Maybe as Maybe
 import Data.Sequence ((|>))
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
+import qualified Parun.Engine.Event.Counters as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.NameWords as NameWords
@@ -94,11 +95,11 @@ offered pid oid kinds cap free gs =
    in filter fits (available pid kinds gs)
 
 -- | CR 123.3c / 107.17a: the owner of `oid` removes the sticker's ticket cost,
--- through Game.removePlayerCounters.
+-- through Event.removePlayerCounters.
 payTickets :: ObjectId.ObjectId -> StickerRef.StickerRef -> GameState.GameState -> GameState.GameState
 payTickets oid ref gs = case fmap Object.owner (Game.lookupObject oid gs) of
   Nothing -> gs
-  Just owner -> snd (Game.removePlayerCounters PlayerCounterKind.Ticket owner (ticketCost ref gs) gs)
+  Just owner -> snd (Event.removePlayerCounters PlayerCounterKind.Ticket owner (ticketCost ref gs) gs)
 
 -- | CR 123.3 / 613.7k: put the sticker on the object, stamped now, and record
 -- the placement for "whenever you place a sticker". CR 123.6b: @position@ is a

@@ -3569,17 +3569,6 @@ counterSharers :: PlayerCounterKind.PlayerCounterKind -> PlayerId.PlayerId -> Ga
 counterSharers kind pid gs =
   pid : filter (\other -> (kind == PlayerCounterKind.Poison) && GameSettings.twoHeadedGiant (MatchScope.settings (GameState.match gs)) && Teams.sameTeam (teams gs) pid other) (Map.keys (GameState.players gs))
 
--- CR 122.1 / 810.10b: remove up to this many counters of this kind from this
--- player, floored at what they have, off the team's shared count where every
--- sharer holds it (counterSharers). The count removed, then the result. Every
--- removal of a player's counters goes through here.
-removePlayerCounters :: PlayerCounterKind.PlayerCounterKind -> PlayerId.PlayerId -> Natural.Type.Natural -> GameState.GameState -> (Natural.Type.Natural, GameState.GameState)
-removePlayerCounters kind pid n gs =
-  let held = maybe 0 (Map.findWithDefault 0 kind . Player.counters) (Map.lookup pid (GameState.players gs))
-      lost = min held n
-      lose p = p {Player.counters = Map.adjust (\had -> had - min had lost) kind (Player.counters p)}
-   in (lost, gs {GameState.players = Foldable.foldl' (flip (Map.adjust lose)) (GameState.players gs) (counterSharers kind pid gs)})
-
 -- CR 119.3 / 810.9: move this player's life total by this much. The life
 -- event happens to the player and its result to their team's shared total,
 -- which is every sharer's Player.life (lifeSharers), so a read of any member's
@@ -3878,6 +3867,7 @@ castOf event = case event of
   GameEvent.LifeGained {} -> Nothing
   GameEvent.CountersPut {} -> Nothing
   GameEvent.PlayerCountersPut {} -> Nothing
+  GameEvent.PlayerCountersRemoved {} -> Nothing
   GameEvent.CountersRemoved {} -> Nothing
   GameEvent.ControlChanged {} -> Nothing
   GameEvent.VentureMarkerEntered {} -> Nothing
@@ -4137,6 +4127,7 @@ abilityResolved event = case event of
   GameEvent.LifeGained {} -> Nothing
   GameEvent.CountersPut {} -> Nothing
   GameEvent.PlayerCountersPut {} -> Nothing
+  GameEvent.PlayerCountersRemoved {} -> Nothing
   GameEvent.CountersRemoved {} -> Nothing
   GameEvent.ControlChanged {} -> Nothing
   GameEvent.VentureMarkerEntered {} -> Nothing
@@ -4244,6 +4235,7 @@ discardOf event = case event of
   GameEvent.LifeGained {} -> Nothing
   GameEvent.CountersPut {} -> Nothing
   GameEvent.PlayerCountersPut {} -> Nothing
+  GameEvent.PlayerCountersRemoved {} -> Nothing
   GameEvent.CountersRemoved {} -> Nothing
   GameEvent.ControlChanged {} -> Nothing
   GameEvent.VentureMarkerEntered {} -> Nothing
@@ -4647,6 +4639,7 @@ movedChange event = case event of
   GameEvent.LifeGained {} -> Nothing
   GameEvent.CountersPut {} -> Nothing
   GameEvent.PlayerCountersPut {} -> Nothing
+  GameEvent.PlayerCountersRemoved {} -> Nothing
   GameEvent.CountersRemoved {} -> Nothing
   GameEvent.ControlChanged {} -> Nothing
   GameEvent.VentureMarkerEntered {} -> Nothing
@@ -4773,6 +4766,7 @@ damageDealt event = case event of
   GameEvent.AbilityActivated _ -> Nothing
   GameEvent.CountersPut {} -> Nothing
   GameEvent.PlayerCountersPut {} -> Nothing
+  GameEvent.PlayerCountersRemoved {} -> Nothing
   GameEvent.CountersRemoved {} -> Nothing
   GameEvent.ControlChanged {} -> Nothing
   GameEvent.VentureMarkerEntered {} -> Nothing
@@ -5085,6 +5079,7 @@ lifeChangeOf direction event =
         GameEvent.AbilityActivated _ -> Nothing
         GameEvent.CountersPut {} -> Nothing
         GameEvent.PlayerCountersPut {} -> Nothing
+        GameEvent.PlayerCountersRemoved {} -> Nothing
         GameEvent.CountersRemoved {} -> Nothing
         GameEvent.ControlChanged {} -> Nothing
         GameEvent.VentureMarkerEntered {} -> Nothing

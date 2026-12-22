@@ -10315,10 +10315,10 @@ payPayable perform moment paidFor slots pid oid component = case component of
       _ -> pure Payment.Unpaid
 
 -- CR 107.14: pay this much {E} -- remove that many energy counters from the
--- player, through Game.removePlayerCounters. Every caller has already measured
+-- player, through Event.removePlayerCounters. Every caller has already measured
 -- against Game.energyOf, and the floor keeps this total anyway.
 --
 -- The one writer, so Parun.Engine.Resolve's Effect.PayAny spends through
 -- exactly the same edit CostComponent.PayEnergy does.
 spendEnergy :: PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game ()
-spendEnergy pid n = State.modify' (snd . Game.removePlayerCounters PlayerCounterKind.Energy pid n)
+spendEnergy pid n = State.modify' (snd . Event.removePlayerCounters PlayerCounterKind.Energy pid n)

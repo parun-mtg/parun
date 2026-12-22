@@ -96,6 +96,7 @@ import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCountersPlaced as PlayerCountersPlaced
+import qualified Parun.Types.PlayerCountersRemoved as PlayerCountersRemoved
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView.Type
 import qualified Parun.Types.Program as Program
@@ -225,6 +226,7 @@ spec s registry = Spec.describe s "Play" $ do
             GameEvent.CoinFlipped (CoinFlipped.MkCoinFlipped S.alice (Just True)),
             poison S.alice S.alice 1,
             poison S.bob S.alice 2,
+            GameEvent.PlayerCountersRemoved (PlayerCountersRemoved.MkPlayerCountersRemoved S.alice PlayerCounterKind.Energy 2),
             GameEvent.LifeLost (LifeChange.MkLifeChange S.alice 2 True (Just LifeLossCause.ByEffect) Nothing)
           ]
         view = PlayerView.viewFor S.alice (witnessing (inOneGroup logged) gs)
@@ -240,6 +242,7 @@ spec s registry = Spec.describe s "Play" $ do
         Text.pack "You flip a coin and win the flip.",
         Text.pack "You put 1 poison counter on yourself.",
         Text.pack "Player 2 puts 2 poison counters on you.",
+        Text.pack "You lose 2 energy counters.",
         Text.pack "You lose 2 life."
       ]
     Spec.assertEqWith
@@ -254,6 +257,7 @@ spec s registry = Spec.describe s "Play" $ do
         Text.pack "Player 1 flips a coin and wins the flip.",
         Text.pack "Player 1 puts 1 poison counter on Player 1.",
         Text.pack "Player 2 puts 2 poison counters on Player 1.",
+        Text.pack "Player 1 loses 2 energy counters.",
         Text.pack "Player 1 loses 2 life."
       ]
     let named = Naming.MkNaming (Map.fromList [(S.alice, Text.pack "Zoe"), (S.bob, Text.pack "Maya")])

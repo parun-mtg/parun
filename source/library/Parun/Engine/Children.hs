@@ -928,6 +928,7 @@ quantityChildren children quantity =
         TurnTally.DilemmasFaced -> pure tally
         TurnTally.CrimesCommitted -> pure tally
         TurnTally.LandsPlayed _ -> pure tally
+        TurnTally.CountersLost _ -> pure tally
    in case quantity of
         Quantity.Literal _ -> pure quantity
         Quantity.Measure _ -> pure quantity

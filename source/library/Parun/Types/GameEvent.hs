@@ -62,6 +62,7 @@ import qualified Parun.Types.PermanentWasSacrificed as PermanentWasSacrificed
 import qualified Parun.Types.PlanarDieRolled as PlanarDieRolled
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerCountersPlaced as PlayerCountersPlaced
+import qualified Parun.Types.PlayerCountersRemoved as PlayerCountersRemoved
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Regenerated as Regenerated
 import qualified Parun.Types.Revealed as Revealed
@@ -330,6 +331,8 @@ data GameEvent
     -- half. Recorded by Parun.Engine.Event.Propose.putPlayerCounters, for the player the
     -- placement named and not for each CR 810.10 sharer.
     PlayerCountersPut PlayerCountersPlaced.PlayerCountersPlaced
+  | -- | CR 122.1 / 107.14: a player lost one or more counters, paid or not.
+    PlayerCountersRemoved PlayerCountersRemoved.PlayerCountersRemoved
   | -- | Counters were REMOVED from an object -- CountersPut's mirror, shaped the
     -- same way because CR 310.12b's Siege ability asks whether the LAST counter
     -- came off. Recorded by three paths: CR 120.3h's and CR 120.3c's damage to a
