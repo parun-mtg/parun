@@ -17,6 +17,7 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectLink as ObjectLink
 import qualified Parun.Types.PlayerChoice as PlayerChoice
@@ -57,6 +58,8 @@ data ObjectView = MkObjectView
     ability :: Maybe AbilityView.AbilityView,
     -- | CR 601.2c / 602.2b / 603.3d: what a spell or ability on the stack targets, and empty for anything else.
     targets :: [Recipient.Recipient],
+    -- | CR 700.2: the modes chosen for a modal spell or ability on the stack, in printed order, one chosen again (CR 700.2d) repeated, and empty for anything else.
+    modes :: Seq.Seq ModeIndex.ModeIndex,
     -- | CR 302.6: a creature on the battlefield that can't attack or pay {T} or {Q} costs yet, its controller not having controlled it since their most recent turn began and it lacking haste.
     summoningSick :: Bool,
     -- | CR 701.54b: the player the permanent is the Ring-bearer for.
