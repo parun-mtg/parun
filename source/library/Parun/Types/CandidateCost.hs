@@ -110,19 +110,24 @@ data CandidateCost = MkCandidateCost
     -- spell with, or Nothing to cast it normally. Apart from `keyword`, since a
     -- prototyped cast is no alternative cost and may take one (Blitz
     -- Automaton's ruling of 2022-10-14).
-    prototyped :: Maybe Prototype.Prototype
+    prototyped :: Maybe Prototype.Prototype,
+    -- | CR 702.81a / 702.127a / 702.133a: the retrace, aftermath or jump-start
+    -- whose permission this candidate casts under. Apart from `keyword`, which
+    -- names it only where nothing else offered the cost, since each permits the
+    -- cast at any cost the spell could be cast for (Mulldrifter's evoke).
+    permittedBy :: Maybe Keyword.Keyword
   }
   deriving (Eq, Ord, Show)
 
 -- | A candidate bringing no reduction, no window of its own, no delayed ability,
 -- no printed alternative, no grant, no spend rule, no entry counters, no
--- instance, no printed choice and no prototyping.
+-- instance, no printed choice, no prototyping and no permission of its own.
 plain :: Maybe Keyword.Keyword -> Cost.Cost Keyword.Keyword -> CandidateCost
-plain k c = MkCandidateCost k c [] False Nothing Nothing Nothing Nothing [] [] Nothing [] Nothing
+plain k c = MkCandidateCost k c [] False Nothing Nothing Nothing Nothing [] [] Nothing [] Nothing Nothing
 
 -- | CR 601.2b: what announcing this candidate makes of the spell.
 castAs :: CandidateCost -> CastAs.CastAs
-castAs candidate = CastAs.MkCastAs {CastAs.keyword = keyword candidate, CastAs.prototyped = Maybe.isJust (prototyped candidate)}
+castAs candidate = CastAs.MkCastAs {CastAs.keyword = keyword candidate, CastAs.prototyped = Maybe.isJust (prototyped candidate), CastAs.permittedBy = permittedBy candidate}
 
 -- | CR 118.6: the unpayable cost, untagged. No gate offers it, so it is also
 -- the answer a cast's or activation's own gate refuses at Prompt.ChooseCost:

@@ -848,7 +848,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       Filter.arrivalSinceOwnLastTurn = Game.arrivalSinceOwnLastTurn oid gs,
       Filter.arrivalThisCombat = Game.arrivalThisCombat oid gs,
       Filter.enteredUnderThisTurn = Game.enteredUnderThisTurn oid controller gs,
-      Filter.discardedThisTurn = Game.discardedThisTurn oid gs,
+      Filter.discardedThisTurn = Game.discardedThisTurn Nothing oid gs,
       Filter.beforeMoveView = Count.departedAs gs oid >>= Count.orLastZoned peers gs,
       Filter.crewedThisTurn = Count.crewedThisTurn oid gs,
       Filter.convokedThisTurn = Count.convokedThisTurn oid gs,

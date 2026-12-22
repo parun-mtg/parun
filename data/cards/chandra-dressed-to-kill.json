@@ -203,15 +203,13 @@
                           "duration": {
                             "type": "UntilEndOfTurn"
                           },
+                          "matching": {
+                            "type": "HasColor",
+                            "value": "Red"
+                          },
                           "ref": {
-                            "type": "EachCardFromAmong",
-                            "value": {
-                              "filter": {
-                                "type": "HasColor",
-                                "value": "Red"
-                              },
-                              "slot": "exiled"
-                            }
+                            "type": "InSlot",
+                            "value": "exiled"
                           },
                           "verb": "Cast"
                         }

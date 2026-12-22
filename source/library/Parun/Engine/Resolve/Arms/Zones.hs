@@ -964,7 +964,7 @@ offerNotedCopy offerOutsideCopy resolving source controller legal offer = do
 -- Peace exiled is still "that card"; proven by
 -- ark-of-hunger-plays-a-milled-card-rest-in-peace-exiled.
 grantPlayFromExile :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GrantPlayFromExile.GrantPlayFromExile -> Game.Type.Game ()
-grantPlayFromExile resolving source controller legal (GrantPlayFromExile.MkGrantPlayFromExile duration player ref spending alternativeCost condition verb increase increaseUnless landEnters spellEnters upTo keywords zone) =
+grantPlayFromExile resolving source controller legal (GrantPlayFromExile.MkGrantPlayFromExile duration player ref spending alternativeCost condition verb increase increaseUnless landEnters spellEnters upTo keywords zone matching) =
   let inZone gs oid = maybe False (lies . Object.zone) (Map.lookup oid (GameState.objects gs))
       lies at = case zone of
         GrantZone.Exile -> at == Zone.Exile
@@ -1017,7 +1017,10 @@ grantPlayFromExile resolving source controller legal (GrantPlayFromExile.MkGrant
                           ExilePlayPermission.keywords = keywords,
                           -- CR 400.7h's "that effect": this resolution, the
                           -- one whose delayed entries the cast's spell finds.
-                          ExilePlayPermission.resolution = Just resolving
+                          ExilePlayPermission.resolution = Just resolving,
+                          -- CR 601.3e, carried unread: the spell it judges is
+                          -- proposed later (Parun.Engine.Cast.heldAdmits).
+                          ExilePlayPermission.matching = matching
                         }
                     -- CR 601.3: beside any permission the card already holds,
                     -- each grant being a permission of its own.

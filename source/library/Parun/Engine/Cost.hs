@@ -178,6 +178,7 @@ import qualified Parun.Types.ExileTopFromGraveyard as ExileTopFromGraveyard
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Expiry as Expiry.Type
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.FaceDownState as FaceDownState
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.ForetellCost as ForetellCost
@@ -963,6 +964,80 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
           let printed = Map.keysSet (PC.keywords (Projection.copiableCharacteristics oid gs))
               changes = Rewrite.composeWordChanges swaps
            in Set.map (\keyword -> if Set.member keyword printed then WordSwap.rewriteKeyword changes keyword else keyword) keywords
+      openHeld = Expiry.openPermissions pid oid gs
+      -- CR 609.4a: the graveyard keywords each open "your graveyard", the
+      -- caster's own or one Shaman's Trance makes count as theirs; another
+      -- permission's cast of somebody else's card is not offered their cost.
+      -- data/scenarios/cast-permission/shamans-trance-casts-an-opponent-s-flashback-card-for-its-flashback-cost.json
+      -- and
+      -- data/scenarios/cast-permission/the-great-work-casts-an-opponent-s-flashback-card-but-not-for-its-flashback-cost.json
+      -- prove both.
+      yours = PlayerEffect.inGraveyardAsYours pid oid gs
+      -- CR 601.3: does some permission where the card lies let it be cast as
+      -- `face` for whatever it could be cast for, naming no cost of its own? A
+      -- card outside a graveyard and exile is always so, its zone's permission
+      -- stating none.
+      --
+      -- In a graveyard: an effect's (Yawgmoth's Will), CR 702.187c's costless
+      -- mayhem, one in Object.playPermissions stating no cost (Jace, Telepath
+      -- Unbound's -3), CastingPermission.PlayFromGraveyard (Kethis, the Hidden
+      -- Hand's granted ability) and a bare graveyard CastFrom (Skaab Ruinator).
+      -- The mayhem is a regression fence: its one printing is a land, which is
+      -- played rather than cast (MTGJSON 2026-08-23, text "Mayhem (You may
+      -- play": Oscorp Industries alone).
+      --
+      -- CR 118.8 / 614.1d: a permission stating an additional cost or entry
+      -- counters is one too (Demonic Embrace, Hundred-Battle Veteran), and
+      -- Parun.Engine.Cast.castWays adds what it states. One stating an
+      -- alternative cost (Squee, Dubious Monarch) admits the printed cost alone,
+      -- which that cost replaces (CR 118.9a, Parun.Engine.Cast.underAlternative).
+      opensAnyCost face = case Game.zoneOf oid gs of
+        Just Zone.Graveyard ->
+          permitted
+            || PlayerEffect.couldCastFrom (castChoice pid oid gs) pid Zone.Graveyard oid gs
+            || PlayerEffect.mayPlayByMayhem pid oid gs
+            || heldStatesNoCost
+            || PlayerEffect.mayPlayFromOwnGraveyard Map.empty PermissionVerb.Cast pid oid gs
+            || Foldable.any (\permission -> addsToItsCast permission && namesNoFamily permission) (permissionsOf pid projected oid face gs)
+        Just Zone.Exile
+          | permitsCastPlotted pid oid gs -> ownPermissionOpens Zone.Exile pid oid face gs || opensExile
+          | permitsCastForetold pid oid gs -> opensExile
+          | otherwise -> Foldable.null openHeld || heldStatesNoCost
+        _ -> True
+      opensExile = PlayerEffect.mayCastFrom (castChoice pid oid gs) pid Zone.Exile oid gs
+      heldStatesNoCost = case openHeld of
+        [] -> False
+        permission : _ -> Maybe.isNothing (ExilePlayPermission.alternativeCost permission)
+      namesNoFamily permission = case permission of
+        CastingPermission.CastFrom Zone.Graveyard _ Nothing _ _ _ _ -> True
+        _ -> False
+      -- CR 702.81a, 702.127a and 702.133a: retrace, aftermath and jump-start let
+      -- the card be cast from a graveyard for any cost it could be cast for,
+      -- `candidates`, an effect's or a keyword's alternative included (CR 118.9,
+      -- 118.9d; Radical Idea's ruling of 2018-10-05), retrace and jump-start
+      -- adding one discard however many such abilities the card has. Tagged with
+      -- the keyword (CandidateCost.permittedBy), and named as what offered the
+      -- cost where nothing else did. The scenarios
+      -- fires-of-invention-jump-starts-radical-idea-for-a-discard-alone,
+      -- fires-of-invention-casts-an-aftermath-half-free,
+      -- six-lets-mulldrifter-be-evoked-from-the-graveyard-by-discarding-a-land and
+      -- a-jump-started-teleportal-is-overloaded-and-exiled prove it.
+      usingGraveyardKeyword candidates =
+        let discarding quality = [CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) quality CardSelection.ByChoice Nothing)]
+            permitting keyword components candidate =
+              let cost = CandidateCost.cost candidate
+               in candidate
+                    { CandidateCost.keyword = Just (Maybe.fromMaybe keyword (CandidateCost.keyword candidate)),
+                      CandidateCost.cost = cost {Cost.components = Cost.components cost <> components},
+                      CandidateCost.permittedBy = Just keyword
+                    }
+            offered applies keyword components = if applies then fmap (permitting keyword components) candidates else []
+         in if Game.zoneOf oid gs == Just Zone.Graveyard
+              then
+                offered (yours && Keyword.hasRetrace keywords) Keyword.Type.Retrace (discarding (Filter.Type.HasCardType CardType.Land))
+                  <> offered (Keyword.hasAftermath keywords) Keyword.Type.Aftermath []
+                  <> offered (yours && Keyword.hasJumpStart keywords) Keyword.Type.JumpStart (discarding (Filter.Type.And []))
+              else []
       -- The card-backed body the two printing-carrying arms above share. CR 601.2
       -- is why they share it rather than the copy getting a price of its own: a
       -- cast copy goes through that rule's steps like any other spell, so every
@@ -1149,6 +1224,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                         Nothing
                         []
                         Nothing
+                        Nothing
                  in Foldable.concatMap
                       (\emerge -> fmap (offer emerge) (victims (Maybe.fromMaybe (Filter.Type.HasCardType CardType.Creature) (Emerge.quality emerge))))
                       (Keyword.emergeCosts onStack)
@@ -1330,13 +1406,13 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                 -- cost, so it is wrapped by `withAdditional`, and escape (CR
                 -- 702.138a), mayhem (CR 702.187b) and beam me up (CR 702.196a)
                 -- are that same shape in their own rules' words; aftermath (CR
-                -- 702.127a) replaces nothing, so it is `printed`; jump-start (CR 702.133a) and retrace (CR 702.81a)
-                -- ADD a discard to `printed`, one however many such abilities the
-                -- card has; and CR 601.3 / Yawgmoth's Will is an EFFECT stating no
-                -- cost, offering the hand's list BESIDE the rest rather than instead
-                -- of them. Rule 702.34a's "if the resulting spell is an instant or
-                -- sorcery spell" gates the permission and the cost that sentence
-                -- states alike (Keyword.permissionsFor, `stated`), as rule
+                -- 702.127a), jump-start (CR 702.133a) and retrace (CR 702.81a)
+                -- replace nothing (usingGraveyardKeyword); and CR 601.3 /
+                -- Yawgmoth's Will is an EFFECT stating no cost, offering the
+                -- hand's list BESIDE the rest rather than instead of them. Rule
+                -- 702.34a's "if the resulting spell is an instant or sorcery
+                -- spell" gates the permission and the cost that sentence states
+                -- alike (Keyword.permissionsFor, `stated`), as rule
                 -- 702.196a's does its own, so another
                 -- permission's cast is not offered that cost; rule 702.138a and rule
                 -- 702.81a state no such clause to gate, and rule 702.187b's own
@@ -1387,7 +1463,11 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                       -- holds -- the shape `available` gives a printed alternative
                       -- cost's condition above: a clause that does not hold is not an
                       -- offer withheld, it is no offer at all. The discarder asked
-                      -- about is the CASTER, rule 702.187b's "you".
+                      -- about is the CASTER, rule 702.187b's "you". A madness card
+                      -- declined into the graveyard was discarded too (CR 702.35c);
+                      -- the scenario
+                      -- a-declined-madness-swarm-is-cast-for-its-mayhem-cost
+                      -- proves it.
                       mayhem cost = CandidateCost.plain (Just (Keyword.Type.Mayhem (Just cost))) (withAdditional cost)
                       -- CR 702.180a's FIRST and SECOND static abilities, `emerged`
                       -- above one characteristic over: the tap rides in the
@@ -1456,6 +1536,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                                 Nothing
                                 []
                                 Nothing
+                                Nothing
                             tappingNone cost = CandidateCost.plain (Just (Keyword.Type.Harmonize cost)) (withAdditional cost)
                          in Foldable.concatMap
                               (\cost -> tappingNone cost : fmap (tappingOne cost) tappable)
@@ -1471,76 +1552,21 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                         CastingPermission.CastFrom Zone.Graveyard _ (Just family) _ _ _ _ <- permissionsOf pid projected oid face gs
                         pure family
                       usingPermitted candidate = Foldable.any (\family -> (CandidateCost.keyword candidate >>= Keyword.familyOf) == Just family) usingFamilies
-                      -- CR 118.8 / 614.1d: a permission stating an additional
-                      -- cost or entry counters admits the printed cost and its
-                      -- alternatives (Demonic Embrace, Hundred-Battle Veteran);
-                      -- Parun.Engine.Cast.castWays adds what it states. One
-                      -- stating an alternative cost (Squee, Dubious Monarch)
-                      -- admits the printed cost alone, which that cost replaces
-                      -- (CR 118.9a, Parun.Engine.Cast.underAlternative).
-                      payingPermitted = Foldable.any (\permission -> addsToItsCast permission && namesNoFamily permission) (permissionsOf pid projected oid face gs)
-                      namesNoFamily permission = case permission of
-                        CastingPermission.CastFrom Zone.Graveyard _ Nothing _ _ _ _ -> True
-                        _ -> False
-                      (heldStatesNoCost, heldCost) = case Expiry.openPermissions pid oid gs of
-                        [] -> (False, [])
-                        permission : _ -> case ExilePlayPermission.alternativeCost permission of
-                          Nothing -> (True, [])
-                          Just alternative -> (False, [untagged (permissionCost alternative face)])
-                      -- CR 609.4a: each keyword below opens "your graveyard",
-                      -- the caster's own or one Shaman's Trance makes count as
-                      -- theirs; another permission's cast of somebody else's
-                      -- card is not offered its cost.
-                      -- data/scenarios/cast-permission/shamans-trance-casts-an-opponent-s-flashback-card-for-its-flashback-cost.json
-                      -- and
-                      -- data/scenarios/cast-permission/the-great-work-casts-an-opponent-s-flashback-card-but-not-for-its-flashback-cost.json
-                      -- prove both.
-                      yours = PlayerEffect.inGraveyardAsYours pid oid gs
+                      -- CR 118.9b: the price the first open held permission states.
+                      heldCost = case openHeld of
+                        permission : _ | Just alternative <- ExilePlayPermission.alternativeCost permission -> [untagged (permissionCost alternative face)]
+                        _ -> []
                       ifYours candidates = if yours then candidates else []
                    in ifYours (fmap flashback (filter (stated Keyword.Type.Flashback) (Keyword.flashbackCosts keywords)))
                         <> ifYours (fmap beamedUp (filter (stated Keyword.Type.BeamMeUp) (Keyword.beamMeUpCosts keywords)))
                         <> ifYours (fmap escape (Keyword.escapeCosts keywords))
-                        <> (if yours && Game.discardedThisTurnBy (Just pid) oid gs then fmap mayhem (Keyword.mayhemCosts keywords) else [])
+                        <> (if yours && Game.discardedThisTurn (Just pid) oid gs then fmap mayhem (Keyword.mayhemCosts keywords) else [])
                         <> ifYours harmonized
-                        <> ( if yours && Keyword.hasRetrace keywords
-                               then
-                                 [ CandidateCost.plain
-                                     (Just Keyword.Type.Retrace)
-                                     -- CR 702.81a ADDS to the printed cost rather than
-                                     -- replacing it, jump-start's shape below, and
-                                     -- names a QUALITY where rule 702.133a names none.
-                                     printed {Cost.components = Cost.components printed <> [CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Type.HasCardType CardType.Land) CardSelection.ByChoice Nothing)]}
-                                 ]
-                               else []
-                           )
-                        <> (if Keyword.hasAftermath keywords then [CandidateCost.plain (Just Keyword.Type.Aftermath) printed] else [])
-                        <> ( if yours && Keyword.hasJumpStart keywords
-                               then
-                                 [ CandidateCost.plain
-                                     (Just Keyword.Type.JumpStart)
-                                     -- CR 702.133a's cost names no quality -- "discard a
-                                     -- card" -- so the criterion admits everything.
-                                     printed {Cost.components = Cost.components printed <> [CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Type.And []) CardSelection.ByChoice Nothing)]}
-                                 ]
-                               else []
-                           )
-                        -- UNTAGGED: an effect's permission states no cost, so
-                        -- neither rule 702.34a's clause nor rule 702.133a's is
-                        -- satisfied by paying it. CR 702.187c's costless mayhem
-                        -- states no cost either, so it opens the same list. A
-                        -- regression fence: its one printing is a land, which is
-                        -- played rather than cast (MTGJSON 2026-08-23, text
-                        -- "Mayhem (You may play": Oscorp Industries alone).
-                        -- A permission in Object.playPermissions open to
-                        -- `pid` (Jace, Telepath Unbound's -3) states no cost
-                        -- either, and so do
-                        -- CastingPermission.PlayFromGraveyard (Kethis, the
-                        -- Hidden Hand's granted ability) and a bare graveyard
-                        -- CastFrom (Skaab Ruinator).
-                        <> ( if permitted || PlayerEffect.couldCastFrom (castChoice pid oid gs) pid Zone.Graveyard oid gs || PlayerEffect.mayPlayByMayhem pid oid gs || heldStatesNoCost || PlayerEffect.mayPlayFromOwnGraveyard Map.empty PermissionVerb.Cast pid oid gs || payingPermitted
-                               then ordinary
-                               else filter usingPermitted ordinary
-                           )
+                        <> usingGraveyardKeyword ordinary
+                        -- UNTAGGED: opensAnyCost's permission states no cost, so neither
+                        -- rule 702.34a's clause nor rule 702.133a's is satisfied by
+                        -- paying it.
+                        <> (if opensAnyCost face then ordinary else filter usingPermitted ordinary)
                         -- CR 118.9b: one stating an alternative cost (Sins of
                         -- the Past's "without paying its mana cost") offers that
                         -- cost instead, the exile arm's reason below; the first
@@ -1576,7 +1602,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                 -- or on an adventure, never both.
                 Just Zone.Exile
                   | permitsCastPlotted pid oid gs ->
-                      untagged (withoutPayingManaCost face) : (if ownPermissionOpens Zone.Exile pid oid face gs || PlayerEffect.mayCastFrom (castChoice pid oid gs) pid Zone.Exile oid gs then ordinary else [])
+                      untagged (withoutPayingManaCost face) : (if opensAnyCost face then ordinary else [])
                 -- CR 702.143a: a FORETOLD card is cast for its foretell cost, CR
                 -- 118.9's alternative cost, wrapped by withAdditional as flashback's
                 -- is. INSTEAD of the printed cost, the plotted arm's reason, and
@@ -1622,7 +1648,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                               pure (stated, settled)
                           pure (CandidateCost.plain (Just (Keyword.Type.Foretell payload)) (withAdditional cost))
                       )
-                        <> (if PlayerEffect.mayCastFrom (castChoice pid oid gs) pid Zone.Exile oid gs then ordinary else [])
+                        <> (if opensAnyCost face then ordinary else [])
                 -- CR 118.9b: a CR 601.3 permission that states an alternative
                 -- cost -- "without paying its mana cost" (Extract Power), rule
                 -- 701.65a's {2}, or a waterbend (Hama, the Bloodbender) --
@@ -1639,7 +1665,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                 -- Parun.Engine.Cast.underHeld has narrowed the card to it; the
                 -- gate asks each permission on a board of its own.
                 Just Zone.Exile
-                  | permission : _ <- Expiry.openPermissions pid oid gs,
+                  | permission : _ <- openHeld,
                     Just alternative <- ExilePlayPermission.alternativeCost permission ->
                       [untagged (permissionCost alternative face)]
                 -- CR 702.185a: warp names the hand, `warped`'s note.
@@ -1647,7 +1673,19 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                 _ -> ordinary
    in case Game.lookupLayerOne oid gs of
         Nothing -> []
-        Just obj | Facing.isFaceDown (Object.facing obj) -> [untagged faceDownCost]
+        -- CR 702.37c / 702.168b: a face-down cast pays {3} "from any zone from
+        -- which you could normally cast it", an alternative cost, so not where
+        -- the permission prices the cast itself (CR 118.9a): airbend's {2}, a
+        -- free cast, a plotted or a foretold card's. Six's retrace adds its
+        -- discard to the {3} (CR 118.9d). The scenarios
+        -- an-airbent-bubble-smuggler-is-cast-for-two-and-not-face-down-for-three,
+        -- a-plotted-bubble-smuggler-is-not-cast-face-down-for-three,
+        -- a-foretold-bubble-smuggler-is-not-cast-face-down-for-three and
+        -- retrace-casts-a-bubble-smuggler-face-down-by-discarding-a-land prove it.
+        Just obj
+          | Facing.FaceDown state <- Object.facing obj ->
+              usingGraveyardKeyword [untagged faceDownCost]
+                <> (if opensAnyCost (Card.faceDownFace (FaceDownState.listed state)) then [untagged faceDownCost] else [])
         Just obj -> case Object.source obj of
           Source.OfCard printingId -> costsOfPrinting obj printingId
           -- CR 701.42a puts a melded permanent onto the battlefield rather than onto
