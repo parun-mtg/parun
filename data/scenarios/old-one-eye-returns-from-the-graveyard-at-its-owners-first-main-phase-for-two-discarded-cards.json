@@ -71,7 +71,7 @@
     ],
     "step": "Upkeep"
   },
-  "description": "CR 603.6e, 505.1a: Old One Eye returns from the graveyard at its owner's first main phase for two discarded cards",
+  "description": "CR 113.6m, 505.1a: Old One Eye returns from the graveyard at its owner's first main phase for two discarded cards",
   "final": [
     {
       "Count": {

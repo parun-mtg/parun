@@ -90,7 +90,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 607.2a, 613.4c: Redemptor Dreadnought attacks with the power of the creature card its cost exiled",
+  "description": "CR 607.2q, 613.4c: Redemptor Dreadnought attacks with the power of the creature card its cost exiled",
   "final": [
     {
       "Life": {

@@ -81,7 +81,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 601.2a, 603.6e: Poxwalkers returns tapped from the graveyard for a spell cast from exile but not one from hand",
+  "description": "CR 601.2a, 113.6m: Poxwalkers returns tapped from the graveyard for a spell cast from exile but not one from hand",
   "final": [
     {
       "Count": {
