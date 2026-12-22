@@ -273,7 +273,7 @@ component self named c =
           (Zone.Hand, CostDestination.Exile) -> [Text.pack "Exile " <> self <> Text.pack " from your hand"]
           (Zone.Graveyard, CostDestination.LibraryBottom) -> [Text.pack "Put " <> self <> Text.pack " from your graveyard on the bottom of your library"]
           _ -> []
-        CostComponent.PayEnergy (CostAmount.Fixed n) | n > 0 -> [Text.pack "Pay " <> foldMap (const energy) [1 .. n]]
+        CostComponent.PayEnergy (CostAmount.Fixed n) | n > 0 -> [Text.pack "Pay " <> Prose.symbols energy (toInteger n)]
         CostComponent.PayEnergy (CostAmount.Announced _) -> [Text.pack "Pay X " <> energy]
         CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed n) f sharing becoming) | Maybe.isNothing sharing || n > 1 -> do
           -- Free: "two artifacts and/or creatures" (Adaptive Gemguard).

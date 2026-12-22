@@ -48,6 +48,8 @@ import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CountedDiscard as CountedDiscard
 import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.Create as Create
+import qualified Parun.Types.Crown as Crown
+import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DamagePart as DamagePart
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Destroy as Destroy
@@ -67,6 +69,7 @@ import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.IfTaken as IfTaken
+import qualified Parun.Types.InitiativeTarget as InitiativeTarget
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
@@ -89,6 +92,7 @@ import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.ModifyTarget as ModifyTarget
+import qualified Parun.Types.MonarchTarget as MonarchTarget
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Optionality as Optionality
@@ -96,6 +100,8 @@ import qualified Parun.Types.PayBranch as PayBranch
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PayObligation as PayObligation
 import qualified Parun.Types.PayerGrouping as PayerGrouping
+import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
+import qualified Parun.Types.PlayerCounters as PlayerCounters
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -621,8 +627,9 @@ data Person
     Bare
   deriving (Bounded, Enum, Eq, Show)
 
--- | What a player does: draws, discards, mills, scries, surveils, or gains or
--- loses life (CR 121, 701.9, 701.17, 701.22, 701.25, 119).
+-- | What a player does: draws, discards, mills, scries, surveils, gains or loses
+-- life, gets counters, becomes the monarch or takes the initiative (CR 121,
+-- 701.9, 701.17, 701.22, 701.25, 119, 122, 726, 727).
 action :: Person -> PlayerRef.PlayerRef -> Grammar Effect
 action person who =
   let verb base third = case person of
@@ -634,7 +641,7 @@ action person who =
       drawn = Grammar.choice [cards, Grammar.heard (Number.counted "additional card" "additional cards")]
       life = Grammar.choice [Count.scaled (Grammar.after Number.amount " life"), Grammar.after Number.amount " life", Grammar.before "life equal to " Count.amount]
       pair = PlayerQuantity.MkPlayerQuantity who
-      draws, discards, mills, scries, surveils, gains, loses, forfeits, randomly, searches :: Grammar Effect
+      draws, discards, mills, scries, surveils, gains, loses, forfeits, randomly, searches, gets :: Grammar Effect
       draws = Grammar.embed (\n -> Effect.Draw Draw.MkDraw {Draw.player = who, Draw.quantity = n, Draw.slot = Nothing, Draw.drawers = Nothing}) (\e -> case e of Effect.Draw d -> Just (Draw.quantity d); _ -> Nothing) (Grammar.before (verb "draw" "draws") drawn)
       discards = Grammar.embed (\n -> Effect.Discard (Discard.Counted CountedDiscard.MkCountedDiscard {CountedDiscard.player = who, CountedDiscard.quantity = n, CountedDiscard.discarded = Nothing})) (\e -> case e of Effect.Discard (Discard.Counted d) -> Just (CountedDiscard.quantity d); _ -> Nothing) (Grammar.before (verb "discard" "discards") cards)
       mills = Grammar.embed (\n -> Effect.Mill Mill.MkMill {Mill.player = who, Mill.quantity = n, Mill.tally = Nothing, Mill.slot = Nothing}) (\e -> case e of Effect.Mill m -> Just (Mill.quantity m); _ -> Nothing) (Grammar.before (verb "mill" "mills") cards)
@@ -650,10 +657,37 @@ action person who =
           (\e -> case e of Effect.Discard (Discard.These d) | ObjectRef.RandomCard c <- TheseDiscard.cards d -> Just (RandomCard.count c); _ -> Nothing)
           (Grammar.before (verb "discard" "discards") (Grammar.after plain " at random"))
       searches = Grammar.before (case person of Third -> "searches their library for "; _ -> "search your library for ") (searched who)
+      crowned, leading :: [Grammar Effect]
+      -- Only one player can be the monarch (CR 726.3) or have the initiative (CR
+      -- 727.3).
+      crowned = fmap (Grammar.exactly (verb "become" "becomes" <> "the monarch") . Effect.BecomeMonarch . Crowned.MkCrowned Crown.Monarch) $ case who of
+        PlayerRef.InSlot slot -> [MonarchTarget.InSlot slot]
+        _ -> Monad.guard (who == Reference.you) *> [MonarchTarget.TheController]
+      leading = Monad.guard (who == Reference.you) *> [Grammar.exactly "take the initiative" (Effect.TakeTheInitiative InitiativeTarget.TheController)]
+      gets = Grammar.before (verb "get" "gets") (Grammar.choice (fmap (tokened who) [minBound .. maxBound]))
    in Grammar.choice $ case person of
         -- "Gain 3 life" is no instruction Oracle text gives; "you gain" is.
         Imperative -> [draws, discards, mills, scries, surveils, randomly, searches]
-        _ -> [gains, loses, draws, discards, mills, scries, surveils, forfeits, randomly, searches]
+        _ -> [gains, loses, draws, discards, mills, scries, surveils, forfeits, randomly, searches, gets] <> crowned <> leading
+
+-- | The counters of one kind a player gets (CR 122.1), of which energy and
+-- tickets go by their symbols (CR 107.14, CR 107.17).
+tokened :: PlayerRef.PlayerRef -> PlayerCounterKind.PlayerCounterKind -> Grammar Effect
+tokened who kind =
+  let word = Text.unpack (Cost.playerCounterWord kind)
+      named = (Number.counted (word <> " counter") (word <> " counters"), "a number of " <> word <> " counters equal to ")
+      sigil one = (Grammar.choice [Number.literal (Number.symbols one), Grammar.after Number.x (" " <> one)], "an amount of " <> one <> " equal to ")
+      (plain, equal) = case kind of
+        PlayerCounterKind.Energy -> sigil "{E}"
+        PlayerCounterKind.Ticket -> sigil "{TK}"
+        PlayerCounterKind.Poison -> named
+        PlayerCounterKind.Rad -> named
+        PlayerCounterKind.Experience -> named
+        PlayerCounterKind.Point -> named
+   in Grammar.embed
+        (\n -> Effect.GainPlayerCounters PlayerCounters.MkPlayerCounters {PlayerCounters.player = who, PlayerCounters.kind = kind, PlayerCounters.quantity = n, PlayerCounters.also = []})
+        (\e -> case e of Effect.GainPlayerCounters c -> Just (PlayerCounters.quantity c); _ -> Nothing)
+        (Grammar.choice [Count.scaled plain, plain, Grammar.before equal Count.amount])
 
 -- | What a search is for and where it is put, after which the library is
 -- shuffled (CR 701.23a, CR 701.24b).
@@ -746,6 +780,11 @@ actor e = case e of
   Effect.Discard (Discard.These d) | ObjectRef.RandomCard c <- TheseDiscard.cards d -> [RandomCard.player c]
   Effect.Search x -> [Search.searcher x]
   Effect.Create c -> [Create.creator c]
+  Effect.GainPlayerCounters c -> [PlayerCounters.player c]
+  Effect.BecomeMonarch c -> case Crowned.player c of
+    MonarchTarget.InSlot slot -> [PlayerRef.InSlot slot]
+    MonarchTarget.TheController -> [Reference.you]
+    MonarchTarget.ControllerOfSource -> []
   _ -> []
 
 -- | A clause with nothing but effects, taken or not as told.

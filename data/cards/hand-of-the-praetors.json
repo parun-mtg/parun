@@ -33,26 +33,26 @@
               "type": "And",
               "value": [
                 {
-                  "type": "HasCardType",
-                  "value": "Creature"
-                },
-                {
-                  "type": "HasKeyword",
-                  "value": {
-                    "type": "Infect"
-                  }
-                },
-                {
                   "type": "Not",
                   "value": {
                     "type": "IsSource"
                   }
                 },
                 {
+                  "type": "HasCardType",
+                  "value": "Creature"
+                },
+                {
                   "type": "HeldBy",
                   "value": {
                     "holder": "Controller",
                     "relation": "You"
+                  }
+                },
+                {
+                  "type": "HasKeyword",
+                  "value": {
+                    "type": "Infect"
                   }
                 }
               ]
