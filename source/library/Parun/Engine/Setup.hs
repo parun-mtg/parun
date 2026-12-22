@@ -769,6 +769,11 @@ startGameFromCards perform exemptions = do
       -- 730.2c's move: a commander's owner "removes all stickers from it", as
       -- newIncarnation does; proved by Parun.StickerSpec's "CR 730.2c". A
       -- restart has already taken them off (restartGame).
+      --
+      -- Nor do its counters come along, Skullbriar, the Walking Grave's among
+      -- them: nothing but cards enters a subgame unless Tug of War's rulings
+      -- (2022-10-07) or the effect creating it says so. Proved by
+      -- Parun.CommanderSpec's "CR 730.2c/730.5c Skullbriar".
       toCommandCard obj = (Object.newIncarnation obj) {Object.zone = Zone.Command}
       rebuilt = Map.filter isCard (Map.withoutKeys (GameState.objects gs) exempt)
       -- CR 903.6: "each player puts their commander from their deck face up into
