@@ -47,27 +47,12 @@
                           "type": "Members"
                         },
                         "filter": {
-                          "type": "And",
-                          "value": [
-                            {
-                              "type": "IsBound",
-                              "value": "returned"
-                            },
-                            {
-                              "type": "HasSubtype",
-                              "value": "Zombie"
-                            }
-                          ]
+                          "type": "HasSubtype",
+                          "value": "Zombie"
                         },
                         "scope": {
-                          "type": "InZone",
-                          "value": {
-                            "player": {
-                              "type": "Relative",
-                              "value": "You"
-                            },
-                            "zone": "Hand"
-                          }
+                          "type": "OverBoundBeforeMove",
+                          "value": "returned"
                         }
                       }
                     },

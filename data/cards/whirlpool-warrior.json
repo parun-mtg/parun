@@ -61,27 +61,12 @@
                                 "type": "Members"
                               },
                               "filter": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "IsBound",
-                                    "value": "shuffled"
-                                  },
-                                  {
-                                    "type": "HeldByRecipient",
-                                    "value": "Owner"
-                                  }
-                                ]
+                                "type": "HeldByRecipient",
+                                "value": "Owner"
                               },
                               "scope": {
-                                "type": "InZone",
-                                "value": {
-                                  "player": {
-                                    "type": "Relative",
-                                    "value": "AnyPlayer"
-                                  },
-                                  "zone": "Library"
-                                }
+                                "type": "OverBoundBeforeMove",
+                                "value": "shuffled"
                               }
                             }
                           }

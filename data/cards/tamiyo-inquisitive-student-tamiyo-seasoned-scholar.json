@@ -260,27 +260,12 @@
                               "type": "Members"
                             },
                             "filter": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "IsBound",
-                                  "value": "returned"
-                                },
-                                {
-                                  "type": "HasColor",
-                                  "value": "Green"
-                                }
-                              ]
+                              "type": "HasColor",
+                              "value": "Green"
                             },
                             "scope": {
-                              "type": "InZone",
-                              "value": {
-                                "player": {
-                                  "type": "Relative",
-                                  "value": "You"
-                                },
-                                "zone": "Hand"
-                              }
+                              "type": "OverBoundBeforeMove",
+                              "value": "returned"
                             }
                           }
                         },
