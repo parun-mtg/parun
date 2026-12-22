@@ -13,6 +13,7 @@
 module Parun.Engine.AbilityZone where
 
 import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.EffectZone as EffectZone
@@ -87,8 +88,9 @@ import qualified Parun.Types.Zone as Zone
 --
 -- Ahead of both halves, CR 113.6b: a keyword whose rule names the zones its
 -- ability functions from answers first (Keyword.statedZones) -- CR 702.57a's
--- forecast, and CR 702.49d's commander ninjutsu, the one that names two, which
--- is why this answers a set.
+-- forecast, and CR 702.49d's commander ninjutsu, which names two. A stated
+-- restriction (restrictionZones below) is one more clause of the conjunction,
+-- and may name two as well: Skyblade's Boon.
 --
 -- CR 613.1f: an ability acquired from a lending card arms that card's delayed
 -- ability of a name (Binding.delayedAsRead). A regression fence here: no
@@ -101,14 +103,16 @@ zonesFunctionedIn declared ability =
       | not (Set.null stated) -> Just stated
       | otherwise ->
           EffectZone.conjoin $
-            costZones (ActivatedAbility.cost ability)
-              <> foldMap restrictionZone (ActivatedAbility.restrictions ability)
-              <> foldMap
-                -- CR 113.7's source slot ALONE is "the object it's on" here: an
-                -- activation is not an event, so Parun.Engine.Event.Binding.eventBindings
-                -- never runs for one and CR 400.7e's `became` names nothing.
-                (EffectZone.zonesFunctionedFrom (Set.singleton Binding.triggerSource) (Binding.delayedAsRead (ActivatedAbility.name ability) declared))
-                (Modal.allEffects (ActivatedAbility.modal ability))
+            Maybe.mapMaybe restrictionZones (ActivatedAbility.restrictions ability)
+              <> EffectZone.onlyIn
+                ( costZones (ActivatedAbility.cost ability)
+                    <> foldMap
+                      -- CR 113.7's source slot ALONE is "the object it's on" here: an
+                      -- activation is not an event, so Parun.Engine.Event.Binding.eventBindings
+                      -- never runs for one and CR 400.7e's `became` names nothing.
+                      (EffectZone.zonesFunctionedFrom (Set.singleton Binding.triggerSource) (Binding.delayedAsRead (ActivatedAbility.name ability) declared))
+                      (Modal.allEffects (ActivatedAbility.modal ability))
+                )
 
 -- CR 113.6m's "functions only in that zone", asked of one zone: does this
 -- ability function from there? For an ability that names no zone at all, only
@@ -119,28 +123,35 @@ functionsIn home delayed zone ability = case zonesFunctionedIn delayed ability o
   Nothing -> zone == home
   Just named -> Set.member zone named
 
--- CR 113.6b: a restriction stating a zone its ability's own object must be in
+-- CR 113.6b: a restriction stating the zones its ability's own object must be in
 -- -- Q, Stacking the Deck's grant, "Activate only ... if this card is exiled"
--- -- states the zone the ability functions in. Only the bare "this object is
--- there" count: Ancient Hellkite's "only if this creature is attacking" asks a
--- further fact of a permanent, and states no zone beyond CR 113.6's default.
-restrictionZone :: ActivationRestriction.ActivationRestriction -> Set.Set Zone.Zone
-restrictionZone restriction = case restriction of
-  ActivationRestriction.OnlyIf
-    ( Condition.Compares
-        Compares.MkCompares
-          { Compares.measured =
-              Quantity.Count
-                Count.MkCount
-                  { Count.filter = Filter.IsSource,
-                    Count.scope = Scope.InZone InZone.MkInZone {InZone.zone = zone},
-                    Count.aggregation = Aggregation.Members
-                  },
-            Compares.comparison = Comparison.AtLeast,
-            Compares.threshold = Quantity.Literal 1
-          }
-      ) -> Set.singleton zone
-  _ -> Set.empty
+-- -- states the zones the ability functions in. Nothing for one stating none.
+restrictionZones :: ActivationRestriction.ActivationRestriction -> Maybe (Set.Set Zone.Zone)
+restrictionZones restriction = case restriction of
+  ActivationRestriction.OnlyIf condition -> conditionZones condition
+  _ -> Nothing
+
+-- Only the bare "this object is there" count states a zone: Ancient Hellkite's
+-- "only if this creature is attacking" asks a further fact of a permanent, and
+-- states none beyond CR 113.6's default. An `Any` states every zone its members
+-- do -- Skyblade's Boon's "on the battlefield or in your graveyard" -- and none
+-- if one of them states none, since that one can hold in any zone.
+conditionZones :: Condition.Condition -> Maybe (Set.Set Zone.Zone)
+conditionZones condition = case condition of
+  Condition.Compares
+    Compares.MkCompares
+      { Compares.measured =
+          Quantity.Count
+            Count.MkCount
+              { Count.filter = Filter.IsSource,
+                Count.scope = Scope.InZone InZone.MkInZone {InZone.zone = zone},
+                Count.aggregation = Aggregation.Members
+              },
+        Compares.comparison = Comparison.AtLeast,
+        Compares.threshold = Quantity.Literal 1
+      } -> Just (Set.singleton zone)
+  Condition.Any conditions -> fmap Set.unions (traverse conditionZones conditions)
+  _ -> Nothing
 
 -- CR 113.6m's COST half: an ability whose cost moves the object it's on out of a
 -- particular zone functions only in that zone. The "or effect" half is
