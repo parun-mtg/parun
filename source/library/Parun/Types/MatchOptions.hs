@@ -46,7 +46,7 @@ data MatchOptions = MkMatchOptions
 none :: MatchOptions
 none = MkMatchOptions {seed = Nothing, games = 100, save = Nothing, positions = Nothing, searching = Set.empty, budgets = Map.fromList [(1, budget), (2, budget)], weighing = Map.empty, meta = Nothing, pool = Nothing}
 
--- | The search bot's budget unless told otherwise, played out by the polar
+-- | The search bot's budget unless told otherwise, played out by the tactical
 -- policy.
 budget :: SearchBudget.SearchBudget
-budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 0, SearchBudget.prompts = 300, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Polar, SearchBudget.mistakes = 0, SearchBudget.method = SearchMethod.Flat}
+budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 0, SearchBudget.prompts = 300, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Tactical, SearchBudget.mistakes = 0, SearchBudget.margin = 1, SearchBudget.finals = 4, SearchBudget.method = SearchMethod.Flat}

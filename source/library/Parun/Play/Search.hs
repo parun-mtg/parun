@@ -19,6 +19,7 @@ import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Ord as Ord
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -27,6 +28,7 @@ import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Engine.Card
 import qualified Parun.Engine.Cost as Engine.Cost
+import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Expiry as Expiry
@@ -44,6 +46,7 @@ import qualified Parun.Play.Game as Game
 import qualified Parun.Play.Generator as Generator
 import qualified Parun.Play.Mulligan as Mulligan
 import qualified Parun.Play.Polarity as Polarity
+import qualified Parun.Play.Tactics as Tactics
 import qualified Parun.Registry as Registry
 import qualified Parun.Types.Action as Action
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
@@ -89,6 +92,7 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Observer as Observer
 import qualified Parun.Types.OptionalCostSource as OptionalCostSource
+import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.PastTurn as PastTurn
 import qualified Parun.Types.PayBranch as PayBranch
 import qualified Parun.Types.PayGate as PayGate
@@ -391,7 +395,7 @@ sample (MkPrior prior) memory viewer gs =
 -- ('flat' or 'informationSet') over worlds dealt by 'worlds', at a
 -- 'mistaken' decision the best below the best taken, where one is ('slipping'); its own
 -- mulligan and the cards it bottoms by 'Mulligan.policy'; every other
--- prompt answered by the random bot (Game.bot). It searches priority
+-- prompt answered as the budget's playouts answer it ('policyOf'). It searches priority
 -- decisions ('options'), each action beside each 'Line' of answers to the
 -- CR 601.2b announcements, announced numbers of targets, choices of targets
 -- and choice of an assisting player (CR 702.132a) it leads to, a triggered
@@ -403,7 +407,7 @@ sample (MkPrior prior) memory viewer gs =
 -- is searched beside each line onward from the priority decision, the
 -- answers given so far kept ('onward'), so every line is searched however
 -- many. A priority decision it does not search
--- is the random bot's over the 'options' alone; a payment taps a source
+-- is that policy's over the 'options' alone; a payment taps a source
 -- 'paymentSource' finds needed and nothing past what covers the cost
 -- ('paymentAnswer'). Past
 -- its own mana sources and pool there, it reads the whole game only through
@@ -426,12 +430,13 @@ search registry budget weights prior watched recalled aim breathe clock = Answer
         case SearchBudget.method budget of
           SearchMethod.Flat -> flat registry budget weights breathe expired restart pid deal choices move
           SearchMethod.InformationSet -> informationSet registry budget weights breathe expired restart pid gs deal choices move
-      random = Answerer.unwrap (Game.bot registry) asked
-      unaimed = hold aim Nothing >> random
+      unsearched :: Asked.Asked GameState.GameState x -> Game.Play m x
+      unsearched = Answerer.unwrap (policyOf registry budget)
+      unaimed = hold aim Nothing >> unsearched asked
       kept decider pid (MkLined _ fits) = do
         aiming <- held aim
         case aiming of
-          Nothing -> random
+          Nothing -> unsearched asked
           Just at -> case firstFitting fits (stepsAhead at) of
             Just (step, answer, rest) -> answer <$ hold aim (Just at {stepsAnswered = stepsAnswered at <> [step], stepsAhead = rest})
             Nothing -> do
@@ -457,17 +462,17 @@ search registry budget weights prior watched recalled aim breathe clock = Answer
               probe <- deal
               (action, line) <- best Engine.resumePriority pid (Asked.game asked) deal (actions >>= aimed pid probe) (\(a, l) -> maybe (Acted a) (Aimed a) l)
               action <$ hold aim (Just (MkAiming (Asked.game asked) action [] (foldMap NonEmpty.toList line)))
-          | otherwise -> hold aim Nothing >> Answerer.unwrap (Game.bot registry) asked {Asked.prompt = Prompt.ChooseAction decider pid (options menu)}
+          | otherwise -> hold aim Nothing >> unsearched asked {Asked.prompt = Prompt.ChooseAction decider pid (options menu)}
         prompt | Just (decider, pid, how) <- lined prompt, Decider.unwrap decider == pid -> kept decider pid how
         Prompt.DeclareAttackers decider pid offered
           | searchable asked decider pid (attacks offered),
-            Just choices <- NonEmpty.nonEmpty (attacks offered) -> do
+            Just choices <- NonEmpty.nonEmpty (attackChoices pid offered (Asked.game asked)) -> do
               deal <- dealing pid (Asked.game asked)
               hold aim Nothing
               best Engine.resumeTurnBasedAction pid (Asked.game asked) deal choices Attacked
         Prompt.DeclareBlockers decider pid candidates _
           | firstBlocks pid (Asked.game asked) && searchable asked decider pid (blocks candidates),
-            Just choices <- NonEmpty.nonEmpty (blocks candidates) -> do
+            Just choices <- NonEmpty.nonEmpty (blockChoices pid candidates (Asked.game asked)) -> do
               deal <- dealing pid (Asked.game asked)
               hold aim Nothing
               best Engine.resumeTurnBasedAction pid (Asked.game asked) deal choices Blocked
@@ -476,7 +481,7 @@ search registry budget weights prior watched recalled aim breathe clock = Answer
           | Decider.unwrap decider == pid -> fst (Mulligan.policy (Asked.game asked) 0 (Engine.Game.zoneMembers Zone.Hand pid (Asked.game asked))) <$ hold aim Nothing
         Prompt.Bottom decider pid cards count
           | Decider.unwrap decider == pid -> snd (Mulligan.policy (Asked.game asked) count cards) <$ hold aim Nothing
-        Prompt.Concede _ -> random
+        Prompt.Concede _ -> unsearched asked
         _ -> unaimed
 
 -- | The payer and the search bot's answer to a payment prompt in `gs`: the
@@ -543,7 +548,7 @@ data Aim m = MkAim
     hold :: Maybe Aiming -> Game.Play m ()
   }
 
--- | Keeping nothing: every prompt past a priority action the random bot's.
+-- | Keeping nothing: every prompt past a priority action the playout policy's.
 unkept :: (Monad m) => Aim m
 unkept = MkAim {held = pure Nothing, hold = const (pure ())}
 
@@ -744,17 +749,73 @@ scoredOnly scored = Maybe.fromMaybe scored (NonEmpty.nonEmpty (NonEmpty.filter (
 
 -- | Flat Monte Carlo: each of `pid`'s choices played out ('rollout') in
 -- `SearchBudget.samples` worlds `deal` deals, every option in each world from
--- the same random stream, until `expired` ('spending'); the best average
--- taken among those played out ('slipping').
+-- the same random stream, until `expired` ('spending'); the one taken by
+-- 'contested'.
 flat :: (Monad m) => Registry.Registry m -> SearchBudget.SearchBudget -> Weights.Weights -> Game.Play m () -> Game.Play m Bool -> Game.Type.Game Result.Result -> PlayerId.PlayerId -> Game.Play m GameState.GameState -> NonEmpty.NonEmpty a -> (a -> Move) -> Game.Play m a
 flat registry budget weights breathe expired restart pid deal choices move = do
-  let indexed = NonEmpty.zip (NonEmpty.iterate (+ 1) (0 :: Int)) choices
-      play world tallies (index, option) = do
+  let play world tallies (index, option) = do
         scored <- rollout registry budget weights breathe restart pid (picking pid (move option)) world
-        pure (Map.insertWith (\(total, tries) (total', tries') -> (total + total', tries + tries')) index (scored, 1 :: Integer) tallies)
-  tallies <- spending expired (SearchBudget.samples budget) deal play Map.empty (NonEmpty.toList indexed)
-  let averaged index = (\(total, tries) -> toRational total / toRational tries) <$> Map.lookup index tallies
-  slipping budget (idle . move) (scoredOnly (fmap (Bifunctor.first averaged) indexed))
+        pure (Map.insertWith (flip (<>)) index (Seq.singleton scored) tallies)
+  contested budget expired deal play id Map.empty choices move
+
+-- | The scores of each option by its number, a round each, in order.
+type Tallies = Map.Map Int (Seq.Seq Integer)
+
+-- | The choice taken once every option is played out in `SearchBudget.samples`
+-- worlds, then a pass and the 'finalists' leading it in `SearchBudget.finals`
+-- more, `play` folding each playout into a state `tallied` reads the scores
+-- of.
+contested :: (Monad m) => SearchBudget.SearchBudget -> Game.Play m Bool -> Game.Play m GameState.GameState -> (GameState.GameState -> s -> (Int, a) -> Game.Play m s) -> (s -> Tallies) -> s -> NonEmpty.NonEmpty a -> (a -> Move) -> Game.Play m a
+contested budget expired deal play tallied start choices move = do
+  let indexed = NonEmpty.zip (NonEmpty.iterate (+ 1) (0 :: Int)) choices
+      average state (index, _) = maybe 0 (mean . Foldable.toList) (Map.lookup index (tallied state))
+      leading state =
+        let (resting, others) = NonEmpty.partition (idle . move . snd) indexed
+         in resting <> take finalists (List.sortOn (Ord.Down . average state) others)
+  sifted <- spending expired (SearchBudget.samples budget) deal play start (NonEmpty.toList indexed)
+  over <- if SearchBudget.finals budget == 0 then pure True else expired
+  case NonEmpty.nonEmpty (leading sifted) of
+    Just finalist | not over -> do
+      final <- spending expired (SearchBudget.finals budget) deal play sifted (NonEmpty.toList finalist)
+      settling budget move (tallied final) finalist
+    _ -> settling budget move (tallied sifted) indexed
+
+-- | The options beside a pass played out further ('contested').
+finalists :: Int
+finalists = 3
+
+-- | The choice taken of those numbered, from the scores of each, a round
+-- each: the best average ('slipping') over the rounds every one was played
+-- out in, or the first where the clock ran out within it, an action beating
+-- passing only where 'unconvincing' lets it.
+settling :: (Monad m) => SearchBudget.SearchBudget -> (a -> Move) -> Tallies -> NonEmpty.NonEmpty (Int, a) -> Game.Play m a
+settling budget move tallies indexed =
+  let rounds = max 1 (Foldable.minimum (fmap (\(index, _) -> maybe 0 Seq.length (Map.lookup index tallies)) indexed))
+      scores index = fmap (Foldable.toList . Seq.take rounds) (Map.lookup index tallies)
+      passing = Foldable.find (idle . move . snd) indexed >>= scores . fst
+      averaged (index, option) = (fmap (mean . maybe id (unconvincing (SearchBudget.margin budget) (move option)) passing) (scores index), option)
+   in slipping budget (idle . move) (scoredOnly (fmap averaged indexed))
+
+-- | An action's scores, or passing's in the same worlds where the action's
+-- mean lead over them falls short of `margin` standard errors: then the two
+-- tie, and 'slipping' passes. A land play stands on any lead, being offered
+-- once a turn and costing nothing.
+unconvincing :: Natural.Type.Natural -> Move -> [Integer] -> [Integer] -> [Integer]
+unconvincing margin move passing scores =
+  let leads = zipWith (-) scores passing
+      lead = mean leads
+      n = toRational (Foldable.length leads)
+      spreading = Foldable.sum (fmap (\x -> (toRational x - lead) ^ (2 :: Int)) leads)
+      landing = case move of
+        Acted Action.Play {} -> True
+        _ -> False
+      -- lead >= margin * sqrt (spreading / (n (n - 1))), squared.
+      convincing = lead * lead * n * (n - 1) >= toRational margin * toRational margin * spreading
+   in if lead > 0 && not landing && not convincing then passing else scores
+
+-- | The mean of some scores, 0 of none.
+mean :: [Integer] -> Rational
+mean scores = if Foldable.null scores then 0 else toRational (Foldable.sum scores) / toRational (Foldable.length scores)
 
 -- | Single-observer information-set Monte Carlo tree search (Cowling, Powley
 -- & Whitehouse 2012, "Information Set Monte Carlo Tree Search", SO-ISMCTS):
@@ -763,19 +824,16 @@ flat registry budget weights breathe expired restart pid deal choices move = do
 -- plays its options and until `expired` ('spending'), each descending one
 -- 'Node' tree shared by every world ('descend'), so a later decision is
 -- valued over the worlds `viewer` cannot tell apart rather than in each as
--- if it could see it. Taken: the choice
--- whose tries scored best on average ('slipping').
+-- if it could see it. The one taken by 'contested'.
 -- Parun.SearchSpec's attack into a pump spell is the proof.
 informationSet :: (Monad m) => Registry.Registry m -> SearchBudget.SearchBudget -> Weights.Weights -> Game.Play m () -> Game.Play m Bool -> Game.Type.Game Result.Result -> PlayerId.PlayerId -> GameState.GameState -> Game.Play m GameState.GameState -> NonEmpty.NonEmpty a -> (a -> Move) -> Game.Play m a
 informationSet registry budget weights breathe expired restart viewer gs deal choices move = do
   let edgeFor option = edgeOf viewer gs viewer (move option)
       forcing option = MkForced (edgeFor option) (edgeOf viewer gs viewer (opening (move option))) (drop 1 (picking viewer (move option)))
-      play world grown option = do
+      play world (grown, tallies) (index, option) = do
         (path, value) <- descend registry budget weights breathe restart viewer (Just (forcing option)) grown world
-        pure (backup value path grown)
-  MkTree (MkNode root) _ <- spending expired (SearchBudget.samples budget) deal play (MkTree (MkNode Map.empty) Nothing) (NonEmpty.toList choices)
-  let tried option = (\branch -> toRational (reward branch) / toRational (max 1 (visits branch))) <$> Map.lookup (edgeFor option) root
-  slipping budget (idle . move) (scoredOnly (fmap (\option -> (tried option, option)) choices))
+        pure (backup value path grown, Map.insertWith (flip (<>)) index (Seq.singleton (value viewer)) tallies)
+  contested budget expired deal play snd (MkTree (MkNode Map.empty) Nothing, Map.empty) choices move
 
 -- | A choice at a decision the tree holds, whatever its prompt answers.
 data Move
@@ -938,9 +996,9 @@ decisionOf asked = case Asked.prompt asked of
   Prompt.ChooseAction decider pid menu
     | searchable asked decider pid (options menu) -> (,) pid <$> NonEmpty.nonEmpty (fmap (\action -> (Acted action, action)) (options menu))
   Prompt.DeclareAttackers decider pid offered
-    | searchable asked decider pid (attacks offered) -> (,) pid <$> NonEmpty.nonEmpty (fmap (\declared -> (Attacked declared, declared)) (attacks offered))
+    | searchable asked decider pid (attacks offered) -> (,) pid <$> NonEmpty.nonEmpty (fmap (\declared -> (Attacked declared, declared)) (attackChoices pid offered (Asked.game asked)))
   Prompt.DeclareBlockers decider pid candidates _
-    | searchable asked decider pid (blocks candidates) -> (,) pid <$> NonEmpty.nonEmpty (fmap (\declared -> (Blocked declared, declared)) (blocks candidates))
+    | searchable asked decider pid (blocks candidates) -> (,) pid <$> NonEmpty.nonEmpty (fmap (\declared -> (Blocked declared, declared)) (blockChoices pid candidates (Asked.game asked)))
   _ -> Nothing
 
 -- | UCB1 over a node's legal edges, all tried, by availability (SO-ISMCTS):
@@ -1240,6 +1298,19 @@ attacks offered
   | 2 ^ Foldable.length offered <= widest = List.subsequences offered
   | otherwise = ListUtils.nubOrd ([[], offered] <> fmap pure offered <> fmap (\oid -> List.delete oid offered) offered)
 
+-- | 'attacks', with the declaration the rules of thumb make
+-- (Tactics.attackers), which more creatures than 'attacks' searches every
+-- subset of may leave out.
+attackChoices :: PlayerId.PlayerId -> [ObjectId.ObjectId] -> GameState.GameState -> [[ObjectId.ObjectId]]
+attackChoices pid offered gs =
+  let declared = Tactics.attackers pid offered gs
+   in ListUtils.nubOrdOn Set.fromList (attacks offered <> [filter (\oid -> Foldable.elem oid declared) offered])
+
+-- | 'blocks', with the declaration the rules of thumb make
+-- (Tactics.blockers).
+blockChoices :: PlayerId.PlayerId -> [(ObjectId.ObjectId, [ObjectId.ObjectId])] -> GameState.GameState -> [Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId)]
+blockChoices pid candidates gs = ListUtils.nubOrd (blocks candidates <> [Tactics.blockers pid candidates gs])
+
 -- | The declarations of blockers searched, from the creatures offered, each
 -- with the attackers it may block (CR 509.1a-b): every one blocking at most
 -- one attacker each, where there are up to 'widest', else none, each blocker
@@ -1324,6 +1395,7 @@ policyOf registry budget = case SearchBudget.playout budget of
   Playout.Greedy -> greedy registry
   Playout.Polar -> polar registry
   Playout.Classified -> classified registry
+  Playout.Tactical -> tactical registry
 
 -- | A cut-off playout's position for `pid`: 'evaluate' squashed to its
 -- expected result, 'won' times tanh (evaluate / 'won'), the logistic win
@@ -1426,7 +1498,7 @@ greedy registry = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
 polar :: (Monad m) => Registry.Registry m -> Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play m)
 polar registry = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.ChooseAction _ _ menu -> greedyAction (Asked.game asked) menu
-  Prompt.ChooseTargets _ chooser oid slots -> polarTargets chooser (stackEffects oid (Asked.game asked)) (Asked.game asked) slots
+  Prompt.ChooseTargets _ chooser oid slots -> polarTargets chooser (leaning oid (stackEffects oid (Asked.game asked)) (Asked.game asked)) (Asked.game asked) slots
   _ -> Answerer.unwrap (Game.bot registry) asked
 
 -- | The polar policy, its modes, its resolution payments and its targets
@@ -1440,7 +1512,7 @@ classified registry = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
     | Just best <- NonEmpty.nonEmpty (classifiedModes chooser oid (Asked.game asked) legal selection) -> Generator.pick best
   Prompt.ChooseToPay _ payer oid (PayOffer.AtClause mode clause) _ _
     | Just decision <- classifiedPayment payer oid mode clause (Asked.game asked) -> pure decision
-  Prompt.ChooseTargets _ chooser oid slots -> polarTargets chooser (chosenEffects oid (Asked.game asked)) (Asked.game asked) slots
+  Prompt.ChooseTargets _ chooser oid slots -> polarTargets chooser (leaning oid (chosenEffects oid (Asked.game asked)) (Asked.game asked)) (Asked.game asked) slots
   _ -> Answerer.unwrap (polar registry) asked
 
 -- | Of CR 700.2's selections over the `legal` modes, those scoring highest
@@ -1482,8 +1554,7 @@ classifiedModes chooser oid gs legal selection =
 -- IfPaid clauses count less what the others do.
 classifiedPayment :: PlayerId.PlayerId -> ObjectId.ObjectId -> ModeIndex.ModeIndex -> ClauseIndex.ClauseIndex -> GameState.GameState -> Maybe PaymentDecision.PaymentDecision
 classifiedPayment payer oid mode clause gs =
-  let targets = Projection.View.targetSlotsOfStackObject gs oid
-      gated =
+  let gated =
         do
           modal <- snd (stackModals oid gs)
           m <- Foldable.toList (Engine.Modal.resolvingModeAt mode modal)
@@ -1491,23 +1562,84 @@ classifiedPayment payer oid mode clause gs =
           Just gate <- [Clause.payGate c]
           Monad.guard (Maybe.fromMaybe (ClauseIndex.MkClauseIndex i) (PayGate.offeredAt gate) == clause)
           pure (PayGate.branch gate, Foldable.toList (Clause.effects c))
-      toward polarity recipient
-        | Maybe.isNothing (recipientSide gs recipient) = 0
-        | favouredBy payer gs polarity recipient = 1
-        | otherwise = -1 :: Integer
-      worth effects =
-        Foldable.sum
-          ( do
-              (slot, recipients) <- Map.toList targets
-              Just polarity <- [Polarity.slotPolarity slot effects]
-              recipient <- Set.toList recipients
-              pure (toward polarity recipient)
-          )
-      paying = Foldable.sum (fmap (\(branch, effects) -> (case branch of PayBranch.IfPaid _ -> 1; _ -> -1) * worth effects) gated)
+      paying = Foldable.sum (fmap (\(branch, effects) -> (case branch of PayBranch.IfPaid _ -> 1; _ -> -1) * boon payer oid effects gs) gated)
    in case compare paying 0 of
         GT -> Just PaymentDecision.Pays
         LT -> Just PaymentDecision.Declines
         EQ -> Nothing
+
+-- | What `effects` of the stack object `oid` do for `player`: a point for each
+-- recipient bound to a polar slot that they help on `player`'s side or harm on
+-- another's ('favouredBy'), less one for each the reverse.
+boon :: PlayerId.PlayerId -> ObjectId.ObjectId -> [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)] -> GameState.GameState -> Integer
+boon player oid effects gs =
+  Foldable.sum
+    ( do
+        (slot, recipients) <- Map.toList (Projection.View.targetSlotsOfStackObject gs oid)
+        Just polarity <- [Polarity.slotPolarity slot effects]
+        recipient <- Set.toList recipients
+        pure $ case recipientSide gs recipient of
+          Nothing -> 0
+          Just _ -> if favouredBy player gs polarity recipient then 1 else -1
+    )
+
+-- | The classified policy with rules of thumb (Parun.Play.Tactics) for combat
+-- and for what to discard, keep, sacrifice and take; its targets ranked
+-- ('tacticalTargets'), its spells cast dearest first ('tacticalAction') and
+-- its own "may"s taken ('willingly'). Every prompt none of these answers is
+-- the classified policy's.
+tactical :: (Monad m) => Registry.Registry m -> Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play m)
+tactical registry = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
+  Prompt.ChooseAction _ pid menu -> tacticalAction pid (Asked.game asked) menu
+  Prompt.ChooseTargets _ chooser oid slots ->
+    let effects = chosenEffects oid (Asked.game asked)
+     in tacticalTargets chooser effects (leaning oid effects (Asked.game asked)) (Asked.game asked) slots
+  Prompt.ChooseOptional _ pid oid mode clause _ -> willingly pid oid mode clause (Asked.game asked)
+  Prompt.OfferedCast {} -> mostly OptionalDecision.Exercises OptionalDecision.Declines
+  Prompt.OfferedMiracleReveal {} -> mostly OptionalDecision.Exercises OptionalDecision.Declines
+  Prompt.OfferedTokenCopy {} -> mostly OptionalDecision.Exercises OptionalDecision.Declines
+  _
+    | Just answer <- Tactics.judged asked -> pure answer
+    | otherwise -> Answerer.unwrap (classified registry) asked
+
+-- | The first answer nine times in ten, else the second, so a loop either
+-- keeps going ends.
+mostly :: (Monad m) => a -> a -> State.StateT Generator.Type.Generator m a
+mostly usual other = fmap (\n -> if n == 0 then other else usual) (Generator.between 0 9)
+
+-- | A printed "may" (CR 603.5): declined where the clause's effects harm its
+-- chooser's side ('boon'), mostly taken where they help it or the chooser
+-- controls the object offering it, else either.
+willingly :: (Monad m) => PlayerId.PlayerId -> ObjectId.ObjectId -> ModeIndex.ModeIndex -> ClauseIndex.ClauseIndex -> GameState.GameState -> State.StateT Generator.Type.Generator m OptionalDecision.OptionalDecision
+willingly pid oid mode (ClauseIndex.MkClauseIndex clause) gs =
+  let effects =
+        do
+          modal <- snd (stackModals oid gs)
+          m <- Foldable.toList (Engine.Modal.resolvingModeAt mode modal)
+          c <- Foldable.toList (Seq.lookup (Natural.toIntSaturating clause) (Mode.clauses m))
+          Foldable.toList (Clause.effects c)
+   in case compare (boon pid oid effects gs) 0 of
+        LT -> pure OptionalDecision.Declines
+        EQ | Projection.View.controllerOf oid gs /= Just pid -> Generator.pick (OptionalDecision.Exercises :| [OptionalDecision.Declines])
+        _ -> mostly OptionalDecision.Exercises OptionalDecision.Declines
+
+-- | 'greedyAction', the permanent spell of the highest mana value cast first,
+-- and no Aura with nothing on the battlefield it would favour
+-- (Polarity.enchantPolarity).
+tacticalAction :: (Monad m) => PlayerId.PlayerId -> GameState.GameState -> [Action.Action] -> State.StateT Generator.Type.Generator m Action.Action
+tacticalAction pid gs menu =
+  let creatures = filter (\oid -> Set.member CardType.Creature (ProjectedCharacteristics.cardTypes (Projection.project oid gs))) (Set.toList (GameState.battlefield gs))
+      idling action = case action of
+        Action.Cast oid _ _
+          | Just polarity <- Polarity.enchantPolarity =<< Engine.Game.faceOf oid gs -> not (Foldable.any (favouredBy pid gs polarity . Recipient.ToCreature) creatures)
+        _ -> False
+      sensible = filter (not . idling) menu
+      costing action = case action of
+        Action.Cast oid _ _ -> let pc = Projection.project oid gs in if Foldable.any Engine.Card.isPermanentType (ProjectedCharacteristics.cardTypes pc) then ProjectedCharacteristics.manaValue pc else Nothing
+        _ -> Nothing
+      dearest = Foldable.maximum (Nothing : fmap costing sensible)
+      narrowed = filter (\action -> let cost = costing action in Maybe.isNothing cost || cost == dearest) sensible
+   in greedyAction gs narrowed
 
 -- | A priority decision: a land play (CR 305.1) at random where the menu
 -- offers one, else a cast (CR 601) of a card with a permanent type (CR
@@ -1532,19 +1664,52 @@ greedyAction gs menu =
         _ -> Generator.pick (Action.Pass :| rest)
 
 -- | CR 601.2c's targets for `chooser`, each slot's drawn first from the
--- recipients on the side its polarity favours (Polarity.slotPolarity over
--- `effects`, 'favouredBy'): an opponent or what an opponent controls where the slot's
+-- recipients on the side its polarity favours (`leans`, 'favouredBy'): an opponent or what an opponent controls where the slot's
 -- effect harms, `chooser` or what they control where it helps. The rest of a
 -- slot's count, and a slot with no polarity, is drawn at random from the
 -- other recipients.
-polarTargets :: (Monad m) => PlayerId.PlayerId -> [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)] -> GameState.GameState -> Map.Map SlotName.SlotName (Natural.Type.Natural, Set.Set Recipient.Recipient) -> State.StateT Generator.Type.Generator m (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient))
-polarTargets chooser effects gs =
+polarTargets :: (Monad m) => PlayerId.PlayerId -> (SlotName.SlotName -> Maybe Polarity.Type.Polarity) -> GameState.GameState -> Map.Map SlotName.SlotName (Natural.Type.Natural, Set.Set Recipient.Recipient) -> State.StateT Generator.Type.Generator m (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient))
+polarTargets chooser leans gs =
   let choose slot (count, legal) = do
-        let polarity = Polarity.slotPolarity slot effects
+        let polarity = leans slot
             (first, second) = List.partition (\recipient -> Foldable.any (\p -> favouredBy chooser gs p recipient) polarity) (Set.toList legal)
         ahead <- Generator.shuffle first
         behind <- Generator.shuffle second
         pure (Set.fromList (List.genericTake count (ahead <> behind)))
+   in Map.traverseWithKey choose
+
+-- | The polarity of a slot of the stack object `oid`: an Aura's enchant
+-- slot's (CR 303.4a) by Polarity.enchantPolarity, any other's by
+-- Polarity.slotPolarity over `effects`.
+leaning :: ObjectId.ObjectId -> [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)] -> GameState.GameState -> SlotName.SlotName -> Maybe Polarity.Type.Polarity
+leaning oid effects gs slot
+  | slot == Engine.Card.enchantSlot = Polarity.enchantPolarity =<< Projection.View.spellFaceOf oid gs
+  | otherwise = Polarity.slotPolarity slot effects
+
+-- | CR 601.2c's targets for `chooser`, each slot's side chosen as
+-- 'polarTargets' chooses it and the recipients there ranked: what an effect
+-- harms, a creature its damage destroys or any other permanent by
+-- Tactics.worthOf, a player its damage kills first, else below a creature
+-- worth more than the damage; what it helps, by worth. On the side it does not
+-- favour the least worth is taken. A slot with no polarity is drawn at random.
+tacticalTargets :: (Monad m) => PlayerId.PlayerId -> [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)] -> (SlotName.SlotName -> Maybe Polarity.Type.Polarity) -> GameState.GameState -> Map.Map SlotName.SlotName (Natural.Type.Natural, Set.Set Recipient.Recipient) -> State.StateT Generator.Type.Generator m Targets
+tacticalTargets chooser effects leans gs =
+  let choose slot (count, legal) = do
+        shuffled <- Generator.shuffle (Set.toList legal)
+        let damage = Polarity.damageTo slot effects
+            priced recipient = case recipient of
+              Recipient.ToPlayer pid
+                | damage > 0 && damage >= Tactics.lifeOf pid gs -> 1000
+                | otherwise -> 2 * damage
+              Recipient.ToCreature oid
+                | damage > 0 && toInteger (Damage.lethalRemaining gs oid) > damage -> 0
+              _ -> maybe 0 (Tactics.worthOf gs) (Recipient.objectOf recipient)
+            ordered = case leans slot of
+              Nothing -> shuffled
+              Just polarity ->
+                let (first, second) = List.partition (favouredBy chooser gs polarity) shuffled
+                 in List.sortOn (negate . priced) first <> List.sortOn priced second
+        pure (Set.fromList (List.genericTake count ordered))
    in Map.traverseWithKey choose
 
 -- | Whether `recipient` is on the side `polarity` favours for `chooser`: an

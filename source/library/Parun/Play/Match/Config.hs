@@ -68,11 +68,13 @@ applyFlag config flag =
         Flag.Games s -> CommandLine.orInvalid ("not a number of games: " <> s) (Read.readMaybe s) >>= \n -> set o {MatchOptions.games = n}
         Flag.Help b -> pure config {help = b}
         Flag.Level s -> perSeat "a level, easy, medium or hard" (Opponent.named Opponent.difficultyName) Opponent.budgetAt s
+        Flag.Finals s -> perSeat "a number of final samples" Read.readMaybe (\n b -> b {SearchBudget.finals = n}) s
+        Flag.Margin s -> perSeat "a number of standard errors" Read.readMaybe (\n b -> b {SearchBudget.margin = n}) s
         Flag.Meta s -> set o {MatchOptions.meta = Just s}
         Flag.Method s -> perSeat "a search method, flat or tree" methodNamed (\n b -> b {SearchBudget.method = n}) s
         Flag.Mistakes s -> perSeat "a percent of decisions" (Monad.mfilter (<= 100) . Read.readMaybe) (\n b -> b {SearchBudget.mistakes = n}) s
         Flag.Persona s -> weighed (fmap Left . Opponent.named Opponent.personaName) s
-        Flag.Playout s -> perSeat "a playout policy, random, greedy, polar or classified" playoutNamed (\n b -> b {SearchBudget.playout = n}) s
+        Flag.Playout s -> perSeat "a playout policy, random, greedy, polar, classified or tactical" playoutNamed (\n b -> b {SearchBudget.playout = n}) s
         Flag.Pool s -> set o {MatchOptions.pool = Just (Text.pack s)}
         Flag.Positions s -> set o {MatchOptions.positions = Just s}
         Flag.Samples s -> perSeat "a number of samples" (Monad.mfilter (> 0) . Read.readMaybe) (\n b -> b {SearchBudget.samples = n}) s
@@ -107,6 +109,7 @@ playoutName playout = case playout of
   Playout.Greedy -> "greedy"
   Playout.Polar -> "polar"
   Playout.Classified -> "classified"
+  Playout.Tactical -> "tactical"
 
 -- | The search method a `--method` value names.
 methodNamed :: String -> Maybe SearchMethod.SearchMethod

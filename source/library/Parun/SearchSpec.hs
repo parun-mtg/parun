@@ -71,6 +71,7 @@ import qualified Parun.Types.Limits as Limits
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.PayOffer as PayOffer
 import qualified Parun.Types.PaymentDecision as PaymentDecision
 import qualified Parun.Types.Phase as Phase
@@ -222,7 +223,7 @@ spec s registry =
 
         Spec.it s "two playouts of one decision share no state" $ do
           (gs, menu) <- decision s registry
-          let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 1, SearchBudget.turns = 1000, SearchBudget.prompts = 400, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = SearchMethod.Flat}
+          let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 1, SearchBudget.turns = 1000, SearchBudget.prompts = 400, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = SearchMethod.Flat}
               playout option n = either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Search.rollout (S.fixtureRegistry []) budget Weights.neutral (pure ()) Engine.resumePriority viewer [Search.acting viewer option] gs) (S.seeded n))
           case Search.options menu of
             one : two : _ -> do
@@ -234,7 +235,7 @@ spec s registry =
 
         Spec.it s "a playout is cut off once it begins the turn after its decision's, short of a result" $ do
           (gs, menu) <- decision s registry
-          let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 1, SearchBudget.turns = 0, SearchBudget.prompts = 100000, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = SearchMethod.Flat}
+          let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 1, SearchBudget.turns = 0, SearchBudget.prompts = 100000, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = SearchMethod.Flat}
           scores <- traverse (\(option, n) -> either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Search.rollout (S.fixtureRegistry []) budget Weights.neutral (pure ()) Engine.resumePriority viewer [Search.acting viewer option] gs) (S.seeded n))) (zip (Search.options menu) [1 ..])
           Spec.assertBool s (Foldable.all (\score -> abs score < Search.won) scores) ("every playout scored short of a result: " <> show scores)
 
@@ -242,7 +243,7 @@ spec s registry =
           (gs, attacker) <- capturing s registry 3 "a declaration of attackers" $ \asked -> case Asked.prompt asked of
             Prompt.DeclareAttackers decider pid candidates | Search.searchable asked decider pid (Search.attacks candidates) -> Just (Asked.game asked, pid)
             _ -> Nothing
-          let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 1, SearchBudget.turns = 1000, SearchBudget.prompts = 0, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = SearchMethod.Flat}
+          let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 1, SearchBudget.turns = 1000, SearchBudget.prompts = 0, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = SearchMethod.Flat}
               only side feature = Weights.MkWeights {Weights.ours = if side then feature else zero, Weights.theirs = if side then zero else feature}
               scored weights = either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Search.rollout (S.fixtureRegistry []) budget weights (pure ()) Engine.resumeTurnBasedAction attacker [Search.attacking attacker []] gs) (S.seeded 1))
               controlled pid = filter (\oid -> Projection.View.controllerOf oid gs == Just pid) (Set.toList (GameState.battlefield gs))
@@ -267,7 +268,7 @@ spec s registry =
           (gs, attacker) <- capturing s registry 3 "a declaration of attackers" $ \asked -> case Asked.prompt asked of
             Prompt.DeclareAttackers decider pid candidates | Search.searchable asked decider pid (Search.attacks candidates) -> Just (Asked.game asked, pid)
             _ -> Nothing
-          let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 1, SearchBudget.turns = 1000, SearchBudget.prompts = 0, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = SearchMethod.Flat}
+          let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 1, SearchBudget.turns = 1000, SearchBudget.prompts = 0, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = SearchMethod.Flat}
               living weight = Weights.MkWeights {Weights.ours = zero {Features.life = weight}, Weights.theirs = zero}
               atLife n = gs {GameState.players = Map.adjust (\p -> p {Player.life = n}) attacker (GameState.players gs)}
               scored weights world = either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Search.rollout (S.fixtureRegistry []) budget weights (pure ()) Engine.resumeTurnBasedAction attacker [Search.attacking attacker []] world) (S.seeded 1))
@@ -311,7 +312,7 @@ spec s registry =
 
         Spec.it s "the search bot waits on its breathe at the prompts its playouts answer, flat or by an information-set tree" $ do
           (_, asked) <- openAttack s registry
-          let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
+          let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = method}
               breaths method = State.execStateT (Except.runExceptT (State.evalStateT (Answerer.unwrap (Search.search (Registry.hoist Trans.lift (S.fixtureRegistry [])) (budget method) Weights.neutral Search.known (pure []) (pure Search.blank) Search.unkept (Game.underneath (State.modify' (+ 1))) Search.unhurried) asked) (S.seeded 1))) (0 :: Natural.Type.Natural)
           flatly <- breaths SearchMethod.Flat
           treed <- breaths SearchMethod.InformationSet
@@ -320,7 +321,7 @@ spec s registry =
 
         Spec.it s "the search bot whose clock runs out stops playing out there, taking the best option played out so far against an opponent at 1 life who has nothing untapped, flat or by an information-set tree" $ do
           (_, asked) <- openAttack s registry
-          let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 4, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
+          let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 4, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = method}
               -- A clock counting the times it is asked, out from the `after`th.
               counting after = pure (Game.underneath (State.state (\asks -> (asks >= after, asks + 1))))
               timed method after seed = State.runStateT (Except.runExceptT (State.evalStateT (Answerer.unwrap (Search.search (Registry.hoist Trans.lift (S.fixtureRegistry [])) (budget method) Weights.neutral Search.known (pure []) (pure Search.blank) Search.unkept (pure ()) (counting after)) asked) (S.seeded seed))) (0 :: Natural.Type.Natural)
@@ -335,7 +336,7 @@ spec s registry =
 
         Spec.it s "the search bot whose clock ran out after one playout, of declaring no attack, takes it even at a mistaken decision, flat or by an information-set tree" $ do
           (_, asked) <- openAttack s registry
-          let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 4, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 100, SearchBudget.method = method}
+          let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 4, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 100, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = method}
               timed method seed = Except.runExceptT (State.evalStateT (Answerer.unwrap (Search.search (S.fixtureRegistry []) (budget method) Weights.neutral Search.known (pure []) (pure Search.blank) Search.unkept (pure ()) (pure (pure True))) asked) (S.seeded seed))
           Foldable.for_ [SearchMethod.Flat, SearchMethod.InformationSet] $ \method -> do
             declared <- traverse (timed method) [1 .. 4]
@@ -343,7 +344,7 @@ spec s registry =
 
         Spec.it s "the information-set search bot declines an attack into an untapped blocker and open mana a pump spell in hand may punish, which the flat one makes" $ do
           asked <- intoOpenMana s registry
-          let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 48, SearchBudget.turns = 0, SearchBudget.prompts = 80, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
+          let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 48, SearchBudget.turns = 0, SearchBudget.prompts = 80, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = method}
               weights = Weights.neutral {Weights.theirs = (Weights.theirs Weights.neutral) {Features.life = 4}}
           -- One seed each: the case's cost is its playouts, and seeds 1 to 16
           -- all split this way at this budget, as 32 samples or 30 prompts
@@ -355,7 +356,7 @@ spec s registry =
 
         Spec.it s "CR 601.2c the search bot casting Shock with an opponent at 2 life aims it at them, flat or by an information-set tree" $ do
           gs <- shockAtTwo s registry 1
-          let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
+          let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = method}
           flatly <- traverse (fmap (fmap recipientsOf) . linedIn s 1 (budget SearchMethod.Flat) gs) [1 .. 4]
           Spec.assertEqWith s "Shock at Bob in every seed, flat" flatly (Just (Set.singleton (Recipient.ToPlayer S.bob)) <$ flatly)
           treed <- traverse (fmap (fmap recipientsOf) . linedIn s 1 (budget SearchMethod.InformationSet) gs) [1 .. 4]
@@ -365,7 +366,7 @@ spec s registry =
           gs <- shockBesideSorcerer s registry
           -- Prompts enough for the lethal line to resolve and too few for any
           -- other to win: one sample tells them apart.
-          let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 1, SearchBudget.turns = 1000, SearchBudget.prompts = 20, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
+          let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 1, SearchBudget.turns = 1000, SearchBudget.prompts = 20, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = method}
               expected = Just [Set.singleton (Recipient.ToPlayer S.bob), Set.singleton (Recipient.ToPlayer S.bob)]
               aimedAt line = do
                 Search.Targeted targets <- line
@@ -377,7 +378,7 @@ spec s registry =
 
         Spec.it s "CR 601.2b the search bot casting Abrade chooses its damage mode and aims it at the Grizzly Bears rather than destroy the Ornithopter, flat or by an information-set tree" $ do
           (gs, bears) <- abradeAtBears s registry
-          let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 4, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
+          let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 4, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = method}
               expected = Just ([Seq.singleton (ModeIndex.MkModeIndex 0)], [] :: [Natural.Type.Natural], Set.singleton (Recipient.ToCreature bears))
           flatly <- traverse (fmap (fmap answersOf) . linedIn s 1 (budget SearchMethod.Flat) gs) [1 .. 4]
           Spec.assertEqWith s "Abrade's damage at the Bears in every seed, flat" flatly (expected <$ flatly)
@@ -386,7 +387,7 @@ spec s registry =
 
         Spec.it s "CR 601.2c the search bot casting Forked Bolt with an opponent at 2 life announces one target and aims it at them, flat or by an information-set tree" $ do
           gs <- forkedBoltAtTwo s registry
-          let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
+          let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = method}
               expected = Just ([], [1 :: Natural.Type.Natural], Set.singleton (Recipient.ToPlayer S.bob))
           flatly <- traverse (fmap (fmap answersOf) . linedIn s 1 (budget SearchMethod.Flat) gs) [1 .. 4]
           Spec.assertEqWith s "one target, Bob, in every seed, flat" flatly (expected <$ flatly)
@@ -395,7 +396,7 @@ spec s registry =
 
         Spec.it s "CR 601.2b the search bot casting Fireblast with both its costs payable and an opponent at 4 life aims it at them past its choice of cost, flat or by an information-set tree" $ do
           gs <- castingAtLife s registry ["Fireblast"] (replicate 6 "Mountain") ["Grizzly Bears"] 4
-          let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
+          let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = method}
               expected = Just (True, Set.singleton (Recipient.ToPlayer S.bob))
               costed line =
                 ( not
@@ -414,7 +415,7 @@ spec s registry =
 
         Spec.it s "CR 601.2b the search bot casting Burst Lightning with five Mountains and an opponent at 4 life kicks it and aims it at them, flat or by an information-set tree" $ do
           gs <- castingAtLife s registry ["Burst Lightning"] (replicate 5 "Mountain") ["Grizzly Bears"] 4
-          let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
+          let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = method}
               expected = Just ([1 :: Natural.Type.Natural], Set.singleton (Recipient.ToPlayer S.bob))
               kicked line =
                 ( do
@@ -431,7 +432,7 @@ spec s registry =
           gs <- castingAtLife s registry ["Glacial Ray", "Glacial Ray"] (replicate 4 "Mountain") [] 4
           -- Prompts enough for the lethal line to resolve and too few for any
           -- other to win: one sample tells them apart.
-          let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 1, SearchBudget.turns = 1000, SearchBudget.prompts = 20, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
+          let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 1, SearchBudget.turns = 1000, SearchBudget.prompts = 20, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = method}
               expected = Just ([1 :: Int], Set.singleton (Recipient.ToPlayer S.bob))
               spliced line =
                 ( do
@@ -485,7 +486,7 @@ spec s registry =
 
         Spec.it s "CR 107.3a the search bot casting Blaze with four Mountains and an opponent at 3 life announces X = 3 and aims it at them, flat or by an information-set tree" $ do
           gs <- castingAtLife s registry ["Blaze"] (replicate 4 "Mountain") ["Grizzly Bears"] 3
-          let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
+          let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = method}
               expected = Just ([3 :: Natural.Type.Natural], Set.singleton (Recipient.ToPlayer S.bob))
               valued line =
                 ( do
@@ -502,7 +503,7 @@ spec s registry =
           gs <- shockAtTwo s registry 16
           -- Prompts enough for the lethal line to resolve and too few for any
           -- other to win: one sample tells them apart.
-          let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 1, SearchBudget.turns = 1000, SearchBudget.prompts = 16, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
+          let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 1, SearchBudget.turns = 1000, SearchBudget.prompts = 16, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = method}
           steps <- castLines s gs
           Spec.assertBool s (Foldable.null steps) "no line searched at the priority decision"
           flatly <- traverse (fmap (fmap recipientsOf) . linedIn s 1 (budget SearchMethod.Flat) gs) [1 .. 4]
@@ -512,7 +513,7 @@ spec s registry =
 
         Spec.it s "CR 601.2g the search bot with a Plains, an Island and a Forest casts Volunteer Militia tapping the Plains alone, and taps nothing for mana at priority, flat or by an information-set tree" $ do
           gs <- militiaOnThreeLands s registry
-          let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
+          let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = method}
           flatly <- traverse (alicesTurn s (budget SearchMethod.Flat) gs) [1 .. 4]
           Spec.assertEqWith s "the Militia cast, one land tapped at most, in every seed, flat" flatly (Just (True, 1) <$ flatly)
           treed <- traverse (alicesTurn s (budget SearchMethod.InformationSet) gs) [1 .. 4]
@@ -520,14 +521,14 @@ spec s registry =
 
         Spec.it s "CR 117.3d the search bot passes in its end step rather than activate Drudge Skeletons' regeneration for nothing, flat or by an information-set tree" $ do
           asked <- atEndWith s registry ["Swamp", "Drudge Skeletons"]
-          let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 0, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
+          let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 0, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = method}
           Foldable.for_ [SearchMethod.Flat, SearchMethod.InformationSet] $ \method -> do
             taken <- traverse (searchedAt s (budget method) Weights.neutral asked) [1 .. 8]
             Spec.assertEqWith s ("a pass in every seed, " <> show method) taken (Action.Pass <$ taken)
 
         Spec.it s "CR 514.2 the search bot passes in its end step rather than tap its creatures to pump Llanowar Behemoth until end of turn, a playout cut off within the turn, flat or by an information-set tree" $ do
           asked <- atEndWith s registry ["Llanowar Behemoth", "Grizzly Bears"]
-          let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 0, SearchBudget.prompts = 10, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
+          let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 0, SearchBudget.prompts = 10, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = method}
           Foldable.for_ [SearchMethod.Flat, SearchMethod.InformationSet] $ \method -> do
             taken <- traverse (searchedAt s (budget method) Weights.neutral asked) [1 .. 8]
             Spec.assertEqWith s ("a pass in every seed, " <> show method) taken (Action.Pass <$ taken)
@@ -541,9 +542,50 @@ spec s registry =
                 pure (m, method)
             )
             $ \(mistakes, method) -> do
-              let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 0, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Polar, SearchBudget.mistakes = mistakes, SearchBudget.method = method}
+              let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 0, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Polar, SearchBudget.mistakes = mistakes, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = method}
               taken <- traverse (searchedAt s budget Weights.neutral asked) [1 .. 8]
               Spec.assertEqWith s ("a pass in every seed, " <> show (mistakes, method)) taken (Action.Pass <$ taken)
+
+        Spec.it s "CR 117.3d the search bot passes in its first main phase rather than pump Wall of Fire, a lucky playout short of the margin, flat or by an information-set tree" $ do
+          asked <- wallOfFire s registry
+          taken <- traverse (searchedAt s (convinced SearchMethod.Flat) Weights.neutral asked) [1 .. 8]
+          Spec.assertEqWith s "a pass in every seed, at parun play's budget" taken (Action.Pass <$ taken)
+          -- Playouts whose combat is random, so that luck alone favours the pump.
+          Foldable.for_ [SearchMethod.Flat, SearchMethod.InformationSet] $ \method -> do
+            lucky <- traverse (searchedAt s (convinced method) {SearchBudget.playout = Playout.Polar, SearchBudget.finals = 0, SearchBudget.samples = 6, SearchBudget.margin = 2} Weights.neutral asked) [1 .. 8]
+            Spec.assertEqWith s ("a pass in every seed, combat random, " <> show method) lucky (Action.Pass <$ lucky)
+
+        Spec.it s "CR 303.4a the search bot casting Hero's Resolve enchants its own Grizzly Bears, not the opponent's, flat or by an information-set tree" $ do
+          (gs, bears) <- resolveAtBears s registry
+          Foldable.for_ [SearchMethod.Flat, SearchMethod.InformationSet] $ \method -> do
+            taken <- Maybe.catMaybes <$> traverse (linedIn s 1 (convinced method) gs) [1 .. 6]
+            Spec.assertBool s (not (Foldable.null taken)) ("cast in some seed, " <> show method)
+            Spec.assertEqWith s ("Alice's Bears, " <> show method) (fmap recipientsOf taken) (Set.singleton (Recipient.ToCreature bears) <$ taken)
+
+        Spec.it s "an action's lead over passing stands where it is a standard error or more, a land play's on any, and the scores compared are of the rounds every option was played out in" $ do
+          let standing = Search.unconvincing 1
+              rolling = Search.Acted Action.RollPlanarDie
+          Spec.assertEqWith s "a lead in every world" (standing rolling [0, 0] [1, 3]) [1, 3]
+          Spec.assertEqWith s "a lead in one world, a loss in the other" (standing rolling [0, 0] [-2, 5]) [0, 0]
+          Spec.assertEqWith s "a land play's" (standing (Search.Acted (Action.Play Search.unseenSlot Nothing)) [0, 0] [-2, 5]) [-2, 5]
+          let choices :: NonEmpty.NonEmpty (Int, Action.Action)
+              choices = (0, Action.Pass) :| [(1, Action.PutCompanionIntoHand), (2, Action.RollPlanarDie)]
+              scores :: Map.Map Int (Seq.Seq Integer)
+              scores = Map.fromList [(0, Seq.fromList [0, 0]), (1, Seq.fromList [2, 9]), (2, Seq.fromList [3])]
+          taken <- either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Search.settling (convinced SearchMethod.Flat) Search.Acted scores choices) (S.seeded 1))
+          Spec.assertEqWith s "the best over the first round, the second cut short" taken Action.RollPlanarDie
+
+        Spec.it s "the options leading after a budget's samples are played out further, the luckiest of them overtaken by the steadiest" $ do
+          gs <- castingAtLife s registry [] [] [] 20
+          let choices :: NonEmpty.NonEmpty Action.Action
+              choices = Action.Pass :| [Action.PutCompanionIntoHand, Action.RollPlanarDie]
+              -- A pass scores 0, the companion 9 then 0, the die 3.
+              play _ tallies (index, _) = pure (Map.insertWith (flip (<>)) index (Seq.singleton (if index == 0 then 0 else if index == 2 then 3 else if Map.member index tallies then 0 else 9)) tallies)
+              chosen finals = either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Search.contested PlayOptions.budget {SearchBudget.samples = 1, SearchBudget.finals = finals, SearchBudget.margin = 0} (pure False) (pure gs) play id Map.empty choices Search.Acted) (S.seeded 1))
+          lucky <- chosen 0
+          Spec.assertEqWith s "after one sample" lucky Action.PutCompanionIntoHand
+          steady <- chosen 4
+          Spec.assertEqWith s "after four more" steady Action.RollPlanarDie
 
         Spec.it s "the search bot making a mistake at every decision takes the option scored next below the best: no attack on an opponent at 1 life who has nothing untapped" $ do
           (_, asked) <- openAttack s registry
@@ -634,11 +676,29 @@ spec s registry =
             let effects = Engine.Modal.allEffects (Face.spell (NonEmpty.head (Card.Type.faces card)))
             Spec.assertEqWith s (name <> "'s " <> slot) (Polarity.slotPolarity (SlotName.MkSlotName (Text.pack slot)) effects) expected
 
+        Spec.it s "CR 303.4a an Aura's polarity toward what it enchants, by the static ability behind each arm" $ do
+          let table =
+                [ ("Hero's Resolve", Just Polarity.Type.Helps),
+                  ("Holy Strength", Just Polarity.Type.Helps),
+                  ("Weakness", Just Polarity.Type.Harms),
+                  ("Pacifism", Just Polarity.Type.Harms),
+                  ("Claustrophobia", Just Polarity.Type.Harms),
+                  ("Control Magic", Just Polarity.Type.Harms),
+                  ("Grizzly Bears", Nothing)
+                ]
+          Foldable.for_ table $ \(name, expected) -> do
+            card <- S.cardOf s registry name
+            Spec.assertEqWith s name (Polarity.enchantPolarity (NonEmpty.head (Card.Type.faces card))) expected
+
+        Spec.it s "CR 303.4a the polar policy enchants its own creature with Hero's Resolve and the opponent's with Weakness" $ do
+          aiming s registry "Plains" "Hero's Resolve" (==)
+          aiming s registry "Swamp" "Weakness" (/=)
+
         Spec.it s "the polar policy aims a harmful spell's targets at the chooser's opponent" $
-          aiming s registry "Lightning Bolt" (/=)
+          aiming s registry "Mountain" "Lightning Bolt" (/=)
 
         Spec.it s "the polar policy aims a helpful spell's targets at the chooser's own side" $
-          aiming s registry "Giant Growth" (==)
+          aiming s registry "Mountain" "Giant Growth" (==)
 
         Spec.it s "the classified policy chooses the mode whose targets its effect favours" $ do
           -- Boros Charm's caster controls no creature, so its double strike
@@ -661,11 +721,41 @@ spec s registry =
           chosen <- traverse (\seed -> either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Answerer.unwrap (Search.classified (S.fixtureRegistry [])) asked) (S.seeded seed))) [1 .. 8]
           Spec.assertEqWith s "paid in every seed" chosen (PaymentDecision.Pays <$ chosen)
 
+        Spec.it s "the tactical policy casts its dearest permanent spell, and no Aura with nothing it favours to enchant" $ do
+          both <- castingAtLife s registry ["Grizzly Bears", "Craw Wurm"] (replicate 6 "Forest") [] 20
+          cast <- tactically s both (\_ prompt answer -> case (prompt, answer) of (Prompt.ChooseAction _ pid _, Action.Cast _ name _) | pid == S.alice -> Just name; _ -> Nothing)
+          Spec.assertEqWith s "the Craw Wurm in every seed" (fmap (take 1) cast) ([CardName.MkCardName (Text.pack "Craw Wurm")] <$ cast)
+          alone <- castingAtLife s registry ["Pacifism"] ["Plains", "Plains", "Grizzly Bears"] [] 20
+          enchanting <- tactically s alone (\_ prompt answer -> case (prompt, answer) of (Prompt.ChooseAction {}, Action.Cast {}) -> Just (); _ -> Nothing)
+          Spec.assertEqWith s "no Pacifism in any seed" enchanting ([] <$ enchanting)
+
+        Spec.it s "CR 601.2c the tactical policy aims damage at the player it kills, else at the creature worth most it kills" $ do
+          let aimedAt life = do
+                gs <- castingAtLife s registry ["Lightning Bolt"] ["Mountain"] ["Elvish Mystic", "Grizzly Bears", "Craw Wurm"] life
+                aims <- tactically s gs (\world prompt answer -> case prompt of Prompt.ChooseTargets {} -> Just (foldMap (Set.map (fmap (\oid -> ProjectedCharacteristics.names (Projection.project oid world)) . Recipient.objectOf)) answer); _ -> Nothing)
+                pure (Set.fromList (Foldable.concat aims))
+          healthy <- aimedAt 20
+          Spec.assertEqWith s "the Grizzly Bears at 20 life" healthy (Set.singleton (Set.singleton (Just (Set.singleton (CardName.MkCardName (Text.pack "Grizzly Bears"))))))
+          dying <- aimedAt 3
+          Spec.assertEqWith s "the player at 3 life" dying (Set.singleton (Set.singleton Nothing))
+
+        Spec.it s "CR 603.5 the tactical policy mostly takes the may its own permanent offers" $ do
+          gs <- castingAtLife s registry ["Borderland Ranger"] (replicate 3 "Forest") [] 20
+          taken <- Foldable.concat <$> tactically s gs (\_ prompt answer -> case prompt of Prompt.ChooseOptional {} -> Just answer; _ -> Nothing)
+          Spec.assertEqWith s "asked in every seed" (Foldable.length taken) 24
+          Spec.assertBool s (Foldable.length (filter (== OptionalDecision.Exercises) taken) >= 18) ("taken three times in four: " <> show taken)
+
+        Spec.it s "CR 701.9b the search bot discards a prompt it does not search by its playouts' policy, the land beyond the sixth" $ do
+          gs <- castingAtLife s registry ["Grizzly Bears", "Forest", "Craw Wurm"] (replicate 6 "Forest") [] 20
+          let hand = handIds gs S.alice
+          discarded <- traverse (searchedAt s (convinced SearchMethod.Flat) Weights.neutral (Asked.MkAsked [] gs (Prompt.ChooseDiscard (Decider.MkDecider S.alice) S.alice hand 1 Seq.empty))) [1 .. 8]
+          Spec.assertEqWith s "the Forest in every seed" discarded (take 1 (drop 1 hand) <$ discarded)
+
         Spec.it s "a greedy playout plays a land at the decision it restarts" $ do
           (gs, pid) <- capturing s registry 3 "a menu offering a land play" $ \asked -> case Asked.prompt asked of
             Prompt.ChooseAction decider pid menu | Foldable.any isPlay menu && Search.searchable asked decider pid (Search.options menu) -> Just (Asked.game asked, pid)
             _ -> Nothing
-          let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 1, SearchBudget.turns = 1000, SearchBudget.prompts = 3, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Greedy, SearchBudget.mistakes = 0, SearchBudget.method = SearchMethod.Flat}
+          let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 1, SearchBudget.turns = 1000, SearchBudget.prompts = 3, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Greedy, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = SearchMethod.Flat}
               lands = Weights.MkWeights {Weights.ours = zero {Features.lands = 1}, Weights.theirs = zero}
               before =
                 toInteger
@@ -676,16 +766,16 @@ spec s registry =
           Spec.assertEqWith s "a land more in every seed" scores ((before + 1) <$ scores)
 
 -- The first targets announced for `spell` from turn 3 on whose every slot
--- offers recipients on both sides, in a game of decks of bears and `spell`,
+-- offers recipients on both sides, in a game of decks of bears, `land` and `spell`,
 -- answered by Search.polar in eight seeds: every target chosen lies on a side
 -- `related` to the chooser.
-aiming :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> (PlayerId.PlayerId -> PlayerId.PlayerId -> Bool) -> m ()
-aiming s registry spell related = do
+aiming :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> String -> (PlayerId.PlayerId -> PlayerId.PlayerId -> Bool) -> m ()
+aiming s registry land spell related = do
   bear <- S.printingOf s registry "Grizzly Bears"
   cast <- S.printingOf s registry spell
-  mountain <- S.printingOf s registry "Mountain"
+  source <- S.printingOf s registry land
   forest <- S.printingOf s registry "Forest"
-  let deck = Deck.fromCards (Map.fromList [(bear, 16), (cast, 4), (mountain, 4), (forest, 8)])
+  let deck = Deck.fromCards (Map.fromList [(bear, 16), (cast, 4), (source, 4), (forest, 8)])
       side gs recipient = Foldable.asum [Recipient.playerOf recipient, (\x -> Projection.View.controllerOf x gs) =<< Recipient.objectOf recipient]
       both gs chooser legal = Foldable.any (\r -> side gs r == Just chooser) legal && Foldable.any (maybe False (/= chooser) . side gs) legal
       named gs oid = Set.member (CardName.MkCardName (Text.pack spell)) (ProjectedCharacteristics.names (Projection.project oid gs))
@@ -757,7 +847,7 @@ fewerBears s registry seed taken kept =
           never <- traverse (\(world, n) -> played (Search.plausibility Search.known Search.blank viewer unoffered gs world) n) (zip candidates [1 ..])
           Spec.assertEqWith s "every weight, each play's action naming an object its menu does not offer" never (0 <$ candidates)
         Spec.assertBool s (mean weighed < mean unweighed) ("the Grizzly Bears held, weighed by the play (" <> show (fromRational (mean weighed) :: Double) <> ") fewer than not (" <> show (fromRational (mean unweighed) :: Double) <> ")")
-        let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 1, SearchBudget.turns = 0, SearchBudget.prompts = 0, SearchBudget.candidates = 32, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = SearchMethod.Flat}
+        let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 1, SearchBudget.turns = 0, SearchBudget.prompts = 0, SearchBudget.candidates = 32, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = SearchMethod.Flat}
             dealt watched = played (Search.worlds budget Search.known Search.blank watched viewer gs >>= Monad.replicateM 200) 1
         inferring <- dealt plays
         blind <- dealt []
@@ -966,6 +1056,54 @@ atEndWith s registry permanents = do
         _ -> Spec.assertFailure s "Alice is asked to act, an activation offered"
   first (State.runStateT Engine.resumePriority gs)
 
+-- The search bot's budget unless told otherwise, by `method`.
+convinced :: SearchMethod.SearchMethod -> SearchBudget.SearchBudget
+convinced method = PlayOptions.budget {SearchBudget.method = method}
+
+-- The rest of the turn played on from `gs`'s priority decision
+-- (Engine.resumePriority), every seat the tactical policy, in 24 seeds: what
+-- `found` takes of each answer, in order.
+tactically :: forall m n x. (Stack.HasCallStack, Monad m) => Spec.Spec m n -> GameState.GameState -> (forall r. GameState.GameState -> Prompt.Prompt r -> r -> Maybe x) -> m [[x]]
+tactically s gs found =
+  let turn = TurnRegisters.turnNumber (GameState.turn gs)
+      policy :: Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play m)
+      policy = Search.tactical (S.fixtureRegistry [])
+      go :: Int -> [x] -> Program.Program (Asked.Asked GameState.GameState) a -> Game.Play m [x]
+      go left taken program = case program of
+        Program.Then asked k
+          | left > 0,
+            TurnRegisters.turnNumber (GameState.turn (Asked.game asked)) == turn -> do
+              answer <- Answerer.unwrap policy asked
+              go (left - 1) (Foldable.toList (found (Asked.game asked) (Asked.prompt asked) answer) <> taken) (k answer)
+        _ -> pure (reverse taken)
+   in traverse (\seed -> either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (go (200 :: Int) [] (State.runStateT Engine.resumePriority gs)) (S.seeded seed))) [1 .. 24]
+
+-- Alice's priority decision in her precombat main phase with Wall of Fire, an
+-- untapped Mountain and a Grizzly Bears, Bob with two Grizzly Bears.
+wallOfFire :: forall m n. (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (Asked.Asked GameState.GameState Action.Action)
+wallOfFire s registry = do
+  let alice = (S.battlefield S.alice [S.cardSetup "Mountain", S.settled "wall" "Wall of Fire", S.settled "bears" "Grizzly Bears"]) {Seat.library = Seq.fromList (replicate 5 (S.cardSetup "Mountain"))}
+      bob = (S.battlefield S.bob [S.settled "his" "Grizzly Bears", S.settled "other" "Grizzly Bears"]) {Seat.library = Seq.fromList (replicate 5 (S.cardSetup "Forest"))}
+  gs <- Staged.state <$> S.buildBoardOrFail s registry (S.board (alice :| [bob]) S.alice S.precombatMain)
+  let first :: (Stack.HasCallStack) => Program.Program (Asked.Asked GameState.GameState) a -> m (Asked.Asked GameState.GameState Action.Action)
+      first program = case program of
+        Program.Then asked k
+          | Prompt.Concede _ <- Asked.prompt asked -> first (k Concession.Continues)
+          | Prompt.ChooseAction decider pid menu <- Asked.prompt asked, pid == S.alice -> pure (Asked.MkAsked [] (Asked.game asked) (Prompt.ChooseAction decider pid menu))
+        _ -> Spec.assertFailure s "Alice is asked to act"
+  first (State.runStateT Engine.resumePriority gs {GameState.turn = (GameState.turn gs) {TurnRegisters.priority = Just S.alice}})
+
+-- Alice's board for Hero's Resolve: two Plains and a Grizzly Bears, Bob with
+-- a Grizzly Bears, and the id of hers.
+resolveAtBears :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (GameState.GameState, ObjectId.ObjectId)
+resolveAtBears s registry = do
+  let alice = (S.battlefield S.alice [S.cardSetup "Plains", S.cardSetup "Plains", S.settled "bears" "Grizzly Bears"]) {Seat.hand = Seq.singleton (S.cardSetup "Hero's Resolve"), Seat.library = Seq.fromList (replicate 5 (S.cardSetup "Plains"))}
+      bob = (S.battlefield S.bob [S.settled "his" "Grizzly Bears"]) {Seat.library = Seq.fromList (replicate 5 (S.cardSetup "Forest"))}
+  built <- S.buildBoardOrFail s registry (S.board (alice :| [bob]) S.alice S.precombatMain)
+  bears <- maybe (Spec.assertFailure s "no Grizzly Bears") pure (Map.lookup (Label.MkLabel (Text.pack "bears")) (Staged.objects built))
+  let gs = Staged.state built
+  pure (gs {GameState.turn = (GameState.turn gs) {TurnRegisters.priority = Just S.alice}}, bears)
+
 -- Alice's priority decision with her own Boomerang on the stack, aimed at
 -- Bob's Grizzly Bears, Counterspell in hand and two Islands untapped: the
 -- one cast offered counters her own spell.
@@ -1134,7 +1272,7 @@ searched s = searchedMaking s 0
 -- 'searched', making a mistake at this percent of its decisions.
 searchedMaking :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Natural.Type.Natural -> Asked.Asked GameState.GameState r -> Word.Word32 -> m r
 searchedMaking s mistakes asked seed =
-  let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = mistakes, SearchBudget.method = SearchMethod.Flat}
+  let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = mistakes, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = SearchMethod.Flat}
    in either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Answerer.unwrap (Search.search (S.fixtureRegistry []) budget Weights.neutral Search.known (pure []) (pure Search.blank) Search.unkept (pure ()) Search.unhurried) asked) (S.seeded seed))
 
 -- Whether an action plays a land.
