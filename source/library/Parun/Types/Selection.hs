@@ -5,6 +5,7 @@ module Parun.Types.Selection where
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.DifferingValue as DifferingValue
 import qualified Parun.Types.ObjectId as ObjectId
@@ -22,4 +23,7 @@ data Selection
   | -- | This many of them, all holding one value of a Parun.Types.Trait (CR
     -- 205.3m, 201.2a): each pool object's values.
     SharingOne Natural.Natural (Map.Map ObjectId.ObjectId (Set.Set DifferingValue.DifferingValue))
+  | -- | Any number of them, holding this many distinct card types among them
+    -- (CR 205.2a): each pool object's.
+    Covering Natural.Natural (Map.Map ObjectId.ObjectId (Set.Set CardType.CardType))
   deriving (Eq, Ord, Show)

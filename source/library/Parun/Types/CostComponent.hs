@@ -221,9 +221,9 @@ data CostComponent keyword
     -- mana value of the permanents CR 601.2c's targets name
     -- (Parun.Engine.Cost.fixComputed).
     CollectEvidenceOfTargets
-  | -- | CR 406.2 / Baron Helmut Zemo, Fabrication Foundry: exile matching objects
-    -- from the payer's graveyard or the battlefield whose tally compares to the
-    -- threshold; CollectEvidence's payment without CR 701.59a's keyword action.
+  | -- | CR 406.2 / Baron Helmut Zemo, Fabrication Foundry, Nethergoyf: exile
+    -- matching objects from the payer's graveyard or the battlefield whose
+    -- tally compares to the threshold; CollectEvidence's payment without CR 701.59a's keyword action.
     ExileCardsTotalling (ExileCardsTotalling.ExileCardsTotalling keyword)
   | -- | CR 406.2 / 400.3 out of a hidden zone / Cadaverous Bloom, Leashling: the
     -- paying player exiles this many cards matching the Filter from their own

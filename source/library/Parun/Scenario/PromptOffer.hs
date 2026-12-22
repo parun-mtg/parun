@@ -21,6 +21,7 @@ import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Codec.AbilityName as Codec.AbilityName
 import qualified Parun.Codec.CardName as Codec.CardName
+import qualified Parun.Codec.CardType as Codec.CardType
 import qualified Parun.Codec.CombatDamageOption as Codec.CombatDamageOption
 import qualified Parun.Codec.Cost as Codec.Cost
 import qualified Parun.Codec.CostComponent as Codec.CostComponent
@@ -128,6 +129,7 @@ import qualified Parun.Types.SearchPlace as SearchPlace
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.SpellWasCast as SpellWasCast
+import qualified Parun.Types.TallyShare as TallyShare
 import qualified Parun.Types.TargetCount as TargetCount
 import qualified Parun.Types.ThrowResult as ThrowResult
 import qualified Parun.Types.TriggerEntry as TriggerEntry
@@ -564,7 +566,7 @@ offerOf namer gs prompt = case prompt of
   Prompt.ChooseMaterials _ _ source candidates count orMore -> subset namer (Just source) [] (if orMore then (Just count, Nothing) else exactly count candidates) (fmap (object namer) candidates)
   -- CR 702.122a / 702.171a: any of them, whose total power the engine judges,
   -- and under @"counts"@ the power each counts as, a Pilot's "as though" raised.
-  Prompt.ChooseForTotalPower _ _ source _ candidates power -> subset namer (Just source) [("power", natural power), counts candidates] (Nothing, Nothing) (fmap (object namer . fst) candidates)
+  Prompt.ChooseForTotalPower _ _ source _ candidates power -> subset namer (Just source) [("power", natural power), counts (fmap (R.Number . snd) candidates)] (Nothing, Nothing) (fmap (object namer . fst) candidates)
   -- CR 701.59a / 406.2: any of them, whose total tally the engine judges, and
   -- under @"counts"@ each one's tally; how the total compares where it is not
   -- a floor, and the fewest where there is one (Fabrication Foundry's).
@@ -577,7 +579,7 @@ offerOf namer gs prompt = case prompt of
                  Monad.guard (comparison /= Comparison.AtLeast)
                  [("comparison", R.Text (Text.pack (show comparison)))]
              )
-          <> [counts candidates]
+          <> [counts (fmap (tallyShare namer . snd) candidates)]
       )
       (if fewest > 0 then Just fewest else Nothing, Nothing)
       (fmap (object namer . fst) candidates)
@@ -967,17 +969,26 @@ costNamed namer offered = case offered of
   OptionalCostSource.OfKeyword keyword -> ("keyword", Reply.encode (Reply.viaCodec Codec.Keyword.codec) namer keyword)
   OptionalCostSource.Printed index -> ("printed", natural index)
 
--- | What each candidate of a threshold prompt adds toward its total, in the
+-- | What each candidate of a threshold prompt brings to its total, in the
 -- order @"among"@ lists them.
-counts :: [(ObjectId.ObjectId, Integer)] -> (String, R.Reply)
-counts candidates = ("counts", R.Array (fmap (R.Number . snd) candidates))
+counts :: [R.Reply] -> (String, R.Reply)
+counts brought = ("counts", R.Array brought)
+
+-- | A number, or the card types held, each counted once over the group (CR
+-- 205.2a).
+tallyShare :: Reply.Namer -> TallyShare.TallyShare -> R.Reply
+tallyShare namer brought = case brought of
+  TallyShare.Amount n -> R.Number n
+  TallyShare.Holds types -> Reply.encode (Reply.setOf (Reply.viaCodec Codec.CardType.codec)) namer types
 
 -- | The field a threshold exile's total is told under: "manaValue", or
--- "blackManaSymbols" for Baron Helmut Zemo's boast.
+-- "blackManaSymbols" for Baron Helmut Zemo's boast, "cardTypes" for Nethergoyf's
+-- escape.
 tallyKey :: CardTally.CardTally -> String
 tallyKey tally = case tally of
   CardTally.ManaValue -> "manaValue"
   CardTally.ManaSymbolsOf color -> fmap Char.toLower (show color) <> "ManaSymbols"
+  CardTally.CardTypes -> "cardTypes"
 
 zoneName :: Zone.Zone -> Text.Text
 zoneName z = Text.pack $ case z of

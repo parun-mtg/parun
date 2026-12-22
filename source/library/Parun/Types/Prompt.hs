@@ -93,6 +93,7 @@ import qualified Parun.Types.StickerRef as StickerRef
 import qualified Parun.Types.StoredResult as StoredResult
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
+import qualified Parun.Types.TallyShare as TallyShare
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TargetCount as TargetCount
 import qualified Parun.Types.TextWord as TextWord
@@ -898,9 +899,9 @@ data Prompt r where
   -- as a threshold, which is ChooseForTotalPower\'s relation to ChooseTaps
   -- -- and NEVER elided for its reason: whether the answer is forced is a
   -- question about subsets, so eliding it would decide for the player. Each
-  -- candidate carries its tally, so the answerer can judge a total without
+  -- candidate carries its share of it, so the answerer can judge a total without
   -- reading the board.
-  ChooseExilesTotalling :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardTally.CardTally -> [(ObjectId.ObjectId, Integer)] -> Comparison.Comparison -> Natural.Natural -> Natural.Natural -> Prompt (Set.Set ObjectId.ObjectId)
+  ChooseExilesTotalling :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardTally.CardTally -> [(ObjectId.ObjectId, TallyShare.TallyShare)] -> Comparison.Comparison -> Natural.Natural -> Natural.Natural -> Prompt (Set.Set ObjectId.ObjectId)
   -- | Any number of the candidates, the empty set included, at most the Natural
   -- where there is one; the AnyNumberOf says what they are and what is done to
   -- them. Asked at one candidate, where declining is a second answer, and

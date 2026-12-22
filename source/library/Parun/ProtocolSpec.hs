@@ -69,6 +69,7 @@ import qualified Parun.Types.BallotChoice as BallotChoice
 import qualified Parun.Types.Board as Board
 import qualified Parun.Types.CandidateCost as CandidateCost
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.CardTally as CardTally
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoosePawprints as ChoosePawprints
 import qualified Parun.Types.ClauseIndex as ClauseIndex
@@ -154,6 +155,7 @@ import qualified Parun.Types.Staged as Staged
 import qualified Parun.Types.StoredResult as StoredResult
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
+import qualified Parun.Types.TallyShare as TallyShare
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TargetCount as TargetCount
 import qualified Parun.Types.TeamId as TeamId
@@ -465,6 +467,7 @@ spec s registry = Spec.describe s "Protocol" $ do
     Spec.assertEqWith s "no more than there are" (bounds (Prompt.ChooseTaps alice S.alice o7 TapState.Tapped [o9] 2)) [Just (PromptOffer.object Protocol.namer o7), Just (R.Number 1), Just (R.Number 1)]
     Spec.assertEqWith s "CR 702.167a one or more is a least" (bounds (Prompt.ChooseMaterials alice S.alice o7 [o9, o11] 1 True)) [Just (PromptOffer.object Protocol.namer o7), Just (R.Number 1), Nothing]
     Spec.assertEqWith s "CR 702.122a a power threshold, unbounded, each candidate's power told" (fmap (\key -> field key (PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseForTotalPower alice S.alice o7 TotalPowerAct.Tap [(o9, 4), (o11, 1)] 3))) ["power", "least", "most", "counts"]) [Just (R.Number 3), Nothing, Nothing, Just (R.Array [R.Number 4, R.Number 1])]
+    Spec.assertEqWith s "CR 205.2a a card type threshold, each candidate's types told" (fmap (\key -> field key (PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseExilesTotalling alice S.alice o7 CardTally.CardTypes [(o9, TallyShare.Holds (Set.fromList [CardType.Artifact, CardType.Land])), (o11, TallyShare.Holds (Set.singleton CardType.Instant))] Comparison.AtLeast 3 0))) ["cardTypes", "least", "counts"]) [Just (R.Number 3), Nothing, Just (R.Array [R.Array [R.Text (Text.pack "Artifact"), R.Text (Text.pack "Land")], R.Array [R.Text (Text.pack "Instant")]])]
     Spec.assertEqWith s "any number up to the most" (bounds (Prompt.ChooseAnyNumber alice S.alice o7 AnyNumberOf.ToExile [o9, o11] (Just 1) Seq.empty)) [Just (PromptOffer.object Protocol.namer o7), Just (R.Number 0), Just (R.Number 1)]
     Spec.assertEqWith s "CR 608.2d one loop member is exactly one" (bounds (Prompt.ChooseLoopMembers alice S.alice o7 LoopMembers.One [Recipient.ToCreature o9, Recipient.ToPlayer S.bob])) [Just (PromptOffer.object Protocol.namer o7), Just (R.Number 1), Just (R.Number 1)]
     Spec.assertEqWith s "recipients read back as the answer" (fmap (Protocol.decodeAnswer loop . R.Array) (field "among" (PromptOffer.offerOf Protocol.namer gs loop) >>= arrayOf)) (Just (Right (Set.fromList [Recipient.ToCreature o9, Recipient.ToPlayer S.bob])))

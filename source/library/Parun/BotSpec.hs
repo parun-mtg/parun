@@ -138,6 +138,7 @@ import qualified Parun.Types.StickerRef as StickerRef
 import qualified Parun.Types.StoredResult as StoredResult
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
+import qualified Parun.Types.TallyShare as TallyShare
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TargetCount as TargetCount
 import qualified Parun.Types.TextWord as TextWord
@@ -551,13 +552,25 @@ spec s registry = Spec.describe s "Bot" $ do
   -- values 0, 2, 3 and 1 likewise. Out of reach, the fixed answer.
   Spec.it s "taps or exiles any group whose total reaches the threshold" $ do
     let candidates = fmap ObjectId.MkObjectId [8, 9, 10, 11]
+        valued :: [a] -> [(ObjectId.ObjectId, a)]
         valued = zip candidates
         reaching :: [Integer] -> Integer -> Set.Set (Set.Set ObjectId.ObjectId)
         reaching values threshold =
           Set.fromList
             (fmap (Set.fromList . fmap fst) (filter (\group -> Foldable.sum (fmap snd group) >= threshold) (List.subsequences (valued values))))
     Spec.assertEqWith s "crews" (drawn (Prompt.ChooseForTotalPower decider S.alice oid TotalPowerAct.Tap (valued [2, 1, -1, 3]) 3)) (reaching [2, 1, -1, 3] 3)
-    Spec.assertEqWith s "collects" (drawn (Prompt.ChooseExilesTotalling decider S.alice oid CardTally.ManaValue (valued [0, 2, 3, 1]) Comparison.AtLeast 4 0)) (reaching [0, 2, 3, 1] 4)
+    Spec.assertEqWith s "collects" (drawn (Prompt.ChooseExilesTotalling decider S.alice oid CardTally.ManaValue (valued (fmap TallyShare.Amount [0, 2, 3, 1])) Comparison.AtLeast 4 0)) (reaching [0, 2, 3, 1] 4)
+    -- CR 205.2a: three types, each counted once, so the creature beside the
+    -- artifact creature adds none.
+    let types =
+          valued
+            [ Set.fromList [CardType.Artifact, CardType.Creature],
+              Set.singleton CardType.Creature,
+              Set.singleton CardType.Land,
+              Set.singleton CardType.Instant
+            ]
+        covering = Set.fromList (fmap (Set.fromList . fmap fst) (filter ((>= 3) . Set.size . foldMap snd) (List.subsequences types)))
+    Spec.assertEqWith s "covers" (drawn (Prompt.ChooseExilesTotalling decider S.alice oid CardTally.CardTypes (fmap (fmap TallyShare.Holds) types) Comparison.AtLeast 3 0)) covering
     Spec.assertEqWith s "out of reach" (drawn (Prompt.ChooseForTotalPower decider S.alice oid TotalPowerAct.Tap (valued [1, 1, -1, 0]) 3)) (Set.singleton (Set.fromList candidates))
     Spec.assertEqWith s "sacrifices none out of reach" (drawn (Prompt.ChooseForTotalPower decider S.alice oid TotalPowerAct.Sacrifice (valued [1, 1, -1, 0]) 3)) (Set.singleton Set.empty)
 
