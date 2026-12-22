@@ -1320,7 +1320,8 @@ rollToVisit runSubgame pid = do
 -- kept die's final result beside the player who threw its final natural result
 -- and the natural result of the die's first roll, with its thrower, none where
 -- a coin gave it; each reroll's is recorded with the reroll (`throwSettled`).
--- `ignore` is the instruction's own CR 706.6 ignore (Parun.Types.RollDie's), and
+-- `ignore` is the instruction's own CR 706.6 ignore (what
+-- Parun.Types.RollDie's `keep` leaves out), and
 -- `perDie` its own modifier (CR 706.2). Shared by
 -- Effect.RollDie's arm and CR 701.52a's roll to visit, which records nothing
 -- here: each caller records its own events.

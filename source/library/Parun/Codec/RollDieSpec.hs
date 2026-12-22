@@ -27,7 +27,7 @@ spec s = Spec.describe s "Parun.Codec.RollDie" $ do
       RollDie.MkRollDie
         { RollDie.sides = 20,
           RollDie.count = Quantity.Literal 1,
-          RollDie.ignore = 0,
+          RollDie.keep = Nothing,
           RollDie.modifier = Nothing,
           RollDie.reading = DiceReading.ChooseOne,
           RollDie.slot = SlotName.MkSlotName (Text.pack "result"),
@@ -46,7 +46,7 @@ spec s = Spec.describe s "Parun.Codec.RollDie" $ do
       RollDie.MkRollDie
         { RollDie.sides = 20,
           RollDie.count = Quantity.Literal 1,
-          RollDie.ignore = 0,
+          RollDie.keep = Nothing,
           RollDie.modifier = Just (Quantity.Literal 3),
           RollDie.reading = DiceReading.ChooseOne,
           RollDie.slot = SlotName.MkSlotName (Text.pack "result"),
@@ -66,7 +66,7 @@ spec s = Spec.describe s "Parun.Codec.RollDie" $ do
       RollDie.MkRollDie
         { RollDie.sides = 6,
           RollDie.count = Quantity.Literal 2,
-          RollDie.ignore = 0,
+          RollDie.keep = Nothing,
           RollDie.modifier = Nothing,
           RollDie.reading = DiceReading.ChooseOne,
           RollDie.slot = SlotName.MkSlotName (Text.pack "chosen"),
@@ -85,7 +85,7 @@ spec s = Spec.describe s "Parun.Codec.RollDie" $ do
       RollDie.MkRollDie
         { RollDie.sides = 6,
           RollDie.count = Quantity.InSlot (SlotName.MkSlotName (Text.pack "X")),
-          RollDie.ignore = 0,
+          RollDie.keep = Nothing,
           RollDie.modifier = Nothing,
           RollDie.reading = DiceReading.Total,
           RollDie.slot = SlotName.MkSlotName (Text.pack "total"),
@@ -104,7 +104,7 @@ spec s = Spec.describe s "Parun.Codec.RollDie" $ do
       RollDie.MkRollDie
         { RollDie.sides = 20,
           RollDie.count = Quantity.Literal 1,
-          RollDie.ignore = 0,
+          RollDie.keep = Nothing,
           RollDie.modifier = Nothing,
           RollDie.reading = DiceReading.ChooseOne,
           RollDie.slot = SlotName.MkSlotName (Text.pack "result"),
@@ -123,7 +123,7 @@ spec s = Spec.describe s "Parun.Codec.RollDie" $ do
       RollDie.MkRollDie
         { RollDie.sides = 6,
           RollDie.count = Quantity.Literal 5,
-          RollDie.ignore = 0,
+          RollDie.keep = Nothing,
           RollDie.modifier = Nothing,
           RollDie.reading = DiceReading.ChooseOne,
           RollDie.slot = SlotName.MkSlotName (Text.pack "result"),
@@ -134,7 +134,7 @@ spec s = Spec.describe s "Parun.Codec.RollDie" $ do
         }
       " {\"count\":{\"type\":\"Literal\",\"value\":5},\"sides\":6,\"slot\":\"result\",\"store\":\"self\"} "
   Spec.it s "has a schema" $ Common.assertHasSchema s RollDie.codec
-  -- CR 706.6's ignore, Berserker's Frenzy's wire form: an always-defaulted
+  -- CR 706.6's kept roll, Berserker's Frenzy's wire form: an always-defaulted
   -- field would round-trip vacuously.
   Spec.it s "two dice ignoring the lower" $
     Common.assertCodec
@@ -143,7 +143,7 @@ spec s = Spec.describe s "Parun.Codec.RollDie" $ do
       RollDie.MkRollDie
         { RollDie.sides = 20,
           RollDie.count = Quantity.Literal 2,
-          RollDie.ignore = 1,
+          RollDie.keep = Just 1,
           RollDie.modifier = Nothing,
           RollDie.reading = DiceReading.ChooseOne,
           RollDie.slot = SlotName.MkSlotName (Text.pack "result"),
@@ -152,4 +152,4 @@ spec s = Spec.describe s "Parun.Codec.RollDie" $ do
           RollDie.extreme = Nothing,
           RollDie.store = Nothing
         }
-      " {\"count\":{\"type\":\"Literal\",\"value\":2},\"ignore\":1,\"sides\":20,\"slot\":\"result\"} "
+      " {\"count\":{\"type\":\"Literal\",\"value\":2},\"keep\":1,\"sides\":20,\"slot\":\"result\"} "
