@@ -34,6 +34,9 @@ data SeatView = MkSeatView
     counters :: Map.Map PlayerCounterKind.PlayerCounterKind Natural.Natural,
     handSize :: Natural.Natural,
     hand :: [ObjectView.ObjectView],
+    -- | CR 400.2: the unseen cards of `handSize` the viewer saw earlier and
+    -- can still be sure are in the hand (Parun.Engine.PlayerView.knownHand).
+    knownHand :: [ObjectView.ObjectView],
     librarySize :: Natural.Natural,
     library :: [ObjectView.ObjectView],
     graveyard :: [ObjectView.ObjectView],

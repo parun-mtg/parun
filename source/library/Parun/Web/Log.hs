@@ -225,7 +225,7 @@ linking known reading t =
 -- one only a witnessed move, look or reveal showed (Wording.recalled).
 linkable :: PlayerView.PlayerView -> Map.Map Text.Text ObjectId.ObjectId
 linkable view =
-  let shown = PlayerView.battlefield view <> PlayerView.stack view <> Foldable.concatMap (\seat -> SeatView.hand seat <> SeatView.graveyard seat <> SeatView.exile seat <> SeatView.ante seat) (PlayerView.seats view)
+  let shown = PlayerView.battlefield view <> PlayerView.stack view <> Foldable.concatMap (\seat -> SeatView.hand seat <> SeatView.knownHand seat <> SeatView.graveyard seat <> SeatView.exile seat <> SeatView.ante seat) (PlayerView.seats view)
       remembered = do
         oid <- Map.keys (Wording.snapshots view)
         Monad.guard (Map.notMember oid (Wording.objects view))

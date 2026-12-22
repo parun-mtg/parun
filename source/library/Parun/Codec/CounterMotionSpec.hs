@@ -18,10 +18,17 @@ spec s = Spec.describe s "Parun.Codec.CounterMotion" $ do
       CounterMotion.codec
       (CounterMotion.Put PlayerRelation.You)
       " {\"type\":\"Put\",\"value\":\"You\"} "
+  -- Divine Intervention's "when you remove".
+  Spec.it s "Removed by a player" $
+    Common.assertCodec
+      s
+      CounterMotion.codec
+      (CounterMotion.Removed (Just PlayerRelation.You))
+      " {\"type\":\"Removed\",\"value\":\"You\"} "
   Spec.it s "Removed" $
     Common.assertCodec
       s
       CounterMotion.codec
-      CounterMotion.Removed
+      (CounterMotion.Removed Nothing)
       " {\"type\":\"Removed\"} "
   Spec.it s "has a schema" $ Common.assertHasSchema s CounterMotion.codec

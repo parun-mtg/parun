@@ -18,6 +18,9 @@ spec s = Spec.describe s "Parun.Web.Route" $ do
           Route.MkJoin Route.MkUnderWay,
           Route.MkDecks Nothing,
           Route.MkDecks (Just (Text.pack "saved/My deck")),
+          Route.MkCards Nothing,
+          Route.MkCards (Just (Text.pack "Fire // Ice")),
+          Route.MkCards (Just (Text.pack "R&D's Secret Lair")),
           Route.MkBuild Nothing,
           Route.MkBuild (Just (Text.pack "starter/red")),
           Route.MkReplays,
@@ -36,6 +39,9 @@ spec s = Spec.describe s "Parun.Web.Route" $ do
 
     Spec.it s "names a game played on from a position by branch" $ do
       Spec.assertEq s (Route.render (Route.MkReplay Route.MkPlayingOn (Web.Replay.MkPlayed (Text.pack "17")) 2)) (Text.pack "?game=17&at=2&branch")
+
+    Spec.it s "names the Cards screen by cards, and the card on it" $ do
+      Spec.assertEq s (fmap (Route.render . Route.MkCards) [Nothing, Just (Text.pack "Shock")]) (fmap Text.pack ["?cards", "?cards=Shock"])
 
     Spec.it s "names the join screen by join, the offer left to the fragment" $ do
       Spec.assertEq s (Route.render (Route.MkJoin Route.MkGathering)) (Text.pack "?join")

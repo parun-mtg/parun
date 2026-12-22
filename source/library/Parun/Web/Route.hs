@@ -27,6 +27,8 @@ data Route
     MkJoin Stage
   | -- | The Decks screen, this deck selected if any.
     MkDecks (Maybe Text.Text)
+  | -- | The Cards screen, on the card of this name if any.
+    MkCards (Maybe Text.Text)
   | -- | The builder, on this deck if any.
     MkBuild (Maybe Text.Text)
   | -- | The list of replays.
@@ -67,6 +69,7 @@ fields route =
         MkJoin MkSeated -> [(Text.pack "seated", Text.empty)]
         MkJoin MkUnderWay -> [(Text.pack "rejoin", Text.empty)]
         MkDecks deck -> named "decks" deck
+        MkCards card -> named "cards" card
         MkBuild deck -> named "build" deck
         MkReplays -> [(Text.pack "replays", Text.empty)]
         MkReplay way source at ->
@@ -111,5 +114,6 @@ parse query =
             MkJoin MkSeated <$ field "seated",
             MkJoin MkUnderWay <$ field "rejoin",
             MkDecks <$> named "decks",
+            MkCards <$> named "cards",
             MkBuild <$> named "build"
           ]

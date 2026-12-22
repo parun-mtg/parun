@@ -1283,7 +1283,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.CountersMoved
       | ObjectSnapshot.zone (CountersPlaced.snapshot placed) == Zone.Battlefield ->
           fmap
-            (\view -> (asSnapshotted gs (CountersPlaced.snapshot placed) view) {Filter.countersMovedThisTurn = Map.singleton (Just (CountersPlaced.putter placed), CountersPlaced.kind placed) (Natural.Extra.minusSaturating (CountersPlaced.after placed) (CountersPlaced.before placed))})
+            (\view -> (asSnapshotted gs (CountersPlaced.snapshot placed) view) {Filter.countersMovedThisTurn = Map.singleton (Right (CountersPlaced.putter placed), CountersPlaced.kind placed) (Natural.Extra.minusSaturating (CountersPlaced.after placed) (CountersPlaced.before placed))})
             (orLastKnown viewOf gs (CountersPlaced.object placed))
       | otherwise -> Nothing
     EventShape.MovedBetween {} -> Nothing
@@ -1311,7 +1311,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.CountersMoved
       | ObjectSnapshot.zone (CounterChange.snapshot change) == Zone.Battlefield ->
           fmap
-            (\view -> (asSnapshotted gs (CounterChange.snapshot change) view) {Filter.countersMovedThisTurn = Map.singleton (Nothing, CounterChange.kind change) (Natural.Extra.minusSaturating (CounterChange.before change) (CounterChange.after change))})
+            (\view -> (asSnapshotted gs (CounterChange.snapshot change) view) {Filter.countersMovedThisTurn = Map.singleton (Left (CounterChange.remover change), CounterChange.kind change) (Natural.Extra.minusSaturating (CounterChange.before change) (CounterChange.after change))})
             (orLastKnown viewOf gs (CounterChange.object change))
       | otherwise -> Nothing
     EventShape.MovedBetween {} -> Nothing
@@ -1927,17 +1927,18 @@ tappedToPayThisTurn oid gs =
    in Set.fromList (Maybe.mapMaybe (paidByIt . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))
 
 -- CR 122.6 / 122.6a: how many counters of each kind moved on this object
--- this turn, a put beside its putter and a removal beside Nothing.
+-- this turn, a put beside its putter on the Right and a removal beside its
+-- remover, if any, on the Left.
 -- Event.putCounters records a placement that landed nothing as no event, so a
 -- counter a replacement removed entirely was never put; Event.removeCounters
 -- likewise records no removal of nothing.
-countersMovedThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Map.Map (Maybe PlayerId.PlayerId, CounterKind.CounterKind Keyword.Type.Keyword) Natural.Natural
+countersMovedThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Map.Map (Either (Maybe PlayerId.PlayerId) PlayerId.PlayerId, CounterKind.CounterKind Keyword.Type.Keyword) Natural.Natural
 countersMovedThisTurn oid gs =
   let movedOnIt event = case event of
         GameEvent.CountersPut placed
-          | CountersPlaced.object placed == oid -> Just ((Just (CountersPlaced.putter placed), CountersPlaced.kind placed), Natural.Extra.minusSaturating (CountersPlaced.after placed) (CountersPlaced.before placed))
+          | CountersPlaced.object placed == oid -> Just ((Right (CountersPlaced.putter placed), CountersPlaced.kind placed), Natural.Extra.minusSaturating (CountersPlaced.after placed) (CountersPlaced.before placed))
         GameEvent.CountersRemoved change
-          | CounterChange.object change == oid -> Just ((Nothing, CounterChange.kind change), Natural.Extra.minusSaturating (CounterChange.before change) (CounterChange.after change))
+          | CounterChange.object change == oid -> Just ((Left (CounterChange.remover change), CounterChange.kind change), Natural.Extra.minusSaturating (CounterChange.before change) (CounterChange.after change))
         _ -> Nothing
    in Map.fromListWith (+) (Maybe.mapMaybe (movedOnIt . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))
 

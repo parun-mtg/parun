@@ -4148,7 +4148,10 @@ library
     Parun.Web.Card
     Parun.Web.CardIndex
     Parun.Web.CardIndexSpec
+    Parun.Web.Cards
+    Parun.Web.CardSearch
     Parun.Web.CardSpec
+    Parun.Web.CardsSpec
     Parun.Web.Clock
     Parun.Web.ClockSpec
     Parun.Web.DeckBrowser

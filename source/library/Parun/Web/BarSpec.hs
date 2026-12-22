@@ -22,6 +22,9 @@ spec s = Spec.describe s "Parun.Web.Bar" $ do
       Spec.assertEqWith s "current" (Text.isInfixOf (Text.pack "aria-current=\"page\">Decks</button>") page) True
       Spec.assertEqWith s "once" (Text.count (Text.pack "aria-current") page) 1
 
+    Spec.it s "leads to the cards beside the decks" $ do
+      Spec.assertEq s (fmap Bar.title [minBound .. maxBound]) ["Home", "Play", "Decks", "Cards", "Replays"]
+
     Spec.it s "carries the settings button page.js opens the menu from" $ do
       Spec.assertEq s (Text.isInfixOf (Text.pack "aria-label=\"Settings\" aria-haspopup=\"true\" aria-controls=\"settings\" data-settings=\"\"") (Html.toText (Bar.view Nothing))) True
 

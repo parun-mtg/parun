@@ -8124,7 +8124,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (Foldable.any (Either.isLeft . CounterTrigger.kind) (watched face) && not (offending face)) "Fabrication Module's energy on its controller is accepted"
     Spec.assertBool s (offending (doctor selfHeld)) "a Self holder is rejected"
     Spec.assertBool s (offending (doctor (rewrite (\t -> t {CounterTrigger.holder = CounterHolder.Permanent (Filter.Type.And []) Nothing})))) "a holder admitting no player is rejected"
-    Spec.assertBool s (offending (doctor (rewrite (\t -> t {CounterTrigger.motion = CounterMotion.Removed})))) "a removal is rejected"
+    Spec.assertBool s (offending (doctor (rewrite (\t -> t {CounterTrigger.motion = CounterMotion.Removed Nothing})))) "a removal is rejected"
     Spec.assertBool s (offending (doctor (\c -> TriggerCondition.AnyOf [selfHeld c]))) "one inside an AnyOf is rejected"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 701.46a: an adapting face writes Effect.Adapt, the one arm reading

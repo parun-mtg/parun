@@ -4588,6 +4588,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Mesmerizing Dose", 1), -- Claustrophobia's entering tap, before a proliferate
         ("Blossombind", 1), -- Claustrophobia's wording
         ("Unquenchable Thirst", 1), -- Claustrophobia's wording, behind a Desert check
+        ("So Shiny", 1), -- Claustrophobia's tap, behind a token check
         ("Frozen in Ice", 1), -- Claustrophobia's wording
         ("Starlight Snare", 1), -- Claustrophobia's wording
         ("Ringing Strike Mastery", 1), -- Claustrophobia's wording
@@ -5223,7 +5224,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       ( CardSpec.counterKindFilters plain,
         CardSpec.effectFilters (Effect.RemoveCounters (RemoveCounters.MkRemoveCounters plain one (ObjectRef.InSlot slot) Nothing)),
         CardSpec.quantityFilters (Quantity.Type.ObjectCounters plain),
-        CardSpec.triggerConditionFilters (TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind plain)) CounterMotion.Removed CounterHolder.Self (Just 0) CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))))
+        CardSpec.triggerConditionFilters (TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind plain)) (CounterMotion.Removed Nothing) CounterHolder.Self (Just 0) CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))))
       )
       ([], [], [], [])
     -- The same pair over the three number-shaped roads: a plain kind inside the

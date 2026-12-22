@@ -37,8 +37,11 @@ import qualified Parun.Trustworthy.Directory as Directory
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.Cycling as Cycling
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Devour as Devour
+import qualified Parun.Types.Emerge as Emerge
+import qualified Parun.Types.Equip as Equip
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.TypeLine as TypeLine
@@ -126,13 +129,17 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
   -- The witness that the payload tables are complete over the pool: every
   -- keyword a pool card carries that prints as one line of a name and a
   -- number, a mana cost (CR 107.4) or both reads back as itself, except where
-  -- the name carries a filter (devour and splice) or the payload means more
-  -- than it prints (backup, CR 702.165a).
+  -- the name carries a filter (devour, splice, typecycling, and equip and
+  -- emerge with a quality) or the payload means more than it prints (backup, CR
+  -- 702.165a).
   Spec.it s "keyword reads back each pool keyword printed with a number or a mana cost" $ do
     let excluded k = case k of
           Keyword.Type.Backup _ -> True
           Keyword.Type.Devour d -> Maybe.isJust (Devour.quality d)
           Keyword.Type.Splice _ -> True
+          Keyword.Type.Cycling c -> Maybe.isJust (Cycling.searchFor c)
+          Keyword.Type.Equip e -> Maybe.isJust (Equip.quality e)
+          Keyword.Type.Emerge e -> Maybe.isJust (Emerge.quality e)
           _ -> False
         keywords =
           Set.fromList
@@ -219,7 +226,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
   Spec.it s "candidate leaves out a card it would have to guess at" $ do
     let reason json = Common.parse (Text.pack json) >>= Monad.void . Ingest.candidate
     Spec.assertEq s (reason "{\"name\":\"X\",\"manaCost\":\"{1}\",\"supertypes\":[],\"types\":[\"Creature\"],\"subtypes\":[],\"power\":\"1\",\"toughness\":\"1\",\"text\":\"Ward\8212Pay 3 life\"}") (Left (Text.pack "text: ward\8212pay 3 life"))
-    Spec.assertEq s (reason "{\"name\":\"X\",\"manaCost\":\"{1}\",\"supertypes\":[],\"types\":[\"Artifact\"],\"subtypes\":[\"Equipment\"],\"text\":\"Equip planeswalker {1}\"}") (Left (Text.pack "text: equip planeswalker {1}"))
+    Spec.assertEq s (reason "{\"name\":\"X\",\"manaCost\":\"{1}\",\"supertypes\":[],\"types\":[\"Artifact\"],\"subtypes\":[\"Equipment\"],\"text\":\"Equip legendary creature {1}\"}") (Left (Text.pack "text: equip legendary creature {1}"))
     Spec.assertEq s (reason "{\"name\":\"X\",\"manaCost\":\"{1}\",\"supertypes\":[],\"types\":[\"Creature\"],\"subtypes\":[],\"power\":\"*\",\"toughness\":\"1\",\"text\":null}") (Left (Text.pack "power/toughness: *"))
     Spec.assertEq s (reason "{\"name\":\"X // Y\",\"faces\":[]}") (Left (Text.pack "faces: more than one"))
     Spec.assertEq s (reason "{\"name\":\"X\",\"manaCost\":null,\"supertypes\":[],\"types\":[\"Vanguard\"],\"subtypes\":[],\"text\":null,\"hand\":\"+1\"}") (Left (Text.pack "vanguard: one modifier without the other"))

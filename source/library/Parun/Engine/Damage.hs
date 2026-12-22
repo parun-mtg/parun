@@ -1377,7 +1377,7 @@ processDamage settle events = do
         let was = countersOn kind oid before
             now = countersOn kind oid after
          in case Projection.objectSnapshot oid before of
-              Just snapshot | was > now -> [GameEvent.CountersRemoved (CounterChange.MkCounterChange oid kind was now snapshot)]
+              Just snapshot | was > now -> [GameEvent.CountersRemoved (CounterChange.MkCounterChange oid kind was now snapshot Nothing)]
               _ -> []
       -- The `was > now` guard above already subsumes the card-type classification,
       -- so this folds both kinds over every hit permanent rather than asking which

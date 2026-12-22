@@ -71,6 +71,7 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TypeLine as TypeLine
+import qualified Parun.Types.Vanguard as Vanguard
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 import qualified Parun.Web.Art as Art
@@ -83,7 +84,8 @@ import qualified Parun.Web.Side as Side
 
 -- | How a tile looks beyond the object itself, and what tapping it sends.
 data Cue msg = MkCue
-  { -- | Extra classes: "playable", "choosable", "chosen", "offered", "reads".
+  { -- | Extra classes: "playable", "choosable", "chosen", "offered", "reads",
+    -- `remembered`.
     marks :: [String],
     tap :: msg,
     -- | What a pointer resting on the tile sends, what leaving it does, and
@@ -104,6 +106,11 @@ data Pointer
   | MkBlocks ObjectId.ObjectId
   | MkTargets Recipient.Recipient
   deriving (Eq, Show)
+
+-- | The mark of a card the seat saw earlier and cannot see now
+-- (SeatView.knownHand).
+remembered :: String
+remembered = "remembered"
 
 -- | Whether the prompt lets the seat pick the tile's object.
 picking :: Cue msg -> Bool
@@ -142,7 +149,7 @@ tile naming view cue o = case ObjectView.characteristics o of
              )
           <> (Monad.guard (not (Foldable.null (targetedBy view (ObjectView.object o)))) *> ["targeted"])
       )
-      ([Element.attr "type" (Text.pack "button"), Element.attr "aria-label" (summary view cue o), Element.on "click" (tap cue)] <> peeking cue <> objectData view o <> proposing cue)
+      ([Element.attr "type" (Text.pack "button"), Element.attr "aria-label" (summary view cue o), Element.on "click" (tap cue)] <> (Monad.guard (Foldable.elem remembered (marks cue)) *> [Element.attr "title" (Text.pack "Seen earlier")]) <> peeking cue <> objectData view o <> proposing cue)
       ( foldMap (pure . Art.art) (artName view o)
           <> [ Element.el "span" ["top"] [] $ [Element.el "span" ["name"] [] [Element.text (Wording.nameOf view o)]] <> foldMap (pure . Mana.cost) (ObjectView.characteristics o >>= ProjectedCharacteristics.manaCost),
                -- Every tile has the same lines, each empty or cut short rather than
@@ -576,6 +583,7 @@ summary view cue o =
         | Foldable.elem "focused" (marks cue) = [Text.pack "blocking with it: choose the attacker it blocks"]
         | Foldable.elem "chosen" (marks cue) = [Text.pack "chosen"]
         | Foldable.elem "choosable" (marks cue) = [Text.pack "can be chosen"]
+        | Foldable.elem remembered (marks cue) = [Text.pack "Seen earlier"]
         | otherwise = []
       typed =
         (Monad.guard (isLegendary o) *> [Text.pack "legendary"])
@@ -1032,6 +1040,13 @@ printedStats f =
    in foldMap (\(p, t) -> [Element.el "span" ["pt"] [Element.attr "title" (Text.pack "Power and toughness")] [Element.string (number (Power.unwrap p) <> "/" <> number (Toughness.unwrap t))]]) ((,) <$> Face.power f <*> Face.toughness f)
         <> foldMap (\l -> [Element.el "span" ["pt", "loyalty"] [Element.attr "title" (Text.pack "Loyalty")] [Element.string (loyalty l)]]) (Face.loyalty f)
         <> foldMap (\d -> [Element.el "span" ["pt", "defense"] [Element.attr "title" (Text.pack "Defense")] [Element.string (show (Defense.unwrap d))]]) (Face.defense f)
+
+-- | CR 313.6, 313.7: a vanguard card's hand and life modifiers, as its lower
+-- corners print them.
+vanguardStats :: Vanguard.Vanguard -> [Html.Html msg]
+vanguardStats v =
+  let stat title label n = Element.el "span" ["pt"] [Element.attr "title" (Text.pack title)] [Element.string (label <> " " <> (if n > 0 then "+" else "") <> show n)]
+   in [stat "Hand modifier" "Hand" (Vanguard.handModifier v), stat "Life modifier" "Life" (Vanguard.lifeModifier v)]
 
 -- | The full type line: supertypes, card types, a dash, then the subtypes
 -- it spells out (shownSubtypes), of the object now or of a printed face.

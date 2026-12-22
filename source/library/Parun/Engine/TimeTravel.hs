@@ -131,4 +131,4 @@ timeTravel pid resolving = do
     Foldable.for_ offered $ \oid -> case Map.lookup oid answer of
       Nothing -> pure ()
       Just TimeTravelChoice.Add -> Monad.void (Event.putCounters (CounterCause.ByEffect pid) oid CounterKind.Time 1)
-      Just TimeTravelChoice.Remove -> Event.removeCounters oid CounterKind.Time 1
+      Just TimeTravelChoice.Remove -> Event.removeCounters (Just pid) oid CounterKind.Time 1

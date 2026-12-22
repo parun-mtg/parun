@@ -23,11 +23,11 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Web.Card as Web.Card
 import qualified Parun.Web.CardIndex as CardIndex
+import qualified Parun.Web.CardSearch as CardSearch
 import qualified Parun.Web.DeckBrowser as DeckBrowser
 import qualified Parun.Web.Element as Element
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Mana as Mana
-import qualified Text.Read as Read
 
 data Builder = MkBuilder
   { -- | Every card the deck may draw on, once indexed.
@@ -231,13 +231,11 @@ new named =
 update :: Event -> Text.Text -> Builder -> Builder
 update event typed builder =
   let withQuery f = builder {query = f (query builder), showing = CardIndex.cap}
-      toggle :: (Ord a) => a -> Set.Set a -> Set.Set a
-      toggle x xs = if Set.member x xs then Set.delete x xs else Set.insert x xs
    in case event of
-        MkSearch -> withQuery (\q -> q {CardIndex.text = typed})
-        MkToggleColour c -> withQuery (\q -> q {CardIndex.wanted = toggle c (CardIndex.wanted q)})
-        MkToggleKind k -> withQuery (\q -> q {CardIndex.kinds = toggle k (CardIndex.kinds q)})
-        MkValue -> withQuery (\q -> q {CardIndex.valued = Read.readMaybe (Text.unpack typed)})
+        MkSearch -> withQuery (CardSearch.typing typed)
+        MkToggleColour c -> withQuery (CardSearch.togglingColour c)
+        MkToggleKind k -> withQuery (CardSearch.togglingKind k)
+        MkValue -> withQuery (CardSearch.valuing typed)
         MkMore -> builder {showing = showing builder + CardIndex.cap}
         MkAdd section card
           | section == DeckList.Side, pooledSide builder -> builder
@@ -417,9 +415,19 @@ deckColours builder = foldMap (\card -> foldMap CardIndex.colours (Map.lookup (c
 basics :: [CardName.CardName]
 basics = fmap (CardName.MkCardName . Text.pack) ["Plains", "Island", "Swamp", "Mountain", "Forest"]
 
--- | The card types a search may be narrowed to.
-searchKinds :: [CardType.CardType]
-searchKinds = [CardType.Creature, CardType.Instant, CardType.Sorcery, CardType.Artifact, CardType.Enchantment, CardType.Planeswalker, CardType.Battle, CardType.Land]
+-- | The search's events, as the builder's.
+searchEvents :: CardSearch.Events Event
+searchEvents =
+  CardSearch.MkEvents
+    { CardSearch.onText = MkSearch,
+      CardSearch.onColour = MkToggleColour,
+      CardSearch.onKind = MkToggleKind,
+      CardSearch.onValue = MkValue,
+      CardSearch.onFilters = MkToggleFilters,
+      CardSearch.onMore = MkMore,
+      CardSearch.onRead = MkRead,
+      CardSearch.onClose = MkCloseCard
+    }
 
 view :: Builder -> Html.Html Event
 view builder =
@@ -475,53 +483,22 @@ view builder =
       targets =
         Element.el "div" ["targets"] [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack "Add cards to")] $
           Element.el "span" ["choice-prompt"] [] [Element.string "Add to"]
-            : fmap (\(section, title, _) -> Element.el "button" (toggled (target builder == section)) [Element.attr "type" (Text.pack "button"), Element.attr "aria-pressed" (Text.pack (if target builder == section then "true" else "false")), Element.on "click" (MkTarget section)] [Element.string title]) (filter (\(_, _, offered') -> offered') [(DeckList.Main, "Deck", True), (DeckList.Side, "Sideboard", not (pooledSide builder)), (DeckList.Commander, "Commander", commanderZone), (planar, "Planar deck", True)])
-      reader card = Element.button ["card-name"] (MkRead card) [Element.text (named card)]
-      option current (value', label') =
-        Element.el
-          "option"
-          []
-          ([Element.attr "value" value'] <> (Monad.guard (current == value') *> [Element.attr "selected" Text.empty]))
-          [Element.text label']
-      toggled on =
-        ["toggle"] <> (Monad.guard on *> ["on"])
-      q = searchQuery builder
-      valueChoices = (Text.empty, Text.pack "Any mana value") : fmap (\n -> (Text.pack (show n), Text.pack (show n))) [0 .. 6 :: Int] <> [(Text.pack "7", Text.pack "7+")]
-      chosenValue = maybe Text.empty (Text.pack . show) (CardIndex.valued q)
-      results = case index builder of
-        Nothing -> [Element.el "p" ["empty"] [] [Element.string "Preparing the cards\x2026"]]
-        Just entries ->
-          let (count, shown) = CardIndex.search (showing builder) q entries
-              row e =
-                Element.el
-                  "div"
-                  (["result"] <> (Monad.guard (Map.member (CardIndex.name e) (zoneOf (target builder) builder)) *> ["in-deck"]))
-                  []
-                  $ [reader (CardIndex.name e)]
-                    <> foldMap (pure . Mana.cost) (CardIndex.cost e)
-                    <> [Element.el "span" ["type-line"] [] [Element.text (CardIndex.typeLine e)]]
-                    -- Empty while none are, so a card added keeps its row's
-                    -- buttons where a tap queued meanwhile finds them.
-                    <> [Element.el "span" ["copies"] [] (fmap (\n -> Element.string (show n <> " " <> whereIn (target builder))) (Maybe.maybeToList (Map.lookup (CardIndex.name e) (zoneOf (target builder) builder))))]
-                    <> ( do
-                           Monad.guard (target builder == DeckList.Main)
-                           most <- Maybe.maybeToList (capOf builder (CardIndex.name e))
-                           pure (Element.el "span" ["left"] [] [Element.string (show (most - min most (Map.findWithDefault 0 (CardIndex.name e) (deck builder))) <> " left")])
-                       )
-                    <> [adding (target builder) (CardIndex.name e)]
-           in ( do
-                  Monad.guard (count == 0)
-                  [Element.el "p" ["empty"] [] [Element.string "No card matches."]]
-              )
-                <> ( do
-                       Monad.guard (count > Seq.length shown)
-                       [Element.el "p" ["shown-count"] [] [Element.string ("Showing " <> show (Seq.length shown) <> " of " <> show count <> "; narrow the search, or show more.")]]
-                   )
-                <> ( do
-                       Monad.guard (count > 0)
-                       [Element.el "div" ["results", "panel"] [] (fmap row (Foldable.toList shown))]
-                   )
-                <> (Monad.guard (count > Seq.length shown) *> [Element.button ["show-more"] MkMore [Element.string ("Show " <> show (min CardIndex.cap (count - Seq.length shown)) <> " more")]])
+            : fmap (\(section, title, _) -> Element.el "button" (CardSearch.toggled (target builder == section)) [Element.attr "type" (Text.pack "button"), Element.attr "aria-pressed" (Text.pack (if target builder == section then "true" else "false")), Element.on "click" (MkTarget section)] [Element.string title]) (filter (\(_, _, offered') -> offered') [(DeckList.Main, "Deck", True), (DeckList.Side, "Sideboard", not (pooledSide builder)), (DeckList.Commander, "Commander", commanderZone), (planar, "Planar deck", True)])
+      reader = CardSearch.nameButton searchEvents
+      option = CardSearch.option
+      -- What a result shows of the deck, and its Add.
+      inDeck e =
+        ( Monad.guard (Map.member (CardIndex.name e) (zoneOf (target builder) builder)) *> ["in-deck"],
+          -- Empty while none are, so a card added keeps its row's buttons where
+          -- a tap queued meanwhile finds them.
+          [Element.el "span" ["copies"] [] (fmap (\n -> Element.string (show n <> " " <> whereIn (target builder))) (Maybe.maybeToList (Map.lookup (CardIndex.name e) (zoneOf (target builder) builder))))]
+            <> ( do
+                   Monad.guard (target builder == DeckList.Main)
+                   most <- Maybe.maybeToList (capOf builder (CardIndex.name e))
+                   pure (Element.el "span" ["left"] [] [Element.string (show (most - min most (Map.findWithDefault 0 (CardIndex.name e) (deck builder))) <> " left")])
+               )
+            <> [adding (target builder) (CardIndex.name e)]
+        )
       kindBlock title k =
         let these = List.sortOn (\l -> (DeckBrowser.value l, named (DeckBrowser.card l))) (filter (\l -> DeckBrowser.kind l == k) lines')
          in do
@@ -554,8 +531,6 @@ view builder =
                   Element.el "div" ["import-tools"] [] [Element.button ["primary"] MkUsePool [Element.string "Use this pool"], Element.button [] MkClosePool [Element.string "Cancel"]]
                 ]
             )
-      -- How many filters narrow the search, its text aside.
-      filtering = Set.size (CardIndex.wanted q) + Set.size (CardIndex.kinds q) + Foldable.length (Maybe.maybeToList (CardIndex.valued q))
       -- A narrow screen's deck, held at the top of the screen over the search
       -- or the deck it switches between: the count, the colours, the cards
       -- last added that are still in, and the switch.
@@ -585,26 +560,7 @@ view builder =
       keptNote = Monad.guard (not (Foldable.null (kept builder))) *> [Element.el "p" ["kept"] [] [Element.string "Also kept: ", Element.text (Text.intercalate (Text.pack ", ") (fmap (\(part, n) -> DeckList.heading part <> (if countsCards part then Text.pack " \x00b7 " <> Text.pack (show n) else Text.empty)) (kept builder)))]]
       reading' = do
         card <- reading builder
-        let found = Map.lookup (canonical builder card) (byName builder)
-        pure
-          ( Text.pack "card",
-            Element.el "section" ["card-reading"] [Element.attr "aria-label" (named card)] $
-              [Element.el "h2" [] [] [Element.text (named card)]]
-                <> fmap (\e -> Element.el "p" ["type-line"] [] [Element.text (CardIndex.typeLine e)]) (Maybe.maybeToList found)
-                <> Foldable.concat
-                  ( do
-                      e <- Maybe.maybeToList found
-                      (face, said') <- CardIndex.rules e
-                      pure
-                        ( ( do
-                              Monad.guard (Foldable.length (CardIndex.rules e) > 1)
-                              [Element.el "h3" ["face-name"] [] [Element.text face]]
-                          )
-                            <> Mana.oracle ["rules"] said'
-                        )
-                  )
-                <> [Element.button [] MkCloseCard [Element.string "Close"]]
-          )
+        pure (Text.pack "card", CardSearch.reader searchEvents card (Map.lookup (canonical builder card) (byName builder)))
       leave =
         do
           Monad.guard (leaving builder)
@@ -668,30 +624,15 @@ view builder =
               (["builder-body"] <> (Monad.guard (deckShown builder) *> ["deck-shown"]))
               []
               [ summary,
-                Element.el "section" ["builder-search"] [Element.attr "aria-label" (Text.pack "Cards")] $
-                  [ Element.el
-                      "div"
-                      ["search-row"]
-                      []
-                      [ Element.el "label" ["sr-only"] [Element.attr "for" (Text.pack "card-search")] [Element.string "Search cards"],
-                        Element.el "input" ["search"] [Element.attr "id" (Text.pack "card-search"), Element.attr "type" (Text.pack "search"), Element.attr "placeholder" (Text.pack "Search names and rules text"), Element.attr "autocomplete" (Text.pack "off"), Element.on "input" MkSearch] [],
-                        Element.el "button" (toggled (filtersOpen builder) <> ["filters-toggle"]) [Element.attr "type" (Text.pack "button"), Element.attr "aria-expanded" (Text.pack (if filtersOpen builder then "true" else "false")), Element.attr "aria-controls" (Text.pack "builder-filters"), Element.on "click" MkToggleFilters] [Element.string ("Filters" <> (if filtering > 0 then " \x00b7 " <> show filtering else ""))]
-                      ],
-                    Element.el
-                      "div"
-                      (["filters"] <> (Monad.guard (filtersOpen builder) *> ["open"]))
-                      [Element.attr "id" (Text.pack "builder-filters"), Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack "Filters")]
-                      $ [Element.el "div" ["colour-toggles"] [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack "Colours")] (fmap (\c -> DeckBrowser.colourToggle (Set.member c (CardIndex.wanted q)) (MkToggleColour c) c) [minBound .. maxBound])]
-                        <> [Element.el "select" ["mana-value", "deck-menu"] [Element.attr "aria-label" (Text.pack "Mana value"), Element.on "change" MkValue] (fmap (option chosenValue) valueChoices)]
-                        <> fmap (\k -> Element.el "button" (toggled (Set.member k (CardIndex.kinds q))) [Element.attr "type" (Text.pack "button"), Element.attr "aria-pressed" (Text.pack (if Set.member k (CardIndex.kinds q) then "true" else "false")), Element.on "click" (MkToggleKind k)] [Element.string (show k)]) searchKinds,
-                    targets
-                  ]
+                Element.el "section" ["card-search"] [Element.attr "aria-label" (Text.pack "Cards")] $
+                  CardSearch.controls searchEvents CardSearch.kinds (filtersOpen builder) (query builder)
+                    <> [targets]
                     -- No basic land goes in a planar deck (CR 901.3).
                     <> ( do
                            Monad.guard (target builder /= planar)
                            [Element.el "div" ["basics"] [] (fmap (\land -> Element.button ["basic"] (MkAdd (target builder) land) [Element.text (named land)]) basics)]
                        )
-                    <> results,
+                    <> CardSearch.results searchEvents inDeck (showing builder) (searchQuery builder) (index builder),
                 Element.el "section" ["builder-deck", "panel"] [Element.attr "aria-label" (Text.pack "Deck")] $
                   [Element.el "div" ["deck-head"] [] [Element.el "h2" [] [] [Element.string counted], Element.el "span" ["pips"] [Element.attr "aria-label" (Text.pack "Colours")] (fmap (Mana.symbol . Text.pack . Web.Card.letterUpper) (Set.toList (deckColours builder)))]]
                     <> ( do
@@ -816,21 +757,17 @@ open savedName offered text builder =
 setPool :: Text.Text -> [CardName.CardName] -> Builder -> Builder
 setPool code names builder = builder {scope = MkSetCards code names, showing = CardIndex.cap, pasting = Nothing, poolProblems = []}
 
--- | The builder with its cards indexed, and every way of naming one known.
+-- | The builder with its cards indexed, those no deck of its may hold left
+-- out, and every way of naming one known.
 withIndex :: Seq.Seq CardIndex.Entry -> Builder -> Builder
-withIndex entries builder =
-  let known =
+withIndex indexed builder =
+  let entries = Seq.filter CardIndex.buildable indexed
+      known =
         builder
           { -- By name, as the search wants them (CardIndex.search).
             index = Just (Seq.sortOn CardIndex.name entries),
             byName = Map.fromList (fmap (\e -> (CardIndex.name e, e)) (Foldable.toList entries)),
-            aliases =
-              Map.fromList
-                ( do
-                    e <- Foldable.toList entries
-                    alias <- CardName.unwrap (CardIndex.name e) : Text.intercalate (Text.pack " // ") (CardIndex.faceNames e) : CardIndex.faceNames e
-                    pure (Text.toCaseFold alias, CardIndex.name e)
-                )
+            aliases = CardIndex.aliasesOf entries
           }
       -- Every card the deck names, renamed as the index names it.
       rename :: Map.Map CardName.CardName Natural.Natural -> Map.Map CardName.CardName Natural.Natural
@@ -889,7 +826,7 @@ searchQuery builder =
       pile' = case target builder of
         DeckList.Supplementary pile -> Just pile
         _ -> Nothing
-   in (query builder) {CardIndex.among = fmap (Set.fromList . fmap (foldName . canonical builder)) among', CardIndex.pile = pile'}
+   in (query builder) {CardIndex.among = fmap (Set.fromList . fmap (foldName . canonical builder)) among', CardIndex.pile = CardIndex.MkPile pile'}
 
 -- | A pool's counts by the index's names.
 held :: Builder -> Map.Map CardName.CardName Natural.Natural

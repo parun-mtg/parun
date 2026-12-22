@@ -1267,11 +1267,11 @@ checkOnce instead boards = do
       -- fires once. Two records rather than one because the constructor carries a
       -- single kind and rule 704.5q removes both, which is Damage's posture for a
       -- permanent that is a battle and a planeswalker at once.
-      annihilate g (oid, n) = Foldable.foldl' (\h kind -> Event.removeCountersPure oid kind n h) g [CounterKind.PlusOnePlusOne, CounterKind.MinusOneMinusOne]
+      annihilate g (oid, n) = Foldable.foldl' (\h kind -> Event.removeCountersPure Nothing oid kind n h) g [CounterKind.PlusOnePlusOne, CounterKind.MinusOneMinusOne]
       annihilated = Foldable.foldl' annihilate drained annihilations
       -- CR 704.5r's removal through the same funnel, one record per permanent
       -- per kind for the reason above.
-      recorded = Foldable.foldl' (\g (oid, kind, n) -> Event.removeCountersPure oid kind n g) annihilated overLimit
+      recorded = Foldable.foldl' (\g (oid, kind, n) -> Event.removeCountersPure Nothing oid kind n g) annihilated overLimit
       -- CR 704.5aa: "that player's speed becomes 1", applied to the players
       -- classified from the pre-pass board above. Applied LATE like every other
       -- action in this pass, so a permanent this same pass destroyed still starts
