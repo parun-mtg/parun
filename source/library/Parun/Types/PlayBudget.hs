@@ -17,7 +17,7 @@ data PlayBudget = MkPlayBudget
     -- this budget.
     remaining :: PlayAllowance.PlayAllowance,
     -- | The objects the grant covered as it was granted, which is which
-    -- permissions share this budget. An id that has since left exile names
+    -- permissions share this budget. An id that has since changed zones names
     -- nothing (CR 400.7).
     covers :: Set.Set ObjectId.ObjectId,
     -- | When the grant was made, which tells this budget from another grant's
