@@ -66,8 +66,11 @@
                                         "value": "Swamp"
                                       },
                                       {
-                                        "type": "HeldByRecipient",
-                                        "value": "Controller"
+                                        "type": "HeldByBound",
+                                        "value": {
+                                          "holder": "Controller",
+                                          "slot": "thatPlayer"
+                                        }
                                       }
                                     ]
                                   },

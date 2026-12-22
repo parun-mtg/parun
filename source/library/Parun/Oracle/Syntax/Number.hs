@@ -3,20 +3,36 @@
 -- Numbers as Oracle text writes them (CR 107).
 module Parun.Oracle.Syntax.Number where
 
+import qualified Control.Monad as Monad
+import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.Quantity as Quantity
 
+type Grammar = Grammar.Grammar Scope.Scope
+
 -- | A number in digits or X: "3" damage, "X" life.
-amount :: Grammar.Grammar s Quantity.Quantity
+amount :: Grammar Quantity.Quantity
 amount = Grammar.choice [literal Grammar.digits, x]
 
--- | X (CR 107.3).
-x :: Grammar.Grammar s Quantity.Quantity
-x = Grammar.exactly "X" (Quantity.InSlot Target.xSlot)
+-- | X (CR 107.3): the one announced, or what the sentence says it is.
+x :: Grammar Quantity.Quantity
+x =
+  let named = Grammar.word "X"
+      announced = Quantity.InSlot Target.xSlot
+   in Grammar.MkGrammar
+        { Grammar.parse = \s t -> fmap (\((), after, rest) -> (Maybe.fromMaybe announced (Scope.defined s), after, rest)) (Grammar.parse named s t),
+          Grammar.render = \s q -> case q of
+            Quantity.Literal _ -> []
+            Quantity.Arithmetic (Arithmetic.Negate _) -> []
+            _
+              | q == announced -> Monad.guard (Maybe.isNothing (Scope.defined s)) *> Grammar.render named s ()
+              | otherwise -> Monad.guard (maybe True (== q) (Scope.defined s)) *> Grammar.render named s {Scope.defined = Just q} ()
+        }
 
 literal :: Grammar.Grammar s Integer -> Grammar.Grammar s Quantity.Quantity
 literal = Grammar.embed Quantity.Literal (\q -> case q of Quantity.Literal n -> Just n; _ -> Nothing)
@@ -26,7 +42,7 @@ several :: Grammar.Grammar s Integer
 several = Grammar.spelled (fmap (\n -> (Prose.cardinal n, n)) [2 .. 20])
 
 -- | So many of a noun, given in both numbers: "a card", "two cards", "X cards".
-counted :: String -> String -> Grammar.Grammar s Quantity.Quantity
+counted :: String -> String -> Grammar Quantity.Quantity
 counted one many =
   Grammar.choice
     [ Grammar.exactly (Text.unpack (Prose.article (Text.pack one)) <> " " <> one) (Quantity.Literal 1),
@@ -35,7 +51,7 @@ counted one many =
 
 -- | A change to power and toughness (CR 208): "+2/+0", "-1/-1", "+X/+X". A zero
 -- takes the other half's sign.
-change :: Grammar.Grammar s (Quantity.Quantity, Quantity.Quantity)
+change :: Grammar (Quantity.Quantity, Quantity.Quantity)
 change =
   let up = Grammar.before "+" amount
       down =

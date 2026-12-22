@@ -56,6 +56,20 @@ both first second =
         pure (t1 <> t2, s2)
     }
 
+-- | One, then what depends on it, whose values tell which one it was.
+depending :: Grammar s a -> (b -> [a]) -> (a -> Grammar s b) -> Grammar s b
+depending first told second =
+  MkGrammar
+    { parse = \s t -> do
+        (a, s1, t1) <- parse first s t
+        parse (second a) s1 t1,
+      render = \s b -> do
+        a <- told b
+        (t1, s1) <- render first s a
+        (t2, s2) <- render (second a) s1 b
+        pure (t1 <> t2, s2)
+    }
+
 -- | The words, then the grammar.
 before :: String -> Grammar s a -> Grammar s a
 before literal = partial (Just . snd) (\a -> Just ((), a)) . both (word literal)
@@ -71,6 +85,12 @@ choice gs =
     { parse = \s t -> concatMap (\g -> parse g s t) gs,
       render = \s a -> concatMap (\g -> render g s a) gs
     }
+
+-- | A grammar giving each reading once, however many ways the words come to it,
+-- and each wording once, which would otherwise multiply with those of what
+-- comes after.
+distinct :: (Ord a, Ord s) => Grammar s a -> Grammar s a
+distinct g = MkGrammar {parse = \s t -> ListUtils.nubOrd (parse g s t), render = \s a -> ListUtils.nubOrd (render g s a)}
 
 -- | A grammar read and never written, for words another says better.
 heard :: Grammar s a -> Grammar s a
@@ -180,20 +200,69 @@ chunked separator g =
                 pure (t1 <> t2 <> t3, s3)
         }
 
+-- | 'chunked', written in as many chunks as may be before as few.
+sentenced :: Grammar s () -> Grammar s [a] -> Grammar s [a]
+sentenced separator g =
+  let chunks = chunked separator g
+   in chunks
+        { render = \s as -> do
+            n <- [1 .. length as]
+            let (chunk, rest) = splitAt n as
+            (t1, s1) <- render g s chunk
+            if null rest
+              then [(t1, s1)]
+              else do
+                (t2, s2) <- render separator s1 ()
+                (t3, s3) <- render (sentenced separator g) s2 rest
+                pure (t1 <> t2 <> t3, s3)
+        }
+
 -- | A list in prose: "a", "a or b", "a, b, or c". A conjunction with its own
 -- comma keeps it in a list of two: "a, then b".
 listed :: String -> Grammar s a -> Grammar s [a]
-listed conjunction g =
-  let spaced = if List.isPrefixOf "," conjunction then conjunction else " " <> conjunction
-      closing = if List.isPrefixOf "," conjunction then conjunction else ", " <> conjunction
-      final = separated (word ", ") g
-      pair = partial (\(a, b) -> Just [a, b]) (\as -> case as of [a, b] -> Just (a, b); _ -> Nothing) (both (after g (spaced <> " ")) g)
-      long =
-        partial
-          (\(as, a) -> if length as > 1 then Just (as <> [a]) else Nothing)
-          (Monad.mfilter ((> 1) . length . fst) . List.unsnoc)
-          (both (after final (closing <> " ")) g)
-   in choice [long, pair, partial (Just . pure) (\as -> case as of [a] -> Just a; _ -> Nothing) g]
+listed conjunction = listedBy [conjunction]
+
+-- | 'listed' with any of several conjunctions, the first preferred. One taking an
+-- article in ("or a") is read and not written, since which the next word takes is
+-- not known here.
+listedBy :: [String] -> Grammar s a -> Grammar s [a]
+listedBy conjunctions g =
+  let comma = List.isPrefixOf ","
+      spaced c = if comma c then c <> " " else " " <> c <> " "
+      closing c = if comma c then c <> " " else ", " <> c <> " "
+      lowered = Text.toLower . Text.pack
+      opening t = foldMap (\c -> foldMap pure (Text.stripPrefix (lowered c) t))
+      -- The items so far, last first, each prefix of the text read once.
+      from s t as =
+        let final literal = do
+              rest <- opening t (fmap literal conjunctions)
+              (a, s1, end) <- parse g s rest
+              pure (reverse (a : as), s1, end)
+            more = do
+              rest <- foldMap pure (Text.stripPrefix (Text.pack ", ") t)
+              (a, s1, end) <- parse g s rest
+              from s1 end (a : as)
+         in case as of
+              [_] -> more <> final spaced <> [(as, s, t)]
+              _ -> final closing <> more
+   in MkGrammar
+        { parse = \s t -> do
+            (a, s1, rest) <- parse g s t
+            from s1 rest [a],
+          render = \s as -> do
+            c <- if length as > 1 then filter (\c -> not (any (\article -> List.isSuffixOf article c) [" a", " an"])) conjunctions else take 1 conjunctions
+            let joints = case length as of
+                  2 -> [spaced c]
+                  n -> replicate (n - 2) ", " <> [closing c]
+                go state items = case items of
+                  [] -> [(Text.empty, state)]
+                  (joint, a) : rest -> do
+                    (t1, s1) <- render g state a
+                    (t2, s2) <- go s1 rest
+                    pure (Text.pack joint <> t1 <> t2, s2)
+            Monad.guard (not (null as))
+            go s (zip ("" : joints) as)
+        }
 
 -- | A whole number from zero in digits.
 digits :: Grammar s Integer

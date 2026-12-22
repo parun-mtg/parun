@@ -8,8 +8,8 @@ import qualified Parun.CommandLine.Completion.Command as Command
 import qualified Parun.CommandLine.Completion.Reply as Reply
 import qualified Parun.CommandLine.Completion.Value as Value
 import qualified Parun.CommandLine.Deck.Config as Deck.Config
+import qualified Parun.CommandLine.Read.Config as Read.Config
 import qualified Parun.CommandLine.Scenario.Config as Scenario.Config
-import qualified Parun.CommandLine.Translate.Config as Translate.Config
 import qualified Parun.Spec as Spec
 import qualified System.Console.GetOpt as GetOpt
 
@@ -17,7 +17,7 @@ spec :: (Stack.HasCallStack, Applicative m, Monad n) => Spec.Spec m n -> n ()
 spec s =
   let candidates = Reply.MkCandidates
       completed = Completion.complete ["modern", "vintage"] commands
-      commands = [Deck.Config.command, Translate.Config.command, Scenario.Config.command, probe]
+      commands = [Deck.Config.command, Read.Config.command, Scenario.Config.command, probe]
       -- A command with a per-seat option and a short option cluster.
       probe =
         (Command.new "probe" [GetOpt.Option "v" [] (GetOpt.NoArg ()) "", GetOpt.Option "l" ["level"] (GetOpt.ReqArg (const ()) "LEVEL") "", GetOpt.Option [] ["weights"] (GetOpt.ReqArg (const ()) "FILE") ""])
@@ -27,7 +27,7 @@ spec s =
    in Spec.describe s "Parun.CommandLine.Completion" $ do
         Spec.describe s "complete" $ do
           Spec.it s "offers the commands beginning with the first word" $
-            Spec.assertEq s (fmap (completed 0) [["t"], ["p"], []]) [candidates ["translate"], candidates ["probe"], candidates ["deck", "translate", "scenario", "probe"]]
+            Spec.assertEq s (fmap (completed 0) [["r"], ["p"], []]) [candidates ["read"], candidates ["probe"], candidates ["deck", "read", "scenario", "probe"]]
           Spec.it s "offers a command's options beginning with a dash" $
             Spec.assertEq s (completed 1 ["deck", "--f"]) (candidates ["--format"])
           Spec.it s "offers every short and long option" $
@@ -43,9 +43,9 @@ spec s =
           Spec.it s "asks for a file name, after the part of the word that is not one" $
             Spec.assertEq s (fmap (completed 1) [["deck", "x"], ["deck", "--pool=x"], ["probe", "--weights=1=x"]]) [Reply.MkFiles "", Reply.MkFiles "--pool=", Reply.MkFiles "--weights=1="]
           Spec.it s "asks for a file name behind a prefix, and nothing without it" $
-            Spec.assertEq s (fmap (\word -> completed 3 ["translate", "a", "b", word]) ["@x", "x"]) [Reply.MkFiles "@", candidates []]
+            Spec.assertEq s (fmap (\word -> completed 2 ["read", "a", word]) ["@x", "x"]) [Reply.MkFiles "@", candidates []]
           Spec.it s "counts positional arguments around options and their arguments" $
-            Spec.assertEq s (fmap (completed 5) [["translate", "--out", "dir", "a", "-h", "@x"], ["translate", "a", "--set", "lea", "b", "@x"]]) [Reply.MkFiles "", Reply.MkFiles "@"]
+            Spec.assertEq s (fmap (completed 4) [["read", "--out", "dir", "-h", "@x"], ["read", "a", "--set", "lea", "@x"]]) [Reply.MkFiles "", Reply.MkFiles "@"]
           Spec.it s "reads only positional arguments after --" $
             Spec.assertEq s (fmap (completed 2) [["scenario", "--", "-"], ["deck", "--", "-"]]) [Reply.MkFiles "", Reply.MkFiles ""]
           Spec.it s "offers the options where no positional argument is taken" $
@@ -55,7 +55,7 @@ spec s =
           Spec.it s "reads a short option awaiting its argument only at a cluster's end" $
             Spec.assertEq s (fmap (completed 2) [["probe", "-vl", ""], ["probe", "-lv", ""]]) [candidates ["easy", "hard"], Reply.MkFiles ""]
           Spec.it s "offers nothing for an option's value no list holds" $
-            Spec.assertEq s (completed 2 ["translate", "--set", ""]) (candidates [])
+            Spec.assertEq s (completed 2 ["read", "--set", ""]) (candidates [])
           Spec.it s "offers nothing for an unknown command" $
             Spec.assertEq s (fmap (completed 1) [["nope", ""], ["nope", "-"]]) [candidates [], candidates []]
           Spec.it s "takes an absent word at the cursor as empty" $

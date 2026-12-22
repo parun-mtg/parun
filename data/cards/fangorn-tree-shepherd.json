@@ -61,24 +61,15 @@
               "type": "And",
               "value": [
                 {
-                  "type": "HasCardType",
-                  "value": "Creature"
+                  "type": "HasSubtype",
+                  "value": "Treefolk"
                 },
                 {
-                  "type": "And",
-                  "value": [
-                    {
-                      "type": "HasSubtype",
-                      "value": "Treefolk"
-                    },
-                    {
-                      "type": "HeldBy",
-                      "value": {
-                        "holder": "Controller",
-                        "relation": "You"
-                      }
-                    }
-                  ]
+                  "type": "HeldBy",
+                  "value": {
+                    "holder": "Controller",
+                    "relation": "You"
+                  }
                 }
               ]
             }

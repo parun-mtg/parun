@@ -159,10 +159,6 @@
                           "value": "Hydra"
                         },
                         {
-                          "type": "HasCardType",
-                          "value": "Creature"
-                        },
-                        {
                           "type": "HeldBy",
                           "value": {
                             "holder": "Controller",

@@ -7,6 +7,7 @@ import Control.Monad ((>=>))
 import qualified Control.Monad as Monad
 import qualified Data.ByteString as ByteString
 import qualified Data.ByteString.Builder as Builder
+import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
@@ -33,24 +34,22 @@ import qualified Parun.CommandLine.Completion.Shim as Shim
 import qualified Parun.CommandLine.Completion.Value as Completion.Value
 import qualified Parun.CommandLine.Deck.Config as Deck.Config
 import qualified Parun.CommandLine.Deck.Flag as Deck.Flag
+import qualified Parun.CommandLine.Read.Config as Read.Config
+import qualified Parun.CommandLine.Read.Flag as Read.Flag
 import qualified Parun.CommandLine.Scenario.Config as Scenario.Config
 import qualified Parun.CommandLine.Scenario.Flag as Scenario.Flag
-import qualified Parun.CommandLine.Translate.Config as Translate.Config
-import qualified Parun.CommandLine.Translate.Flag as Translate.Flag
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Exceptions.InvalidOption as InvalidOption
 import qualified Parun.Extra.Exception as Exception.Extra
-import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Ingest as Ingest
+import qualified Parun.Ingest.Reading as Reading
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonSchema.Define as Define
 import qualified Parun.Legality as Legality
-import qualified Parun.Mtgish as Mtgish
 import qualified Parun.Oracle as Oracle
 import qualified Parun.Oracle.Normalise as Normalise
-import qualified Parun.Oracle.Syntax.Ability as Ability
 import qualified Parun.Play.Command
 import qualified Parun.Play.Command.Config
 import qualified Parun.Play.Fit
@@ -116,7 +115,7 @@ subcommands =
     MkSubcommand Deck.Config.command deckCommand,
     MkSubcommand ((Command.new "ingest" Bare.Flag.reading) {Command.values = [("data", Completion.Value.MkFiles)], Command.positionals = [Completion.Value.MkFiles]}) ingestCommand,
     MkSubcommand ((Command.new "oracle" Bare.Flag.reading) {Command.values = [("data", Completion.Value.MkFiles)]}) oracleCommand,
-    MkSubcommand Translate.Config.command translateCommand,
+    MkSubcommand Read.Config.command readCommand,
     MkSubcommand Scenario.Config.command scenarioCommand,
     MkSubcommand Parun.Play.Command.Config.command Parun.Play.Command.main,
     MkSubcommand Parun.Play.Match.Config.command Parun.Play.Match.main,
@@ -313,7 +312,7 @@ oracle dataRoot = do
   -- Every face, whatever its layout: what the web client words (#9868).
   let described = concatMap (concatMap Oracle.described . Card.Type.faces) cards
       ranked = List.sortOn (\(name, (alone, _)) -> (negate alone, name)) (Map.toList (Oracle.blockers described))
-      parsed = concatMap (concatMap (\face -> fmap (not . null . Ability.parse (Oracle.scopeOf face) []) (Oracle.passages face)) . Card.Type.faces) cards
+      parsed = concatMap (concatMap (fmap (not . null . snd) . Oracle.readings) . Card.Type.faces) cards
   putStrLn $ "passages parsed: " <> show (length (filter id parsed)) <> " of " <> show (length parsed)
   putStrLn "abilities with a wording, by kind, on every face:"
   Foldable.for_ [minBound .. maxBound] $ \k -> do
@@ -322,28 +321,26 @@ oracle dataRoot = do
   putStrLn $ "constructors only abilities with no wording hold: " <> show (length ranked) <> "; the 20 that alone block the most (alone, held by):"
   Foldable.for_ (take 20 ranked) $ \(name, (alone, held)) -> putStrLn $ "  " <> name <> ": " <> show alone <> ", " <> show held
 
--- | `parun translate`: its command line read
--- (Parun.CommandLine.Translate.Config), then 'translate'.
-translateCommand :: (Stack.HasCallStack) => [String] -> IO ()
-translateCommand arguments = do
-  config <- CommandLine.configured Translate.Flag.usage Translate.Config.help (Translate.Flag.fromArguments arguments >>= uncurry Translate.Config.fromFlags >>= CommandLine.withData Translate.Config.help Translate.Config.dataRoot)
-  Foldable.for_ (Translate.Config.sources config) $ \(mtgish, candidates) ->
-    translate (Translate.Config.dataRoot config) mtgish candidates (Translate.Config.out config) (Translate.Config.set config) (Translate.Config.names config)
+-- | `parun read`: its command line read (Parun.CommandLine.Read.Config), then
+-- 'readCards'.
+readCommand :: (Stack.HasCallStack) => [String] -> IO ()
+readCommand arguments = do
+  config <- CommandLine.configured Read.Flag.usage Read.Config.help (Read.Flag.fromArguments arguments >>= uncurry Read.Config.fromFlags >>= CommandLine.withData Read.Config.help Read.Config.dataRoot)
+  Foldable.for_ (Read.Config.candidates config) $ \candidates ->
+    readCards (Read.Config.dataRoot config) candidates (Read.Config.out config) (Read.Config.set config) (Read.Config.names config)
 
--- | Translates the named cards, or a set's, from mtgish's AST file (one card
--- per line) and writes a card file for each that renders back to its Oracle
--- text, which CANDIDATES (script/ingest/candidates.jq's output) supplies, as
--- `parun ingest` stamps it (#5478). A card the pool already holds is never
--- overwritten; it is named on stderr if its translation differs. With --out
--- every accepted card is written to DIR instead, the pool's included. A name
--- written @FILE stands for the names FILE lists, one a line. Each
--- card rejected is named on stderr with why: the node kind not translated, or
--- what it renders as. A card's printed characteristics are CANDIDATES', not
--- mtgish's ('Ingest.reprint'). Each card accepted is listed with its
--- abilities, each marked new or named with a pool card that shares its
--- wording.
-translate :: DataRoot.DataRoot -> FilePath -> FilePath -> Maybe FilePath -> Maybe Text.Text -> [Text.Text] -> IO ()
-translate dataRoot mtgishPath candidatesPath out set requested =
+-- | Reads the named cards, or a set's, from their Oracle text (#14021), which
+-- CANDIDATES (script/ingest/candidates.jq's output) supplies with their printed
+-- characteristics, and writes a card file for each read in full
+-- ('Reading.card'). A card the pool already holds is never overwritten; it is
+-- named on stderr if it differs from what is read. With --out every accepted
+-- card is written to DIR instead, the pool's included. A name written @FILE
+-- stands for the names FILE lists, one a line. Each card rejected is named on
+-- stderr with why: the passage not read, or read two ways. Each card accepted is
+-- listed with its abilities, each marked new or named with a pool card that
+-- shares its wording.
+readCards :: DataRoot.DataRoot -> FilePath -> Maybe FilePath -> Maybe Text.Text -> [Text.Text] -> IO ()
+readCards dataRoot candidatesPath out set requested =
   let inSet code value = do
         fields <- Common.asObject value
         name <- Common.field "name" fields >>= Common.asText
@@ -351,9 +348,8 @@ translate dataRoot mtgishPath candidatesPath out set requested =
         pure
           (Monad.guard (elem code sets) *> [name])
    in do
-        bytes <- ByteString.readFile candidatesPath
+        contents <- readUtf8 candidatesPath
         let parsed = do
-              contents <- either (Left . Text.pack . show) Right (Encoding.decodeUtf8' bytes)
               fields <- Common.parse contents >>= Common.asObject
               known <- Common.field "texts" fields >>= Ingest.texts
               records <- Common.field "cards" fields >>= Common.asArray
@@ -368,57 +364,17 @@ translate dataRoot mtgishPath candidatesPath out set requested =
             Exit.exitFailure
           Right (known, records, printed) -> do
             listed <- traverse (\name -> maybe (pure [name]) (fmap (filter (not . Text.null) . Text.lines) . readUtf8 . Text.unpack) (Text.stripPrefix (Text.pack "@") name)) requested
-            let wanted = Set.fromList (concat listed <> printed)
-            contents <- readUtf8 mtgishPath
-            let asts =
-                  Map.fromListWith
-                    (<>)
-                    ( do
-                        line <- Text.lines contents
-                        Just name <- [lineName line]
-                        Monad.guard (Set.member name wanted)
-                        pure (name, [line])
-                    )
             let root = Registry.rootIn dataRoot
-            pool <- fmap (Maybe.mapMaybe (either (const Nothing) Just . snd)) (Registry.loadRoot root)
-            outcomes <- mapM (translateOne root out known records asts) (Set.toList wanted)
-            -- A node kind is its own reason; anything else, the words before its colon.
-            let grouped reason = if Text.isPrefixOf (Text.pack "_") reason then reason else Text.takeWhile (/= ':') reason
-                reasons =
-                  Map.fromListWith
-                    (+)
-                    ( do
-                        Left reason <- outcomes
-                        pure (grouped reason, 1 :: Int)
-                    )
-            putStrLn $
-              "translated: "
-                <> show
-                  ( length
-                      ( do
-                          Right _ <- outcomes
-                          pure ()
-                      )
-                  )
-            mapM_
-              (\(kind, n) -> putStrLn ("  " <> kind <> ": " <> show n))
-              ( Map.toList
-                  ( Map.fromListWith
-                      (+)
-                      ( do
-                          Right (kind, _) <- outcomes
-                          pure (kind, 1 :: Int)
-                      )
-                  )
-              )
-            mapM_
-              (TextIO.putStrLn . sharing pool)
-              ( do
-                  Right (_, card) <- outcomes
-                  pure card
-              )
-            putStrLn $ "rejected: " <> show (sum reasons)
-            mapM_ (\(kind, n) -> TextIO.putStrLn (Text.pack "  " <> kind <> Text.pack (": " <> show n))) (List.sortOn (negate . snd) (Map.toList reasons))
+            outcomes <- mapM (readOne root out known records) (Set.toList (Set.fromList (concat listed <> printed)))
+            let (rejected, accepted) = Either.partitionEithers outcomes
+                tally f xs = List.sortOn (negate . snd) (Map.toList (Map.fromListWith (+) (fmap (\x -> (f x, 1 :: Int)) xs)))
+            pool <- if null accepted then pure [] else fmap (Maybe.mapMaybe (either (const Nothing) Just . snd)) (Registry.loadRoot root)
+            putStrLn $ "read: " <> show (length accepted)
+            mapM_ (\(kind, n) -> putStrLn ("  " <> kind <> ": " <> show n)) (tally fst accepted)
+            mapM_ (TextIO.putStrLn . sharing (worded pool) . snd) accepted
+            putStrLn $ "rejected: " <> show (length rejected)
+            -- The words before a reason's colon.
+            mapM_ (\(reason, n) -> TextIO.putStrLn (Text.pack "  " <> reason <> Text.pack (": " <> show n))) (tally (Text.takeWhile (/= ':')) rejected)
 
 -- A file's text, or an exit naming it when it is not UTF-8.
 readUtf8 :: FilePath -> IO Text.Text
@@ -430,62 +386,46 @@ readUtf8 path = do
       IO.hPutStrLn IO.stderr $ path <> ": not valid UTF-8: " <> show err
       Exit.exitFailure
 
--- The card name an mtgish AST line is for, read without parsing the line, a
--- vanguard card's (CR 313), a scheme card's (CR 314) and a plane or
--- phenomenon card's (CR 311, CR 312) included; a preparation card's (CR 723)
--- joins its prepare spell's, as MTGJSON names it, read from the parsed line,
--- which is one of few.
-lineName :: Text.Text -> Maybe Text.Text
-lineName line = case Foldable.asum (fmap (\kind -> Text.stripPrefix (Text.pack ("{\"_OracleCard\":\"" <> kind <> "\",\"Name\":")) line) ["Card", "Vanguard", "Scheme", "Planar"]) of
-  Just rest -> do
-    let (quoted, _) = Text.Extra.breakOn (Text.pack ",\"Typeline\"") rest
-    either (const Nothing) Just (Common.parse quoted >>= Common.asText)
-  Nothing -> do
-    Monad.guard (Text.isPrefixOf (Text.pack "{\"_OracleCard\":\"Preparer\",") line)
-    let named fields = Common.field "Name" fields >>= Common.asText
-    either (const Nothing) Just $ do
-      fields <- Common.parse line >>= Common.asObject
-      name <- named fields
-      spell <- Common.field "Prepared" fields >>= Common.asObject >>= named
-      pure (name <> Text.pack " // " <> spell)
+-- Each ability's wordings in the cards given, normalised, with the names of the
+-- cards having it.
+worded :: [Card.Type.Card] -> Map.Map [Text.Text] (Set.Set Text.Text)
+worded pool =
+  Map.fromListWith
+    Set.union
+    ( do
+        card <- pool
+        (key, _) <- abilitiesOf card
+        pure (key, Set.singleton (wholeName card))
+    )
 
--- One line per ability of a translated card: whether another pool card has an
+-- A card's abilities by their first wording, normalised and as it is.
+abilitiesOf :: Card.Type.Card -> [([Text.Text], Text.Text)]
+abilitiesOf card = do
+  Just faces <- [Oracle.renderable card]
+  face <- NonEmpty.toList faces
+  wording : _ <- Oracle.faceAbilities face
+  pure (Normalise.normalise (Face.name face) wording, wording)
+
+wholeName :: Card.Type.Card -> Text.Text
+wholeName = CardName.unwrap . CardName.join . fmap Face.name . Card.Type.faces
+
+-- One line per ability of a card read: whether another pool card has an
 -- ability its wording matches, modulo 'Normalise.normalise', and which. Cards
 -- sharing an ability's wording share its scenarios (CLAUDE.md), so an ability
 -- marked new is one that owes a scenario of its own.
-sharing :: [Card.Type.Card] -> Card.Type.Card -> Text.Text
-sharing pool card =
-  let joined = CardName.join . fmap Face.name . Card.Type.faces
-      nameOf = CardName.unwrap . joined
-      wordings c = do
-        Just faces <- [Oracle.renderable c]
-        face <- NonEmpty.toList faces
-        wording : _ <- Oracle.faceAbilities face
-        pure (Normalise.normalise (Face.name face) wording, wording)
-   in let name = nameOf card
-          line (key, wording) = case Set.toList (Set.delete name (Map.findWithDefault Set.empty key byWording)) of
-            [] -> Text.pack "  new: " <> wording
-            others -> Text.pack "  shared with " <> Text.intercalate (Text.pack ", ") (take 3 others) <> Text.pack ": " <> wording
-          byWording =
-            Map.fromListWith
-              Set.union
-              ( do
-                  other <- pool
-                  (key, _) <- wordings other
-                  pure (key, Set.singleton (nameOf other))
-              )
-       in Text.unlines (name : fmap line (wordings card))
+sharing :: Map.Map [Text.Text] (Set.Set Text.Text) -> Card.Type.Card -> Text.Text
+sharing byWording card =
+  let name = wholeName card
+      line (key, wording) = case Set.toList (Set.delete name (Map.findWithDefault Set.empty key byWording)) of
+        [] -> Text.pack "  new: " <> wording
+        others -> Text.pack "  shared with " <> Text.intercalate (Text.pack ", ") (take 3 others) <> Text.pack ": " <> wording
+   in Text.unlines (name : fmap line (abilitiesOf card))
 
 -- What became of one card: Right with what was done and the card, or Left
 -- with why not.
-translateOne :: FilePath -> Maybe FilePath -> (Map.Map (Text.Text, Text.Text) (Set.Set Text.Text), Map.Map Text.Text Text.Text) -> Map.Map Text.Text (Either Text.Text [(Face.Face Card.Type.Card, Maybe Text.Text, Maybe Text.Text)]) -> Map.Map Text.Text [Text.Text] -> Text.Text -> IO (Either Text.Text (String, Card.Type.Card))
-translateOne root out known records asts name = do
-  let result = case (Map.findWithDefault [] name asts, Map.lookup name records) of
-        ([line], Just record) -> Common.parse line >>= Mtgish.card >>= \card -> record >>= Ingest.stamp known . flip Ingest.reprint card >>= Mtgish.accepted
-        ([_], Nothing) -> Left (Text.pack "not in CANDIDATES")
-        ([], _) -> Left (Text.pack "not in mtgish")
-        _ -> Left (Text.pack "several mtgish cards")
-  case result of
+readOne :: FilePath -> Maybe FilePath -> (Map.Map (Text.Text, Text.Text) (Set.Set Text.Text), Map.Map Text.Text Text.Text) -> Map.Map Text.Text (Either Text.Text [(Face.Face Card.Type.Card, Maybe Text.Text, Maybe Text.Text)]) -> Text.Text -> IO (Either Text.Text (String, Card.Type.Card))
+readOne root out known records name =
+  case Maybe.fromMaybe (Left (Text.pack "not in CANDIDATES")) (Map.lookup name records) >>= Reading.card >>= Ingest.stamp known of
     Left reason -> do
       TextIO.hPutStrLn IO.stderr (name <> Text.pack ": " <> reason)
       pure (Left reason)
@@ -499,7 +439,7 @@ translateOne root out known records asts name = do
             existing <- fmap Registry.parseCard (ByteString.readFile file)
             if existing == Right card
               then pure (Right "already in the pool, agreeing")
-              else Right "already in the pool, differing" <$ IO.hPutStrLn IO.stderr (file <> ": differs from its translation; the pool's file is kept")
+              else Right "already in the pool, differing" <$ IO.hPutStrLn IO.stderr (file <> ": differs from what its text says; the pool's file is kept")
           else Right "written" <$ writeCard file card
 
 -- Right True for a card written, Right False for one the pool already holds.

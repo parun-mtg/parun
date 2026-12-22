@@ -4,31 +4,46 @@
 -- "[Cost]: [Effect.]", and "When [event], [effect]."
 module Parun.Oracle.Syntax.Ability where
 
+import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Effect as Effect
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Keyword as Syntax.Keyword
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Syntax.Static as Static
 import qualified Parun.Oracle.Syntax.Trigger as Trigger
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
 import qualified Parun.Types.Activator as Activator
+import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Copyability as Copyability
+import qualified Parun.Types.Cost as Cost.Type
+import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Modal as Modal
+import qualified Parun.Types.Phase as Phase
+import qualified Parun.Types.PhaseSelector as PhaseSelector
+import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
+import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TriggerLimit as TriggerLimit
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
+import qualified Parun.Types.TurnScope as TurnScope
 
 type Grammar = Reference.Grammar
 
@@ -44,6 +59,14 @@ data Ability
     Activated (ActivatedAbility.ActivatedAbility Card.Card Effect.Ability)
   | -- | CR 113.3c.
     Triggered (TriggeredAbility.TriggeredAbility Card.Card Effect.Ability)
+  | -- | A static ability that changes permanents or restricts them (CR 113.3d).
+    Static Static.Statics
+  | -- | How the source enters (CR 614.1d).
+    Entering Static.Replacement
+  | -- | The power and toughness it says the source has (CR 604.3).
+    Defining (Maybe Quantity.Quantity) (Maybe Quantity.Quantity)
+  | -- | A rule for players (CR 604.1).
+    Rule PlayerStaticAbility.PlayerStaticAbility
   deriving (Eq, Ord, Show)
 
 -- | An activated ability (CR 602.1a) and the sentence restricting it.
@@ -65,22 +88,53 @@ activated =
             ActivatedAbility.chosenPlayer = Nothing
           }
       match a = Just ((ActivatedAbility.cost a, ActivatedAbility.modal a), ActivatedAbility.restrictions a)
-      restrictions =
+   in Grammar.embed make match (Grammar.both (Grammar.both (Grammar.after (Trigger.speaking (paidFor (Trigger.about [Target.selfSlot] Cost.cost))) ": ") Effect.activated) restrictions)
+
+-- | An activation cost, any X in which is announced (CR 602.2b).
+paidFor :: Grammar (Cost.Type.Cost Keyword.Keyword) -> Grammar (Cost.Type.Cost Keyword.Keyword)
+paidFor =
+  Reference.noting
+    ( \c s ->
+        s
+          { Scope.announced = any (elem ManaSymbol.Variable . ManaCost.unwrap) (Cost.Type.mana c),
+            Scope.modes = True
+          }
+    )
+
+-- | "Activate only ..." (CR 602.5).
+restrictions :: Grammar [ActivationRestriction.ActivationRestriction]
+restrictions =
+  let turn relation = ActivationRestriction.DuringTurn (TurnScope.PlayersTurn (PlayerRef.Relative relation))
+      step phase relation = ActivationRestriction.DuringPhase (DuringPhase.MkDuringPhase (PhaseSelector.Step phase) (TurnScope.PlayersTurn (PlayerRef.Relative relation)))
+      upkeep = Phase.Beginning BeginningStep.Upkeep
+      before = ActivationRestriction.BeforeStep (Phase.Combat CombatStep.DeclareAttackers)
+      times literal n = Grammar.exactly literal [ActivationRestriction.TimesEachTurn n]
+      one =
         Grammar.choice
-          [ Grammar.exactly "" [],
-            Grammar.exactly " Activate only as a sorcery." [ActivationRestriction.SorcerySpeed],
-            Grammar.exactly " Activate only once each turn." [ActivationRestriction.TimesEachTurn 1]
+          [ Grammar.exactly "as a sorcery" [ActivationRestriction.SorcerySpeed],
+            Grammar.exactly "as an instant" [ActivationRestriction.InstantSpeed],
+            times "once each turn" 1,
+            Grammar.exactly "once" [ActivationRestriction.TimesEver 1],
+            Grammar.exactly "during your turn" [turn PlayerRelation.You],
+            Grammar.exactly "during an opponent's turn" [turn PlayerRelation.Opponent],
+            Grammar.exactly "during your upkeep" [step upkeep PlayerRelation.You],
+            Grammar.exactly "during your turn, before attackers are declared" [turn PlayerRelation.You, before]
           ]
-   in Grammar.embed make match (Grammar.both (Grammar.both (Grammar.after (Trigger.speaking (Trigger.about [Target.selfSlot] Cost.cost)) ": ") Effect.modal) restrictions)
+   in Grammar.choice
+        [ Grammar.exactly "" [],
+          Grammar.before " Activate only " (Grammar.after (Grammar.chunked (Grammar.word " and only ") one) "."),
+          times " Activate no more than twice each turn." 2,
+          times " Activate no more than three times each turn." 3
+        ]
 
 -- | A triggered ability (CR 603.1).
 triggered :: Grammar (TriggeredAbility.TriggeredAbility Card.Card Effect.Ability)
 triggered =
-  let make (c, m) =
+  let make ((c, gate), m) =
         TriggeredAbility.MkTriggeredAbility
           { TriggeredAbility.condition = c,
             TriggeredAbility.modal = m,
-            TriggeredAbility.intervening = Nothing,
+            TriggeredAbility.intervening = gate,
             TriggeredAbility.checked = InterveningCheck.OnTriggerAndResolution,
             TriggeredAbility.name = Nothing,
             TriggeredAbility.limit = TriggerLimit.Unlimited,
@@ -88,8 +142,12 @@ triggered =
             TriggeredAbility.keyword = Nothing,
             TriggeredAbility.fixed = []
           }
-      match t = Just (TriggeredAbility.condition t, TriggeredAbility.modal t)
-   in Grammar.embed make match (Grammar.both (Grammar.after (Trigger.speaking Trigger.condition) ", ") Effect.modal)
+      match t = Just ((TriggeredAbility.condition t, TriggeredAbility.intervening t), TriggeredAbility.modal t)
+      -- An X in the source's mana cost is no triggered ability's.
+      unannounced = Reference.noting (\_ s -> s {Scope.announced = False}) Trigger.condition
+      -- "If [condition]" after the event (CR 603.4).
+      intervening = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (Grammar.before "if " (Grammar.after Condition.condition ", "))]
+   in Grammar.embed make match (Grammar.both (Grammar.both (Grammar.after (Trigger.speaking unannounced) ", ") intervening) Effect.modal)
 
 ability :: Grammar Ability
 ability =
@@ -98,8 +156,19 @@ ability =
       Grammar.embed Enchant (\a -> case a of Enchant t -> Just t; _ -> Nothing) (Grammar.before "Enchant " Reference.enchantable),
       Grammar.embed Triggered (\a -> case a of Triggered t -> Just t; _ -> Nothing) triggered,
       Grammar.embed Activated (\a -> case a of Activated t -> Just t; _ -> Nothing) activated,
+      own (\a -> case a of Static x -> Just x; _ -> Nothing) Static Static.statics,
+      own (\a -> case a of Entering r -> Just r; _ -> Nothing) Entering Static.entering,
+      own (\a -> case a of Defining p t -> Just (p, t); _ -> Nothing) (uncurry Defining) Static.characteristic,
+      own (\a -> case a of Rule r -> Just r; _ -> Nothing) Rule Static.dearer,
       Grammar.embed Spell (\a -> case a of Spell m -> Just m; _ -> Nothing) Effect.modal
     ]
+
+-- | A sentence that is a permanent's ability by itself.
+own :: (Ability -> Maybe a) -> (a -> Ability) -> Grammar a -> Grammar Ability
+own match make g =
+  let -- A quotation ending the sentence holds its period.
+      quoting = g {Grammar.parse = \s t -> Monad.guard (Text.isSuffixOf (Text.pack ".\"") t) *> Grammar.parse g s t, Grammar.render = \s a -> filter (Text.isSuffixOf (Text.pack ".\"") . fst) (Grammar.render g s a)}
+   in Grammar.partial (Just . make) match (Trigger.speaking (Grammar.choice [quoting, Grammar.after g "."]))
 
 -- | Every reading of one ability's text, the preferred first: the text in lower
 -- case with the card naming itself "~", as 'Parun.Oracle.Normalise.selfReferences'
@@ -128,7 +197,7 @@ sentences =
         [] -> []
         c : rest
           | start && Char.isAlpha c -> Char.toUpper c : go False rest
-          | elem c ".:" -> c : opened rest
+          | elem c ".:\8226" -> c : opened rest
           | Char.isSpace c -> c : go start rest
           | otherwise -> c : go False rest
       opened s = case s of

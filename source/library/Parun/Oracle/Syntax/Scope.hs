@@ -7,13 +7,20 @@ module Parun.Oracle.Syntax.Scope where
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.PlayerRef as PlayerRef
+import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TargetSlot as TargetSlot
 
 data Scope = MkScope
-  { -- | Parsing, the target slots announced so far. Rendering, those not yet
+  { -- | Whether to read, after what the words mean, the other ways card data has
+    -- of writing it, some of which are not quite the same.
+    lax :: Bool,
+    -- | Parsing, the target slots announced so far. Rendering, those not yet
     -- announced.
     slots :: Map.Map SlotName.SlotName TargetSlot.TargetSlot,
     -- | Parsing, the names the next target slots take, in the order the text
@@ -22,9 +29,19 @@ data Scope = MkScope
     -- | What "it" may name: the object named last, which a trigger's own source
     -- is under two names.
     antecedent :: [SlotName.SlotName],
+    -- | The object a trigger's event befell, which "that creature" names again
+    -- once the source has been named, never being the source.
+    befallen :: [SlotName.SlotName],
+    -- | What the object that left was as it last existed (CR 603.10a), whose
+    -- power and controller are asked, not those of the card it became.
+    departed :: Maybe SlotName.SlotName,
+    -- | Whether an X was announced (CR 601.2b), so that no one chooses it later.
+    announced :: Bool,
     -- | What "that" may call the antecedent besides a creature, by how it was
     -- described: "that Hero".
     called :: [Text.Text],
+    -- | What a trigger's event says its object is: its card types and subtypes.
+    kindred :: [Filter.Filter Keyword.Keyword],
     -- | The permanents a description last took in, which are "them" until
     -- another object is named.
     gathered :: Maybe (Filter.Filter Keyword.Keyword),
@@ -32,6 +49,29 @@ data Scope = MkScope
     plural :: Bool,
     -- | Whom "that player" names: the player named last.
     person :: Maybe SlotName.SlotName,
+    -- | Whom "that player" names where no slot holds them: who controlled or
+    -- owned the object named last.
+    whom :: Maybe PlayerRef.PlayerRef,
+    -- | Whom "defending player" names: the player an attack was declared on.
+    defending :: Maybe SlotName.SlotName,
+    -- | The creatures "that creature" may be, whichever of a trigger's events
+    -- befell (CR 603.1b): the one the source blocked or the one that blocked it.
+    joint :: [SlotName.SlotName],
+    -- | The target slots announced so far, in order.
+    targeted :: [SlotName.SlotName],
+    -- | What the sentence says X is (CR 107.3i). Nothing where it says nothing,
+    -- so that X is the one announced.
+    defined :: Maybe Quantity.Quantity,
+    -- | Whether the last word was "and", after which a sentence may leave its
+    -- subject unsaid.
+    trailing :: Bool,
+    -- | Whether "add {G} or {W}" is a mode for each kind, not a choice made as
+    -- the mana is added.
+    modes :: Bool,
+    -- | Which kind of mana to take of an "or" of so many, one mode for each.
+    picked :: Maybe (Natural.Natural, Natural.Natural),
+    -- | Rendering, the mana each mode of such an "or" adds.
+    offered :: [[ManaType.ManaType]],
     -- | Whether a permanent's own ability is speaking, whose "other" is any but
     -- it. A spell has no other.
     permanent :: Bool,
@@ -42,8 +82,8 @@ data Scope = MkScope
     -- "~ or another Ally", said of an Ally, is any of them.
     kinds :: Set.Set (Filter.Filter Keyword.Keyword)
   }
-  deriving (Eq, Show)
+  deriving (Eq, Ord, Show)
 
 -- | The scope of a source nothing is known of, before it says anything.
 empty :: Scope
-empty = MkScope {slots = Map.empty, supply = [], antecedent = [], called = [], gathered = Nothing, plural = False, person = Nothing, permanent = False, host = [], kinds = Set.empty}
+empty = MkScope {lax = False, slots = Map.empty, supply = [], antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, trailing = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty}

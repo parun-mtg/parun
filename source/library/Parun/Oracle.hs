@@ -65,6 +65,7 @@ import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
@@ -138,7 +139,8 @@ attachedTo face = do
 scopeOf :: Face.Face Card.Card -> Scope.Scope
 scopeOf face =
   Scope.empty
-    { Scope.host = fmap Text.toLower (attachedTo face),
+    { Scope.announced = any (elem ManaSymbol.Variable . ManaCost.unwrap) (Face.manaCost face),
+      Scope.host = fmap Text.toLower (attachedTo face),
       Scope.kinds = Set.map Filter.HasCardType (TypeLine.types (Face.typeLine face)) <> Set.fromList (fmap Filter.HasSubtype (TypeLine.subtypes (Face.typeLine face)))
     }
 
@@ -149,11 +151,41 @@ scopeOf face =
 -- stops where a level, a station symbol or a case's solution qualifies what
 -- follows (CR 711.2, CR 717.2, CR 720.3a, CR 722.2).
 passages :: Face.Face Card.Card -> [Text.Text]
-passages face =
+passages = passagesBy Normalise.selfReferences
+
+-- | Each passage with its readings. A name that is also a word of the text --
+-- "Exile target creature", on Exile -- is taken for that word where the text
+-- reads no other way (CR 201.5).
+readings :: Face.Face Card.Card -> [(Text.Text, [Ability.Ability])]
+readings face =
+  let reading passage = (passage, Ability.parse (scopeOf face) [] passage)
+      others = fmap (\by -> passagesBy by face) [Normalise.fullReferences, \_ t -> Normalise.nounReferences t]
+      settle (passage, candidates) = Maybe.fromMaybe (reading passage) (List.find (not . null . snd) (fmap reading (ListUtils.nubOrd (passage : candidates))))
+      aligned = filter ((== length own) . length) others
+      own = passages face
+   in fmap settle (zip own (List.transpose aligned <> repeat []))
+
+-- | Whether some of the text qualifies what follows it, which 'passages' leaves
+-- out with it.
+qualified :: Face.Face Card.Card -> Bool
+qualified face = any (qualifies . Text.strip) (Text.lines (Text.toLower (Normalise.withoutReminders (Foldable.fold (Face.oracleText face)))))
+
+-- | Whether a paragraph in lower case is a level, a station symbol or a case's
+-- solution (CR 711.2, CR 717.2, CR 720.3a, CR 722.2).
+qualifies :: Text.Text -> Bool
+qualifies t = t == Text.pack "station" || Text.isPrefixOf (Text.pack "level ") t || Text.isInfixOf (Text.pack ": level ") t || Text.isPrefixOf (Text.pack "to solve") t
+
+-- | 'passages', given how a card's name becomes "~".
+passagesBy :: (CardName.CardName -> Text.Text -> Text.Text) -> Face.Face Card.Card -> [Text.Text]
+passagesBy named face =
   let labels = Set.fromList (fmap Text.pack ["boast", "exhaust", "forecast", "maxspeed", "powerup", "solved", "tosolve"])
-      clean = Normalise.selfReferences (Face.name face) . Text.toLower . Normalise.withoutReminders . Normalise.withoutHeadingsBut labels
-      paragraphs = filter (not . Text.null) (fmap Text.strip (Text.lines (foldMap clean (Face.oracleText face))))
-      qualifies t = t == Text.pack "station" || Text.isPrefixOf (Text.pack "level ") t || Text.isInfixOf (Text.pack ": level ") t || Text.isPrefixOf (Text.pack "to solve") t
+      clean = named (Face.name face) . Text.toLower . Normalise.withoutReminders . Normalise.withoutHeadingsBut labels
+      paragraphs = bulleted (filter (not . Text.null) (fmap Text.strip (Text.lines (foldMap clean (Face.oracleText face)))))
+      -- A mode is part of the ability it is a mode of (CR 700.2).
+      bulleted ts = case ts of
+        t : next : rest | Text.isPrefixOf (Text.pack "\8226") next -> bulleted ((t <> Text.pack " " <> next) : rest)
+        t : rest -> t : bulleted rest
+        [] -> []
       apart t =
         not (null (Ability.keywords t))
           || any (\opener -> Text.isPrefixOf (Text.pack opener) t) ["as an additional cost", "cast ~", "~ c", "you may cast ~", "splice", "affinity", "forecast", "suspend", "{"]
@@ -267,15 +299,22 @@ described face =
       -- Free for fathomless descent on a spell: printed (Terror Tide).
       spell = Monad.guard (Face.spell face /= Face.defaultSpell) *> [spellText]
       -- What 'Parun.Oracle.Syntax' says, which adds to the wordings written
-      -- here until it says them all.
+      -- here until it says them all, of a face it reads: how it words another's
+      -- abilities is no claim about that face's text.
       also old new x = ListUtils.nubOrd (old x <> ((<>) <$> (Text.empty : headings) <*> new x))
-      worded = Ability.render self (scopeOf face)
+      legible = not (qualified face) && not (any (null . snd) (readings face))
+      worded a = Monad.guard (legible || any (elem a . snd) (readings face)) *> wording a
+      wording = fmap (Text.replace (Text.pack " \8226 ") (Text.pack "\n\8226 ")) . Ability.render self (scopeOf face)
       -- An ability word means nothing (CR 207.2c), so what it heads is the
       -- stamped text's to say.
       headings = foldMap Normalise.abilityWords (Face.oracleText face)
       spellText = also (const phrased) (concatMap broken . worded . Ability.Spell) (Face.spell face)
       -- Free: a spell's next sentence may open a paragraph (CR 113.3a).
-      broken t = t : fmap (\(before, after) -> before <> Text.pack ".\n" <> Text.drop 2 after) (Text.breakOnAll (Text.pack ". ") t)
+      broken t =
+        t : do
+          (before, after) <- Text.breakOnAll (Text.pack ". ") t
+          heading <- Text.empty : headings
+          pure (before <> Text.pack ".\n" <> heading <> Text.drop 2 after)
       phrased = do
         stated <- Effect.modal context {Target.breaks = [Text.pack " ", Text.pack "\n"]} (Face.spell face)
         heading <- Text.empty : Trigger.effectWord stated

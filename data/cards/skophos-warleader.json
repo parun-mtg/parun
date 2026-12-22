@@ -13,26 +13,26 @@
                     "value": 1
                   },
                   "whichPermanents": {
-                    "type": "And",
+                    "type": "Or",
                     "value": [
                       {
-                        "type": "Not",
-                        "value": {
-                          "type": "IsSource"
-                        }
-                      },
-                      {
-                        "type": "Or",
+                        "type": "And",
                         "value": [
                           {
-                            "type": "HasCardType",
-                            "value": "Creature"
+                            "type": "Not",
+                            "value": {
+                              "type": "IsSource"
+                            }
                           },
                           {
                             "type": "HasCardType",
-                            "value": "Enchantment"
+                            "value": "Creature"
                           }
                         ]
+                      },
+                      {
+                        "type": "HasCardType",
+                        "value": "Enchantment"
                       }
                     ]
                   }

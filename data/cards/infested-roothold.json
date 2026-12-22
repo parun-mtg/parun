@@ -48,14 +48,26 @@
                 "type": "PlayersTurn",
                 "value": {
                   "type": "Relative",
-                  "value": "Opponent"
+                  "value": "AnyPlayer"
                 }
               },
               "spell": {
                 "type": "Matching",
                 "value": {
-                  "type": "HasCardType",
-                  "value": "Artifact"
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "HasCardType",
+                      "value": "Artifact"
+                    },
+                    {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "Opponent"
+                      }
+                    }
+                  ]
                 }
               }
             }

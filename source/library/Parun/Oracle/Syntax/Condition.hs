@@ -1,0 +1,115 @@
+{-# LANGUAGE Safe #-}
+
+-- Conditions of the game's state (CR 603.4, CR 611.3a): "you control an
+-- artifact", "there are seven or more cards in your graveyard".
+module Parun.Oracle.Syntax.Condition where
+
+import qualified Control.Monad as Monad
+import qualified Data.Text as Text
+import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Prose as Prose
+import qualified Parun.Oracle.Syntax.Cost as Cost
+import qualified Parun.Oracle.Syntax.Count as Count
+import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Syntax.Noun as Noun
+import qualified Parun.Oracle.Syntax.Number as Number
+import qualified Parun.Oracle.Syntax.Reference as Reference
+import qualified Parun.Oracle.Target as Target
+import qualified Parun.Oracle.Trigger as Trigger
+import qualified Parun.Types.Compares as Compares
+import qualified Parun.Types.Comparison as Comparison
+import qualified Parun.Types.Condition as Condition
+import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.Count as Count.Type
+import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.Zone as Zone
+
+type Grammar = Reference.Grammar
+
+compares :: Quantity.Quantity -> Comparison.Comparison -> Integer -> Condition.Condition
+compares q comparison k = Condition.Compares (Compares.MkCompares q comparison (Quantity.Literal k))
+
+-- | It is your turn (CR 102.1).
+yourTurn :: Condition.Condition
+yourTurn = compares (Quantity.IsActivePlayer Reference.you) Comparison.Exactly 1
+
+condition :: Grammar Condition.Condition
+condition =
+  let held relation = Filter.HeldBy Holder.Controller (ControllerRelation.Related relation)
+      permanents = Count.members Zone.Battlefield Count.anyone
+      hand = Count.members Zone.Hand Reference.you (Filter.And [])
+      graveyard = Count.members Zone.Graveyard Reference.you
+      -- A comparison of a count with a number, from a filter.
+      holding :: (Noun.Conjunct -> Count.Count) -> Grammar ((Comparison.Comparison, Integer), Noun.Conjunct) -> Grammar Condition.Condition
+      holding count =
+        Grammar.embed
+          (\((comparison, k), f) -> compares (Quantity.Count (count f)) comparison k)
+          ( \c -> case c of
+              Condition.Compares (Compares.MkCompares (Quantity.Count n) comparison (Quantity.Literal k)) -> Just ((comparison, k), Count.Type.filter n)
+              _ -> Nothing
+          )
+      -- What a player controls, whose filter says so.
+      controlling :: PlayerRelation.PlayerRelation -> Grammar ((Comparison.Comparison, Integer), Noun.Conjunct) -> Grammar ((Comparison.Comparison, Integer), Noun.Conjunct)
+      controlling relation =
+        Grammar.partial
+          (Just . fmap (\f -> Noun.conjunction (Noun.conjuncts f <> [held relation])))
+          (traverse (\f -> let fs = Noun.conjuncts f in Monad.guard (elem (held relation) fs) *> Just (Noun.conjunction (filter (/= held relation) fs))))
+      one kind = Grammar.partial (\f -> Just ((Comparison.AtLeast, 1), f)) (\(n, f) -> Monad.guard (n == (Comparison.AtLeast, 1)) *> Just f) (Cost.articled kind)
+      many kind =
+        let phrase = Noun.phrase kind Oracle.Filter.Plural
+            whole = Noun.filtered (Grammar.choice [Grammar.before "other " (Reference.other phrase), phrase])
+         in Grammar.both (Grammar.after quantifier " ") whole
+      yours = Grammar.choice [one Noun.Permanent, many Noun.Permanent]
+      status =
+        Grammar.embed
+          (\f -> compares (Quantity.Count (permanents (Filter.And [Filter.IsSource, f]))) Comparison.AtLeast 1)
+          ( \c -> case c of
+              Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) | Filter.And [Filter.IsSource, f] <- Count.Type.filter n -> Just f
+              _ -> Nothing
+          )
+          ( Grammar.spelled
+              [ (Text.pack "attacking", Filter.IsAttacking Nothing),
+                (Text.pack "blocking", Filter.IsBlocking Nothing),
+                (Text.pack "untapped", Filter.Not Filter.IsTapped),
+                (Text.pack "tapped", Filter.IsTapped),
+                (Text.pack "attacking or blocking", Filter.Or [Filter.IsAttacking Nothing, Filter.IsBlocking Nothing])
+              ]
+          )
+      itself literal = Grammar.partial (\slot -> Monad.guard (slot == Target.selfSlot) *> Just ()) (const (Just Target.selfSlot)) (Reference.pronoun literal)
+      about subject = Grammar.partial (Just . snd) (\c -> Just ((), c)) (Grammar.both subject status)
+      named = Grammar.partial (const (Just ())) (const (Just Target.selfSlot)) (Grammar.after Reference.source " is ")
+      cardsInHand :: Grammar (Comparison.Comparison, Integer) -> Grammar ((Comparison.Comparison, Integer), Noun.Conjunct)
+      cardsInHand = Grammar.partial (\n -> Just (n, Filter.And [])) (\(n, f) -> Monad.guard (f == Filter.And []) *> Just n)
+   in Grammar.choice
+        [ Grammar.exactly "it's your turn" yourTurn,
+          Grammar.exactly "it's not your turn" (compares (Quantity.IsActivePlayer Reference.you) Comparison.Exactly 0),
+          holding permanents (controlling PlayerRelation.You (Grammar.before "you control " yours)),
+          holding permanents (controlling PlayerRelation.Opponent (Grammar.before "an opponent controls " (one Noun.Permanent))),
+          holding (const hand) (cardsInHand (Grammar.before "you have " (Grammar.after quantifier " cards in hand"))),
+          holding graveyard (Grammar.before "there are " (Grammar.after (many Noun.Card) " in your graveyard")),
+          holding graveyard (Grammar.before "there is " (Grammar.after (one Noun.Card) " in your graveyard")),
+          holding permanents (Grammar.before "there are " (Grammar.after (many Noun.Permanent) " on the battlefield")),
+          holding permanents (Grammar.after (many Noun.Permanent) " are on the battlefield"),
+          about (itself "it's "),
+          about (itself "it is "),
+          about named
+        ]
+
+-- | "Seven or more", "two or fewer", "no".
+quantifier :: Grammar.Grammar s (Comparison.Comparison, Integer)
+quantifier =
+  let bounded comparison words_ = Grammar.partial (\n -> Just (comparison, n)) (\(c, n) -> Monad.guard (c == comparison) *> Just n) (Grammar.after Number.several words_)
+   in Grammar.choice
+        [ bounded Comparison.AtLeast " or more",
+          Grammar.partial (\n -> Just (Comparison.AtMost, n)) (\(c, n) -> Monad.guard (c == Comparison.AtMost) *> Just n) (Grammar.spelled (fmap (\n -> (Prose.cardinal n <> Text.pack " or fewer", n)) [1 .. 20])),
+          Grammar.exactly "no" (Comparison.Exactly, 0),
+          Grammar.partial (\n -> Just (Comparison.AtLeast, n)) (\(c, n) -> Monad.guard (c == Comparison.AtLeast) *> Just n) (Grammar.before "at least " Number.several)
+        ]
+
+-- | What "unless" says of a rule applying while the condition fails: that
+-- condition, held as the one under which the rule applies.
+unless :: Grammar Condition.Condition
+unless = Grammar.before " unless " (Grammar.partial Trigger.unless Trigger.unless condition)

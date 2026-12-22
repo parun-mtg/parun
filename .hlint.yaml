@@ -123,9 +123,6 @@
   - {name: &json_pointer [Parun.JsonPointer.**], within: *json_pointer}
   # json-schema: JSON schemas, represented as plain JSON values.
   - {name: &json_schema [Parun.JsonSchema.**], within: *json_schema}
-  # mtgish: mtgish's typed card ASTs translated into card data, each translation held
-  #   to its card's Oracle text through the oracle layer's renderer (#5478).
-  - {name: &mtgish [Parun.Mtgish.**, Parun.MtgishSpec], within: *mtgish}
   # oracle: A card's Oracle text: rendering it from card data, and normalising it for
   #   comparison. Depends on the types alone (and the base-only spec), so neither
   #   it nor the engine depends on the other.
@@ -213,7 +210,6 @@
   - {name: *json, within: *executable}
   - {name: *json_codec, within: *executable}
   - {name: *json_schema, within: *executable}
-  - {name: *mtgish, within: *executable}
   - {name: *oracle, within: *executable}
   - {name: *play, within: *executable}
   - {name: *registry, within: *executable}
@@ -253,15 +249,6 @@
   - {name: *json_pointer, within: *json_schema}
   - {name: *spec, within: *json_schema}
   - {name: *uri, within: *json_schema}
-  # What mtgish imports.
-  - {name: *engine, within: *mtgish}
-  - {name: *extra, within: *mtgish}
-  - {name: *json, within: *mtgish}
-  - {name: *json_codec, within: *mtgish}
-  - {name: *oracle, within: *mtgish}
-  - {name: *registry, within: *mtgish}
-  - {name: *spec, within: *mtgish}
-  - {name: *types, within: *mtgish}
   # What oracle imports.
   - {name: *extra, within: *oracle}
   - {name: *spec, within: *oracle}
@@ -318,7 +305,6 @@
   - {name: *json_codec, within: *test}
   - {name: *json_pointer, within: *test}
   - {name: *json_schema, within: *test}
-  - {name: *mtgish, within: *test}
   - {name: *oracle, within: *test}
   - {name: *play, within: *test}
   - {name: *registry, within: *test}

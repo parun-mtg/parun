@@ -1,0 +1,269 @@
+{-# LANGUAGE Safe #-}
+
+-- What an ability read out of Oracle text ('Parun.Oracle.Syntax.Ability') comes
+-- to, whichever of the ways card data has of writing it is used: two readings
+-- alike here are one meaning.
+module Parun.Ingest.Meaning where
+
+import qualified Control.Monad as Monad
+import qualified Data.Containers.ListUtils as ListUtils
+import qualified Data.Foldable as Foldable
+import qualified Data.List as List
+import qualified Data.List.NonEmpty as NonEmpty
+import qualified Data.Maybe as Maybe
+import qualified Data.Text as Text
+import qualified Parun.Codec.ActivatedAbility as Codec.ActivatedAbility
+import qualified Parun.Codec.Card as Codec.Card
+import qualified Parun.Codec.CombatRestriction as Codec.CombatRestriction
+import qualified Parun.Codec.Effect as Codec.Effect
+import qualified Parun.Codec.GrantedAbility as Codec.GrantedAbility
+import qualified Parun.Codec.Modal as Codec.Modal
+import qualified Parun.Codec.PlayerStaticAbility as Codec.PlayerStaticAbility
+import qualified Parun.Codec.PrintedReplacement as Codec.PrintedReplacement
+import qualified Parun.Codec.Quantity as Codec.Quantity
+import qualified Parun.Codec.StaticAbility as Codec.StaticAbility
+import qualified Parun.Codec.TargetSlot as Codec.TargetSlot
+import qualified Parun.Codec.TriggeredAbility as Codec.TriggeredAbility
+import qualified Parun.Json.Array as Array
+import qualified Parun.Json.Object as Object
+import qualified Parun.Json.Pair as Pair
+import qualified Parun.Json.String as String
+import qualified Parun.Json.Value as Value
+import qualified Parun.JsonCodec.Codec as Codec
+import qualified Parun.Oracle.Syntax.Ability as Ability
+import qualified Parun.Oracle.Syntax.Effect as Effect
+import qualified Parun.Oracle.Syntax.Static as Static
+import qualified Parun.Types.CombatRestriction as CombatRestriction
+import qualified Parun.Types.StaticAbility as StaticAbility
+
+-- | Static abilities and restrictions, each change of each apart.
+partsOf :: [StaticAbility.StaticAbility Effect.Ability] -> [CombatRestriction.CombatRestriction] -> [String]
+partsOf statics restrictions =
+  let granted = Codec.GrantedAbility.codec Codec.Card.codec
+   in fmap
+        (written . canonical)
+        ( ( do
+              a <- statics
+              m <- Foldable.toList (StaticAbility.modifications a)
+              pure (Codec.encode (Codec.StaticAbility.codec granted) a {StaticAbility.modifications = NonEmpty.singleton m})
+          )
+            <> fmap (Codec.encode Codec.CombatRestriction.codec) restrictions
+        )
+
+written :: Value.Value -> String
+written = show
+
+-- | An ability as JSON, with what card data may write in more than one way
+-- written in one.
+said :: Ability.Ability -> Value.Value
+said a =
+  let granted = Codec.GrantedAbility.codec Codec.Card.codec
+   in canonical $ case a of
+        Ability.Keywords ks -> Value.string (show (List.sort ks))
+        Ability.Enchant slot -> Codec.encode Codec.TargetSlot.codec slot
+        Ability.Spell m -> Codec.encode (Codec.Modal.codec Codec.Card.codec granted) m
+        Ability.Activated x -> Codec.encode (Codec.ActivatedAbility.codec Codec.Card.codec granted) x
+        Ability.Triggered x -> Codec.encode (Codec.TriggeredAbility.codec Codec.Card.codec granted) x
+        Ability.Static x -> Value.string (show (partsOf (Static.changes x) (Static.restrictions x)))
+        Ability.Entering x -> Codec.encode (Codec.PrintedReplacement.codec Codec.Card.codec granted (Codec.Effect.codec Codec.Card.codec granted)) x
+        Ability.Defining p t -> Value.array (fmap (maybe (Value.string "") (Codec.encode Codec.Quantity.codec)) [p, t])
+        Ability.Rule x -> Codec.encode Codec.PlayerStaticAbility.codec x
+
+-- | The equivalences 'said' applies, innermost first. Everything here goes
+-- unchecked, so each is two ways to write one thing, never two things.
+canonical :: Value.Value -> Value.Value
+canonical value = case value of
+  Value.Array (Array.MkArray vs) -> Value.array (concatMap (copies . canonical) vs)
+  Value.Object (Object.MkObject ps) -> settled (fmap (\(Pair.MkPair k v) -> (Text.unpack (String.unwrap k), ordered (String.unwrap k) (canonical v))) ps)
+  -- A slot's name for the value of X, which cards write in either case.
+  Value.String t | Text.toLower (String.unwrap t) == Text.pack "x" -> Value.string "X"
+  _ -> value
+
+-- | Subtypes in one order, which means nothing (CR 205.3).
+ordered :: Text.Text -> Value.Value -> Value.Value
+ordered key v = case v of
+  Value.Array (Array.MkArray vs) | key == Text.pack "subtypes" -> Value.array (List.sortOn written vs)
+  _ -> v
+
+-- | "Add {G}{G}" as one mana twice, whatever the count beside it.
+copies :: Value.Value -> [Value.Value]
+copies v = case fields v of
+  Just fs
+    | lookup "type" fs == Just (Value.string "AddMana"),
+      Just inner <- lookup "value" fs >>= fields,
+      Just "OfType" <- lookup "production" inner >>= tagOf,
+      Just count <- lookup "count" inner,
+      n : _ <- filter (\k -> count == tagged "Literal" (Value.integer (toInteger k))) [2 .. 10] ->
+        replicate n (tagged "AddMana" (object (filter ((/= "count") . fst) inner)))
+  _ -> [v]
+
+settled :: [(String, Value.Value)] -> Value.Value
+settled ps =
+  let source = tag "IsSource"
+      emptyAnd = tagged "And" (Value.array [])
+      hosted = tagged "HasAttached" source
+      creature = tagged "HasCardType" (Value.string "Creature")
+      -- What a default already says: an ability is about its source, and an
+      -- empty conjunction asks nothing.
+      kept = filter (\(k, v) -> v /= tag "Self" && v /= emptyAnd && not (graveyard k v)) ps
+      -- A card targeted in a graveyard comes out of it.
+      graveyard k v = k == "origin" && v == Value.string "Graveyard" && lookup "ref" ps /= Just (tagged "InSlot" (Value.string "self"))
+      sortedOf = List.sortOn written
+   in case (lookup "type" ps >>= textOf, lookup "value" ps) of
+        (Just "And", Just (Value.Array (Array.MkArray vs))) ->
+          let flat = ListUtils.nubOrdOn written (concatMap (\v -> Maybe.fromMaybe [v] (members "And" v)) vs)
+              -- A filter over permanents looks at the battlefield anyway (CR 109.2).
+              placed = filter (/= tagged "IsInZone" (Value.string "Battlefield")) flat
+              -- Only a creature attacks or blocks (CR 508.1a, CR 509.1a).
+              asked = if any (\v -> elem v [tag "IsAttacking", tag "IsBlocking"]) placed then List.delete creature placed else placed
+              -- What an Equipment or an Aura on a creature is attached to.
+              -- "~ or another": what else is asked is so of the source.
+              (mixed, rest) = List.partition ((== Just True) . fmap (elem source) . members "Or") asked
+              over = if elem hosted asked then hosted : List.delete creature (List.delete hosted asked) else asked
+           in case (mixed, sortedOf over) of
+                ([one], _) ->
+                  let others = concatMap (filter (/= source)) (members "Or" one)
+                   in tagged "Or" (Value.array (sortedOf [source, settled [("type", Value.string "And"), ("value", Value.array (others <> rest))]]))
+                (_, [v]) -> v
+                (_, sorted) -> tagged "And" (Value.array sorted)
+        -- What is so of each of several is so of any.
+        (Just "Or", Just (Value.Array (Array.MkArray vs)))
+          | v : rest@(_ : _) <- fmap (\x -> Maybe.fromMaybe [x] (members "And" x)) vs,
+            shared@(_ : _) <- filter (\c -> all (elem c) rest) v,
+            notElem source shared ->
+              settled [("type", Value.string "And"), ("value", Value.array (shared <> [settled [("type", Value.string "Or"), ("value", Value.array (fmap (\cs -> settled [("type", Value.string "And"), ("value", Value.array (cs List.\\ shared))]) (v : rest)))]]))]
+        -- "~ or another": the source being either, the rest need not be others.
+        (Just "Or", Just (Value.Array (Array.MkArray vs))) ->
+          let another v = case members "And" v of
+                Just fs | elem source vs -> settled [("type", Value.string "And"), ("value", Value.array (List.delete (tagged "Not" source) fs))]
+                _ -> v
+           in tagged "Or" (Value.array (sortedOf (fmap another vs)))
+        (Just "IsHostOfSource", Nothing) -> hosted
+        (Just "IsBound", Just v) | v == Value.string "self" -> source
+        -- A count is never below zero.
+        (Just "Compares", Just v)
+          | Just fs <- fields v,
+            lookup "comparison" fs == Just (Value.string "AtMost"),
+            lookup "threshold" fs == Just (tagged "Literal" (Value.integer 0)),
+            Just "Count" <- lookup "measured" fs >>= tagOf ->
+              settled [("type", Value.string "Compares"), ("value", object (("comparison", Value.string "Exactly") : filter ((/= "comparison") . fst) fs))]
+        -- What the source is attached to (CR 303.4m), by either name.
+        (Just "Attached", Nothing) -> tagged "Matching" hosted
+        (Just "Relative", Just v) | v == Value.string "You" -> tagged "InSlot" (Value.string "you")
+        (Just "EachMatching", Just v) | v == source -> tagged "InSlot" (Value.string "self")
+        (Just "Matching", Just v) | v == source -> tag "Self"
+        -- The total over the one object a slot holds is that object's.
+        (Just "Count", Just v)
+          | Just fs <- fields v,
+            Just measure <- lookup "aggregation" fs >>= fields >>= lookup "value",
+            tagOf measure == Just "Measure",
+            lookup "aggregation" fs == Just (tagged "Total" measure),
+            Just slot <- lookup "scope" fs >>= fields >>= lookup "value",
+            lookup "scope" fs == Just (tagged "OverBound" slot),
+            lookup "filter" fs == Just (tagged "IsBound" slot) ->
+              tagged "AgainstSlot" (object [("quantity", measure), ("slot", slot)])
+        -- One player a slot holds is that player.
+        (Just "Players", Just v) | Just [("players", one)] <- fields v, tagOf one == Just "InSlot" -> one
+        -- What an instruction's source measures is read against the source.
+        (Just t, Just v) | elem t ["Draw", "DealDamage", "GainLife", "LoseLife"], v /= sourced v -> tagged t (sourced v)
+        (Just "RemoveCounters", Just v)
+          | Just fs <- fields v,
+            lookup "whichPermanent" fs == Just source,
+            Just kind <- lookup "kind" fs >>= fields >>= lookup "value" ->
+              tagged "RemoveCountersFromThis" (object (("kind", kind) : filter ((== "count") . fst) fs))
+        -- A permanent that is a creature is a creature.
+        _
+          | lookup "pool" ps == Just (tag "Permanents"),
+            Just f <- lookup "filter" ps,
+            let fs = Maybe.fromMaybe [f] (members "And" f),
+            elem creature fs ->
+              settled (("pool", tag "Creatures") : fmap ((,) "filter") (Maybe.maybeToList (conjoined (List.delete creature fs))) <> filter (\(k, _) -> notElem k ["pool", "filter"]) ps)
+        -- Only its controller sacrifices a permanent (CR 701.21a).
+        (Just "Sacrifice", Just v) | Just fs <- fields v -> tagged "Sacrifice" (object (fmap (fmap unheld) fs))
+        _ -> object (if elem "type" (fmap fst ps) then ps else fmap (joined . fmap worked) kept)
+
+-- | Conjuncts as one filter, if there are any.
+conjoined :: [Value.Value] -> Maybe Value.Value
+conjoined vs = case vs of
+  [] -> Nothing
+  _ -> Just (settled [("type", Value.string "And"), ("value", Value.array vs)])
+
+-- | A value with a measure of the source's own written bare.
+sourced :: Value.Value -> Value.Value
+sourced v = case v of
+  Value.Array (Array.MkArray vs) -> Value.array (fmap sourced vs)
+  Value.Object (Object.MkObject ps) -> case (tagOf v, fields v >>= lookup "value" >>= fields) of
+    (Just "AgainstSlot", Just fs) | lookup "slot" fs == Just (Value.string "self"), Just q <- lookup "quantity" fs, tagOf q == Just "Measure" -> q
+    _ -> Value.Object (Object.MkObject (fmap (\(Pair.MkPair k x) -> Pair.MkPair k (sourced x)) ps))
+  _ -> v
+
+-- | An amount worked out first for the one instruction after it, which may
+-- change its objects in more than one way, as that instruction's own.
+worked :: Value.Value -> Value.Value
+worked effects = case effects of
+  Value.Array (Array.MkArray (bound : used))
+    | length used == 1 || (not (null used) && all ((== Just "ModifyTarget") . tagOf) used),
+      tagOf bound == Just "BindAmount",
+      Just fs <- fields bound >>= lookup "value" >>= fields,
+      Just slot <- lookup "slot" fs,
+      Just q <- lookup "quantity" fs ->
+        let filled v = case v of
+              _ | v == tagged "InSlot" slot -> q
+              Value.Array (Array.MkArray vs) -> Value.array (fmap filled vs)
+              Value.Object (Object.MkObject ps) -> Value.Object (Object.MkObject (fmap (\(Pair.MkPair k x) -> Pair.MkPair k (filled x)) ps))
+              _ -> v
+         in Value.array (fmap filled used)
+  _ -> effects
+
+-- | A conjunction without "you control".
+unheld :: Value.Value -> Value.Value
+unheld v =
+  let mine = tagged "HeldBy" (object [("holder", Value.string "Controller"), ("relation", Value.string "You")])
+   in case members "And" v of
+        Just vs -> settled [("type", Value.string "And"), ("value", Value.array (List.delete mine vs))]
+        Nothing -> v
+
+-- | Clauses holding nothing but effects as one clause, where no other clause
+-- looks back at one by its place.
+joined :: (String, Value.Value) -> (String, Value.Value)
+joined (name, v) = case v of
+  Value.Array (Array.MkArray vs)
+    | name == "clauses",
+      Just clauses <- traverse fields vs,
+      all ((== ["effects"]) . fmap fst) clauses ->
+        (name, Value.array [object [("effects", Value.array (concatMap (concatMap (elements . snd)) clauses))]])
+  _ -> (name, v)
+
+elements :: Value.Value -> [Value.Value]
+elements v = case v of
+  Value.Array (Array.MkArray vs) -> vs
+  _ -> []
+
+-- | What an "And" or an "Or" holds.
+members :: String -> Value.Value -> Maybe [Value.Value]
+members name v = do
+  fs <- fields v
+  Monad.guard (lookup "type" fs == Just (Value.string name))
+  fmap elements (lookup "value" fs)
+
+fields :: Value.Value -> Maybe [(String, Value.Value)]
+fields v = case v of
+  Value.Object (Object.MkObject ps) -> Just (fmap (\(Pair.MkPair k x) -> (Text.unpack (String.unwrap k), x)) ps)
+  _ -> Nothing
+
+textOf :: Value.Value -> Maybe String
+textOf v = case v of
+  Value.String t -> Just (Text.unpack (String.unwrap t))
+  _ -> Nothing
+
+tagOf :: Value.Value -> Maybe String
+tagOf v = fields v >>= lookup "type" >>= textOf
+
+tag :: String -> Value.Value
+tag t = object [("type", Value.string t)]
+
+tagged :: String -> Value.Value -> Value.Value
+tagged t v = object [("type", Value.string t), ("value", v)]
+
+object :: [(String, Value.Value)] -> Value.Value
+object = Value.object . fmap (uncurry Value.pair) . List.sortOn fst

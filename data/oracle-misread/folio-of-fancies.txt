@@ -1,0 +1,1 @@
+Mills in a loop over the opponents, each counting their own hand, where the reading counts for whichever player mills.

@@ -77,13 +77,16 @@
                             "type": "ModifyPowerToughness",
                             "value": {
                               "power": {
-                                "type": "AgainstSlot",
+                                "type": "NonNegative",
                                 "value": {
-                                  "quantity": {
-                                    "type": "Measure",
-                                    "value": "Power"
-                                  },
-                                  "slot": "became"
+                                  "type": "AgainstSlot",
+                                  "value": {
+                                    "quantity": {
+                                      "type": "Measure",
+                                      "value": "Power"
+                                    },
+                                    "slot": "became"
+                                  }
                                 }
                               },
                               "toughness": {

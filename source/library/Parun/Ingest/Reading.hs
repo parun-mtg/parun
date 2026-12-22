@@ -1,0 +1,110 @@
+{-# LANGUAGE Safe #-}
+
+-- Cards read from their Oracle text alone (#14021): each passage by
+-- Parun.Oracle.Syntax, and every other field as MTGJSON prints it. A card with a
+-- passage not read, or read two ways, is none.
+module Parun.Ingest.Reading where
+
+import qualified Control.Monad as Monad
+import qualified Data.Containers.ListUtils as ListUtils
+import Data.List.NonEmpty (NonEmpty ((:|)))
+import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
+import qualified Data.Set as Set
+import qualified Data.Text as Text
+import qualified Parun.Engine.ManaAbility as ManaAbility
+import qualified Parun.Ingest as Ingest
+import qualified Parun.Ingest.Meaning as Meaning
+import qualified Parun.Oracle as Oracle
+import qualified Parun.Oracle.Syntax.Ability as Ability
+import qualified Parun.Oracle.Syntax.Static as Static
+import qualified Parun.Types.ActivatedAbility as ActivatedAbility
+import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CharacteristicPT as CharacteristicPT
+import qualified Parun.Types.Face as Face
+import qualified Parun.Types.Layout as Layout
+import qualified Parun.Types.Modal as Modal
+import qualified Parun.Types.ModeMemory as ModeMemory
+import qualified Parun.Types.Power as Power
+import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.Toughness as Toughness
+import qualified Parun.Types.TypeLine as TypeLine
+
+type Face = Face.Face Card.Card
+
+-- | The card whose faces 'Ingest.printedFaces' gives, or why it is not read: one
+-- normal face, or a preparation card's two (CR 723).
+card :: [(Face, Maybe Text.Text, Maybe Text.Text)] -> Either Text.Text Card.Card
+card printed = do
+  faces <- traverse face printed
+  case faces of
+    [only] -> Right Card.MkCard {Card.synthetic = False, Card.layout = Layout.Normal, Card.faces = only :| []}
+    [own, spell] -> Right Card.MkCard {Card.synthetic = False, Card.layout = Layout.Preparation, Card.faces = own :| [spell]}
+    _ -> Left (Text.pack "faces: neither one nor two")
+
+-- | One face, its power and toughness as printed.
+face :: (Face, Maybe Text.Text, Maybe Text.Text) -> Either Text.Text Face
+face (printed, power, toughness) = do
+  let types = TypeLine.types (Face.typeLine printed)
+  -- Neither number is in the record.
+  Monad.unless (Set.disjoint (Set.fromList [CardType.Planeswalker, CardType.Battle]) types) (Left (Text.pack "type: loyalty or defense"))
+  Monad.when (Oracle.qualified printed) (Left (Text.pack "text: a level, a station symbol or a solution"))
+  abilities <- traverse one (Oracle.readings printed)
+  p <- traverse number power
+  t <- traverse number toughness
+  whole <- Monad.foldM add printed {Face.power = fmap Power.MkPower p, Face.toughness = fmap Toughness.MkToughness t} abilities
+  -- A star is what an ability says it is, and nothing else is (CR 208.2a).
+  let starred = (p == Just Quantity.Star, t == Just Quantity.Star)
+      defined = foldr (\a (x, y) -> case a of Ability.Defining q r -> (x || Maybe.isJust q, y || Maybe.isJust r); _ -> (x, y)) (False, False) abilities
+  Monad.unless (starred == defined) (Left (Text.pack "power/toughness: a star no ability defines, or a number one does"))
+  Right whole
+
+-- | A printed power or toughness: a star, or a number, which may be below zero
+-- (Char-Rumbler).
+number :: Text.Text -> Either Text.Text Quantity.Quantity
+number t = case Text.stripPrefix (Text.pack "-") t of
+  Just below -> do
+    n <- Ingest.literal below
+    case n of
+      Quantity.Literal k | k > 0 -> Right (Quantity.Literal (negate k))
+      _ -> Ingest.literal t
+  Nothing -> if t == Text.pack "*" then Right Quantity.Star else Ingest.literal t
+
+-- | What a passage says, if it says one thing.
+one :: (Text.Text, [Ability.Ability]) -> Either Text.Text Ability.Ability
+one (passage, readings) = case ListUtils.nubOrdOn (show . Meaning.said) readings of
+  [a] -> Right a
+  [] -> Left (Text.pack "not read: " <> passage)
+  _ -> Left (Text.pack "read two ways: " <> passage)
+
+-- | The face with one more ability.
+add :: Face -> Ability.Ability -> Either Text.Text Face
+add f ability =
+  let types = TypeLine.types (Face.typeLine f)
+      spell = not (Set.disjoint (Set.fromList [CardType.Instant, CardType.Sorcery]) types)
+      forgets m = Modal.memory m == ModeMemory.NoMemory
+      misplaced = Left (Text.pack "text: an ability a card of its types does not have")
+      -- A static ability functions on the battlefield, where these never are
+      -- (CR 113.6).
+      lasting g = if spell then misplaced else Right g
+   in case ability of
+        Ability.Keywords ks -> Right f {Face.keywords = Map.unionWith (+) (Face.keywords f) (Map.fromListWith (+) (fmap (\k -> (k, 1)) ks))}
+        Ability.Enchant slot -> Right f {Face.enchant = Face.enchant f <> [slot]}
+        -- Nothing remembers the modes of a spell or a mana ability.
+        Ability.Spell m
+          | spell && forgets m && Face.spell f == Face.defaultSpell -> Right f {Face.spell = m}
+          | otherwise -> misplaced
+        Ability.Activated a
+          | ManaAbility.isManaAbility a && not (forgets (ActivatedAbility.modal a)) -> misplaced
+          | otherwise -> Right f {Face.activatedAbilities = Face.activatedAbilities f <> [a]}
+        Ability.Triggered t -> Right f {Face.triggeredAbilities = Face.triggeredAbilities f <> [t]}
+        Ability.Static s -> lasting f {Face.staticAbilities = Face.staticAbilities f <> Static.changes s, Face.combatRestrictions = Face.combatRestrictions f <> Static.restrictions s}
+        Ability.Entering r -> lasting f {Face.replacementEffects = Face.replacementEffects f <> [r]}
+        Ability.Rule r -> lasting f {Face.playerAbilities = Face.playerAbilities f <> [r]}
+        Ability.Defining p t -> do
+          -- One ability defining one box is written into both, as
+          -- Parun.Codec.Face writes it; the number printed in the other wins.
+          stated <- maybe misplaced Right (Monad.mplus p t)
+          let held = Maybe.fromMaybe (CharacteristicPT.MkCharacteristicPT stated stated) (Face.characteristicPT f)
+          Right f {Face.characteristicPT = Just held {CharacteristicPT.power = Maybe.fromMaybe (CharacteristicPT.power held) p, CharacteristicPT.toughness = Maybe.fromMaybe (CharacteristicPT.toughness held) t}}

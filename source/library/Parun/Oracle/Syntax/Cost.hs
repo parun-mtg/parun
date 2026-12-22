@@ -6,6 +6,8 @@ module Parun.Oracle.Syntax.Cost where
 
 import qualified Control.Monad as Monad
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
+import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -22,6 +24,7 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.CostDestination as CostDestination
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterName as CounterName
 import qualified Parun.Types.CountersOnThis as CountersOnThis
@@ -32,6 +35,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Sacrifice as Sacrifice
@@ -54,6 +58,16 @@ counterKinds =
     CounterKind.Finality
   ]
     <> fmap (CounterKind.Named . CounterName.UnsafeMkCounterName . Text.pack) ["charge", "oil", "storage", "spore", "quest", "verse", "study", "page", "blood"]
+    <> resizing
+
+-- | The +X/+Y counters (CR 122.1a) but the two with names of their own.
+resizing :: [CounterKind.CounterKind Keyword.Keyword]
+resizing = do
+  sign <- [1, -1]
+  p <- [0 .. 2]
+  t <- [0 .. 2]
+  Monad.guard (notElem (p, t) [(0, 0), (1, 1)])
+  pure (CounterKind.powerToughness (sign * p) (sign * t))
 
 -- | A mana symbol in braces (CR 107.4).
 symbol :: Grammar.Grammar s ManaSymbol.ManaSymbol
@@ -114,6 +128,53 @@ resolving =
           Grammar.embed (make (ManaCost.MkManaCost []) . pure) (Maybe.listToMaybe . Cost.Type.components) (Grammar.choice [lowered component, it])
         ]
 
+-- | Who pays: "you pay", "that player pays".
+data Verb
+  = Base
+  | -- | "They pay".
+    Plural
+  | Third
+  deriving (Bounded, Enum, Eq, Show)
+
+-- | A cost paid as an ability resolves, or a choice of two: "pay {1} or 1 life".
+options :: Verb -> Grammar (NonEmpty (Cost.Type.Cost Keyword.Keyword))
+options verb =
+  let whole = paying verb
+      bare = Grammar.partial (Just . make (ManaCost.MkManaCost []) . pure) (\c -> case Cost.Type.components c of [p@(CostComponent.PayLife _)] | c == make (ManaCost.MkManaCost []) [p] -> Just p; _ -> Nothing) (dropping "Pay " component)
+      make m cs = Cost.Type.MkCost {Cost.Type.mana = Just m, Cost.Type.components = cs}
+   in Grammar.choice
+        [ Grammar.partial (Just . NonEmpty.singleton) (\cs -> case cs of c :| [] -> Just c; _ -> Nothing) whole,
+          Grammar.partial (\(a, b) -> Just (a :| [b])) (\cs -> case cs of a :| [b] -> Just (a, b); _ -> Nothing) (Grammar.both (Grammar.after whole " or ") (Grammar.choice [bare, whole]))
+        ]
+
+-- | What a grammar opens with, left unsaid.
+dropping :: String -> Grammar a -> Grammar a
+dropping literal g =
+  Grammar.MkGrammar
+    { Grammar.parse = \s t -> Grammar.parse g s (Text.toLower (Text.pack literal) <> t),
+      Grammar.render = \s a -> foldMap (\(t, after) -> foldMap (\rest -> [(rest, after)]) (Text.stripPrefix (Text.pack literal) t)) (Grammar.render g s a)
+    }
+
+-- | 'resolving', its verb agreeing with who pays.
+paying :: Verb -> Grammar (Cost.Type.Cost Keyword.Keyword)
+paying verb = case verb of
+  Base -> resolving
+  Plural -> chosenBy resolving
+  Third ->
+    Grammar.MkGrammar
+      { Grammar.parse = \s t ->
+          let (word, rest) = Text.span (/= ' ') t
+           in foldMap (\base -> Grammar.parse resolving s (base <> rest)) (Text.stripSuffix (Text.pack "s") word),
+        Grammar.render = \s c -> fmap (\(t, after) -> let (word, rest) = Text.span (/= ' ') t in (word <> Text.pack "s" <> rest, after)) (Grammar.render (chosenBy resolving) s c)
+      }
+
+-- | What another player sacrifices may be said to be of their choice, as it is
+-- either way (CR 701.21a).
+chosenBy :: Grammar a -> Grammar a
+chosenBy g =
+  let also (t, after) = (t, after) : (Monad.guard (Text.isPrefixOf (Text.pack "sacrifice a") t) *> [(t <> Text.pack " of their choice", after)])
+   in g {Grammar.render = \s a -> concatMap also (Grammar.render g s a)}
+
 -- | One part of a cost besides mana (CR 107.5, CR 118.3, CR 701.21a).
 component :: Grammar Component
 component =
@@ -135,7 +196,10 @@ component =
       one = Grammar.partial (\f -> Just (1, f)) (\(n, f) -> if n == 1 then Just f else Nothing) (articled Noun.Permanent)
       many = Grammar.both (Grammar.after Number.several " ") (Noun.filtered (others (Noun.phrase Noun.Permanent Oracle.Filter.Plural)))
       others g = Grammar.choice [Grammar.before "other " (Reference.other g), g]
-      discard n = CostComponent.DiscardCards DiscardCards.MkDiscardCards {DiscardCards.count = ObjectCount.Exactly n, DiscardCards.whichCards = Filter.And [], DiscardCards.selection = CardSelection.ByChoice, DiscardCards.sharing = Nothing}
+      discard n = whole (ObjectCount.Exactly n) CardSelection.ByChoice
+      whole count selection = CostComponent.DiscardCards DiscardCards.MkDiscardCards {DiscardCards.count = count, DiscardCards.whichCards = Filter.And [], DiscardCards.selection = selection, DiscardCards.sharing = Nothing}
+      randomly = whole (ObjectCount.Exactly (CostAmount.Fixed 1)) CardSelection.AtRandom
+      everything = whole ObjectCount.Every CardSelection.ByChoice
       discarded c = case c of
         CostComponent.DiscardCards d | ObjectCount.Exactly n <- DiscardCards.count d -> Just n
         _ -> Nothing
@@ -145,20 +209,45 @@ component =
               (\n -> CostComponent.RemoveCountersFromThis CountersOnThis.MkCountersOnThis {CountersOnThis.kind = kind, CountersOnThis.count = n, CountersOnThis.holder = Nothing})
               (\c -> case c of CostComponent.RemoveCountersFromThis r -> Just (CountersOnThis.count r); _ -> Nothing)
               (Grammar.before "Remove " (Grammar.after (quantified (Number.counted (named <> " counter") (named <> " counters"))) (" from " <> Reference.self)))
+      -- Braid of Fire's cumulative upkeep.
+      types = ManaType.Colorless : fmap ManaType.Colored [minBound .. maxBound :: Color.Color]
+      producing, giving :: Grammar Component
+      producing = Grammar.embed CostComponent.AddMana (\c -> case c of CostComponent.AddMana t -> Just t; _ -> Nothing) (Grammar.before "Add " (Grammar.spelled (fmap (\t -> (Cost.braced (Cost.manaType t), t)) types)))
+      giving = Grammar.embed CostComponent.GainControl (\c -> case c of CostComponent.GainControl f -> Just f; _ -> Nothing) (Grammar.before "Gain control of " (articled Noun.Permanent))
+      topping = CostComponent.MoveCardsFromHand MoveCardsFromHand.MkMoveCardsFromHand {MoveCardsFromHand.count = CostAmount.Fixed 1, MoveCardsFromHand.whichCards = Filter.And [], MoveCardsFromHand.destination = CostDestination.LibraryTop}
    in Grammar.choice
         ( [ Grammar.exactly "{T}" CostComponent.TapThis,
+            producing,
+            giving,
+            Grammar.exactly "Put a card from your hand on top of your library" topping,
             Grammar.exactly "{Q}" CostComponent.UntapThis,
             Grammar.exactly ("Sacrifice " <> Reference.self) CostComponent.SacrificeThis,
             Grammar.embed CostComponent.PayLife (\c -> case c of CostComponent.PayLife a -> Just a; _ -> Nothing) (Grammar.before "Pay " (Grammar.after amount " life")),
             Grammar.embed discard discarded (Grammar.before "Discard " (quantified (Number.counted "card" "cards"))),
-            Grammar.embed sacrifice sacrificed (Grammar.before "Sacrifice " (Grammar.choice [one, many]))
+            Grammar.exactly "Discard a card at random" randomly,
+            Grammar.exactly "Discard your hand" everything,
+            Grammar.exactly ("Exert " <> Reference.self) CostComponent.ExertThis,
+            Grammar.embed sacrifice sacrificed (Grammar.before "Sacrifice " (Grammar.choice [one, many, Grammar.heard (Grammar.after one " of their choice")]))
           ]
             <> fmap removal counterKinds
         )
 
--- | One object of a description after "a", "an" or "another".
+-- | One object of a description, or of either of two: "another creature or an
+-- artifact".
 articled :: Noun.Kind -> Grammar Noun.Conjunct
 articled kind =
+  let either_ =
+        Grammar.partial
+          (\(a, b) -> Just (Filter.Or [a, b]))
+          (\f -> case f of Filter.Or [a, b] -> Just (a, b); _ -> Nothing)
+          (Grammar.both (Grammar.after (single kind) " or ") (single kind))
+      -- Where each has its article "another" is of the first alone.
+      preferred = Reference.preferring either_ (single kind)
+   in preferred {Grammar.render = Grammar.render (Grammar.choice [single kind, either_])}
+
+-- | One object of a description after "a", "an" or "another".
+single :: Noun.Kind -> Grammar Noun.Conjunct
+single kind =
   let phrase = Noun.phrase kind Oracle.Filter.Singular
       -- The article agrees with the sound after it; the text's is not checked.
       article =

@@ -2303,14 +2303,14 @@ library
     Parun.CommandLine.Deck.ConfigSpec
     Parun.CommandLine.Deck.Flag
     Parun.CommandLine.Deck.FlagSpec
+    Parun.CommandLine.Read.Config
+    Parun.CommandLine.Read.ConfigSpec
+    Parun.CommandLine.Read.Flag
+    Parun.CommandLine.Read.FlagSpec
     Parun.CommandLine.Scenario.Config
     Parun.CommandLine.Scenario.ConfigSpec
     Parun.CommandLine.Scenario.Flag
     Parun.CommandLine.Scenario.FlagSpec
-    Parun.CommandLine.Translate.Config
-    Parun.CommandLine.Translate.ConfigSpec
-    Parun.CommandLine.Translate.Flag
-    Parun.CommandLine.Translate.FlagSpec
     Parun.CommandLineSpec
     Parun.CompanionSpec
     Parun.ConditionSpec
@@ -2600,6 +2600,8 @@ library
     Parun.GrandMeleeSpec
     Parun.HealSpec
     Parun.Ingest
+    Parun.Ingest.Meaning
+    Parun.Ingest.Reading
     Parun.IngestSpec
     Parun.InitiativeSpec
     Parun.Interpreter
@@ -2660,9 +2662,6 @@ library
     Parun.MetaSpec
     Parun.ModalSpec
     Parun.MoveCounterSpec
-    Parun.Mtgish
-    Parun.Mtgish.Node
-    Parun.MtgishSpec
     Parun.MulliganSpec
     Parun.MutateSpec
     Parun.ObjectRestrictionSpec
@@ -2680,7 +2679,9 @@ library
     Parun.Oracle.Prose
     Parun.Oracle.Replacement
     Parun.Oracle.Syntax.Ability
+    Parun.Oracle.Syntax.Condition
     Parun.Oracle.Syntax.Cost
+    Parun.Oracle.Syntax.Count
     Parun.Oracle.Syntax.Effect
     Parun.Oracle.Syntax.Grammar
     Parun.Oracle.Syntax.Keyword
@@ -2688,6 +2689,8 @@ library
     Parun.Oracle.Syntax.Number
     Parun.Oracle.Syntax.Reference
     Parun.Oracle.Syntax.Scope
+    Parun.Oracle.Syntax.Static
+    Parun.Oracle.Syntax.Token
     Parun.Oracle.Syntax.Trigger
     Parun.Oracle.Target
     Parun.Oracle.Trigger

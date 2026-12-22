@@ -3,7 +3,9 @@
 
 -- Covers Parun.Oracle.Syntax against the pool: what it reads in each card's
 -- stamped text is what the card's data, written by hand and tested by play,
--- says. A disagreement is a wrong reading or a wrong card.
+-- says, and no more where the whole text is read. A disagreement is a wrong
+-- reading or a wrong card. Covers Parun.Ingest.Meaning and Parun.Ingest.Reading
+-- too.
 module Parun.OracleReadingSpec where
 
 import qualified Control.Monad as Monad
@@ -17,33 +19,35 @@ import qualified Data.Text as Text
 import qualified Data.Text.IO as Text.IO
 import qualified Data.Traversable as Traversable
 import qualified GHC.Stack as Stack
-import qualified Parun.Codec.ActivatedAbility as Codec.ActivatedAbility
-import qualified Parun.Codec.Card as Codec.Card
-import qualified Parun.Codec.GrantedAbility as Codec.GrantedAbility
-import qualified Parun.Codec.Modal as Codec.Modal
-import qualified Parun.Codec.TargetSlot as Codec.TargetSlot
-import qualified Parun.Codec.TriggeredAbility as Codec.TriggeredAbility
-import qualified Parun.Json.Array as Array
-import qualified Parun.Json.Object as Object
-import qualified Parun.Json.Pair as Pair
-import qualified Parun.Json.String as String
-import qualified Parun.Json.Value as Value
-import qualified Parun.JsonCodec.Codec as Codec
+import qualified Parun.Ingest as Ingest
+import qualified Parun.Ingest.Meaning as Meaning
+import qualified Parun.Ingest.Reading as Reading
 import qualified Parun.Oracle as Oracle
+import qualified Parun.Oracle.Face as Oracle.Face
 import qualified Parun.Oracle.Syntax.Ability as Ability
 import qualified Parun.Oracle.Syntax.Reference as Reference
+import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Syntax.Static as Static
 import qualified Parun.Registry as Registry
 import qualified Parun.Slug as Slug
 import qualified Parun.Spec as Spec
 import qualified Parun.Trustworthy.Directory as Directory
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
+import qualified Parun.Types.Power as Power
+import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
+import qualified Parun.Types.TypeLine as TypeLine
 
 spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> [(FilePath, Either Text.Text Card.Card)] -> n ()
 spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
@@ -53,8 +57,8 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
       faces = do
         card <- cards
         face <- Foldable.toList (Card.faces card)
-        pure (slug card, face, filter (not . null . snd) (fmap (\passage -> (passage, Ability.parse (Oracle.scopeOf face) [] passage)) (Oracle.passages face)))
-      findings = fmap (\(name, face, passages) -> (name, misread face passages)) faces
+        pure (slug card, face, Oracle.readings face)
+      findings = fmap (\(name, face, passages) -> (name, misread face passages <> unsaid face passages)) faces
       misreadings = Map.fromListWith (flip (<>)) (filter (not . null . snd) findings)
       directory = Registry.rootIn dataRoot <> "/../oracle-misread"
 
@@ -69,6 +73,38 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "listed, but read rightly or no pool card" (Map.keys (Map.difference listed misreadings)) []
     Spec.assertEqWith s "listed with no reason" (Map.keys (Map.filter Text.null listed)) []
 
+  -- 'Reading.card' writes no card whose text could mean two things.
+  Spec.it s "no text is read two ways" $ do
+    let twofold = do
+          (name, _, passages) <- faces
+          (passage, readings) <- passages
+          Monad.guard (length (ListUtils.nubOrdOn (Meaning.written . Meaning.said) readings) > 1)
+          pure (name, passage)
+    Spec.assertEq s twofold []
+
+  -- A card built from its printed face alone (Parun.Ingest.Reading): one mode per
+  -- kind of mana, a star, a static ability, tokens, an Aura, a land that may enter
+  -- tapped, a cost paid as an ability resolves, a preparation card, and a
+  -- power below zero.
+  Spec.it s "reads a card in full from what is printed on it" $ do
+    let wanted = ["Adarkar Wastes", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler"]
+        named name = filter ((== Text.pack name) . Ingest.cardKey) cards
+    Foldable.for_ wanted $ \name -> Spec.assertEqWith s name (fmap (Reading.card . fmap printed . Foldable.toList . Card.faces) (named name)) (fmap Right (named name))
+
+  Spec.it s "reads no card with something left unread" $ do
+    let alone types text = Oracle.Face.bare (CardName.MkCardName (Text.pack "X")) (Just (Text.pack text)) Nothing Set.empty (TypeLine.MkTypeLine Set.empty (Set.fromList types) []) Nothing Nothing Map.empty
+        refused types power text = either Just (const Nothing) (Reading.card [(alone types text, fmap Text.pack power, Nothing)])
+    Spec.assertEqWith s "a passage not read" (refused [CardType.Instant] Nothing "Draw a card.\nWin a coin toss.") (Just (Text.pack "not read: draw a card. win a coin toss."))
+    Spec.assertEqWith s "a loyalty the record lacks" (refused [CardType.Planeswalker] Nothing "") (Just (Text.pack "type: loyalty or defense"))
+    Spec.assertEqWith s "text a level qualifies" (refused [CardType.Creature] Nothing "LEVEL 1-4\n2/2\nFlying") (Just (Text.pack "text: a level, a station symbol or a solution"))
+    Spec.assertEqWith s "a star nothing defines" (refused [CardType.Creature] (Just "*") "Flying") (Just (Text.pack "power/toughness: a star no ability defines, or a number one does"))
+    Spec.assertEqWith s "a spell's instructions on a permanent" (refused [CardType.Artifact] Nothing "Draw a card.") (Just (Text.pack "text: an ability a card of its types does not have"))
+    Spec.assertEqWith s "a static ability on a spell" (refused [CardType.Sorcery] Nothing "Creatures you control get +1/+1.") (Just (Text.pack "text: an ability a card of its types does not have"))
+    let flying = Ability.Keywords [Keyword.Flying]
+        haste = Ability.Keywords [Keyword.Haste]
+    Spec.assertEqWith s "a passage read two ways" (Reading.one (Text.pack "x", [flying, haste])) (Left (Text.pack "read two ways: x"))
+    Spec.assertEqWith s "one meaning read twice" (Reading.one (Text.pack "x", [flying, flying])) (Right flying)
+
   -- parse (render (parse text)) = parse text. Weaker than the case above, which
   -- it covers what that one cannot: what no card's data says.
   Spec.it s "each text read is worded so as to be read the same again" $ do
@@ -80,6 +116,41 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
           pure (name, passage)
     Spec.assertEq s unstable []
 
+-- | What is printed on a face, as 'Ingest.printed' gives it.
+printed :: Face.Face Card.Card -> (Face.Face Card.Card, Maybe Text.Text, Maybe Text.Text)
+printed face =
+  let measured q = case q of
+        Quantity.Literal n -> Text.pack (show n)
+        _ -> Text.pack "*"
+   in (bare face, fmap (measured . Power.unwrap) (Face.power face), fmap (measured . Toughness.unwrap) (Face.toughness face))
+
+-- | A face with none of its abilities, nor its power and toughness.
+bare :: Face.Face Card.Card -> Face.Face Card.Card
+bare face = (Oracle.Face.bare (Face.name face) (Face.oracleText face) (Face.manaCost face) (Face.colorIndicator face) (Face.typeLine face) Nothing Nothing Map.empty) {Face.vanguard = Face.vanguard face}
+
+-- | What a face read in full does and its text does not say.
+unsaid :: Face.Face Card.Card -> [(Text.Text, [Ability.Ability])] -> [Text.Text]
+unsaid face passages =
+  let whole = not (null passages) && not (any (null . snd) passages) && not (Oracle.qualified face)
+      -- 'held' offers a defining ability in more ways than the text says.
+      defining a = case a of
+        Ability.Defining _ _ -> True
+        _ -> False
+      first = concatMap (take 1 . snd) passages
+      known = Set.fromList (concatMap (fmap (Meaning.written . Meaning.said) . snd) passages)
+      renamed a = any (\names -> any (any ((== Meaning.said a) . Meaning.said) . Ability.parse (Oracle.scopeOf face) {Scope.lax = True} names . fst) passages) (take 24 (List.permutations (slotNames a)))
+      silent a = not (defining a || Set.member (Meaning.written (Meaning.said a)) known || renamed a)
+      keywords = Set.fromList (concatMap (\a -> case a of Ability.Keywords ks -> ks; _ -> []) first)
+      parts = Set.fromList (concatMap (\a -> case a of Ability.Static x -> Meaning.partsOf (Static.changes x) (Static.restrictions x); _ -> []) first)
+      -- Whatever no passage could say.
+      rest = face {Face.power = Nothing, Face.toughness = Nothing, Face.loyalty = Nothing, Face.defense = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.enchant = [], Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.replacementEffects = [], Face.playerAbilities = [], Face.staticAbilities = [], Face.combatRestrictions = [], Face.characteristicPT = Nothing}
+   in Monad.guard whole
+        *> ( fmap (Text.pack . show) (filter silent (held face))
+               <> fmap (Text.pack . show) (Set.toList (Set.difference (Map.keysSet (Face.keywords face)) keywords))
+               <> fmap Text.pack (filter (\p -> Set.notMember p parts) (Meaning.partsOf (Face.staticAbilities face) (Face.combatRestrictions face)))
+               <> (Monad.guard (rest /= bare face) *> [Text.pack "a field no text says"])
+           )
+
 -- | The passages of a face, each with its readings, read as nothing the face
 -- has.
 misread :: Face.Face Card.Card -> [(Text.Text, [Ability.Ability])] -> [Text.Text]
@@ -87,15 +158,19 @@ misread face passages =
   let abilities = held face
       -- Reading a passage with an ability's own slot names, in each order the
       -- text may announce them, makes the two comparable.
-      namings = ListUtils.nubOrd (concatMap (take 24 . List.permutations . slotNames) abilities)
-      known = Set.fromList (fmap (written . said) abilities)
+      namings = ListUtils.nubOrd ([] : concatMap (take 24 . List.permutations . slotNames) abilities)
+      known = Set.fromList (fmap (Meaning.written . Meaning.said) abilities)
       holds :: [Ability.Ability] -> Bool
-      holds = any (\reading -> Set.member (written (said reading)) known)
+      holds = any (\reading -> Set.member (Meaning.written (Meaning.said reading)) known)
       keyworded a = case a of
         Ability.Keywords ks -> all (\k -> Map.member k (Face.keywords face)) ks
+        -- A sentence may state part of what the data puts in one ability, or
+        -- more than one of its abilities.
+        Ability.Static x -> all (\p -> Set.member p parts) (Meaning.partsOf (Static.changes x) (Static.restrictions x))
         _ -> False
-      agrees (passage, readings) = any keyworded readings || holds readings || any (\names -> holds (Ability.parse (Oracle.scopeOf face) names passage)) namings
-   in fmap fst (filter (not . agrees) passages)
+      parts = Set.fromList (Meaning.partsOf (Face.staticAbilities face) (Face.combatRestrictions face))
+      agrees (passage, readings) = any keyworded readings || holds readings || any (\names -> holds (Ability.parse (Oracle.scopeOf face) {Scope.lax = True} names passage)) namings
+   in fmap fst (filter (\p -> not (null (snd p)) && not (agrees p)) passages)
 
 -- | A face's abilities of the kinds 'Ability.parse' reads, but for keywords.
 held :: Face.Face Card.Card -> [Ability.Ability]
@@ -104,6 +179,18 @@ held face =
     <> fmap Ability.Enchant (Face.enchant face)
     <> fmap Ability.Activated (Face.activatedAbilities face)
     <> fmap Ability.Triggered (Face.triggeredAbilities face)
+    <> fmap Ability.Entering (Face.replacementEffects face)
+    <> fmap Ability.Rule (Face.playerAbilities face)
+    <> foldMap (defined face) (Face.characteristicPT face)
+
+-- | What a characteristic-defining ability says of the numbers the face prints
+-- as stars, for one of both or one of each.
+defined :: Face.Face Card.Card -> CharacteristicPT.CharacteristicPT -> [Ability.Ability]
+defined face pt =
+  let starred measure = Monad.guard (measure == Just Quantity.Star)
+      power = starred (fmap Power.unwrap (Face.power face)) *> Just (CharacteristicPT.power pt)
+      toughness = starred (fmap Toughness.unwrap (Face.toughness face)) *> Just (CharacteristicPT.toughness pt)
+   in [Ability.Defining power toughness, Ability.Defining power Nothing, Ability.Defining Nothing toughness]
 
 slotNames :: Ability.Ability -> [SlotName.SlotName]
 slotNames a =
@@ -114,135 +201,7 @@ slotNames a =
         Ability.Spell m -> named m
         Ability.Activated x -> named (ActivatedAbility.modal x)
         Ability.Triggered x -> named (TriggeredAbility.modal x)
-
-written :: Value.Value -> String
-written = show
-
--- | An ability as JSON, with what card data may write in more than one way
--- written in one.
-said :: Ability.Ability -> Value.Value
-said a =
-  let granted = Codec.GrantedAbility.codec Codec.Card.codec
-   in canonical $ case a of
-        Ability.Keywords ks -> Value.string (show (List.sort ks))
-        Ability.Enchant slot -> Codec.encode Codec.TargetSlot.codec slot
-        Ability.Spell m -> Codec.encode (Codec.Modal.codec Codec.Card.codec granted) m
-        Ability.Activated x -> Codec.encode (Codec.ActivatedAbility.codec Codec.Card.codec granted) x
-        Ability.Triggered x -> Codec.encode (Codec.TriggeredAbility.codec Codec.Card.codec granted) x
-
--- | The equivalences 'said' applies, innermost first. Everything here goes
--- unchecked, so each is two ways to write one thing, never two things.
-canonical :: Value.Value -> Value.Value
-canonical value = case value of
-  Value.Array (Array.MkArray vs) -> Value.array (concatMap (copies . canonical) vs)
-  Value.Object (Object.MkObject ps) -> settled (fmap (\(Pair.MkPair k v) -> (Text.unpack (String.unwrap k), canonical v)) ps)
-  -- A slot's name for the value of X, which cards write in either case.
-  Value.String t | Text.toLower (String.unwrap t) == Text.pack "x" -> Value.string "X"
-  _ -> value
-
--- | "Add {G}{G}" as one mana twice, whatever the count beside it.
-copies :: Value.Value -> [Value.Value]
-copies v = case fields v of
-  Just fs
-    | lookup "type" fs == Just (Value.string "AddMana"),
-      Just inner <- lookup "value" fs >>= fields,
-      Just "OfType" <- lookup "production" inner >>= tagOf,
-      Just count <- lookup "count" inner,
-      n : _ <- filter (\k -> count == tagged "Literal" (Value.integer (toInteger k))) [2 .. 10] ->
-        replicate n (tagged "AddMana" (object (filter ((/= "count") . fst) inner)))
-  _ -> [v]
-
-settled :: [(String, Value.Value)] -> Value.Value
-settled ps =
-  let source = tag "IsSource"
-      emptyAnd = tagged "And" (Value.array [])
-      hosted = tagged "HasAttached" source
-      creature = tagged "HasCardType" (Value.string "Creature")
-      -- What a default already says: an ability is about its source, and an
-      -- empty conjunction asks nothing.
-      kept = filter (\(k, v) -> v /= tag "Self" && v /= emptyAnd && not (graveyard k v)) ps
-      -- A card targeted in a graveyard comes out of it.
-      graveyard k v = k == "origin" && v == Value.string "Graveyard" && lookup "ref" ps /= Just (tagged "InSlot" (Value.string "self"))
-      sortedOf = List.sortOn written
-   in case (lookup "type" ps >>= textOf, lookup "value" ps) of
-        (Just "And", Just (Value.Array (Array.MkArray vs))) ->
-          let flat = ListUtils.nubOrdOn written (concatMap (\v -> Maybe.fromMaybe [v] (members "And" v)) vs)
-              -- A filter over permanents looks at the battlefield anyway (CR 109.2).
-              asked = filter (/= tagged "IsInZone" (Value.string "Battlefield")) flat
-              -- What an Equipment or an Aura on a creature is attached to.
-              -- "~ or another": what else is asked is so of the source.
-              (mixed, rest) = List.partition ((== Just True) . fmap (elem source) . members "Or") asked
-              over = if elem hosted asked then hosted : List.delete creature (List.delete hosted asked) else asked
-           in case (mixed, sortedOf over) of
-                ([one], _) ->
-                  let others = concatMap (filter (/= source)) (members "Or" one)
-                   in tagged "Or" (Value.array (sortedOf [source, settled [("type", Value.string "And"), ("value", Value.array (others <> rest))]]))
-                (_, [v]) -> v
-                (_, sorted) -> tagged "And" (Value.array sorted)
-        (Just "Or", Just (Value.Array (Array.MkArray vs))) -> tagged "Or" (Value.array (sortedOf vs))
-        (Just "IsHostOfSource", Nothing) -> hosted
-        (Just "Relative", Just v) | v == Value.string "You" -> tagged "InSlot" (Value.string "you")
-        (Just "EachMatching", Just v) | v == source -> tagged "InSlot" (Value.string "self")
-        (Just "Matching", Just v) | v == source -> tag "Self"
-        (Just "Players", Just v) | v == object [("players", tagged "InSlot" (Value.string "you"))] -> tagged "InSlot" (Value.string "you")
-        (Just "RemoveCounters", Just v)
-          | Just fs <- fields v,
-            lookup "whichPermanent" fs == Just source,
-            Just kind <- lookup "kind" fs >>= fields >>= lookup "value" ->
-              tagged "RemoveCountersFromThis" (object (("kind", kind) : filter ((== "count") . fst) fs))
-        -- Only its controller sacrifices a permanent (CR 701.21a).
-        (Just "Sacrifice", Just v) | Just fs <- fields v -> tagged "Sacrifice" (object (fmap (fmap unheld) fs))
-        _ -> object (if elem "type" (fmap fst ps) then ps else fmap joined kept)
-
--- | A conjunction without "you control".
-unheld :: Value.Value -> Value.Value
-unheld v =
-  let mine = tagged "HeldBy" (object [("holder", Value.string "Controller"), ("relation", Value.string "You")])
-   in case members "And" v of
-        Just vs -> settled [("type", Value.string "And"), ("value", Value.array (List.delete mine vs))]
-        Nothing -> v
-
--- | Clauses holding nothing but effects as one clause, where no other clause
--- looks back at one by its place.
-joined :: (String, Value.Value) -> (String, Value.Value)
-joined (name, v) = case v of
-  Value.Array (Array.MkArray vs)
-    | name == "clauses",
-      Just clauses <- traverse fields vs,
-      all ((== ["effects"]) . fmap fst) clauses ->
-        (name, Value.array [object [("effects", Value.array (concatMap (concatMap (elements . snd)) clauses))]])
-  _ -> (name, v)
-
-elements :: Value.Value -> [Value.Value]
-elements v = case v of
-  Value.Array (Array.MkArray vs) -> vs
-  _ -> []
-
--- | What an "And" or an "Or" holds.
-members :: String -> Value.Value -> Maybe [Value.Value]
-members name v = do
-  fs <- fields v
-  Monad.guard (lookup "type" fs == Just (Value.string name))
-  fmap elements (lookup "value" fs)
-
-fields :: Value.Value -> Maybe [(String, Value.Value)]
-fields v = case v of
-  Value.Object (Object.MkObject ps) -> Just (fmap (\(Pair.MkPair k x) -> (Text.unpack (String.unwrap k), x)) ps)
-  _ -> Nothing
-
-textOf :: Value.Value -> Maybe String
-textOf v = case v of
-  Value.String t -> Just (Text.unpack (String.unwrap t))
-  _ -> Nothing
-
-tagOf :: Value.Value -> Maybe String
-tagOf v = fields v >>= lookup "type" >>= textOf
-
-tag :: String -> Value.Value
-tag t = object [("type", Value.string t)]
-
-tagged :: String -> Value.Value -> Value.Value
-tagged t v = object [("type", Value.string t), ("value", v)]
-
-object :: [(String, Value.Value)] -> Value.Value
-object = Value.object . fmap (uncurry Value.pair) . List.sortOn fst
+        Ability.Static _ -> []
+        Ability.Entering _ -> []
+        Ability.Defining _ _ -> []
+        Ability.Rule _ -> []

@@ -1,0 +1,1 @@
+Names the payer as the spell's controller, who is the player who cast it (CR 112.2).

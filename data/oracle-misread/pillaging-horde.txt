@@ -1,0 +1,1 @@
+Writes the "unless" as an instruction taken or not; elsewhere it is a cost paid as the ability resolves (CR 118.12a). They play the same.

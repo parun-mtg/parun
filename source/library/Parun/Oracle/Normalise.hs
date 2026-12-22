@@ -50,7 +50,7 @@ normalise name =
 -- "on him"), and their "his owner" and "her owner" are written "its owner"
 -- (Bob, Reluctant HYDRA Agent).
 selfReferences :: CardName.CardName -> Text.Text -> Text.Text
-selfReferences name text =
+selfReferences name =
   let full = Text.toLower (CardName.unwrap name)
       short = Text.takeWhile (/= ',') full
       epithet separator =
@@ -66,8 +66,21 @@ selfReferences name text =
       regnal = case List.unsnoc (Text.words short) of
         Just (rest@(_ : _ : _), numeral) | Text.all (\x -> elem x "ivxlc") numeral -> Text.unwords rest
         _ -> Text.empty
-      nouns = fmap (\noun -> Text.pack ("this " <> noun)) ["creature", "spell", "artifact", "enchantment", "land", "permanent", "card", "planeswalker", "aura", "equipment", "vehicle", "scheme", "class", "case", "saga", "siege", "spacecraft"]
-      named = List.foldl' (\t needle -> replaceWord needle (Text.pack "~") t) text (nouns <> [full, short, titled, regnal, beforeOf, epithet " the ", epithet " of "])
+   in referring [full, short, titled, regnal, beforeOf, epithet " the ", epithet " of "]
+
+-- | 'selfReferences' by the whole name alone.
+fullReferences :: CardName.CardName -> Text.Text -> Text.Text
+fullReferences name = referring [Text.toLower (CardName.unwrap name)]
+
+-- | 'selfReferences' by no name, only "this creature" and the like.
+nounReferences :: Text.Text -> Text.Text
+nounReferences = referring []
+
+-- | Lowercase text with the names given and "this creature" written "~".
+referring :: [Text.Text] -> Text.Text -> Text.Text
+referring names text =
+  let nouns = fmap (\noun -> Text.pack ("this " <> noun)) ["creature", "spell", "artifact", "enchantment", "land", "permanent", "card", "planeswalker", "aura", "equipment", "vehicle", "scheme", "class", "case", "saga", "siege", "spacecraft"]
+      named = List.foldl' (\t needle -> replaceWord needle (Text.pack "~") t) text (nouns <> names)
       pronouns = fmap (\pronoun -> (pronoun, "it")) ["he", "she", "him"] <> [("his owner", "its owner"), ("her owner", "its owner")]
    in List.foldl' (\t (pronoun, replacement) -> replaceWord (Text.pack pronoun) (Text.pack replacement) t) named pronouns
 
