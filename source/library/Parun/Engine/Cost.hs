@@ -519,7 +519,7 @@ ownPermissionOpens zone pid oid face gs =
 -- Embrace), an alternative cost (Squee, Dubious Monarch), entry counters
 -- (Hundred-Battle Veteran) or an exile rider (Glimpse the Cosmos) -- and so is
 -- a way of its own
--- (Parun.Engine.Cast.ownPayingWays).
+-- (Parun.Engine.Cast.ownGraveyardWays).
 addsToItsCast :: CastingPermission.CastingPermission -> Bool
 addsToItsCast permission = case permission of
   CastingPermission.CastFrom _ _ _ additional entersWith alternative exiled -> not (Foldable.null additional) || Maybe.isJust entersWith || Maybe.isJust alternative || Maybe.isJust exiled
