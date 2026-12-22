@@ -1625,9 +1625,8 @@ lastKnownView peers oid gs lastKnown =
           -- Supreme's scenarios prove it.
           Filter.commander = LastKnown.commander lastKnown,
           Filter.attacking = LastKnown.attacking lastKnown,
-          -- `attackingAlone` keeps the snapshot's empty set: LastKnown records no
-          -- fellow attackers, and no card asks CR 506.5 or 506.6 of a departed
-          -- creature.
+          -- CR 506.5 / 506.6 / 608.2h: alone as it left.
+          Filter.attackingAlone = LastKnown.attackingAlone lastKnown,
           -- CR 508.1b: what it was attacking as it left (Mangara, the Diplomat's
           -- ruling), and that planeswalker's controller as it left, which
           -- docs/decisions/the-seat-of-a-departed-attackers-planeswalker.md
@@ -1641,6 +1640,7 @@ lastKnownView peers oid gs lastKnown =
             Just (AttackTarget.OfPlaneswalker _) -> Map.lookup oid (Combat.removedDefending (TurnRegisters.combat (GameState.turn gs)))
             _ -> Nothing,
           Filter.blocking = Maybe.isJust (LastKnown.blocking lastKnown),
+          Filter.blockingAlone = LastKnown.blockingAlone lastKnown,
           -- CR 603.10a: the attackers it was blocking as it left, which CR
           -- 506.4 has since cleared from the live record. Baneclaw Marauder's
           -- scenarios prove it. `blockers` keeps the snapshot's empty set: no
@@ -2165,6 +2165,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       -- answer it with either.
       Filter.declaredAttackedBy = Set.empty,
       Filter.blocking = False,
+      Filter.blockingAlone = False,
       Filter.blockStatus = Nothing,
       Filter.blockers = Set.empty,
       Filter.blocked = Set.empty,

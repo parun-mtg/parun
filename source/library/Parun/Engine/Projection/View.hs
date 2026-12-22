@@ -44,7 +44,6 @@ import qualified Parun.Types.AbilitySticker as AbilitySticker
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.Affected as Affected
-import qualified Parun.Types.AloneAmong as AloneAmong
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.BlockStatus as BlockStatus
 import qualified Parun.Types.Card as Card.Type
@@ -211,6 +210,7 @@ viewOfCardLapsed lapsed face =
           -- CR 310.9d: nor any battle, for the same reason.
           Filter.attackingBattleProtector = Nothing,
           Filter.blocking = False,
+          Filter.blockingAlone = False,
           Filter.blockStatus = Nothing,
           Filter.blockers = Set.empty,
           Filter.blocked = Set.empty,
@@ -621,7 +621,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       Filter.attacking = Game.isAttacking oid gs,
       -- CR 506.5 / 506.6: the same map, holding this attacker and no other, or
       -- no other attacking the player this one attacks.
-      Filter.attackingAlone = attackingAloneAmong oid (Combat.attackers (TurnRegisters.combat (GameState.turn gs))),
+      Filter.attackingAlone = Game.attackingAloneAmong oid gs,
       -- CR 508.1b: the same map's VALUE, kept only when it names a player. A
       -- creature attacking a planeswalker or a battle answers Nothing here and
       -- True above, which is CR 509.1a's and CR 802.4a's own three-way split --
@@ -797,6 +797,8 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- a departed creature out of the record, so Count.lastKnownView gives
       -- CR 608.2h's answer over this one too.
       Filter.blocking = Game.isBlocking oid gs,
+      -- CR 506.5: likewise.
+      Filter.blockingAlone = Game.isBlockingAlone oid gs,
       -- CR 509.1h: the key lookup the line above is careful not to be, so a
       -- blocked creature stays blocked once every creature blocking it has left
       -- combat. Unblocked only once blockers are declared (CR 508.4d for one
@@ -1077,20 +1079,6 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- CR 306.5a off the PROJECTION, loyalty being copiable (CR 707.2).
       Filter.printedLoyalty = Filter.loyaltyOffBattlefield (Game.zoneOf oid gs) (PC.loyalty pc)
     }
-
--- CR 506.5 / 506.6: the AloneAmong groups among which this attacker is alone
--- in this attackers map; empty for a creature the map does not hold.
-attackingAloneAmong :: ObjectId.ObjectId -> Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> Set.Set AloneAmong.AloneAmong
-attackingAloneAmong oid attackers = case Map.lookup oid attackers of
-  Nothing -> Set.empty
-  Just attacked ->
-    let others = Map.delete oid attackers
-        alone among = case among of
-          AloneAmong.EveryAttacker -> Map.null others
-          AloneAmong.AttackersOfItsPlayer -> case attacked of
-            AttackTarget.OfPlayer _ -> Foldable.notElem attacked (Map.elems others)
-            _ -> False
-     in Set.fromList (filter alone [minBound .. maxBound])
 
 -- CR 506.4's controller clause, asked live: does the permanent this attacker's
 -- announcement names still have the controller recorded as the attacker joined

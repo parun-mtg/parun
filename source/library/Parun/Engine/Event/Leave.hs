@@ -320,8 +320,10 @@ lastKnownFrom gs oid obj =
         (Game.acquisitionOf oid gs)
         -- CR 508.1k / 509.1g.
         (Game.isAttacking oid gs)
+        (Game.attackingAloneAmong oid gs)
         (Game.attackTargetOf oid gs)
         (Game.blockingOf oid gs)
+        (Game.isBlockingAlone oid gs)
         -- CR 702.22c, for the same reason (CR 608.2h).
         (Game.bandmatesOf oid (TurnRegisters.combat (GameState.turn gs)))
         -- CR 310.9a: Nothing for everything that is not a battle.

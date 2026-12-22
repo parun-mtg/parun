@@ -115,6 +115,7 @@ import qualified Parun.Codec.BindLeadersSpec
 import qualified Parun.Codec.BindObjectsSpec
 import qualified Parun.Codec.BindPlayersSpec
 import qualified Parun.Codec.BindingSpec
+import qualified Parun.Codec.BlockCompanySpec
 import qualified Parun.Codec.BlockCostSpec
 import qualified Parun.Codec.BlockCountSpec
 import qualified Parun.Codec.BlockPermissionSpec
@@ -236,6 +237,7 @@ spec s = do
   Parun.Codec.BlockProducerSpec.spec s
   Parun.Codec.BlockRequirementSpec.spec s
   Parun.Codec.BlocksDeclaredSpec.spec s
+  Parun.Codec.BlockCompanySpec.spec s
   Parun.Codec.BlockRoleSpec.spec s
   Parun.Codec.BlockStatusSpec.spec s
   Parun.Codec.BoardSpec.spec s
