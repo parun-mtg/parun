@@ -9128,6 +9128,11 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
             || selfReductionReadsX c
             || filterReadsX c
             || clauseGateReadsX c
+            || costReadsDefinedX c
+        -- CR 107.3c's reader: an additional cost whose X the face's own text
+        -- defines (Face.definedX), which no effect need read: Tectonic Split's
+        -- "sacrifice half the lands you control, rounded up".
+        costReadsDefinedX c = Maybe.isJust (Face.definedX c) && Foldable.any CostAmount.Engine.componentHasVariable (Face.additionalCosts c)
         -- A clause's own "if" reading X (Clause.condition), which Modal.allEffects
         -- drops: Multiple Choice's "If X is 1". The spell's own clauses only,
         -- filterReadsX's reason.
@@ -9196,6 +9201,9 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
       "the serpent, untriggered; the champion, untriggered, unreplaced, neither; the sentry, unreplaced"
       (fmap offends [serpent, untriggered serpent, champion, untriggered champion, unreplaced champion, untriggered (unreplaced champion), sentry, unreplaced sentry])
       [False, True, False, False, False, True, False, True]
+    -- Tectonic Split's cost reads its X only while the face defines it.
+    split <- S.combinedFace <$> S.printingOf s registry "Tectonic Split"
+    Spec.assertEqWith s "CR 107.3c the split, then with its X undefined" (fmap offends [split, split {Face.definedX = Nothing}]) [False, True]
   -- CR 601.2b's count announced BESIDE X (Cost.announcedCounts), the lint above
   -- for a variable of its own name: a spell's cost declares every count the
   -- face's own CR 601.2f reduction reads, since nothing else binds the slot

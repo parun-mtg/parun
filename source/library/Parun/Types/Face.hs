@@ -486,7 +486,8 @@ data Face card = MkFace
     -- position and stamped as the announced X, which is what "as you cast"
     -- fixes. Parun.Types.ActivatedAbility.definedX less its card choice:
     -- Scryfall `o:/^X is / (t:instant or t:sorcery)`, 2026-12-19, finds Spoils
-    -- of War alone.
+    -- of War alone. Also the unprinted X of a computed additional cost:
+    -- Tectonic Split's "sacrifice half the lands you control, rounded up".
     definedX :: Maybe Quantity.Quantity,
     -- | CR 601.2b: the player the caster chooses as the spell is announced,
     -- before its X, bound under the slot for `definedX` to read -- Spoils of
