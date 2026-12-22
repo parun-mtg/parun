@@ -123,6 +123,19 @@
       "turn": 1
     },
     {
+      "check": {
+        "View": {
+          "is": [
+            "trigger of $tl"
+          ],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 3
+    },
+    {
       "do": "Pass",
       "player": "alice",
       "step": "Upkeep",
