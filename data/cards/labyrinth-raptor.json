@@ -151,6 +151,7 @@
                       {
                         "type": "ChoosePermanents",
                         "value": {
+                          "act": "Sacrifice",
                           "permanents": {
                             "chooser": {
                               "type": "InSlot",
