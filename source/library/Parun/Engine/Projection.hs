@@ -1635,7 +1635,15 @@ affectsCandidate frame grants peers source oid a view onBattlefield inReach gs =
       -- force: controlGrants consults no liveness gate and so cannot re-enter
       -- this function.
       perspective = View.controllerOfGiven grants source gs
-      matchesForSome = Filter.matches (frame (affectedContext peers source perspective gs)) view
+      framedContext = frame (affectedContext peers source perspective gs)
+      matchesForSome = Filter.matches framedContext view
+      -- CR 611.3a / 109.5: the number the set's EnclosingAmount operand compares
+      -- against, live and for the source, as CombatRestriction.amountFrame reads
+      -- a restriction's.
+      -- data/scenarios/abaddon-the-despoiler-* prove it.
+      amountFramed amount = case amount of
+        Nothing -> framedContext
+        Just quantity -> framedContext {Filter.slotAmount = const (Quantity.evaluate peers framedContext gs source quantity)}
       -- CR 611.3a: an OfEachOtherCandidate operand compares against
       -- the other permanents the set would hold were the comparison absent,
       -- read through `peers` at the candidate's depth, as
@@ -1662,7 +1670,7 @@ affectsCandidate frame grants peers source oid a view onBattlefield inReach gs =
       -- turn has cascade "even if it's not the first spell you've cast that
       -- turn". data/scenarios/planechase/tardis-bay-* prove it, the heir
       -- planar controller's one the turn scope.
-      nthCastFor f (TurnOrdinal.MkTurnOrdinal scope n) = case Game.castsBefore oid gs of
+      nthCastFor framed f (TurnOrdinal.MkTurnOrdinal scope n) = case Game.castsBefore oid gs of
         Nothing -> False
         Just earlier ->
           let active = TurnRegisters.activePlayer (GameState.turn gs)
@@ -1670,7 +1678,6 @@ affectsCandidate frame grants peers source oid a view onBattlefield inReach gs =
               -- CR 601.2a: the snapshot records no zone, and the cast put it on the stack.
               onStack cast' = cast' {Filter.zone = Just Zone.Stack}
               castMatches context cast = maybe False (\cast' -> Filter.matches context (onStack cast') f) (Count.snapshotView peers context gs (EventShape.SpellCast CastWindow.ThisTurn) (GameEvent.SpellCast cast))
-              framed = frame (affectedContext peers source perspective gs)
            in admits framed && Filter.matches framed view f && Natural.length (filter (castMatches framed) earlier) + 1 == n
    in case a of
         -- CR 801.10 is asked of this stored set as the resolution fixes it (CR
@@ -1687,10 +1694,10 @@ affectsCandidate frame grants peers source oid a view onBattlefield inReach gs =
         -- Matching's body without the battlefield conjunct.
         Affected.MatchingAnywhere f -> inReach && matchesForSome f
         -- Matching's body with that conjunct NEGATED rather than dropped.
-        Affected.MatchingOffBattlefield f onlyNth ->
+        Affected.MatchingOffBattlefield f onlyNth amount ->
           not onBattlefield
             && inReach
-            && maybe (matchesForSome f) (nthCastFor f) onlyNth
+            && maybe (Filter.matches (amountFramed amount) view f) (nthCastFor (amountFramed amount) f) onlyNth
         -- CR 303.4b / 303.4m: the source's attachment again, read for the PLAYER it
         -- names. The Filter's perspective stays the source's controller (CR 109.5), not
         -- the enchanted player's.
@@ -4206,7 +4213,7 @@ candidatesFor a gs = case a of
   Affected.AttachedPlayerControls _ -> GameState.battlefield gs
   Affected.MatchingAnywhere _ -> Map.keysSet (GameState.objects gs)
   -- Every object the battlefield does NOT hold, which is the arm's own gate.
-  Affected.MatchingOffBattlefield _ _ -> Set.difference (Map.keysSet (GameState.objects gs)) (GameState.battlefield gs)
+  Affected.MatchingOffBattlefield {} -> Set.difference (Map.keysSet (GameState.objects gs)) (GameState.battlefield gs)
   -- Already fixed (CR 611.2c), so freezing it is the identity. Returned rather
   -- than special-cased away, so the caller has one shape to filter.
   Affected.TheseObjects s -> s
@@ -5925,7 +5932,9 @@ affectedReadsPeers a = case a of
   Affected.Attached -> False
   Affected.Matching f -> filterReadsPeers f
   Affected.MatchingAnywhere f -> filterReadsPeers f
-  Affected.MatchingOffBattlefield f _ -> filterReadsPeers f
+  -- An amount counts across the board, so any one is taken to read a peer:
+  -- over-declaring costs changesAt and never an order (Aspect's note).
+  Affected.MatchingOffBattlefield f _ amount -> filterReadsPeers f || Maybe.isJust amount
   Affected.AttachedPlayerControls f -> filterReadsPeers f
   Affected.PlayedThisWay _ -> False
 
@@ -6341,13 +6350,14 @@ aggregationReads a = case a of
 -- and so kept in the fold.
 movableAspects :: Gathered -> Maybe (Set.Set Aspect)
 movableAspects c =
-  let readsOf f = let aspects = filterReads f in if Set.null aspects then Nothing else Just aspects
+  let moved aspects = if Set.null aspects then Nothing else Just aspects
+      readsOf = moved . filterReads
    in case gAffected c of
         Affected.TheseObjects _ -> Nothing
         Affected.Attached -> Nothing
         Affected.Matching f -> readsOf f
         Affected.MatchingAnywhere f -> readsOf f
-        Affected.MatchingOffBattlefield f _ -> readsOf f
+        Affected.MatchingOffBattlefield f _ amount -> moved (filterReads f <> foldMap quantityReads amount)
         -- Always movable, whatever the filter reads: the set is narrowed by WHO
         -- CONTROLS each candidate, and layer 2 writes Controller (CR 613.1b).
         Affected.AttachedPlayerControls f -> Just (Set.insert Controller (filterReads f))
@@ -6375,7 +6385,7 @@ reachOnly c =
         Affected.TheseObjects s -> Just s
         Affected.Matching f -> pinned f
         Affected.MatchingAnywhere f -> pinned f
-        Affected.MatchingOffBattlefield f _ -> pinned f
+        Affected.MatchingOffBattlefield f _ _ -> pinned f
         Affected.Attached -> Nothing
         Affected.AttachedPlayerControls _ -> Nothing
         Affected.PlayedThisWay _ -> Nothing

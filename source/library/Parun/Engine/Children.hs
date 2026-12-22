@@ -3997,7 +3997,9 @@ data AffectedChildren f = MkAffectedChildren
     -- | How long a permission's card stays covered (CR 611.3d), whole.
     affectedDuration :: Duration.Duration -> f Duration.Duration,
     -- | A matching arm's cast ordinal, whole; it reads the turn's casts.
-    affectedOrdinal :: TurnOrdinal.TurnOrdinal -> f TurnOrdinal.TurnOrdinal
+    affectedOrdinal :: TurnOrdinal.TurnOrdinal -> f TurnOrdinal.TurnOrdinal,
+    -- | The number a matching arm's Filter compares against.
+    affectedAmount :: Quantity.Quantity -> f Quantity.Quantity
   }
 
 -- | An Affected's children.
@@ -4006,7 +4008,7 @@ affectedChildren c affected = case affected of
   Affected.TheseObjects objects -> Affected.TheseObjects <$> affectedObjects c objects
   Affected.Matching filter_ -> Affected.Matching <$> affectedFilter c filter_
   Affected.MatchingAnywhere filter_ -> Affected.MatchingAnywhere <$> affectedFilter c filter_
-  Affected.MatchingOffBattlefield filter_ onlyNth -> Affected.MatchingOffBattlefield <$> affectedFilter c filter_ <*> traverse (affectedOrdinal c) onlyNth
+  Affected.MatchingOffBattlefield filter_ onlyNth amount -> Affected.MatchingOffBattlefield <$> affectedFilter c filter_ <*> traverse (affectedOrdinal c) onlyNth <*> traverse (affectedAmount c) amount
   Affected.Attached -> pure affected
   Affected.AttachedPlayerControls filter_ -> Affected.AttachedPlayerControls <$> affectedFilter c filter_
   Affected.PlayedThisWay duration -> Affected.PlayedThisWay <$> affectedDuration c duration

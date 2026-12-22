@@ -448,7 +448,8 @@ affectedNames asking =
         { Children.affectedObjects = \objects -> Const.Const (names asking (\x -> Foldable.elem x objects)),
           Children.affectedFilter = Const.Const . filterNames asking,
           Children.affectedDuration = Const.Const . durationNames asking,
-          Children.affectedOrdinal = \(TurnOrdinal.MkTurnOrdinal scope _) -> Const.Const (turnScopeNames asking scope <> history asking HistoryRead.Casts)
+          Children.affectedOrdinal = \(TurnOrdinal.MkTurnOrdinal scope _) -> Const.Const (turnScopeNames asking scope <> history asking HistoryRead.Casts),
+          Children.affectedAmount = Const.Const . quantityNames asking
         }
 
 aimedPlayersNames :: (Monoid r) => Asking r -> AimedPlayers.AimedPlayers -> r
