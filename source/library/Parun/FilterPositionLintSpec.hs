@@ -130,6 +130,7 @@ import qualified Parun.Types.CostChange as CostChange
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostModifier as CostModifier
+import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.CostSubject as CostSubject
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CountedAgainst as CountedAgainst
@@ -212,6 +213,7 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.ManaSymbol as ManaSymbol
+import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Mill as Mill
@@ -1481,7 +1483,7 @@ couldProduceTypeOfTag :: Text.Text
 couldProduceTypeOfTag = Text.pack "CouldProduceTypeOf"
 
 -- How many could-produce atoms this card carries in a target slot, an effect's
--- ref or a spell's reduction of its own cost, and how many anywhere else. The
+-- ref or the count or condition of a spell's reduction of its own cost, and how many anywhere else. The
 -- second number is the offence.
 couldProduceTypeOfCounts :: CardSpec.Surveyed -> (Int, Int)
 couldProduceTypeOfCounts card =
@@ -3173,6 +3175,12 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         restricted = face {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction (Affected.Matching (Filter.Type.CouldProduceTypeOf (ProducedType.OfSlot (SlotName.MkSlotName (Text.pack "thatManaSource"))))) Nothing]}
     Spec.assertBool s (couldProduceTypeOfOffends (CardSpec.survey restricted)) "the atom in an affected set offends"
     Spec.assertEqWith s "counted outside the admitted position" (couldProduceTypeOfCounts (CardSpec.survey restricted)) (1, 1)
+    -- And in the target test of a spell's reduction of its own cost.
+    charmaw <- S.printingOf s registry "Obsidian Charmaw"
+    let own = S.combinedFace charmaw
+        colorless = Filter.Type.CouldProduceTypeOf (ProducedType.OfType ManaType.Colorless)
+        aimed = own {Face.costReductions = fmap (\reduction -> reduction {CostReduction.whichTargets = Just colorless}) (Face.costReductions own)}
+    Spec.assertEqWith s "a reduction's target test is counted outside" (couldProduceTypeOfCounts (CardSpec.survey aimed)) (1, 1)
   -- CR 201.4's chosen name is CR 701.3a's atom in nearly the same frame:
   -- answerable only where the resolution's own context is built
   -- (Parun.Engine.Resolve.Slots.effectContext), and a silent False everywhere
