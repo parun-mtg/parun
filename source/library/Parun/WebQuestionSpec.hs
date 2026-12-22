@@ -114,6 +114,7 @@ import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaRestriction as ManaRestriction
+import qualified Parun.Types.ManaRetention as ManaRetention
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
@@ -246,7 +247,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
           found@(Html.MkElement node) <- Html.elements tag html
           Monad.guard (Html.propertyOf (Text.pack "class") node == Just (Text.pack cls))
           pure (f found)
-        reminder pool = [Text.pack ("You have " <> pool <> " unspent. It empties when this step ends.")]
+        reminder pool = [Text.pack ("You have " <> pool <> " unspent. It empties when this phase ends.")]
         of' = ManaUnit.plain . ManaType.Colored
         mixed = [of' Color.Green, of' Color.Blue, of' Color.Green, of' Color.Blue, of' Color.Blue, ManaUnit.plain ManaType.Colorless]
         single = [of' Color.Red]
@@ -1076,6 +1077,28 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (not (Text.isInfixOf (Text.pack "Still yours after you pass") (reminder [cast]))) "and with nothing lapsing, nothing is headed"
     Spec.assertBool s (Text.isInfixOf (Text.pack "Gone once you pass or end the turn</h3><div class=\"actions\"><button type=\"button\" data-pending=\"Playing\x2026\">Play Mountain</button></div><h3 class=\"subhead\">Still yours after you pass</h3><div class=\"actions\"><button type=\"button\" data-pending=\"Casting\x2026\">Cast Shock</button>") (reminder [cast, Action.Play land Nothing])) "CR 305.1: the land play lapses, the instant under the other heading"
     Spec.assertBool s (not (Text.isInfixOf (Text.pack "you can still") (reminder [cast, Action.Play land Nothing]))) "the buttons are the reminder: no banner repeats them"
+
+  Spec.it s "CR 106.4 / 500.5 the unspent mana reminder names only the mana that empties" $ do
+    bears <- S.printingOf s registry "Grizzly Bears"
+    omnath <- S.printingOf s registry "Omnath, Locus of Mana"
+    upwelling <- S.printingOf s registry "Upwelling"
+    kruphix <- S.printingOf s registry "Kruphix, God of Horizons"
+    let green = ManaUnit.plain (ManaType.Colored Color.Green)
+        blue = ManaUnit.plain (ManaType.Colored Color.Blue)
+        said phase units printing =
+          let (_, gs) = S.addPermanent printing S.alice (Setup.emptyGame S.bothPlayers)
+              floated = gs {GameState.manaPool = Map.singleton S.alice (Mana.Type.MkMana units), GameState.turn = (GameState.turn gs) {TurnRegisters.phase = phase}}
+              view = Question.Web.view Wording.unnamed (requestFor floated (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])) Question.Web.blank
+           in filter (Text.isInfixOf (Text.pack "unspent")) (fmap Html.spoken (Html.elements (Text.pack "p") view))
+        reminder mana window = [Text.pack ("You have " <> mana <> " unspent. It empties when this " <> window <> " ends.")]
+        inMainPhase = said Phase.PrecombatMain [green, green, blue]
+        combatLong step = said (Phase.Combat step) [green {ManaUnit.retention = ManaRetention.UntilEndOfCombat}, blue] bears
+    Spec.assertEqWith s "Grizzly Bears: all of it" (inMainPhase bears) (reminder "1 blue, 2 green" "phase")
+    Spec.assertEqWith s "Omnath: only the blue" (inMainPhase omnath) (reminder "1 blue" "phase")
+    Spec.assertEqWith s "Upwelling: none of it" (inMainPhase upwelling) []
+    Spec.assertEqWith s "CR 614.1a Kruphix: none, it becomes colorless" (inMainPhase kruphix) []
+    Spec.assertEqWith s "mana kept until end of combat outlasts the declare attackers step" (combatLong CombatStep.DeclareAttackers) (reminder "1 blue" "step")
+    Spec.assertEqWith s "CR 500.5a and empties with the end of combat step" (combatLong CombatStep.EndOfCombat) (reminder "1 blue, 1 green" "step")
 
   Spec.it s "an answering button says what it does while the engine works: Casting, Activating, Passing" $ do
     shock <- S.printingOf s registry "Shock"

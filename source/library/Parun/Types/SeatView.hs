@@ -41,6 +41,8 @@ data SeatView = MkSeatView
     -- | CR 407.2: the player's cards in the ante, which any player may examine.
     ante :: [ObjectView.ObjectView],
     manaPool :: Mana.Mana,
+    -- | CR 500.5: the mana the pool would lose were the current step or phase to end now (Parun.Engine.Mana.emptying).
+    emptying :: Mana.Mana,
     -- | CR 701.54c: how many times the Ring has tempted the player.
     ringTemptations :: Natural.Natural,
     -- | CR 702.179b: the player's speed, Nothing while they have none.

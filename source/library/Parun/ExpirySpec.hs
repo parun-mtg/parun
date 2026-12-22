@@ -31,6 +31,7 @@ import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Setup as Setup
@@ -571,6 +572,7 @@ untilEndOfCombatSpec s registry = Spec.describe s "UntilEndOfCombat" $ do
         expiring = staged (Expiry.Type.AtEndOf PhaseSelector.CombatPhase)
         permanent = staged Expiry.Type.Never
     Spec.assertEqWith s "alice floated one mana" (poolSize S.alice expiring) 1
+    Spec.assertEqWith s "which the engine foretells losing only where the retention expires" (fmap (Foldable.length . Mana.emptying S.alice) [expiring, permanent]) [1, 0]
     Spec.assertEqWith
       s
       "the retention expired with the phase, so the pool emptied"

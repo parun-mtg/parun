@@ -16,6 +16,7 @@ import qualified Parun.Codec.TeamId as TeamId
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
+import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.Status as Status.Type
 
@@ -38,6 +39,7 @@ codec =
       <*> Fields.required "exile" (Common.list ObjectView.codec) SeatView.exile
       <*> Fields.defaulted "ante" [] (Common.list ObjectView.codec) SeatView.ante
       <*> Fields.required "manaPool" Mana.codec SeatView.manaPool
+      <*> Fields.defaulted "emptying" (Mana.Type.MkMana []) Mana.codec SeatView.emptying
       <*> Fields.defaulted "ringTemptations" 0 Common.natural SeatView.ringTemptations
       <*> Fields.defaulted "speed" Nothing (Common.maybe Common.natural) SeatView.speed
       <*> Fields.defaulted "designations" Set.empty (Common.set PlayerDesignation.codec) SeatView.designations

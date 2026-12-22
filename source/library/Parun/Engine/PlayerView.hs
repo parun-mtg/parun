@@ -21,6 +21,7 @@ import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Exile as Exile
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Interchangeable as Interchangeable
+import qualified Parun.Engine.Mana as Engine.Mana
 import qualified Parun.Engine.Prepare as Prepare
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection.View
@@ -156,6 +157,7 @@ seatView pid gs seat = do
         SeatView.exile = public Zone.Exile,
         SeatView.ante = public Zone.Ante,
         SeatView.manaPool = Map.findWithDefault (Mana.MkMana []) seat (GameState.manaPool gs),
+        SeatView.emptying = Mana.MkMana (Engine.Mana.emptying seat gs),
         SeatView.ringTemptations = Player.ringTemptations player,
         SeatView.speed = Player.speed player,
         SeatView.designations = Player.designations player,
