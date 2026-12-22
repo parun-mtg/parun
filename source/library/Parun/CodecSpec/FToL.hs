@@ -12,6 +12,7 @@ import qualified Parun.Codec.FaceSpec
 import qualified Parun.Codec.FacedDilemmaSpec
 import qualified Parun.Codec.FacingSpec
 import qualified Parun.Codec.FightSpec
+import qualified Parun.Codec.FilterPerspectiveSpec
 import qualified Parun.Codec.FilterSpec
 import qualified Parun.Codec.FlipCoinSpec
 import qualified Parun.Codec.FlipCountSpec
@@ -153,6 +154,7 @@ spec s = do
   Parun.Codec.FaceSpec.spec s
   Parun.Codec.FacingSpec.spec s
   Parun.Codec.FightSpec.spec s
+  Parun.Codec.FilterPerspectiveSpec.spec s
   Parun.Codec.FilterSpec.spec s
   Parun.Codec.FlipCoinSpec.spec s
   Parun.Codec.FlipCountSpec.spec s

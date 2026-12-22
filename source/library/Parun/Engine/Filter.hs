@@ -69,6 +69,7 @@ import qualified Parun.Types.ExileMark as ExileMark
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Expansion as Expansion
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.FilterPerspective as FilterPerspective
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GroupQuantifier as GroupQuantifier
@@ -364,18 +365,13 @@ data View = MkView
     -- `attacking` is False for, and for an attacking creature whose AttackTarget
     -- is a player or a battle.
     attackingPlaneswalkerController :: Maybe PlayerId.PlayerId,
-    -- CR 310.9d: WHO PROTECTS the battle this candidate is attacking? The same
-    -- map's third arm, followed to the battle's protector -- so this and the two
-    -- fields above are disjoint by construction and each is one of CR 509.1a's
-    -- three subjects rather than CR 508.5's defending player.
-    --
-    -- The PROTECTOR, which CR 310.9d substitutes for the defending player while
-    -- the battle is attacked, and never the battle's controller: CR 310.12a puts
-    -- a Siege's protector among its controller's opponents, so the two seats
+    -- CR 508.1b: the view of the BATTLE this candidate is attacking. The same
+    -- map's third arm, whole because its holders come apart: CR 310.12a puts a
+    -- Siege's protector among its controller's opponents, so the two seats
     -- differ on every Siege. Nothing for every candidate `attacking` is False
-    -- for, for an attacking creature whose AttackTarget is a player or a
-    -- planeswalker, and for a battle mid-repair with no designation (CR 310.11).
-    attackingBattleProtector :: Maybe PlayerId.PlayerId,
+    -- for, and for an attacking creature whose AttackTarget is a player or a
+    -- planeswalker that is no battle.
+    attackingBattle :: Maybe View,
     -- CR 508.3b / 805.10c: the attacking players who DECLARED an attack at this
     -- candidate this COMBAT PHASE, empty if none did. Read from
     -- TurnRegisters.combat like `attacking`, off Combat.declaredAttackedBy -- the
@@ -1132,7 +1128,7 @@ spentTagColors spent =
 -- a player is not an object (CR 109.1) and has none of those. The player's own
 -- identity is the only thing THIS VIEW can answer, which is exactly what
 -- IsPlayer asks. The other player-shaped atoms are answered elsewhere on
--- purpose: Controls, IsControllerOfBound, CardsInZone, HasLife, FromBoundPerspective,
+-- purpose: Controls, IsControllerOfBound, CardsInZone, HasLife, a slot's FromPerspective,
 -- HoldsBoundAtLeast and TappedForManaThisTurn each ask about the board, a zone
 -- or the turn's log, which a function taking nothing but a PlayerId cannot see,
 -- so Parun.Engine.Count.bakePerspective bakes them against the game state
@@ -1254,7 +1250,7 @@ nobodyView =
       -- CR 506.3 a third time: a player attacks no planeswalker either.
       attackingPlaneswalkerController = Nothing,
       -- CR 506.3 a fourth time: nor any battle.
-      attackingBattleProtector = Nothing,
+      attackingBattle = Nothing,
       -- CR 508.3b lets a PLAYER be declared attacked, so unlike the field above
       -- this one asks a question a player candidate really can answer -- just not
       -- from here, this view being built from a PlayerId alone and holding no
@@ -3499,7 +3495,11 @@ matches context view predicate = case predicate of
   -- total, and bakePerspective answers it for a player.
   Filter.HasLife _ -> False
   -- False wherever it is reached, likewise: bakePerspective reframes it.
-  Filter.FromBoundPerspective {} -> False
+  Filter.FromPerspective (FilterPerspective.OfBound _) _ -> False
+  -- CR 109.5 reframed to the candidate's own holder: Become the Pilot's
+  -- "attacking its owner". False where the candidate has no such player.
+  Filter.FromPerspective (FilterPerspective.OfHolder holder) f ->
+    maybe False (\you -> matches context {perspective = Just you} view f) (heldBy holder view)
   -- False wherever it is reached, for the atom above's reason: this module holds
   -- no game state to ask CR 400.7j's question of the slot's objects with.
   Filter.HoldsBoundAtLeast {} -> False
@@ -3552,13 +3552,13 @@ matches context view predicate = case predicate of
   Filter.IsAttackingPlaneswalker relation -> case (attackingPlaneswalkerController view, perspective context) of
     (Just c, Just p) -> relationHolds context relation p c
     _ -> False
-  -- CR 310.9d: the last arm of AttackTarget, and the same posture again. The seat
-  -- compared is the battle's PROTECTOR, which Parun.Engine.Projection fills through
-  -- Battle.protectorOf: reading the battle's CONTROLLER instead would answer a
-  -- different player for every Siege (CR 310.12a), which Parun.BattleSpec's
-  -- Synthetic Bulwark Snare trio is the board for.
-  Filter.IsAttackingBattle relation -> case (attackingBattleProtector view, perspective context) of
-    (Just guard, Just p) -> relationHolds context relation p guard
+  -- CR 508.1b: the last arm of AttackTarget, and the same posture again. The seat
+  -- compared is the atom's own holder of the battle: a Siege's PROTECTOR and
+  -- CONTROLLER are never one player (CR 310.12a), which Parun.BattleSpec's
+  -- Synthetic Bulwark Snare trio is the board for on the one side and Become the
+  -- Pilot's Siege scenarios on the other.
+  Filter.IsAttackingBattle holder relation -> case (heldBy holder =<< attackingBattle view, perspective context) of
+    (Just seat, Just p) -> relationHolds context relation p seat
     _ -> False
   -- CR 509.1g: the same live read IsAttacking is, off the other map. Never the
   -- question Parun.Engine.Combat.isBlocked asks: CR 509.1h keeps an attacker
@@ -4111,9 +4111,9 @@ bakeRelations related predicate = case predicate of
   -- CR 303.4b: the enchanted player is the source's, not the perspective's, so
   -- it is read where the stored class is matched.
   Filter.HeldBy _ _ -> predicate
-  -- CR 109.5 reframed: the nest's "you" is the slot's player, not the one
-  -- `related` reads from.
-  Filter.FromBoundPerspective _ _ -> predicate
+  -- CR 109.5 reframed: the nest's "you" is the perspective's player, not the
+  -- one `related` reads from.
+  Filter.FromPerspective _ _ -> predicate
   _ -> Identity.runIdentity (Children.filterChildren (Children.descending (Identity.Identity . bakeRelations related)) predicate)
 
 -- CR 608.2h: every HasChosenColor named outright as the colours `chosen`
@@ -4289,13 +4289,13 @@ manaValueThresholds predicate = case predicate of
   -- nest can hold a threshold, Controls' descent.
   Filter.CardsInZone _ _ f -> manaValueThresholds f
   Filter.HasLife _ -> []
-  Filter.FromBoundPerspective _ f -> manaValueThresholds f
+  Filter.FromPerspective _ f -> manaValueThresholds f
   Filter.HoldsBoundAtLeast _ _ _ _ f -> manaValueThresholds f
   Filter.TappedForManaThisTurn f -> manaValueThresholds f
   Filter.IsAttacking _ -> []
   Filter.IsAttackingPlayer _ -> []
   Filter.IsAttackingPlaneswalker _ -> []
-  Filter.IsAttackingBattle _ -> []
+  Filter.IsAttackingBattle _ _ -> []
   Filter.IsBlocking f -> foldMap manaValueThresholds f
   Filter.HasBlockStatus _ -> []
   Filter.DeclaredThisTurn _ role -> foldMap manaValueThresholds (blockPartner role)
@@ -4501,13 +4501,13 @@ statesAQuality predicate = case predicate of
   Filter.IsControllerOfBound _ -> True
   Filter.CardsInZone {} -> True
   Filter.HasLife _ -> True
-  Filter.FromBoundPerspective {} -> True
+  Filter.FromPerspective {} -> True
   Filter.HoldsBoundAtLeast {} -> True
   Filter.TappedForManaThisTurn _ -> True
   Filter.IsAttacking _ -> True
   Filter.IsAttackingPlayer _ -> True
   Filter.IsAttackingPlaneswalker _ -> True
-  Filter.IsAttackingBattle _ -> True
+  Filter.IsAttackingBattle _ _ -> True
   Filter.IsBlocking _ -> True
   Filter.HasBlockStatus _ -> True
   Filter.DeclaredThisTurn _ _ -> True
@@ -4711,13 +4711,13 @@ readsSourceValues predicate = case predicate of
   Filter.IsControllerOfBound _ -> False
   Filter.CardsInZone _ _ f -> readsSourceValues f
   Filter.HasLife _ -> False
-  Filter.FromBoundPerspective _ f -> readsSourceValues f
+  Filter.FromPerspective _ f -> readsSourceValues f
   Filter.HoldsBoundAtLeast _ _ _ _ f -> readsSourceValues f
   Filter.TappedForManaThisTurn f -> readsSourceValues f
   Filter.IsAttacking _ -> False
   Filter.IsAttackingPlayer _ -> False
   Filter.IsAttackingPlaneswalker _ -> False
-  Filter.IsAttackingBattle _ -> False
+  Filter.IsAttackingBattle _ _ -> False
   Filter.IsBlocking f -> Foldable.any readsSourceValues f
   Filter.HasBlockStatus _ -> False
   Filter.DeclaredThisTurn _ role -> Foldable.any readsSourceValues (blockPartner role)
@@ -4867,7 +4867,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.IsControllerOfBound {} -> False
   Filter.CardsInZone {} -> False
   Filter.HasLife {} -> False
-  Filter.FromBoundPerspective {} -> False
+  Filter.FromPerspective {} -> False
   Filter.HoldsBoundAtLeast {} -> False
   Filter.TappedForManaThisTurn {} -> False
   Filter.IsAttacking {} -> False

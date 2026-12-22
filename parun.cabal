@@ -1083,6 +1083,8 @@ library
     Parun.Codec.Fight
     Parun.Codec.FightSpec
     Parun.Codec.Filter
+    Parun.Codec.FilterPerspective
+    Parun.Codec.FilterPerspectiveSpec
     Parun.Codec.FilterSpec
     Parun.Codec.FlipCoin
     Parun.Codec.FlipCoinSpec
@@ -3345,6 +3347,7 @@ library
     Parun.Types.Features
     Parun.Types.Fight
     Parun.Types.Filter
+    Parun.Types.FilterPerspective
     Parun.Types.Fingerprint
     Parun.Types.FlipCoin
     Parun.Types.FlipCount

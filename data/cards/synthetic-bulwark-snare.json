@@ -51,7 +51,10 @@
                         },
                         {
                           "type": "IsAttackingBattle",
-                          "value": "You"
+                          "value": {
+                            "holder": "Protector",
+                            "relation": "You"
+                          }
                         }
                       ]
                     },

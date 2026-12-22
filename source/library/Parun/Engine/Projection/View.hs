@@ -210,7 +210,7 @@ viewOfCardLapsed lapsed face =
           -- CR 508.1b: nor any planeswalker, for the same reason.
           Filter.attackingPlaneswalkerController = Nothing,
           -- CR 310.9d: nor any battle, for the same reason.
-          Filter.attackingBattleProtector = Nothing,
+          Filter.attackingBattle = Nothing,
           Filter.blocking = False,
           Filter.blockingAlone = False,
           Filter.blockStatus = Nothing,
@@ -729,14 +729,13 @@ viewOfCharacteristics peers oid pc controller counters gs =
             Foldable.any (Set.member CardType.Planeswalker . Filter.cardTypes) (peers pw) ->
               controllerOf pw gs
         _ -> Nothing,
-      -- CR 310.9d: the SAME map's last arm, followed to the attacked battle's
-      -- PROTECTOR -- the seat that rule substitutes for the defending player while
-      -- the battle is being attacked, and not the battle's controller.
+      -- CR 508.1b: the SAME map's last arm, followed to the attacked battle's
+      -- own view through `peers`, whose holders IsAttackingBattle reads.
       --
       -- Battlefield membership guards the read the way Defender.playerOf's battle
       -- arm does: CR 506.4 stops a departed battle being attacked while CR 506.4c
       -- keeps the creature attacking, so the honest answer there is Nothing rather
-      -- than a protector.
+      -- than a battle.
       --
       -- The GUARD is a regression fence rather than a proven behavior. CR 400.7
       -- leaves the object that reaches the new zone with no designation to read
@@ -744,17 +743,18 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- forgets its protector"), so dropping it changes no board parun can build
       -- and mutating it to True leaves the suite green.
       --
-      -- Battle.protectorOf is an Object.protector lookup and reads no projection,
-      -- so unlike controllerOf above it re-enters nothing at all.
+      -- The view is the one the CARD TYPE conjunct below already reads through
+      -- `peers`, at this caller's depth, so its holders re-enter nothing further.
       --
       -- The other conjuncts are rule 506.4's battle clauses, arm for arm with the
       -- planeswalker field above: the PROTECTOR, which CR 310.9d makes the
       -- defending player while a battle is attacked, compared against the seat
       -- recorded as this creature joined combat (attackedProtectorHeld), and the
-      -- CARD TYPE through `peers`. The type conjunct is load-bearing precisely because CR 310.9g keeps
-      -- the designation when a permanent stops being a battle, so Battle.protectorOf
-      -- goes on answering; Parun.BattleSpec's "CR 506.4 a battle that stops being a
-      -- battle" pair is the board.
+      -- CARD TYPE through `peers`, since CR 310.9g keeps the designation when a
+      -- permanent stops being a battle. The type conjunct is a regression fence:
+      -- Combat.attackingNothing answers ahead of it on the "CR 506.4 a battle that
+      -- stops being a battle" pair, and dropping it leaves the suite's CR 506.4
+      -- scenarios green.
       --
       -- The CONTROLLER clause is attackedControllerHeld, for the planeswalker
       -- field's reason: THE RECORD answers at CR 117.5's moments, and only a read
@@ -773,14 +773,13 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- Combat.attackingNothing leads here as it does above, and for the same
       -- reason: it is the only conjunct that remembers a removal rather
       -- than re-deriving it.
-      Filter.attackingBattleProtector = case Map.lookup oid (Combat.attackers (TurnRegisters.combat (GameState.turn gs))) of
+      Filter.attackingBattle = case Map.lookup oid (Combat.attackers (TurnRegisters.combat (GameState.turn gs))) of
         Just target@(AttackTarget.OfBattle battle)
           | Set.notMember oid (Combat.attackingNothing (TurnRegisters.combat (GameState.turn gs))),
             Set.member battle (GameState.battlefield gs),
             attackedControllerHeld oid target gs,
-            attackedProtectorHeld oid target gs,
-            Foldable.any (Set.member CardType.Battle . Filter.cardTypes) (peers battle) ->
-              Battle.protectorOf battle gs
+            attackedProtectorHeld oid target gs ->
+              Monad.mfilter (Set.member CardType.Battle . Filter.cardTypes) (peers battle)
         -- CR 506.4e: a planeswalker announcement whose permanent is a battle
         -- too, or stopped being a planeswalker but is still a battle, is a battle
         -- being attacked, whether or not its protector defends.
@@ -790,9 +789,8 @@ viewOfCharacteristics peers oid pc controller counters gs =
           | Set.notMember oid (Combat.attackingNothing (TurnRegisters.combat (GameState.turn gs))),
             Set.member battle (GameState.battlefield gs),
             attackedControllerHeld oid target gs,
-            attackedProtectorHeld oid target gs,
-            Foldable.any (Set.member CardType.Battle . Filter.cardTypes) (peers battle) ->
-              Battle.protectorOf battle gs
+            attackedProtectorHeld oid target gs ->
+              Monad.mfilter (Set.member CardType.Battle . Filter.cardTypes) (peers battle)
         _ -> Nothing,
       -- CR 509.1g: likewise. Combat.blockers is keyed by ATTACKER, so blocking is
       -- membership in some attacker's set rather than a key lookup. CR 506.4 takes
