@@ -2868,6 +2868,7 @@ reservedSlots =
         Binding.untappedPermanent,
         Binding.copiedObject,
         Binding.tappedForTotalPower,
+        Binding.convokers,
         Binding.revealedCard,
         Binding.revealedThisWay,
         Binding.definingCard,
@@ -7385,6 +7386,9 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         --     when the cost taps or untaps permanents the payer chooses, per
         --     `turnedAsCost`: Swallow Whole's "the creature tapped to pay this
         --     spell's additional cost".
+        --   * Binding.convokers, and only when the face has convoke:
+        --     Parun.Engine.Cast binds it, so Everything Comes to Dust's "a
+        --     creature that convoked this spell" is an ordinary slot read.
         --   * the slot a CR 118.12 cost paid at resolution binds, per
         --     `payGateBound`.
         --   * Binding.printedAlternativeCost, and only when the face prints an
@@ -7427,6 +7431,10 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
                   then Set.singleton Binding.exiledPermanent
                   else Set.empty
               tapped = foldMap turnedAsCost (spellCostsOf card)
+              convoking =
+                if Map.member Keyword.Convoke (Face.keywords card)
+                  then Set.singleton Binding.convokers
+                  else Set.empty
               recorded = Set.unions (fmap Cost.announcedRecords (spellCostsOf card))
               chooser =
                 if Face.modeChooser card /= PlayerRelation.You
@@ -7438,7 +7446,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
                   else Set.singleton Binding.printedAlternativeCost
               optional = Set.fromList (zipWith const (fmap Binding.optionalCostPaid [0 ..]) (Face.optionalCosts card))
               choices = Set.fromList (zipWith const (fmap Binding.additionalCostChosen [0 ..]) (Face.additionalCostChoices card))
-           in modalSlotsOffend (armedReads card) (Set.unions [Set.fromList [Binding.you, Binding.triggerSource], announcedX, revealed, sacrificed, discarded, exiled, exiledPermanents, tapped, recorded, chooser, alternative, optional, choices, payGateBound (Face.spell card)]) (Face.spell card)
+           in modalSlotsOffend (armedReads card) (Set.unions [Set.fromList [Binding.you, Binding.triggerSource], announcedX, revealed, sacrificed, discarded, exiled, exiledPermanents, tapped, convoking, recorded, chooser, alternative, optional, choices, payGateBound (Face.spell card)]) (Face.spell card)
         sweeps = anyFaceOrMinted cardOffends
         offenders = fmap fst (filter (anySurveyedOrMinted cardOffends . snd) pool)
         slot = SlotName.MkSlotName (Text.pack "creature")
@@ -7448,6 +7456,10 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     -- exercises: the pair differs in the conjured spell declaring its slot.
     Spec.assertBool s (sweeps (mintingSpell conjureCard (conjuredReading []))) "a conjured spell reading a slot it never declares is caught"
     Spec.assertBool s (not (sweeps (mintingSpell conjureCard (conjuredReading [slot])))) "and one declaring it is accepted"
+    -- CR 702.51c: a pair differing in the convoke the slot is bound by.
+    let convokedReading keywords = oneFaced ((vanillaFace "Convoked" instantLine) {Face.keywords = keywords, Face.spell = lintModal [Effect.Tap (Tap.plain (ObjectRef.InSlot Binding.convokers))] []})
+    Spec.assertBool s (sweeps (convokedReading Map.empty)) "a spell without convoke reading its convokers is caught"
+    Spec.assertBool s (not (sweeps (convokedReading (Map.singleton Keyword.Convoke 1)))) "and one with it is accepted"
     -- CR 608.2c: shared clauses (Call Damage Control's) read the modes' slots,
     -- and only those. The first reading is a mode's slot only they read; the
     -- second is a name no mode declares, beside a mode reading its own.
