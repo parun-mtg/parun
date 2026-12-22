@@ -569,7 +569,8 @@ ruleRewrites pairs =
       -- A counter restriction's kind is left as it is.
       Children.ruleCounterKind = pure,
       -- An activation prohibition's criteria are left as they are.
-      Children.ruleActivations = pure
+      Children.ruleActivations = pure,
+      Children.ruleLooksBack = const (pure ())
     }
 
 -- CR 612.2a's name half, gated on both words being creature types -- CR 612.2

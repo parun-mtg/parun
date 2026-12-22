@@ -693,6 +693,7 @@ phasePatternOffends replacement = case replacement of
     (ControllerRelation.NamedBySource SourcePlayer.Chosen) -> False
     (ControllerRelation.NamedBySource (SourcePlayer.LastChoseWord _)) -> False
     (ControllerRelation.NamedBySource SourcePlayer.Defending) -> False
+    (ControllerRelation.NamedBySource SourcePlayer.AttackedThisTurn) -> False
     ControllerRelation.LeftOf _ -> False
   ReplacementEffect.CounterR {} -> False
   ReplacementEffect.CounterLossR {} -> False
@@ -6138,6 +6139,8 @@ namesOneGraveyard scope = case scope of
   ZoneScope.Scoped (PlayerScope.NamedBySource SourcePlayer.HostController) -> True
   -- CR 508.5a: one specific defending player.
   ZoneScope.Scoped (PlayerScope.NamedBySource SourcePlayer.Defending) -> True
+  -- One creature may attack a player in each of several combats.
+  ZoneScope.Scoped (PlayerScope.NamedBySource SourcePlayer.AttackedThisTurn) -> False
   -- Several players may have chosen one word.
   ZoneScope.Scoped (PlayerScope.NamedBySource (SourcePlayer.LastChoseWord _)) -> False
   -- Several opponents may each have attacked you.

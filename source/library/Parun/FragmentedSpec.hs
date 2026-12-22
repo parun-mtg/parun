@@ -200,6 +200,25 @@ spec s registry = Spec.describe s "a fragmented loop (CR 733.3)" $ do
     Spec.assertEqWith s "CR 733.3 Stensia reads the lap's damage" (lap (Just stensia)) True
     Spec.assertEqWith s "CR 733.3 with no reader the lap's damage is unread" (lap Nothing) False
 
+  Spec.it s "an ability reading whom a creature attacked this turn reads the attack a lap appends" $ do
+    bears <- S.printingOf s registry "Grizzly Bears"
+    bloodthirster <- S.printingOf s registry "Bloodthirster"
+    angel <- S.printingOf s registry "Angel of Destiny"
+    wanderglyph <- S.printingOf s registry "Unstable Glyphbridge"
+    -- A lap in which a Grizzly Bears attacks bob appends one declaration to the
+    -- log (CR 508.1a). Each reader, in alice's library, asks whom a creature or
+    -- a player attacked this turn, so the lap is read; without them, nothing
+    -- reads the attack.
+    let lap reader =
+          let (bearsId, gs1) = S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers)
+              gs2 = maybe gs1 (\printing -> snd (S.addLibraryCard printing S.alice gs1)) reader
+              attack = GameEvent.AttackerDeclared (AttackerDeclared.MkAttackerDeclared bearsId S.bob (AttackTarget.OfPlayer S.bob) 1 S.alice (S.permanentSnapshot bearsId S.alice 2))
+           in Fragmented.lapIsRead (Fragmented.digest gs2) (S.withEvents [attack] gs2)
+    Spec.assertEqWith s "CR 733.3 Bloodthirster reads the lap's attack" (lap (Just bloodthirster)) True
+    Spec.assertEqWith s "CR 733.3 Angel of Destiny reads the lap's attack" (lap (Just angel)) True
+    Spec.assertEqWith s "CR 733.3 Sandswirl Wanderglyph reads the lap's attack" (lap (Just wanderglyph)) True
+    Spec.assertEqWith s "CR 733.3 with no reader the lap's attack is unread" (lap Nothing) False
+
   Spec.it s "a parity filter on the cast ordinal reads the turn's casts, by id" $ do
     -- A doctored filter: data/cards/, 2026-12-21, writes MeasureParity only of
     -- ManaValue and Power.
