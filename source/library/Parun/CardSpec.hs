@@ -7559,15 +7559,23 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- instruction several players roll: each roller has their own, and one
   -- ignoring a roll of its own (CR 706.6) has one left. A pair read
   -- each on its own (Celebr-8000) binds its second die there, so it owes the
-  -- slot.
+  -- slot. A roll whose results are counted (Luck Bobblehead) binds its second
+  -- count there at any number of dice, so it owes the slot exactly where it
+  -- names a second class; several rollers would each have their own counts.
   Spec.it s "a roll binds the other result only where it rolls two dice" $ do
     let binds effect = case effect of
           Effect.RollDie rollDie -> Maybe.isJust (RollDie.other rollDie)
           _ -> False
         offends effect = case effect of
           Effect.RollDie rollDie ->
-            (Maybe.isJust (RollDie.other rollDie) && (RollDie.count rollDie /= Quantity.Type.Literal 2 || RollDie.ignore rollDie /= 0 || RollDie.reading rollDie == DiceReading.Total || not (oneRoller (RollDie.roller rollDie))))
-              || (RollDie.reading rollDie == DiceReading.Both && Maybe.isNothing (RollDie.other rollDie))
+            let hasOther = Maybe.isJust (RollDie.other rollDie)
+                several = not (oneRoller (RollDie.roller rollDie))
+                notAPair = RollDie.count rollDie /= Quantity.Type.Literal 2 || RollDie.ignore rollDie /= 0 || several
+             in case RollDie.reading rollDie of
+                  DiceReading.ChooseOne -> hasOther && notAPair
+                  DiceReading.Total -> hasOther
+                  DiceReading.Both -> not hasOther || notAPair
+                  DiceReading.Matching _ second -> hasOther /= Maybe.isJust second || several
           _ -> False
         -- CR 109.5's "you" or one seat a slot names (GO TO JAIL's "that
         -- player"); any other reference may name several.
