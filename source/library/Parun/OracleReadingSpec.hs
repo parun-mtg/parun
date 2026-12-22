@@ -24,6 +24,7 @@ import qualified Parun.Ingest.Meaning as Meaning
 import qualified Parun.Ingest.Reading as Reading
 import qualified Parun.Oracle as Oracle
 import qualified Parun.Oracle.Face as Oracle.Face
+import qualified Parun.Oracle.Keyword as Oracle.Keyword
 import qualified Parun.Oracle.Syntax.Ability as Ability
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
@@ -102,13 +103,53 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
   -- below zero, a spell that can't be countered, counters it enters with, a
   -- creature that must attack, a rule for players, an Aura that keeps its host
   -- tapped, a counter for each color of mana spent, energy, rad counters, the
-  -- monarch and the initiative.
+  -- monarch, the initiative, and keywords with a quality, a number and a cost, or
+  -- both: suspend, ninjutsu, affinity, backup below another keyword, splice,
+  -- typecycling, emerge, impending, champion, offering, equip, devour and
+  -- protection.
   Spec.it s "reads a card in full from what is printed on it" $ do
-    let wanted = ["Adarkar Wastes", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Skyrider Elf", "Architect of the Untamed", "Glowing One", "Skyline Despot", "Aarakocra Sneak"]
+    let wanted = ["Adarkar Wastes", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Skyrider Elf", "Architect of the Untamed", "Glowing One", "Skyline Despot", "Aarakocra Sneak", "Ancestral Vision", "Moonsnare Specialist", "Argivian Phalanx", "Saiba Cryptomancer", "Glacial Ray", "Chartooth Cougar", "Mockery of Nature", "Overlord of the Boilerbilges", "Nova Chaser", "Patron of the Akki", "Steelclaw Lance", "Caprichrome", "Guardian of the Guildpact"]
         named name = filter ((== Text.pack name) . Ingest.cardKey) cards
     Foldable.for_ wanted $ \name -> do
       Spec.assertBool s (not (Foldable.null (named name))) (name <> ": no such card")
       Spec.assertEqWith s name (fmap (Reading.card . fmap printed . Foldable.toList . Card.faces) (named name)) (fmap Right (named name))
+
+  -- Wordings the cards above do not hold, each read one way and worded the same.
+  Spec.it s "reads a keyword with its payload" $
+    Foldable.for_
+      [ "suspend 4\8212{r}",
+        "suspend x\8212{x}{w}{w}. x can't be 0.",
+        "reinforce x\8212{x}{w}{w}",
+        "commander ninjutsu {u}{b}",
+        "affinity for artifact creatures",
+        "splice onto instant or sorcery {1}{u}",
+        "basic landcycling {1}{g}",
+        "emerge from artifact {5}{b}{b}",
+        "champion a treefolk or warrior",
+        "gift a tapped fish",
+        "gift an octopus",
+        "gift an extra turn",
+        "teamwork 3",
+        "partner\8212father & son",
+        "equip planeswalker {1}",
+        "equip commander {3}",
+        "equip creature token {1}",
+        "devour land 3",
+        "hexproof from artifacts and enchantments",
+        "hexproof from monocolored",
+        "protection from everything",
+        "protection from mana value 3 or greater"
+      ]
+      ( \text ->
+          Spec.assertEqWith s text (fmap (fmap (fmap Text.toLower . take 1 . Oracle.Keyword.printed Text.empty)) (Ability.keywords (Text.pack text))) [[[Text.pack text]]]
+      )
+
+  -- CR 702.165a: what is printed above a backup line it does not grant.
+  Spec.it s "reads a backup ability with the keywords above it" $ do
+    let above text = Scope.above (Oracle.scopeOf (Oracle.Face.bare (CardName.MkCardName (Text.pack "X")) (Just (Text.pack text)) Nothing Set.empty (TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Creature) []) Nothing Nothing Map.empty))
+    Spec.assertEqWith s "flash above, hexproof below" (above "Flash\nBackup 1 (When this creature enters, ...)\nHexproof") (Set.singleton Keyword.Flash)
+    Spec.assertEqWith s "nothing above" (above "Backup 1\nHexproof") Set.empty
+    Spec.assertEqWith s "no backup" (above "Flash\nHexproof") Set.empty
 
   Spec.it s "reads no card with something left unread" $ do
     let alone types text = Oracle.Face.bare (CardName.MkCardName (Text.pack "X")) (Just (Text.pack text)) Nothing Set.empty (TypeLine.MkTypeLine Set.empty (Set.fromList types) []) Nothing Nothing Map.empty
@@ -148,13 +189,13 @@ unsaid face passages =
       known = Set.fromList (Foldable.concatMap (fmap (Meaning.written . Meaning.said) . snd) passages)
       renamed a = Foldable.any (\names -> Foldable.any (Foldable.any ((== Meaning.said a) . Meaning.said) . Ability.parse (Oracle.scopeOf face) {Scope.lax = True} names . fst) passages) (take 24 (List.permutations (slotNames a)))
       silent a = not (defining a || Set.member (Meaning.written (Meaning.said a)) known || renamed a)
-      keywords = Set.fromList (Foldable.concatMap (\a -> case a of Ability.Keywords ks -> ks; _ -> []) first)
+      keywords = Set.fromList (Foldable.concatMap (\a -> case a of Ability.Keywords ks -> fmap Meaning.keyword ks; _ -> []) first)
       parts = Set.fromList (Foldable.concatMap (\a -> case a of Ability.Static x -> Meaning.partsOf x; _ -> []) first)
       -- Whatever no passage could say.
       rest = face {Face.power = Nothing, Face.toughness = Nothing, Face.loyalty = Nothing, Face.defense = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.enchant = [], Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.replacementEffects = [], Face.playerAbilities = [], Face.staticAbilities = [], Face.combatRestrictions = [], Face.attackRequirements = [], Face.untapRestrictions = [], Face.counterability = Counterability.Counterable, Face.characteristicPT = Nothing}
    in Monad.guard whole
         *> ( fmap (Text.pack . show) (filter silent (held face))
-               <> fmap (Text.pack . show) (Set.toList (Set.difference (Map.keysSet (Face.keywords face)) keywords))
+               <> fmap Text.pack (Set.toList (Set.difference (Set.map Meaning.keyword (Map.keysSet (Face.keywords face))) keywords))
                <> fmap Text.pack (filter (\p -> Set.notMember p parts) (Meaning.partsOf (ruledBy face)))
                <> (Monad.guard (rest /= bare face) *> [Text.pack "a field no text says"])
            )
@@ -171,11 +212,12 @@ misread face passages =
       holds :: [Ability.Ability] -> Bool
       holds = Foldable.any (\reading -> Set.member (Meaning.written (Meaning.said reading)) known)
       keyworded a = case a of
-        Ability.Keywords ks -> Foldable.all (\k -> Map.member k (Face.keywords face)) ks
+        Ability.Keywords ks -> Foldable.all (\k -> Set.member (Meaning.keyword k) printedKeywords) ks
         -- A sentence may state part of what the data puts in one ability, or
         -- more than one of its abilities.
         Ability.Static x -> Foldable.all (\p -> Set.member p parts) (Meaning.partsOf x)
         _ -> False
+      printedKeywords = Set.map Meaning.keyword (Map.keysSet (Face.keywords face))
       parts = Set.fromList (Meaning.partsOf (ruledBy face))
       agrees (passage, readings) = Foldable.any keyworded readings || holds readings || Foldable.any (\names -> holds (Ability.parse (Oracle.scopeOf face) {Scope.lax = True} names passage)) namings
    in fmap fst (filter (\p -> not (Foldable.null (snd p)) && not (agrees p)) passages)
