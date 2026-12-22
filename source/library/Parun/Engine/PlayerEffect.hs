@@ -79,6 +79,7 @@ import qualified Parun.Types.CastOrigin as CastOrigin
 import qualified Parun.Types.CastWindow as CastWindow
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastsCounted as CastsCounted
+import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.Color as Color
@@ -106,6 +107,7 @@ import qualified Parun.Types.ExtraVotes as ExtraVotes
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.ForbiddenAct as ForbiddenAct
+import qualified Parun.Types.ForbiddenCausing as ForbiddenCausing
 import qualified Parun.Types.ForbiddenPayment as ForbiddenPayment
 import qualified Parun.Types.FreeCast as FreeCast
 import qualified Parun.Types.GameEvent as GameEvent
@@ -5299,24 +5301,30 @@ prohibitsPayingLife subject pid gs =
         ForbiddenAct.CausedTo {} -> False
    in forbids reaches pid gs
 
--- CR 609.1 / 101.2: does an effect say `pid` can't be caused to perform `act`
--- by a spell or ability `causeController` controls (Tamiyo, Collector of
--- Tales)? The scope is anchored to `pid`, prohibitsSearching's cause axis. Read
--- with Scratch.causing's controller by Parun.Engine.Event's sacrifice and
--- discard funnels, and with the resolving controller ahead of an edict's or a
--- discard's choice and of CR 118.12's offer (Parun.Engine.Resolve.Common.causablyPaid).
--- A cost to cast or activate causes nothing (Cost.payComponent), and neither
--- does CR 514.1's cleanup discard, so Tamiyo's rulings of 2019-05-03 leave both.
-prohibitsBeingCausedTo :: CausedAct.CausedAct -> PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> Bool
-prohibitsBeingCausedTo act pid causeController gs =
-  let reaches forbidden = case forbidden of
-        ForbiddenAct.CausedTo caused scope -> caused == act && inScope causeController pid gs scope
-        ForbiddenAct.PayToCastOrActivate {} -> False
-        ForbiddenAct.GainLife -> False
-        ForbiddenAct.LoseLife -> False
-        ForbiddenAct.MoreThanEachTurn {} -> False
-        ForbiddenAct.BecomeMonarch -> False
-   in forbids reaches pid gs
+-- CR 609.1 / 101.2: which objects an effect says `pid` can't be caused to
+-- perform `act` on by the spell or ability `cause` names (Tamiyo, Collector of
+-- Tales; The Master, Multiplied), each Filter read from the row that printed
+-- it. Nothing where no effect speaks to this act and cause. The scope is
+-- anchored to `pid`, prohibitsSearching's cause axis. Read with Scratch.causing
+-- by Parun.Engine.Event's sacrifice, discard and exile funnels and by
+-- Parun.Engine.Cost.withoutForbiddenPayments for CR 118.12's payment, and with
+-- the resolving spell's or ability's ahead of a CR 608.2d choice of what to act on
+-- (Parun.Engine.Resolve.Common.causable). A cost to cast or activate causes
+-- nothing (Cost.payComponent), and neither does CR 514.1's cleanup discard, so
+-- Tamiyo's rulings of 2019-05-03 leave both.
+--
+-- Partially applied: the rows are gathered once for every object asked.
+forbiddenCausing :: CausedAct.CausedAct -> PlayerId.PlayerId -> Cause.Cause -> GameState.GameState -> Maybe (ObjectId.ObjectId -> Bool)
+forbiddenCausing act pid cause gs =
+  let rows = do
+        (source, PlayerEffect.Cant (ForbiddenAct.CausedTo causing)) <- applying pid gs
+        Monad.guard (ForbiddenCausing.act causing == act)
+        Monad.guard (Foldable.all (\kind -> Cause.kind cause == Just kind) (ForbiddenCausing.sourceKind causing))
+        Monad.guard (inScope (Cause.controller cause) pid gs (ForbiddenCausing.cause causing))
+        pure (source, ForbiddenCausing.matching causing)
+   in case rows of
+        [] -> Nothing
+        _ -> Just (\oid -> Foldable.any (\(source, matching) -> matchesObjectFor pid source matching oid gs) rows)
 
 -- CR 701.21a / 601.2h / 602.2b: which permanents an effect says `pid` can't
 -- sacrifice toward the cost `subject` names (Yasharn, Implacable Earth's

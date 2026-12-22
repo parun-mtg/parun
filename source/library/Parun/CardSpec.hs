@@ -165,6 +165,7 @@ import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.CastsCounted as CastsCounted
 import qualified Parun.Types.Casualty as Casualty
+import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.ChangeCount as ChangeCount
 import qualified Parun.Types.ChangeMode as ChangeMode
@@ -336,6 +337,7 @@ import qualified Parun.Types.ForEachNumber as ForEachNumber
 import qualified Parun.Types.ForbidAttack as ForbidAttack
 import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
 import qualified Parun.Types.ForbiddenAct as ForbiddenAct
+import qualified Parun.Types.ForbiddenCausing as ForbiddenCausing
 import qualified Parun.Types.ForbiddenPayment as ForbiddenPayment
 import qualified Parun.Types.ForetellCost as ForetellCost
 import qualified Parun.Types.FreeCast as FreeCast
@@ -1080,7 +1082,7 @@ playerRefPositions =
         ("cloak", Effect.Cloak (Cloak.MkCloak (plantedPlayer "ck") (Just (plantedRef "ck-cards")) False Nothing), [plantedPlayer "ck"]),
         ("manifestDread", Effect.ManifestDread (ManifestDread.MkManifestDread (plantedPlayer "md") one Nothing), [plantedPlayer "md"]),
         ("choose-group", Effect.ChooseGroup (ChooseGroup.MkChooseGroup Grouping.Sectors (SlotName.MkSlotName (Text.pack "cgp")) Nothing (plantedPlayer "cgp") CardSelection.ByChoice), [plantedPlayer "cgp"]),
-        ("choose-permanents", Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents (ChosenPermanents.MkChosenPermanents (Filter.Type.And []) (plantedPlayer "cp") (HowMany.UpTo Nothing) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty) (SlotName.MkSlotName (Text.pack "cp")) (Just (plantedPlayer "cp-piles")) Nothing False), [plantedPlayer "cp", plantedPlayer "cp-piles"]),
+        ("choose-permanents", Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents (ChosenPermanents.MkChosenPermanents (Filter.Type.And []) (plantedPlayer "cp") (HowMany.UpTo Nothing) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty) (SlotName.MkSlotName (Text.pack "cp")) (Just (plantedPlayer "cp-piles")) Nothing False Nothing), [plantedPlayer "cp", plantedPlayer "cp-piles"]),
         ("discard-counted", Effect.Discard (Discard.Counted (CountedDiscard.MkCountedDiscard (plantedPlayer "dc") one Nothing)), [plantedPlayer "dc"]),
         ("discard-any-number", Effect.Discard (Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard (plantedPlayer "da") (AnyNumberMatching.MkAnyNumberMatching (Filter.Type.And []) Nothing) Nothing)), [plantedPlayer "da"]),
         ("player-sacrifices", Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices (plantedPlayer "ps") Nothing (Filter.Type.And []) one Nothing CardSelection.ByChoice), [plantedPlayer "ps"]),
@@ -2537,6 +2539,22 @@ cardHandsDeclarationToDefender card =
         PlayerEffect.YouChoose (Just TurnRole.Defending) _ -> True
         _ -> False
    in Foldable.any toDefender rows
+
+-- Unprinted: an exile some other player's spell or ability can't cause you to
+-- perform:
+-- Parun.Engine.Event.Caused.exileProhibited
+-- takes the exiling effect's controller for the player who exiles.
+cardForbidsAnothersExile :: Face.Face Card.Type.Card -> Bool
+cardForbidsAnothersExile card =
+  let rows =
+        fmap PlayerStaticAbility.effect (Face.playerAbilities card <> grantedPlayerAbilities card)
+          <> do
+            Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ _ effect) <- cardAuthoredEffects card
+            pure effect
+      anothers effect = case effect of
+        PlayerEffect.Cant (ForbiddenAct.CausedTo causing) -> ForbiddenCausing.act causing == CausedAct.Exile && ForbiddenCausing.cause causing /= PlayerScope.Related PlayerRelation.You
+        _ -> False
+   in Foldable.any anothers rows
 
 -- The CR 106.6 restrictions a face's CR 602.2 grants to tap another player's
 -- permanents for mana carry (Piracy), Nothing for an unrestricted grant.
@@ -5098,6 +5116,7 @@ playerEffectFilters playerEffect = case playerEffect of
   -- CR 701.21a's quality of a permanent no cast or activation may sacrifice
   -- (Yasharn, Implacable Earth's "nonland permanents").
   PlayerEffect.Cant (ForbiddenAct.PayToCastOrActivate (ForbiddenPayment.Sacrificing criterion) _) -> [criterion]
+  PlayerEffect.Cant (ForbiddenAct.CausedTo causing) -> [ForbiddenCausing.matching causing]
   PlayerEffect.Cant _ -> []
   PlayerEffect.RevealsDraw _ -> []
   PlayerEffect.Precluded _ -> []
@@ -6556,7 +6575,7 @@ effectFilters effect = case effect of
   -- CR 608.2i: matched against each cast's snapshot in the resolution's own
   -- context, ChoosePermanents' posture.
   Effect.ChooseCastSpell choice -> unframed [ChooseCastSpell.filter choice]
-  Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _) -> unframed [ChosenPermanents.filter choice] <> frame Unframed (foldMap quantityFilters (Resolve.chosenPermanentsQuantities choice))
+  Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _ _) -> unframed [ChosenPermanents.filter choice] <> frame Unframed (foldMap quantityFilters (Resolve.chosenPermanentsQuantities choice))
   -- CR 706.2's modifier is a Quantity, so its filters are reachable here.
   Effect.RollDie rollDie -> frame Unframed (quantityFilters (RollDie.count rollDie) <> foldMap quantityFilters (RollDie.modifier rollDie))
   -- CR 705.1's number of coins is a Quantity, so its filters are reachable here.
@@ -8486,6 +8505,19 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (cardSplitsOptionalCosts card)) "Alive // Well, printing none, is accepted"
     Spec.assertBool s (not (cardSplitsOptionalCosts oneHalf)) "the {1}{G} on Alive alone is accepted"
     Spec.assertBool s (cardSplitsOptionalCosts bothHalves) "the {1}{G} on both halves is rejected"
+  -- CR 701.13a: the engine takes an effect's controller for who exiles.
+  Spec.it s "no card forbids an exile another player's spell or ability causes" $ do
+    Spec.assertEqWith s "no exile forbidden of another's cause" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardForbidsAnothersExile . snd) pool)) []
+    master <- S.printingOf s registry "The Master, Multiplied"
+    let face = S.combinedFace master
+        opponents effect = case effect of
+          PlayerEffect.Cant (ForbiddenAct.CausedTo causing) -> PlayerEffect.Cant (ForbiddenAct.CausedTo causing {ForbiddenCausing.cause = PlayerScope.Related PlayerRelation.Opponent})
+          other -> other
+        doctored = face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.effect = opponents (PlayerStaticAbility.effect ability)}) (Face.playerAbilities face)}
+    Spec.assertBool s (not (cardForbidsAnothersExile face)) "The Master, Multiplied's own abilities are accepted"
+    Spec.assertBool s (cardForbidsAnothersExile doctored) "the same row over an opponent's abilities is rejected"
+    sigarda <- S.printingOf s registry "Sigarda, Host of Herons"
+    Spec.assertBool s (not (cardForbidsAnothersExile (S.combinedFace sigarda))) "Sigarda's sacrifice is accepted"
   -- Unprinted: a cast limit counted from now outside a resolution's "this
   -- turn", or baked by card data: the corpus half.
   Spec.it s "no card counts a cast limit from now outside a resolution" $ do

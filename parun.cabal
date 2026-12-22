@@ -1102,6 +1102,8 @@ library
     Parun.Codec.ForbidBeingBlockedSpec
     Parun.Codec.ForbiddenAct
     Parun.Codec.ForbiddenActSpec
+    Parun.Codec.ForbiddenCausing
+    Parun.Codec.ForbiddenCausingSpec
     Parun.Codec.ForbiddenPayment
     Parun.Codec.ForbiddenPaymentSpec
     Parun.Codec.ForEach
@@ -3358,6 +3360,7 @@ library
     Parun.Types.ForbidAttack
     Parun.Types.ForbidBeingBlocked
     Parun.Types.ForbiddenAct
+    Parun.Types.ForbiddenCausing
     Parun.Types.ForbiddenPayment
     Parun.Types.ForEach
     Parun.Types.ForEachNumber

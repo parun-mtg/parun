@@ -2594,7 +2594,7 @@ jointOffer resolving source controller offer legal committed gate team = do
             CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed n)) criterion _) -> do
               -- None from a member this resolution can't cause to sacrifice
               -- (Tamiyo, Collector of Tales).
-              let pools = fmap (\payer -> (payer, if PlayerEffect.prohibitsBeingCausedTo CausedAct.Sacrifice payer controller gs then [] else Replacement.sacrificeCandidates (Just payer) slots payer (Just source) criterion gs)) team
+              let pools = fmap (\payer -> (payer, Common.causable CausedAct.Sacrifice payer resolving source controller gs (Replacement.sacrificeCandidates (Just payer) slots payer (Just source) criterion gs))) team
                   pool = Foldable.concatMap snd pools
                   part picked = CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed (Natural.length picked))) (Filter.Type.And [criterion, among picked]) Set.empty)
               offered (Natural.length pool >= n) $ do
