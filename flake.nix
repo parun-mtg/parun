@@ -140,6 +140,9 @@
             ];
 
             nativeBuildInputs = [
+              # Ahead of the wasm bundle's clang, which cannot target the host:
+              # cabal hands GHC the first clang on the PATH.
+              pkgs.stdenv.cc
               pkgs.cabal-gild
               pkgs.ast-grep
               pkgs.bash
