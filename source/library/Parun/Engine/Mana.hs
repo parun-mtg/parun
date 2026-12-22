@@ -4205,7 +4205,10 @@ sourceOptions clauses admitting contends board demanded needs supplies =
       --   * a yield's units past `demanded` serve nothing, so they are dropped;
       --   * two alternatives alike in what each unit could serve -- the needs
       --     (`servesOf`), whether it could pay generic mana, the tags and the
-      --     payments admitting it -- are one, claiming either's candidates;
+      --     payments admitting it -- and in how many objects they claim are
+      --     one, claiming either's candidates;
+      --   * one claiming more objects than another alike in the rest is never
+      --     the better choice: Springjack Pasture's X past `demanded`;
       --   * and one whose every unit serves strictly less than another's, on
       --     the same claims, is never the better choice: Food Chain's red where
       --     only green is demanded.
@@ -4221,7 +4224,14 @@ sourceOptions clauses admitting contends board demanded needs supplies =
               pure (fmap (rewriteSupply clauses . supplyOf admitting) (List.genericTake demanded units), Activations.claims own)
             normal supply = (servesOf supply, not (Set.null (supplyTypes supply)) && supplyGeneric supply, supplyTags supply, supplyAdmits supply)
             widened = zipWith (\x y -> x {Claim.Type.pool = Set.union (Claim.Type.pool x) (Claim.Type.pool y)})
-            merged = Map.elems (Map.fromListWith (\(units, a) (_, b) -> (units, widened a b)) (fmap (\(units, own) -> (fmap normal units, (units, own))) raw))
+            merged = Map.elems (Map.fromListWith (\(units, a) (_, b) -> (units, widened a b)) (fmap (\(units, own) -> ((fmap normal units, fmap shape own), (units, own))) raw))
+            shape claim = (Claim.Type.axis claim, Claim.Type.count claim)
+            -- As many units alike, for fewer objects out of the same pools.
+            cheaper (better, betterClaims) (worse, worseClaims) =
+              betterClaims /= worseClaims
+                && fmap normal better == fmap normal worse
+                && fmap (\claim -> claim {Claim.Type.count = 0}) betterClaims == fmap (\claim -> claim {Claim.Type.count = 0}) worseClaims
+                && Foldable.and (zipWith (\x y -> Claim.Type.count x <= Claim.Type.count y) betterClaims worseClaims)
             uniform units = case units of
               first : rest -> if Foldable.all ((== normal first) . normal) rest then Just (normal first) else Nothing
               [] -> Nothing
@@ -4231,7 +4241,7 @@ sourceOptions clauses admitting contends board demanded needs supplies =
                 && case (uniform better, uniform worse) of
                   (Just (needsB, anyB, tagsB, admitsB), Just (needsW, anyW, tagsW, admitsW)) -> anyB == anyW && tagsB == tagsW && admitsB == admitsW && Set.isProperSubsetOf needsW needsB
                   _ -> False
-         in fmap (\alternative -> (alternative, Claim.repeats (snd alternative))) (filter (\alternative -> not (Foldable.any (\z -> dominates z alternative) merged)) merged)
+         in fmap (\alternative -> (alternative, Claim.repeats (snd alternative))) (filter (\alternative -> not (Foldable.any (\z -> dominates z alternative || cheaper z alternative) merged)) merged)
       collapsed (admits, generic) units =
         if Foldable.null units
           then []
@@ -4408,13 +4418,15 @@ data Entry = MkEntry
     entryClass :: Maybe (Int, Natural.Type.Natural),
     -- | The option, under its source and the card that lent the ability.
     entryOption :: ((ObjectId.ObjectId, Maybe ObjectId.ObjectId), SourceOption),
-    -- | The object at risk it takes away.
+    -- | The objects at risk it takes away.
     entryGone :: Set.Set ObjectId.ObjectId,
-    -- | Which objects no board tells apart that object, or the one a late
-    -- conversion is of, is among.
-    entryAlike :: Maybe Int,
-    -- | The object whose leaving a conversion's activation was open for.
-    entryLate :: Maybe ObjectId.ObjectId
+    -- | Which objects no board tells apart each of those, or the one a late
+    -- activation is of, is among.
+    entryAlike :: [Int],
+    -- | The object whose leaving an activation of its own was open for.
+    entryLate :: Maybe ObjectId.ObjectId,
+    -- | The sources any of which could make this, where a board takes them all.
+    entryMakers :: Set.Set ObjectId.ObjectId
   }
 
 -- The resolutions of `cost` this player could actually pay right now, in
@@ -4941,20 +4953,42 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
         let isolated = not (Claim.contends marks (Foldable.concatMap (optionClaims . snd) group)) && not (Foldable.any (perilous . snd) group)
             shown option = if isolated then (option {optionClaims = []}, Claim.satisfiable (optionClaims option)) else (option, True)
             -- Which of two alike could leave the battlefield tells them apart,
-            -- and which of them it is, unless one stands for all (`sparing`).
+            -- and which of them it is, unless one stands for all (`making`).
             endangered = do
-              ((oid, lender), _) <- take 1 (filter (ordered . snd) group)
-              let owners = Set.intersection atRisk (ownersOf (oid, lender))
+              (key, _) <- take 1 (filter (ordered . snd) group)
+              Monad.guard (Map.notMember key making)
+              let owners = Set.intersection atRisk (ownersOf key)
               Monad.guard (not (Set.null owners))
-              pure (if Set.member oid ample then Set.empty else owners)
+              pure owners
          in (fmap (standing . fst) (take 1 group), endangered, fmap (shown . snd) group)
+      -- How each of these claims could take an object, two alike in it being
+      -- the same to all of them.
+      reachedBy claims oid = fmap (\claim -> (Set.member oid (Claim.Type.pool claim), fmap (Claim.featureOf oid) (Claim.Type.selection claim))) claims
       classes = fmap snd (List.sortOn fst (Map.elems (Map.fromListWith (\(_, new) (first, old) -> (first, old <> new)) (fmap (\(index, group) -> (classKey group, (index, [group]))) (zip [0 :: Int ..] options)))))
       -- One member stands for a class whose every ability repeats as often as
       -- the payment could use (repeatsWithin) and claims nothing: whatever two
-      -- of them make, one makes.
+      -- of them make, one makes. Of those `making` the same, the one standing
+      -- for them is whichever leaves last.
       sparing members
         | Foldable.all (\group -> Foldable.all (Foldable.null . optionClaims . snd) group && Foldable.any (ordered . snd) group && Foldable.all (\((oid, _), _) -> Set.member oid ample) group) members = take 1 members
         | otherwise = members
+      -- The groups of ample sources that repeat one ability of their own for
+      -- mana alone, under what it makes: two alike in it make the same, for as
+      -- long as either is there.
+      making =
+        Map.fromList
+          ( do
+              group@((key@(oid, lender), _) : _) <- options
+              Monad.guard (Set.member oid ample && Maybe.isNothing lender)
+              Monad.guard (Foldable.any (not . Foldable.null . optionDemands . snd) group)
+              Monad.guard (Foldable.all (\(_, option) -> Foldable.null (optionClaims option) && optionLife option == 0 && optionEnergy option == 0) group)
+              let counted = Map.fromList (fmap (\(_, option) -> (optionTimes option, option)) group)
+              Monad.guard (Map.size counted == Foldable.length group)
+              pure (key, (standing key, counted))
+          )
+      makers = Map.fromListWith Set.union (fmap (\((oid, _), made) -> (made, Set.singleton oid)) (Map.toList making))
+      -- The most objects a claim could take: with a selection, its whole pool.
+      roomIn claim = maybe (Claim.Type.count claim) (const (Natural.length (Claim.Type.pool claim))) (Claim.Type.selection claim)
       -- The sources whose every mana-eating route repeatsWithin cut.
       ample =
         Set.fromList
@@ -5002,41 +5036,77 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
         | Foldable.any (\(_, option) -> not (Foldable.null (optionDemands option)) && Foldable.null (optionClaims option)) group = max 1 (min (timesOf group) (1 + branchings))
         | otherwise = 1
       branchings = Foldable.sum (fmap (\group -> if Foldable.any (perilous . snd) group then min (timesOf group) (1 + Natural.length atRisk) else timesOf group) (filter (Foldable.any (branching . snd)) options))
-      -- The conversions one object's leaving could catch already open: each
-      -- once, as an option of its own.
-      lateOf oid = do
-        (key, demand, supply) <- conversions
-        Monad.guard (Set.member oid (ownersOf key))
-        pure (key, MkSourceOption {optionSupplies = [supply], optionDemands = [demand], optionClaims = [], optionLife = 0, optionEnergy = 0, optionTimes = 1, optionDoublings = [], optionEach = []})
+      -- The conversions one object's leaving could catch already open, and
+      -- what it is one of the sources `making`: each once, as an option of its
+      -- own.
+      lateOf made oid =
+        ( do
+            (key, demand, supply) <- conversions
+            Monad.guard (Set.member oid (ownersOf key))
+            pure (key, MkSourceOption {optionSupplies = [supply], optionDemands = [demand], optionClaims = [], optionLife = 0, optionEnergy = 0, optionTimes = 1, optionDoublings = [], optionEach = []})
+        )
+          <> ( do
+                 ((_, counted), among) <- Map.toList made
+                 Monad.guard (Set.member oid among)
+                 fmap ((,) (oid, Nothing)) (Maybe.maybeToList (Map.lookup 1 counted))
+             )
       -- A board's positioned options, once per way to say which objects at risk
-      -- its activations take. An activation taking one stands at a position of
+      -- its activations take. An activation taking any stands at a position of
       -- its own. Only the fewest are taken: one that stays keeps its abilities.
       departures free eating =
-        let plainly = fmap (\(class_, each) -> MkEntry {entryClass = class_, entryOption = each, entryGone = Set.empty, entryAlike = Nothing, entryLate = Nothing}) eating
+        let plainly = fmap (\(class_, each) -> MkEntry {entryClass = class_, entryOption = each, entryGone = Set.empty, entryAlike = [], entryLate = Nothing, entryMakers = Set.empty}) eating
             (perils, rest) = List.partition (perilous . snd . entryOption) plainly
-            pools = fmap Claim.Type.pool (filter removes (Foldable.concatMap (optionClaims . snd . entryOption) perils))
-            users = Set.intersection atRisk (Set.unions (fmap (\entry -> if Foldable.null (optionDemands (snd (entryOption entry))) then Set.empty else ownersOf (fst (entryOption entry))) rest))
+            taking = filter removes (Foldable.concatMap (optionClaims . snd . entryOption) perils)
+            users = Set.intersection atRisk (Set.unions (fmap (\entry -> if Foldable.null (optionDemands (snd (entryOption entry))) || Map.member (fst (entryOption entry)) making then Set.empty else ownersOf (fst (entryOption entry))) rest))
+            -- What is made here, by sources that could all be taken.
+            reach_ = Set.intersection atRisk (Set.unions (fmap Claim.Type.pool taking))
+            made_ = Map.filter (\among -> Set.isSubsetOf among reach_) (Map.restrictKeys makers (Set.fromList (Maybe.mapMaybe (\entry -> Map.lookup (fst (entryOption entry)) making) rest)))
             converters = Set.intersection atRisk converting
-            relevant = Set.intersection (Set.union users converters) (Set.unions pools)
+            relevant = Set.intersection (Set.unions (users : converters : Map.elems made_)) reach_
             -- Objects no board tells apart: alike in what they convert and in
-            -- which claims could take them, and activating nothing else.
-            alikeKey oid = (if Set.member oid users then Just oid else Nothing, fmap (\((_, lender), option) -> (lender, optionDemands option, optionSupplies option)) (lateOf oid), fmap (Set.member oid) pools)
+            -- which claims, the cost's own included, could take them, and
+            -- activating nothing else.
+            alikeKey oid = (if Set.member oid users then Just oid else Nothing, fmap (\((_, lender), option) -> (lender, optionDemands option, optionSupplies option)) (lateOf made_ oid), reachedBy (filter removes claimed <> taking) oid)
             alike = Map.elems (Map.fromListWith (flip (<>)) (fmap (\oid -> (alikeKey oid, [oid])) (Set.toList relevant)))
-            likeness = Map.fromList (Foldable.concat (zipWith (\index members -> fmap (\oid -> (oid, index)) members) [0 :: Int ..] alike))
+            -- Those only `making` stay alike whatever could take them, once it is
+            -- said what does: `standingBy` holds a late one until all have left.
+            kinKey oid = if Set.member oid users || Set.member oid converters then Left (alikeKey oid) else Right (Map.keys (Map.filter (Set.member oid) made_))
+            kin = Map.elems (Map.fromListWith (flip (<>)) (fmap (\oid -> (kinKey oid, [oid])) (Set.toList relevant)))
+            likeness = Map.fromList (Foldable.concat (zipWith (\index members -> fmap (\oid -> (oid, index)) members) [0 :: Int ..] kin))
             sparingAll kept = fmap (\claim -> if removes claim then Foldable.foldr Claim.without claim kept else claim)
             others = claimed <> Foldable.concatMap (optionClaims . snd . snd) free <> Foldable.concatMap (optionClaims . snd . entryOption) rest
             standsWith taken = Claim.satisfiable (others <> sparingAll (Set.difference relevant (Set.fromList taken)) (Foldable.concatMap (optionClaims . snd . entryOption) perils))
             fewest found taken = if Foldable.any (\less -> Set.isSubsetOf (Set.fromList less) (Set.fromList taken)) found || not (standsWith taken) then found else taken : found
             leaving = reverse (Foldable.foldl' fewest [] (List.sortOn (Foldable.length :: [ObjectId.ObjectId] -> Int) (fmap Foldable.concat (traverse List.inits alike))))
-            -- Each leaving object taken by one activation.
-            assign taken left = case taken of
-              [] -> [(left, [])]
-              oid : more -> do
-                (before, (entry, each), after) <- splits left
-                (skipped, activation, kept) <- ListUtils.nubOrdOn (\(_, y, _) -> y) (splits each)
-                Monad.guard (Foldable.any (\claim -> removes claim && Set.member oid (Claim.Type.pool claim)) (optionClaims activation))
-                let piece = entry {entryOption = (fst (entryOption entry), activation {optionClaims = sparingAll (Set.delete oid relevant) (optionClaims activation)}), entryGone = Set.singleton oid, entryAlike = Map.lookup oid likeness}
-                fmap (fmap (piece :)) (assign more (before <> ((entry, skipped <> kept) : after)))
+            -- Each leaving object taken by one activation, which may take others
+            -- with it: Springjack Pasture's "Sacrifice X Goats".
+            assign taken left pieces = case taken of
+              [] -> [(left, fmap departing pieces)]
+              oid : more ->
+                ( do
+                    (before, (entry, each), after) <- splits left
+                    (skipped, activation, kept) <- ListUtils.nubOrdOn (\(_, y, _) -> y) (splits each)
+                    Monad.guard (couldTake activation (Set.singleton oid))
+                    assign more (before <> ((entry, skipped <> kept) : after)) ((entry, activation, Set.singleton oid) : pieces)
+                )
+                  <> ( do
+                         (before, (entry, activation, gone), after) <- splits pieces
+                         Monad.guard (couldTake activation (Set.insert oid gone))
+                         assign more left (before <> ((entry, activation, Set.insert oid gone) : after))
+                     )
+            -- Whether one activation's claims have room for all these objects:
+            -- the claims are asked in full below.
+            couldTake activation gone =
+              let removing = Map.fromDistinctAscList (zip [0 :: Int ..] (filter removes (optionClaims activation)))
+                  capacityOf index = maybe 0 roomIn (Map.lookup index removing)
+               in Claim.fillable capacityOf (fmap (\oid -> (Map.keysSet (Map.filter (Set.member oid . Claim.Type.pool) removing), 1)) (Set.toList gone))
+            departing (entry, activation, gone) =
+              entry
+                { entryOption = (fst (entryOption entry), activation {optionClaims = sparingAll (Set.difference relevant gone) (optionClaims activation)}),
+                  entryGone = gone,
+                  entryAlike = likenessOf gone
+                }
+            likenessOf = List.sort . Maybe.mapMaybe (\oid -> Map.lookup oid likeness) . Set.toList
             splits xs = zip3 (List.inits xs) xs (drop 1 (List.tails xs))
             remaining (entry, each) = do
               Monad.guard (not (Foldable.null each))
@@ -5047,30 +5117,55 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
               Foldable.concat
                 <$> traverse
                   ( \members -> do
-                      caught <- List.inits (filter (\oid -> Set.member oid (Set.fromList taken)) members)
-                      traverse (\oid -> fmap (\each -> MkEntry {entryClass = Nothing, entryOption = each, entryGone = Set.empty, entryAlike = Map.lookup oid likeness, entryLate = Just oid}) (lateOf oid)) caught
+                      caught <- List.inits (filter (\oid -> Foldable.elem oid taken) members)
+                      traverse (\oid -> fmap (\each -> MkEntry {entryClass = Nothing, entryOption = each, entryGone = Set.empty, entryAlike = likenessOf (Set.singleton oid), entryLate = Just oid, entryMakers = maybe Set.empty (\made -> Map.findWithDefault Set.empty made made_) (Map.lookup (fst each) making)}) (lateOf (Map.filter (\among -> Set.isSubsetOf among (Set.fromList taken)) made_) oid)) caught
                   )
-                  alike
+                  kin
          in if Set.null relevant
               then [(plainly, likeness)]
               else do
                 taken <- leaving
-                (left, pieces) <- assign taken (fmap (\entry -> (entry, activationsOf (snd (entryOption entry)))) perils)
-                let owned entry = entry {entryAlike = Maybe.listToMaybe (Maybe.mapMaybe (\oid -> Map.lookup oid likeness) (Set.toList (ownersOf (fst (entryOption entry)))))}
+                (left, pieces) <- assign taken (fmap (\entry -> (entry, activationsOf (snd (entryOption entry)))) perils) []
+                let owned entry = if Map.member (fst (entryOption entry)) making then entry else entry {entryAlike = likenessOf (ownersOf (fst (entryOption entry)))}
                     entries = fmap owned rest <> Foldable.concatMap remaining left <> pieces
                 Monad.guard (Claim.satisfiable (claimed <> Foldable.concatMap (optionClaims . snd . snd) free <> Foldable.concatMap (optionClaims . snd . entryOption) entries))
                 late <- catching taken
-                pure (entries <> late, likeness)
+                fmap (\kept -> (kept <> late, likeness)) (Foldable.foldlM (sharing (Set.fromList taken) late) entries (Map.toList made_))
+      -- A board's entries once the activations of one ability `making` that its
+      -- sources' leaving catches open are taken from the rest, which some
+      -- source has to be there for.
+      sharing taken late entries (made, among)
+        | Set.isSubsetOf among taken =
+            let ofMade entry = Map.lookup (fst (entryOption entry)) making == Just made
+                (own, others) = List.partition ofMade entries
+                without each entries_ = case entries_ of
+                  [] -> Monad.guard (each == (0 :: Natural.Type.Natural)) *> [[]]
+                  entry : more -> do
+                    let times = optionTimes (snd (entryOption entry))
+                    n <- [0 .. min each times]
+                    rest <- without (each - n) more
+                    pure (Maybe.maybeToList (fmap (\option -> entry {entryOption = (fst (entryOption entry), option), entryMakers = among}) (Monad.guard (n < times) *> Map.lookup (times - n) (snd made))) <> rest)
+             in fmap (others <>) (without (Natural.length (filter ofMade late)) own)
+        | otherwise = [entries]
+      -- The objects whose leaving an entry's activations answer to one by one:
+      -- none for those any of its `making` could make.
+      heldBy entry
+        | Maybe.isNothing (entryLate entry) && Map.member (fst (entryOption entry)) making = Set.empty
+        | otherwise = ownersOf (fst (entryOption entry))
       -- Whether the first of two entries can only come after the second, by
       -- `opens`: an object's leaving after more than one activation of an
-      -- ability of its own, and before a conversion open for it.
+      -- ability of its own, and before one open for it; and where all makers of
+      -- one thing leave (`entryMakers`), the last of them after what they make
+      -- while there and before what they make late.
       behind later sooner = Maybe.fromMaybe False $ do
         after <- later
         before <- sooner
-        let used oid = optionTimes (snd (entryOption before)) > 1 && Set.member oid (ownersOf (fst (entryOption before)))
+        let used oid = optionTimes (snd (entryOption before)) > 1 && Set.member oid (heldBy before)
         pure
           ( Foldable.any used (entryGone after)
               || Foldable.any (\oid -> Set.member oid (entryGone before) || used oid) (entryLate after)
+              || Maybe.isJust (entryLate after) && not (Set.disjoint (entryMakers after) (entryGone before))
+              || Maybe.isNothing (entryLate before) && not (Set.null (entryMakers before)) && (Set.isSubsetOf (entryMakers before) (entryGone after) || Maybe.isJust (entryLate after) && entryMakers after == entryMakers before)
           )
       -- Whether an entry has a reason to wait for the one before it. Taking away
       -- an object no conversion is of costs only that object's own later
@@ -5080,14 +5175,15 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
       prompt latest = case latest of
         entry : previous : _
           | idle entry && idle previous -> entryGone previous < entryGone entry
-          | idle entry -> Maybe.isJust (entryLate previous) || not (Set.null (entryGone previous)) || not (Set.disjoint (entryGone entry) (ownersOf (fst (entryOption previous))))
+          | idle entry -> Maybe.isJust (entryLate previous) || not (Set.null (entryGone previous)) || not (Set.disjoint (entryGone entry) (heldBy previous))
         _ -> True
       idle entry =
         not (Set.null (entryGone entry))
           && Foldable.null (optionDemands (snd (entryOption entry)))
           && Foldable.null (optionDoublings (snd (entryOption entry)))
-          && Set.disjoint (entryGone entry) converting
+          && Set.disjoint (entryGone entry) lateable
       converting = Set.unions (fmap (\(key, _, _) -> ownersOf key) conversions)
+      lateable = Set.unions (converting : Map.elems makers)
       -- Whether an order activates each ability only while CR 605.3c lets it:
       -- at most once after its owner left, a conversion there only for that, and
       -- two such activations NESTED, the later opened resolving first: an
@@ -5107,14 +5203,19 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
             leftAt = Map.fromList (Foldable.concatMap (\(k, entry) -> fmap (\oid -> (oid, k)) (Set.toList (entryGone entry))) ranked)
             afterwards =
               Map.mapWithKey
-                (\oid at -> filter (\(k, entry) -> k > at && Set.member oid (ownersOf (fst (entryOption entry)))) ranked)
+                (\oid at -> filter (\(k, entry) -> k > at && Set.member oid (heldBy entry)) ranked)
                 leftAt
             once entries = Foldable.all (<= 1) (Map.fromListWith (+) (fmap (Bifunctor.second optionTimes . entryOption . snd) entries))
             caught (k, entry) = maybe True (\oid -> maybe False (< k) (Map.lookup oid leftAt)) (entryLate entry)
+            -- One of its makers is still to leave, or for a late one none is:
+            -- until then another could make it.
+            standingBy (k, entry) =
+              let toLeave = Foldable.any (\oid -> maybe True (> k) (Map.lookup oid leftAt)) (entryMakers entry)
+               in Set.null (entryMakers entry) || toLeave == Maybe.isNothing (entryLate entry)
             crossing (oid, at) (other, otherAt) =
               at < otherAt
                 && Map.lookup oid likeness /= Map.lookup other likeness
-                && (Set.member other converting || Foldable.any (\(k, entry) -> at < k && k < otherAt && Set.member other (ownersOf (fst (entryOption entry)))) ranked)
+                && (Set.member other lateable || Foldable.any (\(k, entry) -> at < k && k < otherAt && Set.member other (heldBy entry)) ranked)
                 && Foldable.or
                   ( do
                       (k, _) <- Map.findWithDefault [] oid afterwards
@@ -5124,6 +5225,7 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
          in Set.null atRisk
               || Foldable.all once afterwards
                 && Foldable.all caught ranked
+                && Foldable.all standingBy ranked
                 && not (Foldable.or (crossing <$> Map.toList leftAt <*> Map.toList leftAt))
       -- WHOSE payment each position is, carried alongside: position k is the
       -- k-th eating option's source activating (CR 602.2b), and `costPosition`
@@ -5196,7 +5298,9 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
       -- CR 119.4's floor, asked of every board: the player effects walked once.
       affordable = sourceLifePayable swept
       payable (demands, generic, life) =
-        let fitsSome (free, paid, eating) =
+        let -- Every board without a late activation first, those being the
+            -- fewer and the likeliest.
+            fitsSome catches (free, paid, eating) =
               let -- The entries taken stand in their order and the ones left in
                   -- none, each one's mana serving every payment past the taken
                   -- but its own. No order going on from there beats that, so
@@ -5229,11 +5333,13 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
                            in Foldable.null waiting || not (Foldable.null next) && grow (next <> reached) later
                      in (doubled left || floating + Foldable.sum (fmap net left) >= toInteger (Foldable.length wanted_)) && grow [] left
                   floated entries = toInteger (Foldable.length pooled + Foldable.sum (fmap (Foldable.length . optionSupplies . snd . snd) free)) + Foldable.sum (fmap (\entry -> toInteger (Foldable.length (optionSupplies (snd (entryOption entry)))) - toInteger (Foldable.length (optionDemands (snd (entryOption entry))))) entries)
+                  caughtIn :: [([Entry], Map.Map ObjectId.ObjectId Int)] -> [([Entry], Map.Map ObjectId.ObjectId Int)]
+                  caughtIn = filter ((== catches) . Foldable.any (Maybe.isJust . entryLate) . fst)
                   possible latest left = fed (floated latest) left && feasible latest left
                   goneAmong latest =
                     let cumulative = Map.fromDistinctAscList (zip [0 :: Natural.Type.Natural ..] (List.scanl' (\gone entry -> Set.union gone (entryGone entry)) Set.empty (reverse latest)))
                      in \k -> maybe Set.empty snd (Map.lookupLE k cumulative)
-                  unordered = fmap (\(class_, each) -> MkEntry {entryClass = class_, entryOption = each, entryGone = Set.empty, entryAlike = Nothing, entryLate = Nothing}) eating
+                  unordered = fmap (\(class_, each) -> MkEntry {entryClass = class_, entryOption = each, entryGone = Set.empty, entryAlike = [], entryLate = Nothing, entryMakers = Set.empty}) eating
                   -- One whole order first, which most boards that pay are paid
                   -- by, and the pruned walk only where there is another.
                   ordered_ (entries, likeness) =
@@ -5254,8 +5360,8 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
                   poolAtStart = Set.singleton (List.sort (fmap ((,) Set.empty) (pooled <> Foldable.concatMap (optionSupplies . snd . snd) free)))
                   walks (entries, likeness) = Foldable.any (Foldable.any leaves . snd) (orderings walked likeness poolAtStart entries)
                in if Foldable.any (doubling . snd . snd) eating
-                    then affordable (committed + life + paid) && Foldable.any walks (departures free eating)
-                    else (Set.null atRisk || possible [] unordered) && Foldable.any ordered_ (departures free eating)
+                    then affordable (committed + life + paid) && Foldable.any walks (caughtIn (departures free eating))
+                    else (Set.null atRisk || possible [] unordered) && Foldable.any ordered_ (caughtIn (departures free eating))
             matched precedes (supplies, eaten, costPosition, subjectAt, spent, goneBy) =
               let -- Both sides tagged with their position, so Hall's condition
                   -- reads ONE bipartite graph over the whole board: the cost's
@@ -5390,7 +5496,7 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
               let hallHolds subset = Foldable.length (filter (\y -> Foldable.elem y subset) wanted_) <= Foldable.length (filter (Foldable.any (\form -> Set.member subject (supplyAdmits form) && Foldable.any (servesCost form) subset) . uncurry formsOf) pool)
                in Foldable.all hallHolds (List.subsequences (Set.toList (Set.fromList wanted_)))
             wanted_ = demands <> List.genericReplicate generic anyTypeDemand
-         in (not searching || doubles || bounded) && Foldable.any fitsSome boards
+         in (not searching || doubles || bounded) && (Foldable.any (fitsSome False) boards || not (Set.null atRisk) && Foldable.any (fitsSome True) boards)
    in filter payable costResolutions
 
 -- Whether some resolution of this cost pays life, which is the one thing

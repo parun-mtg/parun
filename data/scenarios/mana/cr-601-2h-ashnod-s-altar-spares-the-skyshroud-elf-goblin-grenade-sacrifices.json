@@ -1,0 +1,86 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ashnod's Altar",
+            "label": "altar",
+            "ready": true
+          },
+          {
+            "card": "Skyshroud Elf",
+            "label": "goblin"
+          },
+          {
+            "card": "Skyshroud Elf",
+            "label": "elf"
+          },
+          {
+            "card": "Runed Stalactite",
+            "label": "stalactite",
+            "attached": "goblin",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Goblin Grenade",
+            "label": "grenade"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2h Ashnod's Altar spares the Skyshroud Elf that is Goblin Grenade's sacrifice",
+  "note": "Only the Elf equipped with Runed Stalactite is a Goblin, so the Altar sacrifices the other, and either Elf makes {R} of its mana.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $grenade",
+            "Activate $stalactite",
+            "ActivateManaAbility $altar",
+            "ActivateManaAbility $goblin",
+            "ActivateManaAbility $elf"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

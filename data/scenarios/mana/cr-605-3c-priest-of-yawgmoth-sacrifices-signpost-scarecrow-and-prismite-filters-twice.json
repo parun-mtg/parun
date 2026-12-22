@@ -1,0 +1,79 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Priest of Yawgmoth",
+            "label": "priest",
+            "ready": true
+          },
+          {
+            "card": "Signpost Scarecrow",
+            "label": "scarecrow"
+          },
+          {
+            "card": "Prismite",
+            "label": "prismite"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Coralhelm Commander",
+            "label": "commander"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 605.3c Priest of Yawgmoth sacrifices Signpost Scarecrow and Prismite filters its mana twice",
+  "note": "Scarecrow's four {B} make two {U} through Prismite, which stays. Sacrificing Prismite makes only two {B}, and Scarecrow filters its own four once at most.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $commander",
+            "ActivateManaAbility $priest",
+            "ActivateManaAbility $scarecrow",
+            "ActivateManaAbility $prismite"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
