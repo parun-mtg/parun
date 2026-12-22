@@ -14,6 +14,8 @@
 
 *§13 (2026-12-22) covers **witchcraft**, a Python and Datalog engine whose bot experiments are the part worth reading.*
 
+*§14 (2026-12-22) covers **gaussian**, a Rust engine whose bug reports are the part worth mining, and **vizier**, the engine-neutral test corpus it runs.*
+
 ---
 
 ## 0. The seven findings that change what you do
@@ -186,6 +188,7 @@ Tail (rank 61→190) = 130 opcodes sharing <8% of usage — the long cheap tail 
 | **ygopro-core** | **AGPL-3** | **Reference only** — same posture as Forge, and AGPL is stricter (network use triggers it). Read for the core/data seam; do not copy structure. |
 | **ironsmith** | **AGPL-3.0-or-later** (declared per crate; no root `LICENSE`) | **Reference only**, as with ygopro-core (§12). |
 | **witchcraft** | **UPL-1.0**; **MIT** for `packages/` | Permissive, bots included (`packages/mtg`). Read it for the bot experiments, not the engine (§13). |
+| **gaussian**, **vizier** | **Apache-2.0** | Permissive, but a copied or closely translated case keeps their license and attribution. Take the situation and write our own (§14). |
 | **Magarena** | **GPL-3** | **Reference only.** The `requires_groovy_code` ratio (§8.8) is a fact, not a derivative work — safe to cite. |
 | **SabberStone / Fireplace** | **AGPL** | **Reference only.** Read the task/effect *vocabulary*; do not port. |
 | **Shandalar / Manalink** | (unclear; derived from a 1997 proprietary binary) | **Do not port anything.** Cite as an architectural specimen only. Original MicroProse source is lost. |
@@ -457,3 +460,19 @@ Unchecked, and worth checking before leaning on it hard: how it represents what 
 - **Split training data by game.** Positions from one game in both halves scored 0.996 on held-out sign accuracy; split by game, 0.553 (`MODELING_DIRECTION_HANDOFF.md`).
 
 **Caveats.** The game its bots play is simplified and mostly sorcery-speed, and many runs are small. Its finding that search did not beat one-ply greedy is disputed in its own notes, so it is no evidence against parun's search bot.
+
+## 14. Seventh wave — gaussian and vizier, for bugs and test cases
+
+*(2026-12-22. [gaussian](https://github.com/mtg-by-numbers/gaussian) at `cddc0b88` and [vizier](https://github.com/vishvananda/vizier) at `4c4343b8`. Their docs and samples of their source, issues and cases were read; nothing was run, so every result below is their own report.)*
+
+**What gaussian is.** A Rust engine for four-seat Commander, begun 2026-11-29 and written by agents. Cards come from [oracle-grammar](https://github.com/vishvananda/oracle-grammar), which parses oracle text into typed data; gaussian compiles that into flat routines of opcodes for one interpreter. There are no per-card scripts, and a card it cannot compile whole is refused rather than played in part. Its allocation-free core and fixed byte layouts serve search speed. Most multiplayer and casual variants are deferred. It is not a design reference.
+
+**What is worth taking from it.**
+
+- **Its bug reports.** A rules issue usually gives the board, the rule, the cause and the first scenario to write, naming cards by Oracle id. Of about half a dozen compared with parun, two looked like bugs parun shares: #14552 and #14553, both found by reading.
+- **A ledger of rules proven.** Every rule number has one status, computed from scenario results. A rule counts as followed only when a deliberately wrong engine fails a scenario citing it (`docs/compliance.md`). It reports 1,878 of 3,330. parun mutates each change but keeps no such table.
+- **Grading the proof.** It separates a mutant that switches a whole rule off from one that breaks an edge of it, since the first shows only that the rule is there (`docs/proving.md`).
+
+**What vizier is.** An engine for collectible card games, Magic first, with no client. Its `compliance/` directory stands apart from the engine: 15,331 cases, each a setup, some actions and the facts that must hold after, with the rules it covers. Any engine can run them through an adapter. Matching names roughly, about 14,700 use only cards parun has, so they are a source of situations for scenarios, `cases/foundation` first.
+
+**Caveats.** Both are weeks old. Their expected outcomes are claims to check against `data/comprehensive-rules.txt` (§11.3). Vizier's cases cite the August 2026 rules, and gaussian notes that 713 to 733 there are 714 to 734 in its own, later edition. About half of gaussian's scenarios use only made-up cards. Its neural-net bot results are marked unreproduced by its own docs (`docs/blog/34-neural-search-and-distillation.md`).
