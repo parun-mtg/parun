@@ -688,11 +688,12 @@ player context ref = case ref of
   PlayerRef.EachInSlot s | Just word <- Map.lookup s (bound context) -> [(MkReference word [] Filter.Singular [], Third)]
   PlayerRef.HolderOfBound holder Hop.Itself s ->
     let -- "that artifact's controller" (Crumble), once the slot's announcement
-        -- has said "target artifact".
+        -- has said "target artifact" or "up to one other target creature"
+        -- (Solitude).
         thatNoun =
           do
             announced <- target context s
-            Just noun <- [Text.stripPrefix (Text.pack "target ") (wording announced)]
+            Just noun <- fmap (\before -> Text.stripPrefix (Text.pack before) (wording announced)) ["target ", "up to one target ", "up to one other target "]
             pure (MkReference (Text.pack "that " <> noun <> Text.pack "'s " <> Text.pack (holderWord holder)) [] Filter.Singular [], Third)
             <> do
               -- Free: a qualified spell is "that spell's controller" once the
