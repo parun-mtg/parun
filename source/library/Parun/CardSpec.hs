@@ -81,6 +81,7 @@ import qualified Parun.Support as S
 import qualified Parun.Trustworthy.Directory as Directory
 import qualified Parun.Types.AbilityAddsMana as AbilityAddsMana
 import qualified Parun.Types.AbilityName as AbilityName
+import qualified Parun.Types.AbilityWatch as AbilityWatch
 import qualified Parun.Types.ActOnPermanents as ActOnPermanents
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.ActivateManaAbilities as ActivateManaAbilities
@@ -170,6 +171,7 @@ import qualified Parun.Types.CastsCounted as CastsCounted
 import qualified Parun.Types.Casualty as Casualty
 import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.CausedBy as CausedBy
+import qualified Parun.Types.CausingEntry as CausingEntry
 import qualified Parun.Types.ChangeCount as ChangeCount
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChangeTargets as ChangeTargets
@@ -651,6 +653,7 @@ import qualified Parun.Types.VoteChoices as VoteChoices
 import qualified Parun.Types.VoteObjects as VoteObjects
 import qualified Parun.Types.WaiveRule as WaiveRule
 import qualified Parun.Types.Ward as Ward
+import qualified Parun.Types.WatchedAbility as WatchedAbility
 import qualified Parun.Types.WhenSpent as WhenSpent
 import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.WithCounters as WithCounters
@@ -4763,8 +4766,12 @@ triggerConditionFilters triggerCondition =
         -- "an artifact" -- and is swept like Leaves' below.
         TriggerCondition.PermanentSacrificed payload -> unframed [PlayerActsOn.filter (SacrificeTrigger.acts payload)]
         -- CR 715.2d's watcher names a PlayerRelation; the Saga is found through its
-        -- final chapter number rather than through a Filter.
-        TriggerCondition.AbilityWatch _ -> []
+        -- final chapter number rather than through a Filter. An entry's names its
+        -- entrant through one, Aboleth Spawn's "a creature".
+        TriggerCondition.AbilityWatch watch -> case AbilityWatch.ability watch of
+          WatchedAbility.SagaFinalChapter _ -> []
+          WatchedAbility.CausedByOwnAttack -> []
+          WatchedAbility.CausedByEntry entry -> unframed [CausingEntry.entrant entry]
         -- A card-zone trigger's Matching card is card text like any other: Planar
         -- Void's "another card", Dutiful Knowledge Seeker's "cards".
         TriggerCondition.LeavesZone t -> actingFilters (LeavesZoneTrigger.card t)

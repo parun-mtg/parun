@@ -34,6 +34,7 @@ import qualified Parun.Codec.CastingSpec
 import qualified Parun.Codec.CastsCountedSpec
 import qualified Parun.Codec.CasualtySpec
 import qualified Parun.Codec.CausedActSpec
+import qualified Parun.Codec.CausingEntrySpec
 import qualified Parun.Codec.CeilingSpanSpec
 import qualified Parun.Codec.ChangeCountSpec
 import qualified Parun.Codec.ChangeModeSpec
@@ -374,6 +375,7 @@ spec s = do
   Parun.Codec.CounterLinkedSpec.spec s
   Parun.Codec.CommittedCrimeSpec.spec s
   Parun.Codec.CausedActSpec.spec s
+  Parun.Codec.CausingEntrySpec.spec s
   Parun.Codec.CounterLossRSpec.spec s
   Parun.Codec.CopyChoiceSpec.spec s
   Parun.Codec.CandidateScopeSpec.spec s

@@ -78,6 +78,7 @@ import qualified Parun.Types.CastUnderWay as CastUnderWay
 import qualified Parun.Types.CastWindow as CastWindow
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.CausedBy as CausedBy
+import qualified Parun.Types.CausingEntry as CausingEntry
 import qualified Parun.Types.ChapterMoment as ChapterMoment
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ClassLevelChange as ClassLevelChange
@@ -114,6 +115,7 @@ import qualified Parun.Types.DrawnUnder as DrawnUnder
 import qualified Parun.Types.Drew as Drew
 import qualified Parun.Types.Enlisted as Enlisted
 import qualified Parun.Types.EntersTrigger as EntersTrigger
+import qualified Parun.Types.EntryBearer as EntryBearer
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.ExileLink as ExileLink
@@ -2778,18 +2780,27 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- a permanent entering, whichever side of the move its condition names, and
         -- not an event riding the entry (Engine.triggeredEvent's entrant; Strict
         -- Proctor's ruling of 2021-04-16 on "enters with" effects). Proved by
-        -- data/scenarios's Strict Proctor scenarios.
+        -- data/scenarios's Strict Proctor scenarios. The entrant is read off the
+        -- game its entry left (atEntry), not one state-based actions have changed
+        -- since: proved by
+        -- data/scenarios/aboleth-spawn-copies-an-ability-of-an-enchantment-that-was-a-creature-only-as-it-entered.json.
         TriggerCondition.AbilityWatch (AbilityWatch.MkAbilityWatch watched relation) ->
           let ownAttack record = case AbilityTriggered.source record of
                 TriggerSource.Sourceless -> False
                 TriggerSource.OfObject srcId ->
                   PlayerRelation.holds (Game.teams gs) relation you (AbilityTriggered.controller record)
                     && Set.member srcId (Map.findWithDefault Set.empty TriggeringMove.Attacking (AbilityTriggered.causers record))
-              -- Any controller's ability, sourceless or not: the watcher's relation
-              -- reads the controller.
-              byEntry record =
-                PlayerRelation.holds (Game.teams gs) relation you (AbilityTriggered.controller record)
-                  && Map.member TriggeringMove.Entering (AbilityTriggered.causers record)
+              -- The watcher's relation reads the ability's controller, sourceless or
+              -- not. That is an entrant's controller too when the ability is the
+              -- entrant's own (CR 603.3a), Aboleth Spawn's "under an opponent's
+              -- control".
+              byEntry entry record =
+                let entered entrant = maybe False (\view -> Filter.matches bearerContext view (CausingEntry.entrant entry)) (Projection.viewWithLastKnown entrant (atEntry gs entrant) entrant)
+                    borne entrant = case CausingEntry.bearer entry of
+                      EntryBearer.AnyObject -> True
+                      EntryBearer.TheEntrant -> AbilityTriggered.source record == TriggerSource.OfObject entrant
+                 in PlayerRelation.holds (Game.teams gs) relation you (AbilityTriggered.controller record)
+                      && Foldable.any (\entrant -> borne entrant && entered entrant) (Map.findWithDefault Set.empty TriggeringMove.Entering (AbilityTriggered.causers record))
               finalChapter record = case AbilityTriggered.source record of
                 -- A SOURCELESS inherent ability (CR 726.2, CR 702.179d) is never a
                 -- chapter ability of a Saga, there being no Saga behind it to read lore
@@ -2804,7 +2815,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                 (WatchedAbility.SagaFinalChapter ChapterMoment.Triggers, GameEvent.AbilityTriggered record) -> finalChapter record
                 (WatchedAbility.SagaFinalChapter ChapterMoment.Resolves, GameEvent.TriggeredAbilityFinished record) -> finalChapter record
                 (WatchedAbility.CausedByOwnAttack, GameEvent.AbilityTriggered record) -> ownAttack record
-                (WatchedAbility.CausedByEntry, GameEvent.AbilityTriggered record) -> byEntry record
+                (WatchedAbility.CausedByEntry entry, GameEvent.AbilityTriggered record) -> byEntry entry record
                 _ -> False
         -- CR 603.7: a Bound subject is "when you lose control of the creature" -- Ray
         -- of Command's third sentence. The slot is read out of CR 603.7c's captured environment, so the

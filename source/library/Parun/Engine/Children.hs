@@ -12,6 +12,7 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Binding as Binding.Engine
 import qualified Parun.Types.AbilityAddsMana as AbilityAddsMana
 import qualified Parun.Types.AbilityName as AbilityName
+import qualified Parun.Types.AbilityWatch as AbilityWatch
 import qualified Parun.Types.ActOnPermanents as ActOnPermanents
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.ActivateManaAbilities as ActivateManaAbilities
@@ -109,6 +110,7 @@ import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.CausedBy as CausedBy
+import qualified Parun.Types.CausingEntry as CausingEntry
 import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
@@ -600,6 +602,7 @@ import qualified Parun.Types.VotePlayers as VotePlayers
 import qualified Parun.Types.VotesReceived as VotesReceived
 import qualified Parun.Types.WaiveRule as WaiveRule
 import qualified Parun.Types.Ward as Ward
+import qualified Parun.Types.WatchedAbility as WatchedAbility
 import qualified Parun.Types.WhenSpent as WhenSpent
 import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.While as While
@@ -1996,7 +1999,10 @@ triggerConditionChildren c condition = case condition of
     CrewRole.Crewer _ -> pure condition
     CrewRole.Enlister -> pure condition
   TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger acts batching cause whileCasting) -> fmap TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger <$> playerActsOnChildren c acts <*> pure batching <*> pure cause <*> traverse (triggerDesignator c) whileCasting)
-  TriggerCondition.AbilityWatch _ -> pure condition
+  TriggerCondition.AbilityWatch (AbilityWatch.MkAbilityWatch watched relation) -> fmap (\renamed -> TriggerCondition.AbilityWatch (AbilityWatch.MkAbilityWatch renamed relation)) $ case watched of
+    WatchedAbility.SagaFinalChapter _ -> pure watched
+    WatchedAbility.CausedByOwnAttack -> pure watched
+    WatchedAbility.CausedByEntry (CausingEntry.MkCausingEntry entrant bearer) -> fmap (\renamed -> WatchedAbility.CausedByEntry (CausingEntry.MkCausingEntry renamed bearer)) (triggerFilter c entrant)
   TriggerCondition.PlayerBecomesMonarch _ -> pure condition
   TriggerCondition.ControlChanges (ControlTrigger.MkControlTrigger direction subject) ->
     let rebuild = TriggerCondition.ControlChanges . ControlTrigger.MkControlTrigger direction

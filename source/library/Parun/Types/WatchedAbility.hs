@@ -2,6 +2,7 @@
 
 module Parun.Types.WatchedAbility where
 
+import qualified Parun.Types.CausingEntry as CausingEntry
 import qualified Parun.Types.ChapterMoment as ChapterMoment
 
 -- | Which triggered abilities a Parun.Types.AbilityWatch watcher watches.
@@ -12,7 +13,7 @@ data WatchedAbility
   | -- | CR 508.3: an ability of a creature, triggering because that creature
     -- attacked (Firebender Ascension).
     CausedByOwnAttack
-  | -- | CR 603.6a: any triggered ability, triggering because a permanent
-    -- entered (Strict Proctor).
-    CausedByEntry
+  | -- | CR 603.6a: a triggered ability, triggering because a permanent
+    -- entered (Strict Proctor, Aboleth Spawn).
+    CausedByEntry CausingEntry.CausingEntry
   deriving (Eq, Ord, Show)
