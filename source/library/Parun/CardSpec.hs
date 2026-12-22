@@ -5787,8 +5787,8 @@ blockPermissionFilters permission =
 --     by Parun.Engine.Replacement.matchesDamageSource in the row's
 --     candidateContext; both fill the source's CR 607.2d choices (Story
 --     Circle).
---   * SelfReductionFramed -- CR 601.2f's reduction a spell applies to its own
---     cost, read by Parun.Engine.Cost.selfReductions, which fills
+--   * SelfReductionFramed -- the count and condition of CR 601.2f's reduction a
+--     spell applies to its own cost, read by Parun.Engine.Cost.selfReductions, which fills
 --     Filter.Context.couldProduce (Obsidian Charmaw). Unframed's answer for
 --     every other atom.
 --   * Unframed -- everything else.
@@ -6824,15 +6824,22 @@ grantedPlayerAbilities card = do
   GrantedAbility.Player ability <- grantedAbilities card
   pure ability
 
--- One reduction of a spell's own cost: its count, its clause and its target test.
+-- One reduction of a spell's own cost: its count, its clause and its target
+-- test. The test is Unframed: Parun.Engine.Cost.aimingSignature reads it too,
+-- with no Filter.Context.couldProduce.
+--
+-- Unprinted: a spell costing less for targeting a land that could produce a
+-- type of mana. Parun.FilterPositionLintSpec's "CR 106.7 no card asks
+-- CouldProduceTypeOf outside a target slot, an effect's ref or a spell's own
+-- cost reduction" keeps one out of card data.
 selfReductionFilters :: CostReduction.CostReduction -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 selfReductionFilters reduction =
   frame
     SelfReductionFramed
     ( quantityFilters (CostReduction.perEach reduction)
         <> foldMap conditionFilters (CostReduction.condition reduction)
-        <> foldMap (unframed . pure) (CostReduction.whichTargets reduction)
     )
+    <> foldMap (unframed . pure) (CostReduction.whichTargets reduction)
 
 -- The COST-REDUCTION kind of the same grant (CR 601.2f), swept for the same
 -- reason.
@@ -8306,6 +8313,19 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (offending dawn)) "False Dawn is accepted"
     Spec.assertBool s (offending doctored) "the lint itself catches a doubling row"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace offending . Printing.card) ps)) []
+  -- Unprinted: a ManaR row asking for more than two mana, an amount
+  -- Parun.Engine.Production's possibleCounts never tries (CR 106.7).
+  Spec.it s "CR 106.12b no card's mana replacement asks for more than two mana" $ do
+    ps <- S.allPrintings s corpus
+    sphere <- S.combinedFace <$> S.printingOf s registry "Damping Sphere"
+    let offending f = Foldable.any (\r -> case r of ReplacementEffect.ManaR row -> Foldable.any (> 2) (ManaR.atLeast row); _ -> False) (cardReplacementEffects f)
+        doctor r = case r of
+          ReplacementEffect.ManaR row -> ReplacementEffect.ManaR row {ManaR.atLeast = Just 3}
+          _ -> r
+        doctored = sphere {Face.replacementEffects = fmap (\row -> row {PrintedReplacement.effect = doctor (PrintedReplacement.effect row)}) (Face.replacementEffects sphere)}
+    Spec.assertBool s (not (offending sphere)) "Damping Sphere is accepted"
+    Spec.assertBool s (offending doctored) "the lint itself catches a row asking for three"
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace offending . Printing.card) ps)) []
   -- CR 608.2d's either-or, whose two branches must name each other: the corpus
   -- half, with the same shape the slot-name pair above has.
   Spec.it s "no card's either-or names a sibling that does not name it back" $ do
@@ -9131,6 +9151,11 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
             || selfReductionReadsX c
             || filterReadsX c
             || clauseGateReadsX c
+            || costReadsDefinedX c
+        -- CR 107.3c's reader: an additional cost whose X the face's own text
+        -- defines (Face.definedX), which no effect need read: Tectonic Split's
+        -- "sacrifice half the lands you control, rounded up".
+        costReadsDefinedX c = Maybe.isJust (Face.definedX c) && Foldable.any CostAmount.Engine.componentHasVariable (Face.additionalCosts c)
         -- A clause's own "if" reading X (Clause.condition), which Modal.allEffects
         -- drops: Multiple Choice's "If X is 1". The spell's own clauses only,
         -- filterReadsX's reason.
@@ -9199,6 +9224,9 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
       "the serpent, untriggered; the champion, untriggered, unreplaced, neither; the sentry, unreplaced"
       (fmap offends [serpent, untriggered serpent, champion, untriggered champion, unreplaced champion, untriggered (unreplaced champion), sentry, unreplaced sentry])
       [False, True, False, False, False, True, False, True]
+    -- Tectonic Split's cost reads its X only while the face defines it.
+    split <- S.combinedFace <$> S.printingOf s registry "Tectonic Split"
+    Spec.assertEqWith s "CR 107.3c the split, then with its X undefined" (fmap offends [split, split {Face.definedX = Nothing}]) [False, True]
   -- CR 601.2b's count announced BESIDE X (Cost.announcedCounts), the lint above
   -- for a variable of its own name: a spell's cost declares every count the
   -- face's own CR 601.2f reduction reads, since nothing else binds the slot

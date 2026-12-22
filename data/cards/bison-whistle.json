@@ -186,13 +186,6 @@
                                 {
                                   "type": "IsBound",
                                   "value": "looked"
-                                },
-                                {
-                                  "type": "Not",
-                                  "value": {
-                                    "type": "HasCardType",
-                                    "value": "Creature"
-                                  }
                                 }
                               ]
                             },

@@ -73,6 +73,7 @@ import qualified Parun.Codec.NameChooserSpec
 import qualified Parun.Codec.NameSourceSpec
 import qualified Parun.Codec.NamedCopySourceSpec
 import qualified Parun.Codec.NamesAreSpec
+import qualified Parun.Codec.NeighborSpec
 import qualified Parun.Codec.NextDamageOutcomeSpec
 import qualified Parun.Codec.NextStepOfSpec
 import qualified Parun.Codec.NextWindowOfSpec
@@ -116,6 +117,7 @@ import qualified Parun.Spec as Spec
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = do
   Parun.Codec.ManaSpentSpec.spec s
+  Parun.Codec.NeighborSpec.spec s
   Parun.Codec.NextStepOfSpec.spec s
   Parun.Codec.NextWindowOfSpec.spec s
   Parun.Codec.NextWindowSpec.spec s

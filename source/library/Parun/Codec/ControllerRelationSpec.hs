@@ -11,8 +11,10 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.Neighbor as Neighbor
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 
@@ -62,19 +64,19 @@ spec s = Spec.describe s "Parun.Codec.ControllerRelation" $ do
       (ControllerRelation.Among (Set.fromList [PlayerId.MkPlayerId 1, PlayerId.MkPlayerId 2]))
       " {\"type\":\"Among\",\"value\":[1,2]} "
   -- CR 800.5: Bowie Base One's "the player to your left".
-  Spec.it s "LeftOf you" $
+  Spec.it s "Neighbor of yours" $
     Common.assertCodec
       s
       ControllerRelation.codec
-      (ControllerRelation.LeftOf Nothing)
-      " {\"type\":\"LeftOf\",\"value\":null} "
+      (ControllerRelation.Neighbor toTheLeft Nothing)
+      " {\"type\":\"Neighbor\",\"value\":{\"side\":\"Leftward\"}} "
   -- CR 800.5: Caught in a Parallel Universe's "the player to their left".
-  Spec.it s "LeftOf a slot's player" $
+  Spec.it s "Neighbor of a slot's player" $
     Common.assertCodec
       s
       ControllerRelation.codec
-      (ControllerRelation.LeftOf (Just (SlotName.MkSlotName (Text.pack "player"))))
-      " {\"type\":\"LeftOf\",\"value\":\"player\"} "
+      (ControllerRelation.Neighbor toTheLeft (Just (SlotName.MkSlotName (Text.pack "player"))))
+      " {\"type\":\"Neighbor\",\"value\":{\"side\":\"Leftward\",\"of\":\"player\"}} "
   -- Exhaustive over the relation, whose arms the codec derives; see
   -- Parun.Codec.PlayerScopeSpec's twin.
   Spec.it s "speaks every relation under the relation's own tag" $
@@ -96,3 +98,6 @@ spec s = Spec.describe s "Parun.Codec.ControllerRelation" $ do
     Common.assertFromJson s (Codec.decode ControllerRelation.bare) " {\"type\":\"You\"} " (ControllerRelation.Related PlayerRelation.You)
   Spec.it s "bare has a schema" $
     Common.assertHasSchema s ControllerRelation.bare
+
+toTheLeft :: Neighbor.Neighbor
+toTheLeft = Neighbor.MkNeighbor {Neighbor.side = SeatSide.Leftward, Neighbor.relation = PlayerRelation.AnyPlayer}

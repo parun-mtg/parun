@@ -73,10 +73,25 @@
                             "value": "You"
                           },
                           "quantity": {
-                            "type": "OpponentsAttackedThisCombat",
+                            "type": "Count",
                             "value": {
-                              "type": "Relative",
-                              "value": "You"
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "IsAttackedBy",
+                                "value": {
+                                  "type": "And",
+                                  "value": []
+                                }
+                              },
+                              "scope": {
+                                "type": "OverPlayers",
+                                "value": {
+                                  "type": "Relative",
+                                  "value": "Opponent"
+                                }
+                              }
                             }
                           }
                         }

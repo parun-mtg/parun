@@ -60,8 +60,17 @@
                         "value": []
                       },
                       "whatSource": {
-                        "type": "HasCardType",
-                        "value": "Creature"
+                        "type": "And",
+                        "value": [
+                          {
+                            "type": "HasCardType",
+                            "value": "Creature"
+                          },
+                          {
+                            "type": "IsInZone",
+                            "value": "Battlefield"
+                          }
+                        ]
                       },
                       "whoRecipient": "AnyPlayer"
                     }

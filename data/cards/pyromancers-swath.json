@@ -33,24 +33,15 @@
                       }
                     },
                     {
-                      "type": "And",
+                      "type": "Or",
                       "value": [
                         {
-                          "type": "IsInZone",
-                          "value": "Stack"
+                          "type": "HasCardType",
+                          "value": "Instant"
                         },
                         {
-                          "type": "Or",
-                          "value": [
-                            {
-                              "type": "HasCardType",
-                              "value": "Instant"
-                            },
-                            {
-                              "type": "HasCardType",
-                              "value": "Sorcery"
-                            }
-                          ]
+                          "type": "HasCardType",
+                          "value": "Sorcery"
                         }
                       ]
                     }

@@ -7,6 +7,7 @@ import qualified Parun.Codec.AttackingPlayers as AttackingPlayers
 import qualified Parun.Codec.ExiledPile as ExiledPile
 import qualified Parun.Codec.Holder as Holder
 import qualified Parun.Codec.Hop as Hop
+import qualified Parun.Codec.Neighbor as Neighbor
 import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.PlayerChoice as PlayerChoice
 import qualified Parun.Codec.PlayerId as PlayerId
@@ -80,6 +81,9 @@ codec =
       -- The turn's role holders, which a card writes: Stand or Fall's "for each
       -- defending player".
       Arm.payload "InRole" TurnRole.codec PlayerRef.InRole (\x -> case x of PlayerRef.InRole y -> Just y; _ -> Nothing),
+      -- A seat beside yours, which a card writes: Barroom Brawl's "the opponent
+      -- to your left".
+      Arm.payload "Neighbor" Neighbor.codec PlayerRef.Neighbor (\x -> case x of PlayerRef.Neighbor y -> Just y; _ -> Nothing),
       -- Several references together, which a card writes: Angel of Destiny's
       -- "you and that player".
       Arm.payload "Together" (Common.nonEmpty codec) PlayerRef.Together (\x -> case x of PlayerRef.Together y -> Just y; _ -> Nothing)
@@ -111,6 +115,7 @@ tagOf x = case x of
   PlayerRef.Attacking {} -> "Attacking"
   PlayerRef.Superlative {} -> "Superlative"
   PlayerRef.InRole {} -> "InRole"
+  PlayerRef.Neighbor {} -> "Neighbor"
   PlayerRef.Together {} -> "Together"
 
 -- | The object-player read keyed by name: which of its players, which object,

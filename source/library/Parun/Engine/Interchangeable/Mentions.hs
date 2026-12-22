@@ -605,7 +605,7 @@ controllerRelationNames asking x = case x of
   ControllerRelation.NamedBySource which -> foldMap (history asking) (Children.sourcePlayerReads which)
   ControllerRelation.InSlot slotName -> slotNames asking slotName
   ControllerRelation.Among _playerId -> mempty
-  ControllerRelation.LeftOf anchor -> foldMap (slotNames asking) anchor
+  ControllerRelation.Neighbor _neighbor anchor -> foldMap (slotNames asking) anchor
 
 copyExceptionNames :: (Monoid r) => Asking r -> (ability -> r) -> CopyException.CopyException ability -> r
 copyExceptionNames asking onAbility = Const.getConst . Children.copyExceptionChildren (copyVisitors asking onAbility (const mempty))
@@ -1175,6 +1175,7 @@ playerRefNames asking x = case x of
   PlayerRef.Attacking attackingPlayers -> attackingPlayersNames asking attackingPlayers
   PlayerRef.Superlative _ -> mempty
   PlayerRef.InRole _ -> mempty
+  PlayerRef.Neighbor _ -> mempty
   PlayerRef.Together refs -> foldMap (playerRefNames asking) refs
 
 playerStaticAbilityNames :: (Monoid r) => Asking r -> PlayerStaticAbility.PlayerStaticAbility -> r

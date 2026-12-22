@@ -17,8 +17,8 @@ data DealtDamage recipient = MkDealtDamage
     -- (Tymna the Weaver, Wall of Essence), Just Noncombat for CR 120.2b's other
     -- damage (Chandra's Spitfire, Chandra's Incinerator).
     kind :: Maybe DamageKind.DamageKind,
-    -- | Nothing for damage from any source; Just a card type for a source that
-    -- had it as it dealt the damage (CR 120.1, Reverse Polarity's "by artifacts").
+    -- | Nothing for damage from any source; Just a card type for a permanent
+    -- of it as it dealt the damage (CR 109.2, Reverse Polarity's "by artifacts").
     by :: Maybe CardType.CardType
   }
   deriving (Eq, Ord, Show)

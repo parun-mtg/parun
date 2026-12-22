@@ -37,17 +37,8 @@
                   "type": "IsSource"
                 },
                 "whatSource": {
-                  "type": "And",
-                  "value": [
-                    {
-                      "type": "HasCardType",
-                      "value": "Artifact"
-                    },
-                    {
-                      "type": "IsInZone",
-                      "value": "Battlefield"
-                    }
-                  ]
+                  "type": "HasCardType",
+                  "value": "Artifact"
                 }
               },
               "rewrite": {

@@ -109,8 +109,9 @@ data DamageEvent = MkDamageEvent
     dealtByNames :: Set.Set CardName.CardName,
     -- | CR 400.1: the zone the source was in when this damage was dealt, so a
     -- source on the stack was a spell (CR 112.1, Aegar, the Freezing Flame's
-    -- "a ... spell you controlled dealt damage"). Nothing for a source already
-    -- gone.
+    -- "a ... spell you controlled dealt damage") and one on the battlefield a
+    -- permanent (CR 109.2). The zone it last existed in for a source already
+    -- gone (CR 608.2h).
     dealtFromZone :: Maybe Zone.Zone,
     -- | CR 115.1 / 601.2c: the source's own targets by slot when this damage
     -- was dealt, or as it last existed for a source gone (CR 608.2h); empty

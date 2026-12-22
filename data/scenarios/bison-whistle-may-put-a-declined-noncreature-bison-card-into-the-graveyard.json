@@ -75,7 +75,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 608.2c, 702.73a: Firdoch Core is a Bison card and no creature card, so declined for the battlefield it may go to the graveyard",
-  "note": "The reading of docs/decisions/what-bison-whistles-otherwise-covers.md.",
+  "note": "\"Otherwise\" asks whether the card was moved, not what it is: the rulings on Treasure Chest (2021-07-23) and Aid from the Cowl (2017-02-09).",
   "timeline": [
     {
       "do": {

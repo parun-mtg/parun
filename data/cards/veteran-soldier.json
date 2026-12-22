@@ -1,0 +1,216 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        }
+      ],
+      "name": "Veteran Soldier",
+      "oracleText": "Commander creatures you own have \"Whenever this creature attacks a player, if no opponent has more life than that player, for each opponent, create a 1/1 white Soldier creature token that's tapped and attacking that opponent.\"",
+      "staticAbilities": [
+        {
+          "affected": {
+            "type": "Matching",
+            "value": {
+              "type": "And",
+              "value": [
+                {
+                  "type": "IsCommander"
+                },
+                {
+                  "type": "HasCardType",
+                  "value": "Creature"
+                },
+                {
+                  "type": "HeldBy",
+                  "value": {
+                    "holder": "Owner",
+                    "relation": "You"
+                  }
+                }
+              ]
+            }
+          },
+          "modifications": [
+            {
+              "type": "GainAbility",
+              "value": {
+                "type": "Triggered",
+                "value": {
+                  "condition": {
+                    "type": "Attacks",
+                    "value": {
+                      "type": "Attacker",
+                      "value": {
+                        "target": {
+                          "type": "PlayerWho",
+                          "value": {
+                            "type": "Compares",
+                            "value": {
+                              "comparison": "AtLeast",
+                              "measured": {
+                                "type": "Count",
+                                "value": {
+                                  "aggregation": {
+                                    "type": "Members"
+                                  },
+                                  "filter": {
+                                    "type": "IsPlayer",
+                                    "value": "AnyPlayer"
+                                  },
+                                  "scope": {
+                                    "type": "OverPlayers",
+                                    "value": {
+                                      "type": "Candidate"
+                                    }
+                                  }
+                                }
+                              },
+                              "threshold": {
+                                "type": "Literal",
+                                "value": 1
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "intervening": {
+                    "type": "Compares",
+                    "value": {
+                      "comparison": "AtLeast",
+                      "measured": {
+                        "type": "LifeTotal",
+                        "value": {
+                          "type": "InSlot",
+                          "value": "thatPlayer"
+                        }
+                      },
+                      "threshold": {
+                        "type": "Count",
+                        "value": {
+                          "aggregation": {
+                            "type": "Greatest",
+                            "value": {
+                              "type": "LifeTotal",
+                              "value": {
+                                "type": "Candidate"
+                              }
+                            }
+                          },
+                          "filter": {
+                            "type": "And",
+                            "value": []
+                          },
+                          "scope": {
+                            "type": "OverPlayers",
+                            "value": {
+                              "type": "Relative",
+                              "value": "Opponent"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "modal": {
+                    "modes": [
+                      {
+                        "clauses": [
+                          {
+                            "effects": [
+                              {
+                                "type": "ForEach",
+                                "value": {
+                                  "body": [
+                                    {
+                                      "type": "Create",
+                                      "value": {
+                                        "card": {
+                                          "faces": [
+                                            {
+                                              "colorIndicator": [
+                                                "White"
+                                              ],
+                                              "name": "Soldier Token",
+                                              "power": {
+                                                "type": "Literal",
+                                                "value": 1
+                                              },
+                                              "toughness": {
+                                                "type": "Literal",
+                                                "value": 1
+                                              },
+                                              "typeLine": {
+                                                "subtypes": [
+                                                  "Soldier"
+                                                ],
+                                                "types": [
+                                                  "Creature"
+                                                ]
+                                              }
+                                            }
+                                          ]
+                                        },
+                                        "quantity": {
+                                          "type": "Literal",
+                                          "value": 1
+                                        },
+                                        "riders": {
+                                          "attacking": {
+                                            "type": "ThatPlayer",
+                                            "value": "opponent"
+                                          },
+                                          "tapped": "Tapped"
+                                        }
+                                      }
+                                    }
+                                  ],
+                                  "ref": {
+                                    "type": "Players",
+                                    "value": {
+                                      "players": {
+                                        "type": "Relative",
+                                        "value": "Opponent"
+                                      }
+                                    }
+                                  },
+                                  "slot": "opponent"
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Background"
+        ],
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Enchantment"
+        ]
+      }
+    }
+  ]
+}

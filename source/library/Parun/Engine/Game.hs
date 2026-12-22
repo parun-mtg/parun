@@ -4963,17 +4963,19 @@ freerunningDamageThisTurn pid gs =
 -- PlayersDealtDamage arm, which counts the seats it answers True for. The turn's extent is
 -- turnLog's: Parun.Engine.Engine.beginTurnOf moves the log aside at the handoff.
 -- A kind narrows the question to that damage alone (CR 510.2's combat damage),
--- and a card type to a source's that had it. The perspective is turnLog's.
+-- and a card type to a permanent's of it. The perspective is turnLog's.
 wasDealtDamage :: WhichTurn.WhichTurn -> Maybe PlayerId.PlayerId -> Maybe DamageKind.DamageKind -> Maybe CardType.CardType -> GameState.GameState -> PlayerId.PlayerId -> Bool
 wasDealtDamage which perspective kind by gs pid =
   let counts event = damagedPlayer event == Just pid && eventCounts kind by event
    in Foldable.any (counts . LoggedEvent.event) (turnLog which perspective gs)
 
 -- Parun.Types.DealtDamage's "which damage counts", the one reading of its `kind`
--- and `by`. Nothing admits every event.
+-- and `by`, a permanent's card type (CR 109.2) and so never a cycled card's.
+-- Nothing admits every event.
 damageCounts :: Maybe DamageKind.DamageKind -> Maybe CardType.CardType -> DamageEvent.DamageEvent -> Bool
 damageCounts kind by ev =
-  Foldable.all (== DamageEvent.kind ev) kind && Foldable.all (\x -> Set.member x (DamageEvent.dealtByCardTypes ev)) by
+  Foldable.all (== DamageEvent.kind ev) kind
+    && Foldable.all (\x -> Set.member x (DamageEvent.dealtByCardTypes ev) && DamageEvent.dealtFromZone ev == Just Zone.Battlefield) by
 
 -- damageCounts over the log, where only a damage event has a kind or a source.
 eventCounts :: Maybe DamageKind.DamageKind -> Maybe CardType.CardType -> GameEvent.GameEvent -> Bool

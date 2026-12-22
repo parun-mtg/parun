@@ -42,7 +42,7 @@ spec s = Spec.describe s "Parun.Codec.CounterPattern" $ do
       CounterPattern.codec
       CounterPattern.MkCounterPattern
         { CounterPattern.whichKind = Nothing,
-          CounterPattern.subject = CounterSubject.ByEffect,
+          CounterPattern.subject = CounterSubject.ByEffect Nothing,
           CounterPattern.whose = ControllerRelation.Related PlayerRelation.You,
           CounterPattern.onWhat = Filter.And [],
           CounterPattern.onWho = Nothing,

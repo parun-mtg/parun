@@ -87,8 +87,8 @@
                       "value": "Archer"
                     },
                     {
-                      "type": "HasCardType",
-                      "value": "Creature"
+                      "type": "IsInZone",
+                      "value": "Battlefield"
                     },
                     {
                       "type": "HeldBy",

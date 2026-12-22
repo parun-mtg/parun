@@ -76,8 +76,17 @@
             "value": {
               "matching": {
                 "whatSource": {
-                  "type": "HasCardType",
-                  "value": "Artifact"
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "HasCardType",
+                      "value": "Artifact"
+                    },
+                    {
+                      "type": "IsInZone",
+                      "value": "Battlefield"
+                    }
+                  ]
                 },
                 "whoRecipient": {
                   "type": "You"

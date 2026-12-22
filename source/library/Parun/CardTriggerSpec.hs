@@ -709,7 +709,7 @@ isPlayerAttacksPlayer condition = case condition of
 -- The second ability is CR 508.3d's SUBJECT named by the payload: the player
 -- who declared the attackers, bound under Parun.Engine.Binding.attackingPlayer,
 -- behind a CR 603.4 intervening "if" over CR 122.1f's poisoned players among
--- those CR 508.3b declared attacked. The first is CR 603.2c's batch reading of
+-- those being attacked (CR 508.6). The first is CR 603.2c's batch reading of
 -- combat damage, narrowed to CR 109.5's "you" and naming the damagers'
 -- controller under Parun.Engine.Binding.damagersController.
 --
