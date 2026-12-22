@@ -76,9 +76,6 @@
     {
       "do": {
         "Cast": {
-          "mana": [
-            null
-          ],
           "object": "$sin"
         }
       },
@@ -118,7 +115,7 @@
           "kind": {
             "type": "PlusOnePlusOne"
           },
-          "object": "$sin"
+          "object": "Sin, Unending Cataclysm"
         }
       },
       "player": "alice",
@@ -144,7 +141,7 @@
       "check": {
         "View": {
           "is": [
-            "trigger of Divine Intervention"
+            "trigger of $divine"
           ],
           "of": "Stack"
         }

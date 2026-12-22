@@ -145,7 +145,7 @@
       "check": {
         "View": {
           "is": [
-            "trigger of Divine Intervention"
+            "trigger of $divine"
           ],
           "of": "Stack"
         }

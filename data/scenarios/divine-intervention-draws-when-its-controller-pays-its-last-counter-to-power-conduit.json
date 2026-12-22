@@ -21,6 +21,14 @@
               }
             ],
             "label": "divine"
+          },
+          {
+            "card": "Ornithopter",
+            "label": "op"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
           }
         ],
         "library": [
@@ -98,7 +106,7 @@
       "do": {
         "ChooseTargets": {
           "artifact": [
-            "$conduit"
+            "$op"
           ]
         }
       },
@@ -139,7 +147,8 @@
       "check": {
         "View": {
           "is": [
-            "trigger of Divine Intervention"
+            "trigger of $divine",
+            "ability of $conduit"
           ],
           "of": "Stack"
         }

@@ -76,10 +76,7 @@
     {
       "do": {
         "Cast": {
-          "object": "$clock",
-          "targets": [
-            "$divine"
-          ]
+          "object": "$clock"
         }
       },
       "player": "alice",
@@ -95,20 +92,6 @@
     {
       "do": "Pass",
       "player": "bob",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Answer": {
-          "prompt": "ChooseAnotherCounter",
-          "with": {
-            "type": "Named",
-            "value": "intervention"
-          }
-        }
-      },
-      "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
     },
@@ -155,7 +138,7 @@
       "check": {
         "View": {
           "is": [
-            "trigger of Divine Intervention"
+            "trigger of $divine"
           ],
           "of": "Stack"
         }
