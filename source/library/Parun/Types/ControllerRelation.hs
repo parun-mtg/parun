@@ -25,7 +25,8 @@ data ControllerRelation
     NamedBySource SourcePlayer.SourcePlayer
   | -- | CR 601.2c / 608.2b: the players a slot of the INSTALLING resolution names
     -- -- Plagiarize's "if target player would draw". Parun.Engine.Resolve.Effect
-    -- bakes it into Among as the row is installed; unbaked, it admits nobody.
+    -- bakes it into Among as the row is installed; unbaked, only
+    -- Filter.IsAttackingPlayer reads it, off the resolution's own slots.
     InSlot SlotName.SlotName
   | -- | The players a resolution named, baked when its row was installed: an
     -- InSlot's, or a skip's (Fatigue, an extra turn's taker). Runtime-only: a

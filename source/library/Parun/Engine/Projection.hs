@@ -2143,16 +2143,44 @@ pairwiseContext gs creature =
 -- sample does not carry. The attachers come off the same `board`, so an Aura CR 704.5m has
 -- buried since still enchants it; data/scenarios's
 -- venom-fires-though-the-block-toll-knocks-it-off-its-host proves it.
-sampledView :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> ObjectId.ObjectId -> BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics -> GameState.GameState -> Filter.View
-sampledView board oid candidate gs =
+--
+-- Its standing in combat comes off `atEvent`, the whole game the event left
+-- (Event.Match.gameAfter), since Combat.removeChanged runs before the scan;
+-- data/scenarios's
+-- coveted-jewel-changes-hands-though-the-unblocked-attacker-returns-to-its-owner
+-- proves it.
+sampledView :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> ObjectId.ObjectId -> BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics -> GameState.GameState -> Filter.View
+sampledView board atEvent oid candidate gs =
   let pc = BattlefieldCandidate.characteristics candidate
       controller = BattlefieldCandidate.controller candidate
       counters = BattlefieldCandidate.counters candidate
-      attacher aid = maybe (viewWithLastKnownAnywhere gs aid) (\c -> Just (sampledView board aid c gs)) (Map.lookup aid board)
+      attacher aid = maybe (viewWithLastKnownAnywhere gs aid) (\c -> Just (sampledView board atEvent aid c gs)) (Map.lookup aid board)
       view = case Game.lastKnownOf oid gs of
         Just lk -> Count.lastKnownView (viewWithLastKnownAnywhere gs) oid gs lk {LastKnown.characteristics = pc, LastKnown.controller = controller, LastKnown.counters = counters}
         Nothing -> View.viewOfCharacteristics (viewWithLastKnownAnywhere gs) oid pc (Just controller) counters gs
-   in view {Filter.attachedViews = Maybe.mapMaybe attacher (Set.toList (BattlefieldCandidate.attached candidate))}
+   in inCombatAt atEvent oid view {Filter.attachedViews = Maybe.mapMaybe attacher (Set.toList (BattlefieldCandidate.attached candidate))}
+
+-- CR 603.10 / 506.4: `view` with its standing in combat read off `atEvent`, for
+-- a permanent on that game's battlefield. Each field is lazy, so a filter
+-- asking none of them projects nothing.
+inCombatAt :: GameState.GameState -> ObjectId.ObjectId -> Filter.View -> Filter.View
+inCombatAt atEvent oid view
+  | Set.member oid (GameState.battlefield atEvent) =
+      let stood = viewOfObject oid atEvent
+       in view
+            { Filter.attacking = Filter.attacking stood,
+              Filter.attackingAlone = Filter.attackingAlone stood,
+              Filter.attackingPlayer = Filter.attackingPlayer stood,
+              Filter.attackingPlaneswalkerController = Filter.attackingPlaneswalkerController stood,
+              Filter.attackingBattleProtector = Filter.attackingBattleProtector stood,
+              Filter.blocking = Filter.blocking stood,
+              Filter.blockStatus = Filter.blockStatus stood,
+              Filter.blockers = Filter.blockers stood,
+              Filter.blocked = Filter.blocked stood,
+              Filter.bandmates = Filter.bandmates stood,
+              Filter.blockedViews = Filter.blockedViews stood
+            }
+  | otherwise = view
 
 -- CR 110.2's controller off viewWithLastKnownAnywhere (CR 608.2h): controllerOf
 -- for an object that exists, the record's for one that has left, Nothing for an id

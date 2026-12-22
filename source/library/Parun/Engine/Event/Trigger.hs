@@ -2589,7 +2589,7 @@ eventTriggersGiven scope standing events gs =
             -- paid for the spell it was, so the bearer's record rides on every
             -- ability it triggers (Binding.triggeredCostRecord); and what it
             -- devoured on each that reads it (devouredRecord).
-            pend (cond, ab) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) (controllerFor cond) ab (Map.unions [Binding.triggeredCostRecord bindings, devouredRecord gs oid ab, arrivalsIfRead ab (Event.Binding.eventBindingsOver board gs (Map.lookup oid becameInGraveyard) becameInPublicZone oid (controllerFor cond) cond event)]) Nothing (Just logged) (EventGroup.next (LoggedEvent.group logged)) (copiesIn (fmap snd abilities) ab) (delayedAsTriggered board oid gs) Nothing
+            pend (cond, ab) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) (controllerFor cond) ab (Map.unions [Binding.triggeredCostRecord bindings, devouredRecord gs oid ab, arrivalsIfRead ab (Event.Binding.eventBindingsOver board (Match.gameAfter (LoggedEvent.group logged) gs) gs (Map.lookup oid becameInGraveyard) becameInPublicZone oid (controllerFor cond) cond event)]) Nothing (Just logged) (EventGroup.next (LoggedEvent.group logged)) (copiesIn (fmap snd abilities) ab) (delayedAsTriggered board oid gs) Nothing
             -- CR 603.2d: a permanent entering may make an ability of a
             -- permanent trigger additional times (Yarok, the Desecrated),
             -- whichever side of the move its condition names
@@ -2623,7 +2623,7 @@ eventTriggersGiven scope standing events gs =
             -- being the event, a drawn card's move into a hand included.
             additional (cond, ab) =
               Match.additionalTriggers gs (controllerFor cond) oid ab (LoggedEvent.group logged) (looksBack cond)
-                + Match.additionalAttackTriggers gs (controllerFor cond) oid (LoggedEvent.group logged) (looksBack cond) (Event.Binding.attackCausers board gs oid (controllerFor cond) cond event)
+                + Match.additionalAttackTriggers gs (controllerFor cond) oid (LoggedEvent.group logged) (looksBack cond) (Event.Binding.attackCausers board (Match.gameAfter (LoggedEvent.group logged) gs) gs oid (controllerFor cond) cond event)
                 + Match.additionalPlayerTriggers gs (controllerFor cond) oid (LoggedEvent.group logged) (looksBack cond) event
                 + case Game.enteredBattlefieldChange event of
                   Just zc -> Match.additionalMoveTriggers gs (controllerFor cond) oid (LoggedEvent.group logged) (looksBack cond) zc
@@ -2817,7 +2817,7 @@ inherentTriggers held events gs =
             frozen = case source of
               TriggerSource.OfObject oid -> delayedAsTriggered board oid gs
               TriggerSource.Sourceless -> Map.empty
-            pend logged = PendingTrigger.MkPendingTrigger source you ability (Event.Binding.eventBindingsOver board gs Nothing Map.empty bearer you cond (LoggedEvent.event logged)) Nothing (Just logged) (EventGroup.next (LoggedEvent.group logged)) 1 frozen Nothing
+            pend logged = PendingTrigger.MkPendingTrigger source you ability (Event.Binding.eventBindingsOver board (Match.gameAfter (LoggedEvent.group logged) gs) gs Nothing Map.empty bearer you cond (LoggedEvent.event logged)) Nothing (Just logged) (EventGroup.next (LoggedEvent.group logged)) 1 frozen Nothing
             -- CR 603.2d: a room ability triggers additional times (Hama
             -- Pashar, Ruin Seeker), its dungeon card read as the bearer off the
             -- game after the event; a sourceless ability has no object to name.
@@ -3901,7 +3901,7 @@ delayedMatches grouped gs =
       occurrences entry
         | batchScoped (TriggeredAbility.condition (DelayedTrigger.ability entry)) = Foldable.concatMap (ListUtils.nubOrdOn (partitionOf entry) . NonEmpty.toList) (eventGroups (matching entry))
         | otherwise = matching entry
-      memberSlots entry logged = Event.Binding.eventBindingsOver (battlefieldAt (LoggedEvent.group logged) gs) gs Nothing Map.empty (DelayedTrigger.source entry) (DelayedTrigger.controller entry) (TriggeredAbility.condition (DelayedTrigger.ability entry)) (LoggedEvent.event logged)
+      memberSlots entry logged = Event.Binding.eventBindingsOver (battlefieldAt (LoggedEvent.group logged) gs) (Match.gameAfter (LoggedEvent.group logged) gs) gs Nothing Map.empty (DelayedTrigger.source entry) (DelayedTrigger.controller entry) (TriggeredAbility.condition (DelayedTrigger.ability entry)) (LoggedEvent.event logged)
       partitionOf entry = Event.Binding.batchPartition (TriggeredAbility.condition (DelayedTrigger.ability entry)) . memberSlots entry
       -- CR 603.2c's first sentence on this path, `oncePerBatch`'s join: a
       -- batch-scoped condition's bindings are every matching member's of the

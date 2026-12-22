@@ -1874,8 +1874,8 @@ data Context = MkContext
     -- captured beside its objects. Its PATTERN names a slot's player through
     -- ControllerRelation.InSlot instead, baked as the row is installed.
     --
-    -- `matches` below reads it for IsBound against a player view and for an
-    -- unbaked HeldByBound. It is otherwise a channel
+    -- `matches` below reads it for IsBound against a player view, for an
+    -- unbaked HeldByBound and for IsAttackingPlayer's InSlot. It is otherwise a channel
     -- THROUGH this record to Parun.Engine.Count.playersFor, which is handed CR
     -- 113.7's SOURCE and needs the resolution's own slots instead: an ability's targets and its trigger's
     -- bindings are stamped on the ABILITY object on the stack, and a source is not
@@ -3501,15 +3501,18 @@ matches context view predicate = case predicate of
   -- CR 303.4b's enchanted player is read off the context's source, as
   -- IsHostOfSource's host is.
   --
-  -- Unprinted: an InSlot or Among relation, a resolution's players, which no
-  -- filter here is baked with, so both admit nobody. Parun.FilterPositionLintSpec's
-  -- "CR 303.4b no card asks IsAttackingPlayer or HeldBy of a player the filter
-  -- cannot read" rejects either.
+  -- An InSlot relation names the one player the slot binds, HeldByBound's
+  -- reading: Namor, Atlantean King's "attacking that player".
+  --
+  -- Unprinted: an Among relation, a baked resolution's players, which admits
+  -- nobody. Parun.FilterPositionLintSpec's "CR 303.4b no card asks
+  -- IsAttackingPlayer or HeldBy of a player the filter cannot read" rejects it,
+  -- and an InSlot one where no resolution fills the slots.
   Filter.IsAttackingPlayer rel -> case (attackingPlayer view, rel) of
     (Nothing, _) -> False
     (Just a, ControllerRelation.Related relation) -> maybe False (\p -> relationHolds context relation p a) (perspective context)
     (Just a, ControllerRelation.NamedBySource which) -> Foldable.any (Set.member a) (Map.lookup which (sourcePlayers context))
-    (Just _, ControllerRelation.InSlot _) -> False
+    (Just a, ControllerRelation.InSlot slot) -> soleInSlot slotPlayers slot context == Just a
     (Just _, ControllerRelation.Among _) -> False
     -- Unprinted: a player to someone's left attacked, which
     -- Parun.FilterPositionLintSpec's "CR 303.4b no card asks IsAttackingPlayer
