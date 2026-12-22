@@ -448,7 +448,8 @@ jsonAtoms :: Text.Text -> Value.Value -> Int
 jsonAtoms = occurrences . Value.String . String.MkString
 
 -- The PlayerRef.Together atoms a face's encoding carries less those that are an
--- Effect.GainLife's own player or a pay gate's payer.
+-- Effect.GainLife's own player, a pay gate's payer or an Effect.ChooseQuality's
+-- choosers.
 strayTogethers :: CardSpec.Surveyed -> Int
 strayTogethers face =
   let count = jsonAtoms (Text.pack "Together")
@@ -457,6 +458,12 @@ strayTogethers face =
           ( do
               Effect.GainLife gain <- CardSpec.surveyedAuthoredEffects face
               pure (count (Codec.encode PlayerRef.Codec.codec (PlayerQuantity.player gain)))
+          )
+        - Foldable.sum
+          ( do
+              Effect.ChooseQuality choice <- CardSpec.surveyedAuthoredEffects face
+              QualityChooser.EachPlayer players _ <- [ChooseQuality.chooser choice]
+              pure (count (Codec.encode PlayerRef.Codec.codec players))
           )
         - CardSpec.surveyedWalk (Text.pack "Together") (Foldable.sum . fmap count . payGatePayers) face
 
@@ -6099,13 +6106,14 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "a planted reference is seen" (atoms planted) 1
   -- Unprinted: a PlayerRef.Together anywhere but an Effect.GainLife's player,
   -- whose arm alone sums a player it names twice into one event (CR 119.3,
-  -- Angel of Destiny's ruling), or a pay gate's payer, whose readers
-  -- (Resolve.Common.apnapDecidersOf) offer the cost once per seat (CR 118.12;
-  -- Rhystic Lightning's "that permanent's controller or that player"); every
+  -- Angel of Destiny's ruling), or a pay gate's payer or a quality's choosers,
+  -- whose readers (Resolve.Common.apnapDecidersOf) ask once per seat (CR
+  -- 118.12, Rhystic Lightning's "that permanent's controller or that player";
+  -- CR 101.4, Expert-Level Safe's "you and target opponent each"); every
   -- other reader would act once per naming.
-  Spec.it s "CR 119.3 no card writes a PlayerRef.Together outside a life gain or a payer" $ do
+  Spec.it s "CR 119.3 no card writes a PlayerRef.Together outside a life gain, a payer or a quality's choosers" $ do
     let offenders = fmap fst (filter (Foldable.any ((/= 0) . strayTogethers) . snd) pool)
-    Spec.assertEqWith s "every Together is a life gain's or a payer" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "every Together is a life gain's, a payer or a quality's choosers" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: the same counter over a hand-built face finds one under a
     -- draw and passes one under a gain.
     piker <- S.printingOf s registry "Goblin Piker"
@@ -6116,6 +6124,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     lightning <- S.printingOf s registry "Rhystic Lightning"
     let struck = CardSpec.survey (S.combinedFace lightning)
     Spec.assertEqWith s "Rhystic Lightning's two payers are passed" (CardSpec.surveyedAtoms (Text.pack "Together") struck, strayTogethers struck) (2, 0)
+    safe <- S.printingOf s registry "Expert-Level Safe"
+    let cracked = CardSpec.survey (S.combinedFace safe)
+    Spec.assertEqWith s "Expert-Level Safe's two choosers are passed" (CardSpec.surveyedAtoms (Text.pack "Together") cracked, strayTogethers cracked) (1, 0)
   -- Unprinted: a "loses all abilities" that takes only the mana abilities
   -- (Modification.LoseAllAbilities).
   Spec.it s "CR 613.1f no card loses only its mana abilities" $ do

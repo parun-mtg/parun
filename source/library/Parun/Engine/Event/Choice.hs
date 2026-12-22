@@ -316,12 +316,12 @@ revealSecretChoice acquisition secret = do
   State.modify' (Game.recordChoice Chosen.Players acquisition (fmap (Map.delete PlayerChoice.SecretChooser)) (SecretChoice.object secret))
   State.modify' (Record.recordEvent (GameEvent.ChoiceRevealed secret))
 
--- CR 101.4 / 607.2f: each player on `table` in APNAP order chooses one of
+-- CR 101.4 / 607.2f: each player in `seated`, the caller's APNAP order, chooses one of
 -- `offered` for `oid`, its position written under its chooser and
 -- `acquisition` to Object.chosenNumberBy, replacing that player's last.
--- `table` is the caller's Players.table, so a departed seat (CR 102.1) and
--- one outside a Grand Melee plane's range (CR 801.10, 901.13) neither choose
--- nor get a choice recorded. Distinct asks only the
+-- `seated` is the caller's Resolve.Common.apnapDecidersOf, so a departed seat
+-- (CR 102.1) and one a Grand Melee plane's "each player" doesn't reach (CR
+-- 801.10, 901.13) neither choose nor get a choice recorded. Distinct asks only the
 -- players who chose before, each offered every word but their last: Two Streams
 -- Facility's "each player who last chose green anchor chooses red waterfall,
 -- and vice versa", where the one word left is forced and so not asked
@@ -329,11 +329,10 @@ revealSecretChoice acquisition secret = do
 -- the choices happening simultaneously (CR 101.4). Each word is announced
 -- (CR 608.2d).
 chooseWordEach :: [PlayerId.PlayerId] -> ChoiceDistinct.ChoiceDistinct -> NonEmpty.NonEmpty Text.Text -> Acquisition.Acquisition -> ObjectId.ObjectId -> Game.Type.Game ()
-chooseWordEach table distinct offered acquisition oid = do
+chooseWordEach seated distinct offered acquisition oid = do
   gs <- State.get
   let earlier = Maybe.fromMaybe Map.empty (Game.choiceWithLastKnown Chosen.NumberBy acquisition oid gs)
       numbered = zip [1 :: Natural.Type.Natural ..] (NonEmpty.toList offered)
-      seated = filter (\x -> Foldable.elem x table) (Game.apnapOrder gs)
       choosers = case distinct of
         ChoiceDistinct.MayRepeat -> seated
         ChoiceDistinct.Distinct -> filter (\x -> Map.member x earlier) seated
@@ -348,17 +347,16 @@ chooseWordEach table distinct offered acquisition oid = do
       State.modify' (Game.recordChoice Chosen.NumberBy acquisition (Just . Map.insert chooser n . Maybe.fromMaybe Map.empty) oid)
     announce chooser oid (fmap AnnouncedChoice.MkWord (Maybe.maybeToList (picked <* position)))
 
--- CR 101.4 / 608.2d: each player on `table` in APNAP order chooses a number
+-- CR 101.4 / 608.2d: each player in `seated`, the caller's APNAP order, chooses a number
 -- from `least` through `most` (unbounded above where Nothing) for `oid`,
 -- written under its chooser and `acquisition` to Object.chosenNumberBy,
--- replacing that player's last; `table` is chooseWordEach's. Secretly (Menacing
+-- replacing that player's last; `seated` is chooseWordEach's. Secretly (Menacing
 -- Ogre), card text overriding CR 101.4b (CR 101.1): nothing is recorded or announced until every
 -- player has chosen, so no chooser sees an earlier number, and then every
--- number is revealed at once. Proved by data/scenarios/menacing-ogre-*.json.
+-- number is revealed at once. Proved by data/scenarios/menacing-ogre-*.json
+-- and, for two players of three, expert-level-safe-*.json.
 chooseNumberEach :: [PlayerId.PlayerId] -> Natural.Type.Natural -> Maybe Natural.Type.Natural -> Acquisition.Acquisition -> ObjectId.ObjectId -> Game.Type.Game ()
-chooseNumberEach table least most acquisition oid = do
-  gs <- State.get
-  let seated = filter (\x -> Foldable.elem x table) (Game.apnapOrder gs)
+chooseNumberEach seated least most acquisition oid = do
   chosen <- Traversable.for seated $ \chooser -> do
     asked <- State.get
     answer <- Game.choose (Prompt.ChooseNumber (Decide.deciderFor chooser asked) chooser oid least NumberFloor.Least most Set.empty)
@@ -367,16 +365,14 @@ chooseNumberEach table least most acquisition oid = do
     State.modify' (Game.recordChoice Chosen.NumberBy acquisition (Just . Map.insert chooser n . Maybe.fromMaybe Map.empty) oid)
     announce chooser oid [AnnouncedChoice.MkNumber n]
 
--- CR 101.4: each player on `table` in APNAP order chooses `quality`, a
+-- CR 101.4: each player in `seated`, the caller's APNAP order, chooses `quality`, a
 -- subtype, for `oid` (chooseQuality, announced), each knowing the choices
 -- before theirs (CR 101.4b). Each is written at the first ordinal and so replaces the last; the
 -- whole of them is then written in that order, for Filter.HasChosenSubtype's
--- ChoiceReading.AnyChoice ("a type chosen this way", Harsh Mercy). `table`
--- is chooseWordEach's.
+-- ChoiceReading.AnyChoice ("a type chosen this way", Harsh Mercy).
+-- `seated` is chooseWordEach's.
 chooseSubtypeEach :: [PlayerId.PlayerId] -> ChosenQuality.ChosenQuality Keyword.Type.Keyword -> Maybe AbilityName.AbilityName -> Acquisition.Acquisition -> ObjectId.ObjectId -> Game.Type.Game ()
-chooseSubtypeEach table quality reader acquisition oid = do
-  gs <- State.get
-  let seated = filter (\x -> Foldable.elem x table) (Game.apnapOrder gs)
+chooseSubtypeEach seated quality reader acquisition oid = do
   picked <- fmap Foldable.concat . Traversable.for seated $ \chooser -> do
     chosen <- chooseQuality quality chooser reader acquisition oid
     announce chooser oid chosen

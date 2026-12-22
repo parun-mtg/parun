@@ -34,7 +34,7 @@
                     "value": {
                       "chooser": {
                         "type": "EachPlayer",
-                        "value": "MayRepeat"
+                        "value": {}
                       },
                       "quality": {
                         "type": "Subtype",

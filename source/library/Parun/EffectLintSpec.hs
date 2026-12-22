@@ -3213,7 +3213,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let chooserOf effect = case effect of
           Effect.ChooseQuality choice -> case ChooseQuality.chooser choice of
             QualityChooser.Player ref -> Just ref
-            QualityChooser.EachPlayer _ -> Nothing
+            QualityChooser.EachPlayer _ _ -> Nothing
           _ -> Nothing
         offends = Foldable.any (maybe False (not . namesOneSeat) . chooserOf) . CardSpec.cardResolutionEffects
         offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted offends . snd) pool)

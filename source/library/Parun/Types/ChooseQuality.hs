@@ -18,9 +18,9 @@ data ChooseQuality = MkChooseQuality
     linked :: Bool,
     -- | A secret choice (A Killer Among Us's ruling): the chooser is
     -- recorded on the source (PlayerChoice.SecretChooser), so that only they
-    -- can reveal it (CostComponent.RevealSecretChoice, GuessSubject.SecretNumber). Each player's is
-    -- hidden from the others until all have chosen, then revealed at once
-    -- (Menacing Ogre).
+    -- can reveal it (CostComponent.RevealSecretChoice, GuessSubject.SecretNumber). EachPlayer's are each
+    -- hidden from the other choosers until all have chosen, then revealed at once
+    -- (Menacing Ogre, Expert-Level Safe).
     secret :: Bool,
     -- | Whose choice it is.
     --
