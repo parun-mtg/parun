@@ -2746,10 +2746,14 @@ loopOffers runSubgame resolving source controller offerOf legalFor members gate 
 -- `rehearse` asks one payer and makes their payment, told what the payers
 -- before them did; it is undone, so nobody chooses against another's payment
 -- (CR 101.4a). Then each payment is made again from its answers, as ONE event
--- judged on the one board it began on (Event.asPartOf): one payer's several
--- alike where they are a loop's (`looped`), whose parts nobody orders. One the others have since made fail asks its payer
--- again (payAgain). `payOffers` and `loopOffers` share it, each keeping what it
--- needs of a payer's answers in `x`.
+-- judged on the one board it began on (Event.asPartOf): a lone payer's too
+-- where the offers are a loop's (`looped`), whose parts nobody orders. One the
+-- others have since made fail asks its payer again (payAgain). `payOffers` and
+-- `loopOffers` share it, each keeping what it needs of a payer's answers in
+-- `x`.
+--
+-- Not implemented: what follows from not paying, life lost say, in the same
+-- event as the payments (#14929).
 --
 -- CR 605.3a's mana windows run ahead of the bracket (CR 601.2g): each payer's
 -- last attempt is replayed up to its window's close, and its earlier, failed
