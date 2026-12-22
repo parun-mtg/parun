@@ -618,7 +618,7 @@ delayedSpec s registry =
               milled = GameEvent.Milled . Milled.MkMilled S.bob
               group = Bookkeeping.nextEventGroup (GameState.bookkeeping gs)
               fired = fst (fst (S.runPureWith S.identityAnswer gs (Event.delayedPending (fmap (LoggedEvent.MkLoggedEvent group) [lost 2, milled two, lost 4, milled one]) gs)))
-          Spec.assertEqWith s "one per loss, and one for both mills" (fmap (fmap LoggedEvent.event . PendingTrigger.firedBy) fired) [Just (lost 2), Just (milled two), Just (lost 4)]
+          Spec.assertEqWith s "one per loss, and one for both mills" (fmap (foldMap (fmap LoggedEvent.event . NonEmpty.toList) . PendingTrigger.firedBy) fired) [[lost 2], [milled two, milled one], [lost 4]]
           Spec.assertEqWith s "each loss reads its own amount, the mill the batch's" (fmap (Binding.amountOf Binding.eventAmount . PendingTrigger.bindings) fired) [Just 2, Just 3, Just 4]
         -- IMPORTANT-1 (fix pass 1): Engine.placeOne merges a delayed ability's
         -- OWN placement-time bindings (its chosen modes/targets, chosen just now)
