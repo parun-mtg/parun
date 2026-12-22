@@ -10,11 +10,13 @@ import qualified Parun.Codec.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.Codec.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Codec.Removal as Removal
+import qualified Parun.Codec.Sight as Sight.Codec
 import qualified Parun.Codec.ZoneChange as ZoneChange
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.Moved as Moved
+import qualified Parun.Types.Sight as Sight
 
 -- | A bare object keyed by the record's field names, replacing the two-element
 -- array this payload used to be. Runtime-only: GameEvent serialises transcripts,
@@ -32,9 +34,9 @@ codec =
       -- Defaulted rather than required, CR 608.2n's move being the only one that
       -- sets it: an ordinary move's transcript keeps the shape it had.
       <*> Fields.defaulted "duringResolution" False Common.boolean Moved.duringResolution
-      -- Defaulted for the same reason: only a revealed card leaving a hidden zone
-      -- sets it.
-      <*> Fields.defaulted "revealed" False Common.boolean Moved.revealed
+      -- Defaulted for the same reason: a card some player could not see
+      -- leaves it unset.
+      <*> Fields.defaulted "sightLeaving" Sight.Unseen Sight.Codec.codec Moved.sightLeaving
       -- Defaulted for the same reason: a move into a hidden zone or face down
       -- leaves it unset.
       <*> Fields.defaulted "seenArriving" False Common.boolean Moved.seenArriving

@@ -57,6 +57,7 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.RangeOfInfluence as RangeOfInfluence
 import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.Scratch as Scratch
+import qualified Parun.Types.Sight as Sight
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
@@ -623,10 +624,10 @@ recordMintedArrival zone newId = do
   let -- One gather for both projections of the same board; see #11568.
       cands = Projection.gather placed
       snapshot = Projection.projectFrom cands newId placed
-  -- Moved.revealed is read by no look-back here: none reaches a battlefield
+  -- Moved.sightLeaving is read by no look-back here: none reaches a battlefield
   -- destination (Event.Trigger.looksBack), and every battlefield-bound redirect
   -- in data/cards/ exiles, a public zone, so the public origin answers.
-  State.modify' (recordEvent (GameEvent.Moved ((Moved.moved (ZoneChange.MkZoneChange newId newId zone zone) snapshot) {Moved.revealed = True, Moved.seenArriving = Visibility.seenByEveryone newId placed, Moved.causedBy = Scratch.causing (GameState.scratch placed), Moved.arrived = Projection.objectSnapshotFrom cands newId placed, Moved.whileActivating = Scratch.activating (GameState.scratch placed), Moved.putBy = if zone == Zone.Battlefield then fmap Cause.controller (Scratch.causing (GameState.scratch placed)) else Nothing})))
+  State.modify' (recordEvent (GameEvent.Moved ((Moved.moved (ZoneChange.MkZoneChange newId newId zone zone) snapshot) {Moved.sightLeaving = Sight.Seen, Moved.seenArriving = Visibility.seenByEveryone newId placed, Moved.causedBy = Scratch.causing (GameState.scratch placed), Moved.arrived = Projection.objectSnapshotFrom cands newId placed, Moved.whileActivating = Scratch.activating (GameState.scratch placed), Moved.putBy = if zone == Zone.Battlefield then fmap Cause.controller (Scratch.causing (GameState.scratch placed)) else Nothing})))
 
 -- CR 121.2d / 805.6a: run `act` for each of these players, each about to
 -- perform their draws -- the active team's in whatever order that team likes,

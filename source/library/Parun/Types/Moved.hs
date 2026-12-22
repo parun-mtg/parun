@@ -11,6 +11,7 @@ import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Removal as Removal
+import qualified Parun.Types.Sight as Sight
 import qualified Parun.Types.ZoneChange as ZoneChange
 
 -- | CR 400.7's zone change, plus the moving object's characteristics as of the
@@ -61,13 +62,14 @@ data Moved = MkMoved
     -- look-backs at the cast (Quantity.WasCastFrom, Count's
     -- becamePermanents).
     duringResolution :: Bool,
-    -- | CR 603.10a: all players could see the object as it left -- face up in
-    -- a public zone (CR 400.2), revealed (CR 701.20a, 708.9), or in a hand or
-    -- atop a library shown to everyone. False for a card face down in exile.
+    -- | CR 603.10a / 701.9c: how much of the object the players saw as it left:
+    -- revealed as it did (CR 701.20a, 708.9; a hand or a library's top card
+    -- shown to everyone included), otherwise seen by them all (face up in a
+    -- public zone, CR 400.2), or not. Unseen for a card face down in exile.
     -- Parun.LeavesTriggerSpec's "CR 603.10a an exiled Seeker looks back at" and
     -- "CR 603.10a the same token does not see a foretold card" cases are the
     -- proof.
-    revealed :: Bool,
+    sightLeaving :: Sight.Sight,
     -- | CR 400.2: all players could see the object as it arrived -- face up in
     -- a public zone, or shown to everyone. False for a card put onto the
     -- battlefield or into exile face down (CR 406.3, 708.2).
@@ -107,7 +109,11 @@ data Moved = MkMoved
 -- | The ordinary move: one departure, one arrival, no CR 713.8 split. Every
 -- construction site but Parun.Engine.Event's zone-change funnel uses this.
 moved :: ZoneChange.ZoneChange -> ProjectedCharacteristics.ProjectedCharacteristics -> Moved
-moved zc pc = MkMoved {change = zc, characteristics = pc, otherArrivals = Seq.empty, otherDepartures = Seq.empty, duringResolution = False, revealed = False, seenArriving = False, causedBy = Nothing, removal = Nothing, arrived = Nothing, whileActivating = [], putBy = Nothing}
+moved zc pc = MkMoved {change = zc, characteristics = pc, otherArrivals = Seq.empty, otherDepartures = Seq.empty, duringResolution = False, sightLeaving = Sight.Unseen, seenArriving = False, causedBy = Nothing, removal = Nothing, arrived = Nothing, whileActivating = [], putBy = Nothing}
+
+-- | CR 603.10a: could all players see the object as it left?
+seenLeaving :: Moved -> Bool
+seenLeaving m = sightLeaving m /= Sight.Unseen
 
 -- | CR 400.7e's "the new object it became", in the plural CR 713.8c asks for:
 -- every incarnation this move minted, first arrival first. A singleton for every

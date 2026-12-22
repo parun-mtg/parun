@@ -76,6 +76,7 @@ exist and on an entry the index misses.
 - [Whether infect and toxic from one source give poison once](whether-infect-and-toxic-from-one-source-give-poison-once.md)
 - [Whether a card a restart leaves in exile keeps its stickers](whether-a-card-a-restart-leaves-in-exile-keeps-its-stickers.md)
 - [Where a name sticker's word goes in an object with several names](where-a-name-stickers-word-goes-in-an-object-with-several-names.md)
+- [Whether a card discarded from a revealed hand is revealed](whether-a-card-discarded-from-a-revealed-hand-is-revealed.md)
 - [Who orders the cards a cost puts on the bottom of a library](who-orders-the-cards-a-cost-puts-on-the-bottom-of-a-library.md)
 - [Whether a library's held-back top card is its top card](whether-a-librarys-held-back-top-card-is-its-top-card.md)
 - [Whether a reversed cast turns a face-down card back down](whether-a-reversed-cast-turns-a-face-down-card-back-down.md)

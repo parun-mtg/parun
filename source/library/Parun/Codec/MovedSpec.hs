@@ -21,6 +21,7 @@ import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.Removal as Removal
+import qualified Parun.Types.Sight as Sight
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 
@@ -38,7 +39,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.otherArrivals = Seq.empty,
             Moved.otherDepartures = Seq.empty,
             Moved.duringResolution = False,
-            Moved.revealed = False,
+            Moved.sightLeaving = Sight.Unseen,
             Moved.seenArriving = False,
             Moved.causedBy = Nothing,
             Moved.removal = Nothing,
@@ -63,7 +64,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.otherArrivals = Seq.fromList [ObjectId.MkObjectId 3],
             Moved.otherDepartures = Seq.empty,
             Moved.duringResolution = False,
-            Moved.revealed = False,
+            Moved.sightLeaving = Sight.Unseen,
             Moved.seenArriving = False,
             Moved.causedBy = Nothing,
             Moved.removal = Nothing,
@@ -88,7 +89,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.otherArrivals = Seq.empty,
             Moved.otherDepartures = Seq.fromList [ObjectId.MkObjectId 3],
             Moved.duringResolution = False,
-            Moved.revealed = False,
+            Moved.sightLeaving = Sight.Unseen,
             Moved.seenArriving = False,
             Moved.causedBy = Nothing,
             Moved.removal = Nothing,
@@ -113,7 +114,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.otherArrivals = Seq.empty,
             Moved.otherDepartures = Seq.empty,
             Moved.duringResolution = True,
-            Moved.revealed = False,
+            Moved.sightLeaving = Sight.Unseen,
             Moved.seenArriving = False,
             Moved.causedBy = Nothing,
             Moved.removal = Nothing,
@@ -138,7 +139,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.otherArrivals = Seq.empty,
             Moved.otherDepartures = Seq.empty,
             Moved.duringResolution = False,
-            Moved.revealed = True,
+            Moved.sightLeaving = Sight.Revealed,
             Moved.seenArriving = False,
             Moved.causedBy = Nothing,
             Moved.removal = Nothing,
@@ -149,7 +150,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
       )
       ( "{\"change\":{\"departed\":1,\"object\":2,\"from\":\"Hand\",\"to\":\"Library\"},\"characteristics\":"
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
-          <> ",\"otherArrivals\":[],\"revealed\":true}"
+          <> ",\"otherArrivals\":[],\"sightLeaving\":\"Revealed\"}"
       )
   -- CR 400.2's card seen arriving: a land put onto the battlefield from a
   -- library, the one shape the flag's defaulted key appears in.
@@ -163,7 +164,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.otherArrivals = Seq.empty,
             Moved.otherDepartures = Seq.empty,
             Moved.duringResolution = False,
-            Moved.revealed = False,
+            Moved.sightLeaving = Sight.Unseen,
             Moved.seenArriving = True,
             Moved.causedBy = Nothing,
             Moved.removal = Nothing,
@@ -188,7 +189,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.otherArrivals = Seq.empty,
             Moved.otherDepartures = Seq.empty,
             Moved.duringResolution = False,
-            Moved.revealed = False,
+            Moved.sightLeaving = Sight.Unseen,
             Moved.seenArriving = False,
             Moved.causedBy = Just (Cause.MkCause (PlayerId.MkPlayerId 1) (ObjectId.MkObjectId 7) (Just KeywordFamily.Champion) Nothing),
             Moved.removal = Nothing,
@@ -213,7 +214,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.otherArrivals = Seq.empty,
             Moved.otherDepartures = Seq.empty,
             Moved.duringResolution = False,
-            Moved.revealed = False,
+            Moved.sightLeaving = Sight.Unseen,
             Moved.seenArriving = False,
             Moved.causedBy = Nothing,
             Moved.removal = Nothing,

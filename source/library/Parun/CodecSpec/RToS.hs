@@ -95,6 +95,7 @@ import qualified Parun.Codec.ShowsSpec
 import qualified Parun.Codec.ShuffleIntoLibrarySpec
 import qualified Parun.Codec.SicknessSpec
 import qualified Parun.Codec.SideDeckSpec
+import qualified Parun.Codec.SightSpec
 import qualified Parun.Codec.SkipPhaseSpec
 import qualified Parun.Codec.SkipWindowSpec
 import qualified Parun.Codec.SlotChooserSpec
@@ -228,6 +229,7 @@ spec s = do
   Parun.Codec.SetHalfLockedSpec.spec s
   Parun.Codec.SetPowerToughnessSpec.spec s
   Parun.Codec.ShownCardsSpec.spec s
+  Parun.Codec.SightSpec.spec s
   Parun.Codec.ShownComponentSpec.spec s
   Parun.Codec.ShownDieSpec.spec s
   Parun.Codec.ShowsSpec.spec s
