@@ -1027,6 +1027,7 @@ modalVisitors asking onCard onAbility =
       Children.modalPayGate = Const.Const . payGateNames asking,
       Children.modalEffect = Const.Const . effectNames asking onCard onAbility,
       Children.modalSlot = Const.Const . slotNames asking,
+      Children.modalLoopSlot = Const.Const . slotNames asking,
       Children.modalTargetSlot = Const.Const . targetSlotNames asking
     }
 

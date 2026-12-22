@@ -482,7 +482,7 @@ spec s registry = Spec.describe s "Bot" $ do
   -- Kraken's "you may tap or untap" also neither.
   Spec.it s "chooses any branch of an or, or neither where offered" $ do
     let branches = fmap ClauseIndex.MkClauseIndex (0 :| [1])
-        clause neither = drawn (Prompt.ChooseClause decider S.alice oid (ModeIndex.MkModeIndex 0) branches neither Seq.empty)
+        clause neither = drawn (Prompt.ChooseClause decider S.alice oid (ModeIndex.MkModeIndex 0) Nothing branches neither Seq.empty)
         chosen = fmap Just (NonEmpty.toList branches)
     Spec.assertEqWith s "either" (clause False) (Set.fromList chosen)
     Spec.assertEqWith s "or neither" (clause True) (Set.fromList (Nothing : chosen))

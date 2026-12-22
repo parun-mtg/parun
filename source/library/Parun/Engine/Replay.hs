@@ -1475,7 +1475,7 @@ defaultAnswer p = case p of
   -- FIRST branch, which is the one CR 608.2c prints first. Deliberate rather
   -- than arbitrary: Parun.Engine.Script.declining routes every unattended game
   -- and Parun.Support.identityAnswer most of the suite through this.
-  Prompt.ChooseClause _ _ _ _ branches neither _ -> if neither then Nothing else Just (NonEmpty.head branches)
+  Prompt.ChooseClause _ _ _ _ _ branches neither _ -> if neither then Nothing else Just (NonEmpty.head branches)
   -- CR 608.2g: declining an offered cast is always legal, and it leaves the card
   -- exactly where the resolving effect put it.
   Prompt.OfferedCast {} -> OptionalDecision.Declines

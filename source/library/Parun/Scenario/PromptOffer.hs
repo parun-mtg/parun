@@ -552,15 +552,18 @@ offerOf namer gs prompt = case prompt of
   -- CR 701.48a: each branch, then neither.
   Prompt.ChooseLearn _ _ source modes -> choosing namer prompt "options" (Just source) [("entries", R.Array (fmap (R.Text . Text.pack . show) (NonEmpty.toList modes)))] (orNone modes)
   -- CR 608.2d / 701.55a: each branch by its Oracle text, then neither where it
-  -- is offered; CR 101.4b: the branches earlier choosers announced, likewise.
-  Prompt.ChooseClause _ _ source idx clauses neither earlier ->
+  -- is offered; CR 101.4b: the branches earlier choosers announced, likewise;
+  -- CR 608.2f: the member a choice made per member is for.
+  Prompt.ChooseClause _ _ source idx member clauses neither earlier ->
     let branch = branchEntry gs source idx
      in choosing
           namer
           prompt
           "options"
           (Just source)
-          [("earlier", R.Array (fmap (\(pid, announced) -> R.Array [Reply.encode Reply.player namer pid, maybe R.Null branch announced]) (Foldable.toList earlier))), ("entries", R.Array (fmap branch (NonEmpty.toList clauses)))]
+          ( [("earlier", R.Array (fmap (\(pid, announced) -> R.Array [Reply.encode Reply.player namer pid, maybe R.Null branch announced]) (Foldable.toList earlier))), ("entries", R.Array (fmap branch (NonEmpty.toList clauses)))]
+              <> foldMap (\one -> [("member", Reply.encode Reply.recipient namer one)]) member
+          )
           (fmap Just (NonEmpty.toList clauses) <> (Monad.guard neither *> [Nothing]))
   -- CR 700.3 / 101.4b: each pile, and what earlier choosers took.
   Prompt.ChoosePile _ _ source piles earlier -> choosing namer prompt "options" (Just source) [("earlier", Reply.encode (Reply.seqOf (Reply.pairOf Reply.player (Reply.setOf Reply.object))) namer earlier)] (NonEmpty.toList piles)

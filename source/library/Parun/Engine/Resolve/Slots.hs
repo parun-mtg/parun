@@ -258,6 +258,7 @@ import qualified Parun.Types.OnePer as OnePer
 import qualified Parun.Types.Onset as Onset
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.OrElse as OrElse
+import qualified Parun.Types.OrElseLoop as OrElseLoop
 import qualified Parun.Types.OrTapped as OrTapped
 import qualified Parun.Types.PayAny as PayAny
 import qualified Parun.Types.PayGate as PayGate
@@ -4155,6 +4156,8 @@ clauseSlots clause =
       -- announcement is scoped to a clause pair and its reference may name a
       -- slot.
       maybe Map.empty (playerRefSlots . OrElse.chooser) (Clause.orElse clause),
+      -- The slot a per-member either-or walks (CR 608.2f).
+      maybe Map.empty (\loop -> Map.singleton (OrElseLoop.members loop) SlotArity.Many) (OrElse.forEach =<< Clause.orElse clause),
       -- The CR 701.46a "if", which CR 608.2c lets read what an earlier clause of
       -- the same resolution bound: Psychic Miasma's "if a land card is discarded
       -- this way" counts over CR 400.7j's fold of the slot its first clause

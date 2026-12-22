@@ -1594,7 +1594,7 @@ valeyardCombat (gs, _) =
 -- through the offer and pinned, emperorAnswer's posture.
 valeyardAnswer :: Map.Map PlayerId.PlayerId [ClauseIndex.ClauseIndex] -> Prompt.Prompt r -> State.State (Map.Map PlayerId.PlayerId Int) r
 valeyardAnswer queues p = case p of
-  Prompt.ChooseClause _ pid _ _ live _ _ -> do
+  Prompt.ChooseClause _ pid _ _ _ live _ _ -> do
     asked <- State.gets (Map.findWithDefault 0 pid)
     State.modify' (Map.insertWith (+) pid 1)
     let wanted = Maybe.fromMaybe (NonEmpty.head live) (Maybe.listToMaybe (drop asked (Map.findWithDefault [] pid queues)))
@@ -1608,7 +1608,7 @@ valeyardAnswer queues p = case p of
 -- repair a mutation that aimed the sacrifice at the wrong seat.
 emperorAnswer :: Map.Map PlayerId.PlayerId ClauseIndex.ClauseIndex -> Prompt.Prompt r -> State.State [(PlayerId.PlayerId, [ClauseIndex.ClauseIndex])] r
 emperorAnswer picks p = case p of
-  Prompt.ChooseClause _ pid _ _ live _ _ -> do
+  Prompt.ChooseClause _ pid _ _ _ live _ _ -> do
     State.modify' ((pid, NonEmpty.toList live) :)
     let wanted = Map.findWithDefault (NonEmpty.head live) pid picks
     pure (Just (if Foldable.elem wanted live then wanted else NonEmpty.head live))
@@ -1718,7 +1718,7 @@ opportunityBoard s registry eggs = do
 -- pick is pinned by id.
 opportunityAnswer :: [ObjectId.ObjectId] -> Prompt.Prompt r -> r
 opportunityAnswer pinned p = case p of
-  Prompt.ChooseClause _ _ _ _ live _ _ -> Just (if Foldable.elem (ClauseIndex.MkClauseIndex 0) live then ClauseIndex.MkClauseIndex 0 else NonEmpty.head live)
+  Prompt.ChooseClause _ _ _ _ _ live _ _ -> Just (if Foldable.elem (ClauseIndex.MkClauseIndex 0) live then ClauseIndex.MkClauseIndex 0 else NonEmpty.head live)
   Prompt.ChooseSacrifices _ _ _ offered n _ -> Set.fromList (List.genericTake n (filter (\x -> Foldable.elem x pinned) offered <> filter (\x -> Foldable.notElem x pinned) offered))
   _ -> S.identityAnswer p
 
@@ -1983,7 +1983,7 @@ wormsSpec s registry =
       -- announces "neither". Any second question is declined.
       announcing :: Map.Map PlayerId.PlayerId ClauseIndex.ClauseIndex -> Prompt.Prompt r -> r
       announcing choices p = case p of
-        Prompt.ChooseClause (Decider.MkDecider d) player _ _ _ _ _
+        Prompt.ChooseClause (Decider.MkDecider d) player _ _ _ _ _ _
           | d == player -> Map.lookup player choices
         _ -> backingOut p
       backingOut :: Prompt.Prompt r -> r
@@ -1995,7 +1995,7 @@ wormsSpec s registry =
       -- the seat before him announced, and carol announces neither.
       copying :: ClauseIndex.ClauseIndex -> Prompt.Prompt r -> r
       copying hers p = case p of
-        Prompt.ChooseClause (Decider.MkDecider d) player _ _ _ _ earlier
+        Prompt.ChooseClause (Decider.MkDecider d) player _ _ _ _ _ earlier
           | d == player ->
               if player == S.alice
                 then Just hers
@@ -2072,7 +2072,7 @@ wormsSpec s registry =
           (_, onStack) <- boardOf 1
           let preferringSacrifice :: Prompt.Prompt r -> r
               preferringSacrifice p = case p of
-                Prompt.ChooseClause (Decider.MkDecider d) player _ _ live _ _
+                Prompt.ChooseClause (Decider.MkDecider d) player _ _ _ live _ _
                   | d == player && player == S.carol -> Just (if Foldable.elem sacrificeBranch live then sacrificeBranch else damageBranch)
                 _ -> announcing Map.empty p
               after = S.runPure preferringSacrifice onStack Stack.resolveTop

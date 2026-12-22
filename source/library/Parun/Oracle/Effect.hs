@@ -362,6 +362,7 @@ steps context cs = case cs of
       not (OrElse.villainous o),
       OrElse.selection o == CardSelection.ByChoice,
       OrElse.count o == 1,
+      Maybe.isNothing (OrElse.forEach o),
       o' == o {OrElse.siblings = Set.singleton i},
       Clause.optionality c == Clause.optionality d,
       c == (unridden c) {Clause.optionality = Clause.optionality c, Clause.orElse = Clause.orElse c},

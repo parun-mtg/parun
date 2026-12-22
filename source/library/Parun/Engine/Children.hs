@@ -415,6 +415,7 @@ import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.OrElse as OrElse
+import qualified Parun.Types.OrElseLoop as OrElseLoop
 import qualified Parun.Types.OrTapped as OrTapped
 import qualified Parun.Types.PaidExpiry as PaidExpiry
 import qualified Parun.Types.PayAny as PayAny
@@ -3321,6 +3322,8 @@ data ModalChildren card ability f = MkModalChildren
     modalEffect :: Effect.Effect card ability -> f (Effect.Effect card ability),
     -- | A mode's target slot's name (CR 601.2c).
     modalSlot :: SlotName.SlotName -> f SlotName.SlotName,
+    -- | A slot an "or" made per member (CR 608.2f) reads or binds.
+    modalLoopSlot :: SlotName.SlotName -> f SlotName.SlotName,
     -- | A mode's target slot (CR 601.2c), whole.
     modalTargetSlot :: TargetSlot.TargetSlot -> f TargetSlot.TargetSlot
   }
@@ -3336,6 +3339,7 @@ modalLeaves =
       modalPayGate = pure,
       modalEffect = pure,
       modalSlot = pure,
+      modalLoopSlot = pure,
       modalTargetSlot = pure
     }
 
@@ -3373,7 +3377,7 @@ clauseChildren :: (Applicative f) => ModalChildren card ability f -> Clause.Clau
 clauseChildren c (Clause.MkClause ifTaken condition orElse optionality payGate effects) =
   Clause.MkClause ifTaken
     <$> traverse (modalCondition c) condition
-    <*> traverse (\(OrElse.MkOrElse siblings chooser villainous selection count) -> (\who -> OrElse.MkOrElse siblings who villainous selection count) <$> modalPlayer c chooser) orElse
+    <*> traverse (\(OrElse.MkOrElse siblings chooser villainous selection count loop) -> (\who -> OrElse.MkOrElse siblings who villainous selection count) <$> modalPlayer c chooser <*> traverse (\(OrElseLoop.MkOrElseLoop members named) -> OrElseLoop.MkOrElseLoop <$> modalLoopSlot c members <*> modalLoopSlot c named) loop) orElse
     <*> optionalityChildren c optionality
     <*> traverse (modalPayGate c) payGate
     <*> traverse (modalEffect c) effects

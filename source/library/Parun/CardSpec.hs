@@ -461,6 +461,7 @@ import qualified Parun.Types.Onset as Onset
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.OrElse as OrElse
+import qualified Parun.Types.OrElseLoop as OrElseLoop
 import qualified Parun.Types.OrTapped as OrTapped
 import qualified Parun.Types.PaidResource as PaidResource
 import qualified Parun.Types.PayAny as PayAny
@@ -2264,7 +2265,8 @@ cardBranchesAreAsymmetric = Foldable.any (Foldable.any modeBranchesOffend . Moda
 --
 -- And four shapes no card prints (OrElse.count's "Unprinted:"): a group happening
 -- more than once by choice, or more often than it has members (or never), a
--- random villainous choice, and a random group naming a chooser.
+-- random villainous choice, and a random group naming a chooser. And a choice
+-- made per member that isn't villainous (OrElse.forEach's "Unprinted:").
 modeBranchesOffend :: Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 modeBranchesOffend mode =
   let indexed = zip (fmap ClauseIndex.MkClauseIndex [0 ..]) (Foldable.toList (Mode.clauses mode))
@@ -2281,6 +2283,7 @@ modeBranchesOffend mode =
                 || OrElse.count orElse == 0
                 || toInteger (OrElse.count orElse) > toInteger (Set.size group)
                 || (not random && OrElse.count orElse /= 1)
+                || (Maybe.isJust (OrElse.forEach orElse) && not (OrElse.villainous orElse))
                 || (random && (OrElse.villainous orElse || OrElse.chooser orElse /= PlayerRef.Relative PlayerRelation.You))
    in Foldable.any offends indexed
 
@@ -8262,13 +8265,13 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         -- Twiddle's own chooser, the unmarked "you" (CR 405.4): every offender
         -- below keeps it, so each assertion fails for the arm it names rather
         -- than for the chooser half.
-        branchTo n = Just (OrElse.MkOrElse (Set.singleton (ClauseIndex.MkClauseIndex n)) (PlayerRef.Relative PlayerRelation.You) False CardSelection.ByChoice 1)
-        nobody = Just (OrElse.MkOrElse Set.empty (PlayerRef.Relative PlayerRelation.You) False CardSelection.ByChoice 1)
+        branchTo n = Just (OrElse.MkOrElse (Set.singleton (ClauseIndex.MkClauseIndex n)) (PlayerRef.Relative PlayerRelation.You) False CardSelection.ByChoice 1 Nothing)
+        nobody = Just (OrElse.MkOrElse Set.empty (PlayerRef.Relative PlayerRelation.You) False CardSelection.ByChoice 1 Nothing)
         selfNaming, dangling, disagreeing, halfVillainous :: [(Int, Maybe OrElse.OrElse)]
         selfNaming = [(0, branchTo 0), (1, branchTo 1)]
         dangling = [(0, branchTo 7), (1, branchTo 7)]
-        disagreeing = [(0, Just (OrElse.MkOrElse (Set.singleton (ClauseIndex.MkClauseIndex 1)) (PlayerRef.Relative PlayerRelation.AnyPlayer) False CardSelection.ByChoice 1))]
-        halfVillainous = [(0, Just (OrElse.MkOrElse (Set.singleton (ClauseIndex.MkClauseIndex 1)) (PlayerRef.Relative PlayerRelation.You) True CardSelection.ByChoice 1))]
+        disagreeing = [(0, Just (OrElse.MkOrElse (Set.singleton (ClauseIndex.MkClauseIndex 1)) (PlayerRef.Relative PlayerRelation.AnyPlayer) False CardSelection.ByChoice 1 Nothing))]
+        halfVillainous = [(0, Just (OrElse.MkOrElse (Set.singleton (ClauseIndex.MkClauseIndex 1)) (PlayerRef.Relative PlayerRelation.You) True CardSelection.ByChoice 1 Nothing))]
     Spec.assertBool s (not (cardBranchesAreAsymmetric face)) "Twiddle's tap and untap name each other, and are accepted"
     Spec.assertBool s (cardBranchesAreAsymmetric (rewrite [(1, Nothing)])) "a branch whose sibling names nobody back is rejected"
     Spec.assertBool s (cardBranchesAreAsymmetric (rewrite selfNaming)) "two branches each naming themselves are rejected"
@@ -8282,7 +8285,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     let face = S.combinedFace ceratops
         overAbility f ability = ability {ActivatedAbility.modal = (ActivatedAbility.modal ability) {Modal.modes = fmap (\mode -> mode {Mode.clauses = f (Mode.clauses mode)}) (Modal.modes (ActivatedAbility.modal ability))}}
         rewrite i orElse = face {Face.activatedAbilities = fmap (overAbility (Seq.adjust' (\clause -> clause {Clause.orElse = orElse}) i)) (Face.activatedAbilities face)}
-        naming ns = Just (OrElse.MkOrElse (Set.fromList (fmap ClauseIndex.MkClauseIndex ns)) (PlayerRef.Relative PlayerRelation.You) False CardSelection.ByChoice 1)
+        naming ns = Just (OrElse.MkOrElse (Set.fromList (fmap ClauseIndex.MkClauseIndex ns)) (PlayerRef.Relative PlayerRelation.You) False CardSelection.ByChoice 1 Nothing)
     Spec.assertBool s (not (cardBranchesAreAsymmetric face)) "reach, trample and haste each name the other two, and are accepted"
     Spec.assertBool s (cardBranchesAreAsymmetric (rewrite 2 (naming [0]))) "haste naming only reach is rejected"
     Spec.assertBool s (cardBranchesAreAsymmetric (rewrite 2 (naming [0, 1, 2]))) "and haste naming itself among the three is rejected"
@@ -8300,6 +8303,9 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (cardBranchesAreAsymmetric (everyMember (drawing 0))) "none of the three drawn are rejected"
     Spec.assertBool s (cardBranchesAreAsymmetric (everyMember (\orElse -> (drawing 1 orElse) {OrElse.villainous = True}))) "a random villainous choice is rejected"
     Spec.assertBool s (cardBranchesAreAsymmetric (everyMember (\orElse -> (drawing 1 orElse) {OrElse.chooser = PlayerRef.Relative PlayerRelation.AnyPlayer}))) "and a random group naming a chooser is rejected"
+    let looped orElse = orElse {OrElse.forEach = Just (OrElseLoop.MkOrElseLoop (SlotName.MkSlotName (Text.pack "creatures")) (SlotName.MkSlotName (Text.pack "creature")))}
+    Spec.assertBool s (not (cardBranchesAreAsymmetric (everyMember (\orElse -> (looped orElse) {OrElse.villainous = True})))) "CR 608.2f a villainous choice made per member is accepted"
+    Spec.assertBool s (cardBranchesAreAsymmetric (everyMember looped)) "and one that isn't villainous is rejected"
   -- CR 118.6's described cost, whose mana part comes from the object its basis
   -- names: the corpus half.
   Spec.it s "no card states a mana part beside a cost described in terms of another object" $ do
@@ -8345,7 +8351,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (cardJointUnsplittable (overGate (\gate -> gate {PayGate.perEach = Just (Quantity.Type.Literal 2)}))) "a joint cost for each of something is rejected"
     Spec.assertBool s (cardJointUnsplittable (overGate (\gate -> gate {PayGate.payer = PlayerRef.Relative PlayerRelation.AnyPlayer}))) "a joint cost offered to every player is rejected"
     Spec.assertBool s (cardJointUnsplittable (overGate (\gate -> gate {PayGate.payer = PlayerRef.Relative PlayerRelation.Opponent}))) "a joint cost offered to each opponent is rejected"
-    let chosen = face {Face.triggeredAbilities = fmap (\ability -> ability {TriggeredAbility.modal = (TriggeredAbility.modal ability) {Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap (\clause -> clause {Clause.orElse = Just (OrElse.MkOrElse Set.empty (PlayerRef.Relative PlayerRelation.You) False CardSelection.ByChoice 1)}) (Mode.clauses mode)}) (Modal.modes (TriggeredAbility.modal ability))}}) (Face.triggeredAbilities face)}
+    let chosen = face {Face.triggeredAbilities = fmap (\ability -> ability {TriggeredAbility.modal = (TriggeredAbility.modal ability) {Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap (\clause -> clause {Clause.orElse = Just (OrElse.MkOrElse Set.empty (PlayerRef.Relative PlayerRelation.You) False CardSelection.ByChoice 1 Nothing)}) (Mode.clauses mode)}) (Modal.modes (TriggeredAbility.modal ability))}}) (Face.triggeredAbilities face)}
     Spec.assertBool s (cardJointUnsplittable chosen) "a joint cost beside a CR 608.2d choice is rejected"
     Spec.assertBool s (not (cardJointUnsplittable (overGate (\gate -> (options withMana gate) {PayGate.grouping = PayerGrouping.Severally})))) "and a cost with mana offered severally is what every other card writes"
   -- Unprinted: a CR 118.12 choice of costs only some of which contain {X},

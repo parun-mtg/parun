@@ -1616,7 +1616,7 @@ withinOffer prompt chosen = case prompt of
   Prompt.Type.ChooseAttachment _ _ _ objects -> Foldable.elem chosen objects
   Prompt.Type.ChoosePlayPermission _ _ _ permissions -> Foldable.elem chosen permissions
   Prompt.Type.ChooseHeldPermission _ _ _ permissions -> Foldable.elem chosen permissions
-  Prompt.Type.ChooseClause _ _ _ _ clauses neither _ -> maybe neither (\y -> Foldable.elem y clauses) chosen
+  Prompt.Type.ChooseClause _ _ _ _ _ clauses neither _ -> maybe neither (\y -> Foldable.elem y clauses) chosen
   Prompt.Type.ChooseModes _ _ _ modes _ -> Foldable.all (\y -> Set.member y modes) chosen
   Prompt.Type.ChooseManaToSpend _ _ units -> Foldable.elem chosen units
   Prompt.Type.ChooseManaSpentOnX _ _ _ shares -> Foldable.elem chosen shares

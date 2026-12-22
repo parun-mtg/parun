@@ -4,6 +4,7 @@ module Parun.Codec.OrElse where
 
 import qualified Parun.Codec.CardSelection as CardSelection
 import qualified Parun.Codec.ClauseIndex as ClauseIndex
+import qualified Parun.Codec.OrElseLoop as OrElseLoop
 import qualified Parun.Codec.PlayerRef as PlayerRef
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -19,7 +20,8 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 -- villainous flag elides the same way: CR 608.2d's ordinary either-or is the
 -- unmarked case, and only a card printing CR 701.55a's keyword action says so.
 -- A choice of one branch is likewise unmarked, so only a random group or one
--- happening more than once writes its selection or count.
+-- happening more than once writes its selection or count, and only one made per
+-- member writes its loop.
 codec :: Codec.Codec OrElse.OrElse
 codec =
   Fields.object $
@@ -29,6 +31,7 @@ codec =
       <*> Fields.defaulted "villainous" False Common.boolean OrElse.villainous
       <*> Fields.defaulted "selection" CardSelection.Type.ByChoice CardSelection.codec OrElse.selection
       <*> Fields.defaulted "count" 1 Common.natural OrElse.count
+      <*> Fields.defaulted "forEach" Nothing (Common.maybe OrElseLoop.codec) OrElse.forEach
 
 -- | CR 608.2d: who announces the branch unless the card names somebody else.
 defaultChooser :: PlayerRef.Type.PlayerRef
