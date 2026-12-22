@@ -1,0 +1,192 @@
+{
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "turn": 1,
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Maelstrom Archangel",
+            "label": "angel",
+            "ready": true
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Bonesplitter",
+            "label": "split"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Ishgard, the Holy See",
+            "label": "ish"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ]
+  },
+  "description": "CR 716.3a Maelstrom Archangel's free spell may be Faith & Grief, the Adventure half of a land card",
+  "note": "Ishgard, the card's other half, and the Forest are lands and are not offered (CR 305.9).",
+  "timeline": [
+    {
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "do": {
+        "Attack": [
+          "$angel"
+        ]
+      }
+    },
+    {
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "do": "Pass"
+    },
+    {
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1,
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "OfferedCast",
+            "offer": {
+              "source": "$ish",
+              "name": "Faith & Grief",
+              "options": [
+                "Exercises",
+                "Declines"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1,
+      "do": {
+        "Answer": {
+          "prompt": "OfferedCast",
+          "with": "Exercises"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1,
+      "do": {
+        "ChooseTargets": {
+          "targets": [
+            "$split"
+          ]
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1,
+      "check": {
+        "Count": {
+          "card": "Bonesplitter",
+          "count": 1,
+          "player": "alice",
+          "zone": "Hand"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1,
+      "check": {
+        "Count": {
+          "card": "Ishgard, the Holy See",
+          "count": 1,
+          "player": "alice",
+          "zone": "Exile"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1,
+      "check": {
+        "Count": {
+          "card": "Forest",
+          "count": 1,
+          "player": "alice",
+          "zone": "Hand"
+        }
+      }
+    }
+  ]
+}

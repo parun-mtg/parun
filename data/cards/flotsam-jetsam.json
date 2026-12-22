@@ -192,11 +192,8 @@
                               "type": "EachCardInGraveyard",
                               "value": {
                                 "filter": {
-                                  "type": "Not",
-                                  "value": {
-                                    "type": "HasCardType",
-                                    "value": "Land"
-                                  }
+                                  "type": "And",
+                                  "value": []
                                 },
                                 "graveyards": {
                                   "type": "InSlot",

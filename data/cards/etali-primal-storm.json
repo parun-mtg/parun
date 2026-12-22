@@ -80,11 +80,8 @@
                             "type": "EachCardFromAmong",
                             "value": {
                               "filter": {
-                                "type": "Not",
-                                "value": {
-                                  "type": "HasCardType",
-                                  "value": "Land"
-                                }
+                                "type": "And",
+                                "value": []
                               },
                               "slot": "exiled"
                             }
