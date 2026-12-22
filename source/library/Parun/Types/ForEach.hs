@@ -77,12 +77,10 @@ data ForEach effect = MkForEach
     -- The False is proved by the scenario cr-603-6a-608-2f-every-mirror-match-token-sees-every-other-one-enter
     -- (data/scenarios/combat-cost) and by the scenario
     -- mutalith-vortex-beast-damages-every-losing-opponent-at-once, one
-    -- action's events each. The True has no gameplay observer of its
-    -- events -- no printing in the pool watches a batch of library exiles or
-    -- of draws -- and is held instead by Parun.CardSpec's "a ForEach whose
-    -- body draws or reads a library top says it is not simultaneous", which is
-    -- where CR 121.2 and rule 608.2f's Soulfire Eruption example are kept as
-    -- rules rather than as a card's default.
+    -- action's events each, and the True by the scenario
+    -- cr-608-2f-soulfire-eruption-exiles-a-card-for-each-target-in-turn.
+    -- Parun.CardSpec's "a ForEach is individually processed exactly where its
+    -- body is not simultaneous" holds card data to both.
     individually :: Bool,
     -- | CR 118.12a's "unless [a player] pays", offered once PER MEMBER, the body
     -- running for a member only where the gate's branch selects someone --
