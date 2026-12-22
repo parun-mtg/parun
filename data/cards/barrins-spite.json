@@ -81,6 +81,20 @@
                 ]
               },
               {
+                "condition": {
+                  "type": "Compares",
+                  "value": {
+                    "comparison": "AtLeast",
+                    "measured": {
+                      "type": "BoundCount",
+                      "value": "chosen"
+                    },
+                    "threshold": {
+                      "type": "Literal",
+                      "value": 1
+                    }
+                  }
+                },
                 "effects": [
                   {
                     "type": "MoveToZone",
