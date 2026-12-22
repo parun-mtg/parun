@@ -69,7 +69,8 @@ withoutAnnouncementSpec s registry = Spec.describe s "withoutAnnouncement" $ do
                     Bookkeeping.printingIds = Bookkeeping.printingIds (GameState.bookkeeping closed),
                     Bookkeeping.nextPrintingId = Bookkeeping.nextPrintingId (GameState.bookkeeping closed),
                     Bookkeeping.nextTimestamp = Bookkeeping.nextTimestamp (GameState.bookkeeping closed),
-                    Bookkeeping.lastChoice = Bookkeeping.lastChoice (GameState.bookkeeping closed)
+                    Bookkeeping.sinceQuestion = Bookkeeping.sinceQuestion (GameState.bookkeeping closed),
+                    Bookkeeping.sinceChoice = Bookkeeping.sinceChoice (GameState.bookkeeping closed)
                   },
               GameState.loopInvolvement = GameState.loopInvolvement closed
             }

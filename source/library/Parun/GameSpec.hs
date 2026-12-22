@@ -27,10 +27,12 @@ import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.LoopTally as LoopTally
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Replay as Replay
+import qualified Parun.Engine.Restamp as Restamp
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Turn as Turn
@@ -61,14 +63,17 @@ import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Game as Game.Type
+import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.LoopTally as LoopTally.Type
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeIndex as ModeIndex
+import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.MulliganDecision as MulliganDecision
 import qualified Parun.Types.MulliganOffer as MulliganOffer
 import qualified Parun.Types.Object as Object
@@ -97,6 +102,7 @@ import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
+import qualified Parun.Types.ZoneChange as ZoneChange
 
 objectFactSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 objectFactSpec s registry = Spec.describe s "ObjectFacts" $ do
@@ -481,12 +487,13 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
     let g0 = Setup.emptyGame S.bothPlayers
         -- alice: 8 library cards; bob: 3 (fewer than seven -> loses, CR 730.3)
         g1 = poolToLibraryG S.bob (poolToLibraryG S.alice (addManyG mountain 3 S.bob (addManyG mountain 8 S.alice g0)))
-        (result, after) = Engine.runGamePure S.identityAnswer g1 Engine.playSubgame
+        (result, after) = Engine.runGamePure S.identityAnswer (S.runningFor 7 g1) Engine.playSubgame
         libCount pid = Foldable.length (Game.zoneMembers Zone.Library pid after)
     Spec.assertEqWith s "CR 730.3: bob has fewer than 7 cards, so alice wins the subgame" result (Result.Won S.alice)
     Spec.assertEqWith s "CR 730.5: alice's cards funnel back into her main-game library" (libCount S.alice) 8
     Spec.assertEqWith s "CR 730.5: bob's cards funnel back into his main-game library" (libCount S.bob) 3
     Spec.assertEqWith s "the main game resumes with no result recorded" (GameState.result after) Nothing
+    Spec.assertEqWith s "CR 104.4b: and owes nobody a choice" (Bookkeeping.sinceQuestion (GameState.bookkeeping after), Bookkeeping.sinceChoice (GameState.bookkeeping after)) (LoopTally.Type.empty, LoopTally.Type.empty)
 
   -- #136 / CR 730.2: "Randomly determine which player goes first." The
   -- interpreter supplies the randomness (Prompt.RandomFirstPlayer); the
@@ -1312,15 +1319,13 @@ spec s registry = Spec.describe s "Parun.Engine.Game" $ do
   concedeSpec s registry
   turnOrderSpec s registry
   trustedActionSpec s registry
-  lastChoiceSpec s registry
+  sinceQuestionSpec s registry
   mandatoryLoopSpec s
   mandatoryLoopBoardSpec s registry
 
--- CR 104.4b at gameplay level: the Aether Flash loop is the scenarios
--- data/scenarios/game/cr-104-4b-a-loop-of-mandatory-actions-nobody-can-interrupt-is-a-draw.json
--- and its optional-action twin. These two stay here because a scenario cannot
--- seed Bookkeeping.nextTimestamp near the limit, and every reset of the Mirror
--- asks a Shuffle prompt a scenario must answer one entry at a time.
+-- CR 104.4b at gameplay level, each loop seeded ten short of its limit, which a
+-- scenario cannot do. A long but finite chain is
+-- data/scenarios/game/cr-104-4b-a-resolution-putting-a-thousand-counters-is-not-a-loop.json.
 mandatoryLoopBoardSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 mandatoryLoopBoardSpec s registry = Spec.describe s "a mandatory loop (CR 104.4b)" $ do
   -- Lich's Mirror's ruling: alice controls bob's Mirror at ten poison counters.
@@ -1328,30 +1333,27 @@ mandatoryLoopBoardSpec s registry = Spec.describe s "a mandatory loop (CR 104.4b
   -- shuffles itself away, so it replaces the loss on every pass -- an
   -- involuntary loop, which the ruling and CR 104.4b call a draw. Driven
   -- through Engine.settleForPriority, the state-based action recursion the loop
-  -- runs in, seeded ten events short of the limit so it takes a handful of cycles.
+  -- runs in, all but ten of the limit's passes already made.
   Spec.it s "a borrowed Lich's Mirror resetting forever is a draw" $ do
     mirror <- S.printingOf s registry "Lich's Mirror"
     island <- S.printingOf s registry "Island"
     let (mirrorId, gs1) = S.addPermanent mirror S.bob (Setup.emptyGame S.bothPlayers)
         stocked = iterate (snd . S.addLibraryCard island S.alice) (S.giveControl mirrorId S.alice gs1) !! 8
         board =
-          Game.overBookkeeping
-            (\bookkeeping -> bookkeeping {Bookkeeping.nextTimestamp = Timestamp.MkTimestamp (Departure.mandatoryLoopLimit - 10), Bookkeeping.lastChoice = Timestamp.MkTimestamp 0})
-            ( Game.overTurn
-                ( \registers ->
-                    registers
-                      { TurnRegisters.phase = Phase.PrecombatMain,
-                        TurnRegisters.remaining = Seq.empty
-                      }
-                )
-                (S.addPlayerCounter PlayerCounterKind.Poison 10 S.alice stocked)
+          Game.overTurn
+            ( \registers ->
+                registers
+                  { TurnRegisters.phase = Phase.PrecombatMain,
+                    TurnRegisters.remaining = Seq.empty
+                  }
             )
-        after = S.runPure S.identityAnswer board Engine.settleForPriority
+            (S.addPlayerCounter PlayerCounterKind.Poison 10 S.alice stocked)
+        short = (GameState.bookkeeping board) {Bookkeeping.sinceQuestion = LoopTally.Type.empty {LoopTally.Type.passes = [LoopTally.mandatoryLoopLimit - 10]}}
+        after = S.runPure S.identityAnswer (board {GameState.bookkeeping = short}) (Engine.settlePasses [])
     Spec.assertEqWith s "CR 104.4b" (GameState.result after) (Just Result.Drawn)
 
   -- The same loop with nothing to move: alice owns no card at all, so the reset
-  -- shuffles nothing and draws from an empty library, minting no timestamp, and
-  -- only Departure.checkMandatoryLoop's pass count can call it.
+  -- shuffles nothing and draws from an empty library.
   Spec.it s "a borrowed Lich's Mirror moving nothing is a draw" $ do
     mirror <- S.printingOf s registry "Lich's Mirror"
     let (mirrorId, gs1) = S.addPermanent mirror S.bob (Setup.emptyGame S.bothPlayers)
@@ -1368,60 +1370,170 @@ mandatoryLoopBoardSpec s registry = Spec.describe s "a mandatory loop (CR 104.4b
         after = S.runPure S.identityAnswer board Engine.settleForPriority
     Spec.assertEqWith s "CR 104.4b" (GameState.result after) (Just Result.Drawn)
 
+  -- Life and Limb makes every Saproling a Forest land and every Forest a
+  -- Saproling creature, so each token Sporemound makes is a land entering and
+  -- triggers it again; Aether Flash buries each 1/1, so nothing accumulates.
+  Spec.it s "a loop of mandatory actions nobody can interrupt is a draw" $ do
+    board <- sporemoundLoop s registry S.bob []
+    let (after, asked) = loopedTo 100 (S.runningFor (LoopTally.mandatoryLoopLimit - 10) board)
+    Spec.assertEqWith s "CR 104.4b" (GameState.result after) (Just Result.Drawn)
+    Spec.assertBool s (asked < 50) "well before the priorities the next two boards run for"
+
+  -- The same board and an untapped Mountain of alice's: she may tap it for mana
+  -- at every priority, so only her concession (CR 104.3a) ends the game.
+  Spec.it s "a loop containing an optional action is not a draw" $ do
+    board <- sporemoundLoop s registry S.bob ["Mountain"]
+    let (after, _) = loopedTo 100 (S.runningFor (LoopTally.mandatoryLoopLimit - 10) board)
+    Spec.assertEqWith s "bob wins by the concession" (GameState.result after) (Just (Result.Won S.bob))
+
+  -- CR 603.3b: with all three permanents hers, alice orders Sporemound's and
+  -- Aether Flash's triggers each cycle. Seeded short of the lower limit, which
+  -- the orders keep her from.
+  Spec.it s "a loop asking for an order is no draw at the limit of one asking nothing" $ do
+    board <- sporemoundLoop s registry S.alice []
+    let (after, _) = loopedTo 100 (S.runningFor (LoopTally.mandatoryLoopLimit - 10) board)
+    Spec.assertEqWith s "bob wins by the concession" (GameState.result after) (Just (Result.Won S.bob))
+
+  -- The order is required of her and stops nothing, so the same board short of
+  -- the higher limit is a draw.
+  Spec.it s "a loop asking only for the order of its triggers is a draw" $ do
+    board <- sporemoundLoop s registry S.alice []
+    let short = Game.overBookkeeping (\x -> x {Bookkeeping.sinceQuestion = LoopTally.Type.empty}) (S.runningFor (LoopTally.orderedLoopLimit - 10) board)
+        (after, _) = loopedTo 100 short
+    Spec.assertEqWith s "CR 104.4b" (GameState.result after) (Just Result.Drawn)
+
+  -- Twenty creatures enter at once beside alice's Impact Tremors: twenty
+  -- triggers share one link, so a game ten links short of the limit plays them
+  -- all out, and bob loses his last life to the twentieth.
+  Spec.it s "a batch of triggers longer than what is left of the limit is not a draw" $ do
+    tremors <- S.printingOf s registry "Impact Tremors"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let (_, gs1) = S.addPermanent tremors S.alice (Setup.emptyGame S.bothPlayers)
+        entering (moves, gs) =
+          let (oid, gs') = S.addPermanent piker S.alice gs
+              moved = ZoneChange.MkZoneChange oid oid Zone.Stack Zone.Battlefield
+           in (GameEvent.Moved (Moved.moved moved (Projection.project oid gs')) : moves, gs')
+        (events, gs2) = iterate entering ([], gs1) !! 20
+        board =
+          Game.overTurn
+            (\registers -> registers {TurnRegisters.phase = Phase.PrecombatMain, TurnRegisters.remaining = Seq.empty})
+            (S.withEvents events gs2)
+        (after, _) = loopedTo 100 (S.runningFor (LoopTally.mandatoryLoopLimit - 10) board)
+    Spec.assertEqWith s "alice wins" (GameState.result after) (Just (Result.Won S.alice))
+
+  -- CR 614.1b: each player's Dragon Appeasement skips their draw step, so nobody
+  -- is ever decked and nothing but the count of steps can end this game. Three
+  -- upkeeps short of the limit.
+  Spec.it s "turns nobody can act in are a draw" $ do
+    appeasement <- S.printingOf s registry "Dragon Appeasement"
+    let skipping pid gs = snd (S.addPermanent appeasement pid gs)
+        begun = List.genericIndex (iterate (LoopTally.stepBegan (Phase.Beginning BeginningStep.Upkeep) Set.empty) (GameState.bookkeeping (Setup.emptyGame S.bothPlayers))) (LoopTally.mandatoryLoopLimit - 3)
+        board = skipping S.bob (skipping S.alice (Setup.emptyGame S.bothPlayers))
+        seeded = Game.overBookkeeping (\x -> x {Bookkeeping.sinceQuestion = Bookkeeping.sinceQuestion begun}) board
+        (result, after) = Engine.runGamePure S.identityAnswer seeded Engine.playGame
+    Spec.assertEqWith s "CR 104.4b" result Result.Drawn
+    Spec.assertEqWith s "on the third turn" (TurnRegisters.turnNumber (GameState.turn after)) (TurnRegisters.turnNumber (GameState.turn board) + 2)
+
+-- alice's main phase as a tapped Forest of hers enters beside her Sporemound and
+-- `others`, `owner` controlling Aether Flash and Life and Limb.
+sporemoundLoop :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> PlayerId.PlayerId -> [String] -> m GameState.GameState
+sporemoundLoop s registry owner others = do
+  hers <- traverse (S.printingOf s registry) ("Sporemound" : others)
+  shapers <- traverse (S.printingOf s registry) ["Aether Flash", "Life and Limb"]
+  forest <- S.printingOf s registry "Forest"
+  let adding pid = Foldable.foldl' (\g printing -> snd (S.addPermanent printing pid g))
+      (forestId, gs1) = S.entersWithTrigger forest S.alice (adding owner (adding S.alice (Setup.emptyGame S.bothPlayers) hers) shapers)
+  pure
+    ( Game.overTurn
+        ( \registers ->
+            registers
+              { TurnRegisters.phase = Phase.PrecombatMain,
+                TurnRegisters.remaining = Seq.empty
+              }
+        )
+        (S.tapObject forestId gs1)
+    )
+
+-- One priority window to its end, everyone passing and alice conceding at her
+-- `limit`th priority, beside how many she was given.
+loopedTo :: Natural.Type.Natural -> GameState.GameState -> (GameState.GameState, Natural.Type.Natural)
+loopedTo limit board =
+  let answer :: Prompt.Prompt r -> State.State Natural.Type.Natural r
+      answer p = case p of
+        Prompt.Concede pid | pid == S.alice -> do
+          State.modify' (+ 1)
+          asked <- State.get
+          pure (if asked >= limit then Concession.Concedes else Concession.Continues)
+        _ -> pure (S.identityAnswer p)
+      ((_, after), given) = State.runState (Engine.runGame answer board Engine.priorityLoop) 0
+   in (after, given)
+
 -- CR 104.4b, the guard itself. The gameplay proof that a real loop reaches it is
--- the "a mandatory loop (CR 104.4b)" group; these four pin the boundary, which a
+-- the "a mandatory loop (CR 104.4b)" group; these pin the boundary, which a
 -- board-level test cannot do precisely.
 mandatoryLoopSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 mandatoryLoopSpec s = Spec.describe s "the mandatory-loop guard (CR 104.4b)" $ do
-  Spec.it s "one event short of the limit is not a draw" $ do
-    let after = S.runPure S.identityAnswer (atGap (Departure.mandatoryLoopLimit - 1)) (Departure.checkMandatoryLoop 0)
-    Spec.assertEqWith s "still being played" (GameState.result after) Nothing
+  let limit = LoopTally.mandatoryLoopLimit
+      idle = Setup.emptyGame S.bothPlayers
+      checked gs = GameState.result (S.runPure S.identityAnswer gs Departure.checkMandatoryLoop)
+      -- `n` of one bookkeeping step, from a player's last choice.
+      after n step = Game.overBookkeeping (\x -> List.genericIndex (iterate step x) n) idle
+      upkeep = LoopTally.stepBegan (Phase.Beginning BeginningStep.Upkeep) Set.empty
 
-  Spec.it s "the limit is a draw" $ do
-    let after = S.runPure S.identityAnswer (atGap Departure.mandatoryLoopLimit) (Departure.checkMandatoryLoop 0)
-    Spec.assertEqWith s "CR 104.4b" (GameState.result after) (Just Result.Drawn)
+  Spec.it s "a chain one link short of the limit is not a draw" $ do
+    Spec.assertEqWith s "still being played" (checked (S.runningFor (limit - 1) idle)) Nothing
 
-  -- The second measure: passes in a row that acted with nobody asked, for a
-  -- loop that mints no timestamp.
-  Spec.it s "one pass short of the limit is not a draw" $ do
-    let after = S.runPure S.identityAnswer (atGap 0) (Departure.checkMandatoryLoop (Departure.mandatoryLoopLimit - 1))
-    Spec.assertEqWith s "still being played" (GameState.result after) Nothing
+  Spec.it s "a chain at the limit is a draw" $ do
+    Spec.assertEqWith s "CR 104.4b" (checked (S.runningFor limit idle)) (Just Result.Drawn)
 
-  Spec.it s "the pass limit is a draw" $ do
-    let after = S.runPure S.identityAnswer (atGap 0) (Departure.checkMandatoryLoop Departure.mandatoryLoopLimit)
-    Spec.assertEqWith s "CR 104.4b" (GameState.result after) (Just Result.Drawn)
+  -- A loop through turns, extra phases or cleanup steps (CR 514.3a), which
+  -- need put nothing on the stack.
+  Spec.it s "a step beginning once short of the limit is not a draw" $ do
+    Spec.assertEqWith s "still being played" (checked (after (limit - 1) upkeep)) Nothing
+
+  Spec.it s "a step beginning as often as the limit is a draw" $ do
+    Spec.assertEqWith s "CR 104.4b" (checked (after limit upkeep)) (Just Result.Drawn)
+
+  Spec.it s "one state-based action pass short of the limit is not a draw" $ do
+    Spec.assertEqWith s "still being played" (checked (after (limit - 1) LoopTally.passed)) Nothing
+
+  Spec.it s "a run of state-based action passes at the limit is a draw" $ do
+    Spec.assertEqWith s "CR 104.4b" (checked (after limit LoopTally.passed)) (Just Result.Drawn)
+
+  -- What was put on the stack together is one link, however much of it there is,
+  -- and what one of them leads to is one more.
+  Spec.it s "abilities put on the stack together share a link" $ do
+    let oid = ObjectId.MkObjectId
+        batch from x = Foldable.foldl' (\y n -> LoopTally.stacked (oid (from + n)) y) x [1 .. 5]
+        longest = LoopTally.Type.longest . Bookkeeping.sinceQuestion
+        first = batch 0 (GameState.bookkeeping idle)
+        second = batch 5 (LoopTally.resolving (oid 5) first)
+        sibling = batch 10 (LoopTally.resolving (oid 4) second)
+    Spec.assertEqWith s "the first batch, what its last led to, and what its next-to-last did" (fmap longest [first, second, sibling]) [1, 2, 2]
 
   Spec.it s "a game that already ended keeps the result it had" $ do
-    -- A draw must never overwrite a win: the guard fires on a gap only a loop
+    -- A draw must never overwrite a win: the guard fires on a tally only a loop
     -- should reach, and a won game is not looping.
-    let won = (atGap Departure.mandatoryLoopLimit) {GameState.result = Just (Result.Won S.alice)}
-        after = S.runPure S.identityAnswer won (Departure.checkMandatoryLoop 0)
-    Spec.assertEqWith s "alice still won" (GameState.result after) (Just (Result.Won S.alice))
+    let won = (S.runningFor limit idle) {GameState.result = Just (Result.Won S.alice)}
+    Spec.assertEqWith s "alice still won" (checked won) (Just (Result.Won S.alice))
 
   Spec.it s "playGame draws instead of looping" $ do
     -- Proves the guard is WIRED, not merely correct: playGame's loop head is what
-    -- reads it. The board is empty, so nothing else can end this game.
-    let (result, _) = Engine.runGamePure S.identityAnswer (atGap Departure.mandatoryLoopLimit) Engine.playGame
+    -- reads it.
+    let (result, _) = Engine.runGamePure S.identityAnswer (S.runningFor limit idle) Engine.playGame
     Spec.assertEqWith s "CR 104.4b" result Result.Drawn
 
--- An otherwise-idle two-player game in which `n` events have happened since any
--- player was last offered a choice.
-atGap :: Natural.Type.Natural -> GameState.GameState
-atGap n =
-  (Setup.emptyGame S.bothPlayers)
-    { GameState.bookkeeping = (GameState.bookkeeping (Setup.emptyGame S.bothPlayers)) {Bookkeeping.nextTimestamp = Timestamp.MkTimestamp n, Bookkeeping.lastChoice = Timestamp.MkTimestamp 0}
-    }
-
 -- CR 104.4b's "loops that contain an optional action": what makes an action
--- optional is that the player had more than one answer to give. Bookkeeping.lastChoice
--- is how the engine remembers when that last happened, and Parun.Engine.Game.choose
--- is the only thing that advances it.
-lastChoiceSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-lastChoiceSpec s registry = Spec.describe s "lastChoice (CR 104.4b)" $ do
+-- optional is that the player had more than one answer to give.
+-- Bookkeeping.sinceQuestion is how long ago that last happened, and
+-- Parun.Engine.Game.choose is what restarts it.
+sinceQuestionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+sinceQuestionSpec s registry = Spec.describe s "sinceQuestion (CR 104.4b)" $ do
+  let longest = LoopTally.Type.longest . Bookkeeping.sinceQuestion . GameState.bookkeeping
   Spec.it s "a priority round whose only action is Pass leaves it alone" $ do
     mountain <- S.printingOf s registry "Mountain"
-    let after = S.runPure S.identityAnswer (choicelessBoard mountain True) Engine.priorityLoop
-    Spec.assertEqWith s "no player was offered a choice" (Bookkeeping.lastChoice (GameState.bookkeeping after)) (Timestamp.MkTimestamp 0)
+    let after = S.runPure S.identityAnswer (S.runningFor 7 (choicelessBoard mountain True)) Engine.priorityLoop
+    Spec.assertEqWith s "no player was offered a choice" (longest after) 7
 
   Spec.it s "CR 605.3a an untapped land's own mana ability is that optional action" $ do
     -- The board differs by ONE BIT from the one above: the same lone Mountain,
@@ -1429,10 +1541,22 @@ lastChoiceSpec s registry = Spec.describe s "lastChoice (CR 104.4b)" $ do
     -- priority, so Action.legalActions offers it beside the Pass and CR 104.4b's
     -- loop is no longer made of mandatory actions alone.
     mountain <- S.printingOf s registry "Mountain"
-    let board = choicelessBoard mountain False
+    let board = S.runningFor 7 (choicelessBoard mountain False)
         after = S.runPure S.identityAnswer board Engine.priorityLoop
     Spec.assertEqWith s "the menu is Pass and the mana ability, nothing else" (Foldable.length (Action.legalActions S.alice board)) 2
-    Spec.assertBool s (Bookkeeping.lastChoice (GameState.bookkeeping after) > Timestamp.MkTimestamp 0) "alice was offered a choice"
+    Spec.assertEqWith s "alice was offered a choice" (longest after) 0
+    Spec.assertEqWith s "and one no rule required of her" (LoopTally.Type.longest (Bookkeeping.sinceChoice (GameState.bookkeeping after))) 0
+
+  -- CR 613.7m: alice must order the stamps of two permanents of hers, so only
+  -- the tally a required ordering restarts is.
+  Spec.it s "CR 613.7m a required order of timestamps is not an optional action" $ do
+    piker <- S.printingOf s registry "Goblin Piker"
+    mountain <- S.printingOf s registry "Mountain"
+    let (pikerId, gs1) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
+        (mountainId, gs2) = S.addPermanent mountain S.alice gs1
+        after = S.runPure S.identityAnswer (S.runningFor 7 gs2) (Restamp.order [pikerId, mountainId])
+    Spec.assertEqWith s "since a choice" (LoopTally.Type.longest (Bookkeeping.sinceChoice (GameState.bookkeeping after))) 7
+    Spec.assertEqWith s "since a question" (longest after) 0
 
 -- alice, active, in her precombat main phase with an empty stack, nothing
 -- scheduled after it, and one Mountain. Her hand is empty, so her menu is
@@ -1447,8 +1571,7 @@ choicelessBoard mountain tapped =
             (GameState.turn gs2)
               { TurnRegisters.phase = Phase.PrecombatMain,
                 TurnRegisters.remaining = Seq.empty
-              },
-          GameState.bookkeeping = (GameState.bookkeeping gs2) {Bookkeeping.lastChoice = Timestamp.MkTimestamp 0}
+              }
         }
 
 -- An interpreter that names an action it was never offered. CR-wise this is not

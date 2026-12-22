@@ -692,7 +692,7 @@ fallShort = State.modify' (\gs -> gs {GameState.bookkeeping = (GameState.bookkee
 -- Resolve.recordTaken's "If you do". Yes when it recorded a game event, or when
 -- the board changed. The board is every field but GameState.bookkeeping (what
 -- an instruction may write whether or not it happened: supplies, caches,
--- lastChoice, repeatPicks, undone, fellShort) and GameState.snapshots (the
+-- loop tallies, repeatPicks, undone, fellShort) and GameState.snapshots (the
 -- event log's CR 603.10 samples, the control sample and last known
 -- information, written as the board changes). Both are skipped whole, so a
 -- field added to either is not a difference; a field added anywhere else is.
@@ -738,7 +738,7 @@ fallShort = State.modify' (\gs -> gs {GameState.bookkeeping = (GameState.bookkee
 -- Proved: GameState.bookkeeping's skip by "CR 701.28f / 603.12 an ignored
 -- convert arms no reflexive" (nextTimestamp), Parun.ResolveSpec's Victimize
 -- case (nextEventGroup, fellShort) and the scenario "CR 608.2c Djinn of Wishes
--- exiles the revealed card when its controller doesn't play it" (lastChoice);
+-- exiles the revealed card when its controller doesn't play it" (sinceQuestion);
 -- GameState.snapshots' by the ResolveSpec case (controlSample) and
 -- Parun.AuraSpec's "CR 603.12 Thorin's Equipment go to its target, which then
 -- deals damage equal to its power" (boardAtControlSample). The state half: the
@@ -3093,18 +3093,16 @@ recordExilePile before gs =
 -- Synthetic Raising Truce scenarios prove it.
 checkWithoutPriority :: (Game.Type.Game Result.Result -> PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> Game.Type.Game ()
 checkWithoutPriority runDamageRewriteEffect runReplacementEffects runSubgame =
-  let go passes = do
-        begun <- State.gets (Bookkeeping.lastChoice . GameState.bookkeeping)
+  let go = do
         held <- State.gets (Snapshots.heldBoards . GameState.snapshots)
         board <- State.gets (\gs -> gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.heldBoards = []}})
         performed <- fst <$> Sba.performStateBasedActions (runDamageRewriteEffect runSubgame) held
         Monad.when performed (State.modify' (\gs -> gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.heldBoards = held <> [board]}}))
         runReplacementEffects runSubgame
-        passed <- Departure.passesSince begun passes
-        Departure.checkMandatoryLoop passed
+        Departure.checkAfterPass
         ended <- State.gets (Maybe.isJust . GameState.result)
-        Monad.when (performed && not ended) (go passed)
-   in go 0
+        Monad.when (performed && not ended) go
+   in Departure.countingPasses go
 
 -- CR 725.1b: how one object leaves the stack when an effect ends the turn. A card
 -- or a token is EXILED, which is a zone change like any other; an ability is not

@@ -121,6 +121,7 @@ import qualified Parun.Types.Key as Key
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Label as Label
 import qualified Parun.Types.LoggedEvent as LoggedEvent
+import qualified Parun.Types.LoopTally as LoopTally
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
 import qualified Parun.Types.ManaOption as ManaOption
@@ -1783,6 +1784,13 @@ attachTo :: ObjectId.ObjectId -> Recipient.Recipient -> GameState.GameState -> G
 attachTo rider host gs =
   let set obj = obj {Object.attachedTo = Just host}
    in gs {GameState.objects = Map.adjust set rider (GameState.objects gs)}
+
+-- A game that has run `n` links of one chain by itself, nobody asked anything
+-- (CR 104.4b), and is still on it.
+runningFor :: Natural.Type.Natural -> GameState.GameState -> GameState.GameState
+runningFor n =
+  let tally = LoopTally.empty {LoopTally.current = n, LoopTally.longest = n}
+   in Game.overBookkeeping (\bookkeeping -> bookkeeping {Bookkeeping.sinceQuestion = tally, Bookkeeping.sinceChoice = tally})
 
 -- Put `n` counters of a player-counter kind directly onto a player, bypassing
 -- the diversion/effect that would add them -- so an SBA or cost test can set up
