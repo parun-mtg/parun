@@ -8,6 +8,7 @@ import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
+import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -32,6 +33,7 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CountersPlaced as CountersPlaced
 import qualified Parun.Types.EntryCounter as EntryCounter
 import qualified Parun.Types.Expiry as Expiry.Type
+import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
@@ -232,16 +234,16 @@ placeEntryCounters candidate oid counters = do
 -- cannot admit another: Chief Montgomery Scott's creature Spacecraft gets both.
 -- The scenario
 -- chief-montgomery-scott-gives-a-spacecraft-that-enters-as-a-creature-both-kinds
--- proves it.
-placeRiderCounters :: ObjectId.ObjectId -> Map.Map EntryCounter.EntryCounter Natural.Type.Natural -> Game.Type.Game ()
+-- proves it. Answers the gates that do not admit it yet, each with the counters
+-- it withholds, for the entry loop to offer again (Core.changeZoneWithCause).
+placeRiderCounters :: ObjectId.ObjectId -> Map.Map EntryCounter.EntryCounter Natural.Type.Natural -> Game.Type.Game [(Filter.Type.Filter Keyword.Type.Keyword, CounterKind.CounterKind Keyword.Type.Keyword, Natural.Type.Natural)]
 placeRiderCounters oid entering = do
   gs <- State.get
   let admits = all (Filter.matches (Projection.sourceContext gs Nothing oid) (Projection.viewOfObject oid gs)) . EntryCounter.onlyIf
-      admitted =
-        Map.fromListWith
-          (+)
-          (fmap (Bifunctor.first EntryCounter.kind) (filter (\(key, _) -> admits key) (Map.toAscList entering)))
-  Monad.mapM_ (uncurry (addEnteringCounters Nothing oid)) (Map.toAscList admitted)
+      (admitted, withheld) = List.partition (admits . fst) (Map.toAscList entering)
+      placed = Map.fromListWith (+) (fmap (Bifunctor.first EntryCounter.kind) admitted)
+  Monad.mapM_ (uncurry (addEnteringCounters Nothing oid)) (Map.toAscList placed)
+  pure (Maybe.mapMaybe (\(key, n) -> fmap (\gate -> (gate, EntryCounter.kind key, n)) (EntryCounter.onlyIf key)) withheld)
 
 -- CR 614.1c: this permanent is going to enter with n more counters of a kind than
 -- it was a moment ago, put by `putter` -- Nothing for CR 122.6a's default, the

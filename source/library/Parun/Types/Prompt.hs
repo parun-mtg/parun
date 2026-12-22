@@ -150,9 +150,10 @@ data Prompt r where
   -- to, 1 being the top (Parun.Types.LibraryDepth.AtRandomInTop), the number
   -- an Effect.ChooseNumber at random binds, a ChosenQuality.Number at random
   -- (Haktos the Unscarred), or the position of the pile an Effect.ChooseGroup
-  -- at random takes (Whims of the Fates). RandomObject's reasons for carrying
-  -- neither Decider nor PlayerId; asked only for two or more numbers, and the
-  -- caller clamps the answer into range.
+  -- at random takes (Whims of the Fates), or of the selection of modes a
+  -- ModeSelection.ChooseExactlyAtRandom takes (Typhoid Mary, Fractured).
+  -- RandomObject's reasons for carrying neither Decider nor PlayerId; asked
+  -- only for two or more numbers, and the caller clamps the answer into range.
   RandomNumber :: Natural.Natural -> Natural.Natural -> Prompt Natural.Natural
   -- | Which player randomness named out of the offered set
   -- (Parun.Types.Effect.ChoosePlayerAtRandom, Parun.Engine.Setup.randomSeating's

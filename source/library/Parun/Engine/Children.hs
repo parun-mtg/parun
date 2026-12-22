@@ -1993,7 +1993,7 @@ attackTriggerChildren c trigger = case trigger of
                   AttackerTarget.AnyTarget -> pure target
                   AttackerTarget.Defending _ -> pure target
                   AttackerTarget.Permanent filter_ -> fmap AttackerTarget.Permanent (triggerFilter c filter_)
-                  AttackerTarget.PlayerWithMostLife -> pure target
+                  AttackerTarget.PlayerWho condition -> fmap AttackerTarget.PlayerWho (triggerState c condition)
               )
           <*> ( case company of
                   AttackCompany.AnyCompany -> pure company
@@ -3320,6 +3320,7 @@ modeSelectionChildren c selection = case selection of
   ModeSelection.ChooseInstead (ChooseInstead.MkChooseInstead condition ordinary instead) -> fmap ModeSelection.ChooseInstead (ChooseInstead.MkChooseInstead <$> modalInstead c condition <*> modeSelectionChildren c ordinary <*> modeSelectionChildren c instead)
   ModeSelection.ChooseUpTo quantity -> ModeSelection.ChooseUpTo <$> modalQuantity c quantity
   ModeSelection.ChooseOptionally inner -> ModeSelection.ChooseOptionally <$> modeSelectionChildren c inner
+  ModeSelection.ChooseExactlyAtRandom _ -> pure selection
   ModeSelection.ChoosePawprintsWithRepeats _ -> pure selection
 
 -- | A mode's children. Slots a visitor renames together merge.
@@ -4468,7 +4469,7 @@ traverseCounters c =
 -- flipped, exiled face down, noted or admitting an instant or sorcery are left
 -- as they are.
 entryRidersChildren :: (Applicative f) => CopyChildren ability effect f -> EntryRiders.EntryRiders Quantity.Quantity ability -> f (EntryRiders.EntryRiders Quantity.Quantity ability)
-entryRidersChildren c (EntryRiders.MkEntryRiders tapped attacking blocking transformed counters under exiledFaceDown attachedTo faceDown flipped noted characteristics admitsInstantOrSorcery countersOf) =
+entryRidersChildren c (EntryRiders.MkEntryRiders tapped attacking blocking transformed counters under exiledFaceDown attachedTo faceDown flipped noted characteristics admitsInstantOrSorcery countersOf tappedIf) =
   let -- Kind and gate (CR 614.12) alike; traverseCounters' merge on collision.
       traverseEntryCounters =
         fmap (Map.fromListWith (\greater lesser -> Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus lesser greater))))
@@ -4499,6 +4500,7 @@ entryRidersChildren c (EntryRiders.MkEntryRiders tapped attacking blocking trans
         <*> traverse (copyModification c) characteristics
         <*> pure admitsInstantOrSorcery
         <*> traverse (copySlot c) countersOf
+        <*> traverse (copyFilter c) tappedIf
 
 -- | A search's printed portion: its count by the quantity visit, its pile by
 -- the slot visit.

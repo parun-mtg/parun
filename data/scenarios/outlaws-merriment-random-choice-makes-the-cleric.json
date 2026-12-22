@@ -85,13 +85,26 @@
     "step": "Untap"
   },
   "description": "Outlaws' Merriment: the random choice picks the cleric token",
-  "note": "The RandomClause prompt is answered with the branch index; the token is red and white.",
+  "note": "The mode is drawn as the upkeep trigger is put on the stack, as its ruling says; the token is red and white.",
   "timeline": [
     {
       "do": {
         "Answer": {
-          "prompt": "RandomClause",
-          "with": 1
+          "prompt": "RandomNumber",
+          "with": 2
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "trigger of $om"
+          ],
+          "of": "Stack"
         }
       },
       "player": "alice",
