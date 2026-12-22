@@ -317,6 +317,18 @@ flashRefusedAt pid oid name candidate lapsed manaValue gs =
     && not (Keyword.sneakWindowed (CandidateCost.keyword candidate) && Turn.declareBlockersWindow pid gs)
     && not (PlayerEffect.mayCastAsThoughItHadFlashAt pid oid manaValue gs)
 
+-- CR 601.2c / 601.2e / 601.3d: the condition the targets of a cast for
+-- `candidate` must meet for its own flash window to be open, where that
+-- condition names a target slot (Cost.namesTargetSlot) and no other window is
+-- `open` to the cast. Any other condition is asked before the targets
+-- (flashRefusedAt's `lapsed`).
+aimedWindow :: Bool -> ObjectId.ObjectId -> GameState.GameState -> CandidateCost.CandidateCost -> Maybe Condition.Type.Condition
+aimedWindow open oid gs candidate = do
+  Monad.guard (not open)
+  condition <- CandidateCost.windowIf candidate
+  Monad.guard (Cost.namesTargetSlot oid gs condition)
+  pure condition
+
 -- CR 601.2b's candidates less the ones their own window shuts out. The ONE
 -- writer both roads to an announcement go through -- `castable`'s gate and the
 -- list Prompt.ChooseCost is built from -- so a cost the gate would have refused
@@ -625,19 +637,21 @@ chosenBy chooser face = case Face.modeChooser face of
 -- admits: `const id` once the targets are not in question, fillableXs at an
 -- offer gate.
 --
+-- `window` is the condition the targets must meet as well (aimedWindow).
+--
 -- `boardReads` is proposalReads of `gs`, which payableDeclaring shares among this
 -- gate's readers (#9713, #10847); so do gateXs, readsAnnouncedX and the
 -- payableCostAt family below.
-payableCost :: (Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural] -> [Natural.Type.Natural]) -> Maybe (Seq.Seq ModeIndex.ModeIndex) -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> ProposalReads -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
-payableCost among modes extra spending narrowing boardReads@(MkProposalReads _ _ effects) pid oid gs =
+payableCost :: (Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural] -> [Natural.Type.Natural]) -> Maybe (Seq.Seq ModeIndex.ModeIndex) -> Maybe Condition.Type.Condition -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> ProposalReads -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
+payableCost among modes window extra spending narrowing boardReads@(MkProposalReads _ _ effects) pid oid gs =
   let board = Snapshot.whole gs
-   in payableCostGiven among modes board (castSources board effects pid gs) extra spending narrowing boardReads pid oid gs
+   in payableCostGiven among modes window board (castSources board effects pid gs) extra spending narrowing boardReads pid oid gs
 
 -- `payableCost` with the board's snapshot and CR 601.2g supply sweep handed
 -- in, so an enumeration over a hand builds the projection once (#435), and
 -- every X asked shares it.
-payableCostGiven :: (Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural] -> [Natural.Type.Natural]) -> Maybe (Seq.Seq ModeIndex.ModeIndex) -> Snapshot.Snapshot -> Mana.Sources -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> ProposalReads -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
-payableCostGiven among modes board sources extra spending narrowing boardReads@(MkProposalReads _ spell _) pid oid gs cost = Foldable.any (\x -> payableCostAt modes board sources x extra spending narrowing boardReads pid oid gs cost) (among cost (gateXs spell pid oid gs cost))
+payableCostGiven :: (Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural] -> [Natural.Type.Natural]) -> Maybe (Seq.Seq ModeIndex.ModeIndex) -> Maybe Condition.Type.Condition -> Snapshot.Snapshot -> Mana.Sources -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> ProposalReads -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
+payableCostGiven among modes window board sources extra spending narrowing boardReads@(MkProposalReads _ spell _) pid oid gs cost = Foldable.any (\x -> payableCostAt modes window board sources x extra spending narrowing boardReads pid oid gs cost) (among cost (gateXs spell pid oid gs cost))
 
 -- CR 601.2g: the mana `pid` could activate for, swept off `board`, a snapshot
 -- of `gs`. `effects` is `pid`'s PlayerEffect.applying on `gs`.
@@ -658,11 +672,11 @@ pricedBoard pid oid board =
 
 -- `payableCost (const id)` on a board pricedBoard took.
 payableOn :: PricedBoard -> Maybe (Seq.Seq ModeIndex.ModeIndex) -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
-payableOn = payableAmong (const id)
+payableOn priced modes = payableAmong (const id) priced modes Nothing
 
 -- `payableCost` on a board pricedBoard took.
-payableAmong :: (Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural] -> [Natural.Type.Natural]) -> PricedBoard -> Maybe (Seq.Seq ModeIndex.ModeIndex) -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
-payableAmong among (MkPricedBoard board boardReads snapshot sources _) modes extra spending narrowing pid oid = payableCostGiven among modes snapshot sources extra spending narrowing boardReads pid oid board
+payableAmong :: (Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural] -> [Natural.Type.Natural]) -> PricedBoard -> Maybe (Seq.Seq ModeIndex.ModeIndex) -> Maybe Condition.Type.Condition -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
+payableAmong among (MkPricedBoard board boardReads snapshot sources _) modes window extra spending narrowing pid oid = payableCostGiven among modes window snapshot sources extra spending narrowing boardReads pid oid board
 
 -- The values of X a gate asks a cost at, in ascending order: Activatable.gateXs',
 -- the least X and, where a component's criterion compares against X (Nahiri's
@@ -793,8 +807,8 @@ readsAnnouncedX spell pid oid cost gs =
 -- names, bound on the spell as castProposed binds the announced one: the cast is
 -- legal if SOME announcement complies (CR 601.2), and a reduction reading the
 -- count makes its least value its dearest.
-payableCostAt :: Maybe (Seq.Seq ModeIndex.ModeIndex) -> Snapshot.Snapshot -> Mana.Sources -> Natural.Type.Natural -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> ProposalReads -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
-payableCostAt modes board sources x extra spending unannounced boardReads pid oid gs cost =
+payableCostAt :: Maybe (Seq.Seq ModeIndex.ModeIndex) -> Maybe Condition.Type.Condition -> Snapshot.Snapshot -> Mana.Sources -> Natural.Type.Natural -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> ProposalReads -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
+payableCostAt modes window board sources x extra spending unannounced boardReads pid oid gs cost =
   let -- CR 601.2f: the total's {X}, a kicker's among it, kept for Rosheen
       -- Meanderer's mana (Cost.announcing), whatever the candidate printed.
       narrowing = Cost.announcing cost unannounced
@@ -802,7 +816,7 @@ payableCostAt modes board sources x extra spending unannounced boardReads pid oi
       -- snapshot's off-battlefield half are taken afresh.
       readsOn counts bound = if Map.null counts then boardReads else proposalReads pid oid bound
       boardOn counts bound = if Map.null counts then board else Snapshot.given (Snapshot.projected board) (Projection.projectOffBoard bound) (Projection.controlGrants bound) bound
-      countedAt counts = let bound = bindAnnounced counts oid gs in payableCountedAtGiven modes (boardOn counts bound) sources x extra spending narrowing (readsOn counts bound) pid oid bound (Cost.substituteCounts counts cost)
+      countedAt counts = let bound = bindAnnounced counts oid gs in payableCountedAtGiven modes window (boardOn counts bound) sources x extra spending narrowing (readsOn counts bound) pid oid bound (Cost.substituteCounts counts cost)
    in Foldable.any
         (countedAt . Map.fromList)
         (traverse (\slot -> fmap ((,) slot) (countValues pid oid gs x cost slot)) (Cost.announcedCounts cost))
@@ -839,8 +853,8 @@ candidateNarrowing :: ObjectId.ObjectId -> GameState.GameState -> CandidateCost.
 candidateNarrowing oid gs candidate = ActivationRestriction.narrowingOfAll oid (CandidateCost.spendOnly candidate) gs
 
 -- `payableCostAt` once every count beside X is announced.
-payableCountedAtGiven :: Maybe (Seq.Seq ModeIndex.ModeIndex) -> Snapshot.Snapshot -> Mana.Sources -> Natural.Type.Natural -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> ProposalReads -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
-payableCountedAtGiven modes board sources x extra spending narrowing (MkProposalReads here spell _) pid oid gs cost =
+payableCountedAtGiven :: Maybe (Seq.Seq ModeIndex.ModeIndex) -> Maybe Condition.Type.Condition -> Snapshot.Snapshot -> Mana.Sources -> Natural.Type.Natural -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> ProposalReads -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
+payableCountedAtGiven modes window board sources x extra spending narrowing (MkProposalReads here spell _) pid oid gs cost =
   let substituted = Cost.substituteX x cost
       subject = PaymentSubject.Casting oid narrowing
       -- Mana.costClausesFor's answer for `subject`, off the card's shared
@@ -888,10 +902,17 @@ payableCountedAtGiven modes board sources x extra spending narrowing (MkProposal
       -- the printed ones are.
       blind = adjustmentsFor Map.empty
       blindCost = Cost.plusComponents blind substituted
-      (aimable, beyond) = castAimable (Cost.aimingKey (Cost.spellSentences pid oid gs) pid oid gs blindCost) modes x pid oid gs
+      -- CR 601.2e: only the aimings `window` holds under, told apart target by
+      -- target since it may ask anything of them. The scenario
+      -- flash-photography-is-not-offered-where-only-bobs-creature-is-cheap-enough
+      -- proves the two are asked of one aiming.
+      apart recipient = recipient <$ window
+      admitted aiming = Foldable.all (\condition -> Foldable.any (\face -> Cost.flashConditionHolds aiming pid oid face gs condition) (Game.faceOf oid gs)) window
+      (walked, beyond) = castAimable (\recipient -> (apart recipient, Cost.aimingKey (Cost.spellSentences pid oid gs) pid oid gs blindCost recipient)) modes x pid oid gs
+      aimable = filter admitted walked
    in if Cost.readsBoundSlot blindCost || Cost.readsTargets spell pid oid gs
         then Foldable.any (\aiming -> askWith (adjustmentsFor aiming) aiming) aimable || beyond
-        else askWith blind Map.empty
+        else askWith blind Map.empty && (Maybe.isNothing window || not (Foldable.null aimable) || beyond)
 
 -- What CR 601.2c could still bind for this proposal: every aiming
 -- (Target.aimings) of every selection of fillable modes CR 601.2b could
@@ -1101,7 +1122,7 @@ affordableX modes mCeiling extra spending narrowing pid oid gs cost =
   let boardReads@(MkProposalReads _ spell effects) = proposalReads pid oid gs
       board = Snapshot.whole gs
       sources = castSources board effects pid gs
-      payableAt x = payableCostAt (Just modes) board sources x extra spending narrowing boardReads pid oid gs cost
+      payableAt x = payableCostAt (Just modes) Nothing board sources x extra spending narrowing boardReads pid oid gs cost
    in if readsAnnouncedX spell pid oid cost gs || Activatable.criterionReadsX cost
         then Maybe.fromMaybe 0 (Maybe.listToMaybe (reverse (filter payableAt (gateXs spell pid oid gs cost))))
         else Cost.greatestPayableX mCeiling payableAt cost
@@ -1118,7 +1139,7 @@ affordableAmount modes extra spending narrowing pid oid gs slot cost =
   let boardReads@(MkProposalReads _ spell effects) = proposalReads pid oid gs
       board = Snapshot.whole gs
       sources = castSources board effects pid gs
-      payableAt x n = payableCostAt (Just modes) board sources x extra spending narrowing boardReads pid oid gs (Cost.substituteCounts (Map.singleton slot n) cost)
+      payableAt x n = payableCostAt (Just modes) Nothing board sources x extra spending narrowing boardReads pid oid gs (Cost.substituteCounts (Map.singleton slot n) cost)
       climb x n = if payableAt x (n + 1) then climb x (n + 1) else n
    in Foldable.maximum (0 : fmap (\x -> climb x 0) (filter (\x -> payableAt x 0) (gateXs spell pid oid gs cost)))
 
@@ -1278,7 +1299,7 @@ announceOptionalCosts held modes pid sid candidates offers gs =
       -- One more declaration, for the instance asked about or, for a cost
       -- asked once, the next of the object's own.
       declared keyword which paid = Map.insertWith Map.union keyword (Map.singleton (Maybe.fromMaybe (KeywordInstance.Own (Natural.length (Map.findWithDefault Map.empty keyword paid) + 1)) which) 1) paid
-      payable keyword which paid cost = Foldable.any (\(castAs, (extra, narrowing, spending, candidate)) -> let board = Cost.stampPaidCosts (declared keyword which paid) sid (proposedUnder held pid sid castAs gs) in payableCost (const id) (Just modes) extra spending narrowing (proposalReads pid sid board) pid sid board (Cost.plus (withOptionalPayments paid candidate) cost)) candidates
+      payable keyword which paid cost = Foldable.any (\(castAs, (extra, narrowing, spending, candidate)) -> let board = Cost.stampPaidCosts (declared keyword which paid) sid (proposedUnder held pid sid castAs gs) in payableCost (const id) (Just modes) Nothing extra spending narrowing (proposalReads pid sid board) pid sid board (Cost.plus (withOptionalPayments paid candidate) cost)) candidates
       choose keyword which limit = Game.choose (Prompt.ChooseKicker (Decide.deciderFor pid gs) pid sid (OptionalCostSource.OfKeyword keyword) which limit)
       -- An instance asked nothing, its cost unpayable, still holds its place.
       answer keyword which limit cost paid = if payable keyword (Just which) paid cost then choose keyword (Just which) limit else pure (KickerDecision.Pays 0)
@@ -2406,7 +2427,7 @@ restrictionMet pid oid gs restriction =
         -- 601.2a's move, since CR 601.3 asks whether the player can BEGIN to cast:
         -- the card is still where it lies. Illusory Angel;
         -- data/scenarios/illusory-angel-* prove it.
-        CastingRestriction.OnlyIf condition -> ActivationRestriction.onlyIfHolds pid oid gs condition
+        CastingRestriction.OnlyIf condition -> ActivationRestriction.onlyIfHolds Map.empty pid oid gs condition
         -- CR 113.6f, against the board before CR 601.2a's move, where the card
         -- still lies: so an effect's offer (castableWhenOffered) is refused as
         -- the ordinary action is, Haakon's ruling naming Spelljack's. A card
@@ -2587,12 +2608,12 @@ castableUnderHeld shared given pid oid name facing gs =
           && facing == Facing.FaceUp
           && maybe False (\obj -> Maybe.isNothing (Game.copyStampOf obj) && not (Object.exiledFaceDown obj)) (Game.lookupObject oid gs)
           && maybe False (\card -> Foldable.length (Card.Type.faces card) == 1) (Game.cardOf oid gs)
-      payable castAs among extra spending narrowing boardReads@(MkProposalReads _ _ effects) board cost = case shared of
+      payable castAs among window extra spending narrowing boardReads@(MkProposalReads _ _ effects) board cost = case shared of
         Just (grants, pcs, swept) ->
           let snapshot = Snapshot.given pcs (Projection.projectOffBoard board) (Projection.controlGrants board) board
               own = Cost.supplyManaSourcesGiven (Cost.manaActivationsGiven effects) grants pcs (Snapshot.offBoard snapshot) pid board
-           in payableCostGiven among Nothing snapshot (if sharesSweep castAs then Maybe.fromMaybe own swept else own) extra spending narrowing boardReads pid oid board cost
-        Nothing -> payableCost among Nothing extra spending narrowing boardReads pid oid board cost
+           in payableCostGiven among Nothing window snapshot (if sharesSweep castAs then Maybe.fromMaybe own swept else own) extra spending narrowing boardReads pid oid board cost
+        Nothing -> payableCost among Nothing window extra spending narrowing boardReads pid oid board cost
       -- The board one candidate's own choice produces (proposedFor) and its
       -- reads, taken once for every reader of that candidate below: the
       -- proposal board's own where the stamps rewrite no field of the card,
@@ -2656,12 +2677,13 @@ castableUnderHeld shared given pid oid name facing gs =
       -- quantum-reduction-* prove it.
       cardWindow = let MkProposalReads here _ effects = shares in timingOk effects here pid oid name proposed
       windowOpen candidate board =
-        maybe True (\condition -> maybe False (\face -> Cost.flashConditionHolds pid oid face board condition) (proposedFace oid name proposed)) (CandidateCost.windowIf candidate)
+        maybe True (\condition -> maybe False (\face -> Cost.flashConditionHolds Map.empty pid oid face board condition) (proposedFace oid name proposed)) (CandidateCost.windowIf candidate)
           || cardWindow
+          || Maybe.isJust (aimedWindow cardWindow oid proposed candidate)
       payableUnder (board, boardReads) candidate way extra less wayGives cost =
         payableDeclaring
           (windowOpen candidate)
-          (payable (CandidateCost.castAs candidate) (admittedXs candidate way) (CandidateCost.reductions candidate <> less) (manaCostSpending pid oid (proposedFace oid name proposed) candidate {CandidateCost.cost = cost} proposed (spendingWith wayGives pid oid proposed)) (candidateNarrowing oid proposed candidate))
+          (payable (CandidateCost.castAs candidate) (admittedXs candidate way) (aimedWindow cardWindow oid proposed candidate) (CandidateCost.reductions candidate <> less) (manaCostSpending pid oid (proposedFace oid name proposed) candidate {CandidateCost.cost = cost} proposed (spendingWith wayGives pid oid proposed)) (candidateNarrowing oid proposed candidate))
           boardReads
           pid
           oid
@@ -3234,7 +3256,7 @@ castableWhenOffered spending pid oid name candidates proposed =
             && let board = proposedFor pid oid (CandidateCost.castAs candidate) proposed
                 in payableDeclaring
                      (const True)
-                     (\boardReads -> payableCost (fillableXs pid oid name proposed candidate) Nothing (CandidateCost.reductions candidate) (manaCostSpending pid oid (proposedFace oid name proposed) candidate proposed (spendingWith spending pid oid proposed)) (candidateNarrowing oid proposed candidate) boardReads pid oid)
+                     (\boardReads -> payableCost (fillableXs pid oid name proposed candidate) Nothing Nothing (CandidateCost.reductions candidate) (manaCostSpending pid oid (proposedFace oid name proposed) candidate proposed (spendingWith spending pid oid proposed)) (candidateNarrowing oid proposed candidate) boardReads pid oid)
                      (proposalReads pid oid board)
                      pid
                      oid
@@ -3581,7 +3603,7 @@ castSpellWith perform timed offered offerAdmits applied widened pid oid name fac
                       || (timed && flashRefusedAt pid oid name candidate lapsed manaValue board)
           -- CR 601.2: from here to CR 601.2i the spell is being cast
           -- (Event.casting).
-          Event.casting pid sid (castProposed perform spending pid oid sid face castFrom preparedFor keywordsBefore candidates spent permissions (riders sid) (candidateAllowed pid oid proposed) (wayAdmits Nothing pid oid proposed) refusedAt (ownPlayPermission [Zone.Exile, Zone.Graveyard] offered pid oid held) before)
+          Event.casting pid sid (castProposed perform spending pid oid sid face castFrom preparedFor keywordsBefore candidates spent permissions (riders sid) (candidateAllowed pid oid proposed) (wayAdmits Nothing pid oid proposed) refusedAt (aimedWindow (not timed || timingOk proposedRows proposedHere pid oid name proposed) oid proposed) (ownPlayPermission [Zone.Exile, Zone.Graveyard] offered pid oid held) before)
 
 -- CR 305.2a / 305.3: whether `pid` may play a land at all now -- it is their
 -- turn, and the lands they have played this turn fall short of the lands they
@@ -4658,9 +4680,10 @@ textChangedSpell oid gs face = case Projection.textChangesAffecting oid gs of
 --
 -- `allowed` is candidateAllowed on the proposal board, which a permission's
 -- alternative cost (underAlternative) is judged by once laid over a candidate;
--- `admits` is wayAdmits there, which a way is judged by for that cost.
-castProposed :: ManaAbilityPerformer.ManaAbilityPerformer -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> Maybe Zone.Zone -> Maybe ObjectId.ObjectId -> Set.Set Keyword.Type.Keyword -> [CandidateCost.CandidateCost] -> (CastAs.CastAs -> [ActivePlayerEffect.ActivePlayerEffect]) -> (CastAs.CastAs -> Maybe [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)]) -> (Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone) -> [ContinuousEffect.ContinuousEffect Card.Type.Card]) -> (CandidateCost.CandidateCost -> Bool) -> (CandidateCost.CandidateCost -> Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone) -> Bool) -> (CandidateCost.CandidateCost -> Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone) -> Bool -> Natural.Type.Natural -> Integer -> Bool) -> Maybe ExilePlayPermission.ExilePlayPermission -> GameState.GameState -> Game.Type.Game ()
-castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor keywordsBefore candidateCosts spent permissions riders allowed admits refusedAt ownHeld before = do
+-- `admits` is wayAdmits there, which a way is judged by for that cost, and
+-- `windowAt` aimedWindow there.
+castProposed :: ManaAbilityPerformer.ManaAbilityPerformer -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> Maybe Zone.Zone -> Maybe ObjectId.ObjectId -> Set.Set Keyword.Type.Keyword -> [CandidateCost.CandidateCost] -> (CastAs.CastAs -> [ActivePlayerEffect.ActivePlayerEffect]) -> (CastAs.CastAs -> Maybe [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)]) -> (Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone) -> [ContinuousEffect.ContinuousEffect Card.Type.Card]) -> (CandidateCost.CandidateCost -> Bool) -> (CandidateCost.CandidateCost -> Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone) -> Bool) -> (CandidateCost.CandidateCost -> Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone) -> Bool -> Natural.Type.Natural -> Integer -> Bool) -> (CandidateCost.CandidateCost -> Maybe Condition.Type.Condition) -> Maybe ExilePlayPermission.ExilePlayPermission -> GameState.GameState -> Game.Type.Game ()
+castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor keywordsBefore candidateCosts spent permissions riders allowed admits refusedAt windowAt ownHeld before = do
   -- CR 118.14: until the announcement settles which permission the cast is made
   -- under (permissionUsed below), every question asks about SOME permission.
   let permitted = Foldable.foldr (widerSpending . PlayerEffect.permissionSpending) baseSpending (foldMap (Maybe.fromMaybe [] . permissions . CandidateCost.castAs) candidateCosts)
@@ -5061,7 +5084,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
           payableUnder candidate (_, (extra, less, wayGives, alternative)) = case underAlternative allowed face alternative candidate of
             Nothing -> False
             Just cost ->
-              settledFor candidate cost && payableAmong (offeredHere candidate) (pricedUnder (CandidateCost.castAs candidate)) (Just chosenModes) (CandidateCost.reductions candidate <> less) (manaCostSpending pid sid (Just face) candidate {CandidateCost.cost = cost} gs (widerSpending baseSpending wayGives)) (candidateNarrowing sid gs candidate) pid sid (withPermissionCosts extra (folded cost))
+              settledFor candidate cost && payableAmong (offeredHere candidate) (pricedUnder (CandidateCost.castAs candidate)) (Just chosenModes) (windowAt candidate) (CandidateCost.reductions candidate <> less) (manaCostSpending pid sid (Just face) candidate {CandidateCost.cost = cost} gs (widerSpending baseSpending wayGives)) (candidateNarrowing sid gs candidate) pid sid (withPermissionCosts extra (folded cost))
           payableCandidates =
             fmap fst (filter (\(_, candidate) -> Foldable.any (payableUnder candidate) (wayCosts (permissions (CandidateCost.castAs candidate)))) withFolded)
       if withdrawn || Foldable.null payableCandidates || overKickerLimit || not spliceValid
@@ -5365,12 +5388,14 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                   -- spell with X announced, on the board Cost.withFlashPermission
                   -- asked it of as the cast began, the card now on the stack
                   -- and its optional costs declared (CR 601.2b).
-                  lapsed = maybe False (not . ActivationRestriction.onlyIfHolds pid sid announcedBoard) (CandidateCost.windowIf chosenCandidate)
+                  -- One naming a target slot waits for CR 601.2c's targets.
+                  holdsAimedAt aiming = ActivationRestriction.onlyIfHolds aiming pid sid announcedBoard
+                  lapsed = maybe False (\condition -> not (Cost.namesTargetSlot sid announcedBoard condition || holdsAimedAt Map.empty condition)) (CandidateCost.windowIf chosenCandidate)
                   refused = case mAmount of
                     Nothing -> lapsed && refusedWith 0
                     Just x -> refusedWith x
                   refusedWith x = maybe False (refusedAt chosenCandidate permissionUsed lapsed x) (Filter.manaValue (Projection.viewOfObject sid announcedBoard))
-              if xWithdrawn || unchosen || overCeiling || underFloor || refused || not (payableCost (const id) (Just chosenModes) chosenReductions chosenSpending chosenNarrowing announcedReads pid sid announcedBoard announcedAtX)
+              if xWithdrawn || unchosen || overCeiling || underFloor || refused || not (payableCost (const id) (Just chosenModes) Nothing chosenReductions chosenSpending chosenNarrowing announcedReads pid sid announcedBoard announcedAtX)
                 then reject
                 else do
                   -- CR 601.2b's own order puts the hybrid and Phyrexian
@@ -5474,7 +5499,10 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                   let seed = Map.union paidOptional announcedX
                       sets = Target.legalSets StackObjectKind.Spell Nothing requirements (Just pid) False seed sid slots bestowedGs
                   (chosen, drawn, seats) <- Target.chooseTargets Nothing pid sid sid seed (Maybe.fromMaybe 0 mAmount) slots sets
-                  if not (Target.selectionLegal StackObjectKind.Spell Nothing requirements (Just pid) seed sid (Maybe.fromMaybe 0 mAmount) slots sets chosen bestowedGs)
+                  -- CR 601.2e: a cast only its own flash permission let begin
+                  -- is illegal at targets that do not meet its condition.
+                  let missed = maybe False (not . holdsAimedAt chosen) (windowAt chosenCandidate)
+                  if missed || not (Target.selectionLegal StackObjectKind.Spell Nothing requirements (Just pid) seed sid (Maybe.fromMaybe 0 mAmount) slots sets chosen bestowedGs)
                     then reject
                     else do
                       Target.announceChosenSubtype pid sid slots chosen

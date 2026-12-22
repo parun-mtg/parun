@@ -701,13 +701,13 @@ stampPaidCosts paid sid gs =
     }
 
 -- | CR 601.3d: does a flash permission's condition hold on `gs` with the card
--- not yet cast, and its {X} 0 (CR 107.3g: off the stack)?
+-- not yet cast, its {X} 0 (CR 107.3g: off the stack) and its targets `aiming`?
 -- withFlashPermission's haddock names the proofs.
-flashConditionHolds :: PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Condition.Type.Condition -> Bool
-flashConditionHolds pid oid face gs =
+flashConditionHolds :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Condition.Type.Condition -> Bool
+flashConditionHolds aiming pid oid face gs =
   let atZero o = o {Object.bindings = Map.union (Object.bindings o) (Binding.fromChoices Map.empty (Just 0) Seq.empty)}
       board = Game.withoutBeingCast gs
-   in ActivationRestriction.onlyIfHolds pid oid (if manaHasVariable (Cost.MkCost (Face.manaCost face) []) then board {GameState.objects = Map.adjust atZero oid (GameState.objects board)} else board)
+   in ActivationRestriction.onlyIfHolds aiming pid oid (if manaHasVariable (Cost.MkCost (Face.manaCost face) []) then board {GameState.objects = Map.adjust atZero oid (GameState.objects board)} else board)
 
 -- | CR 601.3c / 601.3d: the card's own permissions to be cast as though it had
 -- flash whose condition holds as the cast begins, with the caster as CR
@@ -735,6 +735,12 @@ flashConditionHolds pid oid face gs =
 -- optional cost's declaration (gateDeclarations) would make it; the scenarios
 -- quantum-reduction-* prove it.
 --
+-- One naming a target slot (CR 601.2c, Flash Photography's "if it targets a
+-- permanent you control") is offered whatever the targets could be:
+-- Parun.Engine.Cast.aimedWindow holds the gate to an aiming meeting it, and
+-- the cast to the targets announced (CR 601.2e). The scenarios
+-- flash-photography-* and timely-ward-* prove it.
+--
 -- One naming a delayed ability (CR 603.7g) is offered as a candidate of its own
 -- too, tagged with the name: Spider Climb's ruling (2022-12-08) has a cast
 -- another permission allowed create none, and which permission a cast used is
@@ -744,7 +750,7 @@ flashConditionHolds pid oid face gs =
 -- holds.
 withFlashPermission :: PC.ProjectedCharacteristics -> Set.Set Keyword.Type.Keyword -> PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> CandidateCost.CandidateCost -> [CandidateCost.CandidateCost]
 withFlashPermission projected onStack pid oid face gs =
-  let holds condition = Foldable.any (\paid -> flashConditionHolds pid oid face (stampPaidCosts paid oid gs) condition) (gateDeclarations onStack)
+  let holds condition = namesTargetSlot oid gs condition || Foldable.any (\paid -> flashConditionHolds Map.empty pid oid face (stampPaidCosts paid oid gs) condition) (gateDeclarations onStack)
       permitted = do
         CastingPermission.CastAsThoughItHadFlash condition additional components arms alternative <- permissionsOf pid projected oid face gs
         Monad.guard (Foldable.all holds condition)
@@ -1958,9 +1964,14 @@ readsTargets spell pid oid gs =
 -- its target. Another slot, Bite Down on Crime's optional-cost record, cannot
 -- vary by aiming.
 conditionReadsTarget :: ObjectId.ObjectId -> GameState.GameState -> CostReduction.CostReduction -> Bool
-conditionReadsTarget oid gs =
+conditionReadsTarget oid gs = Foldable.any (namesTargetSlot oid gs) . CostReduction.condition
+
+-- | Whether a condition on the spell or proposed card `oid` names one of its CR
+-- 601.2c target slots, an Aura's enchant slot (CR 303.4a) among them.
+namesTargetSlot :: ObjectId.ObjectId -> GameState.GameState -> Condition.Type.Condition -> Bool
+namesTargetSlot oid gs condition =
   let targets = foldMap (Map.keysSet . Card.allTargetSlots) (faceCast oid gs)
-   in not . Foldable.all (Map.null . (\x -> Map.restrictKeys x targets) . Slots.conditionSlots) . CostReduction.condition
+   in not (Map.null (Map.restrictKeys (Slots.conditionSlots condition) targets))
 
 -- The spell's own CR 601.2f cost sentences (selfSentences), as aimingSignature
 -- takes them on the cast road.

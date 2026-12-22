@@ -1,0 +1,96 @@
+{
+  "board": {
+    "active": "bob",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Killian, Ink Duelist",
+            "label": "killian"
+          },
+          {
+            "attached": "killian",
+            "card": "Lightning Greaves",
+            "label": "greaves"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Flash Photography",
+            "label": "fp"
+          }
+        ],
+        "library": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "manaPool": "UU",
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Serra Angel",
+            "label": "angel"
+          }
+        ],
+        "library": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "Upkeep"
+  },
+  "description": "CR 601.2e, 601.2f: with {U}{U}, only a creature target is affordable under Killian, and the only one that can be targeted is bob's, so Flash Photography is not offered in his upkeep",
+  "note": "Lightning Greaves gives Killian shroud and is itself a legal target at the full {2}{U}{U}; its pair, flash-photography-is-offered-where-its-casters-own-creature-is-cheap-enough, leaves the Greaves unattached.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    }
+  ]
+}

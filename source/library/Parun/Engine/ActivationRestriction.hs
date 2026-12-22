@@ -54,8 +54,10 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PastActivation as PastActivation
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RiderClause as RiderClause
 import qualified Parun.Types.Scratch as Scratch
+import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnRole as TurnRole
 
@@ -175,7 +177,7 @@ restrictionMet pid srcId ability gs restriction =
         -- a condition over the zone the card leaves answers the same at both.
         -- data/scenarios/mana's Lys Alana Dignitary cases prove the refused offer and
         -- its Synthetic Hollow Spring cases the admitted one.
-        ActivationRestriction.OnlyIf condition -> onlyIfHolds pid srcId (Game.withoutBeingCast gs) condition
+        ActivationRestriction.OnlyIf condition -> onlyIfHolds Map.empty pid srcId (Game.withoutBeingCast gs) condition
         -- CR 602.5b's counted rider, one of the two arms that read neither a window nor
         -- the board: has THIS ability of THIS object been activated fewer than `limit`
         -- times, EVER? CR 400.7 ends the memory with the incarnation
@@ -243,9 +245,10 @@ restrictionMet pid srcId ability gs restriction =
 --
 -- Implementation-defined: with no defending player at all, the role names
 -- nobody.
-onlyIfHolds :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Condition.Type.Condition -> Bool
-onlyIfHolds pid srcId board condition =
-  let framed = Projection.sourceContext board (Just pid) srcId
+onlyIfHolds :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Condition.Type.Condition -> Bool
+onlyIfHolds aiming pid srcId board condition =
+  let unaimed = Projection.sourceContext board (Just pid) srcId
+      framed = if Map.null aiming then unaimed else Projection.framedBySlots board aiming unaimed
       holdsIn context = Condition.holds (Projection.fullView board) context board srcId condition
    in case Turn.roleHolders TurnRole.Defending board of
         designated@(_ : _) | Foldable.null (Filter.defendingPlayers framed) -> Foldable.any (\one -> holdsIn framed {Filter.defendingPlayers = [one]}) designated
