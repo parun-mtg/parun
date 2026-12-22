@@ -562,6 +562,12 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       (Quantity.NotedNumber (Just (PlayerRef.Relative PlayerRelation.You)))
       " {\"type\":\"NotedNumber\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
+  Spec.it s "ChosenSubtypes" $
+    Common.assertCodec
+      s
+      Quantity.codec
+      Quantity.ChosenSubtypes
+      " {\"type\":\"ChosenSubtypes\"} "
   Spec.it s "ChosenColorsItIs" $
     Common.assertCodec
       s

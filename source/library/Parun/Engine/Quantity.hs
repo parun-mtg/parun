@@ -886,6 +886,10 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.ChosenNumber (Just ref) -> case (playersOf ref, Filter.source context) of
           (Just [pid], Just src) -> toInteger <$> (Game.choiceWithLastKnown Chosen.NumberBy (Count.readerAcquisition context src gs) src gs >>= Map.lookup pid)
           _ -> Nothing
+        -- CR 607.5: under the acquisition the object has now, so a copy counts
+        -- only the types noted for the copied ability
+        -- (docs/decisions/a-type-noted-for-an-earlier-copy-of-volos-journal-is-not-counted.md).
+        Quantity.ChosenSubtypes -> fmap (\oid -> maybe 0 (toInteger . Foldable.length) (Game.choiceWithLastKnown Chosen.Subtype (Count.readerAcquisition context oid gs) oid gs)) mOid
         -- CR 607.2e: the source's note, Nothing where none was noted (CR
         -- 607.5a), which a comparison reads as False and a life gain as none.
         Quantity.NotedNumber Nothing -> case Filter.source context >>= (\x -> Map.lookup x (GameState.notes gs)) of
@@ -2085,6 +2089,7 @@ talliesWhatHappened quantity = case quantity of
   Quantity.TagWasSpent {} -> False
   Quantity.TagWasSpentOfOwnColor {} -> False
   Quantity.ChosenColorsItIs -> False
+  Quantity.ChosenSubtypes -> False
   Quantity.ChosenNumber _ -> False
   Quantity.NotedNumber _ -> False
   Quantity.ManaSpent _ -> False

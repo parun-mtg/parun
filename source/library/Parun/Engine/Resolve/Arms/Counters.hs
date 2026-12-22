@@ -72,6 +72,7 @@ import qualified Parun.Engine.Resolve.Common as Common
 import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.Ring as Ring
 import qualified Parun.Engine.Soulbond as Soulbond
+import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Engine.TimeTravel as TimeTravel
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Integer as Integer
@@ -556,9 +557,19 @@ chooseCardName resolving source controller legal (ChooseCardName.MkChooseCardNam
 chooseQuality :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ChooseQuality.ChooseQuality -> Game.Type.Game ()
 chooseQuality resolving source controller legal choice = do
   gs <- State.get
+  -- CR 205.3m / 608.2h: a slot confines the offer to the family's subtypes its
+  -- objects have, a spell that has left the stack answering as it last was;
+  -- where they have none there is nothing to choose (CR 609.3).
+  confined <- case (ChooseQuality.among choice, ChooseQuality.quality choice) of
+    (Just slot, ChosenQuality.Subtype ordinal distinct family except among) -> do
+      members <- Common.fromAmongMembers legal resolving legal slot
+      let offered subtype = Subtype.Engine.inFamily family subtype && maybe True (Foldable.elem subtype) among
+          had = foldMap Filter.subtypes (Maybe.mapMaybe (Slots.effectViewOf resolving source legal gs) members)
+      pure (fmap (ChosenQuality.Subtype ordinal distinct family except . Just) (NonEmpty.nonEmpty (Set.toList (Set.filter offered had))))
+    (_, quality) -> pure (Just quality)
   let acquisition = Game.readingAcquisition resolving source gs source
       seats ref = Common.apnapDecidersOf ref legal resolving source controller gs
-  case (ChooseQuality.chooser choice, ChooseQuality.quality choice) of
+  Foldable.for_ confined $ \offer -> case (ChooseQuality.chooser choice, offer) of
     (QualityChooser.EachPlayer ref distinct, ChosenQuality.Word offered) -> Event.chooseWordEach (seats ref) distinct offered acquisition source
     (QualityChooser.EachPlayer ref _, quality@ChosenQuality.Subtype {}) -> Event.chooseSubtypeEach (seats ref) quality (Slots.resolvingAbilityName resolving gs) acquisition source
     -- Menacing Ogre's "each player secretly chooses a number", Expert-Level
