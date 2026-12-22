@@ -5369,7 +5369,7 @@ replacementEffectFilters replacementEffect = case replacementEffect of
       DrawRewrite.Dredge _ -> []
       DrawRewrite.YouDraw -> []
       DrawRewrite.OthersMayPayLife _ -> []
-      DrawRewrite.FromGraveyardOrLose -> []
+      DrawRewrite.FromGraveyardOrLose filter_ _ -> unframed [filter_]
       DrawRewrite.RevealUntilChosenKind _ -> []
       DrawRewrite.DrawInstead _ -> []
       DrawRewrite.DiscardThenDrawOrMill -> []

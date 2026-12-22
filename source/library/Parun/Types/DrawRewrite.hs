@@ -5,9 +5,12 @@ module Parun.Types.DrawRewrite where
 import qualified Data.Sequence as Seq
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CardSelection as CardSelection
+import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
 import qualified Parun.Types.KeepOneOfTop as KeepOneOfTop
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.Zone as Zone
 
 -- | CR 614.1a / 614.11: how a replacement rewrites a would-draw-a-card event.
 -- Once an arm replaces the draw it does not happen (CR 614.6), so CR 121.4's
@@ -63,8 +66,8 @@ data DrawRewrite effect
     -- other player may pay N life. If a player does, put that card into its
     -- owner's graveyard. Otherwise, that player draws a card."
     OthersMayPayLife Natural.Natural
-  | -- | CR 614.6 / 104.3e: Forbidden Crypt's graveyard card to hand, or the game lost.
-    FromGraveyardOrLose
+  | -- | CR 614.6 / 104.3e: a card the Filter admits from the drawer's graveyard to the Zone, or the game lost.
+    FromGraveyardOrLose (Filter.Filter Keyword.Keyword) Zone.Zone
   | -- | CR 614.1a / 701.20a: Abundance's "you may instead choose land or nonland
     -- and reveal cards from the top of your library until you reveal a card of
     -- the chosen kind", that card to hand and the rest to the bottom: ByChoice
