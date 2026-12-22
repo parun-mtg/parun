@@ -291,6 +291,7 @@ import qualified Parun.Types.FaceDownCharacteristics as FaceDownCharacteristics
 import qualified Parun.Types.FaceDownState as FaceDownState
 import qualified Parun.Types.Fight as Fight
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.FilterPerspective as FilterPerspective
 import qualified Parun.Types.FlipCoin as FlipCoin
 import qualified Parun.Types.FlipCount as FlipCount
 import qualified Parun.Types.FlipStop as FlipStop
@@ -726,7 +727,8 @@ filterChildren children predicate = case predicate of
   Filter.CardsInZone zone margin f -> fmap (Filter.CardsInZone zone margin) (nest children f)
   Filter.HasLife _ -> pure predicate
   -- A nest rather than a connective: the same candidate, but under another "you".
-  Filter.FromBoundPerspective name f -> liftA2 Filter.FromBoundPerspective (slot children SlotArity.One name) (nest children f)
+  Filter.FromPerspective (FilterPerspective.OfBound name) f -> liftA2 (Filter.FromPerspective . FilterPerspective.OfBound) (slot children SlotArity.One name) (nest children f)
+  Filter.FromPerspective whose@(FilterPerspective.OfHolder _) f -> fmap (Filter.FromPerspective whose) (nest children f)
   Filter.HoldsBoundAtLeast holder reading n name f -> liftA2 (Filter.HoldsBoundAtLeast holder reading n) (slot children SlotArity.Many name) (nest children f)
   Filter.TappedForManaThisTurn f -> fmap Filter.TappedForManaThisTurn (nest children f)
   Filter.IsAttacking _ -> pure predicate
@@ -734,7 +736,7 @@ filterChildren children predicate = case predicate of
   Filter.IsAttackingPlayer (ControllerRelation.InSlot name) -> fmap (Filter.IsAttackingPlayer . ControllerRelation.InSlot) (slot children SlotArity.One name)
   Filter.IsAttackingPlayer _ -> pure predicate
   Filter.IsAttackingPlaneswalker _ -> pure predicate
-  Filter.IsAttackingBattle _ -> pure predicate
+  Filter.IsAttackingBattle _ _ -> pure predicate
   -- MANY: `matches` asks whether any of the slot's players declared it.
   Filter.DeclaredAttackedThisCombat name -> fmap Filter.DeclaredAttackedThisCombat (traverse (slot children SlotArity.Many) name)
   Filter.IsBlocking f -> fmap Filter.IsBlocking (traverse (nest children) f)
@@ -928,6 +930,7 @@ quantityChildren children quantity =
         TurnTally.DilemmasFaced -> pure tally
         TurnTally.CrimesCommitted -> pure tally
         TurnTally.LandsPlayed _ -> pure tally
+        TurnTally.CountersLost _ -> pure tally
    in case quantity of
         Quantity.Literal _ -> pure quantity
         Quantity.Measure _ -> pure quantity
@@ -1921,8 +1924,8 @@ triggerConditionChildren c condition = case condition of
           <*> triggerTurn c turn
       )
   TriggerCondition.SelfBecomesClassLevel _ -> pure condition
-  TriggerCondition.SpellCast (SpellCast.MkSpellCast spell turn zone ordinal comparison phase copies while_) ->
-    fmap TriggerCondition.SpellCast (SpellCast.MkSpellCast <$> actingChildren c spell <*> triggerTurn c turn <*> pure zone <*> traverse (triggerOrdinal c HistoryRead.Casts) ordinal <*> pure comparison <*> pure phase <*> pure copies <*> traverse (triggerState c) while_)
+  TriggerCondition.SpellCast (SpellCast.MkSpellCast spell turn zone ordinal comparison phase copies while_ thisWay) ->
+    fmap TriggerCondition.SpellCast (SpellCast.MkSpellCast <$> actingChildren c spell <*> triggerTurn c turn <*> pure zone <*> traverse (triggerOrdinal c HistoryRead.Casts) ordinal <*> pure comparison <*> pure phase <*> pure copies <*> traverse (triggerState c) while_ <*> pure thisWay)
   TriggerCondition.AbilityActivated filter_ -> fmap TriggerCondition.AbilityActivated (triggerFilter c filter_)
   TriggerCondition.PutOntoStack filter_ -> fmap TriggerCondition.PutOntoStack (triggerFilter c filter_)
   TriggerCondition.BecomesTargeted (BecomesTargetedTrigger.MkBecomesTargetedTrigger subject relation kinds batching zones frequency sourceKeyword sourceFilter exceptChangedBy chosenOnly) ->
@@ -1964,7 +1967,7 @@ triggerConditionChildren c condition = case condition of
           ControlSubject.Matching acts -> fmap (rebuild . ControlSubject.Matching) (playerActsOnChildren c acts)
   TriggerCondition.RoomEntered _ -> pure condition
   TriggerCondition.PlayerLosesGame _ -> pure condition
-  TriggerCondition.PlayerPlaysLand (PlaysLand.MkPlaysLand who from filter_) -> fmap (TriggerCondition.PlayerPlaysLand . PlaysLand.MkPlaysLand who from) (triggerFilter c filter_)
+  TriggerCondition.PlayerPlaysLand (PlaysLand.MkPlaysLand who from filter_ thisWay) -> fmap (\renamed -> TriggerCondition.PlayerPlaysLand (PlaysLand.MkPlaysLand who from renamed thisWay)) (triggerFilter c filter_)
   TriggerCondition.PlayerManifestsDread _ -> pure condition
   TriggerCondition.PlayerFacesDilemma _ -> pure condition
   TriggerCondition.PlayerCommitsCrime _ -> pure condition
@@ -2062,6 +2065,8 @@ data KeywordChildren f = MkKeywordChildren
     -- | Where a count's tally looks, whole; scopeChildren visits a damage
     -- look-back's recipients through keywordPlayer and keywordFilter.
     keywordScope :: Scope.Scope Keyword.Keyword -> f (Scope.Scope Keyword.Keyword),
+    -- | The kind of counter a count reads off the keyword's object (CR 122.1), whole.
+    keywordCounterKind :: CounterKind.CounterKind Keyword.Keyword -> f (CounterKind.CounterKind Keyword.Keyword),
     -- | The player whose counters a count reads (CR 122.1).
     keywordPlayer :: PlayerRef.PlayerRef -> f PlayerRef.PlayerRef,
     -- | The events the engine looks back over to expand or pay the keyword.
@@ -2077,6 +2082,7 @@ keywordLeaves =
       keywordNested = pure,
       keywordSubtype = pure,
       keywordScope = pure,
+      keywordCounterKind = pure,
       keywordPlayer = pure,
       keywordLooksBack = const (pure ())
     }
@@ -2170,7 +2176,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Exalted -> pure keyword_
   Keyword.Unearth cost -> fmap Keyword.Unearth (keywordCost c cost)
   Keyword.Cascade -> pure keyword_
-  Keyword.Annihilator _natural -> pure keyword_
+  Keyword.Annihilator n -> fmap Keyword.Annihilator (keywordCountChildren c n)
   Keyword.LevelUp cost -> fmap Keyword.LevelUp (keywordCost c cost)
   Keyword.Infect -> pure keyword_
   Keyword.BattleCry -> pure keyword_
@@ -2299,8 +2305,8 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Harmonize cost -> fmap Keyword.Harmonize (keywordCost c cost)
   Keyword.BeamMeUp (BeamMeUp.MkBeamMeUp cost unreturnable) -> fmap Keyword.BeamMeUp (BeamMeUp.MkBeamMeUp <$> keywordCost c cost <*> traverse (keywordFilter c) unreturnable)
 
--- | A keyword's N (CR 702.21b, 702.30a, 702.181a, 702.189a): only a tally, a player
--- count and a life total hold children.
+-- | A keyword's N (CR 702.21b, 702.30a, 702.86a, 702.181a, 702.189a): only a
+-- printed number and the object's own power hold no children.
 keywordCountChildren :: (Applicative f) => KeywordChildren f -> KeywordCount.KeywordCount Keyword.Keyword -> f (KeywordCount.KeywordCount Keyword.Keyword)
 keywordCountChildren c n = case n of
   KeywordCount.Fixed _ -> pure n
@@ -2308,6 +2314,7 @@ keywordCountChildren c n = case n of
   KeywordCount.Tally (KeywordTally.MkKeywordTally within filter_) -> fmap KeywordCount.Tally (KeywordTally.MkKeywordTally <$> scopeChildren (keywordScope c) (keywordPlayer c) (keywordFilter c) within <*> keywordFilter c filter_)
   KeywordCount.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally whose kind) -> fmap (\counted -> KeywordCount.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally counted kind)) (keywordPlayer c whose)
   KeywordCount.LifeTotal whose -> fmap KeywordCount.LifeTotal (keywordPlayer c whose)
+  KeywordCount.ObjectCounters kind -> fmap KeywordCount.ObjectCounters (keywordCounterKind c kind)
 
 -- | One visitor per kind of child a Cost holds (CR 118.1). Its own record:
 -- a cost is generic in its keyword, and its children (a counter kind, a
@@ -2549,6 +2556,7 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.DontLoseUnspentMana which becomes -> (\named -> PlayerEffect.DontLoseUnspentMana named becomes) <$> playerManaFilter c which
   PlayerEffect.LoseLifeForUnspentMana -> pure effect
   PlayerEffect.MayPayLifeForMana _ _ -> pure effect
+  PlayerEffect.MayPayLifeForSymbol _ -> pure effect
   PlayerEffect.SpendManaAsThough clause -> PlayerEffect.SpendManaAsThough <$> playerSpending c clause
   PlayerEffect.CantBeTargetedBy players quality kind -> (\q -> PlayerEffect.CantBeTargetedBy players q kind) <$> traverse (playerFilter c) quality
   PlayerEffect.HasProtectionFrom quality -> PlayerEffect.HasProtectionFrom <$> playerFilter c quality

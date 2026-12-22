@@ -134,7 +134,7 @@
                       }
                     },
                     "filter": {
-                      "type": "FromBoundPerspective",
+                      "type": "FromPerspective",
                       "value": {
                         "filter": {
                           "type": "And",
@@ -158,7 +158,10 @@
                             }
                           ]
                         },
-                        "slot": "thatPlayer"
+                        "perspective": {
+                          "type": "OfBound",
+                          "value": "thatPlayer"
+                        }
                       }
                     },
                     "pool": {

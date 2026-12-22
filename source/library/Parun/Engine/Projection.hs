@@ -120,6 +120,7 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownState as FaceDownState
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
+import qualified Parun.Types.FilterPerspective as FilterPerspective
 import qualified Parun.Types.FullText as FullText
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
@@ -2179,7 +2180,7 @@ inCombatAt atEvent oid view
               Filter.attackingAlone = Filter.attackingAlone stood,
               Filter.attackingPlayer = Filter.attackingPlayer stood,
               Filter.attackingPlaneswalkerController = Filter.attackingPlaneswalkerController stood,
-              Filter.attackingBattleProtector = Filter.attackingBattleProtector stood,
+              Filter.attackingBattle = Filter.attackingBattle stood,
               Filter.blocking = Filter.blocking stood,
               Filter.blockingAlone = Filter.blockingAlone stood,
               Filter.blockStatus = Filter.blockStatus stood,
@@ -5455,7 +5456,9 @@ filterReads f = case f of
   -- A life total, which no Modification writes (CR 119.1).
   Filter.Type.HasLife _ -> Set.empty
   -- Whatever the reframed filter reads of the same candidate.
-  Filter.Type.FromBoundPerspective _ g -> filterReads g
+  Filter.Type.FromPerspective (FilterPerspective.OfBound _) g -> filterReads g
+  -- And the seat it is reframed to.
+  Filter.Type.FromPerspective (FilterPerspective.OfHolder holder) g -> holderReads holder <> filterReads g
   -- Over-declared for Controls' reason: each bound object's holder plus whatever
   -- the nest reads of it.
   Filter.Type.HoldsBoundAtLeast holder _ _ _ g -> holderReads holder <> filterReads g
@@ -5482,17 +5485,16 @@ filterReads f = case f of
   -- ahead of either conjunct -- so mutating either half away leaves the suite
   -- green. Kept because under-declaring is the defect this function can carry.
   Filter.Type.IsAttackingPlaneswalker _ -> Set.fromList [Controller, Types]
-  -- Reads TYPES and nothing else, where the atom directly above also reads a
-  -- Controller: CR 506.4 stops a battle being attacked when it stops being a
-  -- battle, and CR 613.1d's layer 4 writes card types, the conjunct
-  -- viewOfCharacteristics forces through `peers`. A REGRESSION FENCE for the atom
-  -- above's reason.
+  -- Reads TYPES and the battle's holder, over-declared as the candidate's own
+  -- for the atom above's reason: CR 506.4 stops a battle being attacked when it
+  -- stops being a battle, and CR 613.1d's layer 4 writes card types, the
+  -- conjunct viewOfCharacteristics forces through `peers`. A REGRESSION FENCE for
+  -- the atom above's reason.
   --
-  -- The PROTECTOR half of the same read declares nothing, for IsAttacking's
-  -- reason: CR 310.9's protector is a designation stored on the battle
+  -- A PROTECTOR holder declares nothing, for IsAttacking's reason: CR 310.9's protector is a designation stored on the battle
   -- (Object.protector), chosen as it enters (CR 310.9a) and moved only by CR
   -- 310.9f -- no layer writes it, and this type has no aspect naming it.
-  Filter.Type.IsAttackingBattle _ -> Set.singleton Types
+  Filter.Type.IsAttackingBattle holder _ -> Set.insert Types (holderReads holder)
   -- Reads nothing, for IsAttacking's reason and off the same record -- who was
   -- declared attacked is no characteristic of anything.
   Filter.Type.DeclaredAttackedThisCombat _ -> Set.empty
@@ -5707,7 +5709,7 @@ filterReads f = case f of
 -- Whether a Filter's answer can turn on ANOTHER object's projection: the seven
 -- Filter.View fields viewOfCharacteristics fills through `peers` --
 -- attachedToView, attachedViews, blockedViews, blocksThisTurn,
--- attackingPlaneswalkerController, attackingBattleProtector and
+-- attackingPlaneswalkerController, attackingBattle and
 -- activatedAbilityCosts -- and the
 -- OfEachOtherCandidate operand's Filter.Context.candidateMeasures, since
 -- Filter.matches reads no other channel into a second object and every other
@@ -5730,7 +5732,7 @@ filterReadsPeers f = case f of
   Filter.Type.TappedForManaThisTurn _ -> False
   Filter.Type.HasAttached _ -> True
   Filter.Type.IsAttackingPlaneswalker _ -> True
-  Filter.Type.IsAttackingBattle _ -> True
+  Filter.Type.IsAttackingBattle _ _ -> True
   -- CR 115.1's target view comes through `peers` too, whatever the nest asks of
   -- it -- so True outright rather than by descent.
   Filter.Type.TargetsOnlyOne _ -> True
@@ -5851,7 +5853,7 @@ filterReadsPeers f = case f of
   Filter.Type.CardsInZone _ _ g -> filterReadsPeers g
   Filter.Type.HasLife _ -> False
   -- DESCENT for Controls' reason.
-  Filter.Type.FromBoundPerspective _ g -> filterReadsPeers g
+  Filter.Type.FromPerspective _ g -> filterReadsPeers g
   -- DESCENT for Controls' reason.
   Filter.Type.HoldsBoundAtLeast _ _ _ _ g -> filterReadsPeers g
   Filter.Type.IsAttacking _ -> False

@@ -5,6 +5,7 @@ module Parun.Types.TurnTally where
 import qualified Data.Set as Set
 import qualified Parun.Types.DiscardTally as DiscardTally
 import qualified Parun.Types.PlayerAction as PlayerAction
+import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
 
@@ -31,4 +32,7 @@ data TurnTally
     -- anywhere other than your hand". Empty is Fastbond's "if it wasn't the
     -- first land you played this turn".
     LandsPlayed (Set.Set Zone.Zone)
+  | -- | CR 107.14 / 122.1: counters of this kind paid or otherwise lost --
+    -- Izzet Generatorium's "you've paid or lost four or more {E} this turn".
+    CountersLost PlayerCounterKind.PlayerCounterKind
   deriving (Eq, Ord, Show)

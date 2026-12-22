@@ -32,6 +32,7 @@ import qualified Parun.Types.EnteredZone as EnteredZone
 import qualified Parun.Types.ExileMark as ExileMark
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Expansion as Expansion
+import qualified Parun.Types.FilterPerspective as FilterPerspective
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.KeywordCostPart as KeywordCostPart
@@ -372,8 +373,12 @@ data Filter keyword
     CardsInZone Zone.Zone ControlMargin.ControlMargin (Filter keyword)
   | -- | CR 119.1: the candidate PLAYER's life total compares by the margin (Keeper of the Flame's "more life than you"); baked like Controls.
     HasLife ControlMargin.ControlMargin
-  | -- | CR 109.5: the candidate PLAYER matches the filter with the one player the slot names as its "you" (Oath of Mages' "more life than they do and is their opponent"); baked like Controls, and vacuously False unbaked or where the slot names no one player.
-    FromBoundPerspective SlotName.SlotName (Filter keyword)
+  | -- | CR 109.5: the candidate matches the filter with this perspective's
+    -- player as its "you": a slot's for a PLAYER candidate (Oath of Mages' "more
+    -- life than they do and is their opponent"; baked like Controls, and
+    -- vacuously False unbaked), or an OBJECT candidate's own (Become the Pilot's
+    -- "attacking its owner"). False where that names no one player.
+    FromPerspective FilterPerspective.FilterPerspective (Filter keyword)
   | -- | CR 108.3 / 108.4 / 608.2h: the candidate PLAYER is the holder of at least
     -- this many of the slot's objects the filter admits, each read as the
     -- BoundReading says; baked like Controls.
@@ -404,13 +409,14 @@ data Filter keyword
     -- data/scenarios/planeswalker-combat/cr-508-1b-whole-card-soul-snare-* is what
     -- proves it reads the controller and not CR 108.3's owner.
     IsAttackingPlaneswalker PlayerRelation.PlayerRelation
-  | -- | CR 508.1b: the candidate is an attacking creature AND the PROTECTOR of
+  | -- | CR 508.1b: the candidate is an attacking creature AND this holder of
     -- the battle it is attacking stands in this relation to the perspective (CR
-    -- 109.5), the third subject of CR 509.1a's and CR 802.4a's list.
+    -- 109.5). The Protector is the third subject of CR 509.1a's and CR 802.4a's
+    -- list; the Controller is Become the Pilot's "a permanent its owner controls".
     -- Parun.BattleSpec's "CR 310.9d whole card: Synthetic Bulwark Snare reaches a
     -- creature attacking a battle you PROTECT" is what proves it reads CR 310.9d's
     -- protector and not the battle's controller.
-    IsAttackingBattle PlayerRelation.PlayerRelation
+    IsAttackingBattle Holder.Holder PlayerRelation.PlayerRelation
   | -- | CR 508.3b: the candidate -- a player, planeswalker or battle -- was
     -- DECLARED ATTACKED this combat phase, the mirror of
     -- DeclaredAttackerThisCombat below. A look-back read of

@@ -67,6 +67,7 @@ import qualified Parun.Codec.PlayerCounterKindSpec
 import qualified Parun.Codec.PlayerCounterTallySpec
 import qualified Parun.Codec.PlayerCountersAreSpec
 import qualified Parun.Codec.PlayerCountersPlacedSpec
+import qualified Parun.Codec.PlayerCountersRemovedSpec
 import qualified Parun.Codec.PlayerCountersSpec
 import qualified Parun.Codec.PlayerDesignationSpec
 import qualified Parun.Codec.PlayerDesignationTallySpec
@@ -181,6 +182,7 @@ spec s = do
   Parun.Codec.PlayerCounterKindSpec.spec s
   Parun.Codec.PlayerCountersAreSpec.spec s
   Parun.Codec.PlayerCountersPlacedSpec.spec s
+  Parun.Codec.PlayerCountersRemovedSpec.spec s
   Parun.Codec.PlayerCountersSpec.spec s
   Parun.Codec.PlayerCounterTallySpec.spec s
   Parun.Codec.PermanentIsDealtDamageSpec.spec s

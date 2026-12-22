@@ -103,6 +103,7 @@ import qualified Parun.Types.PastRoll as PastRoll
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCounterTally as PlayerCounterTally
+import qualified Parun.Types.PlayerCountersRemoved as PlayerCountersRemoved
 import qualified Parun.Types.PlayerDesignationTally as PlayerDesignationTally
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRecord as PlayerRecord
@@ -2271,10 +2272,19 @@ tallied viewOf context tally pid gs =
         TurnTally.ActionsDone acts -> toInteger (Game.actionsDoneThisTurn acts gs pid)
         TurnTally.DilemmasFaced -> toInteger (Game.doneThisTurn Game.dilemmaFacer gs pid)
         TurnTally.CrimesCommitted -> toInteger (Game.doneThisTurn Game.criminal gs pid)
+        TurnTally.CountersLost kind -> toInteger (Foldable.sum (Maybe.mapMaybe (countersLostBy kind pid . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs))))
         TurnTally.LandsPlayed excluding
           | not (Turn.hasTurnRunning gs pid) -> 0
           | Set.null excluding -> toInteger (Map.findWithDefault 0 pid (GameState.landsPlayed gs))
           | otherwise -> toInteger (Foldable.length (filter (playedNotFrom excluding pid gs) (Maybe.mapMaybe (landPlayedOf . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))))
+
+-- CR 107.14 / 122.1: how many counters of this kind an event took from this
+-- player, paid or not.
+countersLostBy :: PlayerCounterKind.PlayerCounterKind -> PlayerId.PlayerId -> GameEvent.GameEvent -> Maybe Natural.Type.Natural
+countersLostBy kind pid event = case event of
+  GameEvent.PlayerCountersRemoved removed
+    | PlayerCountersRemoved.player removed == pid && PlayerCountersRemoved.kind removed == kind -> Just (PlayerCountersRemoved.amount removed)
+  _ -> Nothing
 
 -- CR 305.1 / 400.3: was this play `pid`'s, from none of `excluding` as `pid`'s
 -- own zone? A per-player zone is its card's owner's, so a land played from

@@ -138,6 +138,7 @@ import qualified Parun.Types.ControlSides as ControlSides
 import qualified Parun.Types.ControlSubject as ControlSubject
 import qualified Parun.Types.ControlTrigger as ControlTrigger
 import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.Copies as Copies
 import qualified Parun.Types.CopyChoice as CopyChoice
 import qualified Parun.Types.CopyClause as CopyClause
 import qualified Parun.Types.CopyException as CopyException
@@ -157,6 +158,7 @@ import qualified Parun.Types.CounteredKind as CounteredKind
 import qualified Parun.Types.CounteringTrigger as CounteringTrigger
 import qualified Parun.Types.Create as Create
 import qualified Parun.Types.CreateCopy as CreateCopy
+import qualified Parun.Types.CreateEmblem as CreateEmblem
 import qualified Parun.Types.DamageDirection as DamageDirection
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamagePart as DamagePart
@@ -299,6 +301,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.PlayersWho as PlayersWho
+import qualified Parun.Types.PlaysLand as PlaysLand
 import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Power as Power
@@ -359,6 +362,7 @@ import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.SpecialAction as SpecialAction
+import qualified Parun.Types.SpellCast as SpellCast
 import qualified Parun.Types.SpellTally as SpellTally
 import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
 import qualified Parun.Types.SpendScope as SpendScope
@@ -1449,6 +1453,7 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.DontLoseUnspentMana {} -> False
   PlayerEffect.LoseLifeForUnspentMana -> False
   PlayerEffect.MayPayLifeForMana {} -> False
+  PlayerEffect.MayPayLifeForSymbol _ -> False
   PlayerEffect.SpendManaAsThough _ -> False
   PlayerEffect.CantBeTargetedBy {} -> False
   PlayerEffect.CastAsThoughItHadFlash {} -> False
@@ -1542,6 +1547,7 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.DontLoseUnspentMana {} -> False
   PlayerEffect.LoseLifeForUnspentMana -> False
   PlayerEffect.MayPayLifeForMana {} -> False
+  PlayerEffect.MayPayLifeForSymbol _ -> False
   PlayerEffect.SpendManaAsThough _ -> False
   PlayerEffect.CantBeTargetedBy {} -> False
   PlayerEffect.CastAsThoughItHadFlash {} -> False
@@ -5335,6 +5341,32 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         planted = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.fromList restated)}
     Spec.assertBool s (not (CardSpec.anyFace ownPowerToughnessOffends (Printing.card geometry))) "the real Applied Geometry is accepted"
     Spec.assertBool s (ownPowerToughnessOffends planted) "a token copy taking its own power and toughness is rejected"
+  -- CR 607.2h, swept over the pool. See thisWayOffends.
+  Spec.it s "CR 607.2h no card writes a \"when you do\" its one budgeted permission does not answer" $ do
+    let offenders = fmap fst (filter (Foldable.any thisWayOffends . snd) pool)
+    Spec.assertEqWith s "a thisWay trigger sits beside one budgeted permission" (fmap (S.nameOf . Printing.card) offenders) []
+  -- The REJECTING direction, against The Fourth Doctor misauthored.
+  Spec.it s "the lint itself catches a \"when you do\" beside no, two or an unlimited permission, an ordinal, a copy, or off the face" $ do
+    doctor <- S.printingOf s registry "The Fourth Doctor"
+    let face = S.combinedFace doctor
+        offends = thisWayOffends . CardSpec.survey
+        permission change ability = case PlayerStaticAbility.effect ability of
+          PlayerEffect.CastFrom grant -> ability {PlayerStaticAbility.effect = PlayerEffect.CastFrom (change grant)}
+          _ -> ability
+        unlimited = face {Face.playerAbilities = fmap (permission (\grant -> grant {CastFromZone.limit = PermissionLimit.Unlimited})) (Face.playerAbilities face)}
+        casting change condition = case condition of
+          TriggerCondition.AnyOf conditions -> TriggerCondition.AnyOf (fmap (casting change) conditions)
+          TriggerCondition.SpellCast cast -> TriggerCondition.SpellCast (change cast)
+          _ -> condition
+        watching change = face {Face.triggeredAbilities = fmap (\ability -> ability {TriggeredAbility.condition = casting change (TriggeredAbility.condition ability)}) (Face.triggeredAbilities face)}
+        granting = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton (Effect.CreateEmblem (CreateEmblem.MkCreateEmblem (Printing.card doctor) (PlayerRef.Relative PlayerRelation.You))))}
+    Spec.assertBool s (not (offends face)) "The Fourth Doctor is accepted"
+    Spec.assertBool s (offends face {Face.playerAbilities = []}) "with no permission it is rejected"
+    Spec.assertBool s (offends face {Face.playerAbilities = Face.playerAbilities face <> Face.playerAbilities face}) "with two it is rejected"
+    Spec.assertBool s (offends unlimited) "with an unlimited one it is rejected"
+    Spec.assertBool s (offends (watching (\cast -> cast {SpellCast.ordinal = Just 2}))) "with an ordinal it is rejected"
+    Spec.assertBool s (offends (watching (\cast -> cast {SpellCast.copies = Copies.AlsoCopies}))) "watching copies it is rejected"
+    Spec.assertBool s (offends granting) "written off the face's own triggered abilities it is rejected"
   -- CR 120.1, swept over the pool. See damageRecipientOffends.
   Spec.it s "CR 120.1 no card writes a damage tally's recipient players beside DealtTo" $ do
     let offenders = fmap fst (filter (Foldable.any damageRecipientOffends . snd) pool)
@@ -5886,6 +5918,38 @@ storedOncePerEffects card =
         Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ _ (PlayerEffect.CastFrom grant)) -> CastFromZone.limit grant == PermissionLimit.OncePerEffect
         _ -> False
    in Foldable.length (filter stored (CardSpec.cardAuthoredEffects card))
+
+-- CR 607.2h: a trigger on the bearer's own permission (SpellCast.thisWay,
+-- PlaysLand.thisWay) is matched by the permission's source alone, so a second
+-- permission on the bearer would answer for the first; an unlimited one may be
+-- merged with another that admits the play (PlayerEffect.permissionOptions),
+-- and an ordinal or a copy never reads the permission. Counted against the
+-- ENCODED face for jsonAtoms' reason, so one anywhere but the face's own
+-- triggered abilities offends.
+thisWayOffends :: CardSpec.Surveyed -> Bool
+thisWayOffends card =
+  let face = CardSpec.surveyedFace card
+      printed condition = case condition of
+        TriggerCondition.AnyOf conditions -> Foldable.concatMap printed conditions
+        TriggerCondition.SpellCast cast | SpellCast.thisWay cast -> [Maybe.isNothing (SpellCast.ordinal cast) && SpellCast.copies cast == Copies.NoCopies]
+        TriggerCondition.PlayerPlaysLand played | PlaysLand.thisWay played -> [True]
+        _ -> []
+      own = Foldable.concatMap (printed . TriggeredAbility.condition) (Face.triggeredAbilities face)
+      limits = do
+        PlayerEffect.CastFrom grant <- fmap PlayerStaticAbility.effect (Face.playerAbilities face)
+        pure (CastFromZone.limit grant)
+      budgeted = case limits of
+        [limit] -> limit /= PermissionLimit.Unlimited
+        _ -> False
+      walk value = case value of
+        Value.Array a -> Foldable.sum (fmap walk (Array.unwrap a))
+        Value.Object o -> Foldable.sum (fmap (\pair -> (if String.unwrap (Pair.name pair) == Text.pack "thisWay" then 1 else 0) + walk (Pair.value pair)) (Object.unwrap o))
+        Value.String _ -> 0
+        Value.Null _ -> 0
+        Value.Boolean _ -> 0
+        Value.Number _ -> 0
+      written = if Foldable.any (\tag -> CardSpec.surveyedAtoms (Text.pack tag) card > 0) ["SpellCast", "PlayerPlaysLand"] then walk (CardSpec.surveyedEncoding card) else 0 :: Int
+   in written /= Foldable.length own || (written > 0 && not (budgeted && Foldable.and own))
 
 -- CR 707.9b: CopyPowerToughness.Own reads the copying object's own values
 -- (Projection.View.applyCopyException), which a token copy (CR 707.1) or a copy

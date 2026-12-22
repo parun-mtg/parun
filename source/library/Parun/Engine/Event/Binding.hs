@@ -116,6 +116,7 @@ import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerActsTrigger as PlayerActsTrigger
 import qualified Parun.Types.PlayerCountersPlaced as PlayerCountersPlaced
+import qualified Parun.Types.PlayerCountersRemoved as PlayerCountersRemoved
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerIsDealtDamage as PlayerIsDealtDamage
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -200,11 +201,12 @@ castX gs spell = Maybe.fromMaybe 0 (Game.lookupObject spell gs >>= Binding.amoun
 -- CR 122: the object or player a counter event names and how many counters
 -- moved, on or off. Each record exists only where its count changed
 -- (GameEvent.CountersPut, GameEvent.PlayerCountersPut,
--- GameEvent.CountersRemoved), so the saturating difference is never 0.
+-- GameEvent.PlayerCountersRemoved, GameEvent.CountersRemoved), so the saturating difference is never 0.
 countersMovedOn :: GameEvent.GameEvent -> Maybe (Either PlayerId.PlayerId ObjectId.ObjectId, Numeric.Natural.Natural)
 countersMovedOn event = case event of
   GameEvent.CountersPut placed -> Just (Right (CountersPlaced.object placed), Natural.minusSaturating (CountersPlaced.after placed) (CountersPlaced.before placed))
   GameEvent.PlayerCountersPut placed -> Just (Left (PlayerCountersPlaced.player placed), Natural.minusSaturating (PlayerCountersPlaced.after placed) (PlayerCountersPlaced.before placed))
+  GameEvent.PlayerCountersRemoved removed -> Just (Left (PlayerCountersRemoved.player removed), PlayerCountersRemoved.amount removed)
   GameEvent.CountersRemoved change -> Just (Right (CounterChange.object change), Natural.minusSaturating (CounterChange.before change) (CounterChange.after change))
   _ -> Nothing
 
@@ -593,17 +595,17 @@ eventBindingsOver board atEvent gs bearerBecame becameInGraveyard bearer you con
   -- The spell's targets too (Binding.castSpellTargets), read off the stack
   -- object now for the reason the caster is a slot: Storm, Windrider's "those
   -- creatures" are the ones the cast targeted.
-  (TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching _) _ _ _ _ _ _ _), GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell _ _ _ _ _ _ _ _)) ->
+  (TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching _) _ _ _ _ _ _ _ _), GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell _ _ _ _ _ _ _ _ _)) ->
     Binding.setTriggerPlayer caster (Binding.setCastSpellTargets (ProjectionView.targetsOfStackObject gs spell) (Binding.setCastSpellX (castX gs spell) (Binding.setCastSpell spell Map.empty)))
   -- Magecraft's "or copy" binds the same three off its own event (CR 707.10):
   -- the copy, the player who copied it, and the copy's targets.
-  (TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching _) _ _ _ _ _ _ _), GameEvent.SpellCopied (SpellWasCopied.MkSpellWasCopied copier copy)) ->
+  (TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching _) _ _ _ _ _ _ _ _), GameEvent.SpellCopied (SpellWasCopied.MkSpellWasCopied copier copy)) ->
     Binding.setTriggerPlayer copier (Binding.setCastSpellTargets (ProjectionView.targetsOfStackObject gs copy) (Binding.setCastSpellX (castX gs copy) (Binding.setCastSpell copy Map.empty)))
   -- CR 305.1's player and the land as it arrived (CR 400.7), the land under
   -- the cast spell's slot: under CR 603.1b's AnyOf "play a land or cast a
   -- spell", "it" and "that player" must be one slot for both branches
   -- (eventBindingSlots intersects) -- Cemetery Gatekeeper.
-  (TriggerCondition.PlayerPlaysLand _, GameEvent.LandPlayed (LandPlayed.MkLandPlayed player land _ _)) ->
+  (TriggerCondition.PlayerPlaysLand _, GameEvent.LandPlayed (LandPlayed.MkLandPlayed player land _ _ _)) ->
     Binding.setTriggerPlayer player (Binding.setCastSpell land Map.empty)
   -- CR 602.2b's "that ability" and "that player": the ability on the stack and
   -- its activator (CR 602.2a). Unconditional given a match. An activation that

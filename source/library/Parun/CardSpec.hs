@@ -327,6 +327,7 @@ import qualified Parun.Types.FaceDownCharacteristics as FaceDownCharacteristics
 import qualified Parun.Types.FaceDownState as FaceDownState
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
+import qualified Parun.Types.FilterPerspective as FilterPerspective
 import qualified Parun.Types.FlipCoin as FlipCoin
 import qualified Parun.Types.FlipCount as FlipCount
 import qualified Parun.Types.FlipStop as FlipStop
@@ -1891,7 +1892,7 @@ modalSlotsOffend armed abilityBound modal =
         let own = Map.keysSet (Mode.targetSlots mode)
             gates slot =
               Maybe.isJust (TargetSlot.asCast slot) || case (TargetSlot.filter slot, fmap SlotChooser.player (TargetSlot.chooser slot)) of
-                (Just (Filter.Type.FromBoundPerspective judge _), Just (PlayerRef.InSlot chooser)) -> judge == chooser
+                (Just (Filter.Type.FromPerspective (FilterPerspective.OfBound judge) _), Just (PlayerRef.InSlot chooser)) -> judge == chooser
                 _ -> False
             gated = Map.keysSet (Map.filter gates (Mode.targetSlots mode))
             read_ = Set.union (unboundReads mode) (Set.intersection sharedReads own)
@@ -3483,7 +3484,7 @@ keywordFilters keyword = case keyword of
   Keyword.Equip (Equip.MkEquip cost choices _ mQuality _ _) -> keywordFramed (foldMap costFilters (cost : Foldable.concatMap NonEmpty.toList choices)) <> mintedTargetSlot (Maybe.maybeToList mQuality)
   _ -> keywordFramed (keywordPayloadFilters keyword)
 
--- The Filter a keyword's N carries: a tally's, and nothing else.
+-- The Filters a keyword's N carries: a tally's, and a keyword counter's.
 keywordCountFilters :: KeywordCount.KeywordCount Keyword.Keyword -> [Filter.Type.Filter Keyword.Keyword]
 keywordCountFilters n = case n of
   KeywordCount.Tally tally -> [KeywordTally.filter tally]
@@ -3491,6 +3492,7 @@ keywordCountFilters n = case n of
   KeywordCount.Power -> []
   KeywordCount.PlayerCounters _ -> []
   KeywordCount.LifeTotal _ -> []
+  KeywordCount.ObjectCounters kind -> fmap snd (counterKindFilters kind)
 
 keywordPayloadFilters :: Keyword.Keyword -> [Filter.Type.Filter Keyword.Keyword]
 keywordPayloadFilters keyword = case keyword of
@@ -3733,7 +3735,7 @@ keywordPayloadFilters keyword = case keyword of
   Keyword.Teamwork _ -> []
   -- CR 702.86a names no quality either: "N permanents" is written into the
   -- ability Parun.Engine.Keyword mints, not into the keyword.
-  Keyword.Annihilator _ -> []
+  Keyword.Annihilator n -> keywordCountFilters n
   -- CR 702.181a's and CR 702.189a's N is a count whose Filter the card may
   -- write (Avenger of the Fallen's creature cards); the Warrior token and the
   -- {R} are written into the abilities Parun.Engine.Keyword mints.
@@ -4960,6 +4962,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.DontLoseUnspentMana {} -> []
   PlayerEffect.LoseLifeForUnspentMana -> []
   PlayerEffect.MayPayLifeForMana {} -> []
+  PlayerEffect.MayPayLifeForSymbol _ -> []
   -- CR 609.4b's ManaFilter and set of types name MANA, for the same reason; its
   -- `scope` names spells or ability sources.
   PlayerEffect.SpendManaAsThough clause -> case SpendManaAsThough.scope clause of

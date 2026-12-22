@@ -3,6 +3,7 @@
 module Parun.Codec.KeywordCount where
 
 import qualified Data.Typeable as Typeable
+import qualified Parun.Codec.CounterKind as CounterKind
 import qualified Parun.Codec.KeywordTally as KeywordTally
 import qualified Parun.Codec.PlayerCounterTally as PlayerCounterTally
 import qualified Parun.Codec.PlayerRef as PlayerRef
@@ -22,7 +23,8 @@ codec keywordCodec =
       Arm.nullary "Power" KeywordCount.Power,
       Arm.payload "Tally" (KeywordTally.codec keywordCodec) KeywordCount.Tally (\x -> case x of KeywordCount.Tally y -> Just y; _ -> Nothing),
       Arm.payload "PlayerCounters" PlayerCounterTally.codec KeywordCount.PlayerCounters (\x -> case x of KeywordCount.PlayerCounters y -> Just y; _ -> Nothing),
-      Arm.payload "LifeTotal" PlayerRef.codec KeywordCount.LifeTotal (\x -> case x of KeywordCount.LifeTotal y -> Just y; _ -> Nothing)
+      Arm.payload "LifeTotal" PlayerRef.codec KeywordCount.LifeTotal (\x -> case x of KeywordCount.LifeTotal y -> Just y; _ -> Nothing),
+      Arm.payload "ObjectCounters" (CounterKind.codec keywordCodec) KeywordCount.ObjectCounters (\x -> case x of KeywordCount.ObjectCounters y -> Just y; _ -> Nothing)
     ]
 
 tagOf :: KeywordCount.KeywordCount keyword -> String
@@ -32,3 +34,4 @@ tagOf x = case x of
   KeywordCount.Tally {} -> "Tally"
   KeywordCount.PlayerCounters {} -> "PlayerCounters"
   KeywordCount.LifeTotal {} -> "LifeTotal"
+  KeywordCount.ObjectCounters {} -> "ObjectCounters"

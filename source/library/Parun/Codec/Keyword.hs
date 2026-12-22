@@ -133,7 +133,7 @@ codec =
       Arm.payload "Frenzy" Common.natural Keyword.Frenzy (\x -> case x of Keyword.Frenzy y -> Just y; _ -> Nothing),
       Arm.payload "Poisonous" Common.natural Keyword.Poisonous (\x -> case x of Keyword.Poisonous y -> Just y; _ -> Nothing),
       Arm.payload "Champion" (Filter.codec codec) Keyword.Champion (\x -> case x of Keyword.Champion y -> Just y; _ -> Nothing),
-      Arm.payload "Annihilator" Common.natural Keyword.Annihilator (\x -> case x of Keyword.Annihilator y -> Just y; _ -> Nothing),
+      Arm.payload "Annihilator" (KeywordCount.codec codec) Keyword.Annihilator (\x -> case x of Keyword.Annihilator y -> Just y; _ -> Nothing),
       Arm.nullary "Cascade" Keyword.Cascade,
       Arm.nullary "Storm" Keyword.Storm,
       Arm.nullary "Gravestorm" Keyword.Gravestorm,

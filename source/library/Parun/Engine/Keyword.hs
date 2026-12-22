@@ -2697,7 +2697,8 @@ numberOf keyword = case keyword of
   Keyword.Graft n -> Just n
   Keyword.Absorb n -> Just n
   Keyword.Poisonous n -> Just n
-  Keyword.Annihilator n -> Just n
+  Keyword.Annihilator (KeywordCount.Fixed n) -> Just n
+  Keyword.Annihilator _ -> Nothing
   Keyword.Saddle n -> Just n
   Keyword.Fabricate n -> Just n
   Keyword.Rampage n -> Just n
@@ -6238,11 +6239,13 @@ definedCountOf keyword =
         Keyword.Soulshift n -> defined n
         Keyword.Mobilize n -> defined n
         Keyword.Firebending n -> defined n
+        Keyword.Annihilator n -> defined n
         _ -> Nothing
 
--- The quantity mobilize's, firebending's, bushido's and ward's N reads as the
--- ability resolves (CR 608.2h), and soulshift's as it triggers. Power reads the
--- triggered ability's source, the object carrying the keyword (CR 113.7); a
+-- The quantity mobilize's, firebending's, bushido's, annihilator's and ward's N
+-- reads as the ability resolves (CR 608.2h), and soulshift's as it triggers.
+-- Power and ObjectCounters read the triggered ability's source, the object
+-- carrying the keyword (CR 113.7), as it last existed if it is gone; a
 -- tally's or a counter count's "you" is the ability's controller (CR 109.5).
 keywordCount :: KeywordCount.KeywordCount Keyword.Keyword -> Quantity.Quantity
 keywordCount n = case n of
@@ -6251,6 +6254,7 @@ keywordCount n = case n of
   KeywordCount.Tally tally -> Quantity.Count Count.MkCount {Count.scope = KeywordTally.scope tally, Count.filter = KeywordTally.filter tally, Count.aggregation = Aggregation.Members}
   KeywordCount.PlayerCounters tally -> Quantity.PlayerCounters tally
   KeywordCount.LifeTotal whose -> Quantity.LifeTotal whose
+  KeywordCount.ObjectCounters kind -> Quantity.ObjectCounters kind
 
 -- | CR 702.181a's token: 1\/1 red Warrior creature. Rule 702.181a names no name,
 -- so CR 111.4 supplies one -- rebelToken's shape one rule over.
@@ -6301,7 +6305,7 @@ firebending n =
 -- The sacrifice is CR 701.21a's edict, so the SACRIFICING PLAYER chooses which
 -- permanents go. The Filter is the empty conjunction: rule 702.86a says "N
 -- permanents" with no qualification.
-annihilator :: Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+annihilator :: KeywordCount.KeywordCount Keyword.Keyword -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 annihilator n =
   let effect =
         Effect.PlayerSacrifices
@@ -6309,7 +6313,7 @@ annihilator n =
               (PlayerRef.EachInSlot Binding.triggerPlayer)
               Nothing
               (Filter.And [])
-              (Quantity.Literal (toInteger n))
+              (keywordCount n)
               Nothing
               CardSelection.ByChoice
           )

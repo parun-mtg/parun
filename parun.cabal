@@ -1083,6 +1083,8 @@ library
     Parun.Codec.Fight
     Parun.Codec.FightSpec
     Parun.Codec.Filter
+    Parun.Codec.FilterPerspective
+    Parun.Codec.FilterPerspectiveSpec
     Parun.Codec.FilterSpec
     Parun.Codec.FlipCoin
     Parun.Codec.FlipCoinSpec
@@ -1676,6 +1678,8 @@ library
     Parun.Codec.PlayerCountersAreSpec
     Parun.Codec.PlayerCountersPlaced
     Parun.Codec.PlayerCountersPlacedSpec
+    Parun.Codec.PlayerCountersRemoved
+    Parun.Codec.PlayerCountersRemovedSpec
     Parun.Codec.PlayerCountersSpec
     Parun.Codec.PlayerCounterTally
     Parun.Codec.PlayerCounterTallySpec
@@ -3343,6 +3347,7 @@ library
     Parun.Types.Features
     Parun.Types.Fight
     Parun.Types.Filter
+    Parun.Types.FilterPerspective
     Parun.Types.Fingerprint
     Parun.Types.FlipCoin
     Parun.Types.FlipCount
@@ -3703,6 +3708,7 @@ library
     Parun.Types.PlayerCounters
     Parun.Types.PlayerCountersAre
     Parun.Types.PlayerCountersPlaced
+    Parun.Types.PlayerCountersRemoved
     Parun.Types.PlayerCounterTally
     Parun.Types.PlayerDesignation
     Parun.Types.PlayerDesignationTally
