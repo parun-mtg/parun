@@ -289,7 +289,9 @@ putCounters resolving source controller legal chosen put@PutCounters.MkPutCounte
     -- illegal slot (CR 608.2b) or a player recipient answers with nobody. A
     -- CR 608.2d choice is asked through askingObjects, ModifyTarget's reason:
     -- Phylactery Lich's "put a phylactery counter on an artifact you control".
-    targets <- Common.askingObjects Common.Present Nothing resolving source controller legal chosen ref
+    -- One refusing every kind is no option (CR 608.2d), proved by the scenario
+    -- "CR 608.2d Ajani Fells the Godsire's counter is not offered to Melira's Keepers".
+    targets <- Common.askingObjects (Common.Possible State.get (\oid board -> Common.takesAnyOf board (kind : alternatives) oid)) Nothing resolving source controller legal chosen ref
     gs <- State.get
     let viewOf = Slots.effectViewOf resolving source legal gs
         context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
@@ -416,34 +418,12 @@ putCountersFrom resolving source controller legal (PutCountersFrom.MkPutCounters
   -- object's counters ceased to exist as it changed zones, and what rule 122.8
   -- reads is the tally, not the counters.
   --
-  -- The tally comes off the VIEW rather than off Object.counters, which is what
-  -- makes CR 608.2h answer it: `effectViewOf` hands the resolving SOURCE its
-  -- last known information, and Iron Apprentice's "when this creature dies" is
-  -- read off the source itself. A `from` slot naming a departing BYSTANDER is
-  -- Binding.departedPermanent, which effectViewOf looks back for too --
-  -- Resourceful Defense's "whenever a permanent you control leaves the
-  -- battlefield", proved in Parun.PutCounterSpec.
+  -- Common.countersHad reads the tally.
   let viewOf = Slots.effectViewOf resolving source legal gs
       -- CR 608.2c: the set is swept as this instruction is reached, and an
       -- illegal slot (CR 608.2b) or a player recipient answers with nobody.
       targets = Slots.objectRefObjects legal resolving controller source gs ref
-      -- CR 122.8's third sentence: an ability that "specifies what kind(s) of
-      -- counters to place" places "the same number of each of those kinds of
-      -- counter the first object had", so a named kind narrows the tally to
-      -- itself -- Selfless Police Captain's "put its +1/+1 counters", where
-      -- Iron Apprentice's "put those counters" names none and takes all.
-      narrow m = maybe m (Map.restrictKeys m . Set.singleton) kind
-      -- Ascending (Map.toList), so a transcript is deterministic. A kind
-      -- recorded at zero is dropped: it is not a kind the object HAD.
-      --
-      -- A slot binding a tally of its own (Binding.thoseKinds) names no object:
-      -- the counters are the ones the trigger's event put (CR 122.6), not all
-      -- the permanent has -- Captain Marvel, Apex Avenger's "the same number
-      -- and kind of counters".
-      had oid = maybe Map.empty Filter.counters (viewOf oid)
-      tally = narrow . Map.filter (> 0) $ case Binding.kindsOf fromSlot (Slots.resolvingBindings resolving gs) of
-        Just moved -> moved
-        Nothing -> foldMap had (Slots.legalOne fromSlot legal >>= Recipient.objectOf)
+      tally = Common.countersHad viewOf resolving legal gs fromSlot kind
   -- ONE event for the placements, the PutCounters arm's Event.simultaneously
   -- bracket and its reasons (CR 608.2f), spent only when something crosses.
   Monad.unless (Map.null tally) . Monad.void . Event.simultaneously $

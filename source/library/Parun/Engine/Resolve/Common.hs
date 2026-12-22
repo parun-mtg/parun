@@ -42,6 +42,7 @@ import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Event.Caused as Event
 import qualified Parun.Engine.Event.Choice as Event
 import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Counters as Event
 import qualified Parun.Engine.Event.Library as Event
 import qualified Parun.Engine.Event.Life as Event
 import qualified Parun.Engine.Event.Mint as Event
@@ -246,6 +247,8 @@ import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerControl as PlayerControl
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
+import qualified Parun.Types.PlayerCounters as PlayerCounters
+import qualified Parun.Types.PlayerCountersPart as PlayerCountersPart
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerInstruction as PlayerInstruction
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -258,6 +261,9 @@ import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.ProposedEvent as ProposedEvent
+import qualified Parun.Types.PutCounters as PutCounters
+import qualified Parun.Types.PutCountersFrom as PutCountersFrom
+import qualified Parun.Types.PutCountersPart as PutCountersPart
 import qualified Parun.Types.PutSticker as PutSticker
 import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.RandomCard as RandomCard
@@ -4141,7 +4147,14 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Effect.NextDamageInstance {} -> False
         Effect.RedirectDamage {} -> False
         Effect.Counter {} -> False
-        Effect.PutCounters {} -> False
+        -- CR 101.2 / 122.6: every permanent named refuses every kind offered it.
+        -- data/scenarios/counter-restriction's "CR 608.2d Sphinx-Bone Wand's
+        -- counter is not offered under Solemnity" proves it.
+        Effect.PutCounters put ->
+          let nothingLands (PutCountersPart.MkPutCountersPart kind alternatives quantity ref) =
+                let can = takesAnyOf gs (kind : alternatives)
+                 in positive quantity && (noneNamed can ref || choosesFromNone can ref)
+           in Foldable.all nothingLands (PutCounters.parts put)
         Effect.Divide {} -> False
         -- CR 122.1 / 608.2d: permanents bearing none of the kind have none of
         -- them to lose. A ref naming nothing stays open, the arm's no-op.
@@ -4179,9 +4192,23 @@ effectIsImpossible asked resolving source controller legal gs effect =
                 ObjectRef.InSlot _ -> Foldable.null (named ref)
                 _ -> False
            in Foldable.any emptySlot [fromRef, toRef] || (not (Foldable.null pairs) && not (Foldable.any crosses pairs))
-        Effect.PutCountersFrom {} -> False
+        -- Effect.PutCounters' reading over the kinds that would cross. The
+        -- scenario "CR 608.2d Captain Marvel, named by Suncleanser, is not offered
+        -- counters" proves it.
+        Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom fromSlot kind ref) ->
+          let kinds = Map.keys (countersHad viewOf resolving legal gs fromSlot kind)
+           in not (Foldable.null kinds) && noneNamed (takesAnyOf gs kinds) ref
         Effect.PutCounterOfEachKind {} -> False
-        Effect.GainPlayerCounters {} -> False
+        -- CR 101.2 / 122.1: no player named can get any kind they would be given.
+        -- data/scenarios/counter-restriction's "CR 608.2d Synth Eradicator's energy
+        -- is not offered under Solemnity" proves it.
+        Effect.GainPlayerCounters gain ->
+          let given = do
+                pid <- Slots.playerRefPlayers legal resolving source controller gs (PlayerCounters.player gain)
+                PlayerCountersPart.MkPlayerCountersPart kind quantity <- Foldable.toList (PlayerCounters.parts gain)
+                Monad.guard (maybe True (> 0) (evaluateForRecipient viewOf context gs resolving source pid quantity))
+                pure (pid, kind)
+           in not (Foldable.null given) && Foldable.all (\(pid, kind) -> PlayerEffect.prohibitsCounters pid kind gs) given
         Effect.RemovePlayerCounters {} -> False
         Effect.PayAny {} -> False
         Effect.ChooseNumber {} -> False
@@ -4469,6 +4496,42 @@ exchangeable oid gs = Maybe.isJust (Game.lookupObject oid gs) && not (Phasing.is
 -- effectIsImpossible, so the offer and the move cannot disagree.
 movablePair :: GameState.GameState -> ObjectId.ObjectId -> ObjectId.ObjectId -> Bool
 movablePair gs from to = from /= to && Set.member from (GameState.battlefield gs) && Set.member to (GameState.battlefield gs)
+
+-- CR 101.2 / 122.6: can a counter of any of these kinds be put on this
+-- permanent? Event.putCountersTogether's gate, a loyalty that is toughness
+-- moving no counter to refuse.
+takesAnyOf :: GameState.GameState -> [CounterKind.CounterKind Keyword.Type.Keyword] -> ObjectId.ObjectId -> Bool
+takesAnyOf gs kinds oid = Foldable.any (\kind -> Event.loyaltyAsToughness oid kind gs || not (CounterRestriction.prohibited oid kind gs)) kinds
+
+-- CR 122.8: the counters the `from` object HAD, which Effect.PutCountersFrom
+-- puts on what it names. Shared by its arm and effectIsImpossible, so the offer
+-- and the placement cannot disagree.
+--
+-- The tally comes off the VIEW rather than off Object.counters, which is what
+-- makes CR 608.2h answer it: `effectViewOf` hands the resolving SOURCE its
+-- last known information, and Iron Apprentice's "when this creature dies" is
+-- read off the source itself. A `from` slot naming a departing BYSTANDER is
+-- Binding.departedPermanent, which effectViewOf looks back for too --
+-- Resourceful Defense's "whenever a permanent you control leaves the
+-- battlefield", proved in Parun.PutCounterSpec.
+countersHad :: (ObjectId.ObjectId -> Maybe Filter.View) -> ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> SlotName.SlotName -> Maybe (CounterKind.CounterKind Keyword.Type.Keyword) -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural
+countersHad viewOf resolving legal gs fromSlot kind =
+  let -- CR 122.8's third sentence: an ability that "specifies what kind(s) of
+      -- counters to place" places "the same number of each of those kinds of
+      -- counter the first object had", so a named kind narrows the tally to
+      -- itself -- Selfless Police Captain's "put its +1/+1 counters", where
+      -- Iron Apprentice's "put those counters" names none and takes all.
+      narrow m = maybe m (Map.restrictKeys m . Set.singleton) kind
+      had oid = maybe Map.empty Filter.counters (viewOf oid)
+   in -- A kind recorded at zero is dropped: it is not a kind the object HAD.
+      --
+      -- A slot binding a tally of its own (Binding.thoseKinds) names no object:
+      -- the counters are the ones the trigger's event put (CR 122.6), not all
+      -- the permanent has -- Captain Marvel, Apex Avenger's "the same number
+      -- and kind of counters".
+      narrow . Map.filter (> 0) $ case Binding.kindsOf fromSlot (Slots.resolvingBindings resolving gs) of
+        Just moved -> moved
+        Nothing -> foldMap had (Slots.legalOne fromSlot legal >>= Recipient.objectOf)
 
 -- The kinds on the first object that can cross: present, and not refused by
 -- the second (CR 122.5's second and third impossibilities). The MoveCounters
