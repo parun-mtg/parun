@@ -1,0 +1,71 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Tayam, Luminous Enigma",
+            "label": "tayam",
+            "ready": true
+          },
+          {
+            "card": "Petalmane Baku",
+            "counters": [
+              {
+                "key": {
+                  "type": "Named",
+                  "value": "ki"
+                },
+                "value": 4
+              }
+            ],
+            "label": "baku",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "f1",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "f2",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Forest"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.3 Tayam is not offered off four ki counters Petalmane Baku needs two of",
+  "note": "The {3} takes X = 2 beside the second Forest, leaving two counters for the three Tayam removes. The sibling holds five.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $baku",
+            "ActivateManaAbility $f1",
+            "ActivateManaAbility $f2"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
