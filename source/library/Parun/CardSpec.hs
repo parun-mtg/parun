@@ -428,6 +428,7 @@ import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Meld as Meld
 import qualified Parun.Types.Mill as Mill
 import qualified Parun.Types.MillTally as MillTally
+import qualified Parun.Types.MillTrigger as MillTrigger
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeIndex as ModeIndex
@@ -4843,6 +4844,7 @@ triggerConditionFilters triggerCondition =
         TriggerCondition.Discards discardTrigger -> case DiscardTrigger.subject discardTrigger of
           DiscardSubject.Self -> []
           DiscardSubject.Discarder payload -> unframed [PlayerActsOn.filter payload]
+        TriggerCondition.Mills t -> unframed [MillTrigger.filter t]
         TriggerCondition.PlayerDrawsNthCard t -> foldMap (frame Unframed . conditionFilters) (PlayerDrawsNthCard.playerWho t)
         -- CR 726.1's crowning condition is a PlayerRelation, which holds no Filter.
         TriggerCondition.PlayerBecomesMonarch _ -> []

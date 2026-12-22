@@ -1417,6 +1417,8 @@ library
     Parun.Codec.MillSpec
     Parun.Codec.MillTally
     Parun.Codec.MillTallySpec
+    Parun.Codec.MillTrigger
+    Parun.Codec.MillTriggerSpec
     Parun.Codec.Modal
     Parun.Codec.ModalSpec
     Parun.Codec.Mode
@@ -3568,6 +3570,7 @@ library
     Parun.Types.Mill
     Parun.Types.Milled
     Parun.Types.MillTally
+    Parun.Types.MillTrigger
     Parun.Types.Modal
     Parun.Types.Mode
     Parun.Types.ModeIndex
