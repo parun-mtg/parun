@@ -595,6 +595,7 @@ playerRefSlots ref = case ref of
   PlayerRef.Attacking (AttackingPlayers.MkAttackingPlayers _ slot) -> Map.singleton slot SlotArity.One
   PlayerRef.Superlative _ -> Map.empty
   PlayerRef.InRole _ -> Map.empty
+  PlayerRef.Neighbor _ -> Map.empty
   -- Each part's reads, joined.
   PlayerRef.Together refs -> joinSlots (fmap playerRefSlots (NonEmpty.toList refs))
 
@@ -2109,7 +2110,7 @@ relationSlots rel = case rel of
   ControllerRelation.Related _ -> Map.empty
   ControllerRelation.NamedBySource _ -> Map.empty
   ControllerRelation.Among _ -> Map.empty
-  ControllerRelation.LeftOf _ -> Map.empty
+  ControllerRelation.Neighbor _ _ -> Map.empty
 
 -- Every ControllerRelation one row's pattern carries.
 relationsOf :: ReplacementEffect.ReplacementEffect card ability effect -> [ControllerRelation.ControllerRelation]

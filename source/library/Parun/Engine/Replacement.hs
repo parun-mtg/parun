@@ -1859,9 +1859,9 @@ relationHolds gs candidate rel theirs = case rel of
   -- resolution whose slots it could read.
   ControllerRelation.InSlot _ -> False
   ControllerRelation.Among players -> maybe False (\x -> Set.member x players) theirs
-  -- Unprinted: a pattern watching the player to someone's left, which
+  -- Unprinted: a pattern watching someone's neighbor, which
   -- Parun.EffectLintSpec's engineOnlyOffends rejects.
-  ControllerRelation.LeftOf _ -> False
+  ControllerRelation.Neighbor _ _ -> False
 
 -- CR 109.5 / 614.1: does this PLAYER satisfy a pattern's relation? The players a
 -- pattern names outright rather than through an object -- the token's
@@ -2029,7 +2029,7 @@ matchesRecipientPlayer gs context de rel = case Recipient.playerOf (DamageEvent.
     ControllerRelation.NamedBySource which -> Foldable.any (\oid -> Set.member pid (SourceContext.sourcePlayersOf Projection.viewWithLastKnownAnywhere which oid gs)) (Filter.source context)
     ControllerRelation.InSlot _ -> False
     ControllerRelation.Among players -> Set.member pid players
-    ControllerRelation.LeftOf _ -> False
+    ControllerRelation.Neighbor _ _ -> False
 
 -- CR 615.1: does the damage's RECIPIENT have the qualities the pattern's PRINTED
 -- clause names -- Stormwild Capridor's "if noncombat damage would be dealt to
