@@ -1440,7 +1440,8 @@ laterPayment resolving source controller legal (LaterPayment.MkLaterPayment dura
                       PreventionRider.controller = controller,
                       PreventionRider.source = source,
                       PreventionRider.kind = Common.onStackKind resolving gs,
-                      PreventionRider.obligation = RiderObligation.Mandatory
+                      PreventionRider.obligation = RiderObligation.Mandatory,
+                      PreventionRider.eachSource = False
                     },
                 ActiveLaterPayment.createdAt = createdAt,
                 ActiveLaterPayment.expiry = expiry

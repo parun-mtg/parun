@@ -2831,8 +2831,8 @@ replacementEffectChildren c replacement = case replacement of
   ReplacementEffect.ZoneChangeR (ZoneChangeR.MkZoneChangeR (ZoneChangePattern.MkZoneChangePattern whenDestination whose what discarded causedBy resolving) destination revealing shuffling position optional counters riders) ->
     fmap ReplacementEffect.ZoneChangeR (ZoneChangeR.MkZoneChangeR <$> (ZoneChangePattern.MkZoneChangePattern whenDestination <$> replacementWhose c whose <*> replacementFilter c what <*> pure discarded <*> pure causedBy <*> pure resolving) <*> pure destination <*> pure revealing <*> pure shuffling <*> pure position <*> pure optional <*> traverse (replacementCounters c) counters <*> traverse (replacementEffect c) riders)
   ReplacementEffect.EntryR (EntryR.MkEntryR matching rewrite) -> fmap ReplacementEffect.EntryR (EntryR.MkEntryR <$> replacementFilter c matching <*> entryRewriteChildren c rewrite)
-  ReplacementEffect.DamageR (DamageR.MkDamageR matching rewrite riders optional) ->
-    fmap ReplacementEffect.DamageR (DamageR.MkDamageR <$> replacementDamage c matching <*> damageRewriteChildren c rewrite <*> traverse (replacementEffect c) riders <*> pure optional)
+  ReplacementEffect.DamageR (DamageR.MkDamageR matching rewrite riders optional eachSource) ->
+    fmap ReplacementEffect.DamageR (DamageR.MkDamageR <$> replacementDamage c matching <*> damageRewriteChildren c rewrite <*> traverse (replacementEffect c) riders <*> pure optional <*> pure eachSource)
   ReplacementEffect.DestructionR (DestructionR.MkDestructionR matching rewrite) -> fmap ReplacementEffect.DestructionR (DestructionR.MkDestructionR <$> traverse (replacementFilter c) matching <*> destructionRewriteChildren c rewrite)
   ReplacementEffect.CounterR (CounterR.MkCounterR (CounterPattern.MkCounterPattern kind subject whose onWhat onWho playerKind) scaling barsAdditional) ->
     fmap ReplacementEffect.CounterR (CounterR.MkCounterR <$> (CounterPattern.MkCounterPattern <$> traverse (replacementCounterKind c) kind <*> counterSubjectChildren c subject <*> replacementWhose c whose <*> replacementFilter c onWhat <*> traverse (replacementWhose c) onWho <*> pure playerKind) <*> scalingChildren c scaling <*> pure barsAdditional)
@@ -3726,18 +3726,20 @@ activeLaterPaymentChildren c (ActiveLaterPayment.MkActiveLaterPayment cost payof
     <*> expiryChildren c expiry
 
 -- | A prevention row's children (CR 615.1a): its shield, the damage it stopped
--- per source and recipient, and its rider. Sources or recipients the visitors
--- map together merge, their amounts summed.
+-- and the damage it met per source and recipient, and its rider. Sources or
+-- recipients the visitors map together merge, their amounts summed.
 preventionChildren :: (Applicative f) => StoredChildren f -> Prevention.Prevention -> f Prevention.Prevention
-preventionChildren c (Prevention.MkPrevention by amounts rider) =
-  Prevention.MkPrevention
-    <$> storedCandidate c by
-    <*> fmap (Map.fromListWith (Map.unionWith (+))) (traverse (\(source, stopped) -> (,) <$> storedObject c source <*> fmap (Map.fromListWith (+)) (traverse (\(recipient, amount) -> (\r -> (r, amount)) <$> storedRecipient c recipient) (Map.toList stopped))) (Map.toList amounts))
-    <*> traverse (preventionRiderChildren c) rider
+preventionChildren c (Prevention.MkPrevention by amounts offered rider) =
+  let tally shares = fmap (Map.fromListWith (Map.unionWith (+))) (traverse (\(source, share) -> (,) <$> storedObject c source <*> fmap (Map.fromListWith (+)) (traverse (\(recipient, amount) -> (\r -> (r, amount)) <$> storedRecipient c recipient) (Map.toList share))) (Map.toList shares))
+   in Prevention.MkPrevention
+        <$> storedCandidate c by
+        <*> tally amounts
+        <*> tally offered
+        <*> traverse (preventionRiderChildren c) rider
 
 -- | A prevention rider's children: what it runs, in its environment (CR 608.2c).
 preventionRiderChildren :: (Applicative f) => StoredChildren f -> PreventionRider.PreventionRider -> f PreventionRider.PreventionRider
-preventionRiderChildren c (PreventionRider.MkPreventionRider effects targets controller source kind obligation) =
+preventionRiderChildren c (PreventionRider.MkPreventionRider effects targets controller source kind obligation eachSource) =
   PreventionRider.MkPreventionRider
     <$> traverse (storedEffect c) effects
     <*> traverseSlots c (traverseSet (storedRecipient c)) targets
@@ -3745,6 +3747,7 @@ preventionRiderChildren c (PreventionRider.MkPreventionRider effects targets con
     <*> storedObject c source
     <*> pure kind
     <*> pure obligation
+    <*> pure eachSource
 
 -- | A pending entry effect's children: the entering object and what it runs.
 pendingEntryEffectChildren :: (Applicative f) => StoredChildren f -> PendingEntryEffect.PendingEntryEffect -> f PendingEntryEffect.PendingEntryEffect

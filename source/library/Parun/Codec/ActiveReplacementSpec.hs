@@ -121,7 +121,8 @@ spec s = Spec.describe s "Parun.Codec.ActiveReplacement" $ do
                   PreventionRider.controller = PlayerId.MkPlayerId 5,
                   PreventionRider.source = ObjectId.MkObjectId 4,
                   PreventionRider.kind = Nothing,
-                  PreventionRider.obligation = RiderObligation.Mandatory
+                  PreventionRider.obligation = RiderObligation.Mandatory,
+                  PreventionRider.eachSource = False
                 },
           ActiveReplacement.slots =
             Map.singleton

@@ -1870,7 +1870,7 @@ replacementRowReads re = case re of
   -- the arrival counters' amounts can name a slot beside the pattern.
   ReplacementEffect.ZoneChangeR (ZoneChangeR.MkZoneChangeR pat _ _ _ _ _ counters _) -> ([ZoneChangePattern.whatObject pat], foldMap (Map.elems . WithCounters.counters) counters)
   ReplacementEffect.EntryR (EntryR.MkEntryR pat rewrite) -> addFilter pat (entryRewriteReads rewrite)
-  ReplacementEffect.DamageR (DamageR.MkDamageR pat rewrite _ _) ->
+  ReplacementEffect.DamageR (DamageR.MkDamageR pat rewrite _ _ _) ->
     let (filters, quantities) = damageRewriteReads rewrite
      in (DamagePattern.whatSource pat : (Maybe.maybeToList (DamagePattern.whatRecipient pat) <> filters), foldMap (pure . ComparedTo.threshold) (DamagePattern.whatAmount pat) <> quantities)
   -- CR 614.1a's printed subject (Pyramids' "target land"); the rewrite's
@@ -2194,7 +2194,7 @@ replacementRowEffects re = case re of
   ReplacementEffect.EntryR (EntryR.MkEntryR _ rewrite) -> entryRewriteEffects rewrite
   -- CR 615.5's rider and CR 614.1a's instead-effects both, and in that order:
   -- the rider is the card's own field beside the rewrite.
-  ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite riders _) -> Foldable.toList riders <> damageRewriteEffects rewrite
+  ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite riders _ _) -> Foldable.toList riders <> damageRewriteEffects rewrite
   -- CR 603.11's linked trigger resolves as its own ability, entryRewriteEffects'
   -- reason for AsCopy's. A redirect's riders (CR 614.6) are printed only on
   -- static abilities in data/cards/, which no resolution installs.
@@ -2367,7 +2367,7 @@ riderSlotsOf :: Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbi
 riderSlotsOf rider =
   Map.withoutKeys
     (joinSlots (fmap slotsOf (Foldable.toList rider)))
-    (Set.fromList [Binding.eventAmount, Binding.preventedDamageSource])
+    (Set.fromList [Binding.eventAmount, Binding.offeredDamage, Binding.preventedDamageSource])
 
 -- CR 603.3b: is slotsOf's answer the WHOLE of what applying this effect reads off
 -- the resolving object's bindings? A classification of effect SHAPE, never of

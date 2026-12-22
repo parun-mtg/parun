@@ -831,8 +831,8 @@ data Prompt r where
   -- Parun.Engine.Event.Trigger.delayedPending it is CR 101.4c's asking order, the first
   -- named asked first, elided on the count alone.
   OrderTriggers :: Decider.Decider -> PlayerId.PlayerId -> [TriggerEntry.TriggerEntry] -> Prompt [Natural.Natural]
-  -- | CR 122.1c / 614.3: the order a resource counted in whole events or
-  -- applications is offered two or more simultaneous damage events, a
+  -- | CR 101.4c: the order a supply counted in applications (an "If you can't"
+  -- replacement's) is offered two or more simultaneous damage events, a
   -- permutation of their indices; asked only where the order is observable. A
   -- countdown counted in POINTS is divisible and takes AllocateDamage below.
   OrderDamage :: Decider.Decider -> PlayerId.PlayerId -> [DamageEvent.DamageEvent] -> Prompt [Natural.Natural]
@@ -1070,11 +1070,11 @@ data Prompt r where
   -- Response.ChoseRepeat.
   ChooseRepeat :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Natural.Natural -> Prompt OptionalDecision.OptionalDecision
   -- | CR 615.5 / 608.2d: whether a shield's optional additional effect, whose
-  -- source the first ObjectId names, runs for the damage it prevented from the
-  -- source the second names, the Natural being that amount. Elided where
+  -- source the ObjectId names, runs for the damage it prevented from the sources
+  -- the set names, the Natural being that amount. Elided where
   -- Parun.Engine.Resolve.Common.clauseIsImpossible leaves nothing to choose.
   -- Answers as Response.ChosePreventionRider.
-  ChoosePreventionRider :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Natural.Natural -> Prompt OptionalDecision.OptionalDecision
+  ChoosePreventionRider :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Set.Set ObjectId.ObjectId -> Natural.Natural -> Prompt OptionalDecision.OptionalDecision
   -- | CR 615.1a / 614.9: whether an optional prevention ("you may prevent",
   -- Battletide Alchemist) or redirection (Blood of the Martyr) whose source is
   -- the first ObjectId applies to the damage the source the second names would

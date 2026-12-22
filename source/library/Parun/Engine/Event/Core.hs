@@ -2556,7 +2556,7 @@ apply settle batch applied batchPrevented candidate event =
               rewrites
     -- Unreachable: `applies` admits EntryR only against WouldEnter.
     (ReplacementEffect.EntryR {}, _) -> pure (Just event)
-    (ReplacementEffect.DamageR damageR@(DamageR.MkDamageR _ rewrite _ optional), ProposedEvent.WouldDealDamage de) -> do
+    (ReplacementEffect.DamageR damageR@(DamageR.MkDamageR _ rewrite _ optional _), ProposedEvent.WouldDealDamage de) -> do
       -- CR 615.1a's "you may prevent" (Battletide Alchemist) or CR 614.9's
       -- optional redirection (Blood of the Martyr): the row's controller is
       -- asked as it applies, ZoneChangeR's posture above, unless
@@ -2589,23 +2589,11 @@ apply settle batch applied batchPrevented candidate event =
           -- NOT `consume`: a one-use row is spent at the batch's end, by
           -- resolveDamageBatch, so it meets the rest of its source's instance.
           DamageRewrite.PreventAll -> pure Nothing
-          -- CR 122.1c: "prevent that damage and remove a shield counter from it". The
-          -- WHOLE event goes, whatever its amount -- "if a permanent that would be
-          -- dealt damage has more than one shield counter on it, that damage is
-          -- prevented and only one shield counter is removed" -- so this is
-          -- PreventAll's arm plus the removal, and never PreventNext's arithmetic.
-          --
-          -- The counter comes off the DAMAGED permanent, which is this candidate's own
-          -- source: Replacement.admitsRecipient admits the event only when the two are
-          -- the same object.
-          --
-          -- NOT `consume`, for the reason `collect` gives: a permanent's candidate has
-          -- no use to spend. The removal is what spends this one instead, since
-          -- Projection.shieldOf mints the pair only while a counter is there and CR
-          -- 616.1f re-collects.
-          DamageRewrite.PreventRemovingShieldCounter -> do
-            Counters.removeCounters (ReplacementCandidate.controller candidate) (ReplacementCandidate.source candidate) CounterKind.Shield 1
-            pure Nothing
+          -- CR 122.1c: "prevent that damage and remove a shield counter from it".
+          -- The whole event goes, whatever its amount, and the counter comes off
+          -- once for the batch (Replacement.shieldsApplied), so the row stands for
+          -- the batch's other events.
+          DamageRewrite.PreventRemovingShieldCounter -> pure Nothing
           -- Rock Hydra: one counter and 1 damage at a time, as far as the counters go.
           -- Taken here rather than by a CR 615.5 rider, whose removal waits for the
           -- batch's end and whose "that much" is 0 for unpreventable damage
