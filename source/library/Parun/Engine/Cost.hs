@@ -4871,9 +4871,11 @@ manaActivationsOn grants rows effects sources measure pcs pid oid printedCost re
               Activations.times = maybe id min (ActivationRestriction.activationsLeft oid ability restrictions riderGrants gs) (repeatsOf pid oid cost gs),
               Activations.claims = claimsOf Map.empty pid oid (Cost.components cost) gs,
               Activations.life = lifeOwedBy pid oid gs (Cost.components cost),
-              Activations.energy = energyOwedBy (Cost.components cost)
+              Activations.energy = energyOwedBy (Cost.components cost),
+              Activations.counters = 0,
+              Activations.carried = 0
             }
-        else Activations.MkActivations {Activations.times = 0, Activations.claims = [], Activations.life = 0, Activations.energy = 0}
+        else Activations.MkActivations {Activations.times = 0, Activations.claims = [], Activations.life = 0, Activations.energy = 0, Activations.counters = 0, Activations.carried = 0}
 
 -- CR 601.2f's adjustments for a MANA ability's activation cost, gathered where
 -- CR 605.3b leaves no stack window for Parun.Engine.Activate to gather them in.
@@ -5134,13 +5136,16 @@ uncountedCeiling pid oid claims gs component =
         CostComponent.RemoveLoyaltyFromThis _ -> Just 1
         -- Counted by `counterCeiling`, CR 122.1.
         CostComponent.RemoveCountersFromThis _ -> Nothing
-        -- 1, and NOT folded into `counterCeiling`: that ceiling divides the counters
-        -- on `oid`, and this component takes them off ANOTHER permanent, so the
-        -- division would measure the wrong pile. An UNDERSTATEMENT -- a creature with
-        -- nine counters pays Zameck Guildmage's cost nine times -- and the header's
-        -- safe direction. MTGJSON 2026-08-23, a cost removing counters from anything
-        -- but "this" followed by ": Add": no printing.
-        CostComponent.RemoveCounters {} -> Just 1
+        -- Counted by `counterCeiling` where `countersOwedBy` reads it as taking
+        -- them off `oid` itself. Otherwise 1, that ceiling dividing the counters on
+        -- `oid` and this component taking them off ANOTHER permanent. An
+        -- UNDERSTATEMENT -- a creature with nine counters pays Zameck Guildmage's
+        -- cost nine times -- and the header's safe direction. MTGJSON 2026-08-23, a
+        -- cost removing counters from anything but "this" followed by ": Add": no
+        -- printing.
+        CostComponent.RemoveCounters {}
+          | Foldable.null (countersOwedByComponent component) -> Just 1
+          | otherwise -> Nothing
         -- Nothing: this component PUTS counters on, so it spends nothing that runs
         -- out, and repeating it is bounded by whatever else the cost spends. Blight's
         -- arm below and for its reason; a FENCE, no mana ability in `data/cards/`
@@ -6037,6 +6042,9 @@ countersOwedByComponent component = case component of
     -- Off another permanent, RemoveCounters' reason below, or an amount not
     -- yet announced, which fixes no number to divide by.
     CountersOnThis.MkCountersOnThis {} -> []
+  -- Off the object itself where the criterion is the source alone
+  -- (Morselhoarder, Petalmane Baku at an announced X).
+  CostComponent.RemoveCounters (CountersFromPermanents.MkCountersFromPermanents (ObjectCount.Exactly (CostAmount.Fixed n)) (WhichCounters.OfKind kind) Filter.Type.IsSource _ Nothing) -> [(kind, n)]
   -- Zero, and that is the header's "off the object it is on": this component
   -- takes its counters off ANOTHER permanent, so `counterCeiling`'s division of
   -- `oid`'s counters has nothing to learn from it.
