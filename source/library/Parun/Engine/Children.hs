@@ -986,8 +986,8 @@ quantityChildren children quantity =
         Quantity.NotedNumber reader -> fmap Quantity.NotedNumber (traverse (player children) reader)
         Quantity.ManaSpent _ -> pure quantity
         Quantity.WasToken -> pure quantity
-        Quantity.WasAttacking -> pure quantity
-        Quantity.WasBlocking -> pure quantity
+        Quantity.WasAttacking _ -> pure quantity
+        Quantity.WasBlocking _ -> pure quantity
         Quantity.WasBlockedThisTurn -> pure quantity
         Quantity.Convokers -> pure quantity
         Quantity.ControlGained window ref -> fmap (Quantity.ControlGained window) (player children ref)

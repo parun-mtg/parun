@@ -370,6 +370,8 @@ library
     Parun.Codec.Blight
     Parun.Codec.BlightCost
     Parun.Codec.BlockChoice
+    Parun.Codec.BlockCompany
+    Parun.Codec.BlockCompanySpec
     Parun.Codec.BlockCost
     Parun.Codec.BlockCostSpec
     Parun.Codec.BlockCount
@@ -2944,6 +2946,7 @@ library
     Parun.Types.Blight
     Parun.Types.BlightCost
     Parun.Types.BlockChoice
+    Parun.Types.BlockCompany
     Parun.Types.BlockCost
     Parun.Types.BlockCount
     Parun.Types.BlockersAre

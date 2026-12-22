@@ -2181,6 +2181,7 @@ inCombatAt atEvent oid view
               Filter.attackingPlaneswalkerController = Filter.attackingPlaneswalkerController stood,
               Filter.attackingBattleProtector = Filter.attackingBattleProtector stood,
               Filter.blocking = Filter.blocking stood,
+              Filter.blockingAlone = Filter.blockingAlone stood,
               Filter.blockStatus = Filter.blockStatus stood,
               Filter.blockers = Filter.blockers stood,
               Filter.blocked = Filter.blocked stood,
@@ -6274,8 +6275,8 @@ quantityReads q = case q of
   Quantity.Type.NotedNumber _ -> Set.empty
   Quantity.Type.ManaSpent _ -> Set.empty
   Quantity.Type.WasToken -> Set.empty
-  Quantity.Type.WasAttacking -> Set.empty
-  Quantity.Type.WasBlocking -> Set.empty
+  Quantity.Type.WasAttacking _ -> Set.empty
+  Quantity.Type.WasBlocking _ -> Set.empty
   Quantity.Type.WasBlockedThisTurn -> Set.empty
   Quantity.Type.Convokers -> Set.empty
   Quantity.Type.ControlGained _ _ -> Set.empty

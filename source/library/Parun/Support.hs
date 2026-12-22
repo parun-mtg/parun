@@ -2054,6 +2054,7 @@ stubView table oid =
                 Filter.attackingBattleProtector = Nothing,
                 Filter.declaredAttackedBy = Set.empty,
                 Filter.blocking = False,
+                Filter.blockingAlone = False,
                 Filter.blockStatus = Nothing,
                 Filter.blockers = Set.empty,
                 Filter.blocked = Set.empty,

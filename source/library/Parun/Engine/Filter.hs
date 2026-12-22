@@ -394,6 +394,8 @@ data View = MkView
     -- Combat.blockers is keyed by attacker, and a blocking creature is a MEMBER
     -- of some attacker's set.
     blocking :: Bool,
+    -- CR 506.5: is it blocking, and no other creature?
+    blockingAlone :: Bool,
     -- CR 509.1h: is this candidate a blocked or an unblocked creature right
     -- now, or neither -- not attacking, or blockers not yet declared? Read from
     -- TurnRegisters.combat like the two above, and off the same map `blocking`
@@ -1262,6 +1264,7 @@ nobodyView =
       declaredAttackedBy = Set.empty,
       -- CR 509.1a: only a creature can block, either.
       blocking = False,
+      blockingAlone = False,
       -- CR 509.1h: block status is a status of an ATTACKING creature, and by CR
       -- 506.3 a player never is one.
       blockStatus = Nothing,
