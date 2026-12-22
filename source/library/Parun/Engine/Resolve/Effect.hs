@@ -2761,7 +2761,8 @@ loopOffers runSubgame resolving source controller offerOf legalFor members gate 
 --
 -- `inTurn` keeps each payment as it is rehearsed: a loop's offer of mana alone,
 -- Whirlwind Denial's ruling (2020-01-24), "then pays that amount. Then each
--- other opponent in turn order does the same". The scenario
+-- other opponent in turn order does the same", read for every such loop:
+-- docs/decisions/whether-a-loops-mana-payments-are-made-in-turn.md. The scenario
 -- whirlwind-denial-an-opponent-pays-before-the-next-one-chooses proves it.
 payRehearsed :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> (PlayerId.PlayerId -> PaymentSubject.PaymentSubject) -> Bool -> Bool -> (Seq.Seq (PlayerId.PlayerId, ((Seq.Seq (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient), Cost.Type.Cost Keyword.Type.Keyword, [Response.Response]), Maybe (Map.Map SlotName.SlotName Binding.Type.Binding)), x)) -> PlayerId.PlayerId -> Game.Type.Game ((Seq.Seq (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient), Cost.Type.Cost Keyword.Type.Keyword, [Response.Response]), Maybe (Map.Map SlotName.SlotName Binding.Type.Binding)), x)) -> [PlayerId.PlayerId] -> Game.Type.Game (Seq.Seq (PlayerId.PlayerId, ((Seq.Seq (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient), Cost.Type.Cost Keyword.Type.Keyword, [Response.Response]), Maybe (Map.Map SlotName.SlotName Binding.Type.Binding)), x)))
 payRehearsed runSubgame source subjectOf inTurn looped rehearse payers = do
