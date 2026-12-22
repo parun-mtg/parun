@@ -1590,6 +1590,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
                 CastOffer.Type.MkCastOffer
                   { CastOffer.Type.transformed = True,
                     CastOffer.Type.withoutPayingManaCost = True,
+                    CastOffer.Type.payingManaValue = Nothing,
                     CastOffer.Type.payingInstead = Nothing,
                     CastOffer.Type.spending = ManaSpending.AsProduced,
                     CastOffer.Type.restriction = Nothing,

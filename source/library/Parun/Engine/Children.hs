@@ -1737,9 +1737,10 @@ voteChoicesChildren c choices = case choices of
 -- and the keyword it is offered by.
 castOfferChildren :: (Applicative f) => EffectChildren card ability f -> CastOffer.CastOffer -> f CastOffer.CastOffer
 castOfferChildren c offer = case offer of
-  CastOffer.MkCastOffer transformed withoutPaying payingInstead spending restriction offeredBy faceDown payableFromSpent reduction ->
+  CastOffer.MkCastOffer transformed withoutPaying payingInstead payingManaValue spending restriction offeredBy faceDown payableFromSpent reduction ->
     CastOffer.MkCastOffer transformed withoutPaying
       <$> traverse (onCost c) payingInstead
+      <*> pure payingManaValue
       <*> pure spending
       <*> traverse (onFilter c) restriction
       <*> traverse (onKeyword c) offeredBy
