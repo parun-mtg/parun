@@ -226,6 +226,8 @@ exist and on an entry the index misses.
 - [Whether a station power multiplier raises a toughness stationer](whether-a-station-power-multiplier-raises-a-toughness-stationer.md)
 - [Whether a described one-hit shield covers two sources at once](whether-a-described-one-hit-shield-covers-two-sources-at-once.md)
 - [Whether a one-use doubling covers every event of its instance](whether-a-one-use-doubling-covers-every-event-of-its-instance.md)
+- [Whether a one-use replacement covers every simultaneous hit](whether-a-one-use-replacement-covers-every-simultaneous-hit.md)
+- [Which simultaneous hits the chosen of two one-use replacements covers](which-simultaneous-hits-the-chosen-of-two-one-use-replacements-covers.md)
 - [Whether a reversed craft activation fires Market Gnome](whether-a-reversed-craft-activation-fires-market-gnome.md)
 - [Whether "players being attacked" are only the attacking player's](whether-players-being-attacked-are-only-the-attacking-players.md)
 - [Whose planeswalker an opponent "attacked" this turn](whose-planeswalker-an-opponent-attacked-this-turn.md)

@@ -95,7 +95,10 @@ freshCandidates affecting asOf gs batch allowances applied prevented split event
       -- them has nothing left to move.
       cardsLeft candidate = Map.null split || not (Foldable.all (\x -> Map.member x split) (cardPrintings gs event) && Replacement.cardComponentsOnly asOf gs event candidate)
       answered candidate = Replacement.declinedEarlier prevented candidate event || Replacement.ceilingLeft gs prevented candidate event == Just 0
-   in List.partition answered (filter (\candidate -> unused candidate && notSibling candidate && cardsLeft candidate && not (Replacement.allocatedOut allowances candidate)) (Replacement.applicable affecting asOf gs event))
+      (closed, open) = List.partition answered (filter (\candidate -> unused candidate && notSibling candidate && cardsLeft candidate && not (Replacement.allocatedOut allowances candidate)) (Replacement.applicable affecting asOf gs event))
+   in -- Not recorded as applied, unlike `closed`: a row passed over here has not
+      -- had its CR 614.5 opportunity, and may yet meet the damage elsewhere.
+      (closed, Replacement.withoutPassedOver gs prevented event open)
 
 -- CR 616.1 / 608.2f: one action creating through several createTokens calls
 -- (Event.together) is one event with one order, so of the rows the player

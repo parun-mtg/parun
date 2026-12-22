@@ -337,6 +337,7 @@ import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Types.RemoveFromCombat as RemoveFromCombat
 import qualified Parun.Types.Repeat as Repeat
+import qualified Parun.Types.Replace as Replace
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.RequireAttack as RequireAttack
 import qualified Parun.Types.RequireBlock as RequireBlock
@@ -1036,6 +1037,24 @@ turnSkipOffends card =
 -- | A SkipPhase naming any whole turn and never spent.
 unspentTurnSkip :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 unspentTurnSkip = maybe False ((== Uses.Unlimited) . SkipPhase.uses) . turnSkip
+
+-- Is this a one-use damage replacement whose own effects read the replaced
+-- damage: its amount, or its recipient off the event rather than a target slot?
+oneUseReadsDamage :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
+oneUseReadsDamage effect =
+  Foldable.any
+    (Foldable.any (\slot -> Foldable.elem slot [Binding.eventAmount, Binding.sparedPermanent, Binding.triggerPlayer]) . Map.keys . Resolve.slotsOf)
+    (oneUseDamageEffects effect)
+
+-- The effects a one-use damage replacement runs in the damage's place; empty
+-- for any other effect.
+oneUseDamageEffects :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
+oneUseDamageEffects effect = case effect of
+  Effect.Replace replace
+    | Replace.uses replace == Uses.Once,
+      ReplacementEffect.DamageR (DamageR.MkDamageR _ (DamageRewrite.RunEffects effects ifCant) _ _) <- Replace.effect replace ->
+        Foldable.toList (effects <> ifCant)
+  _ -> []
 
 -- | The whole beginning phase as a PhaseSelector encodes.
 beginningPhaseJson :: Value.Value
@@ -4443,6 +4462,22 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             ReplacementEffect.PhaseR phasePattern {PhaseR.phases = (PhaseR.phases phasePattern) {PhasePattern.whosePhase = ControllerRelation.Neighbor (Neighbor.MkNeighbor SeatSide.Leftward PlayerRelation.AnyPlayer) Nothing}}
           other -> other
     Spec.assertBool s (Foldable.any (engineOnlyOffends . toTheLeft) (CardSpec.cardReplacementEffects card)) "and so is one watching the player to your left"
+  -- Unprinted: Parun.Engine.Event.Core queues a one-use damage replacement's
+  -- effects once, off the first of the simultaneous hits it replaces, so one
+  -- reading "that much" would need them summed. Soul Echo's reads it for the
+  -- whole turn; made one-use, it is rejected.
+  Spec.it s "no one-use damage replacement's effects read the damage" $ do
+    soulEcho <- S.printingOf s registry "Soul Echo"
+    let offenders = fmap fst (filter (Foldable.any (Foldable.any oneUseReadsDamage . CardSpec.surveyedAuthoredEffects) . snd) pool)
+        seen = fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any (Foldable.any (not . Foldable.null . oneUseDamageEffects) . CardSpec.surveyedAuthoredEffects) . snd) pool)
+        authored = CardSpec.cardAuthoredEffects (S.combinedFace soulEcho)
+        once effect = case effect of
+          Effect.Replace replace -> Effect.Replace replace {Replace.uses = Uses.Once}
+          other -> other
+    Spec.assertBool s (Foldable.elem (CardName.MkCardName (Text.pack "Kill-Suit Cultist")) seen) "the sweep sees Kill-Suit Cultist's"
+    Spec.assertEqWith s "none reads it" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertBool s (not (Foldable.any oneUseReadsDamage authored)) "the real Soul Echo is accepted"
+    Spec.assertBool s (Foldable.any (oneUseReadsDamage . once) authored) "and the same card made one-use is rejected"
   -- CR 500.11 / 614.10a: Engine.walkToNextTurn and takeMarkedTurn look again
   -- after every skipped turn, so a mandatory turn skip that is never spent would
   -- loop them forever. See turnSkipOffends.
