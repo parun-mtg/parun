@@ -40,19 +40,33 @@
               {
                 "clauses": [
                   {
+                    "effects": [
+                      {
+                        "type": "BindAmount",
+                        "value": {
+                          "quantity": {
+                            "type": "AgainstSlot",
+                            "value": {
+                              "quantity": {
+                                "type": "Measure",
+                                "value": "Power"
+                              },
+                              "slot": "self"
+                            }
+                          },
+                          "slot": "power"
+                        }
+                      }
+                    ]
+                  },
+                  {
                     "condition": {
                       "type": "Compares",
                       "value": {
                         "comparison": "AtMost",
                         "measured": {
-                          "type": "AgainstSlot",
-                          "value": {
-                            "quantity": {
-                              "type": "Measure",
-                              "value": "Power"
-                            },
-                            "slot": "self"
-                          }
+                          "type": "InSlot",
+                          "value": "power"
                         },
                         "threshold": {
                           "type": "Literal",
@@ -82,14 +96,8 @@
                       "value": {
                         "comparison": "AtLeast",
                         "measured": {
-                          "type": "AgainstSlot",
-                          "value": {
-                            "quantity": {
-                              "type": "Measure",
-                              "value": "Power"
-                            },
-                            "slot": "self"
-                          }
+                          "type": "InSlot",
+                          "value": "power"
                         },
                         "threshold": {
                           "type": "Literal",

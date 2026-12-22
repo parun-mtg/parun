@@ -92,6 +92,90 @@
               {
                 "clauses": [
                   {
+                    "effects": [
+                      {
+                        "type": "BindAmount",
+                        "value": {
+                          "quantity": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "HasColor",
+                                    "value": "Red"
+                                  },
+                                  {
+                                    "type": "HeldBy",
+                                    "value": {
+                                      "holder": "Controller",
+                                      "relation": "You"
+                                    }
+                                  }
+                                ]
+                              },
+                              "scope": {
+                                "type": "InZone",
+                                "value": {
+                                  "player": {
+                                    "type": "Relative",
+                                    "value": "AnyPlayer"
+                                  },
+                                  "zone": "Battlefield"
+                                }
+                              }
+                            }
+                          },
+                          "slot": "red"
+                        }
+                      },
+                      {
+                        "type": "BindAmount",
+                        "value": {
+                          "quantity": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "HasColor",
+                                    "value": "Green"
+                                  },
+                                  {
+                                    "type": "HeldBy",
+                                    "value": {
+                                      "holder": "Controller",
+                                      "relation": "You"
+                                    }
+                                  }
+                                ]
+                              },
+                              "scope": {
+                                "type": "InZone",
+                                "value": {
+                                  "player": {
+                                    "type": "Relative",
+                                    "value": "AnyPlayer"
+                                  },
+                                  "zone": "Battlefield"
+                                }
+                              }
+                            }
+                          },
+                          "slot": "green"
+                        }
+                      }
+                    ]
+                  },
+                  {
                     "condition": {
                       "type": "Any",
                       "value": [
@@ -100,38 +184,8 @@
                           "value": {
                             "comparison": "Exactly",
                             "measured": {
-                              "type": "Count",
-                              "value": {
-                                "aggregation": {
-                                  "type": "Members"
-                                },
-                                "filter": {
-                                  "type": "And",
-                                  "value": [
-                                    {
-                                      "type": "HasColor",
-                                      "value": "Red"
-                                    },
-                                    {
-                                      "type": "HeldBy",
-                                      "value": {
-                                        "holder": "Controller",
-                                        "relation": "You"
-                                      }
-                                    }
-                                  ]
-                                },
-                                "scope": {
-                                  "type": "InZone",
-                                  "value": {
-                                    "player": {
-                                      "type": "Relative",
-                                      "value": "AnyPlayer"
-                                    },
-                                    "zone": "Battlefield"
-                                  }
-                                }
-                              }
+                              "type": "InSlot",
+                              "value": "red"
                             },
                             "threshold": {
                               "type": "Literal",
@@ -144,38 +198,8 @@
                           "value": {
                             "comparison": "Exactly",
                             "measured": {
-                              "type": "Count",
-                              "value": {
-                                "aggregation": {
-                                  "type": "Members"
-                                },
-                                "filter": {
-                                  "type": "And",
-                                  "value": [
-                                    {
-                                      "type": "HasColor",
-                                      "value": "Green"
-                                    },
-                                    {
-                                      "type": "HeldBy",
-                                      "value": {
-                                        "holder": "Controller",
-                                        "relation": "You"
-                                      }
-                                    }
-                                  ]
-                                },
-                                "scope": {
-                                  "type": "InZone",
-                                  "value": {
-                                    "player": {
-                                      "type": "Relative",
-                                      "value": "AnyPlayer"
-                                    },
-                                    "zone": "Battlefield"
-                                  }
-                                }
-                              }
+                              "type": "InSlot",
+                              "value": "green"
                             },
                             "threshold": {
                               "type": "Literal",
@@ -226,38 +250,8 @@
                           "value": {
                             "comparison": "AtLeast",
                             "measured": {
-                              "type": "Count",
-                              "value": {
-                                "aggregation": {
-                                  "type": "Members"
-                                },
-                                "filter": {
-                                  "type": "And",
-                                  "value": [
-                                    {
-                                      "type": "HasColor",
-                                      "value": "Red"
-                                    },
-                                    {
-                                      "type": "HeldBy",
-                                      "value": {
-                                        "holder": "Controller",
-                                        "relation": "You"
-                                      }
-                                    }
-                                  ]
-                                },
-                                "scope": {
-                                  "type": "InZone",
-                                  "value": {
-                                    "player": {
-                                      "type": "Relative",
-                                      "value": "AnyPlayer"
-                                    },
-                                    "zone": "Battlefield"
-                                  }
-                                }
-                              }
+                              "type": "InSlot",
+                              "value": "red"
                             },
                             "threshold": {
                               "type": "Literal",
@@ -270,38 +264,8 @@
                           "value": {
                             "comparison": "AtLeast",
                             "measured": {
-                              "type": "Count",
-                              "value": {
-                                "aggregation": {
-                                  "type": "Members"
-                                },
-                                "filter": {
-                                  "type": "And",
-                                  "value": [
-                                    {
-                                      "type": "HasColor",
-                                      "value": "Green"
-                                    },
-                                    {
-                                      "type": "HeldBy",
-                                      "value": {
-                                        "holder": "Controller",
-                                        "relation": "You"
-                                      }
-                                    }
-                                  ]
-                                },
-                                "scope": {
-                                  "type": "InZone",
-                                  "value": {
-                                    "player": {
-                                      "type": "Relative",
-                                      "value": "AnyPlayer"
-                                    },
-                                    "zone": "Battlefield"
-                                  }
-                                }
-                              }
+                              "type": "InSlot",
+                              "value": "green"
                             },
                             "threshold": {
                               "type": "Literal",

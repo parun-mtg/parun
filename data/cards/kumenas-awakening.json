@@ -51,19 +51,33 @@
               {
                 "clauses": [
                   {
+                    "effects": [
+                      {
+                        "type": "BindAmount",
+                        "value": {
+                          "quantity": {
+                            "type": "HasPlayerDesignation",
+                            "value": {
+                              "designation": "CitysBlessing",
+                              "player": {
+                                "type": "Relative",
+                                "value": "You"
+                              }
+                            }
+                          },
+                          "slot": "blessed"
+                        }
+                      }
+                    ]
+                  },
+                  {
                     "condition": {
                       "type": "Compares",
                       "value": {
                         "comparison": "AtMost",
                         "measured": {
-                          "type": "HasPlayerDesignation",
-                          "value": {
-                            "designation": "CitysBlessing",
-                            "player": {
-                              "type": "Relative",
-                              "value": "You"
-                            }
-                          }
+                          "type": "InSlot",
+                          "value": "blessed"
                         },
                         "threshold": {
                           "type": "Literal",
@@ -93,14 +107,8 @@
                       "value": {
                         "comparison": "AtLeast",
                         "measured": {
-                          "type": "HasPlayerDesignation",
-                          "value": {
-                            "designation": "CitysBlessing",
-                            "player": {
-                              "type": "Relative",
-                              "value": "You"
-                            }
-                          }
+                          "type": "InSlot",
+                          "value": "blessed"
                         },
                         "threshold": {
                           "type": "Literal",
