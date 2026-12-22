@@ -93,9 +93,11 @@ import qualified Parun.Codec.EntersTriggerSpec
 import qualified Parun.Codec.EntersWithSpec
 import qualified Parun.Codec.EntrantSpec
 import qualified Parun.Codec.EntriesTriggerSpec
+import qualified Parun.Codec.EntryActSpec
 import qualified Parun.Codec.EntryAttackSpec
 import qualified Parun.Codec.EntryBlockSpec
 import qualified Parun.Codec.EntryControllerSpec
+import qualified Parun.Codec.EntryExtentSpec
 import qualified Parun.Codec.EntryFlipSpec
 import qualified Parun.Codec.EntryHostSpec
 import qualified Parun.Codec.EntryLinkSpec
@@ -235,10 +237,12 @@ spec s = do
   Parun.Codec.EntryOriginSpec.spec s
   Parun.Codec.EntersWithSpec.spec s
   Parun.Codec.EntrantSpec.spec s
+  Parun.Codec.EntryActSpec.spec s
   Parun.Codec.EntryAttackSpec.spec s
   Parun.Codec.EntryBlockSpec.spec s
   Parun.Codec.EntryHostSpec.spec s
   Parun.Codec.EntryControllerSpec.spec s
+  Parun.Codec.EntryExtentSpec.spec s
   Parun.Codec.EntryFlipSpec.spec s
   Parun.Codec.EntryOptionSpec.spec s
   Parun.Codec.EntryPriceSpec.spec s

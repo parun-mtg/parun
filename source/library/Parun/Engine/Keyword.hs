@@ -21,6 +21,7 @@ import qualified Parun.Engine.Earthbend as Earthbend
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityName as AbilityName
+import qualified Parun.Types.ActOnPermanents as ActOnPermanents
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
 import qualified Parun.Types.Activator as Activator
@@ -135,9 +136,11 @@ import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Emerge as Emerge
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.EntersTrigger as EntersTrigger
+import qualified Parun.Types.EntryAct as EntryAct
 import qualified Parun.Types.EntryAttack as EntryAttack
 import qualified Parun.Types.EntryController as EntryController
 import qualified Parun.Types.EntryCounter as EntryCounter
+import qualified Parun.Types.EntryExtent as EntryExtent
 import qualified Parun.Types.EntryR as EntryR
 import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.EntryRiders as EntryRiders
@@ -259,10 +262,8 @@ import qualified Parun.Types.ReturnPermanents as ReturnPermanents
 import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.RevealAnyNumber as RevealAnyNumber
 import qualified Parun.Types.Sacrifice as Sacrifice
-import qualified Parun.Types.SacrificeAnyNumber as SacrificeAnyNumber
 import qualified Parun.Types.SacrificeCause as SacrificeCause
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
-import qualified Parun.Types.SacrificeExtent as SacrificeExtent
 import qualified Parun.Types.Sacrificer as Sacrificer
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Search as Search
@@ -919,7 +920,7 @@ expansionOf keyword = case keyword of
   Keyword.Wither -> mempty
   Keyword.Devour devour ->
     mempty
-      { -- CR 702.82a's and CR 702.82c's whole content: the SacrificeAnyNumber row a
+      { -- CR 702.82a's and CR 702.82c's whole content: the ActOnPermanents row a
         -- CARD writes (Shimatsu the Bloodcloaked), with the payload's N as the
         -- per-sacrifice multiplier and the filter rule 702.82a's "creatures" or rule
         -- 702.82c's quality (Caprichrome's artifacts). Filter.IsSource for riot's
@@ -941,7 +942,7 @@ expansionOf keyword = case keyword of
           let each = case Devour.count devour of
                 DevourCount.Fixed n -> Quantity.Literal (toInteger n)
                 DevourCount.Devoured -> Quantity.InSlot Binding.devouredThisWay
-           in perInstance [ReplacementEffect.EntryR (EntryR.MkEntryR Filter.IsSource (EntryRewrite.SacrificeAnyNumber (SacrificeAnyNumber.MkSacrificeAnyNumber {SacrificeAnyNumber.filter = Maybe.fromMaybe (Filter.HasCardType CardType.Creature) (Devour.quality devour), SacrificeAnyNumber.kind = Just CounterKind.PlusOnePlusOne, SacrificeAnyNumber.each = each, SacrificeAnyNumber.cause = SacrificeCause.Devour, SacrificeAnyNumber.extent = SacrificeExtent.AnyNumber})))]
+           in perInstance [ReplacementEffect.EntryR (EntryR.MkEntryR Filter.IsSource (EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents {ActOnPermanents.filter = Maybe.fromMaybe (Filter.HasCardType CardType.Creature) (Devour.quality devour), ActOnPermanents.kind = Just CounterKind.PlusOnePlusOne, ActOnPermanents.each = each, ActOnPermanents.act = EntryAct.Sacrifice SacrificeCause.Devour, ActOnPermanents.extent = EntryExtent.AnyNumber})))]
       }
   Keyword.Exalted -> mempty {KeywordExpansion.triggered = perInstance [exalted]}
   Keyword.Unearth cost ->

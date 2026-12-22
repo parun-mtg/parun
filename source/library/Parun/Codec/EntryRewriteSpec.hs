@@ -14,6 +14,7 @@ import qualified Parun.Codec.GrantedAbility as GrantedAbility
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.ActOnPermanents as ActOnPermanents
 import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
@@ -31,6 +32,8 @@ import qualified Parun.Types.CopyRecipient as CopyRecipient
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Effect as Effect.Type
 import qualified Parun.Types.EntersWith as EntersWith
+import qualified Parun.Types.EntryAct as EntryAct
+import qualified Parun.Types.EntryExtent as EntryExtent
 import qualified Parun.Types.EntryFlip as EntryFlip
 import qualified Parun.Types.EntryOption as EntryOption
 import qualified Parun.Types.EntryPrice as EntryPrice
@@ -49,9 +52,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RevealAnyNumber as RevealAnyNumber
-import qualified Parun.Types.SacrificeAnyNumber as SacrificeAnyNumber
 import qualified Parun.Types.SacrificeCause as SacrificeCause
-import qualified Parun.Types.SacrificeExtent as SacrificeExtent
 import qualified Parun.Types.SetPowerToughness as SetPowerToughness
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
@@ -345,21 +346,21 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
   -- criterion the chosen permanents must match -- Shimatsu the Bloodcloaked's is
   -- "any number of permanents", the empty conjunction -- and the counter kind the
   -- count buys.
-  Spec.it s "SacrificeAnyNumber (Shimatsu the Bloodcloaked)" $
+  Spec.it s "ActOnPermanents (Shimatsu the Bloodcloaked)" $
     Common.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
-      (EntryRewrite.SacrificeAnyNumber (SacrificeAnyNumber.MkSacrificeAnyNumber (Filter.And []) (Just CounterKind.PlusOnePlusOne) (Quantity.Literal 1) SacrificeCause.Ordinary SacrificeExtent.AnyNumber))
-      " {\"type\":\"SacrificeAnyNumber\",\"value\":{\"each\":{\"type\":\"Literal\",\"value\":1},\"filter\":{\"type\":\"And\",\"value\":[]},\"kind\":{\"type\":\"PlusOnePlusOne\"}}} "
+      (EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents (Filter.And []) (Just CounterKind.PlusOnePlusOne) (Quantity.Literal 1) (EntryAct.Sacrifice SacrificeCause.Ordinary) EntryExtent.AnyNumber))
+      " {\"type\":\"ActOnPermanents\",\"value\":{\"act\":{\"type\":\"Sacrifice\",\"value\":\"Ordinary\"},\"each\":{\"type\":\"Literal\",\"value\":1},\"filter\":{\"type\":\"And\",\"value\":[]},\"kind\":{\"type\":\"PlusOnePlusOne\"}}} "
   -- The same rewrite buying no counters: Wood Elemental's count is read back by
   -- a characteristic-defining ability instead (CR 208.2a), so the second element
   -- is null. Its criterion is the narrowing one -- an untapped Forest (CR 110.5).
-  Spec.it s "SacrificeAnyNumber with no counters (Wood Elemental)" $
+  Spec.it s "ActOnPermanents with no counters (Wood Elemental)" $
     Common.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
-      (EntryRewrite.SacrificeAnyNumber (SacrificeAnyNumber.MkSacrificeAnyNumber (Filter.And [Filter.HasSubtype Subtype.Forest, Filter.Not Filter.IsTapped]) Nothing (Quantity.Literal 1) SacrificeCause.Ordinary SacrificeExtent.AnyNumber))
-      " {\"type\":\"SacrificeAnyNumber\",\"value\":{\"each\":{\"type\":\"Literal\",\"value\":1},\"filter\":{\"type\":\"And\",\"value\":[{\"type\":\"HasSubtype\",\"value\":\"Forest\"},{\"type\":\"Not\",\"value\":{\"type\":\"IsTapped\"}}]},\"kind\":null}} "
+      (EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents (Filter.And [Filter.HasSubtype Subtype.Forest, Filter.Not Filter.IsTapped]) Nothing (Quantity.Literal 1) (EntryAct.Sacrifice SacrificeCause.Ordinary) EntryExtent.AnyNumber))
+      " {\"type\":\"ActOnPermanents\",\"value\":{\"act\":{\"type\":\"Sacrifice\",\"value\":\"Ordinary\"},\"each\":{\"type\":\"Literal\",\"value\":1},\"filter\":{\"type\":\"And\",\"value\":[{\"type\":\"HasSubtype\",\"value\":\"Forest\"},{\"type\":\"Not\",\"value\":{\"type\":\"IsTapped\"}}]},\"kind\":null}} "
   -- CR 614.1a / 614.12: Heart of Yavimaya's "sacrifice a Forest instead".
   Spec.it s "PayToEnter (Heart of Yavimaya)" $
     Common.assertCodec

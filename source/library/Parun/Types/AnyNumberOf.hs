@@ -7,7 +7,8 @@ module Parun.Types.AnyNumberOf where
 data AnyNumberOf
   = -- | CR 608.2d: the matching permanents, or exiled cards, a resolving effect
     -- acts on or binds (Parun.Types.ChosenPermanents at HowMany.UpTo). Not
-    -- targets (CR 115.1, CR 115.10a).
+    -- targets (CR 115.1, CR 115.10a). Also the permanents an entering
+    -- permanent removes counters from (CR 614.1c, Parun.Types.EntryAct).
     Permanents
   | -- | CR 608.2d: the cards of a bound group an "up to" ChosenCardFromAmong
     -- takes.

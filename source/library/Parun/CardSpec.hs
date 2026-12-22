@@ -81,6 +81,7 @@ import qualified Parun.Support as S
 import qualified Parun.Trustworthy.Directory as Directory
 import qualified Parun.Types.AbilityAddsMana as AbilityAddsMana
 import qualified Parun.Types.AbilityName as AbilityName
+import qualified Parun.Types.ActOnPermanents as ActOnPermanents
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.ActivateManaAbilities as ActivateManaAbilities
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
@@ -560,7 +561,6 @@ import qualified Parun.Types.RollTotalsThisTurn as RollTotalsThisTurn
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.RulePermission as RulePermission
 import qualified Parun.Types.Sacrifice as Sacrifice
-import qualified Parun.Types.SacrificeAnyNumber as SacrificeAnyNumber
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
 import qualified Parun.Types.Scaling as Scaling
@@ -5305,7 +5305,7 @@ entryRewriteFilters entryRewrite = case entryRewrite of
   -- the entering permanent takes one of per sacrifice, which may be a whole
   -- Keyword carrying a Filter (see #2728), and the multiplier beside them, which
   -- is a Quantity and so reaches Filters the way withCountersFilters' do.
-  EntryRewrite.SacrificeAnyNumber (SacrificeAnyNumber.MkSacrificeAnyNumber f kind each _ _) -> unframed [f] <> Foldable.concatMap counterKindFilters (Maybe.maybeToList kind) <> quantityFilters each
+  EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents f kind each _ _) -> unframed [f] <> Foldable.concatMap counterKindFilters (Maybe.maybeToList kind) <> quantityFilters each
   EntryRewrite.PayToEnter (PayToEnter.MkPayToEnter _ f _) -> unframed [f]
   EntryRewrite.RevealAnyNumber (RevealAnyNumber.MkRevealAnyNumber f _ _) -> unframed [f]
   -- CR 614.1c's as-enters effects hold no Filter of their own; the ones inside

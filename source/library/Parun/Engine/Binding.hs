@@ -493,7 +493,7 @@ thoseKinds = SlotName.MkSlotName (Text.pack "thoseKinds")
 -- of DEPARTURES (CR 400.7), so its Scope.OverBound count reads each one's CR
 -- 608.2h last known information:
 -- data/scenarios/planechase/wood-elemental-under-jund-counts-a-devoured-forest-token-by-last-known-information.json
--- proves it. Stamped by Parun.Engine.Event's EntryRewrite.SacrificeAnyNumber
+-- proves it. Stamped by Parun.Engine.Event's EntryRewrite.ActOnPermanents
 -- arm on the entering permanent itself, which is where its static abilities
 -- read it (Parun.Engine.SourceContext.staticContext): a trigger's slot objects
 -- are its own, and Parun.AbilitySlotLintSpec's triggered lint rejects one
@@ -526,7 +526,7 @@ devoured = SlotName.MkSlotName (Text.pack "thatDevoured")
 -- CR 702.82b: ONE devour instance's count, "devoured this way" -- what Thromok
 -- the Insatiable's restated N reads, which counting `devoured` would
 -- overstate under a second instance. Bound only in the context its own
--- multiplier is evaluated in (Parun.Engine.Event's SacrificeAnyNumber arm),
+-- multiplier is evaluated in (Parun.Engine.Event's ActOnPermanents arm),
 -- never on an object. Not a target: the same sweep as eventAmount.
 devouredThisWay :: SlotName.SlotName
 devouredThisWay = SlotName.MkSlotName (Text.pack "thatManyDevouredThisWay")

@@ -215,7 +215,7 @@ tracksLore pc = isSaga pc && not (Foldable.null (chaptersOf pc))
 -- Saga with `1 + chosen` lore counters.
 --
 -- Rule 702.155b's TWO sentences are ONE EntryRewrite.ReadAhead row and not two,
--- for the reason EntryRewrite.SacrificeAnyNumber's haddock gives: two rows
+-- for the reason EntryRewrite.ActOnPermanents's haddock gives: two rows
 -- modifying one entry compete for a CR 616.1e order chosen by the applying
 -- player, so the counter-placing row could be applied before the number was
 -- chosen.

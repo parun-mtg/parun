@@ -40,6 +40,7 @@ import qualified Parun.Engine.SourceContext as SourceContext
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Types.AbilityName as AbilityName
+import qualified Parun.Types.ActOnPermanents as ActOnPermanents
 import qualified Parun.Types.ActivateManaAbilities as ActivateManaAbilities
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
@@ -314,7 +315,6 @@ import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.RevealAnyNumber as RevealAnyNumber
 import qualified Parun.Types.RollDie as RollDie
 import qualified Parun.Types.RollExtreme as RollExtreme
-import qualified Parun.Types.SacrificeAnyNumber as SacrificeAnyNumber
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.Scaling as Scaling
 import qualified Parun.Types.Scratch as Scratch
@@ -1954,7 +1954,7 @@ entryRewriteReads rewrite = case rewrite of
   -- BOTH halves: the permanents the sacrifice may take, and CR 702.82a's
   -- per-sacrifice multiplier beside them, which is a Quantity that may name a
   -- slot exactly as the WithCounters arm above is.
-  EntryRewrite.SacrificeAnyNumber sacrifice -> ([SacrificeAnyNumber.filter sacrifice], [SacrificeAnyNumber.each sacrifice])
+  EntryRewrite.ActOnPermanents sacrifice -> ([ActOnPermanents.filter sacrifice], [ActOnPermanents.each sacrifice])
   EntryRewrite.PayToEnter payment -> ([PayToEnter.filter payment], [])
   -- The cards the reveal may show, the sacrifice's shape one zone over.
   EntryRewrite.RevealAnyNumber reveal -> ([RevealAnyNumber.filter reveal], [])
@@ -2251,7 +2251,7 @@ entryRewriteEffects rewrite = case rewrite of
   EntryRewrite.ChoiceOfCounters _ -> []
   EntryRewrite.EntersWith _ -> []
   EntryRewrite.UnderControlOf _ -> []
-  EntryRewrite.SacrificeAnyNumber _ -> []
+  EntryRewrite.ActOnPermanents _ -> []
   EntryRewrite.PayToEnter _ -> []
   EntryRewrite.RevealAnyNumber _ -> []
   EntryRewrite.ExileFromGraveyard _ -> []

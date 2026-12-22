@@ -3683,7 +3683,7 @@ effectModifications cands c = gModification c :| fmap gModification (filter (\d 
 --   * "Because Frontier Mastodon isn't on the battlefield at this time, it
 --     won't count itself" (Gatherer 2014-11-24) -- the subject.
 --   * A NESTED entry's outer subject: an entry rewrite that runs another entry
---     (EntryRewrite.SacrificeAnyNumber, RunEffects) leaves the outer permanent
+--     (EntryRewrite.ActOnPermanents, RunEffects) leaves the outer permanent
 --     uncountable too, because runEntry inserts into this set rather than writing
 --     it. No board observes that leg -- no card-authored board-counting entry
 --     condition in data/cards sits under either rewrite, neither of the two on a

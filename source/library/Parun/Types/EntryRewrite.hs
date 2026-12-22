@@ -5,6 +5,7 @@ module Parun.Types.EntryRewrite where
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Sequence as Seq
 import qualified Numeric.Natural as Natural
+import qualified Parun.Types.ActOnPermanents as ActOnPermanents
 import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.ChosenQuality as ChosenQuality
@@ -20,7 +21,6 @@ import qualified Parun.Types.PayToEnter as PayToEnter
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RevealAnyNumber as RevealAnyNumber
-import qualified Parun.Types.SacrificeAnyNumber as SacrificeAnyNumber
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.WithCounters as WithCounters
 
@@ -38,7 +38,7 @@ import qualified Parun.Types.WithCounters as WithCounters
 -- below carries a card's effects, and neither module may name the other. And in
 -- the ABILITY for Parun.Types.CopyException's GainAbility, which AsCopy carries.
 --
--- SacrificeAnyNumber, ExileFromGraveyard, OrTapped's life price, PayAnyLife and
+-- ActOnPermanents, ExileFromGraveyard, OrTapped's life price, PayAnyLife and
 -- PayToEnter are the constructors whose choice SPENDS something. Each is paid inside the
 -- entry loop that made it, so the next member of a batch cannot choose what an
 -- earlier one already spent (CR 614.13a). The first four cannot be left owing
@@ -110,14 +110,15 @@ data EntryRewrite ability effect
     UnderControlOf PlayerRelation.PlayerRelation
   | -- | CR 614.1c / 614.13a / Shimatsu the Bloodcloaked: sacrifice any number of
     -- permanents matching the Filter as this enters, or each of them (CR 614.1a,
-    -- Sheltered Valley). The count buys the counters the
+    -- Sheltered Valley), or remove every counter from them (Sin, Unending
+    -- Cataclysm). The count buys the counters the
     -- payload's CounterKind names, or is read back through a
     -- characteristic-defining ability where that is Nothing (Wood Elemental).
     --
     -- CR 702.82a's devour is this shape with a per-permanent multiplier, minted
     -- from the projection by Parun.Engine.Keyword.mintedReplacementsFor rather
     -- than written by a card.
-    SacrificeAnyNumber SacrificeAnyNumber.SacrificeAnyNumber
+    ActOnPermanents ActOnPermanents.ActOnPermanents
   | -- | CR 614.1a / 614.12 / Heart of Yavimaya, Mox Diamond: sacrifice permanents
     -- or discard cards, a fixed count, or be put into its owner's graveyard instead of entering.
     PayToEnter PayToEnter.PayToEnter

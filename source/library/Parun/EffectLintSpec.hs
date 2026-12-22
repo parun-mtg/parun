@@ -75,6 +75,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.AbilityAct as AbilityAct
 import qualified Parun.Types.AbilityName as AbilityName
+import qualified Parun.Types.ActOnPermanents as ActOnPermanents
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.AddPhases as AddPhases
 import qualified Parun.Types.AffectPlayers as AffectPlayers
@@ -185,8 +186,10 @@ import qualified Parun.Types.DungeonRoom as DungeonRoom
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Earthbend as Earthbend
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EntryAct as EntryAct
 import qualified Parun.Types.EntryController as EntryController
 import qualified Parun.Types.EntryCounter as EntryCounter
+import qualified Parun.Types.EntryExtent as EntryExtent
 import qualified Parun.Types.EntryHost as EntryHost
 import qualified Parun.Types.EntryR as EntryR
 import qualified Parun.Types.EntryRewrite as EntryRewrite
@@ -342,10 +345,8 @@ import qualified Parun.Types.RollDie as RollDie
 import qualified Parun.Types.RoomIndex as RoomIndex
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.RuleWaiver as RuleWaiver
-import qualified Parun.Types.SacrificeAnyNumber as SacrificeAnyNumber
 import qualified Parun.Types.SacrificeCause as SacrificeCause
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
-import qualified Parun.Types.SacrificeExtent as SacrificeExtent
 import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
 import qualified Parun.Types.Scaling as Scaling
 import qualified Parun.Types.Scope as Scope
@@ -3185,7 +3186,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "a doctored missing end is rejected" (fmap (\a -> offends a {Arrange.end = Nothing}) vault) [True]
     Spec.assertEqWith s "no Arrange shuffles first without an end" (fmap (S.nameOf . Printing.card) offenders) []
   -- Unprinted: a sacrifice trigger narrowed to SacrificeCause.Ordinary, and a
-  -- card-written SacrificeAnyNumber under SacrificeCause.Devour, which only
+  -- card-written ActOnPermanents under SacrificeCause.Devour, which only
   -- Parun.Engine.Keyword's CR 702.82a row may carry (CR 702.82b). The printed
   -- card that writes either deletes its lint.
   Spec.it s "no card narrows a sacrifice trigger to ordinary sacrifices" $ do
@@ -3204,7 +3205,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let creature = CardSpec.spellLine CardType.Creature Set.empty []
         sacrificed cause = TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger (PlayerActsOn.MkPlayerActsOn PlayerRelation.You (Filter.Type.HasCardType CardType.Creature)) Batching.EachOccurrence cause Nothing)
         triggering condition = (CardSpec.vanillaFace "Watcher" creature) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger condition (CardSpec.youDraw 1)]}
-        entering cause = (CardSpec.vanillaFace "Eater" creature) {Face.replacementEffects = [PrintedReplacement.MkPrintedReplacement Nothing (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.SacrificeAnyNumber (SacrificeAnyNumber.MkSacrificeAnyNumber (Filter.Type.HasCardType CardType.Creature) (Just CounterKind.PlusOnePlusOne) (Quantity.Type.Literal 1) cause SacrificeExtent.AnyNumber)))) Set.empty Nothing]}
+        entering cause = (CardSpec.vanillaFace "Eater" creature) {Face.replacementEffects = [PrintedReplacement.MkPrintedReplacement Nothing (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents (Filter.Type.HasCardType CardType.Creature) (Just CounterKind.PlusOnePlusOne) (Quantity.Type.Literal 1) (EntryAct.Sacrifice cause) EntryExtent.AnyNumber)))) Set.empty Nothing]}
         ordinaryOnly = sacrificeTriggerCaused (== Just SacrificeCause.Ordinary)
         devouring = sacrificeAnyNumberCaused (== SacrificeCause.Devour)
     Spec.assertBool s (ordinaryOnly (triggering (sacrificed (Just SacrificeCause.Ordinary)))) "an ordinary-only sacrifice trigger is rejected"
@@ -6483,6 +6484,8 @@ sacrificeTriggerCaused p face =
 sacrificeAnyNumberCaused :: (SacrificeCause.SacrificeCause -> Bool) -> Face.Face Card.Type.Card -> Bool
 sacrificeAnyNumberCaused p face =
   let caused replacement = case replacement of
-        ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.SacrificeAnyNumber payload)) -> p (SacrificeAnyNumber.cause payload)
+        ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ActOnPermanents payload)) -> case ActOnPermanents.act payload of
+          EntryAct.Sacrifice cause -> p cause
+          EntryAct.RemoveCounters -> False
         _ -> False
    in Foldable.any (Foldable.any caused . CardSpec.entryMembers) (CardSpec.cardReplacementEffects face <> fmap PrintedReplacement.effect (CardSpec.grantedReplacements face))
