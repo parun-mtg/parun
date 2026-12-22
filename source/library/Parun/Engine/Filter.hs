@@ -1135,10 +1135,10 @@ spentTagColors spent =
 -- identity is the only thing THIS VIEW can answer, which is exactly what
 -- IsPlayer asks. The other player-shaped atoms are answered elsewhere on
 -- purpose: Controls, IsControllerOfBound, CardsInZone, HasLife, a slot's FromPerspective,
--- HoldsBoundAtLeast and TappedForManaThisTurn each ask about the board, a zone
--- or the turn's log, which a function taking nothing but a PlayerId cannot see,
--- so Parun.Engine.Count.bakePerspective bakes them against the game state
--- before the match instead.
+-- HoldsBoundAtLeast, TappedForManaThisTurn and IsAttackedBy each ask about the
+-- board, a zone, the turn's log or the combat record, which a function taking
+-- nothing but a PlayerId cannot see, so Parun.Engine.Count.bakePerspective
+-- bakes them against the game state before the match instead.
 --
 -- CR 120.1's "was dealt damage this turn" and CR 119.3's "lost life this turn"
 -- are fields a caller FILLS rather than bakes, since each asks about the
@@ -3537,6 +3537,8 @@ matches context view predicate = case predicate of
   Filter.HoldsBoundAtLeast {} -> False
   -- False wherever it is reached, likewise: the turn's log is game state.
   Filter.TappedForManaThisTurn _ -> False
+  -- False wherever it is reached, likewise: this module holds no combat record.
+  Filter.IsAttackedBy _ -> False
   -- CR 508.1k: a creature stays attacking until it is removed from combat or the
   -- combat phase ends, so this is a live read of the combat record, never a stamp
   -- on the object. CR 506.5's and CR 506.6's "attacking alone" read the same
@@ -4333,6 +4335,7 @@ manaValueThresholds predicate = case predicate of
   Filter.FromPerspective _ f -> manaValueThresholds f
   Filter.HoldsBoundAtLeast _ _ _ _ f -> manaValueThresholds f
   Filter.TappedForManaThisTurn f -> manaValueThresholds f
+  Filter.IsAttackedBy f -> manaValueThresholds f
   Filter.IsAttacking _ -> []
   Filter.IsAttackingPlayer _ -> []
   Filter.IsAttackingPlaneswalker _ -> []
@@ -4545,6 +4548,7 @@ statesAQuality predicate = case predicate of
   Filter.FromPerspective {} -> True
   Filter.HoldsBoundAtLeast {} -> True
   Filter.TappedForManaThisTurn _ -> True
+  Filter.IsAttackedBy _ -> True
   Filter.IsAttacking _ -> True
   Filter.IsAttackingPlayer _ -> True
   Filter.IsAttackingPlaneswalker _ -> True
@@ -4755,6 +4759,7 @@ readsSourceValues predicate = case predicate of
   Filter.FromPerspective _ f -> readsSourceValues f
   Filter.HoldsBoundAtLeast _ _ _ _ f -> readsSourceValues f
   Filter.TappedForManaThisTurn f -> readsSourceValues f
+  Filter.IsAttackedBy f -> readsSourceValues f
   Filter.IsAttacking _ -> False
   Filter.IsAttackingPlayer _ -> False
   Filter.IsAttackingPlaneswalker _ -> False
@@ -4911,6 +4916,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.FromPerspective {} -> False
   Filter.HoldsBoundAtLeast {} -> False
   Filter.TappedForManaThisTurn {} -> False
+  Filter.IsAttackedBy {} -> False
   Filter.IsAttacking {} -> False
   Filter.IsAttackingPlayer {} -> False
   Filter.IsAttackingPlaneswalker {} -> False

@@ -226,6 +226,7 @@ exist and on an entry the index misses.
 - [Whether a described one-hit shield covers two sources at once](whether-a-described-one-hit-shield-covers-two-sources-at-once.md)
 - [Whether a one-use doubling covers every event of its instance](whether-a-one-use-doubling-covers-every-event-of-its-instance.md)
 - [Whether a reversed craft activation fires Market Gnome](whether-a-reversed-craft-activation-fires-market-gnome.md)
+- [Whether "players being attacked" are only the attacking player's](whether-players-being-attacked-are-only-the-attacking-players.md)
 - [Whose planeswalker an opponent "attacked" this turn](whose-planeswalker-an-opponent-attacked-this-turn.md)
 - [Whether Dominion Saboteur's copied counters are a CR 707.9e exception](whether-dominion-saboteurs-copied-counters-are-a-cr-707-9e-exception.md)
 - [Whether a subgame's play permission reaches a merged main-game permanent](whether-a-subgames-play-permission-reaches-a-merged-main-game-permanent.md)

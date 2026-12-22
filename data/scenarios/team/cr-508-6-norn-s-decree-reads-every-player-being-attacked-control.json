@@ -1,6 +1,6 @@
 {
-  "description": "CR 805.10c Norn's Decree reads the players the attacking player attacked",
-  "note": "Shared team turns without Two-Headed Giant, so poison stays each player's own: bob has one, alice none. Carol's Hill Giant goes at bob and dave's Grizzly Bears at alice. Carol attacked a poisoned player and draws the Swamp; dave attacked only alice and does not draw the Forest.",
+  "description": "CR 508.6 Norn's Decree reads every player being attacked, whichever attacking player's creature attacks them (control)",
+  "note": "As the other leg, but carol's Hill Giant goes at alice too: nobody attacks bob, so neither draws. The prompt in the damage step orders the first ability's two triggers.",
   "board": {
     "active": "carol",
     "step": "BeginningOfCombat",
@@ -32,9 +32,10 @@
   },
   "timeline": [
     { "turn": 1, "step": "DeclareAttackers", "player": "carol", "do": { "Attack": ["$cgiant", "$dbears"] } },
-    { "turn": 1, "step": "DeclareAttackers", "player": "carol", "source": "$cgiant", "do": { "ChooseAttackTarget": "$bob" } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "carol", "source": "$cgiant", "do": { "ChooseAttackTarget": "$alice" } },
     { "turn": 1, "step": "DeclareAttackers", "player": "carol", "source": "$dbears", "do": { "ChooseAttackTarget": "$alice" } },
-    { "turn": 1, "step": "PostcombatMain", "player": "carol", "check": { "Count": { "player": "carol", "zone": "Hand", "card": "Swamp", "count": 1 } } },
+    { "turn": 1, "step": "CombatDamage", "player": "alice", "do": { "Answer": { "prompt": "OrderTriggers", "with": [0, 1] } } },
+    { "turn": 1, "step": "PostcombatMain", "player": "carol", "check": { "Count": { "player": "carol", "zone": "Hand", "card": "Swamp", "count": 0 } } },
     { "turn": 1, "step": "PostcombatMain", "player": "carol", "check": { "Count": { "player": "dave", "zone": "Hand", "card": "Forest", "count": 0 } } }
   ]
 }

@@ -98,8 +98,11 @@
                     }
                   },
                   "filter": {
-                    "type": "DeclaredAttackedThisCombat",
-                    "value": "thatAttackingPlayer"
+                    "type": "IsAttackedBy",
+                    "value": {
+                      "type": "And",
+                      "value": []
+                    }
                   },
                   "scope": {
                     "type": "OverPlayers",

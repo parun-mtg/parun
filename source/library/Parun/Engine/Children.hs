@@ -748,6 +748,7 @@ filterChildren children predicate = case predicate of
   Filter.FromPerspective whose@(FilterPerspective.OfHolder _) f -> fmap (Filter.FromPerspective whose) (nest children f)
   Filter.HoldsBoundAtLeast holder reading n name f -> liftA2 (Filter.HoldsBoundAtLeast holder reading n) (slot children SlotArity.Many name) (nest children f)
   Filter.TappedForManaThisTurn f -> fmap Filter.TappedForManaThisTurn (nest children f)
+  Filter.IsAttackedBy f -> fmap Filter.IsAttackedBy (nest children f)
   Filter.IsAttacking _ -> pure predicate
   -- ONE: an InSlot relation names the one player the slot binds.
   Filter.IsAttackingPlayer (ControllerRelation.InSlot name) -> fmap (Filter.IsAttackingPlayer . ControllerRelation.InSlot) (slot children SlotArity.One name)

@@ -341,15 +341,13 @@ namedUncut given gs ref =
         -- slot names, narrowed by the printed relation -- Curse of Vitality's
         -- "each opponent attacking that player". The LIVE combat record (CR
         -- 608.2c): the sentence is present tense, so a creature CR 506.4 removed
-        -- from combat has taken its controller out. AttackTarget.OfPlayer alone,
-        -- CR 508.1b listing player, planeswalker and battle separately.
+        -- from combat has taken its controller out.
         -- Unanswered where the slot names no one player.
         PlayerRef.Attacking (AttackingPlayers.MkAttackingPlayers relation slot) -> do
           attacked <- case slotPlayers given slot of
             Just [pid] -> Just pid
             _ -> Nothing
-          let sentAt = Map.keys (Map.filter (== AttackTarget.OfPlayer attacked) (Combat.attackers (TurnRegisters.combat (GameState.turn gs))))
-              attackers = Maybe.mapMaybe (controllerOf given) sentAt
+          let attackers = Maybe.mapMaybe (controllerOf given) (attackersOf gs attacked)
           fmap (filter (\x -> Foldable.elem x attackers)) (related' relation)
         -- The leaders on a measure, compared among the 'roster' players in the
         -- superlative's relation alone: CR 801.11 gives a spell or ability no
@@ -366,6 +364,11 @@ namedUncut given gs ref =
         PlayerRef.Together refs -> case Maybe.mapMaybe (namedUncut given gs) (NonEmpty.toList refs) of
           [] -> Nothing
           found -> Just (Foldable.concat found)
+
+-- CR 508.6: the creatures attacking this player now, one attacking a
+-- planeswalker or battle apart (CR 508.1b lists the three separately).
+attackersOf :: GameState.GameState -> PlayerId.PlayerId -> [ObjectId.ObjectId]
+attackersOf gs pid = Map.keys (Map.filter (== AttackTarget.OfPlayer pid) (Combat.attackers (TurnRegisters.combat (GameState.turn gs))))
 
 -- CR 508.1a / 500.8: attackedAmong over the turn, in any of its combat phases.
 attackedThisTurnBy :: ObjectId.ObjectId -> GameState.GameState -> Set.Set PlayerId.PlayerId

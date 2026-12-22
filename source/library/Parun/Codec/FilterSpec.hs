@@ -779,6 +779,13 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.TappedForManaThisTurn (Filter.HasCardType CardType.Land))
       " {\"type\":\"TappedForManaThisTurn\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}} "
+  -- CR 508.6: Undercellar Sweep's "a player you're attacking".
+  Spec.it s "IsAttackedBy" $
+    Common.assertCodec
+      s
+      codec
+      (Filter.IsAttackedBy (Filter.HasCardType CardType.Creature))
+      " {\"type\":\"IsAttackedBy\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
   Spec.it s "BeforeMove" $
     Common.assertCodec
       s

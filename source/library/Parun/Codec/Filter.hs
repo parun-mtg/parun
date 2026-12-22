@@ -150,6 +150,7 @@ codec keywordCodec =
       Arm.payload "FromPerspective" (fromPerspective keywordCodec) (uncurry Filter.FromPerspective) (\x -> case x of Filter.FromPerspective y f -> Just (y, f); _ -> Nothing),
       Arm.payload "HoldsBoundAtLeast" (holdsBound keywordCodec) (\(h, r, n, y, f) -> Filter.HoldsBoundAtLeast h r n y f) (\x -> case x of Filter.HoldsBoundAtLeast h r n y f -> Just (h, r, n, y, f); _ -> Nothing),
       Arm.payload "TappedForManaThisTurn" (codec keywordCodec) Filter.TappedForManaThisTurn (\x -> case x of Filter.TappedForManaThisTurn y -> Just y; _ -> Nothing),
+      Arm.payload "IsAttackedBy" (codec keywordCodec) Filter.IsAttackedBy (\x -> case x of Filter.IsAttackedBy y -> Just y; _ -> Nothing),
       Arm.nullary "IsSource" Filter.IsSource,
       Arm.nullary "BecameSource" Filter.BecameSource,
       Arm.payload "IsObject" ObjectId.codec Filter.IsObject (\x -> case x of Filter.IsObject y -> Just y; _ -> Nothing),
@@ -464,6 +465,7 @@ tagOf x = case x of
   Filter.FromPerspective {} -> "FromPerspective"
   Filter.HoldsBoundAtLeast {} -> "HoldsBoundAtLeast"
   Filter.TappedForManaThisTurn {} -> "TappedForManaThisTurn"
+  Filter.IsAttackedBy {} -> "IsAttackedBy"
   Filter.IsSource {} -> "IsSource"
   Filter.BecameSource {} -> "BecameSource"
   Filter.IsObject {} -> "IsObject"

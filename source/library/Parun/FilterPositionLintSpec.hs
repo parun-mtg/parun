@@ -722,6 +722,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.FromPerspective {} -> False
   Filter.Type.HoldsBoundAtLeast {} -> False
   Filter.Type.TappedForManaThisTurn {} -> False
+  Filter.Type.IsAttackedBy {} -> False
   Filter.Type.IsAttacking {} -> False
   Filter.Type.IsAttackingPlayer {} -> False
   Filter.Type.IsAttackingPlaneswalker {} -> False

@@ -387,6 +387,10 @@ data Filter keyword
     -- admits, as it was then, for mana earlier this turn -- Desolation's "each
     -- player who tapped a land for mana this turn"; baked like Controls.
     TappedForManaThisTurn (Filter keyword)
+  | -- | CR 508.6: the candidate PLAYER is being attacked by a creature the nested
+    -- Filter admits (Undercellar Sweep's "a player you're attacking"); baked
+    -- like Controls.
+    IsAttackedBy (Filter keyword)
   | -- | CR 508.1k: the candidate is an ATTACKING creature, not since removed from
     -- combat (CR 506.4), and with Just, attacking alone among the attackers the
     -- AloneAmong names (CR 506.5 / 506.6). Reading combat status breaches
