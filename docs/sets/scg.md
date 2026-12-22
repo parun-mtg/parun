@@ -23,7 +23,7 @@ SCG has 143 whole card names; the census counted 111 missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/scg/` holds only
+None was committed: decks are optional, so `data/decks/sets/scg/` held only
 the set list, 143 names.
 
 ## How it went

@@ -25,7 +25,7 @@ SOC has 375 whole card names; no meld cards. The census counted 123 missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/soc/` holds only
+None was committed: decks are optional, so `data/decks/sets/soc/` held only
 the set list, 375 names.
 
 ## How it went

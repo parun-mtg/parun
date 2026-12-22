@@ -1,0 +1,18 @@
+Name: War Mage
+
+23 Mountain
+2 Aladdin's Ring
+4 Ball Lightning
+3 Detonate
+4 Disintegrate
+4 Earthquake
+2 Fellwar Stone
+4 Fireball
+4 Lightning Bolt
+4 Mana Flare
+4 Mana Vault
+2 Smoke
+
+Sideboard
+1 Celestial Prism
+1 Red Elemental Blast

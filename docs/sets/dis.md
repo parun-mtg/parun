@@ -27,7 +27,7 @@ census counted 142 missing (38 already in the pool).
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/dis/` holds only
+None was committed: decks are optional, so `data/decks/sets/dis/` held only
 the set list, 180 names.
 
 ## How it went

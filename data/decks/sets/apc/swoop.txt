@@ -1,0 +1,29 @@
+Name: Swoop
+
+13 Forest
+9 Island
+2 Aether Mutation
+2 Ana Disciple
+2 Ceta Sanctuary
+2 Chromatic Sphere
+2 Coastal Drake
+1 Confound
+1 Fertile Ground
+3 Gaea's Skyfolk
+2 Glade Gnarr
+1 Jaded Response
+2 Jungle Barrier
+2 Kavu Chameleon
+1 Lay of the Land
+2 Living Airship
+1 Mystic Snake
+1 Pincer Spider
+1 Rainbow Crow
+1 Repulse
+1 Rooting Kavu
+1 Rushing River
+2 Temporal Spring
+1 Tidal Visionary
+2 Urborg Elf
+1 Wash Out
+1 Yavimaya's Embrace

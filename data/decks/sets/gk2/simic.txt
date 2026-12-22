@@ -1,0 +1,37 @@
+Name: Simic
+
+8 Forest
+8 Island
+4 Simic Growth Chamber
+4 Simic Guildgate
+1 Applied Biomancy
+2 Cloudfin Raptor
+2 Coiling Oracle
+1 Cytoplast Root-Kin
+1 Elusive Krasis
+1 Experiment Kraj
+1 Experiment One
+1 Fathom Mage
+1 Frilled Mystic
+1 Galloping Lizrog
+1 Guardian Project
+1 Gyre Sage
+1 Miming Slime
+1 Momir Vig, Simic Visionary
+1 Nimbus Swimmer
+1 Omnibian
+1 Plaxcaster Frogling
+1 Progenitor Mimic
+2 Rapid Hybridization
+1 Simic Ascendancy
+2 Simic Signet
+1 Simic Sky Swallower
+1 Skitter Eel
+1 Trollbred Guardian
+1 Trygon Predator
+1 Urban Evolution
+1 Vinelasher Kudzu
+1 Voidslime
+1 Vorel of the Hull Clade
+2 Zameck Guildmage
+1 Zegana, Utopian Speaker

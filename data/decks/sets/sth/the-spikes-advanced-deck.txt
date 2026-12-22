@@ -1,0 +1,42 @@
+Name: The Spikes - Advanced Deck
+
+2 City of Brass
+2 Forest
+1 Gemstone Mine
+4 Karplusan Forest
+4 Mogg Hollows
+1 Mountain
+3 Quicksand
+2 Reflecting Pool
+2 Undiscovered Paradise
+1 Vec Townships
+1 Armageddon
+1 Hammer of Bogardan
+3 Incinerate
+2 Jolrael's Centaur
+4 Kindle
+2 Lhurgoyf
+4 Llanowar Elves
+1 Orgg
+1 Pincher Beetles
+2 River Boa
+1 Shard Phoenix
+1 Shivan Dragon
+2 Skyshroud Elf
+2 Spike Breeder
+3 Spike Drone
+2 Spike Worker
+3 Suq'Ata Lancer
+2 Uktabi Orangutan
+1 Wildfire Emissary
+
+Sideboard
+2 Armageddon
+1 Choke
+1 City of Solitude
+2 Earthquake
+2 Emerald Charm
+1 Scragnoth
+1 Tranquil Domain
+2 Uktabi Orangutan
+3 Whirling Dervish

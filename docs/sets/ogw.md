@@ -23,7 +23,7 @@ OGW has 183 card names, no meld. 38 were in the pool; 145 were missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/ogw/` holds only
+None was committed: decks are optional, so `data/decks/sets/ogw/` held only
 the set list, 183 names.
 
 ## How it went

@@ -1,0 +1,36 @@
+Name: Widowmaker - Advanced Deck
+
+8 Island
+4 Rootwater Depths
+7 Swamp
+4 Underground River
+2 Undiscovered Paradise
+1 Ancestral Memories
+2 Blood Pet
+1 Bottle Gnomes
+2 Counterspell
+1 Dark Ritual
+1 Dissipate
+2 Fallen Angel
+1 Haunting Misery
+2 Impulse
+3 Living Death
+4 Man-o'-War
+2 Memory Lapse
+4 Merfolk Looter
+4 Merfolk Traders
+1 Necratog
+1 Phyrexian Furnace
+1 Spinning Darkness
+1 Spirit of the Night
+1 Vampire Hounds
+
+Sideboard
+1 Blood Pet
+1 Crypt Rats
+3 Dread of Night
+2 Hydroblast
+2 Ice Floe
+1 Living Death
+4 Nekrataal
+1 Sleight of Mind

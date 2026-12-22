@@ -1,0 +1,24 @@
+Name: Saproling Swarm
+
+10 Forest
+4 Foul Orchard
+10 Swamp
+1 Woodland Cemetery
+2 Costly Plunder
+3 Deathbloom Thallid
+3 Doomed Dissenter
+3 Fungal Infection
+1 Path of Discovery
+3 Poison-Tip Archer
+1 Rite of Belzenlok
+3 Saproling Migration
+1 Slimefoot, the Stowaway
+2 Spore Swarm
+1 Tendershoot Dryad
+2 Thallid Omnivore
+1 Torgaar, Famine Incarnate
+1 Twilight Prophet
+1 Verdant Force
+3 Vicious Offering
+1 Whisper, Blood Liturgist
+3 Yavimaya Sapherd

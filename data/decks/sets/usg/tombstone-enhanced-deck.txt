@@ -1,0 +1,38 @@
+Name: Tombstone - Enhanced Deck
+
+2 Adarkar Wastes
+2 Drifting Meadow
+2 Island
+2 Plains
+2 Polluted Mire
+3 Reflecting Pool
+2 Remote Isle
+2 Rootwater Depths
+2 Swamp
+2 Thalakos Lowlands
+3 Underground River
+4 Abyssal Horror
+4 Animate Dead
+1 Armageddon
+2 Benthic Behemoth
+3 Catalog
+2 Counterspell
+3 Diabolic Servitude
+3 Disenchant
+4 Drifting Djinn
+1 Living Death
+2 Mana Leak
+3 Merfolk Looter
+1 Reanimate
+2 Verdant Force
+1 Warrior Angel
+
+Sideboard
+1 Circle of Protection: Red
+2 Clear
+2 Counterspell
+1 Disenchant
+2 Dread of Night
+2 Mana Leak
+1 Rune of Protection: Red
+4 Wall of Essence

@@ -1,0 +1,24 @@
+Name: Insanity
+
+10 Forest
+12 Swamp
+2 Tainted Wood
+2 Acorn Harvest
+1 Anurid Scavenger
+2 Arrogant Wurm
+3 Basking Rootwalla
+2 Boneshard Slasher
+2 Carrion Rats
+2 Centaur Veteran
+1 Grotesque Hybrid
+2 Krosan Archer
+2 Krosan Constrictor
+2 Muscle Burst
+1 Nantuko Blightcutter
+1 Nantuko Cultivator
+1 Narcissism
+3 Putrid Imp
+2 Strength of Lunacy
+2 Sylvan Might
+2 Waste Away
+3 Wild Mongrel

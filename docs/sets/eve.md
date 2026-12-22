@@ -21,7 +21,7 @@ EVE has 180 whole card names. The census counted 154 missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/eve/` holds only
+None was committed: decks are optional, so `data/decks/sets/eve/` held only
 the set list, 180 names.
 
 ## How it went

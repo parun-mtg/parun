@@ -1,0 +1,31 @@
+Name: Paul McCabe - Red-Blue Aggro Control
+
+2 City of Brass
+10 Island
+6 Mountain
+2 Undiscovered Paradise
+2 Abduction
+4 Cloud Elemental
+4 Counterspell
+1 Disintegrate
+2 Disrupt
+4 Force of Will
+2 Frenetic Efreet
+4 Incinerate
+4 Man-o'-War
+3 Mind Stone
+4 Ophidian
+2 Pyrokinesis
+3 Suq'Ata Lancer
+1 Wildfire Emissary
+
+Sideboard
+1 Dissipate
+1 Hydroblast
+4 Knight of the Mists
+1 Nevinyrral's Disk
+1 Phyrexian Furnace
+3 Pillage
+2 Pyroblast
+1 Pyrokinesis
+1 Serrated Arrows

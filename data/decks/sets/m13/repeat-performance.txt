@@ -1,0 +1,32 @@
+Name: Repeat Performance
+
+12 Forest
+8 Plains
+2 Razorverge Thicket
+1 Acidic Slime
+2 Arbor Elf
+3 Attended Knight
+4 Avacyn's Pilgrim
+1 Blade Splicer
+3 Borderland Ranger
+1 Brutalizer Exarch
+2 Elvish Visionary
+1 Fiend Hunter
+1 Geist-Honored Monk
+1 Glimmerpoint Stag
+1 Green Sun's Zenith
+4 Lead the Stampede
+4 Llanowar Elves
+1 Mwonvuli Beast Tracker
+4 Roaring Primadox
+1 Stingerfling Spider
+1 Stonehorn Dignitary
+1 Sunblast Angel
+1 Thragtusk
+
+Sideboard
+3 Cloudshift
+2 Dismember
+3 Kemba's Skyguard
+4 Oblivion Ring
+3 War Priest of Thune

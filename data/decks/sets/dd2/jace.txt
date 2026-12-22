@@ -1,0 +1,32 @@
+Name: Jace
+
+23 Island
+1 Terrain Generator
+1 Aethersnipe
+1 Air Elemental
+1 Ancestral Vision
+1 Bottle Gnomes
+1 Brine Elemental
+2 Condescend
+2 Counterspell
+1 Daze
+1 Errant Ephemeron
+1 Fact or Fiction
+2 Fathom Seer
+1 Fledgling Mawcor
+1 Guile
+1 Gush
+1 Jace Beleren
+2 Man-o'-War
+1 Martyr of Frost
+1 Mind Stone
+2 Mulldrifter
+1 Ophidian
+1 Quicksilver Dragon
+2 Repulse
+1 Riftwing Cloudskate
+2 Spire Golem
+1 Voidmage Apprentice
+2 Wall of Deceit
+1 Waterspout Djinn
+1 Willbender

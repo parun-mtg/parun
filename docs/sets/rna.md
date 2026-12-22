@@ -34,7 +34,7 @@ the set list holds the 268. The census counted 201 missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/rna/` holds only
+None was committed: decks are optional, so `data/decks/sets/rna/` held only
 the set list, 268 names.
 
 ## How it went

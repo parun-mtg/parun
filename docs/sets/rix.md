@@ -30,7 +30,7 @@ among them.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/rix/` holds only
+None was committed: decks are optional, so `data/decks/sets/rix/` held only
 the set list, 205 names.
 
 ## How it went

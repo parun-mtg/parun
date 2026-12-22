@@ -1,0 +1,57 @@
+Name: Metallic Dreams
+
+1 Forest
+8 Island
+2 Mountain
+3 Plains
+3 Swamp
+1 Ancient Den
+1 Arcbound Crusher
+1 Arcbound Slith
+1 Arsenal Thresher
+1 Bosh, Iron Golem
+1 Broodstar
+1 Copper Myr
+1 Cranial Plating
+1 Darksteel Forge
+1 Door to Nothingness
+2 Etched Oracle
+1 Fabricate
+1 Gold Myr
+1 Great Furnace
+1 Iron Myr
+1 Keep Watch
+1 Leaden Myr
+1 Lodestone Myr
+1 Loxodon Warhammer
+1 Master of Etherium
+2 Myr Enforcer
+1 Nuisance Engine
+2 Pentad Prism
+1 Pentavus
+1 Qumulox
+1 Sarcomite Myr
+2 Seat of the Synod
+1 Serum Tank
+1 Silver Myr
+2 Skeleton Shard
+1 Sludge Strider
+1 Suntouched Myr
+1 Thirst for Knowledge
+1 Tree of Tales
+1 Vault of Whispers
+1 Vedalken Engineer
+1 Whiplash Trap
+1 Wizard Replica
+
+Planar Deck
+1 Bant
+1 Goldmeadow
+1 Krosa
+1 Minamo
+1 Panopticon
+1 Sanctum of Serra
+1 The Eon Fog
+1 The Hippodrome
+1 The Maelstrom
+1 Undercity Reaches

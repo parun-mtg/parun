@@ -1,0 +1,26 @@
+Name: Boros Legion
+
+4 Boros Guildgate
+10 Mountain
+10 Plains
+1 Sacred Foundry
+1 Act of Treason
+1 Aurelia, Exemplar of Justice
+3 Boros Challenger
+3 Goblin Banneret
+3 Healer's Hawk
+2 Integrity // Intervention
+2 Justice Strike
+2 Lava Coil
+2 Legion Guildmage
+1 Legion Warboss
+1 Light of the Legion
+1 Response // Resurgence
+2 Roc Charger
+2 Skyknight Legionnaire
+2 Sunhome Stalwart
+2 Sure Strike
+1 Swiftblade Vindicator
+1 Tajic, Legion's Edge
+1 Tectonic Rift
+2 Truefire Captain

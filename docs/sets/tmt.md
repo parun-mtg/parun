@@ -19,8 +19,8 @@ TMT has 195 cards (MTGJSON); 19 were already in the pool, 176 missing.
 ## Decks
 
 MTGJSON lists four theme decks (Donatello, Leonardo, Michelangelo, Raphael),
-an Enemy Deck and three land packs. None is committed: decks are optional, so
-`data/decks/sets/tmt/` holds only the set list. The set has no multi-faced
+an Enemy Deck and three land packs. None was committed: decks are optional, so
+`data/decks/sets/tmt/` held only the set list. The set has no multi-faced
 card, so every line is a plain card name.
 
 ## How it went

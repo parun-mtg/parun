@@ -1,0 +1,19 @@
+Name: Sedge Beast
+
+10 Mountain
+4 Strip Mine
+10 Swamp
+4 Blight
+4 Cyclopean Mummy
+2 Dancing Scimitar
+2 Diabolic Machine
+4 Erg Raiders
+4 Fissure
+2 Immolation
+4 Ironclaw Orcs
+4 Stone Rain
+4 Uthden Troll
+2 Weakness
+
+Sideboard
+2 Hurr Jackal

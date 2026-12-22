@@ -1,0 +1,25 @@
+Name: Primal Fury
+
+10 Forest
+9 Mountain
+1 Rootbound Crag
+4 Timber Gorge
+1 Banefire
+1 Carnage Tyrant
+2 Charging Monstrosaur
+2 Charging Tuskodon
+2 Colossal Majesty
+3 Draconic Disciple
+2 Druid of the Cowl
+3 Elvish Rejuvenator
+1 Etali, Primal Storm
+2 Frenzied Raptor
+1 Goreclaw, Terror of Qal Sisma
+2 Knight of the Stampede
+3 Lightning Strike
+3 Llanowar Elves
+1 Needletooth Raptor
+1 Pelakka Wurm
+2 Raptor Hatchling
+3 Shock
+1 Silverclad Ferocidons

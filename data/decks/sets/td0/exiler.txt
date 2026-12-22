@@ -1,0 +1,27 @@
+Name: Exiler
+
+3 Flagstones of Trokair
+3 Karakas
+2 Mishra's Factory
+14 Plains
+4 Aether Vial
+4 Benevolent Bodyguard
+1 Bonesplitter
+3 Ethersworn Canonist
+4 Flickerwisp
+3 Jötun Grunt
+4 Mangara of Corondor
+3 Oblivion Ring
+3 Serra Avenger
+3 Stoneforge Mystic
+4 Swords to Plowshares
+1 Umezawa's Jitte
+1 Weathered Wayfarer
+
+Sideboard
+2 Aura of Silence
+1 Ethersworn Canonist
+4 Kor Firewalker
+1 Oblivion Ring
+4 Relic of Progenitus
+3 Silence

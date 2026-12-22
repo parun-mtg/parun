@@ -1,0 +1,34 @@
+Name: Phyrexia
+
+25 Swamp
+1 Bone Shredder
+1 Carrion Feeder
+2 Dark Ritual
+1 Hideous End
+1 Hornet Cannon
+1 Lightning Greaves
+1 Living Death
+1 Order of Yawgmoth
+1 Phyrexian Arena
+1 Phyrexian Battleflies
+1 Phyrexian Broodlings
+1 Phyrexian Colossus
+1 Phyrexian Debaser
+1 Phyrexian Defiler
+1 Phyrexian Denouncer
+1 Phyrexian Gargantua
+1 Phyrexian Ghoul
+1 Phyrexian Hulk
+1 Phyrexian Negator
+1 Phyrexian Plaguelord
+1 Phyrexian Processor
+1 Phyrexian Totem
+1 Phyrexian Vault
+2 Priest of Gix
+2 Puppet Strings
+1 Sanguine Guard
+1 Slay
+2 Tendrils of Corruption
+1 Voltaic Key
+1 Whispersilk Cloak
+1 Worn Powerstone

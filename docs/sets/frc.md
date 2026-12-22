@@ -25,7 +25,7 @@ FRC has 87 card names, all single-faced and normal layout; 46 were missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/frc/` holds only
+None was committed: decks are optional, so `data/decks/sets/frc/` held only
 the set list, 87 names.
 
 ## How it went

@@ -1,0 +1,22 @@
+Name: Astral Visionary
+
+24 Island
+1 Ancestral Recall
+1 Black Lotus
+1 Copy Artifact
+4 Counterspell
+3 Drain Power
+4 Howling Mine
+4 Leviathan
+1 Mox Sapphire
+4 Stasis
+1 Time Walk
+1 Timetwister
+2 Twiddle
+3 Unstable Mutation
+4 Yotian Soldier
+4 Zephyr Falcon
+
+Sideboard
+2 Blue Elemental Blast
+2 Lifetap

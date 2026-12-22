@@ -25,7 +25,7 @@ BLB has 279 card names (MTGJSON 5.3.0+20261114; 269 `normal`, 10 Classes);
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/blb/` holds only
+None was committed: decks are optional, so `data/decks/sets/blb/` held only
 the set list, 279 names.
 
 ## How it went

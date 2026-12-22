@@ -32,7 +32,7 @@ missing, 12 of the 15 aftermath cards among them.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/akh/` holds only
+None was committed: decks are optional, so `data/decks/sets/akh/` held only
 the set list, 272 names.
 
 ## How it went

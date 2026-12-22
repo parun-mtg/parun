@@ -1,0 +1,249 @@
+1 Abrupt Decay
+1 Abyssal Specter
+1 Advent of the Wurm
+1 Aethermage's Touch
+1 Aethertow
+1 Agent of Masks
+1 Agony Warp
+1 Ancient Grudge
+1 Arachnus Spinner
+1 Arachnus Web
+1 Arcane Sanctum
+1 Arid Mesa
+1 Attended Knight
+1 Auger Spree
+1 Augur of Bolas
+1 Avacyn's Pilgrim
+1 Azorius Guildgate
+1 Azorius Signet
+1 Azure Mage
+1 Baloth Cage Trap
+1 Banishing Stroke
+1 Basilisk Collar
+1 Battle-Rattle Shaman
+1 Blade Splicer
+1 Blood Moon
+1 Bone Splinters
+1 Bonfire of the Damned
+1 Boros Guildgate
+1 Boros Reckoner
+1 Boros Signet
+1 Bronzebeak Moa
+1 Broodmate Dragon
+1 Burning-Tree Emissary
+1 Cackling Counterpart
+1 Call of the Conclave
+1 Call of the Herd
+1 Carnage Gladiator
+1 Cavern of Souls
+1 Centaur Healer
+1 Chandra's Outrage
+1 Coiling Oracle
+1 Compulsive Research
+1 Corpse Connoisseur
+1 Cower in Fear
+1 Craterhoof Behemoth
+1 Crippling Chill
+1 Cruel Ultimatum
+1 Crumbling Necropolis
+1 Cyclonic Rift
+1 Damnation
+1 Damping Matrix
+1 Deadeye Navigator
+1 Death's Shadow
+1 Death-Hood Cobra
+1 Delirium Skeins
+1 Deputy of Acquittals
+1 Desecration Demon
+1 Dimir Guildgate
+1 Dimir Signet
+1 Dinrova Horror
+1 Domri Rade
+1 Dragon Fodder
+1 Dregscape Zombie
+1 Druid's Deliverance
+1 Dynacharge
+1 Entomber Exarch
+1 Entreat the Angels
+1 Evil Twin
+1 Explore
+1 Extractor Demon
+1 Eyes in the Skies
+1 Falkenrath Aristocrat
+1 Falkenrath Noble
+1 Familiar's Ruse
+1 Fiery Justice
+1 Fists of Ironwood
+1 Flickerwisp
+1 Forbidden Alchemy
+1 Gaea's Anthem
+1 Ghor-Clan Rampager
+1 Ghostly Flicker
+1 Giantbaiting
+1 Gideon's Lawkeeper
+1 Gift of Orzhova
+1 Gifts Ungiven
+1 Gnawing Zombie
+1 Goblin Assault
+1 Goblin Electromancer
+1 Goblin Guide
+1 Golgari Germination
+1 Golgari Guildgate
+1 Golgari Rotwurm
+1 Golgari Signet
+1 Graceful Reprieve
+1 Grafdigger's Cage
+1 Grasp of Phantoms
+1 Griselbrand
+1 Grisly Spectacle
+1 Grixis Slavedriver
+1 Ground Assault
+1 Gruul Guildgate
+1 Gruul Signet
+1 Gruul War Chant
+1 Hanweir Lancer
+1 Harmonize
+1 Hellrider
+1 Hungry Spriggan
+1 Inquisition of Kozilek
+1 Intangible Virtue
+1 Izzet Charm
+1 Izzet Guildgate
+1 Izzet Signet
+1 Jungle Shrine
+1 Kathari Bomber
+1 Kor Hookmaster
+1 Kor Skyfisher
+1 Kraken Hatchling
+1 Liliana of the Veil
+1 Lingering Souls
+1 Linvala, Keeper of Silence
+1 Lone Missionary
+1 Madcap Skills
+1 Magma Jet
+1 Marsh Flats
+1 Master Splicer
+1 Might of Old Krosa
+1 Mind Shatter
+1 Mist Raven
+1 Mistmeadow Witch
+1 Misty Rainforest
+1 Mizzium Mortars
+1 Mogg Flunkies
+1 Molten Rain
+1 Momentary Blink
+1 Moroii
+1 Mortician Beetle
+1 Mudbutton Torchrunner
+1 Mystic Genesis
+1 Mystical Teachings
+1 Night Terrors
+1 Niv-Mizzet, Dracogenius
+1 Obzedat, Ghost Council
+1 Ogre Jailbreaker
+1 Olivia Voldaren
+1 Opportunity
+1 Orzhov Guildgate
+1 Orzhov Signet
+1 Past in Flames
+1 Path to Exile
+1 Penumbra Spider
+1 Phantasmal Image
+1 Pilfered Plans
+1 Pit Keeper
+1 Pitfall Trap
+1 Primal Command
+1 Putrefy
+1 Pyrewild Shaman
+1 Pyroclasm
+1 Pyromancer Ascension
+1 Rakdos Guildgate
+1 Rakdos Signet
+1 Ranger of Eos
+1 Recover
+1 Restoration Angel
+1 Revive
+1 Rewind
+1 Rhox War Monk
+1 Rootborn Defenses
+1 Rubblebelt Maaka
+1 Savage Lands
+1 Scalding Tarn
+1 Scavenging Ooze
+1 Scorched Rusalka
+1 Scourge Devil
+1 Sea Gate Oracle
+1 Seal of Doom
+1 Seal of Primordium
+1 Seaside Citadel
+1 Sedraxis Specter
+1 Selesnya Guildgate
+1 Selesnya Signet
+1 Sensor Splicer
+1 Serum Visions
+1 Sever the Bloodline
+1 Shimmering Grotto
+1 Simic Guildgate
+1 Simic Signet
+1 Simic Sky Swallower
+1 Sin Collector
+1 Skirsdag Cultist
+1 Skyknight Legionnaire
+1 Slaughterhorn
+1 Slime Molding
+1 Snapcaster Mage
+1 Soul Manipulation
+1 Soul Ransom
+1 Soul Warden
+1 Spell Pierce
+1 Sphinx's Revelation
+1 Spike Jester
+1 Spire Monitor
+1 Sprouting Thrinax
+1 Stoic Angel
+1 Stony Silence
+1 Strength in Numbers
+1 Summoning Trap
+1 Sundering Growth
+1 Sunhome Guildmage
+1 Sylvan Ranger
+1 Séance
+1 Talon Trooper
+1 Tandem Lookout
+1 Tarmogoyf
+1 Tattermunge Witch
+1 Teleportal
+1 Temporal Mastery
+1 Terminate
+1 Terminus
+1 Thornscape Battlemage
+1 Thragtusk
+1 Thunderous Wrath
+1 Thundersong Trumpeter
+1 Torrent of Souls
+1 Tower Gargoyle
+1 Traitorous Instinct
+1 Ulvenwald Tracker
+1 Unburial Rites
+1 Unflinching Courage
+1 Urban Evolution
+1 Urbis Protector
+1 Vampire Aristocrat
+1 Vampire Nighthawk
+1 Vanish into Memory
+1 Venser, Shaper Savant
+1 Verdant Catacombs
+1 Vital Splicer
+1 Vithian Stinger
+1 Voice of Resurgence
+1 Wake the Reflections
+1 Wall of Denial
+1 Wall of Frost
+1 Wayfaring Temple
+1 Wing Splicer
+1 Wingcrafter
+1 Woolly Thoctar
+1 Wort, the Raidmother
+1 Youthful Knight
+1 Zealous Conscripts
+1 Zur the Enchanter

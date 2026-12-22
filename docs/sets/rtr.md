@@ -20,7 +20,7 @@ RTR has 254 whole card names, all `normal`. The census counted 167 missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/rtr/` holds only
+None was committed: decks are optional, so `data/decks/sets/rtr/` held only
 the set list, 254 names.
 
 ## How it went
