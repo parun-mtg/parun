@@ -2043,7 +2043,7 @@ drawRewriteReads rewrite = case rewrite of
   DrawRewrite.RevealUntilChosenKind _ -> ([], [])
   DrawRewrite.DrawInstead _ -> ([], [])
   DrawRewrite.DiscardThenDrawOrMill -> ([], [])
-  DrawRewrite.KeepOneOfTopThenDraw quantity -> ([], [quantity])
+  DrawRewrite.KeepOneOfTopThenDraw keep -> ([], Foldable.toList keep)
   DrawRewrite.RunEffects _ _ -> ([], [])
 
 -- The slots a player effect's own Filters read (a Filter.IsBound), through

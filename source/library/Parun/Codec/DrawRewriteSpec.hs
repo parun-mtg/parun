@@ -13,6 +13,7 @@ import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.DrawRewrite as DrawRewrite
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
+import qualified Parun.Types.KeepOneOfTop as KeepOneOfTop
 import qualified Parun.Types.OutsideDestination as OutsideDestination
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
@@ -105,8 +106,8 @@ spec s = Spec.describe s "Parun.Codec.DrawRewrite" $ do
     Common.assertCodec
       s
       (DrawRewrite.codec Common.natural)
-      (DrawRewrite.KeepOneOfTopThenDraw (Quantity.InSlot (SlotName.MkSlotName (Text.pack "X"))))
-      " {\"type\":\"KeepOneOfTopThenDraw\",\"value\":{\"type\":\"InSlot\",\"value\":\"X\"}} "
+      (DrawRewrite.KeepOneOfTopThenDraw (KeepOneOfTop.BottomOthers (Quantity.InSlot (SlotName.MkSlotName (Text.pack "X")))))
+      " {\"type\":\"KeepOneOfTopThenDraw\",\"value\":{\"type\":\"BottomOthers\",\"value\":{\"type\":\"InSlot\",\"value\":\"X\"}}} "
   -- CR 614.10: Island Sanctuary.
   Spec.it s "RunEffects, optional" $
     Common.assertCodec

@@ -6,6 +6,7 @@ import qualified Data.Sequence as Seq
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
+import qualified Parun.Types.KeepOneOfTop as KeepOneOfTop
 import qualified Parun.Types.Quantity as Quantity
 
 -- | CR 614.1a / 614.11: how a replacement rewrites a would-draw-a-card event.
@@ -77,10 +78,9 @@ data DrawRewrite effect
     -- instead. If the player discards a card this way, they draw a card. If the
     -- player doesn't discard a card this way, they mill a card."
     DiscardThenDrawOrMill
-  | -- | CR 614.1a / 701.20e / 614.5: Aladdin's Lamp's "instead look at the top X
-    -- cards of your library, put all but one of them on the bottom of your
-    -- library in a random order, then draw a card".
-    KeepOneOfTopThenDraw Quantity.Quantity
+  | -- | CR 614.1a / 701.20e / 614.5: "instead look at the top [N] cards of your
+    -- library", keep one there, put the rest elsewhere, "then draw a card".
+    KeepOneOfTopThenDraw (KeepOneOfTop.KeepOneOfTop Quantity.Quantity)
   | -- | CR 614.1a / 614.10: "[these effects] instead", the Bool the drawer's
     -- printed "may" (Island Sanctuary's, where Words of Waste has none).
     RunEffects Bool (Seq.Seq effect)

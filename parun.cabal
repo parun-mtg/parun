@@ -1199,6 +1199,8 @@ library
     Parun.Codec.InZoneSpec
     Parun.Codec.JoinAttack
     Parun.Codec.JoinAttackSpec
+    Parun.Codec.KeepOneOfTop
+    Parun.Codec.KeepOneOfTopSpec
     Parun.Codec.KeptDrawUnrevealed
     Parun.Codec.KeptDrawUnrevealedSpec
     Parun.Codec.Keyword
@@ -3409,6 +3411,7 @@ library
     Parun.Types.InterveningCheck
     Parun.Types.InZone
     Parun.Types.JoinAttack
+    Parun.Types.KeepOneOfTop
     Parun.Types.KeptDrawUnrevealed
     Parun.Types.Key
     Parun.Types.Keyword

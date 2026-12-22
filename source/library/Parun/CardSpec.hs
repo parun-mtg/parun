@@ -5365,7 +5365,7 @@ replacementEffectFilters replacementEffect = case replacementEffect of
       DrawRewrite.RevealUntilChosenKind _ -> []
       DrawRewrite.DrawInstead _ -> []
       DrawRewrite.DiscardThenDrawOrMill -> []
-      DrawRewrite.KeepOneOfTopThenDraw quantity -> quantityFilters quantity
+      DrawRewrite.KeepOneOfTopThenDraw keep -> foldMap quantityFilters keep
       DrawRewrite.RunEffects _ _ -> []
   ReplacementEffect.DrawCountR {} -> []
   ReplacementEffect.InstructionR (InstructionR.MkInstructionR _ _ (InstructionRewrite.Scaled scaling)) -> scalingFilters scaling
