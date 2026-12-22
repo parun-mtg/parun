@@ -231,6 +231,7 @@ import qualified Parun.Types.SacrificeCause as SacrificeCause
 import qualified Parun.Types.SacrificeExtent as SacrificeExtent
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Settle as Settle
+import qualified Parun.Types.Sight as Sight
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SourceChoices as SourceChoices
@@ -5618,10 +5619,12 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
               -- the board it was cast on only for its own text.
               Monad.when (fromZone == Zone.Stack && not resolvedOnto) $
                 State.modify' (Carry.forgetCastBoard fst oid)
-              -- CR 603.10a's "an object that all players can see": seen by every
-              -- player on `lki`, or revealed as it leaves -- by a reveal window
-              -- live on the pre-move board, by the CR 616.1 loop (CR 701.20a,
-              -- Nexus of Fate's "reveal Nexus of Fate") or by CR 708.9 just above.
+              -- CR 603.10a's "an object that all players can see", and CR 701.9c's
+              -- "without being revealed": seen by every player on `lki`, or
+              -- revealed as it leaves -- by a reveal window live on the pre-move
+              -- board, by the CR 616.1 loop (CR 701.20a, Nexus of Fate's "reveal
+              -- Nexus of Fate"), by CR 708.9 just above, or by a player effect
+              -- (Telepathy).
               -- Asked of every origin, since CR 400.2 lets a public zone hold a
               -- face-down card (a foretold one in exile).
               --
@@ -5639,7 +5642,9 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
                     GameEvent.Revealed r -> Revealed.card r == oid
                     _ -> False
               let lkiPrinted = PlayerEffect.printedRows lki
-              revealedLeaving <- pure $! Foldable.any revealedHere loggedByLeaving || Foldable.all (\seat -> (Visibility.revealedNow oid gs <> Visibility.seesGiven lkiPrinted seat oid lki) == Visibility.Type.Visible) (Game.stillPlaying gs)
+                  wasRevealed = Foldable.any revealedHere loggedByLeaving || Visibility.revealedNow oid gs == Visibility.Type.Visible || Game.isHiddenZone fromZone && Visibility.revealedByGrant lkiPrinted oid lki
+                  seenByAll = Foldable.all (\seat -> Visibility.seesGiven lkiPrinted seat oid lki == Visibility.Type.Visible) (Game.stillPlaying gs)
+              sightLeaving <- pure $! if wasRevealed then Sight.Revealed else if seenByAll then Sight.Seen else Sight.Unseen
               -- CR 701.27j's rollback point; see the branch after the entry loop.
               unentered <- State.get
               State.modify' $ \g ->
@@ -6233,7 +6238,7 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
                         -- is True only at changeZoneResolvingReturning's door, and CR
                         -- 608.3's onto the battlefield, Parun.Engine.Stack's Carried.
                         Moved.duringResolution = resolving || (carrying == CarryOver.Carried && dest == Zone.Battlefield),
-                        Moved.revealed = revealedLeaving,
+                        Moved.sightLeaving = sightLeaving,
                         Moved.seenArriving = seenArriving,
                         Moved.causedBy = causer,
                         -- CR 701.8a / 701.21a / 614.6: wherever a replacement
