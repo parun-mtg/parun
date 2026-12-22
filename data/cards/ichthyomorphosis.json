@@ -42,13 +42,6 @@
               }
             },
             {
-              "type": "CardType",
-              "value": {
-                "cardType": "Creature",
-                "mode": "Replace"
-              }
-            },
-            {
               "type": "CreatureSubtype",
               "value": {
                 "mode": "Replace",

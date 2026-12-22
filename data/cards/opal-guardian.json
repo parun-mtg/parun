@@ -101,7 +101,7 @@
                             "type": "CardType",
                             "value": {
                               "cardType": "Creature",
-                              "mode": "InAddition"
+                              "mode": "Replace"
                             }
                           },
                           "ref": {
@@ -119,7 +119,7 @@
                           "modification": {
                             "type": "CreatureSubtype",
                             "value": {
-                              "mode": "InAddition",
+                              "mode": "Replace",
                               "subtype": "Gargoyle"
                             }
                           },
