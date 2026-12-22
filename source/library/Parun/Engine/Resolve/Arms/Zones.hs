@@ -465,13 +465,16 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
                 -- is classified there; only a slot read needing fromAmongMembers'
                 -- single binding, as the two arms above do, belongs here.
                 _ -> Common.askingObjects offered Nothing resolving source controller legal chosen r
-              -- CR 608.2d: a pick of what moves onto the battlefield is offered
+              -- CR 608.2d: a pick of what to exile is offered only what this
+              -- resolution can cause to be exiled (The Master, Multiplied), and
+              -- a pick of what moves onto the battlefield is offered
               -- only what can enter: not what an entry prohibition bars (the
               -- funnel's EntryRestriction.prohibited gate), nor an Aura CR
               -- 303.4f would find nothing to enchant (CR 303.4g). The Aura test
               -- is the funnel's, for a move whose riders leave the host to it.
               offered
-                | zone == Zone.Battlefield = Common.Entering enterable
+                | zone == Zone.Battlefield = Common.Possible enterable
+                | zone == Zone.Exile = Common.Possible (Common.mayBeActedOn CausedAct.Exile resolving source controller)
                 | otherwise = Common.Present
               enterable target g =
                 let barred = maybe False (\from -> EntryRestriction.prohibited target from g) (Game.zoneOf target g)
@@ -2193,10 +2196,10 @@ discard settle resolving source controller legal chosen discarding = case discar
         pickFor victim =
           case Common.evaluateForRecipient viewOf context gs resolving source victim quantity of
             Just n
-              -- CR 101.2: a victim this resolution can't cause to discard
-              -- (Tamiyo, Collector of Tales) is not asked to choose.
-              | n > 0 && not (PlayerEffect.prohibitsBeingCausedTo CausedAct.Discard victim controller gs) -> do
-                  let held = Game.cardsIn Zone.Hand victim gs
+              | n > 0 -> do
+                  -- CR 101.2: a victim this resolution can't cause to discard
+                  -- (Tamiyo, Collector of Tales) is not asked to choose.
+                  let held = Common.causable CausedAct.Discard victim resolving source controller gs (Game.cardsIn Zone.Hand victim gs)
                       -- `n > 0` above, so the clamp never decides anything here.
                       count = Integer.toNaturalSaturating n
                   if count >= Natural.length held
@@ -2248,12 +2251,12 @@ discard settle resolving source controller legal chosen discarding = case discar
         named = Slots.playerRefPlayers legal resolving source controller gs ref
         victims = filter (\pid -> Foldable.elem pid named) (Game.apnapOrder gs)
         pickFor victim = do
-          let candidates = Slots.handCardsOf context gs victim filter_
+          let -- CR 101.2: none a victim this resolution can't cause to discard
+              -- holds (Tamiyo, Collector of Tales).
+              candidates = Common.causable CausedAct.Discard victim resolving source controller gs (Slots.handCardsOf context gs victim filter_)
               -- Read against the VICTIM, the Counted arm's count's reason.
               ceiling_ = fmap (maybe 0 Integer.toNaturalSaturating . Common.evaluateForRecipient viewOf context gs resolving source victim) atMost
-          -- CR 101.2: nor is a victim this resolution can't cause to discard
-          -- (Tamiyo, Collector of Tales).
-          if Foldable.null candidates || ceiling_ == Just 0 || PlayerEffect.prohibitsBeingCausedTo CausedAct.Discard victim controller gs
+          if Foldable.null candidates || ceiling_ == Just 0
             then pure (victim, [])
             else (,) victim <$> Game.chooseUpTo (flip Set.member) ceiling_ candidates (Prompt.ChooseAnyNumber (Decide.deciderFor victim gs) victim source AnyNumberOf.ToDiscard candidates ceiling_ Seq.empty)
     doomed <- traverse pickFor victims
@@ -2716,13 +2719,12 @@ playerSacrifices settle resolving source controller legal (PlayerSacrifices.MkPl
                 -- permanents sharing a card type ..." in data/scenarios/resolve
                 -- proves it.
                 --
-                -- None for a victim this resolution can't cause to sacrifice
-                -- (Tamiyo, Collector of Tales), so nothing is asked and the
-                -- instruction falls short below.
+                -- None this resolution can't cause the victim to sacrifice
+                -- (Tamiyo, Collector of Tales; The Master, Multiplied), so
+                -- where none is left nothing is asked and the instruction
+                -- falls short below.
                 let slots = Binding.recipientsBySlot legal (Slots.slotBindings resolving gs)
-                    candidates
-                      | PlayerEffect.prohibitsBeingCausedTo CausedAct.Sacrifice victim controller gs = []
-                      | otherwise = Replacement.sacrificeCandidates (Filter.perspective context) slots victim (Just source) filter_ gs
+                    candidates = Common.causable CausedAct.Sacrifice victim resolving source controller gs (Replacement.sacrificeCandidates (Filter.perspective context) slots victim (Just source) filter_ gs)
                     decider = Decide.deciderFor victim gs
                     -- `n > 0` above, so the clamp never decides anything here.
                     count = Integer.toNaturalSaturating n

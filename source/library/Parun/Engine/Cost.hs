@@ -3080,10 +3080,10 @@ combineLoyalty components =
                   else CostComponent.AddLoyaltyToThis (Integer.toNaturalSaturating net)
            in before <> (combined : filter (not . numbered) after)
 
--- CR 609.1 / 101.2: the act a component makes its payer perform that an
--- effect can say a spell or ability can't cause (Parun.Types.CausedAct),
--- Nothing for every other. Read by Parun.Engine.Resolve.Common for CR 118.12's
--- offer (Tamiyo, Collector of Tales' ruling of 2019-05-03).
+-- CR 609.1 / 101.2: the act a component makes its payer perform, or lets them,
+-- that an effect can say a spell or ability can't cause
+-- (Parun.Types.CausedAct), Nothing for every other. Read by
+-- withoutForbiddenPayments.
 --
 -- EXHAUSTIVE with no wildcard, statesHiddenQuality's posture.
 causedActOf :: CostComponent.CostComponent keyword -> Maybe CausedAct.CausedAct
@@ -3093,10 +3093,9 @@ causedActOf component = case component of
   CostComponent.DiscardCards {} -> Just CausedAct.Discard
   CostComponent.DiscardThis _ -> Just CausedAct.Discard
   CostComponent.RevealThis -> Nothing
-  -- CR 701.61a's forage may sacrifice a Food, but may exile instead, so the
-  -- component is payable without the act; Parun.Engine.Event.Core.sacrificeIn
-  -- refuses the Food.
-  CostComponent.Forage _ -> Nothing
+  -- CR 701.61a's forage may sacrifice a Food; its three exiled cards are a
+  -- graveyard's.
+  CostComponent.Forage _ -> Just CausedAct.Sacrifice
   CostComponent.TapThis -> Nothing
   CostComponent.UntapThis -> Nothing
   CostComponent.ExertThis -> Nothing
@@ -3108,7 +3107,7 @@ causedActOf component = case component of
     TotalPowerAct.Sacrifice -> Just CausedAct.Sacrifice
   CostComponent.TapPermanents {} -> Nothing
   CostComponent.ReturnPermanents {} -> Nothing
-  CostComponent.ExilePermanents {} -> Nothing
+  CostComponent.ExilePermanents {} -> Just CausedAct.Exile
   CostComponent.Unattach _ -> Nothing
   CostComponent.PutCardFromHandOntoBattlefield _ -> Nothing
   CostComponent.PayEnergy _ -> Nothing
@@ -3120,8 +3119,9 @@ causedActOf component = case component of
   CostComponent.PutCountersOnPayer {} -> Nothing
   CostComponent.Blight _ -> Nothing
   CostComponent.FlipCoin -> Nothing
-  CostComponent.MoveThisFrom _ -> Nothing
+  CostComponent.MoveThisFrom move -> if MoveThisFrom.destination move == CostDestination.Exile then Just CausedAct.Exile else Nothing
   CostComponent.MoveCardsFromGraveyard {} -> Nothing
+  -- CR 702.167a: only an activation pays it, which causes nothing.
   CostComponent.ExileMaterials {} -> Nothing
   CostComponent.ExileTopFromGraveyard _ -> Nothing
   CostComponent.PutExiledIntoGraveyard _ -> Nothing
@@ -3131,7 +3131,7 @@ causedActOf component = case component of
   CostComponent.MoveCardsFromHand {} -> Nothing
   CostComponent.RevealCardsFromHand {} -> Nothing
   CostComponent.Behold {} -> Nothing
-  CostComponent.BeholdAndExile _ -> Nothing
+  CostComponent.BeholdAndExile _ -> Just CausedAct.Exile
   CostComponent.MoveTopOfLibrary _ -> Nothing
   CostComponent.RevealTopOfLibrary _ -> Nothing
   CostComponent.DrawCard -> Nothing
@@ -4629,11 +4629,13 @@ canPayToll pid oid cost gs =
 -- `canPay` with a slot map its components' criteria read, which is CR 118.12's
 -- resolution-time payment: the resolving object's slots, so Calim, Djinn
 -- Emperor's "two OTHER cards named Calim" can exclude the card its own discard
--- cost moved (Binding.discardedCard). `payReading` is the payment it measures.
+-- cost moved (Binding.discardedCard). `payReading` is the payment it measures,
+-- which takes out what `subject` can't pay as this does.
 canPayReading :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PaymentSubject.PaymentSubject -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> Bool
-canPayReading slots subject pid oid cost gs = case Cost.mana cost of
+canPayReading slots subject pid oid stated gs = case withoutForbiddenPayments slots subject pid oid gs stated of
   Nothing -> False
-  Just manaCost ->
+  Just Cost.MkCost {Cost.mana = Nothing} -> False
+  Just cost@Cost.MkCost {Cost.mana = Just manaCost} ->
     -- CR 701.67a's taps, weighed against the cost's own components as
     -- canPaySomeCompletionGiven weighs them: `any` entry of the offer, each
     -- entry's residual mana beside the union of the components.
@@ -5575,13 +5577,16 @@ computedLifeOf computed pid oid gs = case computed of
   ComputedLife.PerCounterOnThis (LifePerCounter.MkLifePerCounter life kind) ->
     Just (life * Projection.counterCount kind oid gs)
 
--- CR 101.2 / 601.2h / 602.2b: the cost as `pid` may pay it toward `subject`
--- under the effects saying they can't make some payment toward it (Karn's
--- Sylex, Yasharn, Implacable Earth), read on `gs`. Nothing where it can't be
--- paid at all: it owes life that can't be paid (CR 119.4b), sacrifices its own
--- source, which can't be sacrificed, or sacrifices every matching permanent
--- where one can't be. Otherwise each other sacrifice's candidates, a forage's
--- Food among them (CR 701.61a), lose the permanents that can't be sacrificed,
+-- CR 101.2 / 601.2h / 602.2b / 118.12: the cost as `pid` may pay it toward
+-- `subject` under the effects saying they can't make some payment toward it
+-- (Karn's Sylex, Yasharn, Implacable Earth) or that the resolving spell or
+-- ability can't cause it (Tamiyo, Collector of Tales; The Master,
+-- Multiplied), read on `gs`. Nothing where it can't be
+-- paid at all: it owes life that can't be paid (CR 119.4b), acts on its own
+-- source, which can't be so acted on, or on every matching object
+-- where one can't be. Otherwise each other sacrifice's, discard's or exile's
+-- candidates, a forage's
+-- Food among them (CR 701.61a), lose the objects that can't be paid with,
 -- so a land still pays Yasharn's
 -- "sacrifice a creature" (its "nonland permanents"). Yasharn's 2020-09-25
 -- ruling: a cost needing what can't be paid makes the cast or activation
@@ -5590,40 +5595,63 @@ computedLifeOf computed pid oid gs = case computed of
 withoutForbiddenPayments :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PaymentSubject.PaymentSubject -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword -> Maybe (Cost.Cost Keyword.Type.Keyword)
 withoutForbiddenPayments slots subject pid oid gs cost =
   let components = Cost.components cost
-      sacrifices component = case component of
-        CostComponent.SacrificeThis -> True
-        CostComponent.Sacrifice _ -> True
-        CostComponent.Forage _ -> True
-        CostComponent.TapForTotalPower payload -> TapForTotalPower.act payload == TotalPowerAct.Sacrifice
-        _ -> False
+      -- CR 609.1: only a CR 118.12 payment is caused (payComponent), and
+      -- Scratch.causing names its cause.
+      caused act = case subject of
+        PaymentSubject.ForNeither _ _ -> Scratch.causing (GameState.scratch gs) >>= \causing -> PlayerEffect.forbiddenCausing act pid causing gs
+        _ -> Nothing
+      forbiddenBy act =
+        Maybe.catMaybes
+          [ caused act,
+            if act == CausedAct.Sacrifice then PlayerEffect.forbiddenSacrifices subject pid gs else Nothing
+          ]
+      acts = Set.fromList (Maybe.mapMaybe causedActOf components)
+      forbidden = Map.filter (not . Foldable.null) (Map.fromSet forbiddenBy acts)
+      forbids act candidate = Foldable.any (Foldable.any (\reaches -> reaches candidate)) (Map.lookup act forbidden)
+      among act = case act of
+        CausedAct.Discard -> Game.cardsIn Zone.Hand pid gs
+        CausedAct.Sacrifice -> Set.toList (GameState.battlefield gs)
+        CausedAct.Exile -> Set.toList (GameState.battlefield gs)
+      without act criterion
+        | Map.member act forbidden = Filter.Type.And [criterion, Filter.Type.Not (Filter.Type.Or (fmap Filter.Type.IsObject (filter (forbids act) (among act))))]
+        | otherwise = criterion
+      -- `Every` matching object is refused where one of them is forbidden.
+      counted act candidates count narrowing = case count of
+        ObjectCount.Every
+          | Foldable.any (forbids act) candidates -> Nothing
+          | otherwise -> Just id
+        ObjectCount.Exactly _ -> Just narrowing
+      narrowed component = case component of
+        CostComponent.SacrificeThis
+          | forbids CausedAct.Sacrifice oid -> Nothing
+        CostComponent.DiscardThis _
+          | forbids CausedAct.Discard oid -> Nothing
+        CostComponent.MoveThisFrom move
+          | MoveThisFrom.destination move == CostDestination.Exile && forbids CausedAct.Exile oid -> Nothing
+        -- CR 701.61a's Food is a sacrifice too, so only the Foods left
+        -- stay candidates; three graveyard cards still pay it.
+        CostComponent.Forage foods -> Just (CostComponent.Forage (without CausedAct.Sacrifice foods))
+        CostComponent.Sacrifice sacrifice ->
+          let criterion = Sacrifice.whichPermanents sacrifice
+           in (\f -> CostComponent.Sacrifice (f sacrifice))
+                <$> counted CausedAct.Sacrifice (Replacement.sacrificeCandidates (Just pid) slots pid (Just oid) criterion gs) (Sacrifice.count sacrifice) (\x -> x {Sacrifice.whichPermanents = without CausedAct.Sacrifice criterion})
+        CostComponent.DiscardCards discard ->
+          let criterion = DiscardCards.whichCards discard
+           in (\f -> CostComponent.DiscardCards (f discard))
+                <$> counted CausedAct.Discard (discardCandidates slots pid oid criterion gs) (DiscardCards.count discard) (\x -> x {DiscardCards.whichCards = without CausedAct.Discard criterion})
+        CostComponent.TapForTotalPower payload
+          | TapForTotalPower.act payload == TotalPowerAct.Sacrifice -> Just (CostComponent.TapForTotalPower payload {TapForTotalPower.whichPermanents = without CausedAct.Sacrifice (TapForTotalPower.whichPermanents payload)})
+        -- A FENCE, as is MoveThisFrom's and BeholdAndExile's: no trigger in
+        -- data/cards/ has you pay one of the three.
+        CostComponent.ExilePermanents exile -> Just (CostComponent.ExilePermanents exile {ExilePermanents.whichPermanents = without CausedAct.Exile (ExilePermanents.whichPermanents exile)})
+        CostComponent.BeholdAndExile criterion -> Just (CostComponent.BeholdAndExile (without CausedAct.Exile criterion))
+        _ -> Just component
    in if lifeOwedBy pid oid gs components > 0 && PlayerEffect.prohibitsPayingLife subject pid gs
         then Nothing
         else
-          if not (Foldable.any sacrifices components)
+          if Map.null forbidden
             then Just cost
-            else case PlayerEffect.forbiddenSacrifices subject pid gs of
-              Nothing -> Just cost
-              Just forbidden ->
-                let excluded =
-                      Filter.Type.Not
-                        ( Filter.Type.Or
-                            (fmap Filter.Type.IsObject (filter forbidden (Set.toList (GameState.battlefield gs))))
-                        )
-                    narrowed component = case component of
-                      CostComponent.SacrificeThis
-                        | forbidden oid -> Nothing
-                      -- CR 701.61a's Food is a sacrifice too, so only the Foods left
-                      -- stay candidates; three graveyard cards still pay it.
-                      CostComponent.Forage foods -> Just (CostComponent.Forage (Filter.Type.And [foods, excluded]))
-                      CostComponent.Sacrifice sacrifice -> case Sacrifice.count sacrifice of
-                        ObjectCount.Every
-                          | Foldable.any forbidden (Replacement.sacrificeCandidates (Just pid) slots pid (Just oid) (Sacrifice.whichPermanents sacrifice) gs) -> Nothing
-                          | otherwise -> Just component
-                        ObjectCount.Exactly _ -> Just (CostComponent.Sacrifice sacrifice {Sacrifice.whichPermanents = Filter.Type.And [Sacrifice.whichPermanents sacrifice, excluded]})
-                      CostComponent.TapForTotalPower payload
-                        | TapForTotalPower.act payload == TotalPowerAct.Sacrifice -> Just (CostComponent.TapForTotalPower payload {TapForTotalPower.whichPermanents = Filter.Type.And [TapForTotalPower.whichPermanents payload, excluded]})
-                      _ -> Just component
-                 in (\allowed -> cost {Cost.components = allowed}) <$> traverse narrowed components
+            else (\allowed -> cost {Cost.components = allowed}) <$> traverse narrowed components
 
 -- Does a forage cost's Filter admit this Food, read from `oid`'s frame as
 -- every other cost criterion is?

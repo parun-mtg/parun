@@ -2,6 +2,7 @@
 
 module Parun.Types.ChoosePermanents where
 
+import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.SlotName as SlotName
@@ -29,6 +30,10 @@ data ChoosePermanents = MkChoosePermanents
     -- | CR 607.2d: whether the pick is also recorded on the source
     -- (Object.chosenObjects), for a linked ability's "the chosen creature"
     -- (Zenos yae Galvus). Elided rather than written false.
-    linked :: Bool
+    linked :: Bool,
+    -- | CR 608.2d: the act a later instruction performs on the pick, so that no
+    -- permanent an effect keeps it from is offered (Dalek Intensive Care's
+    -- "exile a non-Dalek creature you control"). Elided rather than written null.
+    act :: Maybe CausedAct.CausedAct
   }
   deriving (Eq, Ord, Show)
