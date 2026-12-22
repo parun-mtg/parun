@@ -399,7 +399,8 @@ declinable tally gs joined de =
 
 -- The rows still applicable to a thread: those CR 614.5 has not spent on it
 -- and no earlier answer in the batch declined (Replacement.declinedEarlier) or
--- passed over (Replacement.withoutPassedOver),
+-- passed over (Replacement.withoutPassedOver, kept to agree with what
+-- Step.freshCandidates offers; no scenario tells it apart here),
 -- `affecting` being Projection.replacementsAffecting of `gs`.
 threadRows :: [Projection.AffectingRow] -> Replacement.Tally -> GameState.GameState -> Replacement.DamageThread -> [ReplacementCandidate.ReplacementCandidate]
 threadRows affecting tally gs (de, spent) =

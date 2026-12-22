@@ -9,12 +9,12 @@
             "label": "cultist"
           },
           {
-            "card": "Vampire Nighthawk",
-            "label": "hawk"
-          },
-          {
             "card": "Grizzly Bears",
             "label": "bears"
+          },
+          {
+            "card": "Vampire Nighthawk",
+            "label": "hawk"
           }
         ],
         "library": [

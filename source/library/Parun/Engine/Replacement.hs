@@ -5560,9 +5560,9 @@ allocatedOut :: Allowances -> ReplacementCandidate.ReplacementCandidate -> Bool
 allocatedOut allowances candidate = fmap mostOf (Map.lookup (ReplacementCandidate.identity candidate) allowances) == Just 0
 
 -- A damage batch's record so far: the preventions CR 615.13 reports, and what
--- each CR 615.10 floor or half, redirection or instead-effect let through (a
--- Passage: the row, and the event as it left that row, of 0 where it took the
--- damage whole). A redirect can land a second event of one source on one
+-- each CR 615.10 floor or half, and each row taking damage whole (`takesWhole`),
+-- let through (a Passage: the row, and the event as it left that row, of 0 where
+-- it took it). A redirect can land a second event of one source on one
 -- recipient at one time, which
 -- docs/decisions/whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md
 -- makes one event, so a row's amount spans both (`ceilingLeft`, `floorLeft`,
@@ -5662,15 +5662,15 @@ halfLeft rounding (earlier, passed) candidate de =
         Rounding.Down -> div whole 2
    in min (DamageEvent.amount de) (half - min half stopped)
 
--- CR 615.10 / 615.1a / 614.9: what a floor, half, optional row, redirection or
--- instead-effect just let through of `before` to its recipient, read off the event before and after as
+-- CR 615.10 / 615.1a / 614.9: what a floor, half, optional row or one taking
+-- damage whole (`takesWhole`) just let through of `before` to its recipient, read off the event before and after as
 -- `preventionBy` reads a prevention; Nothing for any other row (`floorLeft`,
 -- `halfLeft`, `earlierAnswer`, `tookEarlier`). Damage a redirection moved
 -- elsewhere (Blood of the Martyr) was not let through, so it counts 0.
 passageBy :: ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe ProposedEvent.ProposedEvent -> Maybe Passage
 passageBy candidate before after = case (ReplacementCandidate.effect candidate, before) of
   (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ optional), ProposedEvent.WouldDealDamage de)
-    | tallied rewrite || optional ->
+    | tallied rewrite || takesWhole rewrite || optional ->
         Just (ReplacementCandidate.identity candidate, de {DamageEvent.amount = maybe 0 DamageEvent.amount (Monad.mfilter ((== DamageEvent.target de) . DamageEvent.target) (after >>= asDamageEvent))})
   _ -> Nothing
 
@@ -5714,8 +5714,8 @@ declinedEarlier tally candidate event = earlierAnswer tally candidate event == J
 isOneUse :: ReplacementCandidate.ReplacementCandidate -> Bool
 isOneUse candidate = fmap snd (ReplacementCandidate.lifetime candidate) == Just Uses.Once
 
--- Did this row take damage off a recipient whole earlier in the batch, moving
--- it or running its effects instead? Such a passage is of 0 (`passageBy`).
+-- Did this row take damage off a recipient whole earlier in the batch? Such a
+-- passage is of 0 (`passageBy`).
 tookEarlier :: Tally -> ReplacementCandidate.ReplacementCandidate -> Bool
 tookEarlier (_, passed) candidate = Foldable.any (\(by, left) -> by == ReplacementCandidate.identity candidate && DamageEvent.amount left == 0) passed
 
@@ -5732,30 +5732,28 @@ tookEarlier (_, passed) candidate = Foldable.any (\(by, left) -> by == Replaceme
 withoutPassedOver :: GameState.GameState -> Tally -> ProposedEvent.ProposedEvent -> [ReplacementCandidate.ReplacementCandidate] -> [ReplacementCandidate.ReplacementCandidate]
 withoutPassedOver gs (_, passed) event rows = case event of
   ProposedEvent.WouldDealDamage de ->
-    let taken = filter (\(_, left) -> DamageEvent.amount left == 0 && DamageEvent.target left == DamageEvent.target de) passed
-        took row = Foldable.any ((== ReplacementCandidate.identity row) . fst) taken
-        takers = Set.fromList (fmap ReplacementCandidate.identity (filter (\row -> isOneUse row && took row) rows))
+    let offered = Set.fromList (fmap ReplacementCandidate.identity (filter isOneUse rows))
+        taken = filter (\(by, left) -> Set.member by offered && DamageEvent.amount left == 0 && DamageEvent.target left == DamageEvent.target de) passed
         viewOf = Projection.viewsOf gs
         grants = Projection.controlGrants gs
+        reached row (_, left) = applies viewOf grants gs (ProposedEvent.WouldDealDamage left {DamageEvent.amount = DamageEvent.amount de}) row
         passedOver row =
           isOneUse row
             && Foldable.any takesWhole (damageRewriteOf row)
-            && not (took row)
-            && Foldable.any (\(by, left) -> Set.member by takers && applies viewOf grants gs (ProposedEvent.WouldDealDamage left {DamageEvent.amount = DamageEvent.amount de}) row) taken
-     in if Set.null takers then rows else filter (not . passedOver) rows
+            && Foldable.notElem (ReplacementCandidate.identity row) (fmap fst taken)
+            && Foldable.any (reached row) taken
+     in if Foldable.null taken then rows else filter (not . passedOver) rows
   _ -> rows
 
--- Does this rewrite take all of an event's damage off its recipient, moving it
--- or running effects instead? The rows `withoutPassedOver` weighs. A one-use
--- prevention names one source, whose damage to one recipient is one event (CR
--- 615.8), or meets its whole batch (`spendPrevented`).
+-- Does this rewrite take all of an event's damage off its recipient: preventing
+-- it, moving it or running effects instead? The rows `withoutPassedOver` weighs.
 takesWhole :: Rewrite -> Bool
 takesWhole rewrite = case rewrite of
+  DamageRewrite.PreventAll -> True
   DamageRewrite.Redirect _ -> True
   DamageRewrite.RunEffects _ _ -> True
   DamageRewrite.RedirectMatching _ -> False
   DamageRewrite.RedirectNext _ _ -> False
-  DamageRewrite.PreventAll -> False
   DamageRewrite.PreventAllBut _ -> False
   DamageRewrite.PreventHalf _ -> False
   DamageRewrite.PreventRemovingShieldCounter -> False
@@ -5767,8 +5765,8 @@ takesWhole rewrite = case rewrite of
   DamageRewrite.AlsoToSourceController -> False
   DamageRewrite.HealSourceFirst -> False
 
--- Does `passageBy` record this row's passages? No wildcard, so a later rewrite
--- spanning a batch is asked here.
+-- Does `passageBy` record what this row lets through, `takesWhole` aside? No
+-- wildcard, so a later rewrite spanning a batch is asked here.
 tallied :: Rewrite -> Bool
 tallied rewrite = case rewrite of
   DamageRewrite.PreventAllBut _ -> True
@@ -5779,9 +5777,8 @@ tallied rewrite = case rewrite of
   DamageRewrite.PreventNext _ -> False
   DamageRewrite.PreventUpTo _ _ -> False
   DamageRewrite.Scale _ -> False
-  -- What a one-use row took, `tookEarlier`'s and `withoutPassedOver`'s to read.
-  DamageRewrite.Redirect _ -> True
-  DamageRewrite.RunEffects _ _ -> True
+  DamageRewrite.Redirect _ -> False
+  DamageRewrite.RunEffects _ _ -> False
   DamageRewrite.RedirectNext _ _ -> False
   DamageRewrite.RedirectMatching _ -> False
   DamageRewrite.TurnFaceUp -> False

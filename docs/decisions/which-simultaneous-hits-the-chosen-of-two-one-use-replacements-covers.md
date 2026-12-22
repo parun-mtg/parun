@@ -10,7 +10,8 @@
   takes every hit on that recipient it reaches, and the other keeps its use.
   A hit on another recipient is chosen for separately, so both may be spent
   there. A redirect the chosen one leaves a hit to (one naming another source)
-  is still offered for it.
+  is still offered for it. A one-use prevention reaching both hits (Circle of
+  Solace) is one of these rows.
 - **Rejected**: Once per hit: the redirect applied first moves the whole of
   the damage to alice, leaving the second nothing to modify (CR 616.1f). Once
   for the batch: CR 616.1 gives the choice for "an object or player", and two
@@ -18,5 +19,7 @@
 - **Site**: `Parun.Engine.Replacement.withoutPassedOver`, proved by the
   scenarios "glarecaster-activated-twice-spends-one-redirect-on-two-simultaneous-hits",
   "glarecaster-activated-twice-may-split-damage-to-itself-from-damage-to-its-controller"
-  and "glarecaster-taking-one-hit-leaves-another-to-a-redirect-naming-its-source".
+  "glarecaster-taking-one-hit-leaves-another-to-a-redirect-naming-its-source",
+  "glarecaster-activated-twice-still-meets-the-hit-a-redirect-naming-another-source-left"
+  and "circle-of-solace-chosen-over-glarecaster-prevents-both-hits-and-leaves-the-redirect".
 - **Issue**: #14534.

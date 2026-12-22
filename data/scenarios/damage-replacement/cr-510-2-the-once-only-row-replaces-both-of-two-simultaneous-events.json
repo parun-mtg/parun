@@ -13,13 +13,13 @@
             "label": "swamp"
           },
           {
-            "card": "Child of Night",
-            "label": "child",
+            "card": "Goblin Piker",
+            "label": "piker",
             "ready": true
           },
           {
-            "card": "Goblin Piker",
-            "label": "piker",
+            "card": "Child of Night",
+            "label": "child",
             "ready": true
           }
         ],
@@ -78,8 +78,8 @@
     {
       "do": {
         "Attack": [
-          "$child",
-          "$piker"
+          "$piker",
+          "$child"
         ]
       },
       "player": "alice",
