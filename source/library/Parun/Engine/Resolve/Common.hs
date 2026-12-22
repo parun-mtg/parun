@@ -203,7 +203,6 @@ import qualified Parun.Types.KeywordTally as KeywordTally
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LentCards as LentCards
-import qualified Parun.Types.LentKeyword as LentKeyword
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeLossCause as LifeLossCause
@@ -4845,11 +4844,10 @@ expandGrant legal resolving controller source gs modification = case modificatio
               _ -> (Slots.battlefieldMatching legal resolving controller source gs among, \oid -> Projection.project oid gs)
             named a = a {ActivatedAbility.name = Just (Binding.acquiredFrom resolving (ActivatedAbility.name a)), ActivatedAbility.restrictions = ActivatedAbility.restrictions a <> extra}
             withDelayed oid a = a {ActivatedAbility.modal = modalCarryingDelayed (ActivatedAbility.name a) oid gs (ActivatedAbility.modal a)}
-            recorded keyword count name restrictions = Monad.guard (Keyword.lends False keyword count) *> [LentKeyword.MkLentKeyword keyword count (Binding.acquiredFrom resolving name) False (restrictions <> extra)]
             lent oid =
               let pc = lenderOf oid
                   abilities = filter (Projection.lendsKind only loyalty) (Projection.intrinsicManaAbilitiesOf pc <> PC.activatedAbilities pc)
-                  keywords = foldMap (\(k, n) -> recorded k n Nothing []) (Map.toAscList (PC.keywords pc)) <> foldMap (\l -> recorded (LentKeyword.keyword l) (LentKeyword.instances l) (Just (LentKeyword.lender l)) (LentKeyword.restrictions l)) (PC.lentKeywords pc)
+                  keywords = Projection.lentKeywordsOf False extra resolving pc
                in fmap (Modification.GainAbility . GrantedAbility.Activated . named . withDelayed oid) abilities <> fmap Modification.GainLentKeyword keywords <> fmap (Modification.GainAbility . GrantedAbility.Player) (Projection.lentCostRows resolving (fmap named abilities) keywords pc)
          in foldMap lent lenders
   _ -> [modification]

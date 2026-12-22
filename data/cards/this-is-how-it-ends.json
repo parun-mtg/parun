@@ -107,6 +107,10 @@
                   {
                     "type": "ShuffleIntoLibrary",
                     "value": {
+                      "library": {
+                        "type": "InSlot",
+                        "value": "owner"
+                      },
                       "ref": {
                         "type": "InSlot",
                         "value": "other"

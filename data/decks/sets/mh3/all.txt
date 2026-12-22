@@ -1,0 +1,309 @@
+1 Abstruse Appropriation
+1 Accursed Marauder
+1 Aerie Auxiliary
+1 Aether Revolt
+1 Aether Spike
+1 Ajani Fells the Godsire
+1 Ajani, Nacatl Pariah // Ajani, Nacatl Avenger
+1 Amped Raptor
+1 Amphibian Downpour
+1 Angel of the Ruins
+1 Annoyed Altisaur
+1 Arcbound Condor
+1 Archway of Innovation
+1 Arena of Glory
+1 Argent Dais
+1 Arna Kennerüd, Skycaptain
+1 Ashling, Flame Dancer
+1 Barbarian Ring
+1 Basking Broodscale
+1 Bespoke Battlewagon
+1 Birthing Ritual
+1 Bloodsoaked Insight // Sanguine Morass
+1 Bloodstained Mire
+1 Boggart Trawler // Boggart Bog
+1 Bountiful Landscape
+1 Brainsurge
+1 Branching Evolution
+1 Breaker of Creation
+1 Breathe Your Last
+1 Breya, Etherium Shaper
+1 Bridgeworks Battle // Tanglespan Bridgeworks
+1 Buried Alive
+1 Cephalid Coliseum
+1 Charitable Levy
+1 Chthonian Nightmare
+1 Collective Resistance
+1 Colossal Dreadmask
+1 Conduit Goblin
+1 Consign to Memory
+1 Consuming Corruption
+1 Contaminated Landscape
+1 Copycrook
+1 Corrupted Shapeshifter
+1 Crabomination
+1 Cranial Ram
+1 Cursed Mirror
+1 Cursed Wombat
+1 Cyclops Superconductor
+1 Deceptive Landscape
+1 Decree of Justice
+1 Deem Inferior
+1 Deep Analysis
+1 Depth Defiler
+1 Deserted Temple
+1 Detective's Phoenix
+1 Devourer of Destiny
+1 Disciple of Freyalise // Garden of Freyalise
+1 Disruptor Flute
+1 Distinguished Conjurer
+1 Dog Umbra
+1 Dreadmobile
+1 Dreamdrinker Vampire
+1 Dreamtide Whale
+1 Drossclaw
+1 Drowner of Truth // Drowned Jungle
+1 Drownyard Lurker
+1 Echoes of Eternity
+1 Eladamri, Korvecdal
+1 Eldrazi Linebreaker
+1 Eldrazi Ravager
+1 Eldrazi Repurposer
+1 Electrozoa
+1 Emerald Medallion
+1 Emissary of Soulfire
+1 Emperor of Bones
+1 Emrakul's Messenger
+1 Emrakul, the World Anew
+1 Envoy of the Ancestors
+1 Essence Reliquary
+1 Estrid's Invocation
+1 Etched Slith
+1 Etherium Pteramander
+1 Eviscerator's Insight
+1 Evolution Witness
+1 Expanding Ooze
+1 Expel the Unworthy
+1 Faithful Watchdog
+1 Fanatic of Rhonas
+1 Fanged Flames
+1 Fangs of Kalonia
+1 Fell the Profane // Fell Mire
+1 Fetid Gargantua
+1 Flare of Cultivation
+1 Flare of Denial
+1 Flare of Duplication
+1 Flare of Fortitude
+1 Flare of Malice
+1 Fledgling Dragon
+1 Flooded Strand
+1 Flusterstorm
+1 Foreboding Landscape
+1 Forest
+1 Fowl Strike
+1 Frogmyr Enforcer
+1 Furnace Hellkite
+1 Galvanic Discharge
+1 Genku, Future Shaper
+1 Ghostfire Slice
+1 Gift of the Viper
+1 Glaring Fleshraker
+1 Glasswing Grace // Age-Graced Chapel
+1 Glimpse the Impossible
+1 Glyph Elemental
+1 Golden-Tail Trainer
+1 Gravedig
+1 Grim Servant
+1 Grist, Voracious Larva // Grist, the Plague Swarm
+1 Guardian of the Forgotten
+1 Guide of Souls
+1 Harbinger of the Seas
+1 Herigast, Erupting Nullkite
+1 Hexgold Slith
+1 Hope-Ender Coatl
+1 Horrid Shadowspinner
+1 Horrific Assault
+1 Hydra Trainer
+1 Hydroelectric Specimen // Hydroelectric Laboratory
+1 Idol of False Gods
+1 Imskir Iron-Eater
+1 Indebted Spirit
+1 Infernal Captor
+1 Inspired Inventor
+1 Inventor's Axe
+1 Invert Polarity
+1 Island
+1 It That Heralds the End
+1 Izzet Generatorium
+1 Jet Medallion
+1 Jolted Awake
+1 Junk Diver
+1 K'rrik, Son of Yawgmoth
+1 Kaalia of the Vast
+1 Kami of Jealous Thirst
+1 Kappa Cannoneer
+1 Kozilek's Command
+1 Kozilek's Unsealing
+1 Kozilek, the Broken Reality
+1 Kudo, King Among Bears
+1 Laelia, the Blade Reforged
+1 Legion Leadership // Legion Stronghold
+1 Lethal Throwdown
+1 Lion Umbra
+1 Malevolent Rumble
+1 Mandibular Kite
+1 Marionette Apprentice
+1 Meltdown
+1 Metastatic Evangel
+1 Meteoric Mace
+1 Mindless Conscription
+1 Mogg Mob
+1 Molten Gatekeeper
+1 Monstrous Vortex
+1 Monumental Henge
+1 Mountain
+1 Muster the Departed
+1 Nadier's Nightblade
+1 Nadu, Winged Wisdom
+1 Necrodominance
+1 Nesting Grounds
+1 Nethergoyf
+1 Nightshade Dryad
+1 Null Elemental Blast
+1 Nulldrifter
+1 Nyxborn Hydra
+1 Nyxborn Unicorn
+1 Obstinate Gargoyle
+1 Ocelot Pride
+1 Ondu Knotmaster // Throw a Line
+1 Ophiomancer
+1 Orim's Chant
+1 Party Thrasher
+1 Path of Annihilation
+1 Pearl Medallion
+1 Pearl-Ear, Imperial Advisor
+1 Perilous Landscape
+1 Petrifying Meddler
+1 Phelia, Exuberant Shepherd
+1 Phlage, Titan of Fire's Fury
+1 Phyrexian Ironworks
+1 Phyrexian Tower
+1 Pinnacle Monk // Mystic Peak
+1 Plains
+1 Planar Genesis
+1 Polluted Delta
+1 Powerbalance
+1 Priest of Titania
+1 Primal Prayers
+1 Propagator Drone
+1 Proud Pack-Rhino
+1 Psychic Frog
+1 Pyretic Rebirth
+1 Quest for the Necropolis
+1 Ral and the Implicit Maze
+1 Ral, Monsoon Mage // Ral, Leyline Prodigy
+1 Razorgrass Ambush // Razorgrass Field
+1 Reckless Pyrosurfer
+1 Recruiter of the Guard
+1 Reef Worm
+1 Refurbished Familiar
+1 Reiterating Bolt
+1 Retrofitted Transmogrant
+1 Revitalizing Repast // Old-Growth Grove
+1 Riddle Gate Gargoyle
+1 Ripples of Undeath
+1 Roil Cartographer
+1 Rosecot Knight
+1 Rosheen, Roaring Prophet
+1 Ruby Medallion
+1 Rush of Inspiration // Crackling Falls
+1 Sage of the Unknowable
+1 Sapphire Medallion
+1 Sarpadian Simulacrum
+1 Scurrilous Sentry
+1 Scurry of Gremlins
+1 Seething Landscape
+1 Serum Visionary
+1 Sevinne's Reclamation
+1 Shadow of the Second Sun
+1 Shattered Landscape
+1 Sheltering Landscape
+1 Shifting Woodland
+1 Shilgengar, Sire of Famine
+1 Shrieking Drake
+1 Siege Smash
+1 Signature Slam
+1 Sink into Stupor // Soporific Springs
+1 Six
+1 Skittering Precursor
+1 Skoa, Embermage
+1 Smelted Chargebug
+1 Snapping Voidcraw
+1 Sneaky Snacker
+1 Snow-Covered Wastes
+1 Solar Transformer
+1 Solstice Zealot
+1 Sorin of House Markov // Sorin, Ravenous Neonate
+1 Sowing Mycospawn
+1 Spawn-Gang Commander
+1 Springheart Nantuko
+1 Spymaster's Vault
+1 Static Prison
+1 Strength of the Harvest // Haven of the Harvest
+1 Strix Serenade
+1 Stump Stomp // Burnwillow Clearing
+1 Sundering Eruption // Volcanic Fissure
+1 Suppression Ray // Orderly Plaza
+1 Swamp
+1 Sylvan Safekeeper
+1 Tamiyo Meets the Story Circle
+1 Tamiyo, Inquisitive Student // Tamiyo, Seasoned Scholar
+1 Temperamental Oozewagg
+1 Tempest Harvester
+1 Territory Culler
+1 The Creation of Avacyn
+1 The Hunger Tide Rises
+1 The Necrobloom
+1 Thief of Existence
+1 Thraben Charm
+1 Thriving Skyclaw
+1 Titans' Vanguard
+1 Toxic Deluge
+1 Tranquil Landscape
+1 Trickster's Elk
+1 Triton Wavebreaker
+1 Tune the Narrative
+1 Twisted Landscape
+1 Twisted Riddlekeeper
+1 Ugin's Binding
+1 Ugin's Labyrinth
+1 Ulamog, the Defiler
+1 Unfathomable Truths
+1 Unstable Amulet
+1 Urza's Cave
+1 Urza's Incubator
+1 Utter Insignificance
+1 Vexing Bauble
+1 Victimize
+1 Voidpouncer
+1 Volatile Stormdrake
+1 Voltstorm Angel
+1 Warped Tusker
+1 Warren Soultrader
+1 Wastescape Battlemage
+1 Waterlogged Teachings // Inundated Archive
+1 Wheel of Potential
+1 White Orchid Phantom
+1 Wight of the Reliquary
+1 Windswept Heath
+1 Wing It
+1 Winter Moon
+1 Wirewood Symbiote
+1 Witch Enchanter // Witch-Blessed Meadow
+1 Wither and Bloom
+1 Wooded Foothills
+1 Worn Powerstone
+1 Wrath of the Skies
+1 Writhing Chrysalis
+1 Wumpus Aberration
+1 Wurmcoil Larva
