@@ -66,8 +66,17 @@
             "type": "BearersTrigger",
             "value": {
               "bearers": {
-                "type": "HasSubtype",
-                "value": "Dwarf"
+                "type": "And",
+                "value": [
+                  {
+                    "type": "IsInZone",
+                    "value": "Battlefield"
+                  },
+                  {
+                    "type": "HasSubtype",
+                    "value": "Dwarf"
+                  }
+                ]
               },
               "triggering": "AnAdditionalTime"
             }

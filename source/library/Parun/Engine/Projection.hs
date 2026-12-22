@@ -433,7 +433,7 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
               (Trait.CardType among, Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.ExiledCards SelfInclusion.IncludesCandidate group) ->
                 Just (fmap Filter.Type.HasCardType (Set.toList (foldMap (Filter.cardTypesAmong among) (admitted group (Filter.exiledViews context)))))
               _ -> Nothing
-            baked = Keyword.grantedBy src chosen (Game.currentChoice Chosen.Colorless src gs) (Game.currentChoice Chosen.Subtype src gs) (Game.currentChoice Chosen.CardType src gs) (Game.currentChoice Chosen.Number src gs) (View.controllerOf src gs) already shared k
+            baked = Keyword.grantedBy src chosen (Game.currentChoice Chosen.Colorless src gs) (Game.currentChoice Chosen.Subtype src gs) (Game.currentChoice Chosen.CardType src gs) (NonEmpty.last <$> Game.currentChoice Chosen.Number src gs) (View.controllerOf src gs) already shared k
             -- A granted "protection from each of" no values is no ability:
             -- Earnest Fellowship's ruling (2004-10-04), "a creature with no
             -- color does not gain any Protection ability". The scenarios
@@ -2497,7 +2497,7 @@ freezeQuantities viewOf gs announcedOn source context m =
               acquisition = Game.readingAcquisition announcedOn source gs source
               chosen = Maybe.fromMaybe Set.empty (Game.choiceWithLastKnown Chosen.Colors acquisition source gs)
               shared trait anchor = fmap (\slot -> fmap Filter.Type.HasColor (Set.toList (Map.findWithDefault Set.empty slot (Filter.slotColors context)))) (Keyword.boundColorSlot trait anchor)
-           in Just (Modification.GainKeyword (Keyword.withBoundQualities related bound shared (Keyword.withChoices chosen (Game.choiceWithLastKnown Chosen.Colorless acquisition source gs) (Game.choiceWithLastKnown Chosen.Subtype acquisition source gs) (Game.choiceWithLastKnown Chosen.CardType acquisition source gs) (Game.choiceWithLastKnown Chosen.Number acquisition source gs) k)))
+           in Just (Modification.GainKeyword (Keyword.withBoundQualities related bound shared (Keyword.withChoices chosen (Game.choiceWithLastKnown Chosen.Colorless acquisition source gs) (Game.choiceWithLastKnown Chosen.Subtype acquisition source gs) (Game.choiceWithLastKnown Chosen.CardType acquisition source gs) (NonEmpty.last <$> Game.choiceWithLastKnown Chosen.Number acquisition source gs) k)))
         -- Its cost is derived at projection time, not evaluated from a Quantity,
         -- so there is nothing here to freeze.
         Modification.GainKeywordAtManaCost _ -> Just m
@@ -3637,7 +3637,10 @@ effectModifications cands c = gModification c :| fmap gModification (filter (\d 
 -- and Port Town rulings reveal a card entering from hand).
 -- arsenal-thresher-entering-beside-a-clone-of-an-ornithopter-is-not-offered-it
 -- proves it, and port-town-entering-beside-a-forest-dryad-made-an-island-is-not-offered
--- the battlefield subtraction. The subjects keep their objects: each is
+-- the battlefield subtraction. The counters it had there it has here (CR
+-- 122.1a), which
+-- ambitious-dragonborn-returned-beside-skullbriar-counts-the-counters-it-had-in-the-graveyard
+-- proves. The subjects keep their objects: each is
 -- mid-entry, and its own replacements read them.
 --
 -- Answers `gs` unchanged outside an entry loop, where both sets are empty, so
@@ -3649,7 +3652,7 @@ boardAsEntering gs =
       siblings = Map.restrictKeys (Scratch.enteredFrom (GameState.scratch gs)) (Scratch.enteringBeside (GameState.scratch gs))
       origins = Map.union (Map.mapMaybe id subjects) siblings
       returned = Map.foldrWithKey Game.returnToOrigin gs origins
-      asCard origin obj = (Object.newIncarnation obj) {Object.zone = EntryOrigin.zone origin}
+      asCard origin obj = (Object.newIncarnation obj) {Object.zone = EntryOrigin.zone origin, Object.counters = EntryOrigin.counters origin, Object.counterTimestamps = Object.counterTimestamps obj}
       cards = Map.foldrWithKey (\oid origin -> Map.adjust (asCard origin) oid) (GameState.objects gs) siblings
    in if Set.null entering
         then gs
@@ -4979,7 +4982,9 @@ counterGathered gs =
                 -- write here rather than one nobody wrote.
                 CounterKind.Named _ -> []
            in pt <> honed <> Foldable.concatMap grantOf (Map.toList cs)
-   in Foldable.concatMap fromObject (Set.toList (GameState.battlefield gs))
+   in -- CR 122.1a / 122.1b: on a card in any zone a counter can stay in (CR 122.2).
+      Foldable.concatMap fromObject (Set.toList (GameState.battlefield gs) <> Game.allStacks gs <> Set.toList (GameState.exile gs) <> Set.toList (GameState.command gs))
+        <> foldZoneCards GameState.graveyard fromObject gs
 
 -- CR 702.103b: a BESTOWED object -- a spell cast bestowed, or the permanent it
 -- became -- "becomes an Aura enchantment and gains enchant creature". The three
@@ -7999,8 +8004,8 @@ replacementsAffecting gs =
       -- take: `project` is what the short-circuit beneath exists to skip. The
       -- "as long as" clause (CR 611.3a) still gates each row.
       --
-      -- MINTED rows are deliberately absent from THIS arm: CR 122.1's counters do
-      -- not survive the trip off the battlefield (CR 122.2), and every other
+      -- MINTED rows are deliberately absent from THIS arm: CR 122.1c, 122.1d and
+      -- 122.1h mint theirs from counters on a PERMANENT, and every other
       -- minted row a projection carries is CR 614.1c's entry rewrite, which a
       -- card that is not entering cannot use. Two rules mint a row into a zone
       -- this arm reads -- CR 702.35a into a hand and CR 702.52a into a graveyard

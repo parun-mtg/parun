@@ -92,6 +92,7 @@ import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Departure as Departure.Type
 import qualified Parun.Types.Duration as Duration
+import qualified Parun.Types.EarlierChoices as EarlierChoices
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.EntryBlock as EntryBlock
@@ -471,7 +472,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
   -- which its own Reveal binds, so the pool cannot observe the read either.
   Spec.it s "CR 201.4a slotsOf reads the slot a ChooseCardName draws names from" $ do
     let slot = SlotName.MkSlotName (Text.pack "revealed")
-        named among = Resolve.slotsOf (Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.Type.And []) among CardSelection.ByChoice))
+        named among = Resolve.slotsOf (Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.Type.And []) among CardSelection.ByChoice EarlierChoices.Forgotten))
     Spec.assertEqWith s "the among slot is a read" (named (Just slot)) (Map.singleton slot SlotArity.Many)
     Spec.assertEqWith s "and every name reads none" (named Nothing) Map.empty
   -- The same fence for CR 509.4's blocking rider, which the MoveToZone arm reads
@@ -868,7 +869,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
     let (land, bare) = S.addPermanent forest S.alice (Setup.emptyGame S.bothPlayers)
         (_, withBear) = S.addPermanent bears S.alice bare
-        choosing count = Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents (ChosenPermanents.MkChosenPermanents (Filter.Type.HasCardType CardType.Creature) (PlayerRef.Relative PlayerRelation.You) count Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty) (SlotName.MkSlotName (Text.pack "chosen")) Nothing Nothing False)
+        choosing count = Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents (ChosenPermanents.MkChosenPermanents (Filter.Type.HasCardType CardType.Creature) (PlayerRef.Relative PlayerRelation.You) count Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty) (SlotName.MkSlotName (Text.pack "chosen")) Nothing Nothing False Nothing)
         impossible = Resolve.effectIsImpossible Feasibility.AsOption land land S.alice Map.empty
     Spec.assertEqWith
       s
@@ -2218,7 +2219,7 @@ truceSpec s registry =
       choices = Map.fromList [(S.alice, 0), (S.bob, 1), (S.carol, 2)]
       answer :: Prompt.Prompt r -> r
       answer p = case p of
-        Prompt.ChooseNumber _ pid _ _ _ _ -> Map.findWithDefault 0 pid choices
+        Prompt.ChooseNumber _ pid _ _ _ _ _ -> Map.findWithDefault 0 pid choices
         Prompt.ChooseDredge {} -> OptionalDecision.Exercises
         _ -> S.identityAnswer p
       resolved (truceId, gs) =

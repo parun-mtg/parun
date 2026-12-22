@@ -1272,7 +1272,7 @@ plagueOfVerminSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry
 plagueOfVerminSpec s registry =
   let told :: Prompt.Prompt r -> State.State [PlayerId.PlayerId] r
       told p = case p of
-        Prompt.ChooseNumber decider _ _ _ _ _ -> do
+        Prompt.ChooseNumber decider _ _ _ _ _ _ -> do
           State.modify (<> [Decider.unwrap decider])
           State.gets (\asked -> if Foldable.length asked == 1 then 1 else 0)
         _ -> pure (S.identityAnswer p)

@@ -91,7 +91,7 @@ data ObjectView = MkObjectView
     -- | CR 607.2d: Object.chosenPlayers, a secret choice's chooser included.
     chosenPlayers :: Map.Map Acquisition.Acquisition (Map.Map PlayerChoice.PlayerChoice PlayerId.PlayerId),
     -- | CR 607.2d: Object.chosenNumber, less a secret choice the seat is not privy to.
-    chosenNumber :: Map.Map Acquisition.Acquisition Natural.Natural,
+    chosenNumber :: Map.Map Acquisition.Acquisition (NonEmpty.NonEmpty Natural.Natural),
     -- | CR 101.4: Object.chosenNumberBy, every player's choice being public.
     chosenNumberBy :: Map.Map Acquisition.Acquisition (Map.Map PlayerId.PlayerId Natural.Natural),
     -- | CR 607.2d: Object.chosenObjects, less a secret choice the seat is not privy to.

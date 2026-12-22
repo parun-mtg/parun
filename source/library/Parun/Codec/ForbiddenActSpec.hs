@@ -8,7 +8,9 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.CausedAct as CausedAct
+import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForbiddenAct as ForbiddenAct
+import qualified Parun.Types.ForbiddenCausing as ForbiddenCausing
 import qualified Parun.Types.ForbiddenPayment as ForbiddenPayment
 import qualified Parun.Types.LimitedAct as LimitedAct
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -29,6 +31,6 @@ spec s = Spec.describe s "Parun.Codec.ForbiddenAct" $ do
   Spec.it s "BecomeMonarch" $
     Common.assertCodec s ForbiddenAct.codec ForbiddenAct.BecomeMonarch " {\"type\":\"BecomeMonarch\"} "
   Spec.it s "CausedTo" $
-    Common.assertCodec s ForbiddenAct.codec (ForbiddenAct.CausedTo CausedAct.Discard (PlayerScope.Related PlayerRelation.Opponent)) " {\"type\":\"CausedTo\",\"value\":{\"act\":\"Discard\",\"cause\":{\"type\":\"Opponent\"}}} "
+    Common.assertCodec s ForbiddenAct.codec (ForbiddenAct.CausedTo (ForbiddenCausing.MkForbiddenCausing CausedAct.Discard (PlayerScope.Related PlayerRelation.Opponent) Nothing (Filter.And []))) " {\"type\":\"CausedTo\",\"value\":{\"act\":\"Discard\",\"cause\":{\"type\":\"Opponent\"}}} "
   Spec.it s "has a schema" $
     Common.assertHasSchema s ForbiddenAct.codec

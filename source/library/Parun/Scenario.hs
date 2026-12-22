@@ -1674,7 +1674,7 @@ withinOffer prompt chosen = case prompt of
   -- A number up to a bound.
   Prompt.Type.ChooseAssistAmount _ _ _ most -> chosen <= most
   Prompt.Type.ChoosePaidEnergy _ _ _ most -> chosen <= most
-  Prompt.Type.ChooseNumber _ _ _ least _ most -> least <= chosen && Foldable.all (chosen <=) most
+  Prompt.Type.ChooseNumber _ _ _ least _ most except -> least <= chosen && Foldable.all (chosen <=) most && Set.notMember chosen except
   -- Every value of the answer's type is on offer: a yes or no, a coin face, a
   -- side, an end of the library, a decision whose every arm the prompt allows.
   Prompt.Type.CallCoin {} -> True
@@ -2706,14 +2706,14 @@ renderView gs asked viewIs =
               pure (Label.unwrap voter <> Text.pack " voted " <> choice)
             secretly verb c = do
               chooser <- labelOf (SecretChoice.player c)
-              pure [Label.unwrap chooser <> Text.pack verb <> Text.pack (show (SecretChoice.subtype c))]
+              pure [Label.unwrap chooser <> Text.pack verb <> (case SecretChoice.choice c of AnnouncedChoice.MkSubtype subtype -> Text.pack (show subtype); AnnouncedChoice.MkNumber n -> Text.pack (show n); other -> Text.pack (show other))]
             shown logged = case LoggedEvent.event logged of
               GameEvent.Revealed revealed -> pure [nameOf (Revealed.characteristics revealed)]
               GameEvent.Looked looked -> pure [nameOf (Looked.characteristics looked)]
               GameEvent.Voted vote -> fmap pure (voted (Voted.ballot vote))
               GameEvent.VotesRevealed ballots -> traverse voted (Foldable.toList ballots)
               -- A Killer Among Us's ruling: "<player> secretly chose
-              -- <subtype>", then "<player> revealed <subtype>".
+              -- <subtype>" (or a number), then "<player> revealed <subtype>".
               GameEvent.ChoseSecretly c -> secretly " secretly chose " (ChoseSecretly.choice c)
               GameEvent.ChoiceRevealed c -> secretly " revealed " c
               -- CR 608.2d: "<guesser> guessed yes" (or "no"), Liar's
@@ -2721,6 +2721,10 @@ renderView gs asked viewIs =
               GameEvent.Announced Announced.MkAnnounced {Announced.player = guesser, Announced.choice = AnnouncedChoice.MkGuess answer} -> do
                 who <- labelOf guesser
                 pure [Label.unwrap who <> Text.pack (case answer of GuessAnswer.Holds -> " guessed yes"; GuessAnswer.DoesNotHold -> " guessed no")]
+              -- CR 608.2d: "<guesser> guessed <n>" (The Toymaker's Trap).
+              GameEvent.Announced Announced.MkAnnounced {Announced.player = guesser, Announced.choice = AnnouncedChoice.MkNumberGuess n} -> do
+                who <- labelOf guesser
+                pure [Label.unwrap who <> Text.pack (" guessed " <> show n)]
               -- CR 608.2d: "<chooser> chose <n>", a number announced or
               -- revealed (Menacing Ogre).
               GameEvent.Announced Announced.MkAnnounced {Announced.player = chooser, Announced.choice = AnnouncedChoice.MkNumber n} -> do
@@ -2856,9 +2860,11 @@ renderView gs asked viewIs =
         View.ChosenNumbers -> do
           pid <- needPlayer
           oid <- needObject
-          let chosen = foldMap (Foldable.concatMap Map.toAscList . Map.elems . ObjectView.chosenNumberBy) (PlayerView.objectView pid gs oid)
+          let seen = PlayerView.objectView pid gs oid
+              chosen = foldMap (Foldable.concatMap Map.toAscList . Map.elems . ObjectView.chosenNumberBy) seen
+              own = foldMap (Foldable.concatMap NonEmpty.toList . Map.elems . ObjectView.chosenNumber) seen
           rows <- traverse (\(chooser, n) -> fmap (\l -> ReplyType.Array [ReplyType.Text (Label.unwrap l), ReplyType.Number (toInteger n)]) (labelOf chooser)) chosen
-          pure (ReplyType.Array rows)
+          pure (ReplyType.Array (rows <> fmap (\n -> ReplyType.Array [ReplyType.Null, ReplyType.Number (toInteger n)]) own))
 
 -- | A value as its codec writes it, for a View to compare.
 encoded :: Codec.Codec a -> a -> ReplyType.Reply

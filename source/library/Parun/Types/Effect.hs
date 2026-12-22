@@ -763,8 +763,8 @@ data Effect card ability
     -- whether they carry a Decider.
     FlipCoin FlipCoin.FlipCoin
   | -- | CR 608.2c: a player guesses whether a proposition holds of a card
-    -- hidden from them, the outcome bound for a later clause to gate on
-    -- (Master of Predicaments).
+    -- hidden from them, or a number secretly chosen, the outcome bound for a
+    -- later clause to gate on (Master of Predicaments, The Toymaker's Trap).
     Guess Guess.Guess
   | -- | CR 103.5b (Serum Powder): exile every card in the resolving controller's
     -- hand, then draw that many -- "that many" being the hand size before the

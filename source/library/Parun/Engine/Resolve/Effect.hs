@@ -2365,7 +2365,7 @@ activateWhileRolling runSubgame pid oid ability = Common.withEnteringHeldOff . E
       spendable = Cost.announcing (ActivatedAbility.cost ability) (ActivationRestriction.spendable oid (ActivatedAbility.restrictions ability) before)
   (announced, _, _) <- Cost.announce (PaymentSubject.Activating oid AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp spendable) ManaSpending.AsProduced pid oid (Cost.substitutedManas (Cost.statedSubstitutions (Cost.Type.components totalled) Map.empty pid oid before) (Cost.totalManas gathered)) totalled
   adjustments <- Cost.announceReductions pid oid before announced gathered
-  (payment, _) <- Cost.paySubstituting (const False) (performManaAbility runSubgame) before [] PaymentMoment.OutsideResolution (PaymentSubject.Activating oid AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp spendable) Nothing ManaSpending.AsProduced pid oid (Cost.announceSubstitutions Cost.statedSubstitutions pid oid) (Cost.substitutesOffered Cost.statedSubstitutions pid oid (Cost.totalWith adjustments announced)) (Cost.totalWith adjustments announced)
+  (payment, _, _) <- Cost.paySubstituting (const False) (performManaAbility runSubgame) before [] PaymentMoment.OutsideResolution (PaymentSubject.Activating oid AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp spendable) Nothing ManaSpending.AsProduced pid oid (Cost.announceSubstitutions Cost.statedSubstitutions pid oid) (Cost.substitutesOffered Cost.statedSubstitutions pid oid (Cost.totalWith adjustments announced)) (Cost.totalWith adjustments announced)
   case payment of
     -- CR 734.1: the payment reversed the activation back to `before` itself.
     Payment.Unpaid -> pure False
@@ -2594,7 +2594,7 @@ jointOffer resolving source controller offer legal committed gate team = do
             CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed n)) criterion _) -> do
               -- None from a member this resolution can't cause to sacrifice
               -- (Tamiyo, Collector of Tales).
-              let pools = fmap (\payer -> (payer, if PlayerEffect.prohibitsBeingCausedTo CausedAct.Sacrifice payer controller gs then [] else Replacement.sacrificeCandidates (Just payer) slots payer (Just source) criterion gs)) team
+              let pools = fmap (\payer -> (payer, Common.causable CausedAct.Sacrifice payer resolving source controller gs (Replacement.sacrificeCandidates (Just payer) slots payer (Just source) criterion gs))) team
                   pool = Foldable.concatMap snd pools
                   part picked = CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed (Natural.length picked))) (Filter.Type.And [criterion, among picked]) Set.empty)
               offered (Natural.length pool >= n) $ do

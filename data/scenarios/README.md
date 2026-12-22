@@ -262,11 +262,12 @@ subdirectory named for that spec.
   them, CR 701.38a, as `"alice voted Hill Giant"` -- an object by its name as
   voted for, a word bare -- with a secret vote's reveal one such entry per
   ballot, in voting order; and each guess announced, CR 608.2d, as `"bob
-  guessed yes"` or `"bob guessed no"`, and each number as `"bob chose 4"`), `WitnessedLastTurn` (the same, for the turn before: a restarted
+  guessed yes"` or `"bob guessed no"`, or `"bob guessed 4"` for a number, and each number as `"bob chose 4"`), `WitnessedLastTurn` (the same, for the turn before: a restarted
   game's final turn when no earlier turn of this game exists, CR 728.1; its
   end-of-game reveals, CR 708.9, included), `ChosenNumbers` (each player's
   number chosen for an `object`, as a `player`'s view of it shows them, as
-  `[seat, number]`: CR 608.2d); an object is named as the
+  `[seat, number]`: CR 608.2d; then each number chosen for it by one seat, in
+  the order chosen, as `[null, number]`); an object is named as the
   runner's messages name it, by label while it keeps one, and an ability on
   the stack as `"trigger of $source"` or `"ability of $source"`. A seat is
   named bare: `"player": "alice"`.

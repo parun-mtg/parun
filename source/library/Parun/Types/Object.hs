@@ -303,14 +303,14 @@ data Object = MkObject
     -- Names PER CHOOSER: Null Chamber's prohibition asks whether a name is any
     -- chooser's, Conundrum Sphinx's "the name they chose" asks after one
     -- player's (Filter.HasChosenName's NameChooser). One each, but two for CR
-    -- 702.106f's double agenda (Summoner's Bond). Empty for everything that
+    -- 702.106f's double agenda (Summoner's Bond), and as many as were chosen
+    -- where the instruction keeps the earlier ones (Day of the Moon). Empty for everything that
     -- never chose, which matches no card at all (CR 201.2a). Not a copiable value
     -- and per-incarnation, for chosenColors's reasons.
     --
-    -- ASSIGNED by every writer and never added to, which keeps one choice in force
-    -- for a PERMANENT that chooses on two separate resolutions: the later one is
-    -- the whole of what "the chosen name" then means (Petra Sphinx activated
-    -- twice, Parun.ResolveSpec).
+    -- ASSIGNED by every writer but a ChooseCardName that keeps the earlier names
+    -- (ChooseCardName.earlier): the later choice is otherwise the whole of what
+    -- "the chosen name" means (Petra Sphinx activated twice, Parun.ResolveSpec).
     chosenNames :: Map.Map Acquisition.Acquisition (Map.Map PlayerId.PlayerId (Set.Set CardName.CardName)),
     -- | CR 614.1c / 701.27i / 702.174a: the players chosen for this object, keyed
     -- by which choice -- the one its controller made as it entered (Stuffy Doll),
@@ -328,13 +328,15 @@ data Object = MkObject
     -- reasons, save for CR 400.7d's carry of the promises to the permanent the
     -- spell becomes.
     chosenPlayers :: Map.Map Acquisition.Acquisition (Map.Map PlayerChoice.PlayerChoice PlayerId.PlayerId),
-    -- | CR 607.2d: the last number chosen for this object, assigned by each choice
-    -- (Shapeshifter's as it enters and each upkeep), CR 607.2g's life paid as
+    -- | CR 607.2d: the numbers chosen for this object, in the order chosen, the
+    -- last being "the chosen number": one, assigned by each choice
+    -- (Shapeshifter's as it enters and each upkeep), or every one a Distinct
+    -- choice made (The Toymaker's Trap's "that hasn't been chosen"); CR 607.2g's life paid as
     -- it entered (Phyrexian Processor), and a linked Effect.PayAny's amount
     -- (Maralen of the Mornsong Avatar). Read by Quantity.ChosenNumber
     -- off the effect's SOURCE. Not a copiable value and per-incarnation, for
     -- chosenColors's reasons.
-    chosenNumber :: Map.Map Acquisition.Acquisition Natural.Natural,
+    chosenNumber :: Map.Map Acquisition.Acquisition (NonEmpty.NonEmpty Natural.Natural),
     -- | CR 101.4 / 607.2f: chosenNumber's per-chooser sibling, for a word each
     -- player chooses (ChooseQuality.chooser's EachPlayer): the 1-based
     -- position of the word each player last chose for this object, ASSIGNED

@@ -1,0 +1,186 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Necron Overlord",
+            "label": "no",
+            "ready": true
+          },
+          {
+            "card": "Sol Ring",
+            "label": "r1",
+            "ready": true
+          },
+          {
+            "card": "Millstone",
+            "label": "r2",
+            "ready": true
+          },
+          {
+            "card": "Ornithopter",
+            "label": "r3",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "s1",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "s2",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 107.3a, 602.2b: Necron Overlord's X is the mana, the artifacts tapped and the life an opponent loses",
+  "final": [
+    {
+      "Life": {
+        "life": 18,
+        "player": "bob"
+      }
+    },
+    {
+      "Life": {
+        "life": 20,
+        "player": "alice"
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$no",
+        "tapped": true
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$r1",
+        "tapped": true
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$r2",
+        "tapped": true
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$r3",
+        "tapped": false
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$s1",
+        "tapped": true
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$s2",
+        "tapped": true
+      }
+    }
+  ],
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "ability": 0,
+          "costOrder": [
+            0,
+            1
+          ],
+          "mana": [
+            "$s1",
+            "$s2",
+            null
+          ],
+          "object": "$no",
+          "x": 2
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseTaps",
+          "with": [
+            "$r1",
+            "$r2"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

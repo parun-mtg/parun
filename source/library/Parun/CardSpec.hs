@@ -153,6 +153,7 @@ import qualified Parun.Types.CantBeBlockedBy as CantBeBlockedBy
 import qualified Parun.Types.CantBlockCreatures as CantBlockCreatures
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardAbilities as CardAbilities
+import qualified Parun.Types.CardGuess as CardGuess
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
@@ -165,12 +166,14 @@ import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.CastsCounted as CastsCounted
 import qualified Parun.Types.Casualty as Casualty
+import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.ChangeCount as ChangeCount
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
+import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.ChooseCardName as ChooseCardName
 import qualified Parun.Types.ChooseCastSpell as ChooseCastSpell
@@ -290,6 +293,7 @@ import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
 import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
 import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
+import qualified Parun.Types.EarlierChoices as EarlierChoices
 import qualified Parun.Types.Earthbend as Earthbend
 import qualified Parun.Types.Echo as Echo
 import qualified Parun.Types.Effect as Effect
@@ -336,6 +340,7 @@ import qualified Parun.Types.ForEachNumber as ForEachNumber
 import qualified Parun.Types.ForbidAttack as ForbidAttack
 import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
 import qualified Parun.Types.ForbiddenAct as ForbiddenAct
+import qualified Parun.Types.ForbiddenCausing as ForbiddenCausing
 import qualified Parun.Types.ForbiddenPayment as ForbiddenPayment
 import qualified Parun.Types.ForetellCost as ForetellCost
 import qualified Parun.Types.FreeCast as FreeCast
@@ -354,6 +359,7 @@ import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.Grouping as Grouping
 import qualified Parun.Types.Guess as Guess
 import qualified Parun.Types.GuessOver as GuessOver
+import qualified Parun.Types.GuessSubject as GuessSubject
 import qualified Parun.Types.HandAction as HandAction
 import qualified Parun.Types.HexproofExemption as HexproofExemption
 import qualified Parun.Types.HiddenZone as HiddenZone
@@ -936,7 +942,7 @@ objectRefPositions =
         ("reveal", Effect.Reveal (Reveal.MkReveal (plantedRef "rv") Nothing Nothing), [plantedRef "rv"]),
         ("look-at", Effect.LookAt (LookAt.MkLookAt (plantedRef "la") (SlotName.MkSlotName (Text.pack "seen")) (PlayerRef.Relative PlayerRelation.You)), [plantedRef "la"]),
         ("bind-objects", Effect.BindObjects (BindObjects.MkBindObjects (plantedRef "bo") (SlotName.MkSlotName (Text.pack "bound"))), [plantedRef "bo"]),
-        ("guess", Effect.Guess Guess.MkGuess {Guess.subject = plantedRef "gu", Guess.over = GuessOver.TheCard, Guess.slot = SlotName.MkSlotName (Text.pack "gs"), Guess.guesser = PlayerRef.Relative PlayerRelation.You, Guess.proposition = Filter.Type.And [], Guess.right = SlotName.MkSlotName (Text.pack "gr")}, [plantedRef "gu"]),
+        ("guess", Effect.Guess Guess.MkGuess {Guess.subject = GuessSubject.Cards CardGuess.MkCardGuess {CardGuess.cards = plantedRef "gu", CardGuess.over = GuessOver.TheCard, CardGuess.slot = SlotName.MkSlotName (Text.pack "gs"), CardGuess.proposition = Filter.Type.And []}, Guess.guesser = PlayerRef.Relative PlayerRelation.You, Guess.right = SlotName.MkSlotName (Text.pack "gr")}, [plantedRef "gu"]),
         ("explore", Effect.Explore (plantedRef "ex"), [plantedRef "ex"]),
         ("assemble", Effect.Assemble (Just (plantedRef "as")), [plantedRef "as"]),
         ("reassemble", Effect.Reassemble (plantedRef "ra"), [plantedRef "ra"]),
@@ -1044,7 +1050,7 @@ playerRefPositions =
         ("discover", Effect.Discover (Discover.MkDiscover (plantedPlayer "di") one Nothing), [plantedPlayer "di"]),
         ("reveal", Effect.Reveal (Reveal.MkReveal (plantedRef "rv") Nothing (Just (plantedPlayer "rv"))), [plantedPlayer "rv"]),
         ("look-at", Effect.LookAt (LookAt.MkLookAt (plantedRef "la") (SlotName.MkSlotName (Text.pack "seen")) (plantedPlayer "lk")), [plantedPlayer "lk"]),
-        ("guess", Effect.Guess Guess.MkGuess {Guess.subject = plantedRef "gu", Guess.over = GuessOver.TheCard, Guess.slot = SlotName.MkSlotName (Text.pack "gs"), Guess.guesser = plantedPlayer "gu", Guess.proposition = Filter.Type.And [], Guess.right = SlotName.MkSlotName (Text.pack "gr")}, [plantedPlayer "gu"]),
+        ("guess", Effect.Guess Guess.MkGuess {Guess.subject = GuessSubject.Cards CardGuess.MkCardGuess {CardGuess.cards = plantedRef "gu", CardGuess.over = GuessOver.TheCard, CardGuess.slot = SlotName.MkSlotName (Text.pack "gs"), CardGuess.proposition = Filter.Type.And []}, Guess.guesser = plantedPlayer "gu", Guess.right = SlotName.MkSlotName (Text.pack "gr")}, [plantedPlayer "gu"]),
         ("arrange-in-library", Effect.Arrange (Arrange.MkArrange (plantedRef "al") (plantedPlayer "ac") (Just LibraryPosition.Top) Nothing CardSelection.ByChoice (Just (plantedPlayer "ah"))), [plantedPlayer "ac", plantedPlayer "ah"]),
         ("move-to-zone-arranged", Effect.MoveToZone (MoveToZone.MkMoveToZone (plantedRef "ma") Zone.Library EntryRiders.defaultValue {EntryRiders.under = EntryController.Instructed (plantedPlayer "mu")} Nothing Nothing (LibraryPlacement.ArrangedBy (ArrangedArrival.MkArrangedArrival LibraryPosition.Top (plantedPlayer "mc"))) Nothing False), [plantedPlayer "mu", plantedPlayer "mc"]),
         ("move-to-zone-end-chosen", Effect.MoveToZone (MoveToZone.MkMoveToZone (plantedRef "me") Zone.Library EntryRiders.defaultValue {EntryRiders.under = EntryController.Stated Nothing} Nothing Nothing (LibraryPlacement.EndChosenBy (Just (plantedPlayer "mx"))) Nothing False), [plantedPlayer "mx"]),
@@ -1080,12 +1086,12 @@ playerRefPositions =
         ("cloak", Effect.Cloak (Cloak.MkCloak (plantedPlayer "ck") (Just (plantedRef "ck-cards")) False Nothing), [plantedPlayer "ck"]),
         ("manifestDread", Effect.ManifestDread (ManifestDread.MkManifestDread (plantedPlayer "md") one Nothing), [plantedPlayer "md"]),
         ("choose-group", Effect.ChooseGroup (ChooseGroup.MkChooseGroup Grouping.Sectors (SlotName.MkSlotName (Text.pack "cgp")) Nothing (plantedPlayer "cgp") CardSelection.ByChoice), [plantedPlayer "cgp"]),
-        ("choose-permanents", Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents (ChosenPermanents.MkChosenPermanents (Filter.Type.And []) (plantedPlayer "cp") (HowMany.UpTo Nothing) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty) (SlotName.MkSlotName (Text.pack "cp")) (Just (plantedPlayer "cp-piles")) Nothing False), [plantedPlayer "cp", plantedPlayer "cp-piles"]),
+        ("choose-permanents", Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents (ChosenPermanents.MkChosenPermanents (Filter.Type.And []) (plantedPlayer "cp") (HowMany.UpTo Nothing) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty) (SlotName.MkSlotName (Text.pack "cp")) (Just (plantedPlayer "cp-piles")) Nothing False Nothing), [plantedPlayer "cp", plantedPlayer "cp-piles"]),
         ("discard-counted", Effect.Discard (Discard.Counted (CountedDiscard.MkCountedDiscard (plantedPlayer "dc") one Nothing)), [plantedPlayer "dc"]),
         ("discard-any-number", Effect.Discard (Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard (plantedPlayer "da") (AnyNumberMatching.MkAnyNumberMatching (Filter.Type.And []) Nothing) Nothing)), [plantedPlayer "da"]),
         ("player-sacrifices", Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices (plantedPlayer "ps") Nothing (Filter.Type.And []) one Nothing CardSelection.ByChoice), [plantedPlayer "ps"]),
         ("flip-coin", Effect.FlipCoin FlipCoin.MkFlipCoin {FlipCoin.count = FlipCount.Coins one, FlipCoin.reading = CoinReading.Heads, FlipCoin.slot = SlotName.MkSlotName (Text.pack "fc"), FlipCoin.misses = Nothing, FlipCoin.flipper = plantedPlayer "fc", FlipCoin.each = Nothing}, [plantedPlayer "fc"]),
-        ("choose-card-name", Effect.ChooseCardName (ChooseCardName.MkChooseCardName (plantedPlayer "cn") (Filter.Type.And []) Nothing CardSelection.ByChoice), [plantedPlayer "cn"]),
+        ("choose-card-name", Effect.ChooseCardName (ChooseCardName.MkChooseCardName (plantedPlayer "cn") (Filter.Type.And []) Nothing CardSelection.ByChoice EarlierChoices.Forgotten), [plantedPlayer "cn"]),
         ("choose-quality", Effect.ChooseQuality (ChooseQuality.MkChooseQuality ChosenQuality.Parity False False (QualityChooser.Player (plantedPlayer "cq"))), [plantedPlayer "cq"]),
         ("for-each-starting-with", Effect.ForEach (ForEach.MkForEach (ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing)) LoopMembers.Every (SlotName.MkSlotName (Text.pack "each")) Seq.empty False Nothing Map.empty (Just (plantedPlayer "fe-start"))), [plantedPlayer "fe-start"]),
         ("repeat", Effect.Repeat (Repeat.MkRepeat (Again.AskPlayer (plantedPlayer "rp-chooser")) Seq.empty Nothing (Just (plantedPlayer "rp-other")) Seq.empty Nothing Set.empty), [plantedPlayer "rp-chooser", plantedPlayer "rp-other"]),
@@ -2420,34 +2426,38 @@ cardWritesEntriesTrigger offends = cardWritesPlayerEffect $ \effect -> case effe
   PlayerEffect.EntriesTrigger e -> offends e
   _ -> False
 
--- CR 309.2c: a BearersTrigger whose bearers could match a dungeon card without
--- naming one. Parun.Engine.Event.Trigger.inherentTriggers asks the row of a
--- room ability's dungeon card, so "a permanent" (Fractured Realm) must say
--- IsInZone Battlefield itself. Conservative: an atom not known to miss a
--- dungeon card counts as matching it.
-cardBearersReachDungeon :: Face.Face Card.Type.Card -> Bool
-cardBearersReachDungeon =
-  let namesDungeon filter' = case filter' of
-        Filter.Type.HasCardType CardType.Dungeon -> True
-        Filter.Type.And fs -> Foldable.any namesDungeon fs
-        _ -> False
-      -- The atoms the pool's bearers write: a dungeon card is in the command
-      -- zone, a Dungeon with no other card type and no subtype but Undercity
-      -- (CR 205.3p), the source of no player effect, attached to nothing and
-      -- bound to no slot.
-      missesDungeon filter' = case filter' of
-        Filter.Type.And fs -> Foldable.any missesDungeon fs
-        Filter.Type.Or fs -> Foldable.all missesDungeon fs
-        Filter.Type.IsInZone zone -> zone /= Zone.Command
-        Filter.Type.HasCardType cardType -> cardType /= CardType.Dungeon
-        Filter.Type.HasSubtype subtype -> subtype /= Subtype.Undercity
+-- CR 309.2c / 109.2: a BearersTrigger whose bearers could match a dungeon card
+-- or a spell without naming one. Parun.Engine.Event.Trigger.inherentTriggers
+-- asks the row of a room ability's dungeon card, and
+-- Parun.Engine.Event.Match.bearerBoard of a spell, so "a permanent" (Fractured
+-- Realm) or "a Wizard" (Harmonic Prodigy) must say IsInZone Battlefield itself.
+-- Conservative: an atom not known to miss the object counts as matching it.
+cardBearersOverreach :: Face.Face Card.Type.Card -> Bool
+cardBearersOverreach =
+  let settled atom filter' = case filter' of
+        Filter.Type.And fs -> Foldable.any (settled atom) fs
+        Filter.Type.Or fs -> Foldable.all (settled atom) fs
+        -- Either is the source of no player effect, attached to nothing and
+        -- bound to no slot the pool's bearers name.
         Filter.Type.IsSource -> True
         Filter.Type.HasAttached _ -> True
         Filter.Type.IsAttachedTo _ -> True
         Filter.Type.IsBound _ -> True
+        _ -> atom filter'
+      -- A dungeon card is in the command zone, a Dungeon with no other card
+      -- type and no subtype but Undercity (CR 205.3p).
+      dungeon filter' = case filter' of
+        Filter.Type.IsInZone zone -> zone /= Zone.Command
+        Filter.Type.HasCardType _ -> True
+        Filter.Type.HasSubtype subtype -> subtype /= Subtype.Undercity
+        _ -> False
+      -- A spell is named by its zone, and is never a Dungeon (CR 309.2c).
+      spell filter' = case filter' of
+        Filter.Type.IsInZone _ -> True
+        Filter.Type.HasCardType cardType -> cardType == CardType.Dungeon
         _ -> False
    in cardWritesPlayerEffect $ \effect -> case effect of
-        PlayerEffect.BearersTrigger rule -> let bearers = BearersTrigger.bearers rule in not (namesDungeon bearers || missesDungeon bearers)
+        PlayerEffect.BearersTrigger rule -> not (Foldable.all (\atom -> settled atom (BearersTrigger.bearers rule)) [dungeon, spell])
         _ -> False
 
 -- Unprinted: a TriggeringMove.GainingLife or Drawing row naming an entrant
@@ -2537,6 +2547,22 @@ cardHandsDeclarationToDefender card =
         PlayerEffect.YouChoose (Just TurnRole.Defending) _ -> True
         _ -> False
    in Foldable.any toDefender rows
+
+-- Unprinted: an exile some other player's spell or ability can't cause you to
+-- perform:
+-- Parun.Engine.Event.Caused.exileProhibited
+-- takes the exiling effect's controller for the player who exiles.
+cardForbidsAnothersExile :: Face.Face Card.Type.Card -> Bool
+cardForbidsAnothersExile card =
+  let rows =
+        fmap PlayerStaticAbility.effect (Face.playerAbilities card <> grantedPlayerAbilities card)
+          <> do
+            Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ _ effect) <- cardAuthoredEffects card
+            pure effect
+      anothers effect = case effect of
+        PlayerEffect.Cant (ForbiddenAct.CausedTo causing) -> ForbiddenCausing.act causing == CausedAct.Exile && ForbiddenCausing.cause causing /= PlayerScope.Related PlayerRelation.You
+        _ -> False
+   in Foldable.any anothers rows
 
 -- The CR 106.6 restrictions a face's CR 602.2 grants to tap another player's
 -- permanents for mana carry (Piracy), Nothing for an unrestricted grant.
@@ -3127,6 +3153,9 @@ namedTokens =
       -- Fire Navy Trebuchet's "a 2/1 colorless Construct artifact creature
       -- token with flying named Ballistic Boulder".
       CardName.MkCardName (Text.pack "Ballistic Boulder"),
+      -- Pink Horror's "two 2/2 blue and red Demon Horror creature tokens named
+      -- Blue Horror".
+      CardName.MkCardName (Text.pack "Blue Horror"),
       -- Gemini Engine's "a colorless Construct artifact creature token named
       -- Twin that's attacking".
       CardName.MkCardName (Text.pack "Twin"),
@@ -3264,7 +3293,10 @@ namedTokens =
       -- Wood".
       CardName.MkCardName (Text.pack "Wood"),
       -- CR 111.10r's Young Hero Role (Cut In).
-      CardName.MkCardName (Text.pack "Young Hero")
+      CardName.MkCardName (Text.pack "Young Hero"),
+      -- Great Unclean One's and Nurgle's Rot's "a 1/3 black Demon creature token
+      -- named Plaguebearer of Nurgle".
+      CardName.MkCardName (Text.pack "Plaguebearer of Nurgle")
     ]
 
 tokenNameOffends :: Face.Face Card.Type.Card -> Bool
@@ -5099,6 +5131,7 @@ playerEffectFilters playerEffect = case playerEffect of
   -- CR 701.21a's quality of a permanent no cast or activation may sacrifice
   -- (Yasharn, Implacable Earth's "nonland permanents").
   PlayerEffect.Cant (ForbiddenAct.PayToCastOrActivate (ForbiddenPayment.Sacrificing criterion) _) -> [criterion]
+  PlayerEffect.Cant (ForbiddenAct.CausedTo causing) -> [ForbiddenCausing.matching causing]
   PlayerEffect.Cant _ -> []
   PlayerEffect.RevealsDraw _ -> []
   PlayerEffect.Precluded _ -> []
@@ -6224,7 +6257,7 @@ effectFilters effect = case effect of
   -- restriction against the cards it holds, which are in the game, but a
   -- filter a printed face can answer those can too, so this frame is the
   -- stricter of the two.
-  Effect.ChooseCardName (ChooseCardName.MkChooseCardName _ restriction _ _) -> outsideTheGameFramed [restriction]
+  Effect.ChooseCardName (ChooseCardName.MkChooseCardName _ restriction _ _ _) -> outsideTheGameFramed [restriction]
   Effect.ChooseQuality choice -> chosenQualityFilters (ChooseQuality.quality choice)
   -- THE one wish-framed position. CR 400.11c's filter is matched against a
   -- PRINTED FACE (Parun.Engine.Projection.View.viewOfCard) rather than against an
@@ -6317,7 +6350,9 @@ effectFilters effect = case effect of
   Effect.LookAt (LookAt.MkLookAt ref _ _) -> frame SourceHostFramed (objectRefFilters ref)
   -- The proposition is matched in the resolution's own context, as a mill
   -- tally is, so Liar's Pendulum's chosen name answers there.
-  Effect.Guess (Guess.MkGuess subject _ _ _ proposition _) -> frame SourceHostFramed (objectRefFilters subject) <> resolvedMatchFramed [proposition]
+  Effect.Guess guess -> case Guess.subject guess of
+    GuessSubject.Cards cards -> frame SourceHostFramed (objectRefFilters (CardGuess.cards cards)) <> resolvedMatchFramed [CardGuess.proposition cards]
+    GuessSubject.SecretNumber _ -> []
   Effect.Scry (PlayerQuantity.MkPlayerQuantity _ quantity) -> frame Unframed (quantityFilters quantity)
   Effect.Surveil (Surveil.MkSurveil _ quantity _) -> frame Unframed (quantityFilters quantity)
   Effect.Fateseal (PlayerQuantity.MkPlayerQuantity _ quantity) -> frame Unframed (quantityFilters quantity)
@@ -6557,7 +6592,7 @@ effectFilters effect = case effect of
   -- CR 608.2i: matched against each cast's snapshot in the resolution's own
   -- context, ChoosePermanents' posture.
   Effect.ChooseCastSpell choice -> unframed [ChooseCastSpell.filter choice]
-  Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _) -> unframed [ChosenPermanents.filter choice] <> frame Unframed (foldMap quantityFilters (Resolve.chosenPermanentsQuantities choice))
+  Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _ _) -> unframed [ChosenPermanents.filter choice] <> frame Unframed (foldMap quantityFilters (Resolve.chosenPermanentsQuantities choice))
   -- CR 706.2's modifier is a Quantity, so its filters are reachable here.
   Effect.RollDie rollDie -> frame Unframed (quantityFilters (RollDie.count rollDie) <> foldMap quantityFilters (RollDie.modifier rollDie))
   -- CR 705.1's number of coins is a Quantity, so its filters are reachable here.
@@ -7985,7 +8020,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
           CostComponent.ChooseQuality _ -> True
           _ -> False
         offending f = Card.isPermanent f && Foldable.any (Foldable.any uncarried . Cost.Type.components) (spellCostsOf f)
-        doctored = face {Face.additionalCosts = [CostComponent.ChooseQuality (ChosenQuality.Number 0 (Just 5) CardSelection.ByChoice)]}
+        doctored = face {Face.additionalCosts = [CostComponent.ChooseQuality (ChosenQuality.Number 0 (Just 5) CardSelection.ByChoice ChoiceDistinct.MayRepeat)]}
         offenders = filter (anyFace offending . Printing.card) ps
     Spec.assertBool s (not (Foldable.null (Face.additionalCosts face)) && not (offending face)) "Caller of the Hunt's creature type is accepted"
     Spec.assertBool s (offending doctored) "a number is rejected"
@@ -8430,20 +8465,24 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (cardSilencesUnreadMove (doctoredTo TriggeringMove.Leaving)) "its creatures leaving without triggering are rejected"
     Spec.assertBool s (cardSilencesUnreadMove (doctoredTo TriggeringMove.CastingOrCopying)) "its spells cast without triggering are rejected"
     Spec.assertBool s (cardSilencesUnreadMove (doctoredTo TriggeringMove.Drawing)) "its draws without triggering are rejected"
-  Spec.it s "CR 309.2c no bearer filter reaches a dungeon card unless it names one" $ do
-    Spec.assertEqWith s "no bearers reaching a dungeon" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardBearersReachDungeon . snd) pool)) []
+  Spec.it s "CR 309.2c / 109.2 no bearer filter reaches a dungeon card or a spell unless it names one" $ do
+    Spec.assertEqWith s "no bearers reaching a dungeon or a spell" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardBearersOverreach . snd) pool)) []
   -- And the rejecting direction, against Fractured Realm misauthored on purpose.
-  Spec.it s "the lint itself catches a bearer filter reaching a dungeon card" $ do
+  Spec.it s "the lint itself catches a bearer filter reaching a dungeon card or a spell" $ do
     room <- S.printingOf s registry "Mirror Room"
     hama <- S.printingOf s registry "Hama Pashar, Ruin Seeker"
+    echoes <- S.printingOf s registry "Echoes of Eternity"
     let face = S.combinedFace room
-        widened effect = case effect of
-          PlayerEffect.BearersTrigger rule -> PlayerEffect.BearersTrigger rule {BearersTrigger.bearers = Filter.Type.And []}
+        widened bearers effect = case effect of
+          PlayerEffect.BearersTrigger rule -> PlayerEffect.BearersTrigger rule {BearersTrigger.bearers = bearers}
           other -> other
-        doctored = face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.effect = widened (PlayerStaticAbility.effect ability)}) (Face.playerAbilities face)}
-    Spec.assertBool s (not (cardBearersReachDungeon (S.combinedFace hama))) "Hama Pashar, Ruin Seeker's dungeons are accepted"
-    Spec.assertBool s (not (cardBearersReachDungeon face)) "Fractured Realm's permanents are accepted"
-    Spec.assertBool s (cardBearersReachDungeon doctored) "its bearers widened to every object are rejected"
+        doctored bearers = face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.effect = widened bearers (PlayerStaticAbility.effect ability)}) (Face.playerAbilities face)}
+    Spec.assertBool s (not (cardBearersOverreach (S.combinedFace hama))) "Hama Pashar, Ruin Seeker's dungeons are accepted"
+    Spec.assertBool s (not (cardBearersOverreach face)) "Fractured Realm's permanents are accepted"
+    Spec.assertBool s (not (cardBearersOverreach (S.combinedFace echoes))) "Echoes of Eternity's spells and permanents are accepted"
+    Spec.assertBool s (cardBearersOverreach (doctored (Filter.Type.And []))) "its bearers widened to every object are rejected"
+    Spec.assertBool s (cardBearersOverreach (doctored (Filter.Type.HasSubtype Subtype.Wizard))) "its bearers widened to every Wizard are rejected"
+    Spec.assertBool s (cardBearersOverreach (doctored (Filter.Type.IsInZone Zone.Command))) "its bearers moved to the command zone are rejected"
   -- Unprinted: a counter bar on a permanent: the corpus half.
   Spec.it s "barsAdditional only on a player pattern" $ do
     Spec.assertEqWith s "no bar reaching a permanent" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardBarsPermanentCounters . snd) pool)) []
@@ -8487,6 +8526,19 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (cardSplitsOptionalCosts card)) "Alive // Well, printing none, is accepted"
     Spec.assertBool s (not (cardSplitsOptionalCosts oneHalf)) "the {1}{G} on Alive alone is accepted"
     Spec.assertBool s (cardSplitsOptionalCosts bothHalves) "the {1}{G} on both halves is rejected"
+  -- CR 701.13a: the engine takes an effect's controller for who exiles.
+  Spec.it s "no card forbids an exile another player's spell or ability causes" $ do
+    Spec.assertEqWith s "no exile forbidden of another's cause" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardForbidsAnothersExile . snd) pool)) []
+    master <- S.printingOf s registry "The Master, Multiplied"
+    let face = S.combinedFace master
+        opponents effect = case effect of
+          PlayerEffect.Cant (ForbiddenAct.CausedTo causing) -> PlayerEffect.Cant (ForbiddenAct.CausedTo causing {ForbiddenCausing.cause = PlayerScope.Related PlayerRelation.Opponent})
+          other -> other
+        doctored = face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.effect = opponents (PlayerStaticAbility.effect ability)}) (Face.playerAbilities face)}
+    Spec.assertBool s (not (cardForbidsAnothersExile face)) "The Master, Multiplied's own abilities are accepted"
+    Spec.assertBool s (cardForbidsAnothersExile doctored) "the same row over an opponent's abilities is rejected"
+    sigarda <- S.printingOf s registry "Sigarda, Host of Herons"
+    Spec.assertBool s (not (cardForbidsAnothersExile (S.combinedFace sigarda))) "Sigarda's sacrifice is accepted"
   -- Unprinted: a cast limit counted from now outside a resolution's "this
   -- turn", or baked by card data: the corpus half.
   Spec.it s "no card counts a cast limit from now outside a resolution" $ do

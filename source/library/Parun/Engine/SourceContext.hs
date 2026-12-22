@@ -16,6 +16,7 @@ module Parun.Engine.SourceContext where
 
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
+import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -155,7 +156,7 @@ choicesOf acquisition source gs =
       SourceChoices.colors = Maybe.fromMaybe Set.empty (Game.choiceWithLastKnown Chosen.Colors acquisition source gs),
       SourceChoices.subtype = Game.choiceWithLastKnown Chosen.Subtype acquisition source gs,
       SourceChoices.cardType = Game.choiceWithLastKnown Chosen.CardType acquisition source gs,
-      SourceChoices.number = Game.choiceWithLastKnown Chosen.Number acquisition source gs,
+      SourceChoices.number = NonEmpty.last <$> Game.choiceWithLastKnown Chosen.Number acquisition source gs,
       SourceChoices.acquisition = acquisition,
       SourceChoices.resolution = Nothing
     }
