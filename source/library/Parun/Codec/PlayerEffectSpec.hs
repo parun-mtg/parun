@@ -733,14 +733,14 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     Common.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.PayRatherThanManaCost (FreeCast.MkFreeCast (Filter.And []) (PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost [])) [] Nothing Nothing Nothing PermissionLimit.Unlimited))
+      (PlayerEffect.PayRatherThanManaCost (FreeCast.MkFreeCast (Filter.And []) (PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost [])) [] Nothing Nothing Nothing PermissionLimit.Unlimited False))
       " {\"type\":\"PayRatherThanManaCost\",\"value\":{\"spells\":{\"type\":\"And\",\"value\":[]}}} "
   -- The same grant narrowed, which is the axis a second printing would use.
   Spec.it s "PayRatherThanManaCost, a filter that names qualities" $
     Common.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.PayRatherThanManaCost (FreeCast.MkFreeCast (Filter.HasCardType CardType.Creature) (PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost [])) [] Nothing Nothing Nothing PermissionLimit.Unlimited))
+      (PlayerEffect.PayRatherThanManaCost (FreeCast.MkFreeCast (Filter.HasCardType CardType.Creature) (PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost [])) [] Nothing Nothing Nothing PermissionLimit.Unlimited False))
       " {\"type\":\"PayRatherThanManaCost\",\"value\":{\"spells\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   -- Solemnity's first sentence, which names no kind, so the key is null -- the
   -- wire form data/cards/solemnity.json writes.

@@ -288,8 +288,8 @@ spec s registry = Spec.describe s "Protocol" $ do
     Spec.assertEqWith s "and none where no candidate creates one" (field "arming" choosing) Nothing
     -- CR 118.9: the object whose budgeted grant a candidate spends, only where one does.
     let space = ObjectId.MkObjectId 8
-        grant = FreeCast.MkFreeCast (Filter.Type.IsInZone Zone.Exile) (PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost [])) [] Nothing Nothing Nothing PermissionLimit.OnceEachTurn
-        spending = PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseCost (Decider.MkDecider S.alice) S.alice oid [CandidateCost.plain Nothing cost, (CandidateCost.plain Nothing cost) {CandidateCost.granted = Just (FreeCast.price grant, [], Just (space, grant))}] Seq.empty CostStep.Elsewhere)
+        grant = FreeCast.MkFreeCast (Filter.Type.IsInZone Zone.Exile) (PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost [])) [] Nothing Nothing Nothing PermissionLimit.OnceEachTurn False
+        spending = PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseCost (Decider.MkDecider S.alice) S.alice oid [CandidateCost.plain Nothing cost, (CandidateCost.plain Nothing cost) {CandidateCost.granted = Just (FreeCast.price grant, [], Just (space, grant), False)}] Seq.empty CostStep.Elsewhere)
     Spec.assertEqWith s "CR 118.9 the budgets spent" (field "spending" spending) (Just (R.Array [R.Null, Reply.encode Reply.object Protocol.namer space]))
     Spec.assertEqWith s "and none where no candidate spends one" (field "spending" choosing) Nothing
     -- CR 702.152b: whose effect granted each instance, only where equal candidates differ in that.

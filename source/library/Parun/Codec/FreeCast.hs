@@ -24,7 +24,8 @@ import qualified Parun.Types.PermissionLimit as PermissionLimit
 -- "instead" to [], a grant paying nothing beside it. "amount" defaults to Nothing,
 -- Parun.Codec.AffectedUnless's posture: almost no grant compares against a
 -- computed number. "from" defaults to Nothing, no zone named;
--- "onlyNth" to Nothing, no "first"; "limit" to Unlimited, no budget.
+-- "onlyNth" to Nothing, no "first"; "limit" to Unlimited, no budget;
+-- "asThoughFlash" to False, the window untouched.
 --
 -- Refused ('Fields.objectWith''s check): `onlyNth` beside `amount`, since the
 -- earlier casts it counts are matched with no amount framed -- Scryfall
@@ -43,3 +44,4 @@ codec =
           <*> Fields.defaulted "from" Nothing (Common.maybe Zone.codec) FreeCast.from
           <*> Fields.defaulted "onlyNth" Nothing (Common.maybe TurnOrdinal.codec) FreeCast.onlyNth
           <*> Fields.defaulted "limit" PermissionLimit.Unlimited PermissionLimit.codec FreeCast.limit
+          <*> Fields.defaulted "asThoughFlash" False Common.boolean FreeCast.asThoughFlash

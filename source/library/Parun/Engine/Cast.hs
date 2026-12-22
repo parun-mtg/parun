@@ -267,11 +267,11 @@ timingWith here flash pid oid name gs = case proposedFace oid name gs of
 -- `spell` is Cost.asSpellProjected's answer on `gs`, which cardGatesOk shares
 -- among its conjuncts (#9709); `effects` and `here` are timingOk's.
 cardTimingOk :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> Bool
-cardTimingOk effects here spell pid oid name gs = cardTimingWith here spell (timingOk effects here pid oid name gs) pid oid name gs
+cardTimingOk effects here spell pid oid name gs = cardTimingWith effects here spell (timingOk effects here pid oid name gs) pid oid name gs
 
 -- cardTimingOk over a card window the caller has already answered.
-cardTimingWith :: PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> Bool -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> Bool
-cardTimingWith here spell window pid oid name gs = case proposedFace oid name gs of
+cardTimingWith :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> Bool -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> Bool
+cardTimingWith effects here spell window pid oid name gs = case proposedFace oid name gs of
   Nothing -> False
   Just face ->
     window
@@ -286,11 +286,13 @@ cardTimingWith here spell window pid oid name gs = case proposedFace oid name gs
                     || Keyword.hasSneak (Map.keysSet (PC.keywords here))
                 )
          )
-      -- CR 702.48a: offering's window, and CR 601.3c / 601.3d's card's own
-      -- flash permission, open only while some candidate carrying the window
-      -- exists, and to those candidates only (windowedCandidates).
+      -- CR 702.48a: offering's window, CR 601.3c / 601.3d's card's own flash
+      -- permission, and CR 601.3c's effect lending flash for its alternative
+      -- cost (Primal Prayers), open only while some candidate carrying the
+      -- window exists, and to those candidates only (windowedCandidates).
       || ( ( not (Foldable.null (Keyword.offeringQualities (Map.keysSet (PC.keywords spell))))
                || Foldable.any isFlashPermission (Cost.permissionsOf pid here oid face gs)
+               || PlayerEffect.appliesFlashCost effects
            )
              && Foldable.any CandidateCost.instantSpeed (Cost.candidateCostsGiven False here spell pid name oid gs)
          )
@@ -328,8 +330,8 @@ flashRefusedAt pid oid name candidate lapsed manaValue gs =
 -- (Donatello's Technique, a sorcery, is announceable for its sneak cost there)
 -- and narrows (its printed {2}{U} is not, nor is Kitsune's Technique's sneak
 -- cost in an upkeep). CR 702.48a's offering and a CR 601.3c / 601.3d flash
--- permission (Cost.withFlashPermission) WIDEN it to any time its caster could
--- cast an instant.
+-- permission (Cost.withFlashPermission) or alternative cost (FreeCast's
+-- asThoughFlash) WIDEN it to any time its caster could cast an instant.
 --
 -- A window only a CR 601.3b flash permission opens is open to the candidates
 -- whose own choice leaves it naming the spell (PlayerEffect.flashNamesCandidate):

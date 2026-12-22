@@ -80,8 +80,10 @@ data CandidateCost = MkCandidateCost
     -- of Mutation), as Parun.Engine.PlayerEffect.ratherThanManaCost offered it,
     -- re-asked at the announced X (CR 601.2e); its budget is Nothing for an
     -- unlimited grant, its key under the granting object for a budgeted one
-    -- (Warped Space's "Once each turn"). Nothing for every other candidate.
-    granted :: Maybe (PermissionCost.PermissionCost, [CostComponent.CostComponent Keyword.Keyword], Maybe (ObjectId.ObjectId, FreeCast.FreeCast)),
+    -- (Warped Space's "Once each turn"), and last whether the grant opens
+    -- `instantSpeed`'s window (Primal Prayers). Nothing for every other
+    -- candidate.
+    granted :: Maybe (PermissionCost.PermissionCost, [CostComponent.CostComponent Keyword.Keyword], Maybe (ObjectId.ObjectId, FreeCast.FreeCast), Bool),
     -- | CR 601.3d / 601.2e: the condition `instantSpeed`'s window holds under,
     -- re-asked once X is announced; Nothing where it holds under none.
     windowIf :: Maybe Condition.Condition,
@@ -123,5 +125,5 @@ widened condition candidate
 -- Parun.Types.TurnRegisters.freeCastsUsedThisTurn once the spell becomes cast.
 spends :: CandidateCost -> Maybe (ObjectId.ObjectId, FreeCast.FreeCast)
 spends candidate = do
-  (_, _, budget) <- granted candidate
+  (_, _, budget, _) <- granted candidate
   budget
