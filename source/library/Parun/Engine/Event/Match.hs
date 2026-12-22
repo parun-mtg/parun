@@ -1510,11 +1510,23 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         --
         -- With `excess`, only an event carrying some of CR 120.10's excess, which
         -- Damage.settleExcess stamped on the batch.
-        TriggerCondition.IsDealtDamage (PermanentIsDealtDamage.MkPermanentIsDealtDamage dealt _ _ excess _) -> case event of
+        --
+        -- "For the first time each turn" (Hercules, Olympian Hero) narrows the
+        -- EVENT as DealsDamage's does, over this recipient's damage whether or
+        -- not the ability was there for it. Scenario
+        -- hercules-olympian-hero-grows-only-for-the-first-damage-each-turn.
+        TriggerCondition.IsDealtDamage (PermanentIsDealtDamage.MkPermanentIsDealtDamage dealt _ _ excess _ frequency) -> case event of
           GameEvent.DamageDealt ev ->
-            Game.damageCounts (DealtDamage.kind dealt) (DealtDamage.by dealt) ev
-              && (not excess || DamageEvent.excess ev > 0)
-              && maybe False (damageBy id (DealtDamage.recipient dealt)) (Recipient.objectOf (DamageEvent.target ev))
+            let hit = Recipient.objectOf . DamageEvent.target
+                counts e = Game.damageCounts (DealtDamage.kind dealt) (DealtDamage.by dealt) e && (not excess || DamageEvent.excess e > 0)
+                first logged = case logged of
+                  GameEvent.DamageDealt e -> hit e == hit ev && counts e
+                  _ -> False
+             in counts ev
+                  && maybe False (damageBy id (DealtDamage.recipient dealt)) (hit ev)
+                  && case frequency of
+                    TriggerFrequency.EveryTime -> True
+                    TriggerFrequency.FirstTimeEachTurn -> firstThisTurn first groupEvents event atEvent
           _ -> False
         -- CR 120.3: a player the scope admits, read against the bearer (PlayerLosesGame's
         -- reading), was DEALT damage of the kind and from
