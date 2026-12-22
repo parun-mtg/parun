@@ -817,6 +817,7 @@ prohibitsCasting pid oid variable gs =
         PlayerEffect.CantSetSchemesInMotion -> False
         PlayerEffect.PhasesReversed -> False
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
+        PlayerEffect.DrawsFromBottom -> False
         PlayerEffect.TurnOrderReversed -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
@@ -1024,6 +1025,7 @@ prohibitsPlayingLand effects pid oid gs =
         PlayerEffect.CantSetSchemesInMotion -> False
         PlayerEffect.PhasesReversed -> False
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
+        PlayerEffect.DrawsFromBottom -> False
         PlayerEffect.TurnOrderReversed -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
@@ -1103,6 +1105,7 @@ searchPortion pid gs =
         PlayerEffect.CantSetSchemesInMotion -> Nothing
         PlayerEffect.PhasesReversed -> Nothing
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
+        PlayerEffect.DrawsFromBottom -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
@@ -1205,6 +1208,7 @@ prohibitsSearching pid owner causeController gs =
         PlayerEffect.CantSetSchemesInMotion -> False
         PlayerEffect.PhasesReversed -> False
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
+        PlayerEffect.DrawsFromBottom -> False
         PlayerEffect.TurnOrderReversed -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
@@ -1337,6 +1341,7 @@ prohibitsCounters pid kind gs =
         PlayerEffect.CantSetSchemesInMotion -> False
         PlayerEffect.PhasesReversed -> False
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
+        PlayerEffect.DrawsFromBottom -> False
         PlayerEffect.TurnOrderReversed -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
@@ -1400,6 +1405,7 @@ exemptsFrom action oid gs =
         PlayerEffect.CantSetSchemesInMotion -> False
         PlayerEffect.PhasesReversed -> False
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
+        PlayerEffect.DrawsFromBottom -> False
         PlayerEffect.TurnOrderReversed -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
@@ -1528,6 +1534,7 @@ schemesCantBeSetInMotion gs =
         PlayerEffect.CantSetSchemesInMotion -> True
         PlayerEffect.PhasesReversed -> False
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
+        PlayerEffect.DrawsFromBottom -> False
         PlayerEffect.TurnOrderReversed -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
@@ -1622,6 +1629,7 @@ moveTriggerings move pid subjects (bearer, atBearer) effects board =
         PlayerEffect.CantSetSchemesInMotion -> Nothing
         PlayerEffect.PhasesReversed -> Nothing
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
+        PlayerEffect.DrawsFromBottom -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.ControlledWhileSearching -> Nothing
@@ -1745,6 +1753,7 @@ bearerTriggerings pid bearer ability gs =
         PlayerEffect.CantSetSchemesInMotion -> Nothing
         PlayerEffect.PhasesReversed -> Nothing
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
+        PlayerEffect.DrawsFromBottom -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.ControlledWhileSearching -> Nothing
@@ -1835,6 +1844,7 @@ prohibitsAttackingWithCreatures pid gs =
         PlayerEffect.CantSetSchemesInMotion -> False
         PlayerEffect.PhasesReversed -> False
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
+        PlayerEffect.DrawsFromBottom -> False
         PlayerEffect.TurnOrderReversed -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
@@ -1911,6 +1921,7 @@ combatCostsOver pid gs =
         PlayerEffect.CantSetSchemesInMotion -> Nothing
         PlayerEffect.PhasesReversed -> Nothing
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
+        PlayerEffect.DrawsFromBottom -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
@@ -2962,6 +2973,7 @@ landPlayFlashGrant effect = case effect of
   PlayerEffect.CantSetSchemesInMotion -> Nothing
   PlayerEffect.PhasesReversed -> Nothing
   PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
+  PlayerEffect.DrawsFromBottom -> Nothing
   PlayerEffect.TurnOrderReversed -> Nothing
   PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
   PlayerEffect.EntriesTrigger _ -> Nothing
@@ -3283,6 +3295,7 @@ castFromGrantOf effect = case effect of
   PlayerEffect.CantSetSchemesInMotion -> Nothing
   PlayerEffect.PhasesReversed -> Nothing
   PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
+  PlayerEffect.DrawsFromBottom -> Nothing
   PlayerEffect.TurnOrderReversed -> Nothing
   PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
   PlayerEffect.EntriesTrigger _ -> Nothing
@@ -3780,6 +3793,7 @@ ratherThanManaCost variable pid oid gs =
         PlayerEffect.CantSetSchemesInMotion -> Nothing
         PlayerEffect.PhasesReversed -> Nothing
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
+        PlayerEffect.DrawsFromBottom -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
@@ -3875,6 +3889,7 @@ playLandPiles effects pid gs =
         PlayerEffect.CantSetSchemesInMotion -> []
         PlayerEffect.PhasesReversed -> []
         PlayerEffect.BlankPlanarDieRollsAreChaos -> []
+        PlayerEffect.DrawsFromBottom -> []
         PlayerEffect.TurnOrderReversed -> []
         PlayerEffect.DrawsDuringDrawSteps _ -> []
         PlayerEffect.EntriesTrigger _ -> []
@@ -4012,6 +4027,7 @@ protectedFromTargeting rows pastHexproof kind caster source sourceView pid gs =
         PlayerEffect.CantSetSchemesInMotion -> False
         PlayerEffect.PhasesReversed -> False
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
+        PlayerEffect.DrawsFromBottom -> False
         PlayerEffect.TurnOrderReversed -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
@@ -4136,6 +4152,7 @@ protectedFromGiven rows aimer view gs =
         PlayerEffect.CantSetSchemesInMotion -> False
         PlayerEffect.PhasesReversed -> False
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
+        PlayerEffect.DrawsFromBottom -> False
         PlayerEffect.TurnOrderReversed -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
@@ -4244,6 +4261,7 @@ protectionCarriers gs =
         PlayerEffect.CantSetSchemesInMotion -> Nothing
         PlayerEffect.PhasesReversed -> Nothing
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
+        PlayerEffect.DrawsFromBottom -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
@@ -4347,6 +4365,7 @@ landPlaysAllowed effects pid gs =
         PlayerEffect.CantSetSchemesInMotion -> Nothing
         PlayerEffect.PhasesReversed -> Nothing
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
+        PlayerEffect.DrawsFromBottom -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
@@ -4449,6 +4468,7 @@ votesAllowed pid gs =
         PlayerEffect.CantSetSchemesInMotion -> Nothing
         PlayerEffect.PhasesReversed -> Nothing
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
+        PlayerEffect.DrawsFromBottom -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
@@ -4528,6 +4548,7 @@ offeredExtras pid gs =
         PlayerEffect.CantSetSchemesInMotion -> False
         PlayerEffect.PhasesReversed -> False
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
+        PlayerEffect.DrawsFromBottom -> False
         PlayerEffect.TurnOrderReversed -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
@@ -4608,6 +4629,7 @@ cascadeActions pid gs =
         PlayerEffect.CantSetSchemesInMotion -> Nothing
         PlayerEffect.PhasesReversed -> Nothing
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
+        PlayerEffect.DrawsFromBottom -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
@@ -4687,6 +4709,7 @@ drawReveals pid nth gs =
         PlayerEffect.CantSetSchemesInMotion -> Nothing
         PlayerEffect.PhasesReversed -> Nothing
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
+        PlayerEffect.DrawsFromBottom -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
@@ -4768,6 +4791,7 @@ shownGrantsGiven printed pid gs =
         PlayerEffect.CantSetSchemesInMotion -> Nothing
         PlayerEffect.PhasesReversed -> Nothing
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
+        PlayerEffect.DrawsFromBottom -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
@@ -4891,6 +4915,7 @@ maximumHandSize pid gs =
         PlayerEffect.CantSetSchemesInMotion -> current
         PlayerEffect.PhasesReversed -> current
         PlayerEffect.BlankPlanarDieRollsAreChaos -> current
+        PlayerEffect.DrawsFromBottom -> current
         PlayerEffect.TurnOrderReversed -> current
         PlayerEffect.DrawsDuringDrawSteps _ -> current
         PlayerEffect.EntriesTrigger _ -> current
@@ -5012,6 +5037,7 @@ unspentManaRows pid gs =
         PlayerEffect.CantSetSchemesInMotion -> Nothing
         PlayerEffect.PhasesReversed -> Nothing
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
+        PlayerEffect.DrawsFromBottom -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
@@ -5101,6 +5127,7 @@ losesLifeForUnspentMana pid gs =
         PlayerEffect.CantSetSchemesInMotion -> False
         PlayerEffect.PhasesReversed -> False
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
+        PlayerEffect.DrawsFromBottom -> False
         PlayerEffect.TurnOrderReversed -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
@@ -5201,6 +5228,7 @@ forbids reaches pid gs =
         PlayerEffect.CantSetSchemesInMotion -> False
         PlayerEffect.PhasesReversed -> False
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
+        PlayerEffect.DrawsFromBottom -> False
         PlayerEffect.TurnOrderReversed -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
@@ -5253,6 +5281,12 @@ prohibitsLosingLife pid gs = Foldable.any (\member -> forbids (== ForbiddenAct.L
 -- data/scenarios/cant-draw proves each.
 prohibitsDrawing :: PlayerId.PlayerId -> GameState.GameState -> Bool
 prohibitsDrawing = prohibitsMore LimitedAct.Draw 1
+
+-- CR 121.1: does this player draw from the bottom of their library (River
+-- Song)? Read by Parun.Engine.Event.Core.nextDraw alone, so the event stays a
+-- draw to every replacement, limit and trigger.
+drawsFromBottom :: PlayerId.PlayerId -> GameState.GameState -> Bool
+drawsFromBottom pid gs = Foldable.any ((== PlayerEffect.DrawsFromBottom) . snd) (applying pid gs)
 
 -- CR 101.2: does an effect say this player can't perform the act this many
 -- more times this turn? Read for Draw at 1 by prohibitsDrawing, rule 121.2b's
@@ -5426,6 +5460,7 @@ precludes outcome pid gs =
         PlayerEffect.CantSetSchemesInMotion -> False
         PlayerEffect.PhasesReversed -> False
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
+        PlayerEffect.DrawsFromBottom -> False
         PlayerEffect.TurnOrderReversed -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
@@ -5519,6 +5554,7 @@ spendManaAsThoughRows pid gs =
         PlayerEffect.CantSetSchemesInMotion -> Nothing
         PlayerEffect.PhasesReversed -> Nothing
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
+        PlayerEffect.DrawsFromBottom -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
@@ -5713,6 +5749,7 @@ cantBeCountered pid counterer oid gs =
         PlayerEffect.CantSetSchemesInMotion -> False
         PlayerEffect.PhasesReversed -> False
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
+        PlayerEffect.DrawsFromBottom -> False
         PlayerEffect.TurnOrderReversed -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
@@ -5787,6 +5824,7 @@ targetingRestrictions =
         PlayerEffect.CantSetSchemesInMotion -> Nothing
         PlayerEffect.PhasesReversed -> Nothing
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
+        PlayerEffect.DrawsFromBottom -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
@@ -5882,6 +5920,7 @@ hexproofExemptions =
         PlayerEffect.CantSetSchemesInMotion -> Nothing
         PlayerEffect.PhasesReversed -> Nothing
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
+        PlayerEffect.DrawsFromBottom -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
@@ -5995,6 +6034,7 @@ unpreventable gs =
         PlayerEffect.CantSetSchemesInMotion -> Nothing
         PlayerEffect.PhasesReversed -> Nothing
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
+        PlayerEffect.DrawsFromBottom -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
@@ -6091,6 +6131,7 @@ unredirectable gs =
         PlayerEffect.CantSetSchemesInMotion -> Nothing
         PlayerEffect.PhasesReversed -> Nothing
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
+        PlayerEffect.DrawsFromBottom -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
@@ -6171,6 +6212,7 @@ damageAsThough gs =
         PlayerEffect.CantSetSchemesInMotion -> Nothing
         PlayerEffect.PhasesReversed -> Nothing
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
+        PlayerEffect.DrawsFromBottom -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
@@ -6299,6 +6341,7 @@ statedFlips pid gs =
         PlayerEffect.CantSetSchemesInMotion -> Nothing
         PlayerEffect.PhasesReversed -> Nothing
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
+        PlayerEffect.DrawsFromBottom -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
@@ -6391,6 +6434,7 @@ rollModifiers pid gs =
         PlayerEffect.CantSetSchemesInMotion -> Nothing
         PlayerEffect.PhasesReversed -> Nothing
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
+        PlayerEffect.DrawsFromBottom -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
@@ -6578,6 +6622,7 @@ overPlayerRefs f effect = case effect of
   PlayerEffect.CantSetSchemesInMotion -> pure effect
   PlayerEffect.PhasesReversed -> pure effect
   PlayerEffect.BlankPlanarDieRollsAreChaos -> pure effect
+  PlayerEffect.DrawsFromBottom -> pure effect
   PlayerEffect.TurnOrderReversed -> pure effect
   PlayerEffect.DrawsDuringDrawSteps _ -> pure effect
   PlayerEffect.EntriesTrigger _ -> pure effect
@@ -6692,6 +6737,7 @@ overDamagePatterns f effect = case effect of
   PlayerEffect.CantSetSchemesInMotion -> pure effect
   PlayerEffect.PhasesReversed -> pure effect
   PlayerEffect.BlankPlanarDieRollsAreChaos -> pure effect
+  PlayerEffect.DrawsFromBottom -> pure effect
   PlayerEffect.TurnOrderReversed -> pure effect
   PlayerEffect.DrawsDuringDrawSteps _ -> pure effect
   PlayerEffect.EntriesTrigger _ -> pure effect

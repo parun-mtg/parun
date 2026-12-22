@@ -1248,6 +1248,13 @@ departedCard = SlotName.MkSlotName (Text.pack "thatDepartedCard")
 causingSource :: SlotName.SlotName
 causingSource = SlotName.MkSlotName (Text.pack "thatCausingSource")
 
+-- CR 614.6: the reserved slot under which the card a draw a
+-- DrawRewrite.RunEffects replaced would have taken is bound, still in the
+-- library -- Uba Mask's "exiles that card". Unbound for an empty library. Not a
+-- target, so `causingSource`'s posture and sweep.
+undrawnCard :: SlotName.SlotName
+undrawnCard = SlotName.MkSlotName (Text.pack "thatUndrawnCard")
+
 -- CR 609.1: the reserved slot under which the CONTROLLER of the spell or
 -- ability whose effect caused a CausedBy condition's event is bound -- Karmic
 -- Justice's "target permanent that opponent controls". Stamped by

@@ -520,6 +520,13 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
       PlayerEffect.codec
       PlayerEffect.BlankPlanarDieRollsAreChaos
       " {\"type\":\"BlankPlanarDieRollsAreChaos\"} "
+  -- CR 121.1 / River Song.
+  Spec.it s "DrawsFromBottom" $
+    Common.assertCodec
+      s
+      PlayerEffect.codec
+      PlayerEffect.DrawsFromBottom
+      " {\"type\":\"DrawsFromBottom\"} "
   -- CR 500.1 / Topsy Turvy.
   Spec.it s "PhasesReversed" $
     Common.assertCodec
