@@ -151,4 +151,8 @@ reader events card found =
             [face] -> heading "h2" (CardName.unwrap card) (CardIndex.faceCost face) : body face
             _ -> heading "h2" (CardName.unwrap card) Nothing : foldMap (\face -> heading "h3" (CardIndex.faceName face) (CardIndex.faceCost face) : body face) printed
         )
-          <> [Element.button [] (onClose events) [Element.string "Close"]]
+          <> [closing (onClose events)]
+
+-- | The foot of a card being read, which closes it.
+closing :: msg -> Html.Html msg
+closing close = Element.el "div" ["card-foot"] [] [Element.button [] close [Element.string "Close"]]

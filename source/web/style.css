@@ -890,6 +890,7 @@ body.busy .turn-bar .settings-button > svg {
   #app .sections button.section {
     flex: 1 1 auto;
     padding: 8px 4px;
+    text-align: center;
   }
 }
 
@@ -5952,10 +5953,21 @@ main.builder .leave {
   }
 }
 
-/* A card of many faces scrolls within its sheet, its Close kept in view. */
+/* A card of many faces scrolls within its sheet, its Close kept in view at
+   the foot. */
 .card-reading {
   max-height: 78dvh;
   overflow-y: auto;
+  padding-bottom: 0;
+}
+
+.card-reading .card-foot {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px 0 16px;
+  background: var(--surface);
 }
 
 /* A face's name with its cost at the end of its row. */
@@ -5981,13 +5993,6 @@ main.builder .leave {
   margin-top: 8px;
   font-size: 15px;
   font-weight: 700;
-}
-
-#app .card-reading > button {
-  position: sticky;
-  bottom: 0;
-  justify-self: end;
-  margin-top: 8px;
 }
 
 /* ---------- The Cards screen (Parun.Web.Cards) ---------- */

@@ -151,7 +151,7 @@ view screen =
           Just e -> [(Text.pack "card:" <> CardName.unwrap (CardIndex.name e), CardSearch.reader searchEvents (CardIndex.name e) (Just e))]
           Nothing -> do
             Monad.guard (Maybe.isJust (index screen))
-            [(Text.pack "unknown", Element.el "section" ["card-reading"] [Element.attr "aria-label" asked] [Element.el "h2" [] [] [Element.text asked], CardSearch.noMatch, Element.button [] MkClose [Element.string "Close"]])]
+            [(Text.pack "unknown", Element.el "section" ["card-reading"] [Element.attr "aria-label" asked] [Element.el "h2" [] [] [Element.text asked], CardSearch.noMatch, CardSearch.closing MkClose])]
    in Element.keyed "main" (["cards-screen"] <> (Monad.guard (Maybe.isJust (reading screen)) *> ["detailing"])) [] $
         ( Text.pack "search",
           Element.el "section" ["card-search"] [Element.attr "aria-label" (Text.pack "Cards")] $
