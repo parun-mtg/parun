@@ -18,8 +18,6 @@ import qualified Parun.Engine.CostAdjustments as CostAdjustments.Engine
 import qualified Parun.Engine.Deploy as Deploy
 import qualified Parun.Engine.Earthbend as Earthbend
 import qualified Parun.Engine.Mint as Mint
-import qualified Parun.Engine.TextWord as TextWord
-import qualified Parun.Engine.WordSwap as WordSwap
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
@@ -297,6 +295,7 @@ import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
 import qualified Parun.Types.TurnUpR as TurnUpR
 import qualified Parun.Types.TurnUpRewrite as TurnUpRewrite
 import qualified Parun.Types.TypeLine as TypeLine
+import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.VanillaCreatureToken as VanillaCreatureToken
 import qualified Parun.Types.Ward as Ward
@@ -1914,6 +1913,7 @@ reinforce n cost =
               Nothing
               Nothing
               Nothing
+              []
           )
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
@@ -2467,6 +2467,7 @@ scavenge cost =
               Nothing
               Nothing
               Nothing
+              []
           )
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
@@ -3146,6 +3147,7 @@ station =
               Nothing
               Nothing
               Nothing
+              []
           )
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
@@ -3199,7 +3201,7 @@ chargeCounter = CounterName.UnsafeMkCounterName (Text.pack "charge")
 -- the last level symbol's range.
 levelUp :: Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 levelUp cost =
-  let gain = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.Level [] (Quantity.Literal 1) (ObjectRef.InSlot Binding.triggerSource) Nothing Nothing Nothing)
+  let gain = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.Level [] (Quantity.Literal 1) (ObjectRef.InSlot Binding.triggerSource) Nothing Nothing Nothing [])
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
           ActivatedAbility.cost = cost,
@@ -3231,7 +3233,7 @@ levelUp cost =
 -- timing clause and the ONLY restriction.
 outlast :: Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 outlast cost =
-  let grow = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.Literal 1) (ObjectRef.InSlot Binding.triggerSource) Nothing Nothing Nothing)
+  let grow = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.Literal 1) (ObjectRef.InSlot Binding.triggerSource) Nothing Nothing Nothing [])
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
           ActivatedAbility.cost = cost {Cost.components = Cost.components cost <> [CostComponent.TapThis]},
@@ -5667,30 +5669,46 @@ designates designator keyword = case designator of
 -- object's identical instances only the first is the one paid for: one
 -- alternative cost is chosen (CR 601.2b), and which of two alike it came from
 -- is indistinguishable.
+designatesCast :: KeywordDesignator.KeywordDesignator Keyword.Keyword -> Keyword.Keyword -> Bool
+designatesCast designator keyword =
+  designates designator keyword && case designator of
+    KeywordDesignator.OfInstance _ ordinal -> ordinal == 1
+    KeywordDesignator.OfFamily _ -> True
+    KeywordDesignator.OfKeyword _ -> True
+    KeywordDesignator.Printed _ -> True
+
+-- | Is this keyword's payment (Object.castUsing) recorded, and asked about by
+-- the ability it mints, in the words it was printed with? A text change leaves
+-- an ability the same one (CR 612.1), so those words tell the evoke paid for
+-- from another a change or a copy (CR 607.5) words alike. The scenarios
+-- cr-603-4-a-blue-endurance-*, cr-607-5-* and cr-612-1-an-endurance-* under
+-- data/scenarios/text-change/ prove it.
 --
--- A text change leaves the ability the same one (CR 612.1), so a keyword differing
--- from `keyword` only in the words such a change swaps names it too. `held`, the
--- keywords the object has, keeps that to one ability: none where the object
--- still has `keyword` itself, and otherwise the first of those alike. A keyword
--- the object no longer has is a trigger's, put on the stack before the change.
--- The scenarios cr-612-1-an-endurance-* and
--- cr-607-5-a-blue-endurance-evoked-for-its-printed-cost-* prove it.
-designatesCast :: Set.Set Keyword.Keyword -> KeywordDesignator.KeywordDesignator Keyword.Keyword -> Keyword.Keyword -> Bool
-designatesCast held designator keyword =
-  let wordless = WordSwap.rewriteKeyword TextWord.erasure
-      alike other = wordless other == wordless keyword
-      paidFor whole =
-        whole == keyword
-          || ( alike whole
-                 && ( Set.notMember whole held
-                        || (Set.notMember keyword held && Set.lookupMin (Set.filter alike held) == Just whole)
-                    )
-             )
-   in case designator of
-        KeywordDesignator.OfInstance whole ordinal -> ordinal == 1 && paidFor whole
-        KeywordDesignator.OfKeyword whole -> paidFor whole
-        KeywordDesignator.OfFamily _ -> designates designator keyword
-        KeywordDesignator.Printed _ -> designates designator keyword
+-- Evoke alone: no other keyword whose own ability asks whether its alternative
+-- cost was paid prints a word a text change can swap (MTGJSON AtomicCards,
+-- 2026-12-21).
+paidAsPrinted :: Keyword.Keyword -> Bool
+paidAsPrinted keyword = familyOf keyword == Just KeywordFamily.Evoke
+
+-- | An object's keyword counts, each split by the words its instances had before
+-- any text change, given the ones a change reworded
+-- (ProjectedCharacteristics.rewordedKeywords).
+wordings :: Map.Map Keyword.Keyword (Map.Map Keyword.Keyword Natural.Type.Natural) -> Map.Map Keyword.Keyword Natural.Type.Natural -> Map.Map Keyword.Keyword (Map.Map Keyword.Keyword Natural.Type.Natural)
+wordings reworded =
+  Map.mapWithKey
+    ( \keyword count ->
+        let changed = Map.findWithDefault Map.empty keyword reworded
+         in Map.filter (> 0) (Map.insertWith (+) keyword (Natural.minusSaturating count (sum changed)) changed)
+    )
+
+-- | The keyword counts with each `paidAsPrinted` keyword worded as printed: what
+-- an object's triggered abilities are minted from.
+withPrintedPayments :: Map.Map Keyword.Keyword (Map.Map Keyword.Keyword Natural.Type.Natural) -> Map.Map Keyword.Keyword Natural.Type.Natural -> Map.Map Keyword.Keyword Natural.Type.Natural
+withPrintedPayments reworded counts
+  | Map.null reworded = counts
+  | otherwise =
+      let (paid, rest) = Map.partitionWithKey (\keyword _ -> paidAsPrinted keyword) counts
+       in Map.unionsWith (+) (rest : Map.elems (wordings reworded paid))
 
 -- | CR 601.2b: how many times the costs of the keywords a designator names were
 -- declared, summed over a paidCosts record -- Quantity.TimesPaid's count, and
@@ -6602,7 +6620,7 @@ sourceIsCreature =
 -- of a strict ">" (Parun.Types.Comparison).
 increment :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 increment =
-  let grow = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.Literal 1) (ObjectRef.InSlot Binding.triggerSource) Nothing Nothing Nothing)
+  let grow = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.Literal 1) (ObjectRef.InSlot Binding.triggerSource) Nothing Nothing Nothing [])
       spentExceeds quantity =
         Condition.Compares
           ( Compares.MkCompares
@@ -6815,7 +6833,7 @@ frenzy n =
               (ObjectRef.EachMatching Filter.IsSource)
               Nothing
           )
-   in Mint.trigger (TriggerCondition.Attacks (AttackTrigger.Unblocked Filter.IsSource)) (Seq.singleton effect)
+   in Mint.trigger (TriggerCondition.Attacks (AttackTrigger.Unblocked UnblockedTrigger.defaultValue)) (Seq.singleton effect)
 
 -- CR 702.130a: bushido's CR 509.3c condition and annihilator's CR 508.5 player,
 -- read off GameEvent.AttackerBlocked through Binding.triggerPlayer. NOT the
@@ -7147,7 +7165,7 @@ provokeTarget = SlotName.MkSlotName (Text.pack "provoked")
 -- ONE clause holding BOTH effects, the rule printing one sentence.
 renown :: Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 renown n =
-  let grow = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.Literal (toInteger n)) (ObjectRef.InSlot Binding.triggerSource) Nothing Nothing Nothing)
+  let grow = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.Literal (toInteger n)) (ObjectRef.InSlot Binding.triggerSource) Nothing Nothing Nothing [])
       designate = Effect.Designate (Designate.MkDesignate Designation.Renowned Binding.triggerSource Nothing)
    in Mint.triggerIf
         Mint.dealsCombatDamageToAPlayer
@@ -7163,7 +7181,7 @@ renown n =
 -- the stack.
 dethrone :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 dethrone =
-  let grow = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.Literal 1) (ObjectRef.InSlot Binding.triggerSource) Nothing Nothing Nothing)
+  let grow = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.Literal 1) (ObjectRef.InSlot Binding.triggerSource) Nothing Nothing Nothing [])
       life = Quantity.LifeTotal PlayerRef.Candidate
       greatest = Quantity.Count (Count.MkCount (Scope.OverPlayers (PlayerRef.Relative PlayerRelation.AnyPlayer)) (Filter.And []) (Aggregation.Greatest life))
       mostLife = Condition.Compares (Compares.MkCompares life Comparison.AtLeast greatest)
@@ -7228,7 +7246,7 @@ returns kind =
 --
 -- "ITS evoke cost" is the instance's own (CR 607.5), so a Mulldrifter cast for
 -- the evoke Ashling, the Limitless grants triggers once, not once per evoke it
--- has.
+-- has. `cost` is worded as printed (withPrintedPayments).
 evoke :: Cost.Cost Keyword.Keyword -> Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 evoke cost ordinal =
   let effect = Effect.Sacrifice SacrificeEffect.MkSacrificeEffect {SacrificeEffect.ref = ObjectRef.InSlot Binding.triggerSource, SacrificeEffect.sacrificer = Sacrificer.PermanentController, SacrificeEffect.sacrificed = Nothing, SacrificeEffect.permanents = Nothing}
@@ -7624,6 +7642,7 @@ backup (Backup.MkBackup n above) =
               Nothing
               Nothing
               Nothing
+              []
           )
       grant =
         Effect.ModifyTarget
@@ -9422,7 +9441,7 @@ cumulativeUpkeep cost =
           )
       ageClause =
         Mint.mandatory
-          (Seq.singleton (Effect.PutCounters (PutCounters.MkPutCounters CounterKind.Age [] (Quantity.Literal 1) (ObjectRef.InSlot Binding.triggerSource) Nothing Nothing Nothing)))
+          (Seq.singleton (Effect.PutCounters (PutCounters.MkPutCounters CounterKind.Age [] (Quantity.Literal 1) (ObjectRef.InSlot Binding.triggerSource) Nothing Nothing Nothing [])))
       upkeepClause =
         Mint.mandatoryPaying
           gate
@@ -9533,6 +9552,7 @@ modular =
               Nothing
               Nothing
               Nothing
+              []
           )
    in Mint.triggerOf
         (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self))

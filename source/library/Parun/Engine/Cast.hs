@@ -4393,7 +4393,7 @@ candidateQuantity :: Maybe Keyword.Type.Keyword -> Integer -> Quantity.Quantity 
 candidateQuantity castFor paid q = case q of
   Quantity.Literal n -> Just n
   Quantity.TimesPaid _ -> Just paid
-  Quantity.CastUsing designator -> Just (if any (Keyword.designatesCast Set.empty designator) castFor then 1 else 0)
+  Quantity.CastUsing designator -> Just (if any (Keyword.designatesCast designator) castFor then 1 else 0)
   _ -> Nothing
 
 -- The TimesPaid readings the pre-announcement gates union over: every optional
@@ -5065,7 +5065,8 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
               Monad.when (castPrototyped castFor) (State.modify' (stampPrototyped sid))
               -- CR 601.2b: which keyword's candidate this is, for CR 702.74a's
               -- "if its evoke cost was paid" and CR 702.138b's "escaped".
-              State.modify' (stampCastUsing castFor sid)
+              -- An evoke is recorded as printed (Keyword.paidAsPrinted).
+              State.modify' (\g -> stampCastUsing (fmap (\keyword -> Projection.paidWording keyword sid g) castFor) sid g)
               -- CR 400.7g: and, where that keyword was GRANTED rather than
               -- printed, the spell keeps the ability itself. Stamped HERE and not
               -- beside armCastFromGraveyard's replacement below, because CR

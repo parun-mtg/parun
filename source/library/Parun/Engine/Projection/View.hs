@@ -78,6 +78,7 @@ import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Modal as Modal.Type
+import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
@@ -2255,6 +2256,7 @@ noCharacteristics =
       PC.hasFullText = False,
       PC.wordChanges = [],
       PC.textChangedKeywords = Map.empty,
+      PC.rewordedKeywords = Map.empty,
       PC.combatDamageAmount = Nothing,
       PC.combatDamageOptions = Map.empty,
       -- CR 702.184c: an ability on the stack grants nothing to its
@@ -2476,6 +2478,7 @@ baseCharacteristics printed oid gs = case printed of
               -- The seed is CR 613.1's starting point, before layer 3 has run.
               PC.wordChanges = [],
               PC.textChangedKeywords = Map.empty,
+              PC.rewordedKeywords = Map.empty,
               -- CR 613.1's starting point, before rules-changing effects.
               PC.combatDamageAmount = Nothing,
               PC.combatDamageOptions = Map.empty,
@@ -2899,6 +2902,25 @@ targetSlotsOfStackObject gs oid =
                 isDeclared slot _ = Set.member (maybe slot fst (Modal.perPlayerOf slot)) declared
              in Map.filterWithKey isDeclared (Binding.targetsOf bindings)
    in maybe Map.empty targetsOf (Game.lookupObject oid gs)
+
+-- | The modal a stack object carries out: an ability's own, a spell's face's.
+stackModal :: GameState.GameState -> ObjectId.ObjectId -> Maybe (Modal.Type.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
+stackModal gs source = case fmap Object.source (Game.lookupObject source gs) of
+  Just (Source.OfAbility src) -> Just (ActivatedAbility.modal (ActivatedAbilitySource.ability src))
+  Just (Source.OfTrigger src) -> Just (TriggeredAbility.modal (TriggeredAbilitySource.ability src))
+  Just (Source.OfInherentTrigger src) -> Just (TriggeredAbility.modal (InherentTriggerSource.ability src))
+  _ -> fmap Face.spell (spellFaceOf source gs)
+
+-- | CR 601.2b / 602.2b / 603.3c: the modes chosen for the stack object, sorted
+-- as Binding.modes keeps them; empty off the stack and for a payload of one
+-- mode, which CR 700.2 does not call modal though its binding holds the index.
+-- The zone guard is a fence: no test asks this of a permanent.
+modesOfStackObject :: GameState.GameState -> ObjectId.ObjectId -> Seq.Seq ModeIndex.ModeIndex
+modesOfStackObject gs oid = Maybe.fromMaybe Seq.empty $ do
+  obj <- Game.lookupObject oid gs
+  modal <- stackModal gs oid
+  Monad.guard (Object.zone obj == Zone.Stack && Modal.modeCount modal >= 2)
+  pure (Binding.modesOf (Object.bindings obj))
 
 -- CR 115.1 one indirection along: a VIEW of each thing the stack object above
 -- targets, which is what Filter.TargetsOnlyOne's and TargetsMatching's nests

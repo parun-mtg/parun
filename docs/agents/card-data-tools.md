@@ -37,3 +37,10 @@ throughout. Rules only: the incidents behind them are in git history.
   exercises it. Rendering back proves the words, not the binding: read an
   accepted filter's `And`/`Or` where a type list takes a trailing qualifier
   ("artifact, enchantment, or creature with flying" qualifies the last only).
+
+- `Parun.Oracle.Syntax` reads Oracle text into abilities, by a grammar that
+  words them too. `Parun.OracleReadingSpec` holds each card to it: text it
+  reads as something the card's data does not say fails. Take that for a bug
+  in the card first and in the grammar second. Where both are right, say why
+  in `data/oracle-misread/<slug>.txt`, by hand; a file no longer needed fails
+  too.

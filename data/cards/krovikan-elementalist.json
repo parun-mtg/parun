@@ -54,10 +54,6 @@
                 ],
                 "targetSlots": {
                   "target": {
-                    "filter": {
-                      "type": "HasCardType",
-                      "value": "Creature"
-                    },
                     "pool": {
                       "type": "Creatures"
                     }

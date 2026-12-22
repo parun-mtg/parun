@@ -509,6 +509,7 @@ import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.PutCountersFrom as PutCountersFrom
+import qualified Parun.Types.PutCountersPart as PutCountersPart
 import qualified Parun.Types.PutIntoZoneTrigger as PutIntoZoneTrigger
 import qualified Parun.Types.PutSticker as PutSticker
 import qualified Parun.Types.QualityChooser as QualityChooser
@@ -621,6 +622,7 @@ import qualified Parun.Types.TurnUpR as TurnUpR
 import qualified Parun.Types.TurnUpRewrite as TurnUpRewrite
 import qualified Parun.Types.TurnedFaceUpTrigger as TurnedFaceUpTrigger
 import qualified Parun.Types.TypeLine as TypeLine
+import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
 import qualified Parun.Types.Unblocking as Unblocking
 import qualified Parun.Types.Undesignate as Undesignate
 import qualified Parun.Types.UntapR as UntapR
@@ -954,7 +956,7 @@ objectRefPositions =
         ("prevent-all-damage", Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage Duration.UntilEndOfTurn Nothing (Just (plantedRef "pa")) Nothing Nothing DamageDirection.DealtTo Nothing (Filter.Type.And []) Seq.empty RiderObligation.Mandatory), [plantedRef "pa"]),
         ("redirect-damage", Effect.RedirectDamage (RedirectDamage.MkRedirectDamage Duration.UntilEndOfTurn Nothing Nothing (Just (plantedRef "rd-from")) Nothing Nothing (RedirectDestination.Fixed (plantedRef "rd-to")) Nothing Uses.Unlimited (Filter.Type.And []) DamageDirection.DealtTo False), [plantedRef "rd-from", plantedRef "rd-to"]),
         ("counter", Effect.Counter (Counter.MkCounter (plantedRef "co") Nothing Nothing Nothing), [plantedRef "co"]),
-        ("put-counters", Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.Type.Literal 1) (plantedRef "pc") Nothing Nothing Nothing), [plantedRef "pc"]),
+        ("put-counters", Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.Type.Literal 1) (plantedRef "pc") Nothing Nothing Nothing [PutCountersPart.MkPutCountersPart CounterKind.Stun [] (Quantity.Type.Literal 1) (plantedRef "pc-also")]), [plantedRef "pc", plantedRef "pc-also"]),
         ("remove-counters", Effect.RemoveCounters (RemoveCounters.MkRemoveCounters CounterKind.PlusOnePlusOne (Quantity.Type.Literal 1) (plantedRef "rc") Nothing), [plantedRef "rc"]),
         ("divide", Effect.Divide (Divide.MkDivide (Quantity.Type.Literal 3) (plantedRef "dv") (PlayerRef.Relative PlayerRelation.You) (SlotName.MkSlotName (Text.pack "split"))), [plantedRef "dv"]),
         ("move-counters", Effect.MoveCounters (MoveCounters.MkMoveCounters (plantedRef "mc-from") MovedKinds.Every Nothing (plantedRef "mc-to")), [plantedRef "mc-from", plantedRef "mc-to"]),
@@ -1030,7 +1032,7 @@ playerRefPositions =
         ("search", Effect.Search (Search.MkSearch (plantedPlayer "se-searcher") (plantedPlayer "se-owner") Set.empty False Nothing (Filter.Type.And []) Seq.empty False SearchDestination.Battlefield Map.empty (Just (EntryController.Instructed (plantedPlayer "se-under"))) Nothing Nothing Nothing Nothing Set.empty False False Nothing CardSelection.ByChoice Nothing), [plantedPlayer "se-searcher", plantedPlayer "se-owner", plantedPlayer "se-under"]),
         ("draw", Effect.Draw (Draw.MkDraw (plantedPlayer "dr") one Nothing Nothing), [plantedPlayer "dr"]),
         ("note-number", Effect.Note (NoteKind.Number one (Just (plantedPlayer "nn"))), [plantedPlayer "nn"]),
-        ("put-counters-putter", Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] one (ObjectRef.EachMatching (Filter.Type.And [])) Nothing Nothing (Just (plantedPlayer "pp"))), [plantedPlayer "pp"]),
+        ("put-counters-putter", Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] one (ObjectRef.EachMatching (Filter.Type.And [])) Nothing Nothing (Just (plantedPlayer "pp")) []), [plantedPlayer "pp"]),
         ("mill", Effect.Mill (Mill.MkMill (plantedPlayer "mi") one Nothing Nothing), [plantedPlayer "mi"]),
         ("scry", Effect.Scry (playerQuantity "sc"), [plantedPlayer "sc"]),
         ("surveil", Effect.Surveil (Surveil.MkSurveil (plantedPlayer "su") one Nothing), [plantedPlayer "su"]),
@@ -2200,7 +2202,7 @@ adaptGatedOnCounters card =
         Just (Condition.Type.Compares compares) -> Compares.measured compares == Quantity.Type.ObjectCounters CounterKind.PlusOnePlusOne
         _ -> False
       putsPlusOne effect = case effect of
-        Effect.PutCounters put -> PutCounters.kind put == CounterKind.PlusOnePlusOne
+        Effect.PutCounters put -> any ((== CounterKind.PlusOnePlusOne) . PutCountersPart.kind) (PutCounters.parts put)
         _ -> False
    in maybe False (Text.isInfixOf (Text.pack "Adapt ")) (Face.oracleText card)
         && any
@@ -2366,7 +2368,7 @@ modeDivisionDangles inherited mode =
         case effect of
           Effect.DealDamage dealt -> fmap (\part -> (Just (DamagePart.ref part), DamagePart.quantity part)) (Foldable.toList (DealDamage.parts dealt))
           Effect.PreventNextDamage shield -> [(PreventNextDamage.ref shield, PreventNextDamage.quantity shield)]
-          Effect.PutCounters put -> [(Just (PutCounters.ref put), PutCounters.quantity put)]
+          Effect.PutCounters put -> fmap (\part -> (Just (PutCountersPart.ref part), PutCountersPart.quantity part)) (Foldable.toList (PutCounters.parts put))
           Effect.RemoveCounters remove -> [(Just (RemoveCounters.ref remove), RemoveCounters.quantity remove)]
           _ -> []
       sharing = do
@@ -4758,7 +4760,7 @@ triggerConditionFilters triggerCondition =
                   pure (AttackCount.filter count)
               )
               <> foldMap (frame Unframed . conditionFilters) (DeclarationTrigger.while t)
-          AttackTrigger.Unblocked f -> unframed [f]
+          AttackTrigger.Unblocked t -> unframed [UnblockedTrigger.creature t]
         -- CR 509.3 names a quality of the creature that blocks or becomes blocked
         -- (Venom's "enchanted creature", CR 701.54c's "your Ring-bearer") and of the
         -- creatures on the other side (Netcaster Spider's "with flying", rule
@@ -6435,7 +6437,7 @@ effectFilters effect = case effect of
   -- creature you control with a +1/+1 counter on it", and a Filter there would
   -- otherwise escape the lint; the count is a Quantity like any other; and CR
   -- 122.1b's kind may be a whole Keyword with a Filter under it; see #2728.
-  Effect.PutCounters (PutCounters.MkPutCounters kind alternatives quantity ref _ _ _) -> frame Unframed (foldMap counterKindFilters (kind : alternatives) <> quantityFilters quantity) <> frame SourceHostFramed (objectRefFilters ref)
+  Effect.PutCounters put -> foldMap (\part -> frame Unframed (foldMap counterKindFilters (PutCountersPart.kind part : PutCountersPart.alternatives part) <> quantityFilters (PutCountersPart.quantity part)) <> frame SourceHostFramed (objectRefFilters (PutCountersPart.ref part))) (PutCounters.parts put)
   Effect.Divide (Divide.MkDivide quantity among _ _) -> frame Unframed (quantityFilters quantity) <> frame SourceHostFramed (objectRefFilters among)
   -- The destination and CR 122.1b's kind, PutCounters' framing: `from` is a bare
   -- SlotName and carries no Filter, and the kind is the one rule 122.8's second
@@ -8015,7 +8017,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     biomancer <- S.printingOf s registry "Benthic Biomancer"
     let face = S.combinedFace biomancer
         bare = Condition.Type.Compares (Compares.MkCompares (Quantity.Type.ObjectCounters CounterKind.PlusOnePlusOne) Comparison.Exactly (Quantity.Type.Literal 0))
-        put = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.Type.Literal 1) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) Nothing Nothing Nothing)
+        put = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.Type.Literal 1) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) Nothing Nothing Nothing [])
         respell clause = clause {Clause.condition = Just bare, Clause.effects = pure put}
         respellMode mode = mode {Mode.clauses = fmap respell (Mode.clauses mode)}
         respellAbility ability = ability {ActivatedAbility.modal = (ActivatedAbility.modal ability) {Modal.modes = fmap respellMode (Modal.modes (ActivatedAbility.modal ability))}}

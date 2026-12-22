@@ -20,6 +20,7 @@ import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
+import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectLink as ObjectLink
 import qualified Parun.Types.ObjectView as ObjectView
@@ -55,6 +56,8 @@ spec s = Spec.describe s "Parun.Codec.ObjectView" $ do
       ObjectView.codec
       (hidden {ObjectView.targets = [Recipient.ToCreature (ObjectId.MkObjectId 3)]})
       "{\"object\":7,\"owner\":0,\"controller\":1,\"tapped\":true,\"damage\":2,\"counters\":[],\"attachedTo\":null,\"characteristics\":null,\"face\":null,\"foretellCostReduction\":null,\"ability\":null,\"targets\":[{\"type\":\"ToCreature\",\"value\":3}]}"
+  Spec.it s "CR 700.2d a modal spell on the stack with a mode chosen twice" $
+    Common.assertCodec s ObjectView.codec hidden {ObjectView.modes = Seq.fromList (fmap ModeIndex.MkModeIndex [0, 2, 2])} (Common.withMembers hiddenJson "\"modes\":[0,2,2]")
   -- CR 302.6: a creature that came under its controller's control this turn.
   Spec.it s "a summoning-sick creature" $
     Common.assertCodec s ObjectView.codec hidden {ObjectView.summoningSick = True} (Common.withMembers hiddenJson "\"summoningSick\":true")
@@ -135,6 +138,7 @@ hidden =
       ObjectView.links = Seq.empty,
       ObjectView.ability = Nothing,
       ObjectView.targets = [],
+      ObjectView.modes = Seq.empty,
       ObjectView.summoningSick = False,
       ObjectView.ringBearerFor = Nothing,
       ObjectView.protector = Nothing,

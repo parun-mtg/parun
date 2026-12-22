@@ -8,20 +8,22 @@
             "value": {
               "type": "Unblocked",
               "value": {
-                "type": "And",
-                "value": [
-                  {
-                    "type": "HasCardType",
-                    "value": "Creature"
-                  },
-                  {
-                    "type": "HeldBy",
-                    "value": {
-                      "holder": "Controller",
-                      "relation": "You"
+                "creature": {
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "HasCardType",
+                      "value": "Creature"
+                    },
+                    {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "You"
+                      }
                     }
-                  }
-                ]
+                  ]
+                }
               }
             }
           },

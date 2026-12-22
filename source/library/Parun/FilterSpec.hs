@@ -17,7 +17,6 @@ import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.WordSwap as WordSwap
-import qualified Parun.Extra.Generics as Generics
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityFacts as AbilityFacts
 import qualified Parun.Types.AbilityKind as AbilityKind
@@ -561,8 +560,8 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       Spec.assertEq s (Filter.measureOf (Measure.TotalKeywordValue KeywordFamily.Crew) vehicle) (Just 3)
       Spec.assertEq s (Filter.measureOf (Measure.TotalKeywordValue KeywordFamily.Crew) (withKeyword (Keyword.Toxic 2))) (Just 0)
 
-    -- What Context.sourceMeasures and slotMeasures hold: a Measure left out of
-    -- Filter.everyMeasure finds no value for a Filter.Measures comparison.
+    -- What Context.sourceMeasures and slotMeasures hold: a Measure left out
+    -- finds no value for a Filter.Measures comparison.
     Spec.it s "measuresOf answers every Measure" $ do
       let view =
             blackCreature
@@ -570,7 +569,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
                 Filter.modesChosen = Just 2,
                 Filter.castOrdinal = Just 1
               }
-      Spec.assertEq s (Map.keysSet (Filter.measuresOf view)) (Set.fromList Generics.every)
+      Spec.assertEq s (Map.keysSet (Filter.measuresOf view)) (Set.fromList Measure.every)
 
     -- CR 702.14a's generic term, and the reason the exact atom had to survive:
     -- Quagmire is "creatures with SWAMPWALK", not creatures with landwalk, and
@@ -1877,6 +1876,17 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       Spec.assertBool s (not (Filter.matches (enchanting 2) (attackingPlayer 1) atom)) "attacking another player"
       Spec.assertBool s (not (Filter.matches self (attackingPlayer 1) atom)) "no enchanted player in the context"
       Spec.assertBool s (not (Filter.matches (enchanting 0) attackingPlaneswalker atom)) "attacking the enchanted player's planeswalker"
+
+    -- One player or none, HeldByBound's reading.
+    Spec.it s "InSlot reads the one player the slot binds" $ do
+      let slot = SlotName.MkSlotName (Text.pack "thatPlayer")
+          binding pids = self {Filter.slotPlayers = Map.singleton slot (Set.fromList (fmap PlayerId.MkPlayerId pids))}
+          atom = Filter.Type.IsAttackingPlayer (ControllerRelation.InSlot slot)
+      Spec.assertBool s (Filter.matches (binding [1]) (attackingPlayer 1) atom) "attacking the bound player"
+      Spec.assertBool s (not (Filter.matches (binding [2]) (attackingPlayer 1) atom)) "attacking another player"
+      Spec.assertBool s (not (Filter.matches (binding [1, 2]) (attackingPlayer 1) atom)) "a slot binding two players"
+      Spec.assertBool s (not (Filter.matches self (attackingPlayer 1) atom)) "nothing bound"
+      Spec.assertBool s (not (Filter.matches (binding [0]) attackingPlaneswalker atom)) "attacking the bound player's planeswalker"
 
   Spec.describe s "IsAttackingPlaneswalker" $ do
     -- CR 508.1b's second subject: attacking, attacking no PLAYER, and the

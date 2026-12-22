@@ -1,0 +1,207 @@
+{-# LANGUAGE Safe #-}
+
+-- Grammars that run both ways: one definition parses a value out of text and
+-- renders it back, so the two cannot drift apart. The idea is Rendel and
+-- Ostermann's invertible syntax descriptions. The rest of Parun.Oracle.Syntax is
+-- written in these.
+module Parun.Oracle.Syntax.Grammar where
+
+import qualified Control.Monad as Monad
+import qualified Data.Char as Char
+import qualified Data.Containers.ListUtils as ListUtils
+import qualified Data.List as List
+import qualified Data.Map.Strict as Map
+import qualified Data.Ord as Ord
+import qualified Data.Text as Text
+
+-- | Text that says an @a@, given and changing an @s@: what the words so far
+-- have named. Both directions answer every reading, the preferred first, and
+-- none for what the grammar does not cover.
+data Grammar s a = MkGrammar
+  { -- | The readings of a prefix of the text, which is in lower case, each with
+    -- the rest of it.
+    parse :: s -> Text.Text -> [(a, s, Text.Text)],
+    -- | The wordings of a value, cased as they read in the middle of a sentence.
+    render :: s -> a -> [(Text.Text, s)]
+  }
+
+-- | The readings of the whole text.
+readings :: Grammar s a -> s -> Text.Text -> [(a, s)]
+readings g s t = do
+  (a, s1, rest) <- parse g s t
+  Monad.guard (Text.null rest)
+  pure (a, s1)
+
+-- | Exactly these words.
+word :: String -> Grammar s ()
+word literal =
+  let text = Text.pack literal
+      lower = Text.toLower text
+   in MkGrammar
+        { parse = \s t -> foldMap (\rest -> [((), s, rest)]) (Text.stripPrefix lower t),
+          render = \s () -> [(text, s)]
+        }
+
+-- | One, then the other.
+both :: Grammar s a -> Grammar s b -> Grammar s (a, b)
+both first second =
+  MkGrammar
+    { parse = \s t -> do
+        (a, s1, t1) <- parse first s t
+        (b, s2, t2) <- parse second s1 t1
+        pure ((a, b), s2, t2),
+      render = \s (a, b) -> do
+        (t1, s1) <- render first s a
+        (t2, s2) <- render second s1 b
+        pure (t1 <> t2, s2)
+    }
+
+-- | The words, then the grammar.
+before :: String -> Grammar s a -> Grammar s a
+before literal = partial (Just . snd) (\a -> Just ((), a)) . both (word literal)
+
+-- | The grammar, then the words.
+after :: Grammar s a -> String -> Grammar s a
+after g literal = partial (Just . fst) (\a -> Just (a, ())) (both g (word literal))
+
+-- | Any of the grammars, the preferred first.
+choice :: [Grammar s a] -> Grammar s a
+choice gs =
+  MkGrammar
+    { parse = \s t -> concatMap (\g -> parse g s t) gs,
+      render = \s a -> concatMap (\g -> render g s a) gs
+    }
+
+-- | A grammar read and never written, for words another says better.
+heard :: Grammar s a -> Grammar s a
+heard g = g {render = \_ _ -> []}
+
+-- | A grammar over another type. The functions must undo one another where both
+-- answer, which nothing checks: prefer 'embed'.
+partial :: (a -> Maybe b) -> (b -> Maybe a) -> Grammar s a -> Grammar s b
+partial make match g =
+  MkGrammar
+    { parse = \s t -> do
+        (a, s1, rest) <- parse g s t
+        b <- foldMap pure (make a)
+        pure (b, s1, rest),
+      render = \s b -> foldMap (render g s) (match b)
+    }
+
+-- | 'partial' in each of several ways, over words read once.
+partials :: [(a -> Maybe b, b -> Maybe a)] -> Grammar s a -> Grammar s b
+partials ways g =
+  MkGrammar
+    { parse = \s t -> do
+        (a, s1, rest) <- parse g s t
+        b <- concatMap (\(make, _) -> foldMap pure (make a)) ways
+        pure (b, s1, rest),
+      render = \s b -> concatMap (\(_, match) -> foldMap (render g s) (match b)) ways
+    }
+
+-- | A grammar for the values the state admits.
+admitting :: (s -> a -> Bool) -> Grammar s a -> Grammar s a
+admitting admits g =
+  MkGrammar
+    { parse = \s t -> filter (\(a, _, _) -> admits s a) (parse g s t),
+      render = \s a -> Monad.guard (admits s a) *> render g s a
+    }
+
+-- | A grammar for the values @make@ builds. @match@ need only find the parts: a
+-- value holding anything more than @make@ gives back has no wording, so a field
+-- the words leave out is never silently dropped.
+embed :: (Eq b) => (a -> b) -> (b -> Maybe a) -> Grammar s a -> Grammar s b
+embed make match = partial (Just . make) (\b -> Monad.mfilter ((== b) . make) (match b))
+
+-- | The words for one value.
+exactly :: (Eq a) => String -> a -> Grammar s a
+exactly literal a = embed (const a) (const (Just ())) (word literal)
+
+-- | A value out of a finite list, each spelled as given. The longest spelling the
+-- text opens with wins, and it ends where a word does.
+spelled :: (Eq a) => [(Text.Text, a)] -> Grammar s a
+spelled entries =
+  let spellings = Map.fromListWith (flip (<>)) (fmap (\(t, a) -> (Text.toLower t, [a])) entries)
+      -- The spellings a letter starts, with their lengths, the longest first.
+      tables = fmap (\table -> (List.sortOn Ord.Down (ListUtils.nubOrd (fmap Text.length (Map.keys table))), table)) (Map.fromListWith Map.union (fmap (\(t, as) -> (Text.take 1 t, Map.singleton t as)) (Map.toList spellings)))
+      ends t = maybe True (not . Char.isAlphaNum . fst) (Text.uncons t)
+      found t = do
+        (lengths, table) <- foldMap pure (Map.lookup (Text.take 1 t) tables)
+        n <- lengths
+        let (prefix, rest) = Text.splitAt n t
+        Monad.guard (ends rest || maybe False (not . Char.isAlphaNum . snd) (Text.unsnoc prefix))
+        values <- foldMap pure (Map.lookup prefix table)
+        pure (values, rest)
+   in MkGrammar
+        { parse = \s t -> do
+            (values, rest) <- take 1 (found t)
+            a <- values
+            pure (a, s, rest),
+          render = \s a -> fmap (\(t, _) -> (t, s)) (filter ((== a) . snd) entries)
+        }
+
+-- | One or more, with a separator between.
+separated :: Grammar s () -> Grammar s a -> Grammar s [a]
+separated separator g =
+  let more =
+        MkGrammar
+          { parse = \s t ->
+              ( do
+                  ((), s1, t1) <- parse separator s t
+                  parse (separated separator g) s1 t1
+              )
+                <> [([], s, t)],
+            render = \s as ->
+              if null as
+                then [(Text.empty, s)]
+                else do
+                  (t1, s1) <- render separator s ()
+                  (t2, s2) <- render (separated separator g) s1 as
+                  pure (t1 <> t2, s2)
+          }
+   in partial (Just . uncurry (:)) List.uncons (both g more)
+
+-- | One or more chunks run together, with a separator between. Every way of
+-- cutting the list into chunks is a wording, longer chunks first.
+chunked :: Grammar s () -> Grammar s [a] -> Grammar s [a]
+chunked separator g =
+  let chunks = separated separator g
+   in MkGrammar
+        { parse = \s t -> fmap (\(as, s1, t1) -> (concat as, s1, t1)) (parse chunks s t),
+          render = \s as -> do
+            n <- reverse [1 .. length as]
+            let (chunk, rest) = splitAt n as
+            (t1, s1) <- render g s chunk
+            if null rest
+              then [(t1, s1)]
+              else do
+                (t2, s2) <- render separator s1 ()
+                (t3, s3) <- render (chunked separator g) s2 rest
+                pure (t1 <> t2 <> t3, s3)
+        }
+
+-- | A list in prose: "a", "a or b", "a, b, or c". A conjunction with its own
+-- comma keeps it in a list of two: "a, then b".
+listed :: String -> Grammar s a -> Grammar s [a]
+listed conjunction g =
+  let spaced = if List.isPrefixOf "," conjunction then conjunction else " " <> conjunction
+      closing = if List.isPrefixOf "," conjunction then conjunction else ", " <> conjunction
+      final = separated (word ", ") g
+      pair = partial (\(a, b) -> Just [a, b]) (\as -> case as of [a, b] -> Just (a, b); _ -> Nothing) (both (after g (spaced <> " ")) g)
+      long =
+        partial
+          (\(as, a) -> if length as > 1 then Just (as <> [a]) else Nothing)
+          (Monad.mfilter ((> 1) . length . fst) . List.unsnoc)
+          (both (after final (closing <> " ")) g)
+   in choice [long, pair, partial (Just . pure) (\as -> case as of [a] -> Just a; _ -> Nothing) g]
+
+-- | A whole number from zero in digits.
+digits :: Grammar s Integer
+digits =
+  MkGrammar
+    { parse = \s t ->
+        let (number, rest) = Text.span Char.isDigit t
+         in Monad.guard (not (Text.null number) && (number == Text.pack "0" || not (Text.isPrefixOf (Text.pack "0") number)))
+              *> [(Text.foldl' (\n c -> n * 10 + toInteger (Char.digitToInt c)) 0 number, s, rest)],
+      render = \s n -> Monad.guard (n >= 0) *> [(Text.pack (show n), s)]
+    }

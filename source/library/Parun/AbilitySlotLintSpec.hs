@@ -1057,7 +1057,7 @@ randomModesCardOffends face =
         ModeSelection.ChooseOptionally inner -> picks inner
         _ -> False
    in any (picks . Modal.selection) (Face.spell face : fmap ActivatedAbility.modal (Face.activatedAbilities face <> CardSpec.grantedActivatedAbilities face))
-        || any (underMay . Modal.selection . TriggeredAbility.modal) (Face.triggeredAbilities face)
+        || any (underMay . Modal.selection . TriggeredAbility.modal) (Face.triggeredAbilities face <> CardSpec.grantedTriggeredAbilities face)
 
 -- Does this mode write an apart or crowded joint check
 -- Parun.Engine.Cast.castAimable prices only up to Target.subsetBudget
@@ -1971,6 +1971,10 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (any (\modal -> randomModesCardOffends face {Face.spell = modal}) modals) "its modes as a spell are rejected"
     Spec.assertBool s (any (\modal -> randomModesCardOffends face {Face.activatedAbilities = [activated modal]}) modals) "and as an activated ability"
     Spec.assertBool s (randomModesCardOffends face {Face.triggeredAbilities = fmap (\ability -> ability {TriggeredAbility.modal = optional (TriggeredAbility.modal ability)}) abilities}) "and under a may"
+    let granting ability = StaticAbility.MkStaticAbility (Affected.Matching (Filter.Type.HasCardType CardType.Creature)) Nothing Set.empty Nothing Nothing False (NonEmpty.singleton (Modification.GainAbility (GrantedAbility.Triggered ability)))
+        granted f = face {Face.triggeredAbilities = [], Face.staticAbilities = fmap (\ability -> granting ability {TriggeredAbility.modal = f (TriggeredAbility.modal ability)}) abilities}
+    Spec.assertBool s (not (randomModesCardOffends (granted id))) "granted as printed it is accepted"
+    Spec.assertBool s (randomModesCardOffends (granted optional)) "and granted under a may it is rejected"
   -- The same equality on the slot's THIRD read, beside its pool's and its
   -- filter's: CR 202.3's computed bound (Resolve.targetSlotSlots). A bound may
   -- name CR 603.2's "that player" through a PlayerRef buried INSIDE the number --

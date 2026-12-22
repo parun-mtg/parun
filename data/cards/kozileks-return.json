@@ -30,7 +30,6 @@
                   {
                     "type": "DealDamage",
                     "value": {
-                      "damaged": "damaged",
                       "parts": [
                         {
                           "quantity": {
@@ -131,7 +130,6 @@
                       {
                         "type": "DealDamage",
                         "value": {
-                          "damaged": "damaged",
                           "parts": [
                             {
                               "quantity": {

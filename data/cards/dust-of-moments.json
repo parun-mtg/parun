@@ -88,6 +88,41 @@
                   {
                     "type": "PutCounters",
                     "value": {
+                      "also": [
+                        {
+                          "kind": {
+                            "type": "Time"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 2
+                          },
+                          "ref": {
+                            "type": "EachCard",
+                            "value": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "IsInZone",
+                                  "value": "Exile"
+                                },
+                                {
+                                  "type": "HasKeywordFamily",
+                                  "value": "Suspend"
+                                },
+                                {
+                                  "type": "HasCounters",
+                                  "value": {
+                                    "kind": {
+                                      "type": "Time"
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ],
                       "kind": {
                         "type": "Time"
                       },
@@ -104,42 +139,6 @@
                               "type": "Time"
                             }
                           }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "type": "PutCounters",
-                    "value": {
-                      "kind": {
-                        "type": "Time"
-                      },
-                      "quantity": {
-                        "type": "Literal",
-                        "value": 2
-                      },
-                      "ref": {
-                        "type": "EachCard",
-                        "value": {
-                          "type": "And",
-                          "value": [
-                            {
-                              "type": "IsInZone",
-                              "value": "Exile"
-                            },
-                            {
-                              "type": "HasKeywordFamily",
-                              "value": "Suspend"
-                            },
-                            {
-                              "type": "HasCounters",
-                              "value": {
-                                "kind": {
-                                  "type": "Time"
-                                }
-                              }
-                            }
-                          ]
                         }
                       }
                     }

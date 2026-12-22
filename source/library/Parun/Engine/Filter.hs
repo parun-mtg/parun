@@ -25,7 +25,6 @@ import qualified Parun.Engine.NameWords as NameWords
 import qualified Parun.Engine.Sector as Sector
 import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Engine.Turn as Turn
-import qualified Parun.Extra.Generics as Generics
 import qualified Parun.Extra.Natural as Natural.Extra
 import qualified Parun.Types.AbilityFacts as AbilityFacts
 import qualified Parun.Types.AbilityKind as AbilityKind
@@ -1875,8 +1874,8 @@ data Context = MkContext
     -- captured beside its objects. Its PATTERN names a slot's player through
     -- ControllerRelation.InSlot instead, baked as the row is installed.
     --
-    -- `matches` below reads it for IsBound against a player view and for an
-    -- unbaked HeldByBound. It is otherwise a channel
+    -- `matches` below reads it for IsBound against a player view, for an
+    -- unbaked HeldByBound and for IsAttackingPlayer's InSlot. It is otherwise a channel
     -- THROUGH this record to Parun.Engine.Count.playersFor, which is handed CR
     -- 113.7's SOURCE and needs the resolution's own slots instead: an ability's targets and its trigger's
     -- bindings are stamped on the ABILITY object on the stack, and a source is not
@@ -2404,15 +2403,10 @@ measuresOf :: View -> Map.Map Measure.Measure Integer
 measuresOf view =
   Map.fromList
     ( do
-        measure <- everyMeasure
+        measure <- Measure.every
         Just n <- [measureOf measure view]
         pure (measure, n)
     )
-
--- | Every Measure, each keyword family's total among them, derived from the
--- type: Parun.FilterSpec's "measuresOf" case proves none is left out.
-everyMeasure :: [Measure.Measure]
-everyMeasure = Generics.every
 
 -- CR 608.2d: the candidates a choice or a trigger offers for a Filter that may compare each
 -- against every other one (Operand.OfEachOtherCandidate) -- "the greatest power
@@ -3507,15 +3501,18 @@ matches context view predicate = case predicate of
   -- CR 303.4b's enchanted player is read off the context's source, as
   -- IsHostOfSource's host is.
   --
-  -- Unprinted: an InSlot or Among relation, a resolution's players, which no
-  -- filter here is baked with, so both admit nobody. Parun.FilterPositionLintSpec's
-  -- "CR 303.4b no card asks IsAttackingPlayer or HeldBy of a player the filter
-  -- cannot read" rejects either.
+  -- An InSlot relation names the one player the slot binds, HeldByBound's
+  -- reading: Namor, Atlantean King's "attacking that player".
+  --
+  -- Unprinted: an Among relation, a baked resolution's players, which admits
+  -- nobody. Parun.FilterPositionLintSpec's "CR 303.4b no card asks
+  -- IsAttackingPlayer or HeldBy of a player the filter cannot read" rejects it,
+  -- and an InSlot one where no resolution fills the slots.
   Filter.IsAttackingPlayer rel -> case (attackingPlayer view, rel) of
     (Nothing, _) -> False
     (Just a, ControllerRelation.Related relation) -> maybe False (\p -> relationHolds context relation p a) (perspective context)
     (Just a, ControllerRelation.NamedBySource which) -> any (Set.member a) (Map.lookup which (sourcePlayers context))
-    (Just _, ControllerRelation.InSlot _) -> False
+    (Just a, ControllerRelation.InSlot slot) -> soleInSlot slotPlayers slot context == Just a
     (Just _, ControllerRelation.Among _) -> False
     -- Unprinted: a player to someone's left attacked, which
     -- Parun.FilterPositionLintSpec's "CR 303.4b no card asks IsAttackingPlayer
@@ -3891,7 +3888,7 @@ matches context view predicate = case predicate of
   -- CR 601.2b either way: an optional additional cost declared, or the
   -- alternative cost the candidate was cast for (Henzie "Toolbox" Torre's
   -- "blitz costs you pay").
-  Filter.Paid designator -> Keyword.timesPaid designator (paidCosts view) > 0 || any (Keyword.designatesCast (Map.keysSet (keywords view)) designator) (castUsing view)
+  Filter.Paid designator -> Keyword.timesPaid designator (paidCosts view) > 0 || any (Keyword.designatesCast designator) (castUsing view)
   -- CR 400.7: a stamp written as the object arrived, so it answers the same way
   -- for as long as the object lasts, and off LastKnown once it has left.
   Filter.EnteredUsing designator -> any (Keyword.designates designator) (enteredUsing view)

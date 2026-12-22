@@ -10,25 +10,26 @@ import qualified Parun.Types.Measure as Measure
 -- | 'Arm.keyed', so a nullary measure stays the bare tag the former 'Arm.enum'
 -- wrote.
 codec :: Codec.Codec Measure.Measure
-codec =
-  Arm.keyed
-    tagOf
-    [ Arm.nullary "Power" Measure.Power,
-      Arm.nullary "Toughness" Measure.Toughness,
-      Arm.nullary "TotalPowerAndToughness" Measure.TotalPowerAndToughness,
-      Arm.nullary "BasePower" Measure.BasePower,
-      Arm.nullary "BaseToughness" Measure.BaseToughness,
-      Arm.nullary "ManaValue" Measure.ManaValue,
-      Arm.nullary "ColorCount" Measure.ColorCount,
-      Arm.nullary "CreatureTypeCount" Measure.CreatureTypeCount,
-      Arm.nullary "Loyalty" Measure.Loyalty,
-      Arm.nullary "UnlockedDoors" Measure.UnlockedDoors,
-      Arm.nullary "LockedDoors" Measure.LockedDoors,
-      Arm.nullary "ModesChosen" Measure.ModesChosen,
-      Arm.nullary "ActivatedAbilityCount" Measure.ActivatedAbilityCount,
-      Arm.payload "TotalKeywordValue" KeywordFamily.codec Measure.TotalKeywordValue (\x -> case x of Measure.TotalKeywordValue y -> Just y; _ -> Nothing),
-      Arm.nullary "CastOrdinal" Measure.CastOrdinal
-    ]
+codec = Arm.keyed tagOf arms
+
+arms :: [Arm.Arm Measure.Measure]
+arms =
+  [ Arm.nullary "Power" Measure.Power,
+    Arm.nullary "Toughness" Measure.Toughness,
+    Arm.nullary "TotalPowerAndToughness" Measure.TotalPowerAndToughness,
+    Arm.nullary "BasePower" Measure.BasePower,
+    Arm.nullary "BaseToughness" Measure.BaseToughness,
+    Arm.nullary "ManaValue" Measure.ManaValue,
+    Arm.nullary "ColorCount" Measure.ColorCount,
+    Arm.nullary "CreatureTypeCount" Measure.CreatureTypeCount,
+    Arm.nullary "Loyalty" Measure.Loyalty,
+    Arm.nullary "UnlockedDoors" Measure.UnlockedDoors,
+    Arm.nullary "LockedDoors" Measure.LockedDoors,
+    Arm.nullary "ModesChosen" Measure.ModesChosen,
+    Arm.nullary "ActivatedAbilityCount" Measure.ActivatedAbilityCount,
+    Arm.payload "TotalKeywordValue" KeywordFamily.codec Measure.TotalKeywordValue (\x -> case x of Measure.TotalKeywordValue y -> Just y; _ -> Nothing),
+    Arm.nullary "CastOrdinal" Measure.CastOrdinal
+  ]
 
 tagOf :: Measure.Measure -> String
 tagOf x = case x of
