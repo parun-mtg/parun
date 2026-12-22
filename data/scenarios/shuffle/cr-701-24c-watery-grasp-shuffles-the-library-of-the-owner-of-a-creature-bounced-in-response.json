@@ -1,0 +1,125 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "attached": "giant",
+            "card": "Watery Grasp",
+            "label": "grasp"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island",
+            "label": "a1"
+          },
+          {
+            "card": "Swamp",
+            "label": "a2"
+          }
+        ],
+        "manaPool": "CCCCC",
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Hill Giant",
+            "label": "giant"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Unsummon",
+            "label": "resp"
+          }
+        ],
+        "library": [
+          {
+            "card": "Forest",
+            "label": "b1"
+          },
+          {
+            "card": "Mountain",
+            "label": "b2"
+          }
+        ],
+        "manaPool": "U",
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 701.24c / 608.2h: Watery Grasp's ability shuffles the library of the enchanted creature's owner though the creature returned to hand in response",
+  "final": [
+    {
+      "View": {
+        "is": [
+          "$b2",
+          "$b1"
+        ],
+        "of": "Zone",
+        "player": "bob",
+        "zone": "Library"
+      }
+    },
+    {
+      "View": {
+        "is": [
+          "$a1",
+          "$a2"
+        ],
+        "of": "Zone",
+        "player": "alice",
+        "zone": "Library"
+      }
+    },
+    {
+      "Count": {
+        "card": "Hill Giant",
+        "count": 1,
+        "player": "bob",
+        "zone": "Hand"
+      }
+    }
+  ],
+  "note": "bob returns the creature to his hand with the ability on the stack, and the Aura goes to the graveyard (CR 704.5m). The shuffle is answered in reverse, so bob's two cards swap places.",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "object": "$grasp"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "object": "$resp"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "$b2",
+            "$b1"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

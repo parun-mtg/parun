@@ -725,11 +725,11 @@ exchangeCardZones settle resolving source controller legal chosen (ExchangeCardZ
 -- files the arrival under Object.owner), then CR 701.24a's randomisation.
 --
 -- The owners are read before either, because the shuffle runs whether or not the
--- move did (CR 701.24c): a cancelled move leaves no incarnation and no owner, and
--- the effect's own PlayerRef is what covers that and CR 701.24d's empty set. The
--- UNION of the two, since CR 400.3 sends rule 701.24's objects to their owners'
--- libraries and
--- the named player need not be one of them. Each library is shuffled ONCE (CR
+-- move did (CR 701.24c), an object already gone by its last known information
+-- (CR 608.2h). The effect's own PlayerRef covers a ref naming no object: CR
+-- 701.24d's empty set. The UNION of the two, since CR 400.3 sends rule 701.24's
+-- objects to their owners' libraries and the named player need not be one of
+-- them. Each library is shuffled ONCE (CR
 -- 608.2f), and CR 701.24a makes WHO shuffles unobservable.
 --
 -- Every object the ref names moves as ONE event (CR 608.2f / 603.2c), so
@@ -747,10 +747,10 @@ shuffleIntoLibrary :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId ->
 shuffleIntoLibrary settle resolving source controller legal (ShuffleIntoLibrary.MkShuffleIntoLibrary named ref mSlot) = do
   gs <- State.get
   let targets = ListUtils.nubOrd (Slots.objectRefObjects legal resolving controller source gs ref)
-      -- The owners are read from the PRE-MOVE objects (CR 701.24c); an id that
-      -- no longer resolves contributes no owner.
+      -- The owners are read before the move, a departed object's off its last
+      -- known information (CR 701.24c / 608.2h).
       owners =
-        Set.fromList (Maybe.mapMaybe (\target -> fmap Object.owner (Game.lookupObject target gs)) targets)
+        Set.fromList (Maybe.mapMaybe (\target -> Game.ownerWithLastKnown target gs) targets)
           <> Set.fromList (foldMap (Slots.playerRefPlayers legal resolving source controller gs) named)
   arrivals <- Event.changeZonesTogether settle (fmap (\target -> (target, Zone.Library)) targets)
   Common.bindObjects resolving mSlot (Foldable.concatMap (Foldable.toList . Seq.take 1) arrivals)
