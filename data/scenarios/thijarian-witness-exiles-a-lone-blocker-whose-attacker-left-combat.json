@@ -14,22 +14,18 @@
             "ready": true
           },
           {
-            "card": "Mountain",
-            "label": "m0"
+            "card": "Reconnaissance",
+            "label": "recon"
           },
           {
             "card": "Mountain",
-            "label": "m1"
+            "label": "m0"
           }
         ],
         "hand": [
           {
             "card": "Lightning Bolt",
             "label": "bolt0"
-          },
-          {
-            "card": "Lightning Bolt",
-            "label": "bolt1"
           }
         ],
         "name": "alice"
@@ -47,8 +43,8 @@
     ],
     "step": "BeginningOfCombat"
   },
-  "description": "Thijarian Witness exiles a lone blocker whose attacker already died",
-  "note": "CR 506.4 / 506.5: the Bears stay a blocking creature after the only attacker they blocked leaves combat, so they are blocking alone, though blocking nothing, when the second Bolt kills them.",
+  "description": "Thijarian Witness exiles a lone blocker whose attacker left combat",
+  "note": "CR 506.4 / 506.5: Reconnaissance removes the only attacker the Bears blocked. The Bears stay a blocking creature until removed from combat themselves, so they are blocking alone, though blocking nothing, when the Bolt kills them.",
   "timeline": [
     {
       "do": {
@@ -74,23 +70,10 @@
     },
     {
       "do": {
-        "Cast": {
-          "mana": [
-            "$m0",
-            null
-          ],
-          "object": "$bolt0",
-          "targets": [
-            "$piker0"
-          ]
+        "Activate": {
+          "object": "$recon"
         }
       },
-      "player": "alice",
-      "step": "DeclareBlockers",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
       "player": "alice",
       "step": "DeclareBlockers",
       "turn": 1
@@ -103,11 +86,8 @@
     },
     {
       "check": {
-        "Count": {
-          "card": "Goblin Piker",
-          "count": 1,
-          "player": "alice",
-          "zone": "Exile"
+        "Attackers": {
+          "attackers": {}
         }
       },
       "player": "alice",
@@ -118,9 +98,9 @@
       "do": {
         "Cast": {
           "mana": [
-            "$m1"
+            "$m0"
           ],
-          "object": "$bolt1",
+          "object": "$bolt0",
           "targets": [
             "$bears0"
           ]
@@ -147,7 +127,7 @@
       "check": {
         "Count": {
           "card": "Clue Token",
-          "count": 2,
+          "count": 1,
           "player": "alice",
           "zone": "Battlefield"
         }
