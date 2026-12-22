@@ -3382,11 +3382,11 @@ castSpellWith perform timed offered offerAdmits applied widened pid oid name fac
   -- CR 601.3f, asked of the card while it is still face down, `faceDownGateOk`'s
   -- reason; `permissions` below is what reads it.
   looks <- State.gets (Exile.mayLookAt pid oid)
+  lying <- State.get
   -- CR 406.3a, run BEFORE `before` is read and so before CR 601.2e's rewind
   -- captures it: the turn happens just before the announcement rather than
   -- inside it, so a cast the player backs out of leaves the card face up
   -- (docs/decisions/whether-a-reversed-cast-turns-a-face-down-card-back-down.md).
-  lying <- State.get
   State.modify' (turnedUpForPlay oid facing)
   before <- State.get
   -- CR 601.3: which permission the card holds this cast is made under, where
@@ -3907,7 +3907,9 @@ heldPermission oid gs = Game.lookupObject oid gs >>= Maybe.listToMaybe . Object.
 -- theirs -- the card's own ability (Kethis, the Hidden Hand's "you may play
 -- this card from your graveyard") -- and every entry `differs` from it: an
 -- entry that does not is that same play.
--- kaldring-the-rimestaff-under-kethis-casts-jorn-untapped proves it.
+-- kaldring-the-rimestaff-under-kethis-casts-jorn-untapped proves it, and
+-- lava-spike-under-mavinda-is-cast-under-yawgmoths-will-for-its-mana-cost the
+-- play no entry can make.
 chooseHeldPermission :: PlayerId.PlayerId -> ObjectId.ObjectId -> (GameState.GameState -> Bool) -> Bool -> ([ExilePlayPermission.ExilePlayPermission] -> Bool) -> (ExilePlayPermission.ExilePlayPermission -> Bool) -> (ExilePlayPermission.ExilePlayPermission -> Bool) -> GameState.GameState -> Game.Type.Game (Maybe (Maybe ExilePlayPermission.ExilePlayPermission))
 chooseHeldPermission pid oid playable able apart differs admits gs =
   let holds = heldOptions pid oid gs
