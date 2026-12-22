@@ -10,12 +10,15 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Parun.Engine.Event.Core as Core
+import qualified Parun.Engine.Event.Counters as Counters
 import qualified Parun.Engine.Event.Damage as Damage
 import qualified Parun.Engine.Event.Record as Record
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Types.CandidateId as CandidateId
+import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
@@ -83,8 +86,8 @@ resolveDamage allowances spent earlier de = do
 --     its turn.
 --   * CR 615.7's ALLOCATION, because the shield is a single resource divided
 --     across the whole batch and the rule gives that choice to the shielded side
---     -- CR 101.4c saying the same of CR 122.1c's shield counters, whose unit is
---     whole events and whose answer is therefore an order. orderBatch asks both
+--     -- CR 101.4c saying the same of an "If you can't" row's supply, whose unit
+--     is applications and whose answer is therefore an order. orderBatch asks both
 --     and hands back each event's share of every countdown.
 --   * CR 615.13's GROUPING, because that rule fires an ability "each time a
 --     prevention effect is applied to one or more simultaneous damage events",
@@ -93,12 +96,16 @@ resolveDamage allowances spent earlier de = do
 --   * CR 615.8's INSTANCE, because "the next time a specific source would
 --     deal damage" is every event that source deals at that time (CR 510.2),
 --     so a one-use prevention row is spent once the batch is settled rather
---     than by its first event (Replacement.spendPrevented).
+--     than by its first event (Replacement.spendPrevented). A shield counter
+--     comes off then too, one per batch (Replacement.shieldsApplied).
 resolveDamageBatch :: [DamageEvent.DamageEvent] -> Game.Type.Game ([DamageEvent.DamageEvent], [Prevention.Prevention])
 resolveDamageBatch events = do
   before <- State.get
   (dealt, (prevented, _)) <- settleThreads Nothing mempty (fmap (\de -> (de, Set.empty)) events)
   Replacement.spendPrevented prevented
+  Foldable.for_ (Replacement.shieldsApplied prevented) $ \oid -> do
+    gs <- State.get
+    Counters.removeCounters (Projection.controllerOf oid gs) oid CounterKind.Shield 1
   after <- State.get
   pure (Replacement.oneEventPerRecipient (fmap (Damage.asThough after . Damage.asDealt before after) dealt), Replacement.groupPreventions prevented)
 

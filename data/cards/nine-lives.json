@@ -33,6 +33,7 @@
           "effect": {
             "type": "DamageR",
             "value": {
+              "eachSource": true,
               "matching": {
                 "whoRecipient": {
                   "type": "You"

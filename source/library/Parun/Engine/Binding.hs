@@ -443,6 +443,15 @@ handArrival = SlotName.MkSlotName (Text.pack "handArrival")
 eventAmount :: SlotName.SlotName
 eventAmount = SlotName.MkSlotName (Text.pack "thatMuch")
 
+-- CR 615.5 / 615.12: the reserved slot under which a prevention's rider reads
+-- the damage the effect was applied to, prevented or not: "prevent that damage
+-- and remove that many +1/+1 counters" (Polukranos, Unchained). `eventAmount`
+-- beside it is what was "prevented this way", 0 of damage that can't be. Written
+-- by Parun.Engine.Resolve.Effect.runPreventionRider alone, through
+-- Parun.Types.Scratch.ambientAmounts; the same sweeps as `eventAmount`.
+offeredDamage :: SlotName.SlotName
+offeredDamage = SlotName.MkSlotName (Text.pack "thatDamage")
+
 -- CR 706.2: the reserved slot under which a numbered roll's trigger binds the
 -- total of the results the roll kept, Vexing Puzzlebox's "the result", beside
 -- the highest of them under `eventAmount`

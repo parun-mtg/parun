@@ -1870,7 +1870,8 @@ preventionRider chosen controller source kind obligation riderEffects =
             PreventionRider.controller = controller,
             PreventionRider.source = source,
             PreventionRider.kind = kind,
-            PreventionRider.obligation = obligation
+            PreventionRider.obligation = obligation,
+            PreventionRider.eachSource = False
           }
 
 -- CR 615.3: install one floating damage row, for a duration. Shared by
@@ -1980,6 +1981,8 @@ installDamageRow resolving targets slots controller source duration kind rewrite
                 -- CR 614.9's optional redirection (Blood of the Martyr); every
                 -- prevention opcode passes False.
                 optional
+                -- PreventionRider.eachSource, for the same reason as the rider.
+                False
             )
         active =
           ActiveReplacement.MkActiveReplacement
@@ -2258,7 +2261,7 @@ referentsOfReplacement :: ReplacementEffect.ReplacementEffect card ability effec
 referentsOfReplacement re = case re of
   ReplacementEffect.ZoneChangeR _ -> []
   ReplacementEffect.EntryR _ -> []
-  ReplacementEffect.DamageR (DamageR.MkDamageR pat rewrite _ _) ->
+  ReplacementEffect.DamageR (DamageR.MkDamageR pat rewrite _ _ _) ->
     Maybe.maybeToList (DamagePattern.whichSource pat)
       <> Maybe.mapMaybe Recipient.objectOf (Maybe.maybeToList (DamagePattern.whichRecipient pat) <> damageRewriteRecipients rewrite)
   ReplacementEffect.DestructionR _ -> []

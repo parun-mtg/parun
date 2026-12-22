@@ -228,6 +228,7 @@ exist and on an entry the index misses.
 - [Whether a crew power offset raises a toughness crewer](whether-a-crew-power-offset-raises-a-toughness-crewer.md)
 - [Whether a station power multiplier raises a toughness stationer](whether-a-station-power-multiplier-raises-a-toughness-stationer.md)
 - [Whether a described one-hit shield covers two sources at once](whether-a-described-one-hit-shield-covers-two-sources-at-once.md)
+- [Whether one shield counter covers two simultaneous hits](whether-one-shield-counter-covers-two-simultaneous-hits.md)
 - [Whether a one-use doubling covers every event of its instance](whether-a-one-use-doubling-covers-every-event-of-its-instance.md)
 - [Whether a one-use replacement covers every simultaneous hit](whether-a-one-use-replacement-covers-every-simultaneous-hit.md)
 - [Which simultaneous hits the chosen of two one-use replacements covers](which-simultaneous-hits-the-chosen-of-two-one-use-replacements-covers.md)

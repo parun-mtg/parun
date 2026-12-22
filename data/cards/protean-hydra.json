@@ -113,7 +113,7 @@
                     },
                     "quantity": {
                       "type": "InSlot",
-                      "value": "thatMuch"
+                      "value": "thatDamage"
                     },
                     "ref": {
                       "type": "InSlot",

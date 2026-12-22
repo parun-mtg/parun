@@ -373,7 +373,7 @@ packLeaderSpec s registry = Spec.describe s "Pack Leader (CR 611.2c)" $ do
 shieldsLeft :: GameState.GameState -> [Natural.Natural]
 shieldsLeft gs =
   let remaining re = case re of
-        ReplacementEffect.DamageR (DamageR.MkDamageR _ (DamageRewrite.PreventNext n) _ _) -> Just n
+        ReplacementEffect.DamageR (DamageR.MkDamageR _ (DamageRewrite.PreventNext n) _ _ _) -> Just n
         _ -> Nothing
    in Maybe.mapMaybe (remaining . ActiveReplacement.effect) (StoredEffects.replacements (GameState.stored gs))
 
@@ -401,7 +401,7 @@ aimCreature oid p = case p of
 preventAllRows :: GameState.GameState -> Int
 preventAllRows gs =
   let isPreventAll re = case re of
-        ReplacementEffect.DamageR (DamageR.MkDamageR _ DamageRewrite.PreventAll _ _) -> True
+        ReplacementEffect.DamageR (DamageR.MkDamageR _ DamageRewrite.PreventAll _ _ _) -> True
         _ -> False
    in Foldable.length (filter (isPreventAll . ActiveReplacement.effect) (StoredEffects.replacements (GameState.stored gs)))
 
