@@ -2538,6 +2538,7 @@ library
     Parun.Engine.Vanguard
     Parun.Engine.Visibility
     Parun.Engine.Warp
+    Parun.Engine.WordSwap
     Parun.EngineSpec
     Parun.Entropy
     Parun.EntropySpec

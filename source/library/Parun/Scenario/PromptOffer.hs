@@ -65,7 +65,6 @@ import qualified Parun.Scenario.Offer as Offer
 import qualified Parun.Scenario.Reply as Reply
 import qualified Parun.Types.Action as Action
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
-import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.BallotChoice as BallotChoice
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.BuybackDecision as BuybackDecision
@@ -91,7 +90,6 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HandActionIndex as HandActionIndex
-import qualified Parun.Types.InherentTriggerSource as InherentTriggerSource
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.LandOrNonland as LandOrNonland
 import qualified Parun.Types.LastKnown as LastKnown
@@ -107,7 +105,6 @@ import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.MoveSpread as MoveSpread
 import qualified Parun.Types.MulliganOffer as MulliganOffer
 import qualified Parun.Types.MutateSide as MutateSide
-import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalCostSource as OptionalCostSource
 import qualified Parun.Types.OptionalDecision as OptionalDecision
@@ -130,14 +127,12 @@ import qualified Parun.Types.RollAdjustment as RollAdjustment
 import qualified Parun.Types.SearchPlace as SearchPlace
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
-import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.TargetCount as TargetCount
 import qualified Parun.Types.ThrowResult as ThrowResult
 import qualified Parun.Types.TriggerEntry as TriggerEntry
 import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
-import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Visibility as Visibility.Type
 import qualified Parun.Types.Zone as Zone
@@ -804,16 +799,8 @@ modeName gs source idx =
   let self = snapshotName (Projection.project source gs)
       face = Projection.View.spellFaceOf source gs
       printed = face >>= Modal.modeAtIndex idx . Face.spell
-      texts = foldMap (Oracle.Effect.mode (Oracle.contextOf self [])) (Foldable.asum [Resolve.resolvingMode source idx gs, printed]) <> Foldable.toList (printedBullet gs idx =<< stackModal gs source)
+      texts = foldMap (Oracle.Effect.mode (Oracle.contextOf self [])) (Foldable.asum [Resolve.resolvingMode source idx gs, printed]) <> Foldable.toList (printedBullet gs idx =<< Projection.View.stackModal gs source)
    in maybe R.Null R.Text (List.find (not . Text.null) texts)
-
--- | The modal a stack object carries out: an ability's own, a spell's face's.
-stackModal :: GameState.GameState -> ObjectId.ObjectId -> Maybe (Modal.Type.Modal Card.Card (GrantedAbility.GrantedAbility Card.Card))
-stackModal gs source = case fmap Object.source (Game.lookupObject source gs) of
-  Just (Source.OfAbility src) -> Just (ActivatedAbility.modal (ActivatedAbilitySource.ability src))
-  Just (Source.OfTrigger src) -> Just (TriggeredAbility.modal (TriggeredAbilitySource.ability src))
-  Just (Source.OfInherentTrigger src) -> Just (TriggeredAbility.modal (InherentTriggerSource.ability src))
-  _ -> fmap Face.spell (Projection.View.spellFaceOf source gs)
 
 -- | CR 603.5 / 608.2d: the offered target slots whose every reading clause is
 -- optional, so whether to act on the target is decided as the object
@@ -822,7 +809,7 @@ stackModal gs source = case fmap Object.source (Game.lookupObject source gs) of
 -- spliced card's slot is never listed.
 optionalSlots :: GameState.GameState -> ObjectId.ObjectId -> [SlotName.SlotName] -> [SlotName.SlotName]
 optionalSlots gs source =
-  let modal = stackModal gs source
+  let modal = Projection.View.stackModal gs source
       optional slot = case Modal.instanceOf (maybe slot fst (Modal.perPlayerOf slot)) of
         (printed, 0, _) ->
           let readers =
@@ -846,10 +833,16 @@ printedBullet :: GameState.GameState -> ModeIndex.ModeIndex -> Modal.Type.Modal 
 printedBullet gs idx modal = Maybe.listToMaybe $ do
   printing <- Map.elems (Bookkeeping.printings (GameState.bookkeeping gs))
   face <- NonEmpty.toList (Card.faces (Printing.card printing))
-  let modals = filter ((> 1) . Seq.length . Modal.Type.modes) (Face.spell face : fmap ActivatedAbility.modal (Face.activatedAbilities face) <> fmap TriggeredAbility.modal (Face.triggeredAbilities face))
-      bullets = Maybe.mapMaybe (Text.stripPrefix (Text.pack "\8226 ")) (foldMap Text.lines (Face.oracleText face))
-  Monad.guard (modals == [modal] && length bullets == Seq.length (Modal.Type.modes modal))
-  take 1 (drop (Natural.toIntSaturating (ModeIndex.unwrap idx)) bullets)
+  Maybe.maybeToList (bulletOf (Face.spell face : fmap ActivatedAbility.modal (Face.activatedAbilities face) <> fmap TriggeredAbility.modal (Face.triggeredAbilities face)) (foldMap Text.lines (Face.oracleText face)) idx modal)
+
+-- | The bullet at a mode's index in an object's Oracle text, a line each,
+-- where of the object's modals only the one given has several modes.
+bulletOf :: [Modal.Type.Modal Card.Card (GrantedAbility.GrantedAbility Card.Card)] -> [Text.Text] -> ModeIndex.ModeIndex -> Modal.Type.Modal Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Maybe Text.Text
+bulletOf modals written idx modal =
+  let bullets = Maybe.mapMaybe (Text.stripPrefix (Text.pack "\8226 ")) written
+   in do
+        Monad.guard (filter ((> 1) . Seq.length . Modal.Type.modes) modals == [modal] && length bullets == Seq.length (Modal.Type.modes modal))
+        Maybe.listToMaybe (drop (Natural.toIntSaturating (ModeIndex.unwrap idx)) bullets)
 
 -- | CR 608.2d: a branch as the Oracle text of its clause, its riders aside,
 -- in the resolving object's mode as it reads now (Resolve.resolvingMode), or

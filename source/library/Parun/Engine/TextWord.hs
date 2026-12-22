@@ -88,3 +88,16 @@ colorAfter :: [(TextWord.TextWord, TextWord.TextWord)] -> Color.Color -> Color.C
 colorAfter pairs c = case lookup (TextWord.ColorWord c) pairs of
   Just (TextWord.ColorWord d) -> d
   _ -> c
+
+-- | Every word a text change can replace, paired with one word of its family:
+-- swapped by these, two texts agree exactly when they differ at most in such
+-- words, so a key made this way survives any CR 612 text change.
+erasure :: [(TextWord.TextWord, TextWord.TextWord)]
+erasure =
+  let standIn word = case word of
+        TextWord.ColorWord _ -> Just (TextWord.ColorWord Color.White)
+        TextWord.SubtypeWord s
+          | Subtype.isBasicLandType s -> Just (TextWord.SubtypeWord Subtype.Type.Plains)
+          | Subtype.isCreatureType s -> Just (TextWord.SubtypeWord Subtype.Type.Human)
+          | otherwise -> Nothing
+   in Maybe.mapMaybe (\word -> fmap ((,) word) (standIn word)) everyWord

@@ -18,6 +18,8 @@ import qualified Parun.Engine.CostAdjustments as CostAdjustments.Engine
 import qualified Parun.Engine.Deploy as Deploy
 import qualified Parun.Engine.Earthbend as Earthbend
 import qualified Parun.Engine.Mint as Mint
+import qualified Parun.Engine.TextWord as TextWord
+import qualified Parun.Engine.WordSwap as WordSwap
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
@@ -4619,7 +4621,7 @@ data Substitute
 --
 -- The criteria are MINTED here rather than printed, rule 702's own words being
 -- what says what is eligible -- so CR 612.2 has no word of a card's to swap in
--- them (Parun.Engine.Filter's rewriteKeyword), and Parun.CardSpec's filter
+-- them (Parun.Engine.WordSwap's rewriteKeyword), and Parun.CardSpec's filter
 -- traversals never see them.
 --
 -- One entry per keyword, never Or'd into one criterion: the payer says how many
@@ -5668,13 +5670,30 @@ designates designator keyword = case designator of
 -- object's identical instances only the first is the one paid for: one
 -- alternative cost is chosen (CR 601.2b), and which of two alike it came from
 -- is indistinguishable.
-designatesCast :: KeywordDesignator.KeywordDesignator Keyword.Keyword -> Keyword.Keyword -> Bool
-designatesCast designator keyword =
-  designates designator keyword && case designator of
-    KeywordDesignator.OfInstance _ ordinal -> ordinal == 1
-    KeywordDesignator.OfFamily _ -> True
-    KeywordDesignator.OfKeyword _ -> True
-    KeywordDesignator.Printed _ -> True
+--
+-- A text change leaves the ability the same one (CR 612.1), so a keyword differing
+-- from `keyword` only in the words such a change swaps names it too. `held`, the
+-- keywords the object has, keeps that to one ability: none where the object
+-- still has `keyword` itself, and otherwise the first of those alike. A keyword
+-- the object no longer has is a trigger's, put on the stack before the change.
+-- The scenarios cr-612-1-an-endurance-* and
+-- cr-607-5-a-blue-endurance-evoked-for-its-printed-cost-* prove it.
+designatesCast :: Set.Set Keyword.Keyword -> KeywordDesignator.KeywordDesignator Keyword.Keyword -> Keyword.Keyword -> Bool
+designatesCast held designator keyword =
+  let wordless = WordSwap.rewriteKeyword TextWord.erasure
+      alike other = wordless other == wordless keyword
+      paidFor whole =
+        whole == keyword
+          || ( alike whole
+                 && ( Set.notMember whole held
+                        || (Set.notMember keyword held && Set.lookupMin (Set.filter alike held) == Just whole)
+                    )
+             )
+   in case designator of
+        KeywordDesignator.OfInstance whole ordinal -> ordinal == 1 && paidFor whole
+        KeywordDesignator.OfKeyword whole -> paidFor whole
+        KeywordDesignator.OfFamily _ -> designates designator keyword
+        KeywordDesignator.Printed _ -> designates designator keyword
 
 -- | CR 601.2b: how many times the costs of the keywords a designator names were
 -- declared, summed over a paidCosts record -- Quantity.TimesPaid's count, and

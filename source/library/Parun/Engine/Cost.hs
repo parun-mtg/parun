@@ -82,6 +82,7 @@ import qualified Parun.Engine.ObjectRestriction as ObjectRestriction
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Players as Players
 import qualified Parun.Engine.Projection as Projection
+import qualified Parun.Engine.Projection.Rewrite as Rewrite
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.QuantitySlot as QuantitySlot
@@ -95,6 +96,7 @@ import qualified Parun.Engine.Summoning as Summoning
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.UntapRestriction as UntapRestriction
+import qualified Parun.Engine.WordSwap as WordSwap
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityFacts as AbilityFacts
@@ -125,6 +127,7 @@ import qualified Parun.Types.CarryOver as CarryOver
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.CausedAct as CausedAct
+import qualified Parun.Types.ChangeWord as ChangeWord
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ChosenCounters as ChosenCounters
 import qualified Parun.Types.Claim as Claim.Type
@@ -863,6 +866,18 @@ candidateCostsGiven permitted projected spell pid name oid gs =
       -- 113.6d a Hunting Velociraptor's granted prowl buys a Ridgetop Raptor
       -- for {2}{R}" proves it.
       onStack = Map.keysSet (PC.keywords spell)
+      -- `keywords` as the spell will have them: a printed one takes the text
+      -- changes that reach the spell (CR 612.1), so one ability is not read as
+      -- two, its hand text beside its stack text; a granted one takes none (CR
+      -- 612.3). The scenario
+      -- cr-612-1-an-endurance-under-swirl-the-mists-is-evoked-for-a-blue-card-alone
+      -- proves it.
+      keywordsAsSpell = case fmap (\swap -> (ChangeWord.from swap, ChangeWord.to swap)) (PC.wordChanges spell) of
+        [] -> keywords
+        swaps ->
+          let printed = Map.keysSet (PC.keywords (Projection.copiableCharacteristics oid gs))
+              changes = Rewrite.composeWordChanges swaps
+           in Set.map (\keyword -> if Set.member keyword printed then WordSwap.rewriteKeyword changes keyword else keyword) keywords
       -- The card-backed body the two printing-carrying arms above share. CR 601.2
       -- is why they share it rather than the copy getting a price of its own: a
       -- cast copy goes through that rule's steps like any other spell, so every
@@ -999,7 +1014,7 @@ candidateCostsGiven permitted projected spell pid name oid gs =
               evoked =
                 fmap
                   (\(keyword, cost) -> CandidateCost.plain (Just keyword) (withAdditional cost))
-                  (Keyword.plainAlternativeCosts (Set.filter isEvoke (keywords <> onStack)) <> Keyword.plainAlternativeCosts (Set.filter isSneak keywords <> Set.filter (not . isEvoke) onStack))
+                  (Keyword.plainAlternativeCosts (Set.filter isEvoke (keywordsAsSpell <> onStack)) <> Keyword.plainAlternativeCosts (Set.filter isSneak keywordsAsSpell <> Set.filter (not . isEvoke) onStack))
               -- CR 702.119a and CR 702.119b: emerge, evoked's offer with rule
               -- 702.119a's two clauses attached -- the sacrifice in the candidate's
               -- components, the generic reduction in `CandidateCost.reductions`.

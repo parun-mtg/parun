@@ -54,6 +54,7 @@ import qualified Parun.Engine.SourceContext as SourceContext
 import qualified Parun.Engine.Subtype as Subtype
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Vanguard as Vanguard
+import qualified Parun.Engine.WordSwap as WordSwap
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityFacts as AbilityFacts
@@ -323,7 +324,7 @@ wordSwapsOf src gs m = case m of
 applyWordSwaps :: [ChangeWord.ChangeWord] -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 applyWordSwaps swaps pc =
   let pairs = fmap (\c -> (ChangeWord.from c, ChangeWord.to c)) swaps
-      keywords = Map.mapKeysWith (+) (Filter.rewriteKeyword pairs) (PC.keywords pc)
+      keywords = Map.mapKeysWith (+) (WordSwap.rewriteKeyword pairs) (PC.keywords pc)
       pc2 =
         pc
           { PC.keywords = keywords,
@@ -331,7 +332,7 @@ applyWordSwaps swaps pc =
             -- lends the rest after this layer (CR 612.3). The scenario
             -- artificial-evolution-rewrites-the-book-of-vile-darkness-s-vecna-s-lent-champion
             -- proves it.
-            PC.lentKeywords = fmap (\lent -> lent {LentKeyword.keyword = Filter.rewriteKeyword pairs (LentKeyword.keyword lent)}) (PC.lentKeywords pc),
+            PC.lentKeywords = fmap (\lent -> lent {LentKeyword.keyword = WordSwap.rewriteKeyword pairs (LentKeyword.keyword lent)}) (PC.lentKeywords pc),
             PC.activatedAbilities = fmap (Rewrite.rewriteActivatedAbility pairs) (PC.activatedAbilities pc),
             PC.triggeredAbilities = fmap (Rewrite.rewriteTriggeredAbility pairs) (PC.triggeredAbilities pc),
             PC.delayedAbilities = fmap (Rewrite.rewriteTriggeredAbility pairs) (PC.delayedAbilities pc),
@@ -4647,7 +4648,7 @@ gatherStatic functioning src ts changes removed n sa =
       -- copied onto each of its parts.
       lowest = minimum (fmap layer ms)
       -- CR 612.1: rewritten because the affected clause is rules text too.
-      -- Short-circuited, since Filter.rewrite walks the whole tree even for an
+      -- Short-circuited, since WordSwap.rewrite walks the whole tree even for an
       -- empty pair list and the SBA sweep reruns gather at every priority.
       affected =
         if null changes
@@ -7745,7 +7746,7 @@ intrinsicReplacementsOf announcedX phyrexianLifePaid castUsing pc =
        )
     -- No CR 612.1 rewrite, as for every mint (mintedTriggeredAbilitiesOf): a
     -- keyword PAYLOAD (protection's quality, devour's) was already rewritten at
-    -- layer 3 through Filter.rewriteKeyword.
+    -- layer 3 through WordSwap.rewriteKeyword.
     <> Keyword.mintedReplacementsOf (PC.keywords pc)
     <> Keyword.castForReplacementsOf castUsing (PC.keywords pc)
     -- CR 715.3a's intrinsic lore counter -- or CR 715.3b's chosen number, which
