@@ -80,7 +80,7 @@
     "step": "Upkeep"
   },
   "description": "CR 601.2b, 601.2e: in bob's upkeep {U}{U} pays the printed cost only at bob's creature, so Flash Photography is cast free without asking which cost, and copies alice's Lightning Greaves",
-  "note": "Killian lowers the cost of a creature target alone, and with shroud he is not one.",
+  "note": "Killian lowers the cost of a creature target alone, and with shroud Killian cannot be one.",
   "timeline": [
     {
       "do": {

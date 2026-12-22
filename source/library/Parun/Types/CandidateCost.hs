@@ -88,7 +88,7 @@ data CandidateCost = MkCandidateCost
     -- candidate.
     granted :: Maybe (PermissionCost.PermissionCost, [CostComponent.CostComponent Keyword.Keyword], Maybe (ObjectId.ObjectId, FreeCast.FreeCast), Bool),
     -- | CR 601.3d / 601.2e: the condition `instantSpeed`'s window holds under,
-    -- re-asked once X is announced; Nothing where it holds under none.
+    -- re-asked once X, or the target it names, is announced; Nothing where it holds under none.
     windowIf :: Maybe Condition.Condition,
     -- | CR 601.2h: the spend rules every mana paying this candidate obeys, its
     -- alternative cost's (Parun.Types.AlternativeCost.spendOnly) and the

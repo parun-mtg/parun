@@ -75,7 +75,7 @@
     ],
     "step": "Upkeep"
   },
-  "description": "CR 601.2e, 601.2f: with {U}{U}, only a creature target is affordable under Killian, and the only one that can be targeted is bob's, so Flash Photography is not offered in his upkeep",
+  "description": "CR 601.2e, 601.2f: with {U}{U}, only a creature target is affordable under Killian, and the only one that can be targeted is bob's, so Flash Photography is not offered in bob's upkeep",
   "note": "Lightning Greaves gives Killian shroud and is itself a legal target at the full {2}{U}{U}; its pair, flash-photography-is-offered-where-its-casters-own-creature-is-cheap-enough, leaves the Greaves unattached.",
   "timeline": [
     {
