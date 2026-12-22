@@ -13,12 +13,12 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
-import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Keyword as Engine.Keyword
 import qualified Parun.Engine.Modal as Modal
+import qualified Parun.Engine.PlayerView as Engine.PlayerView
 import qualified Parun.Engine.Sba as Sba
 import qualified Parun.Engine.Subtype as Subtype
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
@@ -392,7 +392,7 @@ objects view =
       <> PlayerView.command view
       <> PlayerView.stack view
       <> Foldable.concat (PlayerView.parkedStacks view)
-      <> Foldable.concatMap (\s -> SeatView.hand s <> SeatView.library s <> SeatView.graveyard s <> SeatView.exile s <> SeatView.ante s) (PlayerView.seats view)
+      <> Foldable.concatMap (\s -> SeatView.hand s <> SeatView.knownHand s <> SeatView.library s <> SeatView.graveyard s <> SeatView.exile s <> SeatView.ante s) (PlayerView.seats view)
 
 -- | An object by id as the view shows it, or else as the last witnessed move,
 -- look or reveal of it showed it: its characteristics then and no status, so
@@ -401,45 +401,7 @@ objects view =
 recalled :: PlayerView.PlayerView -> ObjectId.ObjectId -> Maybe ObjectView.ObjectView
 recalled view oid = case Map.lookup oid (objects view) of
   Just o -> Just o
-  Nothing -> flip fmap (Map.lookup oid (snapshots view)) $ \c ->
-    ObjectView.MkObjectView
-      { ObjectView.object = oid,
-        ObjectView.owner = PlayerView.viewer view,
-        ObjectView.controller = Nothing,
-        ObjectView.tapped = TapState.Untapped,
-        ObjectView.damage = 0,
-        ObjectView.counters = Map.empty,
-        ObjectView.attachedTo = Nothing,
-        ObjectView.characteristics = Just c,
-        ObjectView.face = Nothing,
-        ObjectView.foretellCostReduction = Nothing,
-        ObjectView.ownEffects = Nothing,
-        ObjectView.printedPowerToughness = Nothing,
-        ObjectView.merged = Seq.empty,
-        ObjectView.beneathCopy = Nothing,
-        ObjectView.ability = Nothing,
-        ObjectView.targets = [],
-        ObjectView.modes = Seq.empty,
-        ObjectView.summoningSick = False,
-        ObjectView.ringBearerFor = Nothing,
-        ObjectView.protector = Nothing,
-        ObjectView.classLevel = Nothing,
-        ObjectView.unlockedHalves = Set.empty,
-        ObjectView.designations = Set.empty,
-        ObjectView.onAdventure = False,
-        ObjectView.ventureRoom = Nothing,
-        ObjectView.chosenColors = Map.empty,
-        ObjectView.chosenColorless = Map.empty,
-        ObjectView.chosenSubtype = Map.empty,
-        ObjectView.chosenCardType = Map.empty,
-        ObjectView.chosenNames = Map.empty,
-        ObjectView.chosenPlayers = Map.empty,
-        ObjectView.chosenNumber = Map.empty,
-        ObjectView.chosenNumberBy = Map.empty,
-        ObjectView.chosenObjects = Map.empty,
-        ObjectView.links = Seq.empty,
-        ObjectView.commanderTax = 0
-      }
+  Nothing -> fmap (Engine.PlayerView.asLastSeen (PlayerView.viewer view) oid) (Map.lookup oid (snapshots view))
 
 -- | An object by id, named as the view shows it, or else as the last witnessed
 -- move, look or reveal of it showed it, so one that has since left or is
@@ -470,7 +432,8 @@ seatOf view oid = case located view oid of
   Just (_, o) -> Just (ObjectView.owner o)
   Nothing -> Nothing
 
--- | The zone the view shows an object in, and the object.
+-- | The zone the view shows an object in, and the object; not a card only
+-- remembered in a hand (SeatView.knownHand), which no seat sees there now.
 located :: PlayerView.PlayerView -> ObjectId.ObjectId -> Maybe (Zone.Zone, ObjectView.ObjectView)
 located view oid =
   Foldable.find ((== oid) . ObjectView.object . snd) $

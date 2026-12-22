@@ -588,7 +588,14 @@ object context determiner ref = case ref of
               [MkReference (Text.pack "all " <> rest <> Text.pack " other than ~") [] Filter.Plural [], MkReference (Text.pack "all " <> rest <> Text.pack " except for ~") [] Filter.Plural []]
             Filter.Type.Not Filter.Type.IsSource -> [MkReference (Text.pack "all permanents other than ~") [] Filter.Plural []]
             _ -> []
-      excepting <> [MkReference (Text.pack "all " <> text) [] Filter.Plural []] <> otherThan
+          -- Free: "all Forests and all green creatures" (Patron of the Orochi).
+          apiece = case f of
+            Filter.Type.Or [g, h] -> do
+              qs <- traverse (\d -> Filter.phrase d (keyword context)) [g, h]
+              kinds <- traverse (Filter.describe Filter.Plural permanent) qs
+              [MkReference (Prose.listing "and" (fmap (Text.pack "all " <>) kinds)) [] Filter.Plural []]
+            _ -> []
+      excepting <> [MkReference (Text.pack "all " <> text) [] Filter.Plural []] <> otherThan <> apiece
     Affected -> do
       p <- Filter.phrase f (keyword context)
       text <- Filter.describe Filter.Plural permanent p

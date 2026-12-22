@@ -1449,7 +1449,7 @@ apply settle batch applied batchPrevented candidate event =
       -- for every member of a batch (that arm says why).
       -- EntryRewrite.PayToEnter's fixed sacrifice can be starved, so THIS
       -- answer is judged against the fixed costs of the members still to come
-      -- (Replacement.jointlyPayable, the PayToEnter arm's check). Judged,
+      -- (Entry.pendingPayable, the PayToEnter arm's check). Judged,
       -- not narrowed: the legal answers are a family of subsets no one candidate
       -- list describes, so an illegal answer is asked again, and a repeated one
       -- degrades to the empty set -- always legal, since taking less never
@@ -1481,15 +1481,16 @@ apply settle batch applied batchPrevented candidate event =
                   EntryAct.RemoveCounters -> (AnyNumberOf.Permanents, Map.keys carried)
                 -- CR 614.12b: the members still to come, the PayToEnter
                 -- arm's reading. An answer is legal when their costs stay
-                -- jointly payable, or were not payable to begin with -- then the
-                -- answer causes nothing. A removal spends no permanent, so it
-                -- starves none of them.
+                -- jointly payable on the board it leaves, or were not payable to
+                -- begin with -- then the answer causes nothing. A removal spends
+                -- no permanent, but can end what made one able to pay (CR
+                -- 611.2b).
                 stillEntering oid2 = entering oid2 || Map.member oid2 (Scratch.enteringSubjects (GameState.scratch gs))
-                owed = fmap (fmap (filter (not . stillEntering))) (Entry.pendingSacrifices controller gs)
-                spent chosen = case act of
-                  EntryAct.Sacrifice _ -> chosen
-                  EntryAct.RemoveCounters -> Set.empty
-                legal chosen = Replacement.jointlyPayable (spent chosen) owed || not (Replacement.jointlyPayable Set.empty owed)
+                payable = Entry.pendingPayable stillEntering controller
+                left chosen = case act of
+                  EntryAct.Sacrifice _ -> Entry.withoutPermanents chosen gs
+                  EntryAct.RemoveCounters -> Entry.withoutCounters (Map.restrictKeys carried chosen) gs
+                legal chosen = payable (left chosen) || not (payable gs)
                 decider = Decide.deciderFor controller gs
                 ask rejected = do
                   answer <- Game.choose (Prompt.ChooseAnyNumber decider controller oid purpose offered Nothing Seq.empty)
@@ -1569,6 +1570,7 @@ apply settle batch applied batchPrevented candidate event =
                 Foldable.for_ (Map.toList taken) $ \(permanent, kinds) ->
                   Foldable.for_ (Map.toList kinds) (uncurry (Counters.removeCounters permanent))
                 pure (Foldable.sum (fmap Foldable.sum taken))
+            State.modify' Entry.endLapsed
             -- CR 702.82a's "N +1/+1 counters ... for each creature sacrificed this
             -- way": the multiplier scales the COUNTERS, never the recorded count,
             -- which rule 702.82b keeps as the number of permanents. Shimatsu the
@@ -1600,7 +1602,7 @@ apply settle batch applied batchPrevented candidate event =
       -- loses no answer the rule allows (the ActOnPermanents arm's argument);
       -- this one can be starved by an earlier member's choice. So the offer is
       -- narrowed to the sets that leave every member still to come able to pay
-      -- its own (Replacement.jointlyPayable) -- the members already moved have
+      -- its own (Entry.pendingPayable) -- the members already moved have
       -- paid, and the ones not yet moved are read off Scratch.enteringPending.
       -- Where no set does, the rule forbids every answer; it says nothing more,
       -- and the whole offer stands. A token batch's siblings are materialized
@@ -1625,9 +1627,8 @@ apply settle batch applied batchPrevented candidate event =
             PayToEnterBy.Sacrificing -> do
               let entering oid2 = oid2 == oid || Set.member oid2 batch || Map.member oid2 (Scratch.enteringSubjects (GameState.scratch gs))
                   own = filter (not . entering) (Replacement.sacrificeCandidates (Just controller) Map.empty controller (Just oid) criterion gs)
-                  owed = fmap (fmap (filter (not . entering))) (Entry.pendingSacrifices controller gs)
                   sets = Replacement.subsetsOf n own
-                  joint = filter (\chosen -> Replacement.jointlyPayable (Set.fromList chosen) owed) sets
+                  joint = filter (\chosen -> Entry.pendingPayable entering controller (Entry.withoutPermanents (Set.fromList chosen) gs)) sets
                   allowed = if Foldable.null joint then sets else joint
               case allowed of
                 [] -> pure Nothing
@@ -1646,6 +1647,7 @@ apply settle batch applied batchPrevented candidate event =
                   -- CR 614.1a / 609.1: the row's own effect (candidateCause), the
                   -- ActOnPermanents arm's reading.
                   Caused.causedBy (Caused.candidateCause candidate) (sacrificeAll settle (fmap ((,) controller) chosen))
+                  State.modify' Entry.endLapsed
                   pure (Just event)
             -- "You may": declining is legal with a land card in hand, so a
             -- candidate is always asked, and with none nothing is. The hand is

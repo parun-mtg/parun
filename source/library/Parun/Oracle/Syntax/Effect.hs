@@ -581,7 +581,8 @@ mana =
       among spread =
         Grammar.partial
           (\ts -> Monad.guard (Foldable.length ts > 1) *> Just (ManaProduction.OneOf ManaAmong.MkManaAmong {ManaAmong.types = Set.fromList ts, ManaAmong.spread = spread}))
-          (\p -> case p of ManaProduction.OneOf m | ManaAmong.spread m == spread -> Just (Set.toList (ManaAmong.types m)); _ -> Nothing)
+          (\p -> case p of ManaProduction.OneOf m | ManaAmong.spread m == spread -> Just (inOrder (Set.toList (ManaAmong.types m))); _ -> Nothing)
+      inOrder ts = maybe ts (fmap ManaType.Colored) (Oracle.Filter.colorOrder =<< traverse (\t -> case t of ManaType.Colored c -> Just c; ManaType.Colorless -> Nothing) ts)
       counted production suffix =
         Grammar.embed
           (\n -> add n production)

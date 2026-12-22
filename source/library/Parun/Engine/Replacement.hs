@@ -1793,13 +1793,12 @@ subsetsOf n candidates = case (n, candidates) of
   (_, x : xs) -> fmap (x :) (subsetsOf (n - 1) xs) <> subsetsOf n xs
 
 -- CR 614.12b with CR 614.13a: can every demand, each a count out of its own
--- candidates, still be paid from what `used` has not already taken, no
--- permanent paying twice?
-jointlyPayable :: Set.Set ObjectId.ObjectId -> [(Natural.Type.Natural, [ObjectId.ObjectId])] -> Bool
-jointlyPayable used demands = case demands of
+-- candidates, be paid together, no permanent paying twice?
+jointlyPayable :: [(Natural.Type.Natural, [ObjectId.ObjectId])] -> Bool
+jointlyPayable demands = case demands of
   [] -> True
   (n, pool) : rest ->
-    Foldable.any (\chosen -> jointlyPayable (used <> Set.fromList chosen) rest) (subsetsOf n (filter (\x -> Set.notMember x used) pool))
+    Foldable.any (\chosen -> jointlyPayable (fmap (fmap (filter (\x -> Foldable.notElem x chosen))) rest)) (subsetsOf n pool)
 
 matchesPutter :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> CounterSubject.CounterSubject -> CounterCause.CounterCause -> Bool
 matchesPutter gs candidate subject cause = case (subject, cause) of

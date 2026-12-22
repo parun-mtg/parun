@@ -47,6 +47,8 @@ spec s = Spec.describe s "Parun.Web.Navigate" $ do
               Route.MkPlay,
               Route.MkDecks Nothing,
               Route.MkDecks (Just deck),
+              Route.MkCards Nothing,
+              Route.MkCards (Just (Text.pack "Fire // Ice")),
               Route.MkBuild Nothing,
               Route.MkBuild (Just deck),
               Route.MkReplays,
@@ -101,6 +103,7 @@ spec s = Spec.describe s "Parun.Web.Navigate" $ do
           (Home.MkBuildDeck, Navigate.MkToBuilder Nothing Navigate.MkToHome),
           (Home.MkEditDeck deck, Navigate.MkToBuilder (Just deck) Navigate.MkToHome),
           (Home.MkBrowseDecks Nothing, Navigate.MkToDecks Nothing),
+          (Home.MkBrowseCards, Navigate.MkToCards Nothing),
           (Home.MkReplays, Navigate.MkToReplays),
           (Home.MkWatch cast, Navigate.MkToReplay cast 0),
           (Home.MkPlayAgain decks, Navigate.MkToMatchup decks)
@@ -112,8 +115,8 @@ spec s = Spec.describe s "Parun.Web.Navigate" $ do
 
   Spec.describe s "sectionNext" $ do
     Spec.it s "leads each section of the top bar to its screen, nothing chosen" $ do
-      Spec.assertEq s (fmap Navigate.sectionNext [minBound .. maxBound]) [Navigate.MkToHome, Navigate.MkToLobby Nothing, Navigate.MkToDecks Nothing, Navigate.MkToReplays]
-      Spec.assertEq s (fmap (Navigate.routeOf . Navigate.sectionNext) [Bar.MkHome, Bar.MkPlay, Bar.MkDecks, Bar.MkReplays]) [Route.MkHome, Route.MkPlay, Route.MkDecks Nothing, Route.MkReplays]
+      Spec.assertEq s (fmap Navigate.sectionNext [minBound .. maxBound]) [Navigate.MkToHome, Navigate.MkToLobby Nothing, Navigate.MkToDecks Nothing, Navigate.MkToCards Nothing, Navigate.MkToReplays]
+      Spec.assertEq s (fmap (Navigate.routeOf . Navigate.sectionNext) [Bar.MkHome, Bar.MkPlay, Bar.MkDecks, Bar.MkCards, Bar.MkReplays]) [Route.MkHome, Route.MkPlay, Route.MkDecks Nothing, Route.MkCards Nothing, Route.MkReplays]
 
   Spec.describe s "returnTo" $ do
     let built = (Builder.new []) {Builder.savedAs = Just deck}

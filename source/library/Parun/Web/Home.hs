@@ -74,6 +74,8 @@ data Choice
     MkEditDeck Text.Text
   | -- | The Decks screen, with this deck selected if any.
     MkBrowseDecks (Maybe Text.Text)
+  | -- | The Cards screen.
+    MkBrowseCards
   | MkReplays
   | -- | This replay, from its start.
     MkWatch Replay.Source
@@ -124,6 +126,7 @@ navigate section = case section of
   Bar.MkHome -> MkCancel
   Bar.MkPlay -> MkChoose (MkNewGame Nothing)
   Bar.MkDecks -> MkChoose (MkBrowseDecks Nothing)
+  Bar.MkCards -> MkChoose MkBrowseCards
   Bar.MkReplays -> MkChoose MkReplays
 
 update :: Event -> Home -> Outcome

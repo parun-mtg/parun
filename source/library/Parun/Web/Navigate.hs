@@ -26,6 +26,8 @@ data Next
     MkToLobby (Maybe Text.Text)
   | -- | The Decks screen, this deck selected if any.
     MkToDecks (Maybe Text.Text)
+  | -- | The Cards screen, on the card of this name if any.
+    MkToCards (Maybe Text.Text)
   | -- | The lobby on these decks: yours, then each bot's.
     MkToMatchup (NonEmpty.NonEmpty Text.Text)
   | -- | The builder, on this deck if any, its Back leading here.
@@ -66,6 +68,7 @@ nextOf route = case route of
   -- one has nothing to join.
   Route.MkJoin _ -> MkToHome
   Route.MkDecks deck -> MkToDecks deck
+  Route.MkCards card -> MkToCards card
   Route.MkBuild deck -> MkToBuilder deck MkToHome
   Route.MkReplays -> MkToReplays
   Route.MkReplay Route.MkWatching source at -> MkToReplay source at
@@ -80,6 +83,7 @@ routeOf next = case next of
   MkToHome -> Route.MkHome
   MkToLobby _ -> Route.MkPlay
   MkToDecks deck -> Route.MkDecks deck
+  MkToCards card -> Route.MkCards card
   MkToMatchup _ -> Route.MkPlay
   MkToBuilder deck _ -> Route.MkBuild deck
   MkToReplays -> Route.MkReplays
@@ -109,6 +113,7 @@ afterHome outcome = case outcome of
   Home.MkGo Home.MkBuildDeck -> MkToBuilder Nothing MkToHome
   Home.MkGo (Home.MkEditDeck name) -> MkToBuilder (Just name) MkToHome
   Home.MkGo (Home.MkBrowseDecks deck) -> MkToDecks deck
+  Home.MkGo Home.MkBrowseCards -> MkToCards Nothing
   Home.MkGo Home.MkReplays -> MkToReplays
   Home.MkGo (Home.MkWatch source) -> MkToReplay source 0
   Home.MkGo (Home.MkPlayAgain decks) -> MkToMatchup decks
@@ -120,6 +125,7 @@ sectionNext section = case section of
   Bar.MkHome -> MkToHome
   Bar.MkPlay -> MkToLobby Nothing
   Bar.MkDecks -> MkToDecks Nothing
+  Bar.MkCards -> MkToCards Nothing
   Bar.MkReplays -> MkToReplays
 
 -- | Where leaving the builder for `next` leads: the Decks screen on the

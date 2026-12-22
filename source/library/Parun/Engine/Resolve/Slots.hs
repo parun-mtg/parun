@@ -7,6 +7,7 @@
 -- Split out of Parun.Engine.Resolve for size; nothing here resolves anything.
 module Parun.Engine.Resolve.Slots where
 
+import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Functor
@@ -353,9 +354,11 @@ import qualified Parun.Types.TotalCap as TotalCap
 import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.TransformR as TransformR
 import qualified Parun.Types.TransformRewrite as TransformRewrite
+import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TurnUpR as TurnUpR
 import qualified Parun.Types.TurnUpRewrite as TurnUpRewrite
 import qualified Parun.Types.UntapR as UntapR
@@ -2377,6 +2380,44 @@ riderSlotsOf rider =
 -- names a ref.
 slotsAreExhaustive :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 slotsAreExhaustive effect = Foldable.all (Foldable.all Quantity.slotsAreExhaustive . objectRefQuantities) (effectObjectRefs effect) && ownSlotsAreExhaustive effect
+
+-- CR 603.7c: the slots an effect reads past slotsOf's answer, or Nothing where
+-- they cannot be told. An ArmDelayedTrigger's are the whole of what the ability it
+-- arms reads -- its condition, its effects and how long it waits -- given
+-- `delayed`, the declarations its name means (Binding.delayedAsRead). ONE LEVEL,
+-- EffectZone's reason: an ability that arms another in turn is Nothing.
+-- The condition's and the wait's reads are a FENCE: no pool ability armed by a
+-- dies trigger names the card in either.
+deferredSlots :: Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Maybe (Set.Set SlotName.SlotName)
+deferredSlots delayed effect = case effect of
+  Effect.ArmDelayedTrigger arm -> do
+    armed <- Foldable.asum [Game.carriedDelayedAbility arm, Map.lookup (ArmDelayedTrigger.name arm) delayed]
+    Monad.guard (Foldable.all slotsAreExhaustive (Modal.Engine.allEffects (TriggeredAbility.modal armed)))
+    Monad.guard (Foldable.all durationSlotsAreExhaustive (ArmDelayedTrigger.duration arm))
+    pure . Set.unions $
+      [ Map.keysSet (triggeredAbilitySlots armed),
+        triggerConditionSlots (TriggeredAbility.condition armed),
+        foldMap (Map.keysSet . durationSlots) (ArmDelayedTrigger.duration arm)
+      ]
+  _ -> if slotsAreExhaustive effect then Just Set.empty else Nothing
+
+-- Every slot a trigger condition reads: outright, through a Filter, a state
+-- trigger's Condition or a player reference, nested conditions' included.
+-- Parun.CardSpec's walk of this name is the outright, singular half alone.
+triggerConditionSlots :: TriggerCondition.TriggerCondition -> Set.Set SlotName.SlotName
+triggerConditionSlots =
+  Functor.getConst
+    . Children.triggerConditionChildren
+      Children.triggerLeaves
+        { Children.triggerFilter = Functor.Const . Map.keysSet . filterSlotsOf,
+          Children.triggerNested = Functor.Const . triggerConditionSlots,
+          Children.triggerState = Functor.Const . Map.keysSet . conditionSlots,
+          Children.triggerSlot = Functor.Const . Set.singleton,
+          Children.triggerPlayer = Functor.Const . Map.keysSet . playerRefSlots,
+          Children.triggerTurn = \turn -> Functor.Const $ case turn of
+            TurnScope.PlayersTurn ref -> Map.keysSet (playerRefSlots ref)
+            TurnScope.FirstTurnOfGame -> Set.empty
+        }
 
 -- slotsAreExhaustive's half that is not an ObjectRef's: this opcode's own
 -- fields, and its nested effects through the recursion back into it.

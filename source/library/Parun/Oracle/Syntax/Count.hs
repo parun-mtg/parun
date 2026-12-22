@@ -7,6 +7,7 @@ module Parun.Oracle.Syntax.Count where
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import qualified Data.Map.Strict as Map
 import qualified Data.Text as Text
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Oracle.Filter as Oracle.Filter
@@ -237,10 +238,12 @@ defining g =
                      Monad.guard (not (Text.null (snd (Text.Extra.breakOn clause t))))
                      (_, before, rest) <- Grammar.parse g s t
                      closing <- foldMap pure (Text.stripPrefix clause rest)
-                     (q, _, end) <- Grammar.parse amount before closing
+                     (q, closed, end) <- Grammar.parse amount before closing
                      (a, after, again) <- Grammar.parse g s {Scope.defined = Just q} t
                      Monad.guard (again == rest)
-                     pure (a, undefine after, end)
+                     -- What X is may announce a target of its own: "cards in
+                     -- target player's graveyard" (CR 115.1).
+                     pure (a, (undefine after) {Scope.slots = Map.union (Scope.slots after) (Scope.slots closed), Scope.supply = Scope.supply closed, Scope.targeted = Scope.targeted closed}, end)
                  ),
           Grammar.render = \s a -> do
             (t, after) <- Grammar.render g s a

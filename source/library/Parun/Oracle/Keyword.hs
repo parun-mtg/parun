@@ -22,6 +22,7 @@ import qualified Parun.Types.BeamMeUp as BeamMeUp
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Casualty as Casualty
+import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.Crew as Crew
@@ -29,19 +30,28 @@ import qualified Parun.Types.Cycling as Cycling
 import qualified Parun.Types.Devour as Devour
 import qualified Parun.Types.DevourCount as DevourCount
 import qualified Parun.Types.Echo as Echo
+import qualified Parun.Types.Emerge as Emerge
 import qualified Parun.Types.Equip as Equip
 import qualified Parun.Types.EquipTarget as EquipTarget
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.ForetellCost as ForetellCost
+import qualified Parun.Types.Gift as Gift
+import qualified Parun.Types.Impending as Impending
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordCount as KeywordCount
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.MadnessCost as MadnessCost
 import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.Measure as Measure
+import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Morph as Morph
 import qualified Parun.Types.MorphVariant as MorphVariant
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
+import qualified Parun.Types.Ninjutsu as Ninjutsu
+import qualified Parun.Types.NinjutsuVariant as NinjutsuVariant
+import qualified Parun.Types.Operand as Operand
+import qualified Parun.Types.PartnerText as PartnerText
 import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.Reinforce as Reinforce
 import qualified Parun.Types.Splice as Splice
@@ -105,6 +115,11 @@ printed self keyword = case keyword of
   -- An X its text defines (Equip.definedX) is spelled by the granting
   -- clause's "where X is", which this does not render.
   Keyword.Equip e -> case (Equip.quality e, Equip.target e, Equip.definedX e) of
+    -- CR 702.6c, CR 702.6e.
+    (Just f, EquipTarget.Creature, Nothing) | plainly e -> do
+      host <- equippable self f
+      Cost.keyworded self (keywordWord self) (Text.pack "Equip " <> host) (Equip.cost e)
+    (Nothing, EquipTarget.Planeswalker, Nothing) | plainly e -> Cost.keyworded self (keywordWord self) (Text.pack "Equip planeswalker") (Equip.cost e)
     (Nothing, EquipTarget.Creature, Nothing) -> do
       text <- case Equip.costChoices e of
         [] -> Cost.keyworded self (keywordWord self) (Text.pack "Equip") (Equip.cost e)
@@ -161,7 +176,10 @@ printed self keyword = case keyword of
   Keyword.Shadow -> [Text.pack "Shadow"]
   Keyword.Cycling c -> case Cycling.searchFor c of
     Nothing -> Cost.keyworded self (keywordWord self) (Text.pack "Cycling") (Cycling.cost c)
-    Just _ -> []
+    -- CR 702.29e: "Plainscycling", "Basic landcycling".
+    Just f -> do
+      sought <- singular self f
+      Cost.keyworded self (keywordWord self) (Prose.capitalise sought <> Text.pack "cycling") (Cycling.cost c)
   Keyword.Echo e -> case Echo.definedX e of
     Nothing -> Cost.keyworded self (keywordWord self) (Text.pack "Echo") (Echo.cost e)
     Just _ -> []
@@ -187,10 +205,14 @@ printed self keyword = case keyword of
   Keyword.Bushido n -> counted "Bushido" n
   Keyword.Soulshift n -> counted "Soulshift" n
   Keyword.Splice sp -> do
-    onto <- Filter.phrase (Splice.onto sp) (keywordWord self) >>= Filter.describe Filter.Singular (Filter.MkNoun Text.empty Nothing)
+    onto <- singular self (Splice.onto sp)
     Cost.keyworded self (keywordWord self) (Text.pack "Splice onto " <> onto) (Splice.cost sp)
-  Keyword.Offering {} -> []
-  Keyword.Ninjutsu {} -> []
+  Keyword.Offering f -> fmap (\t -> Prose.capitalise t <> Text.pack " offering") (singular self f)
+  Keyword.Ninjutsu n ->
+    let name = case Ninjutsu.variant n of
+          NinjutsuVariant.Plain -> "Ninjutsu"
+          NinjutsuVariant.Commander -> "Commander ninjutsu"
+     in Cost.keyworded self (keywordWord self) (Text.pack name) (Ninjutsu.cost n)
   Keyword.Epic -> [Text.pack "Epic"]
   Keyword.Paradigm -> [Text.pack "Paradigm"]
   Keyword.Convoke -> [Text.pack "Convoke"]
@@ -204,11 +226,14 @@ printed self keyword = case keyword of
   Keyword.Recover c -> Cost.keyworded self (keywordWord self) (Text.pack "Recover") c
   Keyword.Ripple n -> [numbered "Ripple" n]
   Keyword.SplitSecond -> [Text.pack "Split second"]
-  Keyword.Suspend (Just sp) -> case Suspend.counters sp of
-    SuspendCounters.Literal n -> do
-      text <- Cost.cost self (keywordWord self) (Suspend.cost sp)
-      [numbered "Suspend" n <> Text.pack "\8212" <> text]
-    SuspendCounters.Variable _ -> []
+  Keyword.Suspend (Just sp) -> do
+    text <- Cost.cost self (keywordWord self) (Suspend.cost sp)
+    case Suspend.counters sp of
+      SuspendCounters.Literal n -> [numbered "Suspend" n <> Text.pack "\8212" <> text]
+      SuspendCounters.Variable 0 -> [Text.pack "Suspend X\8212" <> text]
+      -- Its own sentence, Benalish Commander's "X can't be 0."
+      SuspendCounters.Variable 1 -> [Text.pack "Suspend X\8212" <> text <> Text.pack ". X can't be 0."]
+      SuspendCounters.Variable _ -> []
   Keyword.Suspend Nothing -> []
   Keyword.Vanishing Nothing -> [Text.pack "Vanishing"]
   Keyword.Vanishing (Just n) -> [numbered "Vanishing" n]
@@ -219,7 +244,7 @@ printed self keyword = case keyword of
   Keyword.Frenzy n -> [numbered "Frenzy" n]
   Keyword.Gravestorm -> [Text.pack "Gravestorm"]
   Keyword.Poisonous n -> [numbered "Poisonous" n]
-  Keyword.Champion {} -> []
+  Keyword.Champion f -> fmap (\t -> Text.unwords [Text.pack "Champion", Prose.article t, t]) (singular self f)
   Keyword.Changeling -> [Text.pack "Changeling"]
   Keyword.Evoke c -> Cost.keyworded self (keywordWord self) (Text.pack "Evoke") c
   Keyword.Hideaway n -> [numbered "Hideaway" n]
@@ -233,7 +258,7 @@ printed self keyword = case keyword of
   Keyword.Devour d -> case (Devour.quality d, Devour.count d) of
     (Nothing, DevourCount.Fixed n) -> [numbered "Devour" n]
     (Just f, DevourCount.Fixed n) -> do
-      word <- Filter.phrase f (keywordWord self) >>= Filter.describe Filter.Singular (Filter.MkNoun Text.empty Nothing)
+      word <- singular self f
       [Text.pack "Devour " <> word <> Text.pack (" " <> show n)]
     (_, DevourCount.Devoured) -> []
   Keyword.Exalted -> [Text.pack "Exalted"]
@@ -270,7 +295,9 @@ printed self keyword = case keyword of
   Keyword.Surge c -> Cost.keyworded self (keywordWord self) (Text.pack "Surge") c
   Keyword.Skulk -> [Text.pack "Skulk"]
   Keyword.SpaceSculptor -> [Text.pack "Space sculptor"]
-  Keyword.Emerge {} -> []
+  Keyword.Emerge e -> do
+    name <- maybe [Text.pack "Emerge"] (fmap (Text.pack "Emerge from " <>) . singular self) (Emerge.quality e)
+    Cost.keyworded self (keywordWord self) name (Emerge.cost e)
   Keyword.Escalate c -> Cost.keyworded self (keywordWord self) (Text.pack "Escalate") c
   Keyword.Melee -> [Text.pack "Melee"]
   Keyword.Crew c -> case Crew.timesEachTurn c of
@@ -281,7 +308,7 @@ printed self keyword = case keyword of
     Just _ -> []
   Keyword.Fabricate n -> [numbered "Fabricate" n]
   Keyword.Partner -> [Text.pack "Partner"]
-  Keyword.PartnerText {} -> []
+  Keyword.PartnerText t -> [Text.pack "Partner\8212" <> partnerText t]
   Keyword.PartnerWith name -> [Text.pack "Partner with " <> CardName.unwrap name]
   Keyword.ChooseABackground -> [Text.pack "Choose a Background"]
   Keyword.DoctorsCompanion -> [Text.pack "Doctor's companion"]
@@ -340,9 +367,11 @@ printed self keyword = case keyword of
   Keyword.Saddle n -> [numbered "Saddle" n]
   Keyword.Spree -> [Text.pack "Spree"]
   Keyword.Offspring c -> Cost.keyworded self (keywordWord self) (Text.pack "Offspring") c
-  Keyword.Gift {} -> []
+  Keyword.Gift g -> [Text.pack "Gift " <> gift g]
   Keyword.Freerunning c -> Cost.keyworded self (keywordWord self) (Text.pack "Freerunning") c
-  Keyword.Impending {} -> []
+  Keyword.Impending i -> do
+    text <- Cost.cost self (keywordWord self) (Impending.cost i)
+    [numbered "Impending" (Impending.counters i) <> Text.pack "\8212" <> text]
   Keyword.Exhaust -> [Text.pack "Exhaust"]
   Keyword.Boast -> [Text.pack "Boast"]
   Keyword.PowerUp -> [Text.pack "Power-up"]
@@ -367,7 +396,7 @@ printed self keyword = case keyword of
   Keyword.Rebound -> [Text.pack "Rebound"]
   Keyword.Scavenge c -> Cost.keyworded self (keywordWord self) (Text.pack "Scavenge") c
   Keyword.Encore c -> Cost.keyworded self (keywordWord self) (Text.pack "Encore") c
-  Keyword.Teamwork {} -> []
+  Keyword.Teamwork n -> [numbered "Teamwork" n]
   Keyword.WebSlinging c -> Cost.keyworded self (keywordWord self) (Text.pack "Web-slinging") c
   Keyword.Sneak c -> Cost.keyworded self (keywordWord self) (Text.pack "Sneak") c
   Keyword.Increment -> [Text.pack "Increment"]
@@ -412,6 +441,41 @@ startingLoyalty loyalty =
     Loyalty.Literal n -> Text.pack (show n)
     Loyalty.Variable -> Text.pack "X"
 
+-- | What a gift is (CR 702.174d-i).
+gift :: Gift.Gift -> Text.Text
+gift g = case g of
+  Gift.Card -> Text.pack "a card"
+  Gift.Food -> Text.pack "a Food"
+  Gift.TappedFish s -> Text.pack "a tapped " <> Subtype.subtypeWord s
+  Gift.Octopus s -> let word = Subtype.subtypeWord s in Text.unwords [Prose.article word, word]
+  Gift.Treasure -> Text.pack "a Treasure"
+  Gift.ExtraTurn -> Text.pack "an extra turn"
+
+-- | The words after "partner" (CR 702.124i).
+partnerText :: PartnerText.PartnerText -> Text.Text
+partnerText t = Text.pack $ case t of
+  PartnerText.CharacterSelect -> "Character select"
+  PartnerText.FatherAndSon -> "Father & son"
+  PartnerText.FriendsForever -> "Friends forever"
+  PartnerText.Survivors -> "Survivors"
+
+-- | Whether an equip ability has a cost and nothing more.
+plainly :: Equip.Equip Keyword.Keyword -> Bool
+plainly e = Foldable.null (Equip.costChoices e) && Maybe.isNothing (Equip.timesEachTurn e)
+
+-- | What an equip ability is confined to (CR 702.6c): "Knight", "legendary
+-- creature", "commander".
+equippable :: Text.Text -> Filter.Type.Filter Keyword.Keyword -> [Text.Text]
+equippable self f = case f of
+  Filter.Type.IsCommander -> [Text.pack "commander"]
+  Filter.Type.HasSubtype _ -> singular self f
+  _ -> singular self (Filter.Type.And [f, Filter.Type.HasCardType CardType.Creature])
+
+-- | One object of a description, with no noun of the context's own: "Goblin",
+-- "basic land", "instant or sorcery".
+singular :: Text.Text -> Filter.Type.Filter Keyword.Keyword -> [Text.Text]
+singular self f = filter (not . Text.null) (Filter.phrase f (keywordWord self) >>= Filter.describe Filter.Singular (Filter.MkNoun Text.empty Nothing))
+
 -- | What a keyword is "from" or "for": a colour as its name ("protection from
 -- red"), anything else as the plural it describes ("affinity for artifacts").
 quality :: Text.Text -> Filter.Type.Filter Keyword.Keyword -> [Text.Text]
@@ -420,6 +484,13 @@ quality self f =
       spelled t = [Text.toLower (Filter.cardTypeWord t) <> Text.pack " spells"]
    in case f of
         Filter.Type.HasColor c -> [Filter.color c]
+        Filter.Type.Measures (Measures.MkMeasures Measure.ColorCount Comparison.AtLeast (Operand.Literal 2)) -> [Text.pack "multicolored"]
+        Filter.Type.Measures (Measures.MkMeasures Measure.ColorCount Comparison.Exactly (Operand.Literal 1)) -> [Text.pack "monocolored"]
+        -- "Mana value 3 or greater" (Mistmeadow Skulk).
+        Filter.Type.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtLeast (Operand.Literal n)) -> [Text.pack ("mana value " <> show n <> " or greater")]
+        Filter.Type.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost (Operand.Literal n)) -> [Text.pack ("mana value " <> show n <> " or less")]
+        -- CR 702.16j.
+        Filter.Type.And [] -> [Text.pack "everything"]
         -- Free: a spell type's protection says "spells" (Devoted Caretaker's
         -- "from instant spells and from sorcery spells").
         Filter.Type.HasCardType t | Foldable.elem t [CardType.Instant, CardType.Sorcery] -> spelled t <> general
@@ -556,6 +627,19 @@ standalone =
 landwalks :: [Keyword.Keyword]
 landwalks = fmap (Keyword.Landwalk . Filter.Type.HasSubtype) [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest]
 
+-- | The keywords 'printed' answers for whose payload is one of a few words.
+worded :: [Keyword.Keyword]
+worded =
+  Keyword.Hexproof (Just Filter.Type.IsAbility)
+    : fmap Keyword.PartnerText [minBound .. maxBound]
+      <> fmap Keyword.Gift [Gift.Card, Gift.Food, Gift.TappedFish Subtype.Fish, Gift.Octopus Subtype.Octopus, Gift.Treasure, Gift.ExtraTurn]
+
+-- | What a typecycling ability may search for (CR 702.29e).
+typecyclings :: [Filter.Type.Filter Keyword.Keyword]
+typecyclings =
+  let land = Filter.Type.HasCardType CardType.Land
+   in fmap Filter.Type.HasSubtype [minBound .. maxBound] <> [land, Filter.Type.And [land, Filter.Type.HasSupertype Supertype.Basic], Filter.Type.And [Filter.Type.HasCardType CardType.Artifact, land]]
+
 -- | The keywords 'printed' answers for with a number alone, each as the
 -- function from it: "Crew 3". Backup is not among them: which keywords it
 -- grants depends on the printed order of the lines (CR 702.165a), which
@@ -589,7 +673,8 @@ numberedKeywords =
     Keyword.Toxic,
     Keyword.Saddle,
     Keyword.Mobilize . KeywordCount.Fixed,
-    Keyword.Firebending . KeywordCount.Fixed
+    Keyword.Firebending . KeywordCount.Fixed,
+    Keyword.Teamwork
   ]
 
 -- | The keywords 'printed' answers for with a cost alone, each as the function
@@ -597,6 +682,10 @@ numberedKeywords =
 costedKeywords :: [Cost.Type.Cost Keyword.Keyword -> Keyword.Keyword]
 costedKeywords =
   [ \c -> Keyword.Equip Equip.MkEquip {Equip.cost = c, Equip.costChoices = [], Equip.definedX = Nothing, Equip.quality = Nothing, Equip.target = EquipTarget.Creature, Equip.timesEachTurn = Nothing},
+    \c -> Keyword.Equip Equip.MkEquip {Equip.cost = c, Equip.costChoices = [], Equip.definedX = Nothing, Equip.quality = Nothing, Equip.target = EquipTarget.Planeswalker, Equip.timesEachTurn = Nothing},
+    \c -> Keyword.Ninjutsu Ninjutsu.MkNinjutsu {Ninjutsu.cost = c, Ninjutsu.variant = NinjutsuVariant.Plain},
+    \c -> Keyword.Ninjutsu Ninjutsu.MkNinjutsu {Ninjutsu.cost = c, Ninjutsu.variant = NinjutsuVariant.Commander},
+    \c -> Keyword.Emerge Emerge.MkEmerge {Emerge.cost = c, Emerge.quality = Nothing},
     Keyword.MoreThanMeetsTheEye,
     \c -> Keyword.Ward Ward.MkWard {Ward.cost = NonEmpty.singleton c, Ward.perEach = Nothing},
     Keyword.CumulativeUpkeep,
@@ -659,7 +748,8 @@ costedKeywords =
 numberedCostedKeywords :: [Maybe Natural.Natural -> Cost.Type.Cost Keyword.Keyword -> Maybe Keyword.Keyword]
 numberedCostedKeywords =
   [ \n c -> Just (Keyword.Reinforce Reinforce.MkReinforce {Reinforce.amount = n, Reinforce.cost = c}),
-    \n c -> fmap (\m -> Keyword.Suspend (Just Suspend.MkSuspend {Suspend.counters = SuspendCounters.Literal m, Suspend.cost = c})) n
+    \n c -> fmap (\m -> Keyword.Suspend (Just Suspend.MkSuspend {Suspend.counters = SuspendCounters.Literal m, Suspend.cost = c})) n,
+    \n c -> fmap (\m -> Keyword.Impending Impending.MkImpending {Impending.counters = m, Impending.cost = c}) n
   ]
 
 -- | A component exiling cards from a graveyard as one exiling other cards
