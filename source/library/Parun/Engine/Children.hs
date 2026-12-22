@@ -2901,7 +2901,7 @@ drawRewriteChildren c rewrite = case rewrite of
   DrawRewrite.RevealUntilChosenKind _ -> pure rewrite
   DrawRewrite.DrawInstead _ -> pure rewrite
   DrawRewrite.DiscardThenDrawOrMill -> pure rewrite
-  DrawRewrite.KeepOneOfTopThenDraw count -> DrawRewrite.KeepOneOfTopThenDraw <$> replacementQuantity c count
+  DrawRewrite.KeepOneOfTopThenDraw keep -> DrawRewrite.KeepOneOfTopThenDraw <$> traverse (replacementQuantity c) keep
   DrawRewrite.RunEffects optional effects -> DrawRewrite.RunEffects optional <$> traverse (replacementEffect c) effects
 
 -- | What a turn-up replacement does (CR 614.1e).

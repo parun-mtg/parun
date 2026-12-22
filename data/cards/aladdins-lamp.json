@@ -37,8 +37,11 @@
                               "rewrite": {
                                 "type": "KeepOneOfTopThenDraw",
                                 "value": {
-                                  "type": "InSlot",
-                                  "value": "X"
+                                  "type": "BottomOthers",
+                                  "value": {
+                                    "type": "InSlot",
+                                    "value": "X"
+                                  }
                                 }
                               },
                               "whose": {

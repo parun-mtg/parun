@@ -169,6 +169,7 @@ import qualified Parun.Types.HalfUnlocked as HalfUnlocked
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.InstructionR as InstructionR
 import qualified Parun.Types.InstructionRewrite as InstructionRewrite
+import qualified Parun.Types.KeepOneOfTop as KeepOneOfTop
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.LandOrNonland as LandOrNonland
 import qualified Parun.Types.LastKnown as LastKnown
@@ -3437,32 +3438,46 @@ apply settle batch applied batchPrevented candidate event =
           then asEffect (Monad.void (millFrom settle pid 1))
           else Caused.causedBy (Caused.substitutedCause candidate replaced) (drawInstruction settle DrawKind.Other (Step.spentWith candidate applied) pid 1)
         pure Nothing
-      -- CR 614.1a / 701.20e: Aladdin's Lamp. Run here rather than queued, so the
-      -- inner draw is offered only to the rows CR 614.5 leaves it (a second Lamp,
-      -- the card's ruling; never an Archive that made this draw), and done before
-      -- this call returns (CR 614.11a). The looker and the drawer are the seat the
-      -- EVENT named, GainLife's reason. The kept card stays where it is, on top
-      -- once the rest have gone, and CR 614.11 draws off an empty library too.
-      -- The look reads cards (CR 108.2), past a token waiting on CR 704.5d. The
-      -- inner draw is a new instruction (CR 121.2a), `DrawInstead`'s posture,
-      -- kept because the CR states it: no board observes it, since the look
-      -- changes no hand size Quantum Riddler reads, and one card is under Alms
-      -- Collector's threshold.
+      -- CR 614.1a / 701.20e: Aladdin's Lamp and Scion of Halaster. Run here rather
+      -- than queued, so the inner draw is offered only to the rows CR 614.5 leaves
+      -- it (a second Lamp, the card's ruling; never an Archive that made this
+      -- draw), and done before this call returns (CR 614.11a). The looker and the
+      -- drawer are the seat the EVENT named, GainLife's reason. CR 614.11 draws
+      -- off an empty library too. The look reads cards (CR 108.2), past a token
+      -- waiting on CR 704.5d. The inner draw is a new instruction (CR 121.2a),
+      -- `DrawInstead`'s posture, kept because the CR states it: no board observes
+      -- it, since the look changes no hand size Quantum Riddler reads, and one
+      -- card is under Alms Collector's threshold.
       -- See docs/decisions/which-draw-is-the-first-one-drawn-in-a-draw-step.md.
-      DrawRewrite.KeepOneOfTopThenDraw quantity -> do
+      DrawRewrite.KeepOneOfTopThenDraw keep -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         gs <- State.get
         let source = ReplacementCandidate.source candidate
-            count = maybe 0 Integer.toNaturalSaturating (Quantity.evaluate (Projection.fullView gs) (Replacement.candidateContext gs candidate) gs source quantity)
+            count = case keep of
+              KeepOneOfTop.BottomOthers quantity -> maybe 0 Integer.toNaturalSaturating (Quantity.evaluate (Projection.fullView gs) (Replacement.candidateContext gs candidate) gs source quantity)
+              KeepOneOfTop.GraveyardOther -> 2
             looked = List.genericTake count (Game.cardsIn Zone.Library pid gs)
+            bottom oid =
+              changeZoneAttaching settle Nothing Set.empty oid Zone.Library LibraryPosition.Bottom Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty
         Foldable.traverse_ (Reveal.look pid) looked
-        kept <- Game.chooseAmong (\decider who -> Prompt.ChooseCardFromAmong decider who source) pid looked
-        let rest = filter ((/= kept) . Just) looked
-        ordered <- case rest of
-          _ : _ : _ -> Game.honourShuffle rest <$> Game.ask (Prompt.Shuffle rest)
-          _ -> pure rest
-        Foldable.for_ (reverse ordered) $ \oid ->
-          changeZoneAttaching settle Nothing Set.empty oid Zone.Library LibraryPosition.Bottom Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty
+        chosen <- Game.chooseAmong (\decider who -> Prompt.ChooseCardFromAmong decider who source) pid looked
+        let rest = filter ((/= chosen) . Just) looked
+        case keep of
+          -- The chosen card is the one kept: it stays where it is, on top once
+          -- the rest have gone.
+          KeepOneOfTop.BottomOthers _ -> do
+            ordered <- case rest of
+              _ : _ : _ -> Game.honourShuffle rest <$> Game.ask (Prompt.Shuffle rest)
+              _ -> pure rest
+            Foldable.for_ (reverse ordered) bottom
+          -- The chosen card is the one binned, the instruction's first half, so a
+          -- lone card goes to the graveyard (CR 608.2c, 609.3; Akal Pakal's
+          -- ruling reads the same sentence so). The other stays on top, noted as
+          -- put there so that a binning that shuffles the library instead
+          -- (Darksteel Colossus) leaves it out (CR 701.24g).
+          KeepOneOfTop.GraveyardOther -> Record.arrivingTogether $ do
+            State.modify' (Record.noteArrival pid (ArrivalEnd.IntoLibrary LibraryPosition.Top) (Seq.fromList rest))
+            Foldable.for_ chosen (\oid -> changeZone settle oid Zone.Graveyard)
         Caused.causedBy (Caused.substitutedCause candidate replaced) (drawInstruction settle DrawKind.Other (Step.spentWith candidate applied) pid 1)
         pure Nothing
       -- CR 614.10: Island Sanctuary's "instead you may skip that draw. If you do,
