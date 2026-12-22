@@ -49,6 +49,7 @@ import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Engine.RuleAbilities as RuleAbilities.Engine
 import qualified Parun.Engine.Vanguard as Vanguard
+import qualified Parun.Engine.WordSwap as WordSwap
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActiveAttackProhibition as ActiveAttackProhibition
@@ -1140,7 +1141,7 @@ companionsIn rows select subjects pool gs =
   let fromRow row@(_, changes, restriction) = case select restriction of
         Nothing -> []
         Just aloneUnless ->
-          let wanted = fmap (if Foldable.null changes then id else Filter.rewrite changes) (AloneUnless.alongside aloneUnless)
+          let wanted = fmap (if Foldable.null changes then id else WordSwap.rewrite changes) (AloneUnless.alongside aloneUnless)
               company creature =
                 MkCompany
                   (AloneUnless.others aloneUnless)
@@ -1272,7 +1273,7 @@ cantBeBlockedBy reaching defending blockers attackers gs =
         Nothing -> []
         Just (affected, criterion, frame) ->
           let subject = if Foldable.null changes then affected else Projection.rewriteAffected changes affected
-              wanted = if Foldable.null changes then criterion else Filter.rewrite changes criterion
+              wanted = if Foldable.null changes then criterion else WordSwap.rewrite changes criterion
               amounted = amountFrame gs row
               stating = Projection.sourceContext gs (Projection.controllerOf source gs) source
               -- Lazy in the power and toughness, which a filter naming no
@@ -1389,7 +1390,7 @@ cantBlockCreatures reaching defending blockers attackers gs =
         Nothing -> []
         Just (affected, criterion) ->
           let subject = if Foldable.null changes then affected else Projection.rewriteAffected changes affected
-              wanted = if Foldable.null changes then criterion else Filter.rewrite changes criterion
+              wanted = if Foldable.null changes then criterion else WordSwap.rewrite changes criterion
               context = Projection.pairwiseContext gs
               matched blocker attacker = Filter.matches (context blocker) (Projection.viewOfObject attacker gs) wanted
               -- Asked once per blocker each way, lazily: a board with no

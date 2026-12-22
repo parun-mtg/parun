@@ -22,6 +22,7 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Projection
 import qualified Parun.Engine.Projection.View as Projection
+import qualified Parun.Engine.WordSwap as WordSwap
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameState as GameState
@@ -60,7 +61,7 @@ rows gs =
       row src changes restriction =
         let printed = TargetRestriction.affected restriction
             printedAimers = TargetRestriction.aimers restriction
-            rewritten = if Foldable.null changes then id else Filter.rewrite changes
+            rewritten = if Foldable.null changes then id else WordSwap.rewrite changes
          in MkRow
               { source = src,
                 kind = TargetRestriction.kind restriction,

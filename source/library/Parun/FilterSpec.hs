@@ -17,6 +17,7 @@ import qualified Parun.Engine.BoundSlots as BoundSlots
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Setup as Setup
+import qualified Parun.Engine.WordSwap as WordSwap
 import qualified Parun.Extra.Generics as Generics
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityFacts as AbilityFacts
@@ -1597,20 +1598,20 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       Spec.assertEqWith
         s
         "Island became Forest"
-        (Filter.rewrite [(TextWord.SubtypeWord Subtype.Island, TextWord.SubtypeWord Subtype.Forest)] (Filter.Type.HasSubtype Subtype.Island))
+        (WordSwap.rewrite [(TextWord.SubtypeWord Subtype.Island, TextWord.SubtypeWord Subtype.Forest)] (Filter.Type.HasSubtype Subtype.Island))
         (Filter.Type.HasSubtype Subtype.Forest)
 
     Spec.it s "leaves an unnamed subtype word alone" $ do
       Spec.assertEqWith
         s
         "Wall untouched"
-        (Filter.rewrite [(TextWord.SubtypeWord Subtype.Island, TextWord.SubtypeWord Subtype.Forest)] (Filter.Type.HasSubtype Subtype.Wall))
+        (WordSwap.rewrite [(TextWord.SubtypeWord Subtype.Island, TextWord.SubtypeWord Subtype.Forest)] (Filter.Type.HasSubtype Subtype.Wall))
         (Filter.Type.HasSubtype Subtype.Wall)
 
     Spec.it s "recurses through And, Or and Not" $ do
       let before = Filter.Type.And [Filter.Type.Not (Filter.Type.HasSubtype Subtype.Island), Filter.Type.Or [Filter.Type.HasSubtype Subtype.Island, Filter.Type.IsAttacking Nothing]]
           after = Filter.Type.And [Filter.Type.Not (Filter.Type.HasSubtype Subtype.Forest), Filter.Type.Or [Filter.Type.HasSubtype Subtype.Forest, Filter.Type.IsAttacking Nothing]]
-      Spec.assertEqWith s "every occurrence" (Filter.rewrite [(TextWord.SubtypeWord Subtype.Island, TextWord.SubtypeWord Subtype.Forest)] before) after
+      Spec.assertEqWith s "every occurrence" (WordSwap.rewrite [(TextWord.SubtypeWord Subtype.Island, TextWord.SubtypeWord Subtype.Forest)] before) after
 
     -- CR 612.2: Baron Helmut Zemo's "black cards with fifteen or more black
     -- mana symbols" holds the colour word twice, once outside the Filter.
@@ -1619,7 +1620,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       Spec.assertEqWith
         s
         "black became white twice"
-        (Filter.rewriteComponent [(TextWord.ColorWord Color.Black, TextWord.ColorWord Color.White)] (exile Color.Black))
+        (WordSwap.rewriteComponent [(TextWord.ColorWord Color.Black, TextWord.ColorWord Color.White)] (exile Color.Black))
         (exile Color.White)
 
     -- CR 612.1 changes WORDS, and a card type is not a subtype word.
@@ -1627,7 +1628,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       Spec.assertEqWith
         s
         "card type untouched"
-        (Filter.rewrite [(TextWord.SubtypeWord Subtype.Island, TextWord.SubtypeWord Subtype.Forest)] (Filter.Type.HasCardType CardType.Creature))
+        (WordSwap.rewrite [(TextWord.SubtypeWord Subtype.Island, TextWord.SubtypeWord Subtype.Forest)] (Filter.Type.HasCardType CardType.Creature))
         (Filter.Type.HasCardType CardType.Creature)
 
     -- CR 702.14a: landwalk "appears within an object's rules text as
@@ -1639,7 +1640,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       Spec.assertEqWith
         s
         "islandwalk became forestwalk"
-        (Filter.rewrite [(TextWord.SubtypeWord Subtype.Island, TextWord.SubtypeWord Subtype.Forest)] (Filter.Type.HasKeyword (Keyword.Landwalk (Filter.Type.HasSubtype Subtype.Island))))
+        (WordSwap.rewrite [(TextWord.SubtypeWord Subtype.Island, TextWord.SubtypeWord Subtype.Forest)] (Filter.Type.HasKeyword (Keyword.Landwalk (Filter.Type.HasSubtype Subtype.Island))))
         (Filter.Type.HasKeyword (Keyword.Landwalk (Filter.Type.HasSubtype Subtype.Forest)))
 
     -- CR 702.14a's second clause: the [type] "can also be the card type land
@@ -1651,13 +1652,13 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       Spec.assertEqWith
         s
         "nonbasic landwalk untouched"
-        (Filter.rewrite [(TextWord.SubtypeWord Subtype.Swamp, TextWord.SubtypeWord Subtype.Island)] (Filter.Type.HasKeyword (Keyword.Landwalk (Filter.Type.Not (Filter.Type.HasSupertype Supertype.Basic)))))
+        (WordSwap.rewrite [(TextWord.SubtypeWord Subtype.Swamp, TextWord.SubtypeWord Subtype.Island)] (Filter.Type.HasKeyword (Keyword.Landwalk (Filter.Type.Not (Filter.Type.HasSupertype Supertype.Basic)))))
         (Filter.Type.HasKeyword (Keyword.Landwalk (Filter.Type.Not (Filter.Type.HasSupertype Supertype.Basic))))
     Spec.it s "swaps only the land type of a snow swampwalk" $ do
       Spec.assertEqWith
         s
         "snow islandwalk"
-        (Filter.rewrite [(TextWord.SubtypeWord Subtype.Swamp, TextWord.SubtypeWord Subtype.Island)] (Filter.Type.HasKeyword (Keyword.Landwalk (Filter.Type.And [Filter.Type.HasSupertype Supertype.Snow, Filter.Type.HasSubtype Subtype.Swamp]))))
+        (WordSwap.rewrite [(TextWord.SubtypeWord Subtype.Swamp, TextWord.SubtypeWord Subtype.Island)] (Filter.Type.HasKeyword (Keyword.Landwalk (Filter.Type.And [Filter.Type.HasSupertype Supertype.Snow, Filter.Type.HasSubtype Subtype.Swamp]))))
         (Filter.Type.HasKeyword (Keyword.Landwalk (Filter.Type.And [Filter.Type.HasSupertype Supertype.Snow, Filter.Type.HasSubtype Subtype.Island])))
 
     -- CR 702.29e's "[Type]cycling" is rule 702's OTHER "[type]", and the rule's
@@ -1670,7 +1671,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       Spec.assertEqWith
         s
         "mountaincycling became islandcycling"
-        (Filter.rewrite [(TextWord.SubtypeWord Subtype.Mountain, TextWord.SubtypeWord Subtype.Island)] (Filter.Type.HasKeyword (Keyword.Cycling (Cycling.MkCycling cost (Just (Filter.Type.HasSubtype Subtype.Mountain))))))
+        (WordSwap.rewrite [(TextWord.SubtypeWord Subtype.Mountain, TextWord.SubtypeWord Subtype.Island)] (Filter.Type.HasKeyword (Keyword.Cycling (Cycling.MkCycling cost (Just (Filter.Type.HasSubtype Subtype.Mountain))))))
         (Filter.Type.HasKeyword (Keyword.Cycling (Cycling.MkCycling cost (Just (Filter.Type.HasSubtype Subtype.Island)))))
 
     -- CR 702.11d's "[quality]" is rule 702's THIRD carrier of a word, and CR
@@ -1684,7 +1685,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       Spec.assertEqWith
         s
         "hexproof from Goblins became hexproof from Zombies"
-        (Filter.rewrite [(TextWord.SubtypeWord Subtype.Goblin, TextWord.SubtypeWord Subtype.Zombie)] (Filter.Type.HasKeyword (Keyword.Hexproof (Just (Filter.Type.HasSubtype Subtype.Goblin)))))
+        (WordSwap.rewrite [(TextWord.SubtypeWord Subtype.Goblin, TextWord.SubtypeWord Subtype.Zombie)] (Filter.Type.HasKeyword (Keyword.Hexproof (Just (Filter.Type.HasSubtype Subtype.Goblin)))))
         (Filter.Type.HasKeyword (Keyword.Hexproof (Just (Filter.Type.HasSubtype Subtype.Zombie))))
 
     -- Elenda, Saint of Dusk's "hexproof from instants": a card type is not a
@@ -1693,7 +1694,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       Spec.assertEqWith
         s
         "hexproof from instants untouched"
-        (Filter.rewrite [(TextWord.SubtypeWord Subtype.Goblin, TextWord.SubtypeWord Subtype.Zombie)] (Filter.Type.HasKeyword (Keyword.Hexproof (Just (Filter.Type.HasCardType CardType.Instant)))))
+        (WordSwap.rewrite [(TextWord.SubtypeWord Subtype.Goblin, TextWord.SubtypeWord Subtype.Zombie)] (Filter.Type.HasKeyword (Keyword.Hexproof (Just (Filter.Type.HasCardType CardType.Instant)))))
         (Filter.Type.HasKeyword (Keyword.Hexproof (Just (Filter.Type.HasCardType CardType.Instant))))
 
     -- CR 702.11b's plain hexproof carries no quality at all, which is the
@@ -1702,7 +1703,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       Spec.assertEqWith
         s
         "plain hexproof untouched"
-        (Filter.rewrite [(TextWord.SubtypeWord Subtype.Goblin, TextWord.SubtypeWord Subtype.Zombie)] (Filter.Type.HasKeyword (Keyword.Hexproof Nothing)))
+        (WordSwap.rewrite [(TextWord.SubtypeWord Subtype.Goblin, TextWord.SubtypeWord Subtype.Zombie)] (Filter.Type.HasKeyword (Keyword.Hexproof Nothing)))
         (Filter.Type.HasKeyword (Keyword.Hexproof Nothing))
 
     -- CR 702.16a's "[quality]" is the same carrier one rule along, and CR 612.2
@@ -1715,7 +1716,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       Spec.assertEqWith
         s
         "protection from Goblins became protection from Zombies"
-        (Filter.rewrite [(TextWord.SubtypeWord Subtype.Goblin, TextWord.SubtypeWord Subtype.Zombie)] (Filter.Type.HasKeyword (Keyword.Protection Protection.MkProtection {Protection.quality = Filter.Type.HasSubtype Subtype.Goblin, Protection.spares = Nothing})))
+        (WordSwap.rewrite [(TextWord.SubtypeWord Subtype.Goblin, TextWord.SubtypeWord Subtype.Zombie)] (Filter.Type.HasKeyword (Keyword.Protection Protection.MkProtection {Protection.quality = Filter.Type.HasSubtype Subtype.Goblin, Protection.spares = Nothing})))
         (Filter.Type.HasKeyword (Keyword.Protection Protection.MkProtection {Protection.quality = Filter.Type.HasSubtype Subtype.Zombie, Protection.spares = Nothing}))
 
     -- The colour Apostle of Purifying Light actually prints: no subtype word
@@ -1724,7 +1725,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       Spec.assertEqWith
         s
         "protection from black untouched"
-        (Filter.rewrite [(TextWord.SubtypeWord Subtype.Goblin, TextWord.SubtypeWord Subtype.Zombie)] (Filter.Type.HasKeyword (Keyword.Protection Protection.MkProtection {Protection.quality = Filter.Type.HasColor Color.Black, Protection.spares = Nothing})))
+        (WordSwap.rewrite [(TextWord.SubtypeWord Subtype.Goblin, TextWord.SubtypeWord Subtype.Zombie)] (Filter.Type.HasKeyword (Keyword.Protection Protection.MkProtection {Protection.quality = Filter.Type.HasColor Color.Black, Protection.spares = Nothing})))
         (Filter.Type.HasKeyword (Keyword.Protection Protection.MkProtection {Protection.quality = Filter.Type.HasColor Color.Black, Protection.spares = Nothing}))
 
   Spec.describe s "DeclaredThisTurn" $ do
@@ -2043,7 +2044,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     Spec.it s "reaches a slot and a word inside the nest" $ do
       let slot = SlotName.MkSlotName (Text.pack "sacrificed")
           nested = Filter.Type.BeforeMove (Filter.Type.IsBound slot)
-          swapped = Filter.rewrite [(TextWord.SubtypeWord Subtype.Aura, TextWord.SubtypeWord Subtype.Equipment)] (Filter.Type.BeforeMove (Filter.Type.HasSubtype Subtype.Aura))
+          swapped = WordSwap.rewrite [(TextWord.SubtypeWord Subtype.Aura, TextWord.SubtypeWord Subtype.Equipment)] (Filter.Type.BeforeMove (Filter.Type.HasSubtype Subtype.Aura))
       Spec.assertEqWith s "the slot the nest names" (BoundSlots.boundSlots nested) (Set.singleton slot)
       Spec.assertEqWith s "baked in place" (Filter.bakeBound Map.empty (Map.singleton slot (Set.singleton before)) Map.empty (const Nothing) nested) (Filter.Type.BeforeMove (Filter.Type.Or [Filter.Type.IsObject before]))
       Spec.assertEqWith s "the subtype word is swapped" swapped (Filter.Type.BeforeMove (Filter.Type.HasSubtype Subtype.Equipment))
@@ -2497,10 +2498,10 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
 
     -- CR 612.1's word swap reaches the host's description too, and nothing in
     -- data/cards/ observes it: grep the corpus for ChangeWord and it is
-    -- absent, so no card drives Filter.rewrite at all. This is that arm's only
+    -- absent, so no card drives WordSwap.rewrite at all. This is that arm's only
     -- observer.
     Spec.it s "CR 612.1 rewrites a subtype inside the nest" $ do
-      let swapped = Filter.rewrite [(TextWord.SubtypeWord Subtype.Swamp, TextWord.SubtypeWord Subtype.Island)] (Filter.Type.AttachedTo (Filter.Type.HasSubtype Subtype.Swamp))
+      let swapped = WordSwap.rewrite [(TextWord.SubtypeWord Subtype.Swamp, TextWord.SubtypeWord Subtype.Island)] (Filter.Type.AttachedTo (Filter.Type.HasSubtype Subtype.Swamp))
       Spec.assertEqWith s "the host's subtype word is swapped" swapped (Filter.Type.AttachedTo (Filter.Type.HasSubtype Subtype.Island))
 
   Spec.describe s "HasAttached" $ do
@@ -2583,7 +2584,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     -- stays the arm's only observer, for the reason the AttachedTo case above
     -- gives.
     Spec.it s "CR 612.1 rewrites a subtype inside the nest" $ do
-      let swapped = Filter.rewrite [(TextWord.SubtypeWord Subtype.Aura, TextWord.SubtypeWord Subtype.Equipment)] byAnAura
+      let swapped = WordSwap.rewrite [(TextWord.SubtypeWord Subtype.Aura, TextWord.SubtypeWord Subtype.Equipment)] byAnAura
       Spec.assertEqWith s "the attacher's subtype word is swapped" swapped (Filter.Type.HasAttached (Filter.Type.HasSubtype Subtype.Equipment))
 
   Spec.describe s "IsAttachedTo Source" $ do
