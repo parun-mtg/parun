@@ -2165,7 +2165,9 @@ pairwiseContext gs creature =
 -- (Event.Match.gameAfter), since Combat.removeChanged runs before the scan;
 -- data/scenarios's
 -- coveted-jewel-changes-hands-though-the-unblocked-attacker-returns-to-its-owner
--- proves it.
+-- proves it. So does its pairing, since Soulbond.endWhenBroken runs before the
+-- scan too; data/scenarios's
+-- donna-noble-hits-for-the-lethal-damage-its-partner-took proves it.
 sampledView :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> ObjectId.ObjectId -> BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics -> GameState.GameState -> Filter.View
 sampledView board atEvent oid candidate gs =
   let pc = BattlefieldCandidate.characteristics candidate
@@ -2175,13 +2177,13 @@ sampledView board atEvent oid candidate gs =
       view = case Game.lastKnownOf oid gs of
         Just lk -> Count.lastKnownView (viewWithLastKnownAnywhere gs) oid gs lk {LastKnown.characteristics = pc, LastKnown.controller = controller, LastKnown.counters = counters}
         Nothing -> View.viewOfCharacteristics (viewWithLastKnownAnywhere gs) oid pc (Just controller) counters gs
-   in inCombatAt atEvent oid view {Filter.attachedViews = Maybe.mapMaybe attacher (Set.toList (BattlefieldCandidate.attached candidate))}
+   in standingAt atEvent oid view {Filter.attachedViews = Maybe.mapMaybe attacher (Set.toList (BattlefieldCandidate.attached candidate))}
 
--- CR 603.10 / 506.4: `view` with its standing in combat read off `atEvent`, for
--- a permanent on that game's battlefield. Each field is lazy, so a filter
--- asking none of them projects nothing.
-inCombatAt :: GameState.GameState -> ObjectId.ObjectId -> Filter.View -> Filter.View
-inCombatAt atEvent oid view
+-- CR 603.10 / 506.4 / 702.95e: `view` with its standing in combat and its
+-- pairing read off `atEvent`, for a permanent on that game's battlefield. Each
+-- field is lazy, so a filter asking none of them projects nothing.
+standingAt :: GameState.GameState -> ObjectId.ObjectId -> Filter.View -> Filter.View
+standingAt atEvent oid view
   | Set.member oid (GameState.battlefield atEvent) =
       let stood = viewOfObject oid atEvent
        in view
@@ -2196,7 +2198,8 @@ inCombatAt atEvent oid view
               Filter.blockers = Filter.blockers stood,
               Filter.blocked = Filter.blocked stood,
               Filter.bandmates = Filter.bandmates stood,
-              Filter.blockedViews = Filter.blockedViews stood
+              Filter.blockedViews = Filter.blockedViews stood,
+              Filter.paired = Filter.paired stood
             }
   | otherwise = view
 
