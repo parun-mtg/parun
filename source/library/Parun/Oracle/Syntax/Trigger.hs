@@ -28,6 +28,7 @@ import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.BlockTrigger as BlockTrigger
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CombatStep as CombatStep
+import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamageRecipient as DamageRecipient
@@ -159,7 +160,7 @@ recurring =
       against role other verb =
         noting (\s -> s {Scope.antecedent = [Target.selfSlot], Scope.joint = [other]}) $
           Grammar.embed (fighting role) fought (Grammar.before (Reference.self <> verb) (Cost.articled Noun.Permanent))
-      deals kind recipients = TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self kind (Set.fromList (fmap (DamageRecipient.Player . PlayerRef.Relative) recipients)) 0 TriggerFrequency.EveryTime Batching.EachOccurrence)
+      deals kind recipients = TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self kind (Set.fromList (fmap (DamageRecipient.Player . PlayerRef.Relative) recipients)) Comparison.AtLeast 0 TriggerFrequency.EveryTime Batching.EachOccurrence)
       combat = Just DamageKind.Combat
       life direction = TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger direction PlayerRelation.You (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Batching.EachOccurrence TriggerFrequency.EveryTime Nothing Nothing Nothing)
       permanent slot verb make match = Reference.noting (\c s -> s {Scope.called = foldMap nounsOf (match c), Scope.kindred = filter (not . Foldable.null . nounsOf) (foldMap Noun.conjuncts (match c)), Scope.whom = theirs slot (foldMap Noun.conjuncts (match c))}) . about [slot] $ Grammar.embed make match (Grammar.after (Grammar.choice [Cost.articled Noun.Permanent, included, Reference.laxly whole]) (" " <> verb))
@@ -210,7 +211,7 @@ recurring =
           Grammar.exactly "you roll a blank on the planar die" (TriggerCondition.PlayerRollsPlanarDie (PlanarDieTrigger.MkPlanarDieTrigger PlayerRelation.You (Just PlanarDieFace.Blank))),
           befalling . about [Trigger.combatDamager] $
             Grammar.embed
-              (\f -> TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Noun.conjunction (Noun.conjuncts f <> [Filter.IsInZone Zone.Battlefield]))) Nothing (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer))) 0 TriggerFrequency.FirstTimeEachTurn Batching.EachOccurrence))
+              (\f -> TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Noun.conjunction (Noun.conjuncts f <> [Filter.IsInZone Zone.Battlefield]))) Nothing (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer))) Comparison.AtLeast 0 TriggerFrequency.FirstTimeEachTurn Batching.EachOccurrence))
               (\c -> case c of TriggerCondition.DealsDamage t | ActingPermanent.Matching f <- DamageTrigger.actor t -> Just (Noun.conjunction (List.delete (Filter.IsInZone Zone.Battlefield) (Noun.conjuncts f))); _ -> Nothing)
               (Grammar.after (Cost.articled Noun.Permanent) " deals damage to one or more players for the first time each turn"),
           befalling (Grammar.before "a player casts " (castBy PlayerRelation.AnyPlayer)),

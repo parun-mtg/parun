@@ -35,7 +35,7 @@
                   "value": []
                 }
               },
-              "atLeast": 3,
+              "amount": 3,
               "recipients": [
                 {
                   "type": "Player",

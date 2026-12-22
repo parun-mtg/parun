@@ -6,6 +6,7 @@ import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.Batching as Batching
+import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamageRecipient as DamageRecipient
 import qualified Parun.Types.Keyword as Keyword
@@ -21,10 +22,13 @@ data DamageTrigger = MkDamageTrigger
     -- to anything, which is also what makes one damage event one occurrence
     -- per damager (CR 603.2c).
     recipients :: Set.Set (DamageRecipient.DamageRecipient Keyword.Keyword),
-    -- | The least damage the trigger event deals, summed over a batch the
-    -- recipients leave whole (CR 603.2c); 0 for any amount (Spinneret and
-    -- Spiderling's "deals 4 or more damage").
-    atLeast :: Natural.Natural,
+    -- | How the damage the trigger event deals relates to `amount`: AtLeast for
+    -- Spinneret and Spiderling's "deals 4 or more damage", Exactly for Ghyrson
+    -- Starn, Kelermorph's "deals exactly 1 damage".
+    comparison :: Comparison.Comparison,
+    -- | The number compared with, the damage summed over a batch the recipients
+    -- leave whole (CR 603.2c); AtLeast 0 for any amount.
+    amount :: Natural.Natural,
     -- | FirstTimeEachTurn for Stensia's "for the first time each turn": one
     -- occurrence per damager per turn, whichever recipients the first damage
     -- reached.

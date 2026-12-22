@@ -4170,7 +4170,7 @@ delayedPending grouped gs =
 interveningHolds :: GameState.GameState -> PendingTrigger.PendingTrigger -> Bool
 interveningHolds live pending =
   let (gs, oid, context) = triggerFrame live pending
-   in dealtEnough pending && case TriggeredAbility.intervening (PendingTrigger.ability pending) of
+   in dealtAmount pending && case TriggeredAbility.intervening (PendingTrigger.ability pending) of
         Nothing -> True
         Just cond -> Condition.holds (Projection.viewWithLastKnownAnywhere gs) context gs oid cond
 
@@ -4229,28 +4229,31 @@ triggerFrame live pending =
         (Slots.framedByRetargets gs bindings (Projection.framedByBindings gs bindings (Projection.sourceContext gs (Just (PendingTrigger.controller pending)) oid))) {Filter.boundAmounts = Condition.inheritedX (TriggeredAbility.condition (PendingTrigger.ability pending)) oid gs}
       )
 
--- CR 603.2 / 120.1: a damage trigger's floor ("deals 4 or more damage") is
--- part of its trigger event, read off the event's `thatMuch`, which
--- batchBindings has summed over a CR 603.2c batch. Decided beside the CR 603.4
--- check because the floor can only be read once the batch is joined, and
--- `interveningHolds` is the one gate every gatherer runs after that; it is no
--- intervening "if", so Stack's CR 608.2a re-check does not repeat it.
+-- CR 603.2 / 120.1: a damage trigger's amount ("deals 4 or more damage",
+-- "deals exactly 1 damage") is part of its trigger event, read off the event's
+-- `thatMuch`, which batchBindings has summed over a CR 603.2c batch. Decided
+-- beside the CR 603.4 check because the amount can only be read once the batch
+-- is joined, and `interveningHolds` is the one gate every gatherer runs after
+-- that; it is no intervening "if", so Stack's CR 608.2a re-check does not
+-- repeat it.
 -- data/scenarios/spinneret-and-spiderling-exiles-for-4-damage-not-3-and-grows-attacking-with-two-spiders.json
 -- proves it, and
 -- data/scenarios/innocent-bystander-investigates-for-3-damage-not-2-and-sums-two-blockers.json
--- the recipient's floor.
-dealtEnough :: PendingTrigger.PendingTrigger -> Bool
-dealtEnough pending = Maybe.fromMaybe 0 (Binding.amountOf Binding.eventAmount (PendingTrigger.bindings pending)) >= damageFloor (TriggeredAbility.condition (PendingTrigger.ability pending))
+-- the recipient's floor. An exact amount is each recipient's own (CR 603.2c):
+-- data/scenarios/ghyrson-starn-answers-each-recipient-goblin-chainwhirler-deals-1.json.
+dealtAmount :: PendingTrigger.PendingTrigger -> Bool
+dealtAmount pending = admitsAmount (Maybe.fromMaybe 0 (Binding.amountOf Binding.eventAmount (PendingTrigger.bindings pending))) (TriggeredAbility.condition (PendingTrigger.ability pending))
 
--- The least damage a condition's trigger event deals: an AnyOf's least
--- disjunct's, since the floor binds only the disjunct printing it.
-damageFloor :: TriggerCondition.TriggerCondition -> Natural.Type.Natural
-damageFloor cond = case cond of
-  TriggerCondition.DealsDamage watched -> DamageTrigger.atLeast watched
-  TriggerCondition.IsDealtDamage watched -> PermanentIsDealtDamage.atLeast watched
-  TriggerCondition.CausedBy narrowed -> damageFloor (CausedBy.condition narrowed)
-  TriggerCondition.AnyOf conditions -> maybe 0 Foldable.minimum (NonEmpty.nonEmpty (fmap damageFloor conditions))
-  _ -> 0
+-- Whether a condition's trigger event may deal this much damage: an AnyOf's
+-- where any disjunct's may, since an amount binds only the disjunct printing
+-- it.
+admitsAmount :: Natural.Type.Natural -> TriggerCondition.TriggerCondition -> Bool
+admitsAmount dealt cond = case cond of
+  TriggerCondition.DealsDamage watched -> Filter.compares (DamageTrigger.comparison watched) (toInteger dealt) (toInteger (DamageTrigger.amount watched))
+  TriggerCondition.IsDealtDamage watched -> dealt >= PermanentIsDealtDamage.atLeast watched
+  TriggerCondition.CausedBy narrowed -> admitsAmount dealt (CausedBy.condition narrowed)
+  TriggerCondition.AnyOf conditions -> Foldable.any (admitsAmount dealt) conditions
+  _ -> True
 
 -- CR 603.4's "when the trigger event occurs": the board `fileBoards` filed
 -- under the event's group (`gameAfter`). An ability no event fired (a reflexive

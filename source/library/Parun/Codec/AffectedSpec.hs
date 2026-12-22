@@ -14,6 +14,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TurnOrdinal as TurnOrdinal
 import qualified Parun.Types.TurnScope as TurnScope
@@ -42,14 +43,20 @@ spec s = Spec.describe s "Parun.Codec.Affected" $ do
     Common.assertCodec
       s
       Affected.codec
-      (Affected.MatchingOffBattlefield (Filter.HasCardType CardType.Creature) Nothing)
+      (Affected.MatchingOffBattlefield (Filter.HasCardType CardType.Creature) Nothing Nothing)
       " {\"type\":\"MatchingOffBattlefield\",\"value\":{\"matching\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   Spec.it s "MatchingOffBattlefield, TARDIS Bay's ordinal" $
     Common.assertCodec
       s
       Affected.codec
-      (Affected.MatchingOffBattlefield (Filter.HasCardType CardType.Creature) (Just (TurnOrdinal.MkTurnOrdinal (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You)) 1)))
+      (Affected.MatchingOffBattlefield (Filter.HasCardType CardType.Creature) (Just (TurnOrdinal.MkTurnOrdinal (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You)) 1)) Nothing)
       " {\"type\":\"MatchingOffBattlefield\",\"value\":{\"matching\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"onlyNth\":{\"ordinal\":1,\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}}}}} "
+  Spec.it s "MatchingOffBattlefield, Abaddon the Despoiler's amount" $
+    Common.assertCodec
+      s
+      Affected.codec
+      (Affected.MatchingOffBattlefield (Filter.HasCardType CardType.Creature) Nothing (Just (Quantity.Literal 3)))
+      " {\"type\":\"MatchingOffBattlefield\",\"value\":{\"amount\":{\"type\":\"Literal\",\"value\":3},\"matching\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   -- An "each other" card text as Not IsSource nested inside Matching -- the
   -- composed form the bare atom cases above do not exercise.
   Spec.it s "Matching, Opalescence's \"each other\" shape" $

@@ -1426,7 +1426,9 @@ cantBlockCreatures reaching defending blockers attackers gs =
 -- The SCOPE's perspective is CR 109.5's "you" -- the source's controller -- and
 -- not the attacker's, which is the opposite pairing from `cantBeBlockedBy`: that
 -- one compares a blocker against the ATTACKER it may not block, where this one
--- names players by their relation to the card printing the sentence. A source
+-- names players by their relation to the card printing the sentence, which for
+-- Bloodthirster's "a player it has already attacked this turn" is the attacker
+-- itself (data/scenarios/bloodthirster). A source
 -- whose controller cannot be found names nobody rather than everybody.
 --
 -- No CR 612.1 word swap on the scope, and none is owed: the swap replaces one
