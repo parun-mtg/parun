@@ -22,7 +22,7 @@ list holds the 3 split cards by MTGJSON's joined name). The census counted
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/plc/` holds only
+None was committed: decks are optional, so `data/decks/sets/plc/` held only
 the set list, 165 names.
 
 ## How it went

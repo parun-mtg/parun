@@ -26,7 +26,7 @@ translate never saw them.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/who/` holds only
+None was committed: decks are optional, so `data/decks/sets/who/` held only
 the set list, 358 names.
 
 ## How it went

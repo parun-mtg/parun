@@ -1,0 +1,20 @@
+Name: Thought Invoker
+
+22 Island
+2 Control Magic
+3 Drain Power
+2 Energy Flux
+4 Ghost Ship
+4 Giant Tortoise
+1 Mahamoti Djinn
+3 Mana Short
+4 Phantom Monster
+3 Power Leak
+3 Power Sink
+4 Psychic Venom
+2 Time Elemental
+3 Twiddle
+
+Sideboard
+1 Lifetap
+1 Volcanic Eruption

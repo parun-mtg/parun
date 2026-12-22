@@ -29,7 +29,7 @@ single-faced (332 normal, 4 saga); 244 were missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/trc/` holds only
+None was committed: decks are optional, so `data/decks/sets/trc/` held only
 the set list, 336 names.
 
 ## How it went

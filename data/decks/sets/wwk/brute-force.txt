@@ -1,0 +1,23 @@
+Name: Brute Force
+
+10 Forest
+7 Mountain
+1 Terramorphic Expanse
+1 Act of Treason
+2 Borderland Ranger
+1 Canopy Cover
+1 Deathforge Shaman
+2 Giant Growth
+1 Giant Spider
+2 Gnarlid Pack
+1 Goblin Roughrider
+1 Grappler Spider
+1 Greenweaver Druid
+1 Leatherback Baloth
+2 Lightning Bolt
+1 Overrun
+1 Rumbling Aftershocks
+1 Skitter of Lizards
+1 Terastodon
+2 Vastwood Zendikon
+1 Wolfbriar Elemental

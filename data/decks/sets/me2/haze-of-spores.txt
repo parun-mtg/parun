@@ -1,0 +1,27 @@
+Name: Haze of Spores
+
+21 Forest
+2 Havenwood Battleground
+1 Mishra's Factory
+2 Aeolipile
+1 Elvish Farmer
+3 Feral Thallid
+1 Folk of the Pines
+1 Forbidden Lore
+1 Fungal Bloom
+2 Fyndhorn Elves
+1 Giant Growth
+1 Kaysa
+1 Night Soil
+1 Singing Tree
+2 Skull Catapult
+1 Spectral Bears
+1 Spore Cloud
+2 Spore Flower
+4 Thallid
+3 Thallid Devourer
+3 Thorn Thallid
+1 Whirling Catapult
+2 Woolly Spider
+1 Wyluli Wolf
+1 Yavimaya Ancients

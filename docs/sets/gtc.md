@@ -21,7 +21,7 @@ GTC has 249 card names, all `normal`; 64 were in the pool, 185 missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/gtc/` holds only
+None was committed: decks are optional, so `data/decks/sets/gtc/` held only
 the set list, 249 names.
 
 ## How it went

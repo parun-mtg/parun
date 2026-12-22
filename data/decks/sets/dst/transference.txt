@@ -1,0 +1,27 @@
+Name: Transference
+
+21 Island
+2 Arcbound Bruiser
+2 Arcbound Crusher
+1 Arcbound Fiend
+2 Arcbound Hybrid
+1 Arcbound Lancer
+1 Arcbound Reclaimer
+2 Arcbound Stinger
+4 Arcbound Worker
+2 Cobalt Golem
+1 Dragon Blood
+1 Dross Scorpion
+2 Echoing Truth
+1 Juggernaut
+3 Neurok Familiar
+1 Neurok Transmuter
+1 Reshape
+2 Rust Elemental
+2 Seat of the Synod
+2 Skullclamp
+1 Spincrusher
+1 Spire Golem
+1 Ur-Golem's Eye
+2 Vedalken Engineer
+1 Voltaic Construct

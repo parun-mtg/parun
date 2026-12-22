@@ -1,0 +1,26 @@
+Name: Sim Han How - Squirrel Opposition
+
+8 Forest
+5 Island
+3 Karplusan Forest
+2 Shivan Reef
+4 Yavimaya Coast
+4 Birds of Paradise
+4 Circular Logic
+3 Deep Analysis
+3 Fire // Ice
+3 Flametongue Kavu
+3 Llanowar Elves
+4 Merfolk Looter
+4 Opposition
+3 Phantom Centaur
+3 Squirrel Nest
+4 Wild Mongrel
+
+Sideboard
+1 Flametongue Kavu
+3 Gainsay
+3 Quiet Speculation
+2 Ray of Revelation
+4 Roar of the Wurm
+2 Simoon

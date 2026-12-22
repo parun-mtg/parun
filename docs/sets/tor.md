@@ -22,7 +22,7 @@ TOR has 143 whole card names; the census counted 118 missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/tor/` holds only
+None was committed: decks are optional, so `data/decks/sets/tor/` held only
 the set list, 143 names.
 
 ## How it went

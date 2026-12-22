@@ -1,0 +1,26 @@
+Name: Treasure Hunt
+
+1 Blightstep Pathway // Searstep Pathway
+10 Mountain
+4 Sulfurous Mire
+9 Swamp
+2 Deadly Dispute
+3 Dragon's Fire
+1 Goldspan Dragon
+2 Grim Bounty
+3 Hired Hexblade
+2 Hoarding Ogre
+1 Immersturm Predator
+2 Jaded Sell-Sword
+3 Kalain, Reclusive Painter
+2 Magic Missile
+1 Orcus, Prince of Undeath
+1 Red Dragon
+3 Shambling Ghast
+3 Skullport Merchant
+1 Soul Shatter
+2 Sudden Breakthrough
+1 Thieves' Tools
+1 Unwilling Ingredient
+1 Westgate Regent
+1 Xorn

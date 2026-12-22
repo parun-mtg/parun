@@ -1,0 +1,33 @@
+Name: The Sparkler - Advanced Deck
+
+1 Coral Atoll
+1 Dwarven Ruins
+13 Island
+9 Mountain
+4 Quicksand
+2 Capsize
+4 Counterspell
+1 Dismiss
+2 Disrupt
+1 Dissipate
+1 Earthquake
+1 Fanning the Flames
+4 Impulse
+4 Incinerate
+1 Jokulhaups
+3 Mana Leak
+1 Portent
+1 Power Sink
+2 Propaganda
+1 Searing Touch
+2 Shock
+1 Whispers of the Muse
+
+Sideboard
+1 Disrupt
+2 Earthquake
+1 Hurkyl's Recall
+3 Hydroblast
+2 Nevinyrral's Disk
+3 Pyroblast
+3 Steel Golem

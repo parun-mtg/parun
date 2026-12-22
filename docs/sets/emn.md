@@ -35,7 +35,7 @@ Bruna, the Fading Light and Gisela, the Broken Blade.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/emn/` holds only
+None was committed: decks are optional, so `data/decks/sets/emn/` held only
 the set list, 205 names, a meld front by its face name and no melded back.
 
 ## How it went

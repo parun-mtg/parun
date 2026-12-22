@@ -31,7 +31,7 @@ census counted 185 missing, 11 of them Sagas.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/dom/` holds only
+None was committed: decks are optional, so `data/decks/sets/dom/` held only
 the set list, 265 names.
 
 ## How it went

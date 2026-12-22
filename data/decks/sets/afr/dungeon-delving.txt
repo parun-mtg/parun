@@ -1,0 +1,23 @@
+Name: Dungeon Delving
+
+1 Brightclimb Pathway // Grimclimb Pathway
+9 Plains
+4 Snowfield Sinkhole
+10 Swamp
+1 Acererak the Archlich
+3 Barrowin of Clan Undurr
+3 Cloister Gargoyle
+3 Closing Statement
+2 Demonic Gifts
+2 Gloom Stalker
+3 Malakir Blood-Priest
+1 Nadaar, Selfless Paladin
+1 Nullpriest of Oblivion
+2 Precipitous Drop
+3 Ranger's Hawk
+1 Silverquill Command
+3 Thunderous Orator
+1 Triumphant Adventurer
+1 Vanishing Verse
+3 Veteran Dungeoneer
+3 Yuan-Ti Fang-Blade

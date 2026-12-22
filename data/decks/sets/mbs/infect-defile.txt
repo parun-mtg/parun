@@ -1,0 +1,28 @@
+Name: Infect & Defile
+
+2 Drowned Catacomb
+10 Island
+4 Jwar Isle Refuge
+7 Swamp
+2 Consuming Vapors
+2 Contagion Clasp
+4 Corpse Cur
+4 Corrupted Conscience
+2 Deprive
+1 Doom Blade
+4 Foresee
+1 Hand of the Praetors
+2 Mana Leak
+4 Necropede
+2 Phyrexian Vatmother
+4 Plague Myr
+3 Preordain
+2 Smother
+
+Sideboard
+3 Deathmark
+1 Doom Blade
+3 Flashfreeze
+2 Go for the Throat
+4 Negate
+2 Smother

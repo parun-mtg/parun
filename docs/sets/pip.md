@@ -26,7 +26,7 @@ from mtgish, so translate never read them.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/pip/` holds only
+None was committed: decks are optional, so `data/decks/sets/pip/` held only
 the set list, 336 names.
 
 ## How it went

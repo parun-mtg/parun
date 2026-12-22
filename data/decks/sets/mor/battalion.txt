@@ -1,0 +1,29 @@
+Name: Battalion
+
+9 Island
+12 Plains
+1 Vivid Creek
+1 Vivid Meadow
+2 Ballyrush Banneret
+2 Burrenton Bombardier
+1 Burrenton Shield-Bearers
+3 Cenn's Tactician
+1 Disperse
+1 Ego Erasure
+2 Fencer Clique
+2 Inkfathom Divers
+2 Kinsbaile Skirmisher
+3 Kithkin Zephyrnaut
+1 Mosquito Guard
+2 Mothdust Changeling
+2 Oblivion Ring
+1 Preeminent Captain
+1 Redeem the Lost
+1 Reveillark
+2 Sentinels of Glen Elendra
+2 Swell of Courage
+1 Turtleshell Changeling
+1 Veteran of the Depths
+2 Veteran's Armaments
+1 Wanderer's Twig
+1 Weight of Conscience

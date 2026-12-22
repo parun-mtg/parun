@@ -1,0 +1,37 @@
+Name: The Slivers - Advanced Deck
+
+8 Island
+2 Quicksand
+4 Rootwater Depths
+6 Swamp
+4 Underground River
+4 Clot Sliver
+3 Counterspell
+1 Dismiss
+1 Drain Life
+1 Fevered Convulsions
+3 Impulse
+1 Lobotomy
+4 Metallic Sliver
+1 Mindwhip Sliver
+3 Mnemonic Sliver
+2 Nevinyrral's Disk
+1 Portent
+1 Power Sink
+3 Stupor
+2 Terror
+1 Whispers of the Muse
+4 Winged Sliver
+
+Sideboard
+2 Chill
+1 Dread of Night
+1 Energy Flux
+2 Gloom
+1 Insight
+1 Living Death
+1 Necropotence
+2 Nekrataal
+1 Perish
+1 Phyrexian Furnace
+2 Propaganda
