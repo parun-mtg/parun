@@ -4670,7 +4670,8 @@ bindEarthbentLand resolving land gs =
 -- Each is named for the resolving ability (Binding.acquiredFrom), not the
 -- lender: CR 607.5 links the pairs one resolution lends and no others, and a
 -- once-each-turn ability lent twice is two abilities (the 2004-10-04 rulings).
--- The quicksilver-elemental-* scenarios prove it.
+-- The quicksilver-elemental-* scenarios prove it. CR 602.1b: each brings its
+-- own cost instruction, named alike (Projection.lentCostRows).
 --
 -- CR 608.2h: a lend of bound objects (LentCards.Bound) freezes the same way,
 -- its lenders the objects the resolution's slots name that its Filter
@@ -4726,12 +4727,12 @@ expandGrant legal resolving controller source gs modification = case modificatio
               _ -> (Slots.battlefieldMatching legal resolving controller source gs among, \oid -> Projection.project oid gs)
             named a = a {ActivatedAbility.name = Just (Binding.acquiredFrom resolving (ActivatedAbility.name a)), ActivatedAbility.restrictions = ActivatedAbility.restrictions a <> extra}
             withDelayed oid a = a {ActivatedAbility.modal = modalCarryingDelayed (ActivatedAbility.name a) oid gs (ActivatedAbility.modal a)}
-            recorded keyword count restrictions = Monad.guard (Keyword.lends False keyword count) *> [LentKeyword.MkLentKeyword keyword count (Binding.acquiredFrom resolving Nothing) False (restrictions <> extra)]
+            recorded keyword count name restrictions = Monad.guard (Keyword.lends False keyword count) *> [LentKeyword.MkLentKeyword keyword count (Binding.acquiredFrom resolving name) False (restrictions <> extra)]
             lent oid =
               let pc = lenderOf oid
                   abilities = filter (Projection.lendsKind only loyalty) (Projection.intrinsicManaAbilitiesOf pc <> PC.activatedAbilities pc)
-                  keywords = foldMap (\(k, n) -> recorded k n []) (Map.toAscList (PC.keywords pc)) <> foldMap (\l -> recorded (LentKeyword.keyword l) (LentKeyword.instances l) (LentKeyword.restrictions l)) (PC.lentKeywords pc)
-               in fmap (Modification.GainAbility . GrantedAbility.Activated . named . withDelayed oid) abilities <> fmap Modification.GainLentKeyword keywords
+                  keywords = foldMap (\(k, n) -> recorded k n Nothing []) (Map.toAscList (PC.keywords pc)) <> foldMap (\l -> recorded (LentKeyword.keyword l) (LentKeyword.instances l) (Just (LentKeyword.lender l)) (LentKeyword.restrictions l)) (PC.lentKeywords pc)
+               in fmap (Modification.GainAbility . GrantedAbility.Activated . named . withDelayed oid) abilities <> fmap Modification.GainLentKeyword keywords <> fmap (Modification.GainAbility . GrantedAbility.Player) (Projection.lentCostRows resolving pc)
          in foldMap lent lenders
   _ -> [modification]
 
