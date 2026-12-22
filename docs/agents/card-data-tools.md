@@ -12,6 +12,28 @@ throughout. Rules only: the incidents behind them are in git history.
   (`"name":"Foo"`), and `rulings` sorts before `text`, so a hit near a name is
   usually ruling boilerplate.
 
+- Compare every card you add or change with every one of its rulings, however
+  it was written: `parun read` and `Parun.OracleReadingSpec` check the text,
+  not what a ruling says about it. `jq -r --arg n NAME '[.data[$n][].rulings[]?
+  | "\(.date) \(.text)"] | unique[]' _scratch/AtomicCards.json`, where `NAME`
+  joins the faces with ` // `, or Scryfall's `rulings_uri`. For each ruling,
+  name the clause of the card's data, or the engine behaviour, that satisfies
+  it. One that only restates the rules needs nothing; one the data contradicts
+  is a bug in the card until the CR says otherwise. A card with no rulings may
+  share its wording with one that has them: read those.
+
+  The confusions rulings catch most often, and that a scenario on a plain
+  board does not:
+
+  - the card in its new zone, or the permanent as it last existed;
+  - the source or host now, or as it was when the ability triggered or left;
+  - a replacement or a duration written as a trigger, or the reverse;
+  - a quality of the object ("can't be blocked") written as an ability it
+    gains, or the reverse;
+  - owner or controller, and whose hand, graveyard or library;
+  - one event for the batch, or one for each source, card or repetition;
+  - what "this way" counts once a replacement sent the card elsewhere.
+
 - `_scratch/` (gitignored; a missing input is a fetch,
   `docs/agents/orchestrating.md`'s "Session setup", and missing prior art a
   skipped step, not a blocker) holds

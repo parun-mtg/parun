@@ -285,6 +285,8 @@ Every unit issue but the finish ends with **Footer**.
 > procedure", step 2. Deliverables: one PR adding the cards `parun
 > read` accepts, each `new` ability (and each shared one no test
 > exercises) with a gameplay-level scenario, ten spot-checked on Scryfall,
+> every added card compared with its rulings
+> (`docs/agents/card-data-tools.md`),
 > keyword-only cards ingested; the batch and capability issues, each a
 > sub-issue of #T written per "Writing an issue"; the census snapshot on
 > #T's body. Before filing a capability, check the DSL for a sibling a
@@ -302,8 +304,10 @@ Every unit issue but the finish ends with **Footer**.
 > - CARD: "PASSAGE"
 >
 > `parun read` first, hand-write on rejection. Verify each card's Oracle text,
-> cost, type line and P/T on Scryfall; stamp `oracleText` via `parun ingest`,
-> restoring the `data/legalities.json` it rewrites (the finish's alone);
+> cost, type line and P/T on Scryfall, and its data against every ruling
+> (`docs/agents/card-data-tools.md`), the PR body naming each ruling that
+> changed a card; stamp `oracleText` via `parun ingest`, restoring the
+> `data/legalities.json` it rewrites (the finish's alone);
 > one scenario per new ability wording, the PR body naming each card left
 > without its own and the scenario covering it. Each verdict above is a
 > claim: a card that needs a capability goes to a capability issue (file
