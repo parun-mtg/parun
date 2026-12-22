@@ -1330,8 +1330,7 @@ applyCopyException this own snapshot exception = case exception of
   -- "provides a specific set of values for a certain characteristic" does not
   -- copy the characteristic-defining ability that defines it, and leaving the CDA
   -- in the snapshot would let layer 7a overwrite the pair
-  -- (Projection.applyCharacteristicPT). Not defensive, unlike
-  -- Replacement.applyEntryOption's same write: Quicksilver Gargantuan copying a
+  -- (Projection.applyCharacteristicPT): Quicksilver Gargantuan copying a
   -- Tarmogoyf is exactly this case.
   CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness p t)) ->
     snapshot
@@ -2306,11 +2305,15 @@ noCharacteristics =
 
 -- CR 202.3e's second half: on the stack each {X} in the mana cost counts the
 -- announced X (CR 107.3a), where baseCharacteristics counted 0, and so does a
--- printed loyalty of X (CR 107.3i). Applied to the
--- FINISHED fold rather than the seed, so a layer-1 copiable snapshot holds no X:
+-- printed loyalty of X (CR 107.3i). Applied as the layer fold takes the
+-- copiable values up (Projection.projectDecidingFrom), so every layer's filter
+-- reads X, and never to copiableCharacteristics itself, so a snapshot holds none:
 -- a spell copy counts the X it copied into its own bindings (CR 707.10), and a
 -- permanent counts none. A spell cast paying neither its mana cost nor an
--- alternative cost with {X} announced none, so 0 (CR 107.3b).
+-- alternative cost with {X} announced none, so 0 (CR 107.3b). The scenarios
+-- keyword-trigger/cr-202-3e-abaddon-reads-a-blaze-s-mana-value-with-its-announced-x and
+-- keyword-trigger/cr-202-3e-imoti-reads-a-blaze-s-mana-value-with-its-announced-x
+-- prove the layers' reading.
 --
 -- So does a card being cast (Game.beingCast), still in its old zone on a
 -- gate's board that binds the X it asks about: CR 601.2f totals the cost of the

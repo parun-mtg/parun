@@ -288,8 +288,8 @@ spec s registry = Spec.describe s "Protocol" $ do
     Spec.assertEqWith s "and none where no candidate creates one" (field "arming" choosing) Nothing
     -- CR 118.9: the object whose budgeted grant a candidate spends, only where one does.
     let space = ObjectId.MkObjectId 8
-        grant = FreeCast.MkFreeCast (Filter.Type.IsInZone Zone.Exile) (PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost [])) [] Nothing Nothing Nothing PermissionLimit.OnceEachTurn
-        spending = PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseCost (Decider.MkDecider S.alice) S.alice oid [CandidateCost.plain Nothing cost, (CandidateCost.plain Nothing cost) {CandidateCost.granted = Just (FreeCast.price grant, [], Just (space, grant))}] Seq.empty CostStep.Elsewhere)
+        grant = FreeCast.MkFreeCast (Filter.Type.IsInZone Zone.Exile) (PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost [])) [] Nothing Nothing Nothing PermissionLimit.OnceEachTurn False
+        spending = PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseCost (Decider.MkDecider S.alice) S.alice oid [CandidateCost.plain Nothing cost, (CandidateCost.plain Nothing cost) {CandidateCost.granted = Just (FreeCast.price grant, [], Just (space, grant), False)}] Seq.empty CostStep.Elsewhere)
     Spec.assertEqWith s "CR 118.9 the budgets spent" (field "spending" spending) (Just (R.Array [R.Null, Reply.encode Reply.object Protocol.namer space]))
     Spec.assertEqWith s "and none where no candidate spends one" (field "spending" choosing) Nothing
     -- CR 702.152b: whose effect granted each instance, only where equal candidates differ in that.
@@ -507,7 +507,7 @@ spec s registry = Spec.describe s "Protocol" $ do
         hillGiant = CardName.MkCardName (Text.pack "Hill Giant")
         clause = ClauseIndex.MkClauseIndex
         hand = HandActionIndex.MkHandActionIndex
-        shape = EntryOption.MkEntryOption 1 6 Set.empty Set.empty
+        shape = EntryOption.MkEntryOption 1 6 Set.empty Set.empty Set.empty
     Spec.assertEqWith s "CR 616.1 a replacement by its source and Oracle text" (offered (Prompt.ChooseReplacement alice S.alice [tapped, tapped])) (Right ([0, 1], entries (replicate 2 (R.Object [(Text.pack "source", PromptOffer.object Protocol.namer looked), (Text.pack "text", R.Text (Text.pack "Hill Giant enters tapped."))]))))
     Spec.assertEqWith s "CR 614.1c an entry option as its shape" (fmap (fmap (fmap (fmap (Codec.decode Codec.EntryOption.codec . Codec.Reply.toValue)) . (>>= arrayOf))) (offered (Prompt.ChooseEntryOption alice S.alice o7 [shape]))) (Right ([0], Just [Right shape]))
     Spec.assertEqWith s "CR 603.7b an event the seat saw, and null for one it did not" (offered (Prompt.ChooseDelayedTriggerEvent alice S.alice o7 (GameEvent.DamageDealt hit :| [hidden]))) (Right ([0, 1], entries [Reply.encode (Reply.viaCodec Codec.GameEvent.codec) Protocol.namer (GameEvent.DamageDealt hit), R.Null]))

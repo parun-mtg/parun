@@ -79,6 +79,7 @@ import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardArrivedIn as CardArrivedIn
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.CeilingSpan as CeilingSpan
+import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.CoEntering as CoEntering
 import qualified Parun.Types.ComparedTo as ComparedTo
@@ -87,6 +88,7 @@ import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CopyCoverage as CopyCoverage
 import qualified Parun.Types.CopyDomain as CopyDomain
 import qualified Parun.Types.CopyException as CopyException
+import qualified Parun.Types.CopyPowerToughness as CopyPowerToughness
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CounterCause as CounterCause
 import qualified Parun.Types.CounterKind as CounterKind
@@ -200,6 +202,7 @@ import qualified Parun.Types.SacrificeExtent as SacrificeExtent
 import qualified Parun.Types.Scaling as Scaling
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Scratch as Scratch
+import qualified Parun.Types.SetPowerToughness as SetPowerToughness
 import qualified Parun.Types.SkipWindow as SkipWindow
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Source as Source
@@ -1449,7 +1452,8 @@ stocked gs rewrite pid = case rewrite of
   DrawRewrite.FromOutsideTheGame _ -> True
   DrawRewrite.YouDraw -> True
   DrawRewrite.OthersMayPayLife _ -> True
-  DrawRewrite.FromGraveyardOrLose -> True
+  -- CR 614.6: replaced even where nothing can be returned; the loss is the rewrite's.
+  DrawRewrite.FromGraveyardOrLose _ _ -> True
   DrawRewrite.RevealUntilChosenKind _ -> True
   DrawRewrite.DrawInstead _ -> True
   DrawRewrite.DiscardThenDrawOrMill -> True
@@ -2915,7 +2919,7 @@ readsApplier re = case re of
   ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.OthersMayPayLife _)) -> False
   -- The graveyard searched and the player who loses are both the drawer the
   -- EVENT named. GainLife's answer, and for its reason.
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ DrawRewrite.FromGraveyardOrLose) -> False
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.FromGraveyardOrLose _ _)) -> False
   -- The library walked, the hand reached and the player asked are all the
   -- drawer the EVENT named. GainLife's answer, and for its reason.
   ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.RevealUntilChosenKind _)) -> False
@@ -3113,9 +3117,9 @@ readsSource effect = case effect of
   -- The source only names the offer (Prompt.ChooseToPay); what is paid and where
   -- the card goes do not depend on it.
   ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.OthersMayPayLife _)) -> False
-  -- The source only names the prompt and the queued loss; which cards are offered
-  -- and who loses do not depend on it.
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ DrawRewrite.FromGraveyardOrLose) -> False
+  -- The source names the prompt and the queued loss, and frames the filter, so
+  -- only a filter reading the source's values makes two sources differ.
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.FromGraveyardOrLose filter_ _)) -> Filter.readsSourceValues filter_
   -- The source only names the prompt; what is revealed and where it goes do
   -- not depend on it.
   ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.RevealUntilChosenKind _)) -> False
@@ -3840,10 +3844,14 @@ affectedChooserOf gs event = case event of
   ProposedEvent.WouldPlaneswalk pid _ -> Just pid
 
 -- CR 208.2b / 707.2: stamp a chosen entry shape into the object's copiable
--- snapshot. Power and toughness are SET; keywords and subtypes are UNIONED into
--- whatever is already there, which is what Primal Plasma's own Gatherer ruling
--- requires -- a 1/6 with flying and defender is only reachable if the choice
--- ADDS defender to a snapshot that already carries flying from the copy.
+-- snapshot. Power and toughness are SET; card types, keywords and subtypes are
+-- UNIONED into whatever is already there, which is what Primal Plasma's own
+-- Gatherer ruling requires -- a 1/6 with flying and defender is only reachable
+-- if the choice ADDS defender to a snapshot that already carries flying from
+-- the copy.
+--
+-- Over the face-up values, layer 1a's: a face-down permanent shows none of the
+-- shape until it turns up (CR 613.2b, 708.8).
 --
 -- WHERE it is written follows layer 1a's reading: a stored copy row covering
 -- the object (Vesuvan Shapeshifter's copy, which can end) outranks the stamp, so
@@ -3851,27 +3859,46 @@ affectedChooserOf gs event = case event of
 -- and ends with it (CR 611.2a). The stamp otherwise. data/scenarios/copy's
 -- "CR 616.2 a Vesuvan Shapeshifter copying a 2/2-flying Plasma" proves the row
 -- road.
+--
+-- A double-faced permanent under no copy effect takes the shape on both faces
+-- (CR 701.27c), and a flip card on both halves (CR 710.2):
+-- data/scenarios/displaced-dinosaurs proves both.
 applyEntryOption :: ObjectId.ObjectId -> EntryOption.EntryOption -> GameState.GameState -> GameState.GameState
 applyEntryOption oid option gs =
-  let base = Projection.copiableCharacteristics oid gs
-      stamped =
-        base
-          { PC.power = Just (EntryOption.power option),
-            PC.toughness = Just (EntryOption.toughness option),
-            PC.basePower = Just (EntryOption.power option),
-            PC.baseToughness = Just (EntryOption.toughness option),
-            -- Defensive, not load-bearing: CR 208.2a and CR 208.2b are
-            -- alternatives, so a card with a ChoiceOf has no
-            -- characteristic-defining ability and this field is already Nothing.
-            PC.characteristicPT = Nothing,
-            -- The option's keywords are one card's printed text (CR 208.2b), so
+  let shaped base =
+        -- Recorded as settled exceptions, so a Room's rebuild keeps them (CR
+        -- 709.5). The keywords are not, being no copy exception's for CR
+        -- 702.165c to leave out.
+        (Projection.withCopyExceptions Nothing Nothing shape base)
+          { -- The option's keywords are one card's printed text (CR 208.2b), so
             -- each arrives once; unionWith (+) adds them to whatever the copy
             -- snapshot already carries rather than absorbing a repeat.
             PC.keywords = Map.unionWith (+) (PC.keywords base) (Map.fromSet (const 1) (EntryOption.keywords option)),
-            -- Primal Clay's "Wall ... in addition to its other types".
-            PC.subtypes = Set.union (PC.subtypes base) (EntryOption.subtypes option)
+            -- CR 707.9d strips the ability for a copy effect alone, so it stays
+            -- and applies in layer 7a, over this (CR 613.4a, Master of Etherium).
+            PC.characteristicPT = PC.characteristicPT base
           }
-      write o = o {Object.bindings = Binding.setCopy stamped (Object.bindings o)}
+      shape =
+        [ CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness (EntryOption.power option) (EntryOption.toughness option))),
+          CopyException.CardTypes ChangeMode.InAddition (EntryOption.cardTypes option),
+          CopyException.AddSubtypes (EntryOption.subtypes option)
+        ]
+      readOn board =
+        (shaped (Projection.copiableCharacteristicsFaceUp oid (Game.withFlipped False oid board)))
+          { PC.flipped = if Game.hasFlipHalf oid board then Just (shaped (Projection.copiableCharacteristicsFlipped oid board)) else Nothing
+          }
+      stamped = readOn gs
+      turned = do
+        object <- Game.lookupObject oid gs
+        Monad.guard (Seq.null (Game.mergeComponentsOf (Object.source object)))
+        Monad.guard (Maybe.isNothing (Binding.copyEffectOf (Object.bindings object)))
+        readOn (Game.withFaceTurned oid gs) <$ Game.turnedObject object gs
+      write o =
+        o
+          { Object.bindings = case turned of
+              Just other -> Binding.setTurnedCopy (Just other) (Binding.setOwnCopy stamped (Object.bindings o))
+              Nothing -> Binding.setCopy stamped (Object.bindings o)
+          }
       -- A row following its source's host is not among them: what an
       -- entering object is attached to is decided as it enters, so no such
       -- row covers it yet.

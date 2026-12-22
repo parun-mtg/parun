@@ -152,7 +152,6 @@ import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlanarRollCause as PlanarRollCause
 import qualified Parun.Types.Planeswalk as Planeswalk
 import qualified Parun.Types.PlaneswalkCause as PlaneswalkCause
-import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerChoice as PlayerChoice
@@ -682,11 +681,6 @@ removeCountersAmong resolving source controller legal (RemoveCountersAmong.MkRem
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
       permanents = Slots.objectRefObjects legal resolving controller source gs fromRef
-      slotPlayers = case fromRef of
-        ObjectRef.InSlot slot -> do
-          Recipient.ToPlayer pid <- Set.toList (Map.findWithDefault Set.empty slot legal)
-          pure pid
-        _ -> []
       decider = Decide.deciderFor controller gs
       asked quantity = case Quantity.evaluateFor viewOf context gs resolving source quantity of
         Just n | n > 0 -> Integer.toNaturalSaturating n
@@ -725,16 +719,7 @@ removeCountersAmong resolving source controller legal (RemoveCountersAmong.MkRem
       let offered = Common.removableAmong gs which permanents
           -- CR 122.1: a player the slot names carries counters too (Price of
           -- Betrayal's "or opponent"), divided through the player prompt.
-          carried =
-            Map.filter
-              (not . Map.null)
-              ( Map.fromList
-                  ( do
-                      pid <- slotPlayers
-                      Just player <- [Map.lookup pid (GameState.players gs)]
-                      pure (pid, Map.filter (> 0) (Player.counters player))
-                  )
-              )
+          carried = Common.removableFromPlayers gs legal which fromRef
           -- An answer that does not add up takes the default division, the
           -- one-kind arm's posture: none under a ceiling or a floor of zero.
           divideMixed spread owed = do

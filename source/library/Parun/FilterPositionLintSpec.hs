@@ -2029,7 +2029,7 @@ castTriggerCriteria card =
         pure f
 
 -- The restrictions of this face's CR 608.2g cast offers, each among cardFilters'
--- OutsideTheGameFramed positions.
+-- ResolvedMatchFramed positions.
 offerRestrictionCriteria :: Face.Face Card.Type.Card -> [Filter.Type.Filter Keyword.Keyword]
 offerRestrictionCriteria card =
   do
@@ -2042,7 +2042,7 @@ offerRestrictionCriteria card =
 choiceCriteria :: Face.Face Card.Type.Card -> [Filter.Type.Filter Keyword.Keyword]
 choiceCriteria card =
   do
-    Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _) <- CardSpec.cardAuthoredEffects card
+    Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _ _) <- CardSpec.cardAuthoredEffects card
     pure (ChosenPermanents.filter choice)
 
 -- The criteria of this face's activated abilities' CR 701.9a discard costs,
@@ -2160,16 +2160,12 @@ ofBoundTag = Text.pack "OfBound"
 -- and Parun.Engine.Target.slotContext fill Filter.Context.slotMeasures too, as
 -- does Parun.Engine.Event.Match for an AttachingHostFramed Filter, and
 -- Parun.Engine.Resolve.Arms.Objects.affectPlayers bakes it to a literal in a
--- StoredPlayerEffectFramed one, so the operand is a silent False elsewhere. A
--- CR 608.2g cast offer's restriction (offerRestrictionCriteria) is admitted
--- alone among its OutsideTheGameFramed siblings: offerCastOnce matches it in
--- effectContext (Baral and Kari Zev's "lesser mana value"). The second number
--- is the offence.
+-- StoredPlayerEffectFramed one, so the operand is a silent False elsewhere. The
+-- second number is the offence.
 ofBoundCounts :: CardSpec.Surveyed -> (Int, Int)
 ofBoundCounts card =
   let total wanted = Foldable.sum (fmap (\(_, f) -> filterAtoms ofBoundTag f) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.SourceHostFramed, CardSpec.ClauseGateFramed, CardSpec.SearchFramed, CardSpec.ResolvedMatchFramed, CardSpec.HandSweepFramed, CardSpec.AttachingHostFramed, CardSpec.StoredPlayerEffectFramed, CardSpec.InTargetSlot] == wanted) (CardSpec.surveyedFilters card)))
-      inside = Foldable.sum (fmap (filterAtoms ofBoundTag) (offerRestrictionCriteria (CardSpec.surveyedFace card)))
-   in (total True + inside, total False - inside)
+   in (total True, total False)
 
 -- The atom outside those positions, or the traversal and the codec disagreeing
 -- about how many the card holds -- boundCreatureTypeOffends' two offences.
@@ -3179,6 +3175,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Voidstone Gargoyle", 2), -- its printed player ability and its activation prohibition's affected set
         ("Petrified Hamlet", 2), -- its activation prohibition's and static ability's affected sets
         ("Sorcerous Spyglass", 1), -- its activation prohibition's affected set
+        ("Disruptor Flute", 2), -- its printed player ability and its activation prohibition's affected set
         ("Stain the Mind", 1), -- its own search
         ("Memoricide", 1), -- its own search
         ("Infinite Obliteration", 1), -- its own search
@@ -3329,6 +3326,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Assembly Hall", 1), -- its search's filter, against its revealed card
         ("Ringsight", 1), -- its search's filter, Color against a legendary creature you control
         ("Lobotomy", 1), -- its search's filter, against its chosen card
+        ("Canoptek Wraith", 1), -- Lobotomy's wording: its search's filter, against its chosen land
         ("Extirpate", 1), -- its search's filter, against its graveyard target
         ("Dichotomancy", 1), -- its search's filter, against its loop's member
         ("Mimeofacture", 1), -- its search's filter, against its target
@@ -4967,7 +4965,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           ]
         -- CR 208.2b's option, distinct P/T so nothing here is a numeric
         -- coincidence, and the keyword is the only thing carrying a Filter.
-        optionWith keywords = EntryOption.MkEntryOption 2 5 keywords Set.empty
+        optionWith keywords = EntryOption.MkEntryOption 2 5 keywords Set.empty Set.empty
     -- Ordered FIRST, and CR 115.10a's half of the claim: the atom whose offence
     -- is the mirror of the others' is rejected at all three sites a keyword's
     -- Filter is reached from. A site that lost the tag reddens under its own

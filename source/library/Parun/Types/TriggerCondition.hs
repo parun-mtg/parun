@@ -332,10 +332,10 @@ data TriggerCondition
     -- being the one that does not (Parun.Engine.Resolve.Common.applyClauseEffects), so
     -- Parun.Engine.Event.Trigger.delayedPending fires it once at the next gather.
     --
-    -- Not implemented: CR 603.12a's first sentence, "once for each of those
-    -- times", which rule 603.12's other printed form ("when [something happens]
-    -- this way") reaches -- that event is no payment and can occur several times
-    -- in one resolution, where this fires once (#2121).
+    -- CR 603.12a's "once for each of those times" is one arm per occurrence:
+    -- the arm sits in a loop over them, Nihiloor's per opponent and Etched
+    -- Slith's per counter placed (ruling 2024-06-07), which the scenarios
+    -- named under-doubling-season prove.
     Reflexive
   | -- | CR 603.2: "whenever [a permanent] <acts>" (Renegade Krasis, Wildgrowth
     -- Walker), the actor being the bearer itself or one the Filter admits, per

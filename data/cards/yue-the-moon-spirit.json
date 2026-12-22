@@ -33,18 +33,18 @@
                         "type": "OfferCast",
                         "value": {
                           "offer": {
+                            "restriction": {
+                              "type": "Not",
+                              "value": {
+                                "type": "HasCardType",
+                                "value": "Creature"
+                              }
+                            },
                             "withoutPayingManaCost": true
                           },
                           "ref": {
                             "type": "EachCardInHiddenZone",
                             "value": {
-                              "filter": {
-                                "type": "Not",
-                                "value": {
-                                  "type": "HasCardType",
-                                  "value": "Creature"
-                                }
-                              },
                               "scope": {
                                 "type": "Scoped",
                                 "value": {

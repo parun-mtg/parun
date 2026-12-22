@@ -46,25 +46,25 @@
                     "type": "OfferCast",
                     "value": {
                       "offer": {
+                        "restriction": {
+                          "type": "Shares",
+                          "value": {
+                            "anchor": {
+                              "type": "Bound",
+                              "value": {
+                                "slot": "target"
+                              }
+                            },
+                            "trait": {
+                              "type": "CardType"
+                            }
+                          }
+                        },
                         "withoutPayingManaCost": true
                       },
                       "ref": {
                         "type": "EachCardInHiddenZone",
                         "value": {
-                          "filter": {
-                            "type": "Shares",
-                            "value": {
-                              "anchor": {
-                                "type": "Bound",
-                                "value": {
-                                  "slot": "target"
-                                }
-                              },
-                              "trait": {
-                                "type": "CardType"
-                              }
-                            }
-                          },
                           "scope": {
                             "type": "Scoped",
                             "value": {

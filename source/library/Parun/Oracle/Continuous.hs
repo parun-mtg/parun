@@ -231,6 +231,9 @@ powerToughness context power toughness =
             counted <- case Maybe.catMaybes [pc, tc] of
               c : cs | Foldable.all (== c) cs -> [c]
               _ -> []
+            -- A literal side counts nothing, so only a zero one stands beside a
+            -- count: "+X/+1" is not "+1/+1 for each" (Cranial Ram).
+            Monad.guard (Foldable.all (\(n, c) -> n == 0 || Maybe.isJust c) [(pn, pc), (tn, tc)])
             a <- Target.amounts context counted
             e <- do
               Target.ForEach 1 e <- [Target.reading a]

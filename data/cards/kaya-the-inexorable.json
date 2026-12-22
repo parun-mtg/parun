@@ -273,6 +273,10 @@
                                                   "type": "OfferCast",
                                                   "value": {
                                                     "offer": {
+                                                      "restriction": {
+                                                        "type": "HasSupertype",
+                                                        "value": "Legendary"
+                                                      },
                                                       "withoutPayingManaCost": true
                                                     },
                                                     "ref": {
@@ -303,10 +307,6 @@
                                                                 "value": "Exile"
                                                               }
                                                             ]
-                                                          },
-                                                          {
-                                                            "type": "HasSupertype",
-                                                            "value": "Legendary"
                                                           }
                                                         ]
                                                       }

@@ -126,24 +126,21 @@
                       {
                         "type": "OfferCast",
                         "value": {
+                          "offer": {
+                            "restriction": {
+                              "type": "HasSubtype",
+                              "value": "Ally"
+                            }
+                          },
                           "ref": {
                             "type": "EachCardInExiledPile",
                             "value": {
                               "filter": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "HasSubtype",
-                                    "value": "Ally"
-                                  },
-                                  {
-                                    "type": "HeldBy",
-                                    "value": {
-                                      "holder": "Owner",
-                                      "relation": "You"
-                                    }
-                                  }
-                                ]
+                                "type": "HeldBy",
+                                "value": {
+                                  "holder": "Owner",
+                                  "relation": "You"
+                                }
                               },
                               "pile": {
                                 "type": "OwnAbilities"

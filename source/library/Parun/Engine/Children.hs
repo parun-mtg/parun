@@ -301,6 +301,7 @@ import qualified Parun.Types.ForEachNumber as ForEachNumber
 import qualified Parun.Types.ForbidAttack as ForbidAttack
 import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
 import qualified Parun.Types.ForbiddenAct as ForbiddenAct
+import qualified Parun.Types.ForbiddenCausing as ForbiddenCausing
 import qualified Parun.Types.ForbiddenPayment as ForbiddenPayment
 import qualified Parun.Types.ForetellCost as ForetellCost
 import qualified Parun.Types.FreeCast as FreeCast
@@ -1467,8 +1468,8 @@ effectChildren c effect = case effect of
   Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom pool named) -> fmap (Effect.ChoosePlayerAtRandom . ChoosePlayerAtRandom.MkChoosePlayerAtRandom pool) (onSlot c named)
   Effect.ChooseDamageSource (ChooseDamageSource.MkChooseDamageSource filter_ named) -> fmap Effect.ChooseDamageSource (ChooseDamageSource.MkChooseDamageSource <$> onFilter c filter_ <*> onSlot c named)
   Effect.ChooseCastSpell (ChooseCastSpell.MkChooseCastSpell filter_ caster cast) -> fmap Effect.ChooseCastSpell (ChooseCastSpell.MkChooseCastSpell <$> onFilter c filter_ <*> onSlot c caster <*> onSlot c cast) <* onLooksBack c HistoryRead.Casts
-  Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents permanents named pileChooser rest linked) ->
-    fmap Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents <$> onChosenPermanents c permanents <*> onSlot c named <*> traverse (onPlayer c) pileChooser <*> traverse (onSlot c) rest <*> pure linked)
+  Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents permanents named pileChooser rest linked act) ->
+    fmap Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents <$> onChosenPermanents c permanents <*> onSlot c named <*> traverse (onPlayer c) pileChooser <*> traverse (onSlot c) rest <*> pure linked <*> pure act)
   Effect.ChooseGroup (ChooseGroup.MkChooseGroup among named about chooser selection) -> fmap Effect.ChooseGroup (ChooseGroup.MkChooseGroup <$> groupingChildren c among <*> onSlot c named <*> traverse (onObjectRef c) about <*> onPlayer c chooser <*> pure selection)
   Effect.RollDie (RollDie.MkRollDie sides count ignore modifier reading named other roller extreme store) ->
     fmap
@@ -2629,8 +2630,8 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.PlayLandsFrom from -> PlayerEffect.PlayLandsFrom <$> playerZone c from
   PlayerEffect.PlotFrom (PlotFromZone.MkPlotFromZone from matching) ->
     fmap PlayerEffect.PlotFrom (PlotFromZone.MkPlotFromZone <$> playerZone c from <*> playerFilter c matching)
-  PlayerEffect.PayRatherThanManaCost (FreeCast.MkFreeCast spells price instead amount from onlyNth limit) ->
-    fmap PlayerEffect.PayRatherThanManaCost (FreeCast.MkFreeCast <$> playerFilter c spells <*> pure price <*> traverse (playerCostComponent c) instead <*> traverse (playerQuantity c) amount <*> pure from <*> traverse (onlyNthChildren c HistoryRead.Casts) onlyNth <*> pure limit)
+  PlayerEffect.PayRatherThanManaCost (FreeCast.MkFreeCast spells price instead amount from onlyNth limit asThoughFlash) ->
+    fmap PlayerEffect.PayRatherThanManaCost (FreeCast.MkFreeCast <$> playerFilter c spells <*> pure price <*> traverse (playerCostComponent c) instead <*> traverse (playerQuantity c) amount <*> pure from <*> traverse (onlyNthChildren c HistoryRead.Casts) onlyNth <*> pure limit <*> pure asThoughFlash)
   PlayerEffect.CantGetCounters _ -> pure effect
   -- CR 705.3: "the first coin you flip each turn" counts the turn's flips.
   PlayerEffect.StateCoinFlip (StatedFlip.MkStatedFlip _ _ firstEachTurn) -> effect <$ Monad.when firstEachTurn (playerLooksBack c HistoryRead.CoinFlips)
@@ -2647,7 +2648,8 @@ playerEffectChildren c effect = case effect of
     ForbiddenAct.LoseLife -> pure effect
     ForbiddenAct.MoreThanEachTurn {} -> pure effect
     ForbiddenAct.BecomeMonarch -> pure effect
-    ForbiddenAct.CausedTo {} -> pure effect
+    ForbiddenAct.CausedTo (ForbiddenCausing.MkForbiddenCausing act cause kind matching) ->
+      PlayerEffect.Cant . ForbiddenAct.CausedTo . ForbiddenCausing.MkForbiddenCausing act cause kind <$> playerFilter c matching
   PlayerEffect.Precluded _ -> pure effect
   PlayerEffect.Shows grant -> (\matching -> PlayerEffect.Shows grant {Shows.matching = matching}) <$> traverse (playerFilter c) (Shows.matching grant)
   PlayerEffect.RevealsDraw _ -> pure effect
@@ -2884,8 +2886,8 @@ chosenQualityChildren onListed onListedColor onCards quality = case quality of
 
 -- | One option an entering permanent may be (CR 208.2b).
 entryOptionChildren :: (Applicative f) => ReplacementChildren card ability effect f -> EntryOption.EntryOption -> f EntryOption.EntryOption
-entryOptionChildren c (EntryOption.MkEntryOption power toughness keywords subtypes) =
-  EntryOption.MkEntryOption power toughness <$> traverseSet (replacementKeyword c) keywords <*> traverseSet (replacementSubtype c) subtypes
+entryOptionChildren c (EntryOption.MkEntryOption power toughness keywords subtypes cardTypes) =
+  EntryOption.MkEntryOption power toughness <$> traverseSet (replacementKeyword c) keywords <*> traverseSet (replacementSubtype c) subtypes <*> pure cardTypes
 
 -- | The price an entering permanent's controller may pay to avoid entering tapped (CR 614.1c).
 entryPriceChildren :: (Applicative f) => ReplacementChildren card ability effect f -> EntryPrice.EntryPrice -> f EntryPrice.EntryPrice
@@ -2924,7 +2926,7 @@ drawRewriteChildren c rewrite = case rewrite of
   DrawRewrite.Dredge _ -> pure rewrite
   DrawRewrite.YouDraw -> pure rewrite
   DrawRewrite.OthersMayPayLife _ -> pure rewrite
-  DrawRewrite.FromGraveyardOrLose -> pure rewrite
+  DrawRewrite.FromGraveyardOrLose filter_ destination -> fmap (\rewritten -> DrawRewrite.FromGraveyardOrLose rewritten destination) (replacementFilter c filter_)
   DrawRewrite.RevealUntilChosenKind _ -> pure rewrite
   DrawRewrite.DrawInstead _ -> pure rewrite
   DrawRewrite.DiscardThenDrawOrMill -> pure rewrite

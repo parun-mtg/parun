@@ -41,6 +41,7 @@
                       {
                         "type": "ChoosePermanents",
                         "value": {
+                          "act": "Exile",
                           "permanents": {
                             "filter": {
                               "type": "And",

@@ -463,12 +463,16 @@ offerCastOnce runSubgame context fits named caster optionality verb retake offer
               | CastOffer.reduction offer == 0 = if Foldable.null applied then Cost.candidateCostsGiven True (Projection.project oid proposed) (Cost.asSpellProjected caster oid proposed) caster name oid proposed else applied
               | otherwise = fmap lessened (if Foldable.null applied then Cost.candidateCostsGiven True (Projection.project oid proposed) (Cost.asSpellProjected caster oid proposed) caster name oid proposed else applied)
             announced = if CastOffer.reduction offer == 0 then applied else candidates
-            -- CR 712.1 asks of the card, which the printed face's view cannot.
-            faceView = (Projection.viewOfCard face) {Filter.doubleFaced = Game.isDoubleFacedCard oid gs}
+            -- CR 601.3e: the spell this half would be, under its caster and the
+            -- continuous effects that would reach it there. The scenario
+            -- anrakyr-the-traveller-casts-a-creature-spell-encroaching-mycosynth-makes-an-artifact
+            -- proves the effects; no scenario observes the move to the stack
+            -- (Game.asSpell), kept because the rule states it.
+            faceView = Projection.viewOfSpell caster oid (Game.asSpell caster oid proposed)
             -- CR 702.85a's second condition, asked of THIS HALF: the offer may
             -- state a quality the resulting spell must have, and CR 709.3a makes
-            -- that a per-half question like the two above. Against the face's own
-            -- view and the resolution's context, so a source-comparing atom reads
+            -- that a per-half question like the two above. Against `faceView`
+            -- and the resolution's context, so a source-comparing atom reads
             -- the same source the reference did. An offer stating none narrows
             -- nothing. `fits` is the repetition's total asking the same half
             -- (CastRepetition.WithinTotal, or UpTo with a total).
@@ -2365,7 +2369,7 @@ activateWhileRolling runSubgame pid oid ability = Common.withEnteringHeldOff . E
       spendable = Cost.announcing (ActivatedAbility.cost ability) (ActivationRestriction.spendable oid (ActivatedAbility.restrictions ability) before)
   (announced, _, _) <- Cost.announce (PaymentSubject.Activating oid AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp spendable) ManaSpending.AsProduced pid oid (Cost.substitutedManas (Cost.statedSubstitutions (Cost.Type.components totalled) Map.empty pid oid before) (Cost.totalManas gathered)) totalled
   adjustments <- Cost.announceReductions pid oid before announced gathered
-  (payment, _) <- Cost.paySubstituting (const False) (performManaAbility runSubgame) before [] PaymentMoment.OutsideResolution (PaymentSubject.Activating oid AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp spendable) Nothing ManaSpending.AsProduced pid oid (Cost.announceSubstitutions Cost.statedSubstitutions pid oid) (Cost.substitutesOffered Cost.statedSubstitutions pid oid (Cost.totalWith adjustments announced)) (Cost.totalWith adjustments announced)
+  (payment, _, _) <- Cost.paySubstituting (const False) (performManaAbility runSubgame) before [] PaymentMoment.OutsideResolution (PaymentSubject.Activating oid AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp spendable) Nothing ManaSpending.AsProduced pid oid (Cost.announceSubstitutions Cost.statedSubstitutions pid oid) (Cost.substitutesOffered Cost.statedSubstitutions pid oid (Cost.totalWith adjustments announced)) (Cost.totalWith adjustments announced)
   case payment of
     -- CR 734.1: the payment reversed the activation back to `before` itself.
     Payment.Unpaid -> pure False
@@ -2594,7 +2598,7 @@ jointOffer resolving source controller offer legal committed gate team = do
             CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed n)) criterion _) -> do
               -- None from a member this resolution can't cause to sacrifice
               -- (Tamiyo, Collector of Tales).
-              let pools = fmap (\payer -> (payer, if PlayerEffect.prohibitsBeingCausedTo CausedAct.Sacrifice payer controller gs then [] else Replacement.sacrificeCandidates (Just payer) slots payer (Just source) criterion gs)) team
+              let pools = fmap (\payer -> (payer, Common.causable CausedAct.Sacrifice payer resolving source controller gs (Replacement.sacrificeCandidates (Just payer) slots payer (Just source) criterion gs))) team
                   pool = Foldable.concatMap snd pools
                   part picked = CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed (Natural.length picked))) (Filter.Type.And [criterion, among picked]) Set.empty)
               offered (Natural.length pool >= n) $ do

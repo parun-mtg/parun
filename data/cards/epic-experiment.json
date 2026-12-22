@@ -57,15 +57,33 @@
                     "value": {
                       "offer": {
                         "restriction": {
-                          "type": "Measures",
-                          "value": {
-                            "comparison": "AtMost",
-                            "measure": "ManaValue",
-                            "operand": {
-                              "type": "AmountInSlot",
-                              "value": "X"
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "Or",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Instant"
+                                },
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Sorcery"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "Measures",
+                              "value": {
+                                "comparison": "AtMost",
+                                "measure": "ManaValue",
+                                "operand": {
+                                  "type": "AmountInSlot",
+                                  "value": "X"
+                                }
+                              }
                             }
-                          }
+                          ]
                         },
                         "withoutPayingManaCost": true
                       },
@@ -73,17 +91,8 @@
                         "type": "EachCardFromAmong",
                         "value": {
                           "filter": {
-                            "type": "Or",
-                            "value": [
-                              {
-                                "type": "HasCardType",
-                                "value": "Instant"
-                              },
-                              {
-                                "type": "HasCardType",
-                                "value": "Sorcery"
-                              }
-                            ]
+                            "type": "And",
+                            "value": []
                           },
                           "slot": "exiled"
                         }

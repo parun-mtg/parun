@@ -125,23 +125,27 @@
                     "type": "OfferCast",
                     "value": {
                       "offer": {
+                        "restriction": {
+                          "type": "Or",
+                          "value": [
+                            {
+                              "type": "HasCardType",
+                              "value": "Instant"
+                            },
+                            {
+                              "type": "HasCardType",
+                              "value": "Sorcery"
+                            }
+                          ]
+                        },
                         "withoutPayingManaCost": true
                       },
                       "ref": {
                         "type": "EachCardFromAmong",
                         "value": {
                           "filter": {
-                            "type": "Or",
-                            "value": [
-                              {
-                                "type": "HasCardType",
-                                "value": "Instant"
-                              },
-                              {
-                                "type": "HasCardType",
-                                "value": "Sorcery"
-                              }
-                            ]
+                            "type": "And",
+                            "value": []
                           },
                           "slot": "revealed"
                         }

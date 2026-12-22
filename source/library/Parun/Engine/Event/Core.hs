@@ -3302,13 +3302,21 @@ apply settle batch applied batchPrevented candidate event =
               Monad.when (Foldable.elem oid (Game.zoneMembers Zone.Library pid after)) (changeZone settle oid Zone.Graveyard)
             pure Nothing
       -- CR 614.6 / 104.3e: Forbidden Crypt's "return a card from your graveyard
-      -- to your hand instead. If you can't, you lose the game." The draw never
-      -- happens, so an empty library loses nothing by CR 704.5b (CR 614.11).
+      -- to your hand instead. If you can't, you lose the game", and Out of the
+      -- Tombs' creature card to the battlefield. The draw never happens, so an
+      -- empty library loses nothing by CR 704.5b (CR 614.11).
       --
-      -- The drawer picks among the cards (not tokens) in their own graveyard;
-      -- with one there is nothing to ask. The card's ruling makes "can't" cover
-      -- a return that does not reach the hand as well as an empty graveyard; that
-      -- half is a regression fence, since no test replaces the return.
+      -- The drawer picks among the admitted cards (not tokens) in their own
+      -- graveyard; with one there is nothing to ask. CR 608.2d: a card that
+      -- can't enter the battlefield is not offered.
+      --
+      -- Forbidden Crypt's ruling makes "can't" cover a return that does not
+      -- arrive as well as an empty offer. A card that arrived and has already
+      -- left again (Land Equilibrium's sacrifice) was returned, and its id names
+      -- nothing (CR 400.7). data/scenarios/out-of-the-tombs proves each.
+      --
+      -- Moved through changeZonesTogether, so what the entry runs is done
+      -- before the next draw (CR 614.11a).
       --
       -- The loss is QUEUED, GameLossR's reason: this module is below the one
       -- that takes a player out of the game. It runs before the next draw of
@@ -3316,12 +3324,15 @@ apply settle batch applied batchPrevented candidate event =
       -- replacement makes in a draw's place, and otherwise before the next
       -- instruction or state-based action check. data/scenarios/replacement's
       -- cr-614-11a-forbidden-crypt-s-loss-meets-lich-s-mirror-* prove it.
-      DrawRewrite.FromGraveyardOrLose -> do
+      DrawRewrite.FromGraveyardOrLose filter_ destination -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         gs <- State.get
-        let cards = Game.cardsIn Zone.Graveyard pid gs
+        let context = Replacement.candidateContext gs candidate
+            viewOf = Projection.viewsOf gs
+            enterable oid = destination /= Zone.Battlefield || not (EntryRestriction.prohibited oid Zone.Graveyard gs || EntryRestriction.prohibitedArrival (Just pid) oid gs)
+            cards = filter (\oid -> Filter.matches context (viewOf oid) filter_ && enterable oid) (Game.cardsIn Zone.Graveyard pid gs)
         picked <- Game.chooseAmong (\decider who pool -> Prompt.ChooseCardInGraveyard decider who (ReplacementCandidate.source candidate) pool Seq.empty) pid cards
-        arrived <- maybe (pure Seq.empty) (\oid -> changeZoneReturning settle oid Zone.Hand) picked
+        arrived <- fmap Foldable.fold (changeZonesTogether settle (fmap (\oid -> (oid, destination)) (Foldable.toList picked)))
         after <- State.get
         let loss =
               PendingReplacementEffect.MkPendingReplacementEffect
@@ -3336,7 +3347,7 @@ apply settle batch applied batchPrevented candidate event =
                   PendingReplacementEffect.spent = Step.spentWith candidate applied
                 }
             queue g = g {GameState.stored = (GameState.stored g) {StoredEffects.pendingReplacementEffects = StoredEffects.pendingReplacementEffects (GameState.stored g) |> loss}}
-        Monad.unless (Foldable.any (\x -> Foldable.elem x (Game.zoneMembers Zone.Hand pid after)) arrived) (State.modify' queue)
+        Monad.unless (Foldable.any (\x -> maybe True (== destination) (Game.zoneOf x after)) arrived) (State.modify' queue)
         pure Nothing
       -- CR 614.1a / 701.20a: Abundance's "you may instead choose land or
       -- nonland and reveal cards from the top of your library until you reveal
@@ -3411,7 +3422,7 @@ apply settle batch applied batchPrevented candidate event =
         gs <- State.get
         -- Where the rules leave nothing to ask, don't prompt: a discard CR
         -- 101.2 refuses (Tamiyo, Collector of Tales) has no card to choose.
-        let held = if Caused.causedActProhibited CausedAct.Discard pid gs gs then [] else Game.cardsIn Zone.Hand pid gs
+        let held = filter (not . Caused.causedActProhibited CausedAct.Discard pid gs gs) (Game.cardsIn Zone.Hand pid gs)
         picked <- case held of
           [] -> pure Nothing
           [only] -> pure (Just only)
@@ -4844,6 +4855,13 @@ changeZoneReturning settle oid requestedDest = changeZoneAttaching settle Nothin
 changeZoneAttaching :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> Zone.Zone -> LibraryPosition.LibraryPosition -> Maybe Recipient.Recipient -> TapState.TapState -> Map.Map EntryCounter.EntryCounter Natural.Type.Natural -> Maybe PlayerId.PlayerId -> Maybe CardName.CardName -> Facing.Facing -> Bool -> Bool -> CarryOver.CarryOver -> Bool -> Seq.Seq (ObjectId.ObjectId, Modification.Modification (GrantedAbility.Type.GrantedAbility Card.Type.Card)) -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
 changeZoneAttaching settle = changeZoneWithCause settle Nothing Nothing
 
+-- CR 704.8 / 608.2f: the board `oid`'s move in a batch is judged on: the one
+-- the batch began on where it holds the object, else the live one.
+batchBoard :: ObjectId.ObjectId -> Maybe GameState.GameState -> GameState.GameState -> GameState.GameState
+batchBoard oid asOf gs = case asOf of
+  Just before | Maybe.isJust (Game.lookupObject oid before) -> before
+  _ -> gs
+
 -- changeZoneAttaching with the two things only one door each states: `discarded`,
 -- and `tappedIf`, EntryRiders.tappedIf's condition, changeZoneEnteringIn's.
 changeZoneWithCause :: Settle.Settle -> Maybe DiscardCause.DiscardCause -> Maybe (Filter.Type.Filter Keyword.Type.Keyword) -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> Zone.Zone -> LibraryPosition.LibraryPosition -> Maybe Recipient.Recipient -> TapState.TapState -> Map.Map EntryCounter.EntryCounter Natural.Type.Natural -> Maybe PlayerId.PlayerId -> Maybe CardName.CardName -> Facing.Facing -> Bool -> Bool -> CarryOver.CarryOver -> Bool -> Seq.Seq (ObjectId.ObjectId, Modification.Modification (GrantedAbility.Type.GrantedAbility Card.Type.Card)) -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
@@ -4897,6 +4915,13 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
     -- data/scenarios/leaves-trigger's "a card moved from a library into a
     -- library" the library's.
     Just obj | Entry.alreadyIn oid obj requestedDest gs -> Entry.stayPut oid obj requestedDest requestedPosition False
+    -- CR 101.2 / 701.13a: an effect says the spell or ability exiling this
+    -- can't cause it (The Master, Multiplied). Asked of the destination the
+    -- instruction names, so a move a replacement redirects into exile still
+    -- happens: that exile is the replacement's. Judged on the batch's board
+    -- (CR 608.2f), so an effect leaving in the batch still speaks. The
+    -- scenarios named for The Master prove it.
+    Just _ | requestedDest == Zone.Exile, Caused.exileProhibited gs (batchBoard oid asOf gs) oid -> pure Seq.empty
     Just obj -> do
       let pid = Object.owner obj
           fromZone = Object.zone obj
@@ -4909,9 +4934,7 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
           -- Live for an id the batch board does not hold: destroyIn follows the
           -- object its replacement loop settled on, which CR 614.6 lets a
           -- rewrite redirect to one that board never held.
-          lki = case asOf of
-            Just before | Maybe.isJust (Game.lookupObject oid before) -> before
-            _ -> gs
+          lki = batchBoard oid asOf gs
           -- CR 608.2h: last known information -- the object as it exists in the
           -- zone it is LEAVING, read off `lki` by the one builder every road out
           -- of the game shares (lastKnownFrom). The fallback to `obj` is
@@ -6414,7 +6437,7 @@ sacrificeIn settle cause asOf victims = Record.simultaneously $ do
           -- CR 101.2 again, over the player: an effect says the spell or
           -- ability causing this sacrifice can't cause it (Tamiyo, Collector
           -- of Tales). The cause is the live one (Scratch.causing).
-          | Caused.causedActProhibited CausedAct.Sacrifice pid live gs -> pure ()
+          | Caused.causedActProhibited CausedAct.Sacrifice pid live gs oid -> pure ()
           | otherwise -> do
               -- CR 601.2: the casts under way, each spell's keywords read
               -- now, the moment the sacrifice happens.
@@ -6605,7 +6628,7 @@ discardReturning settle cause announcedX pid oid = do
   before <- State.get
   -- CR 101.2: an effect says the spell or ability causing this discard can't
   -- cause it (Tamiyo, Collector of Tales), so nothing moves.
-  if Caused.causedActProhibited CausedAct.Discard pid before before then pure Seq.empty else discardPermitted settle cause announcedX pid oid before
+  if Caused.causedActProhibited CausedAct.Discard pid before before oid then pure Seq.empty else discardPermitted settle cause announcedX pid oid before
 
 -- discardReturning past its CR 101.2 refusal, `before` the board it began on.
 discardPermitted :: Settle.Settle -> DiscardCause.DiscardCause -> Maybe Natural.Type.Natural -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)

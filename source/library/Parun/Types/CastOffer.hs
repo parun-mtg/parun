@@ -72,7 +72,7 @@ data CastOffer = MkCastOffer
     -- adventurer card's other half (Fae of Wishes' Granted, {3}{U} behind a
     -- {1}{U} creature) is the spell whose mana value the rule asks about second.
     --
-    -- Matched in Parun.Engine.Resolve.Effect.offerCast against the FACE's own view
+    -- Matched in Parun.Engine.Resolve.Effect.offerCast against the SPELL's own view
     -- and the resolution's Filter.Context, so an OfSource mana value operand
     -- reads the same source mana value here that the exiling walk read. Also
     -- where any offer's "a spell with mana value ..." goes (Electrodominance),

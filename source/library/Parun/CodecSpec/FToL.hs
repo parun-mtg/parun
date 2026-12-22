@@ -24,6 +24,7 @@ import qualified Parun.Codec.ForEachSpec
 import qualified Parun.Codec.ForbidAttackSpec
 import qualified Parun.Codec.ForbidBeingBlockedSpec
 import qualified Parun.Codec.ForbiddenActSpec
+import qualified Parun.Codec.ForbiddenCausingSpec
 import qualified Parun.Codec.ForbiddenPaymentSpec
 import qualified Parun.Codec.ForetellCostSpec
 import qualified Parun.Codec.FormatSpec
@@ -174,6 +175,7 @@ spec s = do
   Parun.Codec.GameExitSpec.spec s
   Parun.Codec.GameLossRSpec.spec s
   Parun.Codec.ForbiddenActSpec.spec s
+  Parun.Codec.ForbiddenCausingSpec.spec s
   Parun.Codec.ForbiddenPaymentSpec.spec s
   Parun.Codec.LimitedActSpec.spec s
   Parun.Codec.GameOutcomeSpec.spec s

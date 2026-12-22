@@ -267,11 +267,11 @@ timingWith here flash pid oid name gs = case proposedFace oid name gs of
 -- `spell` is Cost.asSpellProjected's answer on `gs`, which cardGatesOk shares
 -- among its conjuncts (#9709); `effects` and `here` are timingOk's.
 cardTimingOk :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> Bool
-cardTimingOk effects here spell pid oid name gs = cardTimingWith here spell (timingOk effects here pid oid name gs) pid oid name gs
+cardTimingOk effects here spell pid oid name gs = cardTimingWith effects here spell (timingOk effects here pid oid name gs) pid oid name gs
 
 -- cardTimingOk over a card window the caller has already answered.
-cardTimingWith :: PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> Bool -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> Bool
-cardTimingWith here spell window pid oid name gs = case proposedFace oid name gs of
+cardTimingWith :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> Bool -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> Bool
+cardTimingWith effects here spell window pid oid name gs = case proposedFace oid name gs of
   Nothing -> False
   Just face ->
     window
@@ -286,11 +286,13 @@ cardTimingWith here spell window pid oid name gs = case proposedFace oid name gs
                     || Keyword.hasSneak (Map.keysSet (PC.keywords here))
                 )
          )
-      -- CR 702.48a: offering's window, and CR 601.3c / 601.3d's card's own
-      -- flash permission, open only while some candidate carrying the window
-      -- exists, and to those candidates only (windowedCandidates).
+      -- CR 702.48a: offering's window, CR 601.3c / 601.3d's card's own flash
+      -- permission, and CR 601.3c's effect lending flash for its alternative
+      -- cost (Primal Prayers), open only while some candidate carrying the
+      -- window exists, and to those candidates only (windowedCandidates).
       || ( ( not (Foldable.null (Keyword.offeringQualities (Map.keysSet (PC.keywords spell))))
                || Foldable.any isFlashPermission (Cost.permissionsOf pid here oid face gs)
+               || PlayerEffect.appliesFlashCost effects
            )
              && Foldable.any CandidateCost.instantSpeed (Cost.candidateCostsGiven False here spell pid name oid gs)
          )
@@ -328,8 +330,8 @@ flashRefusedAt pid oid name candidate lapsed manaValue gs =
 -- (Donatello's Technique, a sorcery, is announceable for its sneak cost there)
 -- and narrows (its printed {2}{U} is not, nor is Kitsune's Technique's sneak
 -- cost in an upkeep). CR 702.48a's offering and a CR 601.3c / 601.3d flash
--- permission (Cost.withFlashPermission) WIDEN it to any time its caster could
--- cast an instant.
+-- permission (Cost.withFlashPermission) or alternative cost (FreeCast's
+-- asThoughFlash) WIDEN it to any time its caster could cast an instant.
 --
 -- A window only a CR 601.3b flash permission opens is open to the candidates
 -- whose own choice leaves it naming the spell (PlayerEffect.flashNamesCandidate):
@@ -5054,6 +5056,9 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                   -- CR 118.8b: how many times each printed optional cost was
                   -- paid, under Binding.optionalCostPaid.
                   paidOptional = Map.fromList (zipWith (\index (_, times) -> (Binding.optionalCostPaid index, Binding.toAmount times)) [0 ..] printedPaid)
+                  -- CR 607.2i: which option of each printed cost choice was
+                  -- announced, under Binding.additionalCostChosen.
+                  paidChoices = Map.fromList (zipWith (\index option -> (Binding.additionalCostChosen index, Binding.toAmount option)) [0 ..] (CandidateCost.printedChoices chosenCandidate))
                   -- CR 118.9: the permission's alternative cost, laid over the
                   -- candidate before its additional costs; `usable` leaves no
                   -- way it refuses, so the fallback is never taken.
@@ -5460,7 +5465,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                                 g
                                   { GameState.objects =
                                       Map.adjust
-                                        (\o -> o {Object.bindings = Map.union (Binding.copyStamps (Object.bindings o)) (stampChooser (Binding.setAnnouncedTargets chosen (Binding.setYou pid (Binding.setTriggerSource sid (Target.stampChoosers slots seats (Target.stampDefendingPlayers sid slots chosen g (Map.unions [paidAlternative, paidOptional, Binding.fromAnnounced counts, Binding.setDivisions divisions (Binding.fromChoices chosen boundX chosenModes)])))))))})
+                                        (\o -> o {Object.bindings = Map.union (Binding.copyStamps (Object.bindings o)) (stampChooser (Binding.setAnnouncedTargets chosen (Binding.setYou pid (Binding.setTriggerSource sid (Target.stampChoosers slots seats (Target.stampDefendingPlayers sid slots chosen g (Map.unions [paidAlternative, paidOptional, paidChoices, Binding.fromAnnounced counts, Binding.setDivisions divisions (Binding.fromChoices chosen boundX chosenModes)])))))))})
                                         sid
                                         (GameState.objects g)
                                   }
@@ -5564,7 +5569,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                               -- The spell's keywords on the board each is asked on,
                               -- which a mana ability in CR 601.2g's window may change.
                               substituting components named p o g = Cost.manaSubstitutions (Cost.asSpellProjected p o g) components named p o g
-                          (payment, substitutedBindings) <- Cost.paySubstituting (const False) perform before (foldMap (pure . snd) assist) PaymentMoment.OutsideResolution (PaymentSubject.Casting sid chosenNarrowing) (Just sid) announcedSpending pid sid assisting follows paidCost
+                          (payment, substitutedBindings, manaPayment) <- Cost.paySubstituting (const False) perform before (foldMap (pure . snd) assist) PaymentMoment.OutsideResolution (PaymentSubject.Casting sid chosenNarrowing) (Just sid) announcedSpending pid sid assisting follows paidCost
                           case payment of
                             -- CR 601.2h: the payment failed, so the cast is illegal
                             -- and CR 734.1 reverses it -- which is what takes the
@@ -5596,7 +5601,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                               -- CR 107.3 / 601.2h: which of the spent mana paid X
                               -- (Object.manaSpentOnX), split off the total as
                               -- confineX split it.
-                              Cost.recordXShares (PaymentSubject.Casting sid chosenNarrowing) announcedSpending pid sid (Slots.hasRead StaticRead.ReadsManaSpentOnX (Card.allEffects face)) (Cost.chosenSplit chosenTotal =<< (Cost.splitX confinement <$> mAmount <*> pure adjustments <*> Cost.Type.mana announcedCost <*> Cost.Type.mana totalledPaid))
+                              Cost.recordXShares manaPayment pid sid (Slots.hasRead StaticRead.ReadsManaSpentOnX (Card.allEffects face)) (Cost.chosenSplit chosenTotal =<< (Cost.splitX confinement <$> mAmount <*> pure adjustments <*> Cost.Type.mana announcedCost <*> Cost.Type.mana totalledPaid))
                               -- CR 702.51c: the creatures tapped to pay for mana in
                               -- this spell's total cost convoked it, so the relation
                               -- is recorded at the payment and a spell that is
