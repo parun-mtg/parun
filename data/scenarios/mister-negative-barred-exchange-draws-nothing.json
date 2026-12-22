@@ -108,7 +108,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 119.7 / 701.12c: bob's Platinum Emperion bars his 3-life gain, so Mister Negative's whole exchange fails and alice draws nothing",
+  "description": "CR 119.7 / 608.2d / 701.12c: bob's Platinum Emperion bars his 3-life gain, so Mister Negative's exchange is not offered and alice draws nothing",
   "note": "Without the bar alice would lose 3 and draw 3; CR 701.12a's all-or-nothing leaves both totals alone.",
   "timeline": [
     {
@@ -141,14 +141,6 @@
     },
     {
       "do": "Pass",
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "ChooseOptional": "Exercises"
-      },
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1

@@ -176,6 +176,7 @@ import qualified Parun.Types.EntryCounter as EntryCounter
 import qualified Parun.Types.EntryLink as EntryLink
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.ExchangeCardZones as ExchangeCardZones
+import qualified Parun.Types.ExchangeSides as ExchangeSides
 import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
 import qualified Parun.Types.Face as Face
@@ -205,6 +206,8 @@ import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LentCards as LentCards
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.LifeExchange as LifeExchange
+import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LimitedAct as LimitedAct
 import qualified Parun.Types.LoggedEvent as LoggedEvent
@@ -254,6 +257,7 @@ import qualified Parun.Types.PlayerCounters as PlayerCounters
 import qualified Parun.Types.PlayerCountersPart as PlayerCountersPart
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerInstruction as PlayerInstruction
+import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
@@ -290,6 +294,7 @@ import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.Sacrificer as Sacrificer
 import qualified Parun.Types.Scratch as Scratch
+import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SearchDestination as SearchDestination
 import qualified Parun.Types.SetHalfLocked as SetHalfLocked
 import qualified Parun.Types.Settle as Settle
@@ -3844,8 +3849,8 @@ conjuredName card = Face.name (NonEmpty.head (Card.Type.faces card))
 -- still an option, so a clause is impossible only when every instruction in it
 -- is -- effectIsImpossible says what that means for one instruction.
 --
--- The exception is CR 121.3's: an option holding a draw by a player who can't
--- draw can't be chosen, whatever else it holds (offersForbiddenDraw). A draw
+-- The exception is offersForbiddenAct's: an option holding a draw, a search or a
+-- life exchange an effect forbids can't be chosen, whatever else it holds. A draw
 -- that only FOLLOWS the choice ("then each player who does draws", Turtles in
 -- Time) is no part of the option, and is written as a later clause.
 --
@@ -3873,20 +3878,35 @@ clauseIsImpossible asked resolving source controller legal gs clause =
         let refs = Slots.effectObjectRefs effect
          in not (Foldable.null refs) && Foldable.all (Map.null . Slots.playerRefSlots) (Slots.effectPlayerRefs effect) && Foldable.all (readsOnly defined) refs
       independent = fmap snd (filter (\(defined, effect) -> not (dependent defined effect)) (zip definedBefore effects))
-   in Foldable.any (offersForbiddenDraw resolving source controller legal gs) effects
+   in Foldable.any (offersForbiddenAct resolving source controller legal gs) effects
         || (not (Foldable.null independent) && Foldable.all (effectIsImpossible asked resolving source controller legal gs) independent)
 
--- CR 121.3 and 121.3a: is this instruction a draw by players an effect says
--- can't draw? The one instruction whose impossibility withholds its whole
--- option, whatever else the option holds: the rule says the choice to draw
--- can't be taken, where CR 609.3 would have the rest carried out. Asked of a
--- dependent instruction too, the answer turning on the drawer alone.
+-- Is this an instruction whose impossibility withholds its whole option,
+-- whatever else the option holds, where CR 609.3 would have the rest carried
+-- out? Asked of a dependent instruction too, the answer turning on the players
+-- alone.
+--
+-- A draw by players who can't draw: CR 121.3 and 121.3a say the choice to draw
+-- can't be taken.
 -- data/scenarios/cant-draw/cr-121-3-a-player-who-can-t-draw-is-not-offered-a-discard-and-draw.json
 -- proves it.
-offersForbiddenDraw :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
-offersForbiddenDraw resolving source controller legal gs effect = case effect of
-  Effect.Draw {} -> effectIsImpossible Feasibility.AsOption resolving source controller legal gs effect
-  _ -> False
+--
+-- A search of libraries that can't be searched: "you can't choose to search, so
+-- you won't shuffle" (Leonin Arbiter's ruling of 2011-01-01), the shuffle being
+-- possible. data/scenarios/corpse-connoisseur-under-leonin-arbiter-is-not-offered-its-search.json
+-- proves it.
+--
+-- A life exchange that can't happen (CR 119.7-8): what follows it is
+-- conditional on it.
+-- data/scenarios/mister-negative-barred-exchange-draws-nothing.json proves it.
+offersForbiddenAct :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
+offersForbiddenAct resolving source controller legal gs effect =
+  let forbidden = effectIsImpossible Feasibility.AsOption resolving source controller legal gs effect
+   in case effect of
+        Effect.Draw {} -> forbidden
+        Effect.Search {} -> forbidden
+        Effect.ExchangeLifeTotals {} -> forbidden
+        _ -> False
 
 -- clauseIsImpossible's per-opcode half: the CR 608.2d question one instruction
 -- at a time.
@@ -3899,7 +3919,8 @@ offersForbiddenDraw resolving source controller legal gs effect = case effect of
 -- still unbound. The one exception is a copy of an earlier clause's slot
 -- naming nothing (Effect.CopyStackObject's arm): "copy the spell" names one
 -- object, and with none there is nothing to choose. Drawing from an empty
--- library is not impossible either (CR 121.3), nor is searching (CR 701.23b's fail to find). Five arms ask more than "nothing at
+-- library is not impossible either (CR 121.3), nor is a search that would find
+-- nothing (CR 701.23b, 701.23g). Five arms ask more than "nothing at
 -- all happens": Effect.Mill, because rule 701.17b states the whole comparison
 -- itself, Effect.Draw under a limit, because rule 121.2b does, and a counted
 -- discard, sacrifice or choice from a graveyard, where an instruction to give up N
@@ -3927,6 +3948,9 @@ effectIsImpossible asked resolving source controller legal gs effect =
         let named = Slots.objectRefObjects legal resolving controller source gs ref
             held = keep (frozenAffected gs named)
          in not (Foldable.null named) && (Foldable.null held || Foldable.all Expiry.unbegun (Expiry.arm (Just resolving) legal controller source duration gs))
+      noneCanChangeLife prohibits ref =
+        let named = Slots.playerRefPlayers legal resolving source controller gs ref
+         in not (Foldable.null named) && Foldable.all (\pid -> prohibits pid gs) named
       nothingTurnsOver ref =
         let named = Slots.objectRefObjects legal resolving controller source gs ref
          in not (Foldable.null named) && not (Foldable.any (turnsOver (Projection.projectAll gs) resolving gs) named)
@@ -4033,7 +4057,23 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Effect.Firebend {} -> False
         Effect.ActivateManaAbilities {} -> False
         Effect.MoveMana {} -> False
-        Effect.Search {} -> False
+        -- CR 101.2 / 608.2d: nobody can choose a search an effect forbids. Only
+        -- where the library is the one place named: the search arm still looks
+        -- through any other, as data/scenarios/
+        -- goldmane-griffin-under-leonin-arbiter-still-finds-in-the-graveyard.json
+        -- proves.
+        Effect.Search payload ->
+          let named = Slots.playerRefPlayers legal resolving source controller gs
+              pairs = do
+                searcher <- named (Search.searcher payload)
+                owner <- case Search.owner payload of
+                  PlayerRef.Candidate -> [searcher]
+                  ref -> named ref
+                pure (searcher, owner)
+           in Search.zones payload == Set.singleton Zone.Library
+                && not (Search.outsideTheGame payload)
+                && not (Foldable.null pairs)
+                && Foldable.all (\(searcher, owner) -> PlayerEffect.prohibitsSearching searcher owner controller gs) pairs
         Effect.ExileAllGraveyards {} -> False
         Effect.RestartGame {} -> False
         Effect.ControlPlayerNext {} -> False
@@ -4166,9 +4206,13 @@ effectIsImpossible asked resolving source controller legal gs effect =
                 Just n | n > 0 -> n > List.genericLength (Game.cardsIn Zone.Hand victim gs)
                 _ -> False
            in not (Foldable.null victims) && Foldable.all shortHanded victims
-        Effect.LoseLife {} -> False
-        Effect.GainLife {} -> False
-        Effect.ExchangeLifeTotals {} -> False
+        -- CR 101.2 / 608.2d, and CR 119.7 for a gain. The prohibition is asked, not
+        -- whether the amount ends at 0: a gain only replaced with nothing can still
+        -- be chosen (Invigorate's ruling of 2020-08-07). The loss is
+        -- docs/decisions/whether-a-player-may-choose-a-loss-of-life-that-cannot-happen.md.
+        Effect.LoseLife payload -> noneCanChangeLife PlayerEffect.prohibitsLosingLife (LifeLoss.player payload)
+        Effect.GainLife payload -> noneCanChangeLife PlayerEffect.prohibitsGainingLife (PlayerQuantity.player payload)
+        Effect.ExchangeLifeTotals payload -> Maybe.isNothing (lifeExchange controller legal gs (LifeExchange.sides payload))
         Effect.ExchangeValues {} -> False
         -- CR 701.12f: an exchange with an empty zone still happens.
         Effect.ExchangeZones {} -> False
@@ -4177,7 +4221,15 @@ effectIsImpossible asked resolving source controller legal gs effect =
         -- and a hand holding no card the filter admits offers nothing to exchange it
         -- with (CR 702.65b).
         Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones one other) -> Foldable.any (\ref -> choosesFromNothing ref || namesOnlyTheGone ref) [one, other]
-        Effect.SetLifeTotal {} -> False
+        -- CR 119.5: reaching the total is a gain or a loss, either of which can be
+        -- forbidden.
+        Effect.SetLifeTotal (PlayerQuantity.MkPlayerQuantity ref quantity) ->
+          let named = Slots.playerRefPlayers legal resolving source controller gs ref
+              barred pid = Maybe.fromMaybe False $ do
+                total <- evaluateForRecipient viewOf context gs resolving source pid quantity
+                life <- Player.life <$> Map.lookup pid (GameState.players gs)
+                pure (barsLifeChange gs pid (total - life))
+           in not (Foldable.null named) && Foldable.all barred named
         -- CR 608.2d: never impossible. Every player the reference can name is one
         -- Game.stillPlaying answered, and a target who has already left the game is an
         -- illegal target CR 608.2b drops before this is asked.
@@ -5239,6 +5291,33 @@ bindAmountSlot resolving source slot n gs =
    in if Map.member holder (GameState.objects gs)
         then gs {GameState.objects = Map.adjust put resolving (Map.adjust put holder (GameState.objects gs))}
         else gs {GameState.detachedBindings = Map.insertWith Map.union resolving (Map.singleton slot binding) (GameState.detachedBindings gs)}
+
+-- CR 119.7 / 119.8: does an effect forbid the gain or loss this delta to a
+-- player's life total is?
+barsLifeChange :: GameState.GameState -> PlayerId.PlayerId -> Integer -> Bool
+barsLifeChange gs pid delta = case compare delta 0 of
+  GT -> PlayerEffect.prohibitsGainingLife pid gs
+  LT -> PlayerEffect.prohibitsLosingLife pid gs
+  EQ -> False
+
+-- CR 701.12c: the two sides of a life exchange, each with the delta that takes
+-- it to the other's previous total, both read off the one `gs`. Nothing where
+-- the exchange won't happen: a side is gone (CR 701.12a) or can't reach its new
+-- total (CR 119.7-8). Shared by the ExchangeLifeTotals arm and
+-- effectIsImpossible, so the offer and the exchange cannot disagree.
+lifeExchange :: PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> ExchangeSides.ExchangeSides -> Maybe ((PlayerId.PlayerId, Integer), (PlayerId.PlayerId, Integer))
+lifeExchange controller legal gs sides = do
+  (this, that) <- case sides of
+    ExchangeSides.WithController slot -> case Slots.legalOne slot legal of
+      Just (Recipient.ToPlayer other) -> Just (controller, other)
+      _ -> Nothing
+    ExchangeSides.BetweenTargets slot -> case Slots.legalMany slot legal of
+      [Recipient.ToPlayer one, Recipient.ToPlayer two] -> Just (one, two)
+      _ -> Nothing
+  let lifeOf pid = maybe 0 Player.life (Map.lookup pid (GameState.players gs))
+      delta = lifeOf that - lifeOf this
+  Monad.guard (not (barsLifeChange gs this delta || barsLifeChange gs that (negate delta)))
+  pure ((this, delta), (that, negate delta))
 
 -- CR 119.5 / 701.12c: move a player's life total by a delta. A DOWNWARD delta is
 -- a life loss and goes through Event.resolveLifeLoss first, CR 614.1's funnel for
