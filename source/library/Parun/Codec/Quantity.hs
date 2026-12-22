@@ -43,6 +43,7 @@ import qualified Parun.Codec.NameStickerTest as NameStickerTest
 import qualified Parun.Codec.ObjectDamage as ObjectDamage
 import qualified Parun.Codec.PhaseSelector as PhaseSelector
 import qualified Parun.Codec.PlayerAction as PlayerAction
+import qualified Parun.Codec.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Codec.PlayerCounterTally as PlayerCounterTally
 import qualified Parun.Codec.PlayerDesignationTally as PlayerDesignationTally
 import qualified Parun.Codec.PlayerRef as PlayerRef
@@ -71,7 +72,7 @@ import qualified Parun.Types.DiscardTally as DiscardTally
 import qualified Parun.Types.DiscardWay as DiscardWayType
 import qualified Parun.Types.Filter as FilterType
 import qualified Parun.Types.PlayerAction as PlayerActionType
-import qualified Parun.Types.PlayerCounterTally as PlayerCounterTallyType
+import qualified Parun.Types.PlayerCounterKind as PlayerCounterKindType
 import qualified Parun.Types.PlayerRecord as PlayerRecord
 import qualified Parun.Types.PlayerRef as PlayerRefType
 import qualified Parun.Types.Quantity as Quantity
@@ -240,7 +241,7 @@ codec =
       Arm.payload "DilemmasFacedThisTurn" PlayerRef.codec (Quantity.Tallied TurnTally.DilemmasFaced) (\x -> case x of Quantity.Tallied TurnTally.DilemmasFaced y -> Just y; _ -> Nothing),
       Arm.payload "CrimesCommittedThisTurn" PlayerRef.codec (Quantity.Tallied TurnTally.CrimesCommitted) (\x -> case x of Quantity.Tallied TurnTally.CrimesCommitted y -> Just y; _ -> Nothing),
       Arm.payload "LandsPlayedThisTurn" landsPlayedCodec (\(excluding, ref) -> Quantity.Tallied (TurnTally.LandsPlayed excluding) ref) (\x -> case x of Quantity.Tallied (TurnTally.LandsPlayed excluding) ref -> Just (excluding, ref); _ -> Nothing),
-      Arm.payload "CountersLostThisTurn" PlayerCounterTally.codec (\(PlayerCounterTallyType.MkPlayerCounterTally ref kind) -> Quantity.Tallied (TurnTally.CountersLost kind) ref) (\x -> case x of Quantity.Tallied (TurnTally.CountersLost kind) ref -> Just (PlayerCounterTallyType.MkPlayerCounterTally ref kind); _ -> Nothing),
+      Arm.payload "CountersLostThisTurn" countersLostCodec (\(kind, ref) -> Quantity.Tallied (TurnTally.CountersLost kind) ref) (\x -> case x of Quantity.Tallied (TurnTally.CountersLost kind) ref -> Just (kind, ref); _ -> Nothing),
       -- CR 119.3's life gained, with only a PlayerRef on the wire for
       -- DilemmasFacedThisTurn's reason above. What is SUMMED is the amounts and
       -- not the events, which is the arm's own reading rather than anything on
@@ -359,6 +360,14 @@ cardsDrawnCodec =
     flip (,)
       <$> Fields.required "player" PlayerRef.codec snd
       <*> Fields.defaulted "turn" WhichTurnType.ThisTurn WhichTurn.codec fst
+
+-- TurnTally.CountersLost's payload: which kind, and whose.
+countersLostCodec :: Codec.Codec (PlayerCounterKindType.PlayerCounterKind, PlayerRefType.PlayerRef)
+countersLostCodec =
+  Fields.object $
+    flip (,)
+      <$> Fields.required "player" PlayerRef.codec snd
+      <*> Fields.required "kind" PlayerCounterKind.codec fst
 
 -- TurnTally.ActionsDone's payload: which acts, and whose.
 actionsDoneCodec :: Codec.Codec (Set.Set PlayerActionType.PlayerAction, PlayerRefType.PlayerRef)

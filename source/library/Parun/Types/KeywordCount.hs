@@ -26,7 +26,7 @@ data KeywordCount keyword
   | -- | How many objects in the scope the filter keeps (Avenger of the Fallen's
     -- "the number of creature cards in your graveyard").
     Tally (KeywordTally.KeywordTally keyword)
-  | -- | CR 122.1: how many counters of a kind a player has (Zuko, Firebending
+  | -- | CR 122.1: how many counters of a kind, or of every kind, a player has (Zuko, Firebending
     -- Master's "the number of experience counters you have").
     PlayerCounters PlayerCounterTally.PlayerCounterTally
   | -- | CR 119.1: a player's life total (Volcano Hellion's "echo {X}, where X

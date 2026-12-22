@@ -52,7 +52,7 @@ spec s = Spec.describe s "Parun.Codec.KeywordCount" $ do
     Common.assertCodec
       s
       codec
-      (KeywordCount.PlayerCounters PlayerCounterTally.MkPlayerCounterTally {PlayerCounterTally.player = PlayerRef.Relative PlayerRelation.You, PlayerCounterTally.kind = PlayerCounterKind.Experience})
+      (KeywordCount.PlayerCounters PlayerCounterTally.MkPlayerCounterTally {PlayerCounterTally.player = PlayerRef.Relative PlayerRelation.You, PlayerCounterTally.kind = Just PlayerCounterKind.Experience})
       " {\"type\":\"PlayerCounters\",\"value\":{\"kind\":\"Experience\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
   -- Ulamog, the Defiler's "the number of +1/+1 counters on it".
   Spec.it s "ObjectCounters carries a kind" $

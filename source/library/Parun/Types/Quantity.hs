@@ -176,8 +176,8 @@ data Quantity
     Devotion Devotion.Devotion
   | -- | CR 700.8a: how many creatures are in that player's party, 0 to 4.
     PartySize PlayerRef.PlayerRef
-  | -- | CR 122.1: how many counters of that kind that player has; an absent
-    -- kind reads 0.
+  | -- | CR 122.1: how many counters of that kind, or of every kind summed,
+    -- that player has; an absent kind reads 0.
     PlayerCounters PlayerCounterTally.PlayerCounterTally
   | -- | CR 122.1: how many counters of that kind are on the object this
     -- quantity is evaluated against; an absent kind reads 0.

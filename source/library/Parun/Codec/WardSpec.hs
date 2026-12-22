@@ -68,7 +68,7 @@ spec s = Spec.describe s "Parun.Codec.Ward" $ do
                 ( KeywordCount.PlayerCounters
                     PlayerCounterTally.MkPlayerCounterTally
                       { PlayerCounterTally.player = PlayerRef.Relative PlayerRelation.You,
-                        PlayerCounterTally.kind = PlayerCounterKind.Experience
+                        PlayerCounterTally.kind = Just PlayerCounterKind.Experience
                       }
                 )
           }

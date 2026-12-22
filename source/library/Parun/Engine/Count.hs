@@ -162,11 +162,11 @@ type QuantityOf quantity = Maybe ObjectId.ObjectId -> Filter.View -> quantity ->
 -- for its reason; Parun.Engine.Quantity.talliesWhatHappened is the classifier.
 type TalliesWhatHappened quantity = quantity -> Bool
 
--- CR 810.10a: the kind of player counter a per-member quantity reads off the
--- fold's candidate and nothing else, so that a sum over players can count a
--- team's shared counters once. Injected beside QuantityOf, for its reason;
--- Parun.Engine.Quantity.candidateCounters is the classifier.
-type CandidateCounters quantity = quantity -> Maybe PlayerCounterKind.PlayerCounterKind
+-- CR 810.10a: the kinds of player counter a per-member quantity reads off the
+-- fold's candidate and nothing else, each beside the quantity reading that kind
+-- alone, so that a sum over players can count a team's shared counters once.
+-- Injected beside QuantityOf, for its reason; Parun.Engine.Quantity.candidateCounters is the classifier.
+type CandidateCounters quantity = quantity -> [(PlayerCounterKind.PlayerCounterKind, quantity)]
 
 -- Nothing when the count cannot be determined -- an unresolvable PlayerRef, a
 -- maximum over a set that is empty or holds a member with no value
@@ -259,22 +259,26 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
           let matching = Maybe.mapMaybe (\pid -> fmap ((,) pid) (keep (bakePerspective viewOf context gs pid predicate) context (Just (playerView gs pid)))) pids
               -- CR 810.10a: a sum of the counters "your opponents have" counts what
               -- opposing TEAMS have, and every member holds the team's count
-              -- (Game.counterSharers), so one member per sharing team is summed.
+              -- (Game.counterSharers), so one member per sharing team is summed,
+              -- kind by kind: teammates share only some.
               -- After the predicate, since a filter may keep one teammate only.
               -- A maximum is the same either way.
               -- data/scenarios/team/cr-810-10a-mycosynth-fiend-counts-the-opposing-team-s-poison-once.json
               -- proves it.
               shared = case aggregation of
                 Aggregation.Total quantity -> candidateCounters quantity
-                Aggregation.Greatest _ -> Nothing
-                Aggregation.Members -> Nothing
-                Aggregation.Distinct _ -> Nothing
-                Aggregation.MostSharing _ -> Nothing
-                Aggregation.DistinctNames -> Nothing
-              summed = case shared of
-                Nothing -> matching
-                Just kind -> Foldable.foldl' (\chosen member -> if Foldable.any (\earlier -> Foldable.elem (fst member) (Game.counterSharers kind (fst earlier) gs)) chosen then chosen else chosen <> [member]) [] matching
-          pure (aggregate quantityOf (Filter.evaluatedView context) aggregation (fmap ((,) Nothing . snd) summed))
+                Aggregation.Greatest _ -> []
+                Aggregation.Members -> []
+                Aggregation.Distinct _ -> []
+                Aggregation.MostSharing _ -> []
+                Aggregation.DistinctNames -> []
+              onePerSharers kind = Foldable.foldl' (\chosen member -> if Foldable.any (\earlier -> Foldable.elem (fst member) (Game.counterSharers kind (fst earlier) gs)) chosen then chosen else chosen <> [member]) [] matching
+              folded how members = aggregate quantityOf (Filter.evaluatedView context) how (fmap ((,) Nothing . snd) members)
+          pure
+            ( case shared of
+                [] -> folded aggregation matching
+                _ -> Foldable.sum (fmap (\(kind, quantity) -> folded (Aggregation.Total quantity) (onePerSharers kind)) shared)
+            )
         -- CR 400.7j: the objects one of the surrounding announcement's slots names,
         -- wherever they wound up. The one scope whose candidates come from the
         -- resolution's bindings rather than from the board, which is what lets it

@@ -97,7 +97,7 @@ hasRadCounters :: Condition.Condition
 hasRadCounters =
   Condition.Compares
     ( Compares.MkCompares
-        (Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally (PlayerRef.Relative PlayerRelation.You) PlayerCounterKind.Rad))
+        (Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally (PlayerRef.Relative PlayerRelation.You) (Just PlayerCounterKind.Rad)))
         Comparison.AtLeast
         (Quantity.Literal 1)
     )
@@ -138,7 +138,7 @@ ability =
           Effect.Mill
             ( Mill.MkMill
                 (PlayerRef.Relative PlayerRelation.You)
-                (Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally (PlayerRef.Relative PlayerRelation.You) PlayerCounterKind.Rad))
+                (Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally (PlayerRef.Relative PlayerRelation.You) (Just PlayerCounterKind.Rad)))
                 (Just (MillTally.MkMillTally {MillTally.slot = milledSlot, MillTally.filter = nonland}))
                 -- CR 701.17c's slot: rule 729.1 looks back at how MANY
                 -- cards were milled, never at which.

@@ -1,0 +1,154 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Grizzly Bears",
+            "counters": [
+              {
+                "key": {
+                  "type": "PlusOnePlusOne"
+                },
+                "value": 1
+              }
+            ]
+          }
+        ],
+        "counters": [
+          {
+            "key": "Energy",
+            "value": 2
+          },
+          {
+            "key": "Experience",
+            "value": 1
+          }
+        ],
+        "exile": [
+          {
+            "card": "Durkwood Baloth",
+            "counters": [
+              {
+                "key": {
+                  "type": "Time"
+                },
+                "value": 2
+              }
+            ]
+          }
+        ],
+        "hand": [
+          {
+            "card": "Lumbering Megasloth",
+            "label": "sloth"
+          }
+        ],
+        "manaPool": "GGR",
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Ornithopter",
+            "counters": [
+              {
+                "key": {
+                  "type": "Named",
+                  "value": "charge"
+                },
+                "value": 2
+              }
+            ]
+          },
+          {
+            "card": "Hill Giant",
+            "counters": [
+              {
+                "key": {
+                  "type": "Stun"
+                },
+                "value": 1
+              }
+            ]
+          }
+        ],
+        "counters": [
+          {
+            "key": "Poison",
+            "value": 1
+          },
+          {
+            "key": "Rad",
+            "value": 1
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 122.1, 601.2f: Lumbering Megasloth costs {1} less for each counter of any kind on either player and on either player's permanents, and enters tapped",
+  "note": "Alice's two energy and one experience and bob's poison and rad counters are five; the Bears' +1/+1 counter, the Ornithopter's two charge counters and the Giant's stun counter are four. {10}{G}{G} less nine is {1}{G}{G}, alice's whole pool. The two time counters on the exiled Durkwood Baloth are on no permanent: counting them would leave mana behind.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$sloth"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Lumbering Megasloth",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "ManaPool",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Tapped": {
+          "object": "Lumbering Megasloth",
+          "tapped": true
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
