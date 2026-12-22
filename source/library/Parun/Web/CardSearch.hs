@@ -1,8 +1,8 @@
 {-# LANGUAGE Safe #-}
 
--- | The card search as the deck builder (Parun.Web.Builder) draws it: its
--- text box and filters, its results, and the card being read, each tap sent
--- as the screen's own event.
+-- | The card search as the deck builder (Parun.Web.Builder) and the Cards
+-- screen (Parun.Web.Cards) draw it: its text box and filters, its results,
+-- and the card being read, each tap sent as the screen's own event.
 module Parun.Web.CardSearch where
 
 import qualified Control.Monad as Monad
@@ -11,6 +11,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Data.Void as Void
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
@@ -134,20 +135,20 @@ noMatch = Element.el "p" ["empty"] [] [Element.string "No card matches."]
 nameButton :: Events msg -> CardName.CardName -> Html.Html msg
 nameButton events card = Element.button ["card-name"] (onRead events card) [Element.text (CardName.unwrap card)]
 
--- | The card being read, by its name, its text from its entry, if it has
--- one.
+-- | The card being read, by its name, and every face as printed from its
+-- entry, if it has one.
 reader :: Events msg -> CardName.CardName -> Maybe CardIndex.Entry -> Html.Html msg
 reader events card found =
-  Element.el "section" ["card-reading"] [Element.attr "aria-label" (CardName.unwrap card)] $
-    [Element.el "h2" [] [] [Element.text (CardName.unwrap card)]]
-      <> fmap (\e -> Element.el "p" ["type-line"] [] [Element.text (CardIndex.typeLine e)]) (Maybe.maybeToList found)
-      <> ( do
-             e <- Maybe.maybeToList found
-             (face, said) <- CardIndex.rules e
-             ( do
-                 Monad.guard (Foldable.length (CardIndex.rules e) > 1)
-                 [Element.el "h3" ["face-name"] [] [Element.text face]]
-               )
-               <> Mana.oracle ["rules"] said
-         )
-      <> [Element.button [] (onClose events) [Element.string "Close"]]
+  let printed = foldMap CardIndex.faces found
+      heading tag title cost = Element.el "div" ["face-head"] [] (Element.el tag [] [] [Element.text title] : foldMap (pure . Mana.cost) cost)
+      -- Its type line, rules text and stats.
+      body face =
+        [Element.el "p" ["type-line"] [] [Element.text (CardIndex.faceType face)]]
+          <> Mana.oracle ["rules"] (CardIndex.faceText face)
+          <> (Monad.guard (not (Foldable.null (CardIndex.faceStats face))) *> [Element.el "div" ["stats-row"] [] (fmap (fmap Void.absurd) (CardIndex.faceStats face))])
+   in Element.el "section" ["card-reading"] [Element.attr "aria-label" (CardName.unwrap card)] $
+        ( case printed of
+            [face] -> heading "h2" (CardName.unwrap card) (CardIndex.faceCost face) : body face
+            _ -> heading "h2" (CardName.unwrap card) Nothing : foldMap (\face -> heading "h3" (CardIndex.faceName face) (CardIndex.faceCost face) : body face) printed
+        )
+          <> [Element.button [] (onClose events) [Element.string "Close"]]

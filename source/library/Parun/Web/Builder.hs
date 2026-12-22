@@ -757,21 +757,17 @@ open savedName offered text builder =
 setPool :: Text.Text -> [CardName.CardName] -> Builder -> Builder
 setPool code names builder = builder {scope = MkSetCards code names, showing = CardIndex.cap, pasting = Nothing, poolProblems = []}
 
--- | The builder with its cards indexed, and every way of naming one known.
+-- | The builder with its cards indexed, those no deck of its may hold left
+-- out, and every way of naming one known.
 withIndex :: Seq.Seq CardIndex.Entry -> Builder -> Builder
-withIndex entries builder =
-  let known =
+withIndex indexed builder =
+  let entries = Seq.filter CardIndex.buildable indexed
+      known =
         builder
           { -- By name, as the search wants them (CardIndex.search).
             index = Just (Seq.sortOn CardIndex.name entries),
             byName = Map.fromList (fmap (\e -> (CardIndex.name e, e)) (Foldable.toList entries)),
-            aliases =
-              Map.fromList
-                ( do
-                    e <- Foldable.toList entries
-                    alias <- CardName.unwrap (CardIndex.name e) : Text.intercalate (Text.pack " // ") (CardIndex.faceNames e) : CardIndex.faceNames e
-                    pure (Text.toCaseFold alias, CardIndex.name e)
-                )
+            aliases = CardIndex.aliasesOf entries
           }
       -- Every card the deck names, renamed as the index names it.
       rename :: Map.Map CardName.CardName Natural.Natural -> Map.Map CardName.CardName Natural.Natural
@@ -830,7 +826,7 @@ searchQuery builder =
       pile' = case target builder of
         DeckList.Supplementary pile -> Just pile
         _ -> Nothing
-   in (query builder) {CardIndex.among = fmap (Set.fromList . fmap (foldName . canonical builder)) among', CardIndex.pile = pile'}
+   in (query builder) {CardIndex.among = fmap (Set.fromList . fmap (foldName . canonical builder)) among', CardIndex.pile = CardIndex.MkPile pile'}
 
 -- | A pool's counts by the index's names.
 held :: Builder -> Map.Map CardName.CardName Natural.Natural

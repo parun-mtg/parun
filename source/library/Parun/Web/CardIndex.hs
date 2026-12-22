@@ -1,16 +1,18 @@
 {-# LANGUAGE Safe #-}
 
--- | The deck builder's card search: a slim entry per card a deck may hold,
--- and the query that filters and orders them.
+-- | The card search of the deck builder and the Cards screen: a slim entry
+-- per card, and the query that filters and orders them.
 module Parun.Web.CardIndex where
 
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
+import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Data.Void as Void
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Card as EngineCard
 import qualified Parun.Engine.Quantity as Quantity
@@ -25,13 +27,15 @@ import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TypeLine as TypeLine
+import qualified Parun.Web.Card as Web.Card
+import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Lobby as Lobby
 
--- | A card as the builder searches and shows it.
+-- | A card as it is searched and shown.
 data Entry = MkEntry
   { name :: CardName.CardName,
-    -- | Each face's name, in printed order.
-    faceNames :: [Text.Text],
+    -- | Its faces, in printed order.
+    faces :: [Printed],
     -- | Its cost as its faces combine (CR 709.4b), or else its first face's.
     cost :: Maybe ManaCost.ManaCost,
     -- | Its mana value, likewise (CR 202.3, 709.4b).
@@ -39,10 +43,6 @@ data Entry = MkEntry
     colours :: Set.Set Color.Color,
     -- | Every face's card types.
     types :: Set.Set CardType.CardType,
-    -- | The first face's type line, as words.
-    typeLine :: Text.Text,
-    -- | Each face's name and its rules text, a line each.
-    rules :: [(Text.Text, [Text.Text])],
     -- | Every face's name, type line and rules text, case-folded, to match.
     folded :: Text.Text,
     -- | Whether the card is a basic land, which every card pool admits
@@ -50,9 +50,34 @@ data Entry = MkEntry
     basic :: Bool,
     -- | The choices the card makes as its deck is built, in each section of
     -- a list that reads one (Parun.DeckList.makes).
-    choices :: Set.Set (DeckList.Section, DeckList.Choice)
+    choices :: Set.Set (DeckList.Section, DeckList.Choice),
+    -- | Whether a deck the builder edits may hold it: not a vanguard or
+    -- scheme card (CR 313.1, 314.1), a dungeon (CR 309.2) or a conspiracy
+    -- (CR 315.3).
+    buildable :: Bool
   }
   deriving (Eq, Show)
+
+-- | A face as printed.
+data Printed = MkPrinted
+  { faceName :: Text.Text,
+    faceCost :: Maybe ManaCost.ManaCost,
+    -- | Its type line, as words.
+    faceType :: Text.Text,
+    -- | Its rules text, a line each.
+    faceText :: [Text.Text],
+    -- | Its power and toughness, loyalty or defense, or its vanguard
+    -- modifiers, drawn.
+    faceStats :: [Html.Html Void.Void]
+  }
+  deriving (Eq, Show)
+
+faceNames :: Entry -> [Text.Text]
+faceNames = fmap faceName . faces
+
+-- | The first face's type line.
+typeLine :: Entry -> Text.Text
+typeLine = foldMap faceType . Maybe.listToMaybe . faces
 
 -- | What the cards are filtered by; an empty field filters nothing.
 data Query = MkQuery
@@ -63,50 +88,52 @@ data Query = MkQuery
     kinds :: Set.Set CardType.CardType,
     -- | The mana value a card must have, 7 meaning 7 and up.
     valued :: Maybe Integer,
-    -- | The names, case-folded, a card's must be among; a basic land is
-    -- always kept.
+    -- | The names, case-folded, a card's must be among.
     among :: Maybe (Set.Set Text.Text),
-    -- | The supplementary deck a card must fit (pileOf); nothing for a
-    -- traditional card.
-    pile :: Maybe SideDeck.SideDeck
+    -- | Whether a basic land is kept though not among them, as every card
+    -- pool admits it (CR 100.2b).
+    withBasics :: Bool,
+    pile :: Pile
   }
   deriving (Eq, Show)
 
--- | A query filtering nothing.
+-- | The deck a card must fit (pileOf).
+data Pile
+  = MkAnyPile
+  | -- | This supplementary deck; nothing for the traditional one.
+    MkPile (Maybe SideDeck.SideDeck)
+  deriving (Eq, Show)
+
+-- | A query finding every traditional card.
 everything :: Query
-everything = MkQuery Text.empty Set.empty Set.empty Nothing Nothing Nothing
+everything = MkQuery Text.empty Set.empty Set.empty Nothing Nothing True (MkPile Nothing)
 
 -- | How many more results each showing adds, and so how many are shown at
 -- first.
 cap :: Int
 cap = 60
 
--- | The card as the builder indexes it; nothing for a card no deck the
--- builder edits holds: a synthetic one, a vanguard or scheme card (CR
--- 313.1, 314.1), a dungeon (CR 309.2) or a conspiracy (CR 315.3).
+-- | The card as it is indexed; nothing for a synthetic one.
 entryOf :: Card.Card -> Maybe Entry
 entryOf c =
-  let faces = NonEmpty.toList (Card.faces c)
-      front = NonEmpty.head (Card.faces c)
-      named = fmap (CardName.unwrap . Face.name) faces
-      said = foldMap (foldMap Text.lines . Face.oracleText) faces
-      kindsOf = foldMap (TypeLine.types . Face.typeLine) faces
+  let front = NonEmpty.head (Card.faces c)
+      printed = fmap printedOf (NonEmpty.toList (Card.faces c))
+      kindsOf = foldMap (TypeLine.types . Face.typeLine) (Card.faces c)
       outside = [CardType.Conspiracy, CardType.Dungeon, CardType.Scheme, CardType.Vanguard]
-   in if Card.synthetic c || Foldable.any (\x -> Set.member x kindsOf) outside
+   in if Card.synthetic c
         then Nothing
         else
           Just
             MkEntry
               { -- As a deck list writes it (Parun.DeckList.written).
                 name = CardName.MkCardName (Text.intercalate (Text.pack " // ") (NonEmpty.toList (fmap (CardName.unwrap . Face.name) (EngineCard.combinedFaces c)))),
-                faceNames = named,
+                faces = printed,
                 cost = Face.manaCost (EngineCard.combined c),
                 value = Quantity.manaValueOf (EngineCard.combined c),
                 colours = Lobby.cardColours c,
                 types = kindsOf,
-                typeLine = typeWords (Face.typeLine front),
-                rules = fmap (\face -> (CardName.unwrap (Face.name face), foldMap Text.lines (Face.oracleText face))) (filter (Maybe.isJust . Face.oracleText) faces),
-                folded = Text.toCaseFold (Text.unlines (named <> fmap (typeWords . Face.typeLine) faces <> said)),
+                folded = Text.toCaseFold (Text.unlines (fmap faceName printed <> fmap faceType printed <> foldMap faceText printed)),
+                buildable = not (Foldable.any (\x -> Set.member x kindsOf) outside),
                 choices =
                   Set.fromList
                     ( do
@@ -117,6 +144,34 @@ entryOf c =
                     ),
                 basic = Set.member Supertype.Basic (TypeLine.supertypes (Face.typeLine front)) && Set.member CardType.Land (TypeLine.types (Face.typeLine front))
               }
+
+printedOf :: Face.Face Card.Card -> Printed
+printedOf face =
+  MkPrinted
+    { faceName = CardName.unwrap (Face.name face),
+      faceCost = Face.manaCost face,
+      faceType = typeWords (Face.typeLine face),
+      faceText = foldMap Text.lines (Face.oracleText face),
+      faceStats = Web.Card.printedStats face <> foldMap Web.Card.vanguardStats (Face.vanguard face)
+    }
+
+-- | The card each way of naming one means, case-folded: its name, its faces
+-- joined, and each face, unless that is another card's name (Emeritus of
+-- Conflict's Lightning Bolt).
+aliasesOf :: Seq.Seq Entry -> Map.Map Text.Text CardName.CardName
+aliasesOf entries =
+  let naming names =
+        Map.fromList
+          ( do
+              e <- Foldable.toList entries
+              alias <- names e
+              pure (Text.toCaseFold alias, name e)
+          )
+   in Map.unions
+        [ naming (pure . CardName.unwrap . name),
+          naming (pure . Text.intercalate (Text.pack " // ") . faceNames),
+          naming faceNames
+        ]
 
 -- | The supplementary deck a card belongs in: a plane or phenomenon card's
 -- planar deck (CR 901.3); nothing for a traditional card.
@@ -145,7 +200,10 @@ search most query entries =
         | otherwise = Nothing
       within e = Set.null (wanted query) || Set.isSubsetOf (colours e) (wanted query)
       ofKind e = Set.null (kinds query) || not (Set.disjoint (types e) (kinds query))
-      pooled e = basic e || maybe True (Set.member (Text.toCaseFold (CardName.unwrap (name e)))) (among query)
+      fits e = case pile query of
+        MkAnyPile -> True
+        MkPile wantedPile -> pileOf e == wantedPile
+      pooled e = (withBasics query && basic e) || maybe True (Set.member (Text.toCaseFold (CardName.unwrap (name e)))) (among query)
       atValue e = maybe True (\v -> if v >= 7 then value e >= 7 else value e == v) (valued query)
       -- Stable, so each rank keeps the entries' own order.
       ranked =
@@ -154,7 +212,7 @@ search most query entries =
           ( Seq.fromList
               ( do
                   e <- Foldable.toList entries
-                  Monad.guard (pileOf e == pile query)
+                  Monad.guard (fits e)
                   Monad.guard (pooled e)
                   Monad.guard (within e)
                   Monad.guard (ofKind e)

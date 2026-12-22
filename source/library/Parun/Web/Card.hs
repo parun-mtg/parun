@@ -71,6 +71,7 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TypeLine as TypeLine
+import qualified Parun.Types.Vanguard as Vanguard
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 import qualified Parun.Web.Art as Art
@@ -1032,6 +1033,13 @@ printedStats f =
    in foldMap (\(p, t) -> [Element.el "span" ["pt"] [Element.attr "title" (Text.pack "Power and toughness")] [Element.string (number (Power.unwrap p) <> "/" <> number (Toughness.unwrap t))]]) ((,) <$> Face.power f <*> Face.toughness f)
         <> foldMap (\l -> [Element.el "span" ["pt", "loyalty"] [Element.attr "title" (Text.pack "Loyalty")] [Element.string (loyalty l)]]) (Face.loyalty f)
         <> foldMap (\d -> [Element.el "span" ["pt", "defense"] [Element.attr "title" (Text.pack "Defense")] [Element.string (show (Defense.unwrap d))]]) (Face.defense f)
+
+-- | CR 313.6, 313.7: a vanguard card's hand and life modifiers, as its lower
+-- corners print them.
+vanguardStats :: Vanguard.Vanguard -> [Html.Html msg]
+vanguardStats v =
+  let stat title label n = Element.el "span" ["pt"] [Element.attr "title" (Text.pack title)] [Element.string (label <> " " <> (if n > 0 then "+" else "") <> show n)]
+   in [stat "Hand modifier" "Hand" (Vanguard.handModifier v), stat "Life modifier" "Life" (Vanguard.lifeModifier v)]
 
 -- | The full type line: supertypes, card types, a dash, then the subtypes
 -- it spells out (shownSubtypes), of the object now or of a printed face.

@@ -18,6 +18,8 @@ data Section
     MkPlay
   | -- | The decks screen (Parun.Web.Decks), and the builder from it.
     MkDecks
+  | -- | The card pool, to search and read (Parun.Web.Cards).
+    MkCards
   | -- | The scenarios' replays.
     MkReplays
   deriving (Bounded, Enum, Eq, Ord, Show)
@@ -28,6 +30,7 @@ title section = case section of
   MkHome -> "Home"
   MkPlay -> "Play"
   MkDecks -> "Decks"
+  MkCards -> "Cards"
   MkReplays -> "Replays"
 
 -- | The bar, the section shown marked as the current page; a tap on a

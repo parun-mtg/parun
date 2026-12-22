@@ -883,6 +883,13 @@ body.busy .turn-bar .settings-button > svg {
   .sections {
     order: 1;
     flex-basis: 100%;
+    flex-wrap: nowrap;
+    gap: 2px;
+  }
+
+  #app .sections button.section {
+    flex: 1 1 auto;
+    padding: 8px 4px;
   }
 }
 
@@ -5912,8 +5919,9 @@ main.builder {
   padding-left: 1.2em;
 }
 
-/* A card read, the question on leaving, and a pool being pasted: a sheet
-   over the foot of the screen, the pasting panel at its top. */
+/* A card read, in the builder and on a narrow Cards screen, the question on
+   leaving, and a pool being pasted: a sheet over the foot of the screen, the
+   pasting panel at its top. */
 .card-reading,
 main.builder .leave,
 .paste-pool {
@@ -5944,6 +5952,20 @@ main.builder .leave {
   }
 }
 
+/* A card of many faces scrolls within its sheet, its Close kept in view. */
+.card-reading {
+  max-height: 78dvh;
+  overflow-y: auto;
+}
+
+/* A face's name with its cost at the end of its row. */
+.card-reading .face-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .card-reading h2 {
   font-size: 22px;
   font-weight: 700;
@@ -5955,15 +5977,83 @@ main.builder .leave {
   font-weight: 600;
 }
 
-.card-reading .face-name {
+.card-reading h3 {
   margin-top: 8px;
   font-size: 15px;
   font-weight: 700;
 }
 
 #app .card-reading > button {
+  position: sticky;
+  bottom: 0;
   justify-self: end;
   margin-top: 8px;
+}
+
+/* ---------- The Cards screen (Parun.Web.Cards) ---------- */
+
+/* The search, and from 900px the card read in a column beside it that
+   stays in view; narrower, the card is the builder's sheet. */
+main.cards-screen {
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+  padding: 24px max(16px, env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+
+.cards-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.cards-head h1 {
+  flex-grow: 1;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.cards-head select {
+  max-width: 100%;
+}
+
+@media (min-width: 900px) {
+  main.cards-screen {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+    padding: 24px 28px;
+  }
+
+  .cards-screen .card-reading {
+    position: sticky;
+    top: 24px;
+    bottom: auto;
+    left: auto;
+    transform: none;
+    width: auto;
+    max-height: calc(100dvh - 48px);
+    box-shadow: none;
+  }
+
+  .cards-screen .card-none {
+    padding: 24px;
+  }
+}
+
+@media (max-width: 899px) {
+  .cards-screen .card-none {
+    display: none;
+  }
+
+  /* Room under the last results to scroll them clear of the sheet. */
+  main.cards-screen.detailing {
+    padding-bottom: 80dvh;
+  }
 }
 
 main.builder .leave {
