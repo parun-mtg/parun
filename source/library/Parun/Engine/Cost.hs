@@ -999,6 +999,9 @@ candidateCostsGiven permitted projected spell pid name oid gs =
               -- of their rules saying it functions while the spell is on the
               -- stack.
               --
+              -- A blitz granted by mana value (Henzie "Toolbox" Torre) that
+              -- only the announced X reaches is not implemented (#14206).
+              --
               -- Evoke is read off BOTH: rule 702.74a's ability functions in
               -- the zone the card is cast from, which the scenario
               -- cr-702-74a-an-evoke-aquatic-subtlety-perpetually-grants-in-a-hand-is-offered

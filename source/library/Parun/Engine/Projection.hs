@@ -7182,8 +7182,8 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                             Just k -> Map.findWithDefault False k decided2
                           ordered = effectUnits (List.sortOn gTimestamp (filter applies reached))
                        in (Foldable.foldl' (applyUnit bounded (const Nothing) oid) seeded ordered, decided2)
-            (folded, decisions) = Foldable.foldl' applyLayer (stampBase (Foldable.foldl' applyLayer (seedOf oid gs, Map.empty) throughSetPT)) fromModify
-         in (View.withAnnouncedX oid gs (finish oid gs folded), decisions)
+            (folded, decisions) = Foldable.foldl' applyLayer (stampBase (Foldable.foldl' applyLayer (View.withAnnouncedX oid gs (seedOf oid gs), Map.empty) throughSetPT)) fromModify
+         in (finish oid gs folded, decisions)
    in forObject
 
 -- CR 208.4b: the accumulator's power and toughness as its base, at CR 208.5's
