@@ -271,6 +271,7 @@ import qualified Parun.Types.PhaseRewrite as PhaseRewrite
 import qualified Parun.Types.PlaneswalkR as PlaneswalkR
 import qualified Parun.Types.PlaneswalkRewrite as PlaneswalkRewrite
 import qualified Parun.Types.PlayerCounters as PlayerCounters
+import qualified Parun.Types.PlayerCountersPart as PlayerCountersPart
 import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
@@ -1011,7 +1012,7 @@ effectPlayerRefs effect = case effect of
   Effect.MoveCounters {} -> []
   Effect.PutCountersFrom {} -> []
   Effect.PutCounterOfEachKind {} -> []
-  Effect.GainPlayerCounters (PlayerCounters.MkPlayerCounters ref _ _) -> [ref]
+  Effect.GainPlayerCounters gain -> [PlayerCounters.player gain]
   Effect.RemovePlayerCounters removal -> [RemovePlayerCounters.player removal]
   Effect.PayAny payload -> [PayAny.payer payload]
   Effect.ChooseNumber number -> [ChooseNumber.chooser number]
@@ -1559,7 +1560,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- same name's AMOUNT would not narrow it, reading no object at all
   -- (quantitySlots above).
   Effect.MoveCounters (MoveCounters.MkMoveCounters _ kinds _ _) -> foldMap quantitySlots (MovedKinds.quantityOf kinds)
-  Effect.GainPlayerCounters (PlayerCounters.MkPlayerCounters _ _ quantity) -> quantitySlots quantity
+  Effect.GainPlayerCounters gain -> joinSlots (fmap (quantitySlots . PlayerCountersPart.quantity) (Foldable.toList (PlayerCounters.parts gain)))
   Effect.RemovePlayerCounters removal -> quantitySlots (RemovePlayerCounters.quantity removal)
   -- The SlotName is a DEFINITION, not a read; it belongs to boundSlots below.
   Effect.PayAny payload -> foldMap quantitySlots (PayAny.upTo payload)
@@ -2534,7 +2535,7 @@ ownSlotsAreExhaustive effect = case effect of
   -- and it is effectObjectRefs' above -- an arm reading the kinds alone kept
   -- compiling (#2729).
   Effect.MoveCounters (MoveCounters.MkMoveCounters _ kinds _ _) -> Foldable.all Quantity.slotsAreExhaustive (MovedKinds.quantityOf kinds)
-  Effect.GainPlayerCounters (PlayerCounters.MkPlayerCounters _ _ quantity) -> Quantity.slotsAreExhaustive quantity
+  Effect.GainPlayerCounters gain -> Foldable.all (Quantity.slotsAreExhaustive . PlayerCountersPart.quantity) (PlayerCounters.parts gain)
   Effect.RemovePlayerCounters removal -> Quantity.slotsAreExhaustive (RemovePlayerCounters.quantity removal)
   Effect.PayAny payload -> Foldable.all Quantity.slotsAreExhaustive (PayAny.upTo payload)
   Effect.ChooseNumber number -> Foldable.all Quantity.slotsAreExhaustive (ChooseNumber.upTo number)
@@ -2846,7 +2847,7 @@ hasRead wanted =
         Effect.RemoveCounters (RemoveCounters.MkRemoveCounters _ quantity _ _) -> Quantity.hasRead wanted quantity
         Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count _ _ _) -> Foldable.any (Quantity.hasRead wanted) (RemovalCount.quantityOf count)
         Effect.MoveCounters (MoveCounters.MkMoveCounters _ kinds _ _) -> Foldable.any (Quantity.hasRead wanted) (MovedKinds.quantityOf kinds)
-        Effect.GainPlayerCounters (PlayerCounters.MkPlayerCounters _ _ quantity) -> Quantity.hasRead wanted quantity
+        Effect.GainPlayerCounters gain -> Foldable.any (Quantity.hasRead wanted . PlayerCountersPart.quantity) (PlayerCounters.parts gain)
         Effect.RemovePlayerCounters removal -> Quantity.hasRead wanted (RemovePlayerCounters.quantity removal)
         -- CR 107.14 / 119.4's amount is asked for as the spell resolves, never CR
         -- 601.2b's announced X.

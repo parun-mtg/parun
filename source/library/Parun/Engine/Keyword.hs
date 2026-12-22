@@ -6012,6 +6012,7 @@ poisonous n =
               (PlayerRef.InSlot Binding.triggerPlayer)
               PlayerCounterKind.Poison
               (Quantity.Literal (toInteger n))
+              []
           )
    in Mint.trigger
         Mint.dealsCombatDamageToAPlayer

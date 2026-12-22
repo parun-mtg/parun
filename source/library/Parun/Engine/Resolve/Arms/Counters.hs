@@ -156,6 +156,7 @@ import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerCounters as PlayerCounters
+import qualified Parun.Types.PlayerCountersPart as PlayerCountersPart
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerInstruction as PlayerInstruction
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -1847,22 +1848,28 @@ venture :: PlayerId.PlayerId -> Maybe Subtype.Subtype -> Game.Type.Game ()
 venture = Dungeon.venture
 
 gainPlayerCounters :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerCounters.PlayerCounters -> Game.Type.Game ()
-gainPlayerCounters resolving source controller legal (PlayerCounters.MkPlayerCounters ref kind quantity) = do
+gainPlayerCounters resolving source controller legal gain = do
   gs <- State.get
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
-      recipients = Slots.playerRefPlayers legal resolving source controller gs ref
+      recipients = Slots.playerRefPlayers legal resolving source controller gs (PlayerCounters.player gain)
   -- CR 122 / 107.14: the amount is read per recipient off the one pre-effect
-  -- `gs`, then CR 122.6's funnel, a placement per recipient in one batch, so a
-  -- counter-scaling replacement gets its CR 614 opportunity against each
-  -- player's gain and a sibling's bar meets every other (CR 810.10).
-  Monad.void $
+  -- `gs`, then CR 122.6's funnel, a placement per recipient holding every
+  -- kind (CR 608.2f), in one batch, so a counter-scaling replacement gets its
+  -- CR 614 opportunity against each player's gain and a sibling's bar meets
+  -- every other (CR 810.10). ONE event, the PutCounters arm's bracket and its
+  -- reasons: a counter trigger joins a player's kinds (CR 603.2c).
+  Monad.void . Event.simultaneously $
     Event.putPlayerCounters
       ( do
           pid <- recipients
-          Just n <- [Common.evaluateForRecipient viewOf context gs resolving source pid quantity]
-          Monad.guard (n > 0)
-          pure (CounterCause.ByEffect controller, pid, Map.singleton kind (Integer.toNaturalSaturating n))
+          let given = Map.fromListWith (+) $ do
+                PlayerCountersPart.MkPlayerCountersPart kind quantity <- Foldable.toList (PlayerCounters.parts gain)
+                Just n <- [Common.evaluateForRecipient viewOf context gs resolving source pid quantity]
+                Monad.guard (n > 0)
+                pure (kind, Integer.toNaturalSaturating n)
+          Monad.guard (not (Map.null given))
+          pure (CounterCause.ByEffect controller, pid, given)
       )
 
 removePlayerCounters :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> RemovePlayerCounters.RemovePlayerCounters -> Game.Type.Game ()

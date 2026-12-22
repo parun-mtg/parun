@@ -80,6 +80,73 @@
                       {
                         "type": "GainPlayerCounters",
                         "value": {
+                          "also": [
+                            {
+                              "kind": "Ticket",
+                              "quantity": {
+                                "type": "PlayerCounters",
+                                "value": {
+                                  "kind": "Ticket",
+                                  "player": {
+                                    "type": "Relative",
+                                    "value": "You"
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "kind": "Poison",
+                              "quantity": {
+                                "type": "PlayerCounters",
+                                "value": {
+                                  "kind": "Poison",
+                                  "player": {
+                                    "type": "Relative",
+                                    "value": "You"
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "kind": "Rad",
+                              "quantity": {
+                                "type": "PlayerCounters",
+                                "value": {
+                                  "kind": "Rad",
+                                  "player": {
+                                    "type": "Relative",
+                                    "value": "You"
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "kind": "Experience",
+                              "quantity": {
+                                "type": "PlayerCounters",
+                                "value": {
+                                  "kind": "Experience",
+                                  "player": {
+                                    "type": "Relative",
+                                    "value": "You"
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "kind": "Point",
+                              "quantity": {
+                                "type": "PlayerCounters",
+                                "value": {
+                                  "kind": "Point",
+                                  "player": {
+                                    "type": "Relative",
+                                    "value": "You"
+                                  }
+                                }
+                              }
+                            }
+                          ],
                           "kind": "Energy",
                           "player": {
                             "type": "Relative",
@@ -89,106 +156,6 @@
                             "type": "PlayerCounters",
                             "value": {
                               "kind": "Energy",
-                              "player": {
-                                "type": "Relative",
-                                "value": "You"
-                              }
-                            }
-                          }
-                        }
-                      },
-                      {
-                        "type": "GainPlayerCounters",
-                        "value": {
-                          "kind": "Ticket",
-                          "player": {
-                            "type": "Relative",
-                            "value": "You"
-                          },
-                          "quantity": {
-                            "type": "PlayerCounters",
-                            "value": {
-                              "kind": "Ticket",
-                              "player": {
-                                "type": "Relative",
-                                "value": "You"
-                              }
-                            }
-                          }
-                        }
-                      },
-                      {
-                        "type": "GainPlayerCounters",
-                        "value": {
-                          "kind": "Poison",
-                          "player": {
-                            "type": "Relative",
-                            "value": "You"
-                          },
-                          "quantity": {
-                            "type": "PlayerCounters",
-                            "value": {
-                              "kind": "Poison",
-                              "player": {
-                                "type": "Relative",
-                                "value": "You"
-                              }
-                            }
-                          }
-                        }
-                      },
-                      {
-                        "type": "GainPlayerCounters",
-                        "value": {
-                          "kind": "Rad",
-                          "player": {
-                            "type": "Relative",
-                            "value": "You"
-                          },
-                          "quantity": {
-                            "type": "PlayerCounters",
-                            "value": {
-                              "kind": "Rad",
-                              "player": {
-                                "type": "Relative",
-                                "value": "You"
-                              }
-                            }
-                          }
-                        }
-                      },
-                      {
-                        "type": "GainPlayerCounters",
-                        "value": {
-                          "kind": "Experience",
-                          "player": {
-                            "type": "Relative",
-                            "value": "You"
-                          },
-                          "quantity": {
-                            "type": "PlayerCounters",
-                            "value": {
-                              "kind": "Experience",
-                              "player": {
-                                "type": "Relative",
-                                "value": "You"
-                              }
-                            }
-                          }
-                        }
-                      },
-                      {
-                        "type": "GainPlayerCounters",
-                        "value": {
-                          "kind": "Point",
-                          "player": {
-                            "type": "Relative",
-                            "value": "You"
-                          },
-                          "quantity": {
-                            "type": "PlayerCounters",
-                            "value": {
-                              "kind": "Point",
                               "player": {
                                 "type": "Relative",
                                 "value": "You"
