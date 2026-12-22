@@ -2729,6 +2729,7 @@ library
     Parun.Oracle.Filter
     Parun.Oracle.Keyword
     Parun.Oracle.Normalise
+    Parun.Oracle.Predefined
     Parun.Oracle.Predicate
     Parun.Oracle.Prose
     Parun.Oracle.Replacement

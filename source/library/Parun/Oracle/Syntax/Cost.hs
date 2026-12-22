@@ -273,10 +273,12 @@ resolving =
   let make m cs = Cost.Type.MkCost {Cost.Type.mana = Just m, Cost.Type.components = cs}
       it :: Grammar Component
       it =
-        Grammar.partial
-          (\slot -> Monad.guard (slot == Target.selfSlot) *> Just CostComponent.SacrificeThis)
-          (\c -> Monad.guard (c == CostComponent.SacrificeThis) *> Just Target.selfSlot)
-          (Grammar.before "sacrifice " (Reference.pronoun "it"))
+        let verbed verb part =
+              Grammar.partial
+                (\slot -> Monad.guard (slot == Target.selfSlot) *> Just part)
+                (\c -> Monad.guard (c == part) *> Just Target.selfSlot)
+                (Grammar.before verb (Reference.pronoun "it"))
+         in Grammar.choice [verbed "sacrifice " CostComponent.SacrificeThis, verbed "tap " CostComponent.TapThis]
    in Grammar.choice
         [ Grammar.embed (\m -> make m []) Cost.Type.mana (Grammar.before "pay " mana),
           Grammar.embed (make (ManaCost.MkManaCost []) . pure) (Maybe.listToMaybe . Cost.Type.components) (Grammar.choice [lowered component, it])
