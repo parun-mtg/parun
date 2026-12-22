@@ -53,6 +53,7 @@ import qualified Parun.Engine.Event.Propose as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Event.Reveal as Event
 import qualified Parun.Engine.Event.Status as Event
+import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Forage as Forage
@@ -544,6 +545,28 @@ applyClauseEffects ::
 applyClauseEffects resolving source applyOne =
   Monad.void . Foldable.foldlM (\previous effect -> fmap Just (applyClauseStep resolving source applyOne previous effect)) Nothing
 
+-- A clause's instructions (applyClauseEffects), one CR 608.2f event where the
+-- clause says they are (Clause.simultaneous): a loop pass's bracket, board and
+-- aftermath (Parun.Engine.Resolve.Arms.Zones.forEach). The scenarios named for
+-- Goblin Welder prove it.
+applyClause ::
+  Settle.Settle ->
+  ObjectId.ObjectId ->
+  ObjectId.ObjectId ->
+  (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) ->
+  Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) ->
+  Game.Type.Game ()
+applyClause settle resolving source applyOne clause =
+  let run one = applyClauseEffects resolving source one (Foldable.toList (Clause.effects clause))
+   in if Clause.simultaneous clause
+        then do
+          board <- State.get
+          Event.simultaneously . Event.together $ Event.asPartOf board DestructionCause.ByEffect (run (\effect -> applyOne effect <* Event.noteDeparted))
+          Settle.entryEffects settle (const True)
+          observeControl (Just resolving)
+          State.modify' Trigger.fileBoards
+        else run applyOne
+
 -- One step of applyClauseEffects' fold: `effect` run after `previous`, the
 -- instruction before it. Apart from the fold for CR 608.2e's loop
 -- (Parun.Engine.Resolve.Arms.Zones's forEach), which runs one action for
@@ -614,30 +637,35 @@ choosesAnyNumber effect =
           RemovalCount.All -> False
         _ -> False
 
--- CR 701.8a / 701.21a: does this instruction's action take permanents off the
--- battlefield through the destroy or the sacrifice funnel?
-destroysOrSacrifices :: Effect.Effect card ability -> Bool
-destroysOrSacrifices effect = case effect of
+-- CR 608.2f: does this instruction's action reach the destroy, the sacrifice or
+-- the MoveToZone funnel, each of which reads the board the action began on?
+readsOneBoard :: Effect.Effect card ability -> Bool
+readsOneBoard effect = case effect of
   Effect.Destroy {} -> True
+  Effect.MoveToZone {} -> True
   Effect.Sacrifice {} -> True
   Effect.PlayerSacrifices {} -> True
   _ -> False
 
 -- CR 608.2f: run `act`, a loop's one action over all its members, against the
--- one board it began on, where it destroys or sacrifices: each permanent's last
--- known information (CR 608.2h) and the replacements in force are the ones from
--- before any member's went. Any other action reads the live board. The Giant
+-- one board it began on, where it destroys, sacrifices or moves: each
+-- permanent's last known information (CR 608.2h), the replacements and entry
+-- prohibitions in force and the hosts an Aura may take are the ones from before
+-- any member's went. Any other action reads the live board. The Giant
 -- Albatross and Oath of Lim-Dûl scenarios ending neither-was-alone and
--- neither-attacker-was-alone prove it.
+-- neither-attacker-was-alone prove it, and for a move
+-- aura/cr-303-4f-retether-returns-rancor-beside-tattoo-ward and
+-- entry-restriction/cr-614-17a-show-and-tell-puts-a-land-in-beside-worms-of-the-earth.
 onOneBoard :: Effect.Effect card ability -> Game.Type.Game a -> Game.Type.Game a
 onOneBoard effect act
-  | destroysOrSacrifices effect = do
+  | readsOneBoard effect = do
       board <- State.get
       Event.asPartOf board DestructionCause.ByEffect act
   | otherwise = act
 
 -- CR 608.2f: the board the action now processed is judged on, for a sacrifice's
--- choices to agree with the funnel's (Event.sacrificeIn): the enclosing event's
+-- choices to agree with the funnel's (Event.sacrificeIn), and for a move's
+-- picks, hosts and entries (Arms.Zones.moveToZone): the enclosing event's
 -- where one is open (onOneBoard), else the live one. What the resolution has
 -- bound since is read live, a departed source's off the resolving object as
 -- bindAmountSlot writes it. A permanent the action already took is still
@@ -5503,7 +5531,10 @@ putFound settle resolving asOf siblings searcher under subject destination count
 attachFound :: Settle.Settle -> GameState.GameState -> Set.Set ObjectId.ObjectId -> PlayerId.PlayerId -> Maybe Recipient.Recipient -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural -> ObjectId.ObjectId -> Game.Type.Game [ObjectId.ObjectId]
 attachFound settle asOf siblings searcher host counters cardId = do
   gs <- State.get
-  case host >>= \h -> Attach.entryAttachmentFor searcher cardId h gs of
+  -- CR 608.2f: judged before any of the finds moved, as the offer was. The
+  -- scenario aura/cr-303-4f-bruna-puts-rancor-beside-tattoo-ward-onto-herself
+  -- proves it.
+  case Monad.mfilter (Attach.hostStands siblings gs) host >>= \h -> Attach.entryAttachmentFor searcher cardId h (Event.batchBoard cardId (Just asOf) gs) of
     Nothing
       | Set.member Subtype.Aura (Projection.subtypesOf cardId gs) -> pure []
       | otherwise -> putOntoBattlefield settle asOf siblings searcher TapState.Untapped counters cardId

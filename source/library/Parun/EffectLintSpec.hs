@@ -2899,7 +2899,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         clauseFace gate optionality =
           (CardSpec.vanillaFace "Planted" CardSpec.instantLine)
             { Face.spell =
-                Mint.oneModeOf Map.empty (Seq.fromList [Mint.mandatory (Seq.singleton destruction), Clause.MkClause Nothing Nothing Nothing optionality gate Seq.empty])
+                Mint.oneModeOf Map.empty (Seq.fromList [Mint.mandatory (Seq.singleton destruction), Clause.MkClause Nothing Nothing Nothing optionality gate False Seq.empty])
             }
         payerFace ref = clauseFace (Just (PayGate.MkPayGate ref PayerGrouping.Severally (CostChoice.MkCostChoice (Cost.Type.MkCost Nothing [] :| [])) Nothing PayBranch.IfNotPaid PayObligation.Optional Nothing Nothing Nothing mempty)) Optionality.Mandatory
         askerFace ref = clauseFace Nothing (Optionality.Optional ref MayPass.AllSeatsFirst)

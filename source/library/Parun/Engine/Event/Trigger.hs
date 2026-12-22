@@ -1166,6 +1166,15 @@ looksBack condition = case condition of
   -- a reflexive is fired by none. Its bearer is a CR 603.7 delayed entry too.
   TriggerCondition.Reflexive -> False
 
+-- The condition less its look-back ones (looksBack), an AnyOf keeping its other
+-- disjuncts (CR 603.1b); Nothing where none is left.
+withoutLookBack :: TriggerCondition.TriggerCondition -> Maybe TriggerCondition.TriggerCondition
+withoutLookBack condition = case condition of
+  TriggerCondition.AnyOf conditions -> case Maybe.mapMaybe withoutLookBack conditions of
+    [] -> Nothing
+    kept -> Just (TriggerCondition.AnyOf kept)
+  _ -> if looksBack condition then Nothing else Just condition
+
 -- CR 603.2c: does this condition's trigger event CONTAIN the occurrences, or IS
 -- each occurrence its trigger event? "Whenever one or more
 -- other creatures you control die" names the whole CR 704.3 / CR 608.2f batch, so
@@ -2742,7 +2751,12 @@ eventTriggersGiven scope standing events gs =
       -- comes last so the bias hands them the id: each offers the stated
       -- abilities the scan would, plus its keyword-minted ones.
       candidates onBattlefield logged later same graveyard = let event = LoggedEvent.event logged in Map.toAscList (restrict (Map.unions [lookedBackAt onBattlefield logged, onBattlefield, leftBattlefield event, later, same, walkedAwayFrom event, chaosEnsuedOn event, cycledCard event, spellCast event, revealedInHand event, graveyard, inCommand, Map.unionWith (\(c, a) (_, b) -> (c, a <> b)) inExile (exiledForMadness event), inStatedZones]))
-      scanOne board later same graveyard logged = Foldable.concatMap (forOne board logged) (candidates (onBattlefieldOf (restrict board)) logged later same graveyard)
+      -- CR 603.10a: a permanent the event's own group put onto the battlefield
+      -- was not there immediately before it, so its look-back conditions see
+      -- nothing of that group, `notYetThere`'s reading one zone over. Goblin
+      -- Welder's Magnetic Mine scenario proves it.
+      newcomersAhead arrived = Map.mapWithKey (\oid entry -> if Set.member oid arrived then fmap (Maybe.mapMaybe (\(cond, ab) -> fmap (\kept -> (kept, ab)) (withoutLookBack cond))) entry else entry)
+      scanOne board arrived later same graveyard logged = Foldable.concatMap (forOne board logged) (candidates (newcomersAhead arrived (onBattlefieldOf (restrict board))) logged later same graveyard)
       -- The battlefield reading is per GROUP and so is hoisted out of the block:
       -- every event in one group happened at the same time, so they share it. A
       -- group with no events cannot occur, which `eventGroups` states in the type.
@@ -2751,7 +2765,7 @@ eventTriggersGiven scope standing events gs =
       -- the candidates force its whole-board sample; see #11568.
       scanBlock block later same graveyard =
         if Foldable.any (Match.anyTriggerReads . LoggedEvent.event) block
-          then oncePerBatch fst (Foldable.concatMap (scanOne (battlefieldAt (LoggedEvent.group (NonEmpty.head block)) gs) later same graveyard) block)
+          then oncePerBatch fst (Foldable.concatMap (scanOne (battlefieldAt (LoggedEvent.group (NonEmpty.head block)) gs) (arrivalsOnBattlefieldIn block) later same graveyard) block)
           else []
    in Foldable.concat (List.zipWith4 scanBlock groups laterGroups sameGroup graveyardAt)
 

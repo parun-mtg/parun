@@ -72,10 +72,18 @@ asPartOf :: GameState.GameState -> DestructionCause.DestructionCause -> Game.Typ
 asPartOf board cause act = do
   outer <- State.gets (Snapshots.enclosingEvent . GameState.snapshots)
   let set replaced g = g {GameState.snapshots = (GameState.snapshots g) {Snapshots.enclosingEvent = replaced}}
-  State.modify' (set (Just EnclosingEvent.MkEnclosingEvent {EnclosingEvent.board = set Nothing board, EnclosingEvent.cause = cause}))
+  State.modify' (set (Just EnclosingEvent.MkEnclosingEvent {EnclosingEvent.board = set Nothing board, EnclosingEvent.cause = cause, EnclosingEvent.departed = Set.empty}))
   result <- act
   State.modify' (set outer)
   pure result
+
+-- CR 608.2f: note what the event under way has taken off the battlefield so far
+-- (EnclosingEvent.departed). Nothing to note outside one.
+noteDeparted :: Game.Type.Game ()
+noteDeparted = State.modify' $ \gs ->
+  let gone enclosing = Set.filter (\oid -> Maybe.isNothing (Game.lookupObject oid gs)) (GameState.battlefield (EnclosingEvent.board enclosing))
+      noted enclosing = enclosing {EnclosingEvent.departed = gone enclosing}
+   in gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.enclosingEvent = fmap noted (Snapshots.enclosingEvent (GameState.snapshots gs))}}
 
 -- The members a destruction reaches: still there on the live board, and not
 -- indestructible on the batch's (CR 702.12b).

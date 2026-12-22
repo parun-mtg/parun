@@ -731,14 +731,19 @@ applyReplacementsFully settle asOf batch allowances spent = loop settle asOf bat
 loop :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Maybe Zone.Zone -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> Maybe ObjectId.ObjectId -> Bool -> Counters.Arriving -> CommandZone.ComponentSplit -> ProposedEvent.ProposedEvent -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread ProposedEvent.ProposedEvent], Replacement.Tally, Maybe ObjectId.ObjectId, Bool, Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId)
 loop settle asOf batch diverting allowances applied0 prevented exiledBy shuffling arriving split event = do
   gs <- State.get
-  let -- One walk of the board's rows for both collections below when they
+  let -- CR 614.4 / 614.12: an entry's rows are read off the live board, which
+      -- holds the entering permanent, with what left in the same event.
+      gathered = case event of
+        ProposedEvent.WouldEnter _ -> withDeparted gs
+        _ -> asOf
+      -- One walk of the board's rows for both collections below when they
       -- read the same board; see #11568.
-      here = Projection.replacementsAffecting gs
+      here = Projection.replacementsAffecting (Maybe.fromMaybe gs gathered)
       -- CR 614.5 / 616.1: a row an earlier answer in the batch spent on this
       -- source and recipient is not offered, and has had its one opportunity
       -- on this event, so a part moved off later carries it as applied
       -- (Step.freshCandidates).
-      (answered, fresh) = Step.freshCandidates (maybe here Projection.replacementsAffecting asOf) asOf gs batch allowances applied0 prevented split event
+      (answered, fresh) = Step.freshCandidates here gathered gs batch allowances applied0 prevented split event
       applied = applied0 <> Set.fromList (fmap ReplacementCandidate.identity answered)
   case Replacement.highestBucket fresh of
     -- CR 616.1c / 614.12: an entering object (`diverting`, the zone it leaves)
@@ -760,20 +765,20 @@ loop settle asOf batch diverting allowances applied0 prevented exiledBy shufflin
       | Just from <- diverting,
         ProposedEvent.WouldEnter oid <- event,
         Foldable.all ((== ReplacementBucket.Other) . Replacement.bucketOf) bucket -> do
-          let redirects = snd (Step.freshCandidates here Nothing gs (Set.insert oid batch) Map.empty Set.empty mempty Map.empty (Mint.enteringFrom from oid))
+          let redirects = snd (Step.freshCandidates here gathered gs (Set.insert oid batch) Map.empty Set.empty mempty Map.empty (Mint.enteringFrom from oid))
               isRedirect candidate = Foldable.any ((== ReplacementCandidate.identity candidate) . ReplacementCandidate.identity) redirects
               continue redirected = case redirected of
                 Just (ProposedEvent.WouldChangeZone zc _ _ _)
                   | ZoneChange.to zc == Zone.Battlefield -> loop settle asOf batch Nothing allowances applied prevented exiledBy shuffling arriving split event
                 _ -> pure (redirected, [], prevented, exiledBy, shuffling, arriving, split, applied)
           if Foldable.null bucket || Foldable.null redirects || not (Foldable.all ((== ReplacementBucket.Other) . Replacement.bucketOf) redirects)
-            then continue =<< divertEntry batch from oid
+            then continue =<< divertEntry gathered batch from oid
             else do
               picked <- Replacement.choose gs event (bucket <> redirects)
               case picked of
                 Just candidate
                   | isRedirect candidate -> do
-                      (redirected, _, _, _, _, _, _, _) <- applyChosen Settle.none Nothing (Set.insert oid batch) Nothing Map.empty Set.empty mempty Nothing False [] Map.empty candidate (Mint.enteringFrom from oid)
+                      (redirected, _, _, _, _, _, _, _) <- applyChosen Settle.none gathered (Set.insert oid batch) Nothing Map.empty Set.empty mempty Nothing False [] Map.empty candidate (Mint.enteringFrom from oid)
                       continue redirected
                   | otherwise -> applyPicked settle asOf batch diverting allowances applied prevented exiledBy shuffling arriving split gs event candidate
                 -- Unreachable: the offer is non-empty, so `choose` picks.
@@ -4258,8 +4263,9 @@ apply settle batch applied batchPrevented candidate event =
 -- a departure's, a mulligan's, ante's and CR 725.1b's exile. The one redirect
 -- onto the battlefield in data/cards/ watches a discard (Obstinate Baloth).
 --
--- Always the LIVE board (`Nothing`), even when the zone change containing this
--- entry belongs to a CR 608.2f batch: the entering object is not on the
+-- The LIVE board (`Nothing`), even when the zone change containing this entry
+-- belongs to a CR 608.2f batch, but for what an earlier instruction of the same
+-- event took off it (withDeparted): the entering object is not on the
 -- pre-batch board at all, and CR 614.12 asks about now rather than about when
 -- the containing event began. CR 616.1g recognizes an entry like this as an
 -- event CONTAINED within another rather than a second member of the batch, but
@@ -4319,7 +4325,7 @@ runEntry settle diverting origin given oid = do
       -- data/scenarios/entry-restriction's Worms of the Earth scenarios prove
       -- it: the Ashaya one the first ask, the Dryad Arbor ones the second.
       barred :: Game.Type.Game Bool
-      barred = maybe (pure False) (State.gets . EntryRestriction.prohibited oid) diverting
+      barred = maybe (pure False) (\from -> State.gets (\gs -> EntryRestriction.prohibited oid from (Maybe.fromMaybe gs (withDeparted gs)))) diverting
   barredBefore <- barred
   outcome <-
     if barredBefore
@@ -4910,6 +4916,26 @@ batchBoard oid asOf gs = case asOf of
   Just before | Maybe.isJust (Game.lookupObject oid before) -> before
   _ -> gs
 
+-- CR 608.2f / 614.4 / 614.17a: the live board with the permanents an earlier
+-- instruction of the event under way took off the battlefield
+-- (EnclosingEvent.departed) put back: their effects existed before the event, so
+-- an entry it contains is subject to them. Nothing where there are none. What a
+-- batch mate's own entry takes (devour) is not among them, each member's
+-- replacements being applied in turn (CR 616.1g). The scenarios
+-- goblin-welder-sacrificing-orb-of-dreams-returns-an-artifact-tapped and
+-- goblin-welder-sacrificing-an-animated-worms-of-the-earth-returns-no-artifact-land
+-- prove it.
+withDeparted :: GameState.GameState -> Maybe GameState.GameState
+withDeparted gs = do
+  enclosing <- Snapshots.enclosingEvent (GameState.snapshots gs)
+  let departed = EnclosingEvent.departed enclosing
+  Monad.guard (not (Set.null departed))
+  pure
+    gs
+      { GameState.battlefield = Set.union departed (GameState.battlefield gs),
+        GameState.objects = Map.union (GameState.objects gs) (Map.restrictKeys (GameState.objects (EnclosingEvent.board enclosing)) departed)
+      }
+
 -- changeZoneAttaching with the two things only one door each states: `discarded`,
 -- and `tappedIf`, EntryRiders.tappedIf's condition, changeZoneEnteringIn's.
 changeZoneWithCause :: Settle.Settle -> Maybe DiscardCause.DiscardCause -> Maybe (Filter.Type.Filter Keyword.Type.Keyword) -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> Zone.Zone -> LibraryPosition.LibraryPosition -> Maybe Recipient.Recipient -> TapState.TapState -> Map.Map EntryCounter.EntryCounter Natural.Type.Natural -> Maybe PlayerId.PlayerId -> Maybe CardName.CardName -> Facing.Facing -> Bool -> Bool -> CarryOver.CarryOver -> Bool -> Seq.Seq (ObjectId.ObjectId, Modification.Modification (GrantedAbility.Type.GrantedAbility Card.Type.Card)) -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
@@ -5076,6 +5102,13 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
         -- (CR 614.17c); the scenario
         -- hallowed-moonlight-leaves-a-caged-creature-card-in-the-graveyard proves it.
         --
+        -- On the board the batch began on (CR 608.2f, 614.17a): a card entering
+        -- beside this one forbids nothing yet, and one changed or gone since the
+        -- event began still does. The scenarios
+        -- entry-restriction/cr-614-17a-kunoros-returned-with-a-creature-does-not-stop-it
+        -- and cr-614-17a-a-cage-song-of-the-dryads-is-returning-onto-still-stops-a-creature
+        -- prove it.
+        --
         -- `fromZone` is the "previous zone" both rules name, read off the object
         -- rather than off `settled`: no ZoneChangeR rewrites an event's origin.
         --
@@ -5112,7 +5145,7 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
         -- "countered", which the spell was, and the Counter opcode binds only
         -- what landed in its destination.
         Just settled
-          | ZoneChange.to settled == Zone.Battlefield && EntryRestriction.prohibited oid fromZone gs ->
+          | ZoneChange.to settled == Zone.Battlefield && EntryRestriction.prohibited oid fromZone (batchBoard oid asOf gs) ->
               if fromZone == Zone.Stack
                 then changeZoneReturning settle oid Zone.Graveyard
                 else pure Seq.empty
@@ -5528,8 +5561,12 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
           -- (CR 614.6: the modified event is what happens) must not raise the
           -- prompt.
           --
-          -- Asked of `gs`, the PRE-MOVE board, which is where the Aura still is and
-          -- where the hosts already are. Attach.entryHostsFor sweeps the battlefield,
+          -- Asked of the PRE-MOVE board, which is where the Aura still is and
+          -- where the hosts already are, and of a batch's before any member moved
+          -- (CR 608.2f; Daybreak Coronet's ruling of 2018-12-07), so an Aura that
+          -- arrived beside this one neither admits a host nor refuses one. The
+          -- scenario aura/cr-303-4f-daybreak-coronet-returned-with-rancor-has-nothing-to-enchant
+          -- proves it. Attach.entryHostsFor sweeps the battlefield,
           -- the graveyards and the players still in the game, and
           -- Attach.attachmentFor reads Projection.subtypesOf and Game.faceOf, both
           -- of which answer for an object in any zone. Its CONTROLLER is the one
@@ -5549,9 +5586,8 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
           -- the battlefield at the moment CR 303.4f's choice is made, however the
           -- funnel happens to order the two moves. Replenish over a graveyard
           -- holding an Aura and an enchantment creature is the board
-          -- (Parun.AuraSpec). Subtracting the SET rather than sweeping the `asOf`
-          -- board: the set names exactly "entered beside me", where that board
-          -- would also re-offer a host the batch itself removed.
+          -- (Parun.AuraSpec). Nor a card the batch moves, which the board it
+          -- began on still holds (Attach.hostStands).
           --
           -- Filter.CanHostSubject ALONE, because CR 303.4f's "a legal object or
           -- player according to the Aura's enchant ability and any other applicable
@@ -5600,7 +5636,7 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
           -- as it enters (Copy Enchantment, CR 707.5) is not an Aura on `gs` at
           -- all; seatEnteringAura asks it after the entry loop has made the copy
           -- choice, which CR 614.12a puts first.
-          let showing = Attach.showingFace entryFace oid gs
+          let showing = Attach.showingFace entryFace oid (batchBoard oid asOf gs)
           settledSeed <-
             if dest == Zone.Battlefield && entryFacing == Facing.FaceUp && Maybe.isNothing seed && Seq.null defining && Set.member Subtype.Aura (Projection.subtypesOf oid showing)
               then do
@@ -5613,7 +5649,7 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
                     -- restriction is the Aura's own enchant ability, so there is
                     -- no resolution whose slots the filter could name -- and
                     -- CanHostSubject, the whole filter here, names none.
-                    hosts = filter (not . maybe False (\x -> Set.member x batch) . Recipient.objectOf) (Attach.entryHostsFor chooser oid showing)
+                    hosts = filter (Attach.hostStands batch gs) (Attach.entryHostsFor chooser oid showing)
                 chosen <- Attach.chooseEntryHost chooser oid hosts
                 -- THE TAG the Aura's own enchant slot produced, never a hand-built
                 -- ToObject: Sba.stillLegalEnchant compares the (pool, tag) pair, so
@@ -6528,11 +6564,12 @@ removing removal oid move = do
 -- `loop` from inside runEntry's span, once CR 616.1a-d's entry rewrites have
 -- applied, so the redirect's filter reads the object as it will exist on the
 -- battlefield (CR 614.12), a copy and its entry controller included. `batch` is
--- runEntry's; the subject joins it, since it is not yet there to offer its own
+-- runEntry's and `sources` the board `loop` gathers the entry's rows from; the
+-- subject joins `batch`, since it is not yet there to offer its own
 -- rows (Containment Priest's ruling of 2021-03-19).
-divertEntry :: Set.Set ObjectId.ObjectId -> Zone.Zone -> ObjectId.ObjectId -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent)
-divertEntry batch from oid =
-  applyReplacementsIn Settle.none Nothing (Set.insert oid batch) Set.empty (Mint.enteringFrom from oid)
+divertEntry :: Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Zone.Zone -> ObjectId.ObjectId -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent)
+divertEntry sources batch from oid =
+  applyReplacementsIn Settle.none sources (Set.insert oid batch) Set.empty (Mint.enteringFrom from oid)
 
 -- CR 121.2 / 614.11a: `n` individual draws by `pid`, with `settle` run after
 -- each, so what a replacement queued in a draw's place (Forbidden Crypt's loss,

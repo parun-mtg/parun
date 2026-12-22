@@ -126,11 +126,16 @@ seatEnteringAura batch oid = do
   case Projection.controllerOf oid gs of
     Just controller | unattached && Set.member Subtype.Aura (Projection.subtypesOf oid gs) -> do
       let entering h = Set.member h batch || Map.member h (Scratch.enteringSubjects (GameState.scratch gs))
-          hosts = filter (not . maybe False entering . Recipient.objectOf) (Attach.entryHostsFor controller oid gs)
+          -- CR 608.2f: nor is what entered beside this one attached yet. Proved
+          -- by the scenario
+          -- aura/cr-303-4f-a-copy-of-daybreak-coronet-cannot-enchant-what-only-a-returning-aura-enchants.
+          unarrived = Foldable.foldr (Map.adjust (\o -> o {Object.attachedTo = Nothing})) (GameState.objects gs) batch
+          board = gs {GameState.battlefield = Set.difference (GameState.battlefield gs) batch, GameState.objects = unarrived}
+          hosts = filter (not . maybe False entering . Recipient.objectOf) (Attach.entryHostsFor controller oid board)
       chosen <- Attach.chooseEntryHost controller oid hosts
       -- THE TAG the enchant slot produced, for changeZoneAttaching's reason:
       -- Sba.stillLegalEnchant compares the (pool, tag) pair.
-      case chosen >>= \h -> Attach.entryAttachmentFor controller oid h gs of
+      case chosen >>= \h -> Attach.entryAttachmentFor controller oid h board of
         Nothing -> pure False
         Just recipient -> do
           State.modify' $ \g -> g {GameState.objects = Map.adjust (\o -> o {Object.attachedTo = Just recipient}) oid (GameState.objects g)}

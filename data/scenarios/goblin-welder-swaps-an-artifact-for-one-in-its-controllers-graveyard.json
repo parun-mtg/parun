@@ -72,8 +72,8 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Goblin Welder swaps an artifact for one in its controller's graveyard, sacrificing before the return",
-  "note": "Alice's Welder can't pair Bob's Millstone with Carol's Jalum Tome. Paired with Bob's Magnetic Mine, Bob sacrifices the Millstone and the Mine returns under his control; the Mine, not on the battlefield as the Millstone left, deals Bob no damage (CR 603.10a).",
+  "description": "Goblin Welder swaps an artifact for one in its controller's graveyard",
+  "note": "Alice's Welder can't pair Bob's Millstone with Carol's Jalum Tome. Paired with Bob's Magnetic Mine, Bob sacrifices the Millstone and the Mine returns under his control; the Mine, not on the battlefield before the one event, deals Bob no damage (CR 603.10a).",
   "timeline": [
     {
       "player": "alice",
