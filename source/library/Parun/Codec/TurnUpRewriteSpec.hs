@@ -50,8 +50,8 @@ spec s = Spec.describe s "Parun.Codec.TurnUpRewrite" $ do
       s
       (TurnUpRewrite.codec Common.text Common.text)
       ( TurnUpRewrite.ChoiceOf
-          [ EntryOption.MkEntryOption {EntryOption.power = 5, EntryOption.toughness = 1, EntryOption.keywords = Set.empty, EntryOption.subtypes = Set.empty},
-            EntryOption.MkEntryOption {EntryOption.power = 1, EntryOption.toughness = 5, EntryOption.keywords = Set.empty, EntryOption.subtypes = Set.empty}
+          [ EntryOption.MkEntryOption {EntryOption.power = 5, EntryOption.toughness = 1, EntryOption.keywords = Set.empty, EntryOption.subtypes = Set.empty, EntryOption.cardTypes = Set.empty},
+            EntryOption.MkEntryOption {EntryOption.power = 1, EntryOption.toughness = 5, EntryOption.keywords = Set.empty, EntryOption.subtypes = Set.empty, EntryOption.cardTypes = Set.empty}
           ]
       )
       " {\"type\":\"ChoiceOf\",\"value\":[{\"power\":5,\"toughness\":1},{\"power\":1,\"toughness\":5}]} "

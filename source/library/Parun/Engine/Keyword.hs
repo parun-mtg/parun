@@ -4746,7 +4746,7 @@ castFromGraveyardExile =
 -- Its own mint point rather than an arm of `mintedReplacementsFor`, because the
 -- two are gathered by different walks: that roster is read off the PROJECTION of
 -- a battlefield or command-zone object (Parun.Engine.Projection.replacementsOf),
--- and CR 122.2 keeps every row it holds off a card in a hand. This one is
+-- and CR 122.2 keeps every counter's row off a card in a hand. This one is
 -- handed Parun.Engine.Projection.handMintingKeywordsOf by
 -- Parun.Engine.Projection.replacementsAffecting's hand walk.
 --

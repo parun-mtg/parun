@@ -39,6 +39,10 @@
                 "type": "And",
                 "value": [
                   {
+                    "type": "IsInZone",
+                    "value": "Battlefield"
+                  },
+                  {
                     "type": "HasSupertype",
                     "value": "Legendary"
                   },

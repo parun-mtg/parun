@@ -1,0 +1,616 @@
+1 A.I.M. Bot
+1 Abomination, Irradiated Brute
+1 Abomination, World Ravager
+1 Absorbing Man and Titania
+1 Accelerated Evolution
+1 Advancing the Spirit
+1 Age of Ultron
+1 Alex Wilder, Runaway
+1 Alicia Masters, Skilled Sculptor
+1 Alien Symbiosis
+1 Amazing Spider-Girl
+1 Ancestral Communion
+1 Annie Joins Up
+1 Ant-Man's Air Force
+1 Ant-Man, Elusive Avenger
+1 Ant-Man, Reformed Rogue
+1 Ant-Man, Scott Lang
+1 Arcane Denial
+1 Arcane Signet
+1 Archnemesis
+1 Armed Assailant
+1 Asgardian Inspiration
+1 Astonishing Spider-Man
+1 Atlantean Skirmisher
+1 Atlas, Sizable Stooge
+1 Aunt May
+1 Austere Command
+1 Avenge
+1 Avengers Quinjet
+1 Bast, Panther Goddess
+1 Bastion Protector
+1 Batroc the Leaper
+1 Beast Mode
+1 Beast Within
+1 Bedevil
+1 Big Bertha
+1 Big Score
+1 Big Wheel
+1 Bionic Blow
+1 Birds of Paradise
+1 Black Bolt, Inhuman King
+1 Black Market Connections
+1 Black Panther, Claws of Bast
+1 Black Panther, Most Dangerous
+1 Black Tom Cassidy
+1 Black Widow, Agile Avenger
+1 Black Widow, Daring Operative
+1 Black Widow, Deadly Hunter
+1 Black Widow, Intel Expert
+1 Black Widow, Natasha Romanoff
+1 Blasphemous Act
+1 Blue Marvel, Adam Brashear
+1 Blur of Heroism
+1 Bob, Reluctant HYDRA Agent
+1 Boomerang, Blade Flinger
+1 Bountiful Promenade
+1 Bovine Intervention
+1 Brawn, Amadeus Cho
+1 Bucky Barnes, Eager Ally
+1 Bushmaster, Coiled Henchman
+1 Canopy Vista
+1 Canyon Slough
+1 Captain America's Motorcycle
+1 Captain America, Liberator
+1 Captain America, Skybound
+1 Captain America, Steve Rogers
+1 Captain America, Team Leader
+1 Captain America, Unbowed
+1 Captain Marvel, Apex Avenger
+1 Captain Marvel, Shooting Star
+1 Captain's Defense
+1 Chameleon, Master of Disguise
+1 Chaos Warp
+1 Chase Stein, Runaway
+1 Choked Estuary
+1 Chromatic Lantern
+1 Cinder Glade
+1 Citizen V, Helmut Zemo
+1 City Pigeon
+1 Cleansing Nova
+1 Clever Concealment
+1 Clifftop Retreat
+1 Coastal Peak
+1 Collective Effort
+1 Collector's Case
+1 Colossal Collision
+1 Colossus, Steel Stalwart
+1 Command Tower
+1 Common Crook
+1 Commune with Dinosaurs
+1 Concentrated Fire
+1 Conduit of Worlds
+1 Containment Construct
+1 Contract Hero
+1 Cosmic Crucible
+1 Costume Closet
+1 Council of Reeds
+1 Count Nefaria
+1 Coveted Jewel
+1 Criminal Enterprise
+1 Crimson Cowl, Master of Evil
+1 Crimson Operative
+1 Crossover Collaboration
+1 Crumbling Necropolis
+1 Crystal, Inhuman Princess
+1 Cultivate
+1 Currency Converter
+1 Cut a Deal
+1 Daily Bugle Newspaper
+1 Daily Bugle Reporters
+1 Damocles Base, Sword of Kang
+1 Daredevil's Billy Club
+1 Daredevil, Fearless Fighter
+1 Dark Ritual
+1 Darwin, Adaptive Mutant
+1 Daughter of the Deep
+1 Deadly Dispute
+1 Deep Analysis
+1 Destroy Evil
+1 Devil Dinosaur
+1 Director Nick Fury
+1 Dismantling Wave
+1 Dismissive Denial
+1 Dispatch
+1 Divine Visitation
+1 Doc Ock's Henchmen
+1 Doc Ock, Sinister Scientist
+1 Doctor Doom, King of Latveria
+1 Doctor Doom, Unrivaled
+1 Doctor Jane Foster
+1 Doctor Spectrum
+1 Doctor Strange, Surgeon
+1 Donald Blake, Guise of Thor
+1 Doom Blade
+1 Doom's Servo-Guards
+1 Doom's Time Platform
+1 Doombot Harbinger
+1 Doomfall
+1 Doomsday
+1 Door of Destinies
+1 Doorman
+1 Dora Milaje Elite
+1 Dragon Man, Reformed Robot
+1 Dragonskull Summit
+1 Drowned Catacomb
+1 Eerie Gravestone
+1 Elektra, Femme Fatale
+1 Endless Ranks of HYDRA
+1 Everett K. Ross, Hapless Attaché
+1 Evolving Wilds
+1 Exotic Orchard
+1 Experimental Armor
+1 Expressive Iteration
+1 Extract Power
+1 Extremis Elite
+1 Fabled Passage
+1 Falcon and Redwing
+1 Falcon, Joaquin Torres
+1 Fall to Earth
+1 Fantastic Bounce
+1 Fantastic Elasticity
+1 Farseek
+1 Fellwar Stone
+1 Feral Ferocity
+1 Fetid Pools
+1 Fight for the Throne
+1 Firebird, Blazing Ranger
+1 First Family
+1 Fixer, Techno Terror
+1 Flame On!
+1 Flash Thompson, Spider-Fan
+1 Flatman
+1 Fleecemane Lion
+1 Flora Colossus
+1 Flying Drone
+1 Flying Octobot
+1 Foggy Nelson, On Retainer
+1 Fogwell's Gym
+1 Folk Hero
+1 Foreboding Ruins
+1 Fortified Village
+1 Franklin Richards, Ascendant
+1 Frostboil Snarl
+1 Furious Strength
+1 Furycalm Snarl
+1 Galactus, Devourer of Worlds
+1 Gallant Citizen
+1 Galvanic Iteration
+1 Gamma Grotesque
+1 General Thunderbolt Ross
+1 Generous Gift
+1 Genesis Ultimatum
+1 Gert and Old Lace, Runaways
+1 Giant-Man, Gargantuan Genius
+1 Gift of Immortality
+1 Gilded Lotus
+1 Glacial Fortress
+1 Glamorous Grapplers
+1 Glittering Massif
+1 Glorious Purpose
+1 Goliath, Mass Manipulator
+1 Grapeshot
+1 Graviton, Fundamental Force
+1 Greater Good
+1 Green Goblin, Back for More
+1 Grim Reaper's Scythe
+1 H.E.R.B.I.E., Lovable Robot
+1 HYDRA Disintegrator
+1 Hammer of Nazahn
+1 Hammerhead, Maggia Boss
+1 Happy Hogan, Bodyguard
+1 Happy Hogan, Dauntless Driver
+1 Harmonize
+1 Hatut Zeraze Strike Force
+1 Hawkeye's Shot
+1 Hawkeye, Avenging Archer
+1 Hawkeye, Bowslinger
+1 Hawkeye, Clint Barton
+1 Hawkeye, Trick Shot
+1 Heart-Shaped Herb
+1 Helm of the Host
+1 Helmut Zemo, Mastermind
+1 Herald's Horn
+1 Hercules, Olympian Hero
+1 Hero in Training
+1 Hero's Blade
+1 Heroes for Hire
+1 Heroes' Hangout
+1 Heroic Return
+1 Heroic Sacrifice
+1 Heroic Teamwork
+1 Hinterland Harbor
+1 Hit-Monkey
+1 Hobgoblin, Mantled Marauder
+1 Hulk's Thunderclap
+1 Hulk, Always Angry
+1 Hulk, Bruce Banner
+1 Hulk, Brutal Brawler
+1 Hulk, Strongest There Is
+1 Hulkbuster Armor
+1 Hulkling, Young Avenger
+1 Hull Breach
+1 Human Torch
+1 Hyperion's Atomic Vision
+1 Hyperion, Supreme Hero
+1 Iceman and Firestar
+1 Iconic Shield
+1 Immortus, Master of Eternity
+1 Imperial Cosmographer
+1 Impossible Man
+1 Infernal Rebirth
+1 Infinity Formula
+1 Ingenious Smith
+1 Inner Demons Gangsters
+1 Inspired Fire
+1 Into the Time Vortex
+1 Intrepid Ace
+1 Invisible Force Field
+1 Invisible Woman
+1 Iron Fist, Hero for Hire
+1 Iron Lad, Young Avenger
+1 Iron Man, Armored Avenger
+1 Iron Man, Bleeding Edge
+1 Iron Man, Futurist Paragon
+1 Iron Man, Modern Marvel
+1 Iron Man, Tony Stark
+1 Iron Monger, Sadistic Tycoon
+1 Iron Suitcase
+1 Irrigated Farmland
+1 It's Clobberin' Time!
+1 Jack of Hearts, Volatile Hero
+1 Jarvis, Earth's Mightiest Butler
+1 Jocasta, Automaton Avenger
+1 Kang Dynasty
+1 Kang Prime
+1 Karolina Dean, Runaway
+1 Killmonger, Ruthless Usurper
+1 Kimoyo Beads
+1 Kindred Discovery
+1 Kindred Dominance
+1 King Solomon's Frogs
+1 Kingpin, Wilson Fisk
+1 Klaw, Master of Sound
+1 Lady Loki, Agent of Chaos
+1 Lady Spider, Maybelle Reilly
+1 Lethal Scheme
+1 Lightning Bolt
+1 Lightning Greaves
+1 Living Laser
+1 Living Lies of Loki
+1 Living Lightning, Charged Up
+1 Lockjaw, Slobbering Teleporter
+1 Loki's Scepter
+1 Loki, God of Lies
+1 Loki, Lord of Misrule
+1 Loki, the Deceiver
+1 Love on the Battlefield
+1 Loyal Guardian
+1 Loyal Retainers
+1 Lucky the Pizza Dog
+1 Luke Cage, Hero for Hire
+1 Lurking Lizards
+1 Luxury Suite
+1 M'Baku, Jabari Chieftain
+1 M.O.D.O.K., Evil Intellect
+1 MACH-1, Swooping Scoundrel
+1 MJ, Rising Star
+1 Machine Man, Model X-51
+1 Madame Hydra, Reanimated
+1 Make Your Move
+1 Mandroid Squadron
+1 Martial Coup
+1 Marvel Boy, Noh-Varr
+1 Marvelous Melee
+1 Masked Meower
+1 Matt Murdock, Justice Seeker
+1 Medusa, Inhuman Queen
+1 Metallic Mimic
+1 Metalwork Colossus
+1 Meteor Golem
+1 Methods of the Mighty
+1 Midnight Angel Armor
+1 Mind's Dilation
+1 Mind's Eye
+1 Minion Missile
+1 Minotaur, Roxxon CEO
+1 Mirage Mirror
+1 Mist-Cloaked Herald
+1 Mister Fantastic
+1 Mister Immortal
+1 Mjölnir's Might
+1 Mob Lookout
+1 Mockingbird, Bobbi Morse
+1 Molecule Man
+1 Molly Hayes, Runaway
+1 Molten Lavamancer
+1 Monologue Tax
+1 Moon-Boy, Dino Rider
+1 Mountain
+1 Ms. Marvel, Elastic Ally
+1 Multiversal Recruitment
+1 Mysterio's Mirage
+1 Mystic Monastery
+1 N'Yami-Class Mother Ship
+1 Nakia, Wakandan Operative
+1 Namor, Atlantean King
+1 Namor, Scourge of the Seas
+1 Namora, the Sea Queen
+1 Nature's Lore
+1 Negative Zone Portal
+1 Nick Fury, Spymaster
+1 Nico Minoru, Runaway
+1 Night's Whisper
+1 Nighthawk, Dark Defender
+1 Nova Flame
+1 Okoye, Mighty and Adored
+1 Origin of Black Widow
+1 Origin of Captain America
+1 Origin of Iron Man
+1 Origin of Thor
+1 Origin of the Hulk
+1 Overwhelming Stampede
+1 Pacifism
+1 Palace Jailer
+1 Panther Habit
+1 Panther Robot
+1 Patchwork Banner
+1 Path of Ancestry
+1 Path of Discovery
+1 Path to Exile
+1 Patriot, Young Avenger
+1 Peggy Carter, Secret Agent
+1 Pharaoh Rama-Tut
+1 Photon, Lady of Light
+1 Photon, Mighty Marvel
+1 Pick Up the Pace
+1 Plains
+1 Plaza of Heroes
+1 Port Town
+1 Power Boost
+1 Power Pack
+1 Prairie Stream
+1 Professor Hulk
+1 Progenitor's Icon
+1 Promise of Loyalty
+1 Propaganda
+1 Prowler, Clawed Thief
+1 Pumpkin Bombardment
+1 Puppet Master, String Puller
+1 Quantum Entanglement
+1 Quantum Misalignment
+1 Quantum Reduction
+1 Queen Mother Ramonda
+1 Quicksilver, Pietro Maximoff
+1 Quicksilver, Speedster
+1 Quinjet Technician
+1 Radiant Summit
+1 Radioactive Man
+1 Raise the Palisade
+1 Razorverge Thicket
+1 Reconnaissance Mission
+1 Recurring Insight
+1 Red Ghost, Intangible Genius
+1 Reed Richards, Smartest Man
+1 Rejuvenating Springs
+1 Relic of Legends
+1 Repulsor Bots
+1 Repulsor Rays
+1 Rescue, Pepper Potts
+1 Return of the Mole Man
+1 Rhino's Rampage
+1 Rhino, Terrible Trampler
+1 Rip Apart
+1 Robotics Mastery
+1 Rocket-Powered Goblin Glider
+1 Romantic Rendezvous
+1 Rootbound Crag
+1 Royal Talon Fighter Jet
+1 Sadistic Slash
+1 Sauron, Dino Devotee
+1 Savage Lands
+1 Scarlet Witch, Chaotic Avenger
+1 Scarlet Witch, Wanda Maximoff
+1 Scattered Groves
+1 Scavenger Grounds
+1 Scorched Geyser
+1 Scourglass
+1 Scout the City
+1 Secluded Courtyard
+1 Secure Detention
+1 Seize the Day
+1 Selfless Police Captain
+1 Shang-Chi and the Ten Rings
+1 Shang-Chi, Martial Mentor
+1 She-Hulk, Attorney-at-Law
+1 She-Hulk, Jennifer Walters
+1 She-Hulk, Wallbreaker
+1 Shi'ar Soldier
+1 Shipwreck Patrol
+1 Shock
+1 Shuri's Fabricator
+1 Shuri, Vibranium Technologist
+1 Shuri, the Black Panther
+1 Sif's Spearmaster
+1 Silver Surfer, Cosmic Voyager
+1 Silver Surfer, Galactus's Herald
+1 Skullclamp
+1 Sky Cycle
+1 Smashing Spree
+1 Smoldering Marsh
+1 Sodden Verdure
+1 Sol Ring
+1 Soldier On
+1 Solemn Simulacrum
+1 Songbird, Sonic Screamer
+1 Spaceshift
+1 Spark Double
+1 Spectacular Tactics
+1 Spectator Seating
+1 Spider-Gwen, Free Spirit
+1 Spider-Man, Hometown Hero
+1 Spider-Man, New Champion
+1 Spider-Man, Web-Slinger
+1 Spider-Man, Web-Spinner
+1 Spider-Mobile
+1 Spider-Rex, Daring Dino
+1 Spider-UK
+1 Stark's Ingenuity
+1 Starling, Aerial Ally
+1 Stature, Young Avenger
+1 Stegron the Dinosaur Man
+1 Stick, Fearless Mentor
+1 Stilt-Man, Towering Terror
+1 Storm, Queen of Wakanda
+1 Storm, Shaker of Skies
+1 Strategic Intervention
+1 Stunning Shot
+1 Sudden Strike
+1 Sulfur Falls
+1 Sungrass Prairie
+1 Sunken Hollow
+1 Sunpetal Grove
+1 Superior Foes of Spider-Man
+1 Swarm, Being of Bees
+1 Swiftfoot Boots
+1 Sword of the Animist
+1 Swords to Plowshares
+1 Swordsman's Steel
+1 Syphon Mind
+1 T'Chaka, Venerable King
+1 T'Challa, the Black Panther
+1 TVA Bureaucrat
+1 Talisman of Conviction
+1 Talisman of Creativity
+1 Talisman of Dominance
+1 Talisman of Indulgence
+1 Talisman of Progress
+1 Taunt from the Rampart
+1 Taxi Driver
+1 Team Transmitter
+1 Terminate
+1 Terramorph
+1 Terramorphic Expanse
+1 Terrific Team-Up
+1 Thanos, Death's Consort
+1 The Clone Saga
+1 The Fabulous Frog-Man
+1 The Falcon, Sam Wilson
+1 The Fantastic Four
+1 The Fantasticar
+1 The Frightful Four
+1 The Great Mound
+1 The Howling Commandos
+1 The Immortal Weapons
+1 The Spear of Bashenga
+1 The Spot's Portal
+1 The Squadron Sinister
+1 The Thanos-Copter
+1 The Thing
+1 The Vision and Scarlet Witch
+1 The Wasp, Janet Van Dyne
+1 The Wasp, Winsome Avenger
+1 The Whizzer, Classic Speedster
+1 Thing Swing
+1 Think Twice
+1 Thor, Asgard's Avenger
+1 Thor, Guardian of Midgard
+1 Thought Vessel
+1 Thran Dynamo
+1 Three Visits
+1 Thriving Bluff
+1 Thriving Grove
+1 Thriving Heath
+1 Thriving Isle
+1 Thriving Moor
+1 Throne of the High City
+1 Thwip!
+1 Tiger Shark, Abyssal Hunter
+1 Time Warp
+1 Timeline Inquiry
+1 Tippy-Toe, Terrific Partner
+1 Titan of Littjara
+1 Titania, Proud Pummeler
+1 Titanium Man
+1 Tombstone, Career Criminal
+1 Tome of Legends
+1 Toxic Deluge
+1 Trading Post
+1 Tragic Arrogance
+1 Tri-Sentinel, Act of Vengeance
+1 Typhoid Mary, Fractured
+1 Ultimate Alliance
+1 Ultimate Nullification
+1 Ultimo, Civilization's End
+1 Ultron the Annihilator
+1 Ultron's Auxiliary
+1 Ultron, Machine Overlord
+1 Ultron, Unlimited
+1 Unclaimed Territory
+1 Undead Hand Ninja
+1 Unlucky Witness
+1 Unstable Experiment
+1 Unstable Molecule Suit
+1 Valentina Allegra de Fontaine
+1 Valeria Richards, Precocious
+1 Valkyrior Skyrider
+1 Valorous Stance
+1 Vandalblast
+1 Vanquish the Horde
+1 Vault Guardsman
+1 Venom, Evil Unleashed
+1 Venomized Cat
+1 Vibranium Mining Mech
+1 Vibranium Strike Gauntlets
+1 Victor Mancha, Runaway
+1 Victor Timely, Wily Tycoon
+1 Villainous Syndication
+1 Viper, Cruel Conspirator
+1 Virtual Assistant
+1 Virtuous Variant
+1 Vision, Spectral Synthezoid
+1 Vision, Synthezoid Avenger
+1 Void Helix
+1 Voltaic Whip
+1 Voracious Brood
+1 Vulture, Feathered Fiend
+1 W'Kabi, Shield of the Nation
+1 Wakanda Forever!
+1 Wakandan Shield Guard
+1 Wakandan Tusker
+1 Wall Off
+1 Wanda's Vision
+1 War Machine, Avenging Arsenal
+1 War Machine, James Rhodes
+1 Warriors of Wakanda
+1 Wasp, Shrinking Savior
+1 West Coast Expansion
+1 Whirlwind of Thought
+1 Whirlwind, Killer Cyclone
+1 Whispersilk Cloak
+1 White Tiger, Amulet Keeper
+1 White Widow, Yelena Belova
+1 Whoosh!
+1 Wiccan, Young Avenger
+1 Wild Pack Squad
+1 Willie Lumpkin, Postman
+1 Winter Soldier, Bucky Barnes
+1 Winter Soldier, Reborn Avenger
+1 Wisecrack
+1 Withering Torment
+1 Wolfsbane, Highland Hero
+1 Wolverine, Claws Out
+1 Wondrous Revival
+1 X-23, Deadly Weapon
+1 Zarda, the Power Princess
+1 Zuri, Warrior of Wakanda

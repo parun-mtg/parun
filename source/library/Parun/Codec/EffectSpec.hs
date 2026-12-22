@@ -121,6 +121,7 @@ import qualified Parun.Types.DoesNotUntapNext as DoesNotUntapNext
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
+import qualified Parun.Types.EarlierChoices as EarlierChoices
 import qualified Parun.Types.Earthbend as Earthbend
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryAttack as EntryAttack
@@ -153,7 +154,7 @@ import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantZone as GrantZone
 import qualified Parun.Types.Grouping as Grouping
 import qualified Parun.Types.Guess as Guess
-import qualified Parun.Types.GuessOver as GuessOver
+import qualified Parun.Types.GuessSubject as GuessSubject
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
@@ -196,6 +197,7 @@ import qualified Parun.Types.NewX as NewX
 import qualified Parun.Types.NextDamageInstance as NextDamageInstance
 import qualified Parun.Types.NextDamageOutcome as NextDamageOutcome
 import qualified Parun.Types.NoteKind as NoteKind
+import qualified Parun.Types.NumberGuess as NumberGuess
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OfferCast as OfferCast
 import qualified Parun.Types.OfferNamedCopy as OfferNamedCopy
@@ -823,7 +825,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       (Effect.Fateseal (PlayerQuantity.MkPlayerQuantity (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 2)))
       " {\"type\":\"Fateseal\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":2}}} "
-  -- A guess over any card, its payload Parun.Codec.GuessSpec's.
+  -- A guess at a secret number, its payload Parun.Codec.GuessSpec's.
   Spec.it s "Guess" $
     Common.assertJsonCodec
       s
@@ -831,15 +833,12 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       ( Effect.Guess
           Guess.MkGuess
-            { Guess.subject = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "card")),
-              Guess.over = GuessOver.AnyCard,
-              Guess.slot = SlotName.MkSlotName (Text.pack "chosen"),
+            { Guess.subject = GuessSubject.SecretNumber (NumberGuess.MkNumberGuess 1 5 (SlotName.MkSlotName (Text.pack "guessed"))),
               Guess.guesser = PlayerRef.Relative PlayerRelation.You,
-              Guess.proposition = Filter.And [],
               Guess.right = SlotName.MkSlotName (Text.pack "right")
             }
       )
-      " {\"type\":\"Guess\",\"value\":{\"guesser\":{\"type\":\"Relative\",\"value\":\"You\"},\"over\":\"AnyCard\",\"proposition\":{\"type\":\"And\",\"value\":[]},\"right\":\"right\",\"slot\":\"chosen\",\"subject\":{\"type\":\"InSlot\",\"value\":\"card\"}}} "
+      " {\"type\":\"Guess\",\"value\":{\"subject\":{\"type\":\"SecretNumber\",\"value\":{\"least\":1,\"most\":5,\"slot\":\"guessed\"}},\"guesser\":{\"type\":\"Relative\",\"value\":\"You\"},\"right\":\"right\"}} "
   -- Pulling Teeth's "Clash with an opponent". The payload is the slot the outcome
   -- is bound at and nothing else: rule 701.30b fixes who clashes, and which
   -- opponent is chosen as the effect applies.
@@ -2662,7 +2661,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents (ChosenPermanents.MkChosenPermanents (Filter.HasCardType CardType.Creature) (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer"))) (HowMany.UpTo (Just (Quantity.Literal 2))) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty) (SlotName.MkSlotName (Text.pack "chosen")) Nothing Nothing False))
+      (Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents (ChosenPermanents.MkChosenPermanents (Filter.HasCardType CardType.Creature) (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer"))) (HowMany.UpTo (Just (Quantity.Literal 2))) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty) (SlotName.MkSlotName (Text.pack "chosen")) Nothing Nothing False Nothing))
       " {\"type\":\"ChoosePermanents\",\"value\":{\"permanents\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"chooser\":{\"type\":\"InSlot\",\"value\":\"thatPlayer\"},\"count\":{\"type\":\"UpTo\",\"value\":{\"type\":\"Literal\",\"value\":2}}},\"slot\":\"chosen\"}} "
   Spec.it s "ChooseGroup" $
     Common.assertJsonCodec
@@ -2744,7 +2743,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.Not (Filter.HasCardType CardType.Land)) Nothing CardSelection.ByChoice))
+      (Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.Not (Filter.HasCardType CardType.Land)) Nothing CardSelection.ByChoice EarlierChoices.Forgotten))
       " {\"type\":\"ChooseCardName\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"restriction\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}}}} "
   -- Alhammarret, High Arbiter: the names of the revealed cards only.
   Spec.it s "ChooseCardName among" $
@@ -2752,7 +2751,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.And []) (Just (SlotName.MkSlotName (Text.pack "revealed"))) CardSelection.ByChoice))
+      (Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.And []) (Just (SlotName.MkSlotName (Text.pack "revealed"))) CardSelection.ByChoice EarlierChoices.Forgotten))
       " {\"type\":\"ChooseCardName\",\"value\":{\"among\":\"revealed\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"restriction\":{\"type\":\"And\",\"value\":[]}}} "
   -- Discord, Lord of Disharmony: randomness picks the name.
   Spec.it s "ChooseCardName at random" $
@@ -2760,8 +2759,16 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.Not (Filter.HasCardType CardType.Land)) Nothing CardSelection.AtRandom))
+      (Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.Not (Filter.HasCardType CardType.Land)) Nothing CardSelection.AtRandom EarlierChoices.Forgotten))
       " {\"type\":\"ChooseCardName\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"restriction\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}},\"selection\":\"AtRandom\"}} "
+  -- Day of the Moon: the names chosen before stay chosen.
+  Spec.it s "ChooseCardName keeping earlier names" $
+    Common.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.HasCardType CardType.Creature) Nothing CardSelection.ByChoice EarlierChoices.Kept))
+      " {\"type\":\"ChooseCardName\",\"value\":{\"earlier\":\"Kept\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"restriction\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   Spec.it s "ChooseQuality" $
     Common.assertJsonCodec
       s
@@ -2775,7 +2782,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Number 0 (Just 7) CardSelection.ByChoice) True False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You))))
+      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Number 0 (Just 7) CardSelection.ByChoice ChoiceDistinct.MayRepeat) True False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You))))
       " {\"type\":\"ChooseQuality\",\"value\":{\"linked\":true,\"quality\":{\"type\":\"Number\",\"value\":{\"least\":0,\"most\":7}}}} "
   -- A Killer Among Us: a secret choice.
   Spec.it s "ChooseQuality secret" $
@@ -2783,7 +2790,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Number 0 (Just 7) CardSelection.ByChoice) True True (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You))))
+      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Number 0 (Just 7) CardSelection.ByChoice ChoiceDistinct.MayRepeat) True True (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You))))
       " {\"type\":\"ChooseQuality\",\"value\":{\"linked\":true,\"quality\":{\"type\":\"Number\",\"value\":{\"least\":0,\"most\":7}},\"secret\":true}} "
   -- Two Streams Facility: each player chooses a word.
   Spec.it s "ChooseQuality by each player" $
@@ -2817,7 +2824,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Number 0 Nothing CardSelection.ByChoice) False True (QualityChooser.EachPlayer ChoiceDistinct.MayRepeat)))
+      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Number 0 Nothing CardSelection.ByChoice ChoiceDistinct.MayRepeat) False True (QualityChooser.EachPlayer ChoiceDistinct.MayRepeat)))
       " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":\"MayRepeat\"},\"quality\":{\"type\":\"Number\",\"value\":{\"least\":0}},\"secret\":true}} "
   Spec.it s "ChooseQuality refuses each player choosing a number in the open" $
     Spec.assertBool

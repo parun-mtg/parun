@@ -75,6 +75,7 @@ import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.Blight as Blight.Type
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardAbilities as CardAbilities
+import qualified Parun.Types.CardGuess as CardGuess
 import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastRepetition as CastRepetition
 import qualified Parun.Types.ChangeTargets as ChangeTargets
@@ -201,6 +202,7 @@ import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Grouping as Grouping
 import qualified Parun.Types.Guess as Guess
+import qualified Parun.Types.GuessSubject as GuessSubject
 import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.HostOfBound as HostOfBound
 import qualified Parun.Types.HowMany as HowMany
@@ -246,6 +248,7 @@ import qualified Parun.Types.NextDamageInstance as NextDamageInstance
 import qualified Parun.Types.NextStepOf as NextStepOf
 import qualified Parun.Types.NextWindowOf as NextWindowOf
 import qualified Parun.Types.NoteKind as NoteKind
+import qualified Parun.Types.NumberGuess as NumberGuess
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -1105,7 +1108,7 @@ effectPlayerRefs effect = case effect of
   Effect.Proliferate _ -> []
   Effect.Rethrow -> []
   Effect.RerollStoredResults _ -> []
-  Effect.ChooseCardName (ChooseCardName.MkChooseCardName ref _ _ _) -> [ref]
+  Effect.ChooseCardName (ChooseCardName.MkChooseCardName ref _ _ _ _) -> [ref]
   -- The seat that picks -- Pale Wayfarer's "its controller".
   Effect.ChooseQuality choice -> case ChooseQuality.chooser choice of
     QualityChooser.Player ref -> [ref]
@@ -1342,7 +1345,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- CHOOSER's slot is effectPlayerRefs' half, joined at the head above (Petra
   -- Sphinx's "target player").
   -- The group the names are drawn from, ChosenCardFromAmong's read.
-  Effect.ChooseCardName (ChooseCardName.MkChooseCardName _ _ among _) -> foldMap (\y -> Map.singleton y SlotArity.Many) among
+  Effect.ChooseCardName (ChooseCardName.MkChooseCardName _ _ among _ _) -> foldMap (\y -> Map.singleton y SlotArity.Many) among
   Effect.ChooseQuality _ -> Map.empty
   -- No slot: the card comes from outside the game, where CR 400.11c lets nothing
   -- target and so nothing was announced (CR 601.2c).
@@ -1421,7 +1424,9 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.LookAt {} -> Map.empty
   -- The two slots are DEFINITIONS (boundSlots below); the reads are the
   -- proposition's.
-  Effect.Guess guess -> filterSlotsOf (Guess.proposition guess)
+  Effect.Guess guess -> case Guess.subject guess of
+    GuessSubject.Cards cards -> filterSlotsOf (CardGuess.proposition cards)
+    GuessSubject.SecretNumber _ -> Map.empty
   Effect.Scry (PlayerQuantity.MkPlayerQuantity _ quantity) -> quantitySlots quantity
   Effect.Surveil (Surveil.MkSurveil _ quantity _) -> quantitySlots quantity
   Effect.Fateseal (PlayerQuantity.MkPlayerQuantity _ quantity) -> quantitySlots quantity
@@ -1663,7 +1668,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.ChooseCastSpell choice -> filterSlotsOf (ChooseCastSpell.filter choice)
   -- The slot is a DEFINITION; the reads are the ceiling's and the Filter's, and
   -- the chooser is a PlayerRef, reported at the head with every other one.
-  Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _) ->
+  Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _ _) ->
     joinSlots (filterSlotsOf (ChosenPermanents.filter choice) : fmap quantitySlots (chosenPermanentsQuantities choice))
   -- A DEFINITION for the result slot (boundSlots below), but CR 706.2's modifier
   -- is a READ: the instruction's own Quantity may name a slot an earlier effect
@@ -3025,7 +3030,9 @@ boundSlots effect = case effect of
   Effect.Reveal (Reveal.MkReveal _ mSlot _) -> foldMap Set.singleton mSlot
   -- The cards CR 701.20e's look showed, for a later clause to name.
   Effect.LookAt (LookAt.MkLookAt _ slot _) -> Set.singleton slot
-  Effect.Guess guess -> Set.fromList [Guess.slot guess, Guess.right guess]
+  Effect.Guess guess -> Set.insert (Guess.right guess) $ case Guess.subject guess of
+    GuessSubject.Cards cards -> Set.singleton (CardGuess.slot cards)
+    GuessSubject.SecretNumber number -> Set.singleton (NumberGuess.slot number)
   Effect.Scry {} -> Set.empty
   -- Mill's reason: the incarnations the graveyard moves minted (CR 400.7).
   Effect.Surveil (Surveil.MkSurveil _ _ mSlot) -> foldMap Set.singleton mSlot

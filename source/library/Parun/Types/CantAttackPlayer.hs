@@ -21,12 +21,14 @@ import qualified Parun.Types.PlayerScope as PlayerScope
 -- two halves are not interchangeable and the second key is not a second
 -- @affected@.
 --
--- A Parun.Types.PlayerScope and not a Parun.Types.Filter over players, because CR
--- 109.5 is the whole of what the printed sentence needs: "you" is the source's
--- controller. Parun.Types.RequiredDefender says why the REQUIREMENT side could
--- not take this type -- Public Enemy's object is the enchanted creature's
--- controller, which is not CR 109.5's "you" -- and that asymmetry is why the two
--- axes carry different types rather than sharing one.
+-- A Parun.Types.PlayerScope and not a Parun.Types.Filter over players, because the
+-- printed sentences name players only by the source: "you" is its controller (CR
+-- 109.5), and Bloodthirster's "a player it has already attacked this turn" is
+-- PlayerScope.NamedBySource, the source being the creature restricted.
+-- Parun.Types.RequiredDefender says why the REQUIREMENT side could not take this
+-- type -- Public Enemy's object is the enchanted creature's controller, which is
+-- not CR 109.5's "you" -- and that asymmetry is why the two axes carry different
+-- types rather than sharing one.
 data CantAttackPlayer = MkCantAttackPlayer
   { affected :: Affected.Affected,
     defenders :: PlayerScope.PlayerScope,

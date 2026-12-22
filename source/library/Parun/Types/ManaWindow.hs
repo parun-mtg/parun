@@ -4,8 +4,8 @@ module Parun.Types.ManaWindow where
 
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.ManaActivation as ManaActivation
+import qualified Parun.Types.ManaPayment as ManaPayment
 import qualified Parun.Types.ManaSegment as ManaSegment
-import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.PlayerId as PlayerId
 
 -- | A CR 605.3a mana window that has closed, as CR 734.1 needs it to reverse
@@ -21,9 +21,8 @@ data ManaWindow = MkManaWindow
     activated :: [ManaActivation.ManaActivation],
     -- | What each of them wrote, oldest first.
     segments :: [ManaSegment.ManaSegment],
-    -- | The mana the window's own payment took from the pool, empty unless it
-    -- paid.
-    spent :: [ManaUnit.ManaUnit],
+    -- | The window's own payment, Nothing unless it paid.
+    payment :: Maybe ManaPayment.ManaPayment,
     -- | The state the window opened on.
     opened :: GameState.GameState,
     -- | The state it closed on, before a symbol of the cost was paid.

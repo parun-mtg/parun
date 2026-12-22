@@ -25,4 +25,6 @@ data RuleWaiver
     UntappedBlocker
   | -- | CR 508.1f / 702.20b: "attacking doesn't cause it to tap", vigilance's effect without the keyword.
     AttackTap
+  | -- | CR 122.2: "counters remain on this creature as it moves to any zone other than a player's hand or library".
+    CounterLoss
   deriving (Eq, Ord, Show)

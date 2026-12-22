@@ -1541,8 +1541,8 @@ entryOriginOf oid gs = do
       inPile piles = do
         pid <- pileHolderOf oid gs
         index <- Map.lookup pid (piles gs) >>= Seq.elemIndexL oid
-        pure (EntryOrigin.MkEntryOrigin zone (Just pid) (Int.toNaturalSaturating index))
-      inShared members = if Set.member oid (members gs) then Just (EntryOrigin.MkEntryOrigin zone Nothing 0) else Nothing
+        pure (EntryOrigin.MkEntryOrigin zone (Just pid) (Int.toNaturalSaturating index) (Object.counters obj))
+      inShared members = if Set.member oid (members gs) then Just (EntryOrigin.MkEntryOrigin zone Nothing 0 (Object.counters obj)) else Nothing
   case zone of
     Zone.Library -> inPile GameState.library
     Zone.Hand -> inPile GameState.hand

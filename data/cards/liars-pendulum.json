@@ -46,23 +46,28 @@
                             "type": "InSlot",
                             "value": "target"
                           },
-                          "over": "AnyCard",
-                          "proposition": {
-                            "type": "HasChosenName",
-                            "value": "AnyChooser"
-                          },
                           "right": "right",
-                          "slot": "guessed",
                           "subject": {
-                            "type": "EachCardInHiddenZone",
+                            "type": "Cards",
                             "value": {
-                              "scope": {
-                                "type": "Scoped",
+                              "cards": {
+                                "type": "EachCardInHiddenZone",
                                 "value": {
-                                  "type": "You"
+                                  "scope": {
+                                    "type": "Scoped",
+                                    "value": {
+                                      "type": "You"
+                                    }
+                                  },
+                                  "zone": "Hand"
                                 }
                               },
-                              "zone": "Hand"
+                              "over": "AnyCard",
+                              "proposition": {
+                                "type": "HasChosenName",
+                                "value": "AnyChooser"
+                              },
+                              "slot": "guessed"
                             }
                           }
                         }

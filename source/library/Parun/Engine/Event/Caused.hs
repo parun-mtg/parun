@@ -395,12 +395,25 @@ resolvingCounterCause pid gs
   | otherwise = CounterCause.ByEffect pid
 
 -- CR 609.1 / 101.2: does an effect say `pid` can't be caused to perform `act`
--- by the spell or ability `live` is following (Scratch.causing), judged
+-- on `oid` by the spell or ability `live` is following (Scratch.causing), judged
 -- against `gs`'s effects? Nothing causing means nothing to prohibit: a cost
 -- to cast or activate, a special action, CR 514.1's cleanup.
-causedActProhibited :: CausedAct.CausedAct -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState -> Bool
+causedActProhibited :: CausedAct.CausedAct -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState -> ObjectId.ObjectId -> Bool
 causedActProhibited act pid live gs =
-  maybe False (\causing -> PlayerEffect.prohibitsBeingCausedTo act pid (Cause.controller causing) gs) (Scratch.causing (GameState.scratch live))
+  let forbidden = Scratch.causing (GameState.scratch live) >>= \causing -> PlayerEffect.forbiddenCausing act pid causing gs
+   in \oid -> Foldable.any (\reaches -> reaches oid) forbidden
+
+-- CR 701.13a / 101.2: does an effect say the spell or ability `live` is
+-- following can't cause its controller, whose effect exiles, to exile `oid`
+-- (The Master, Multiplied)?
+--
+-- Unprinted: an exile some other player's spell or ability can't cause you to
+-- perform would need who performs it, which no move records. Parun.CardSpec's
+-- "no card forbids an exile another player's spell or ability causes" keeps it
+-- out of card data.
+exileProhibited :: GameState.GameState -> GameState.GameState -> ObjectId.ObjectId -> Bool
+exileProhibited live gs oid =
+  Foldable.any (\causing -> causedActProhibited CausedAct.Exile (Cause.controller causing) live gs oid) (Scratch.causing (GameState.scratch live))
 
 -- CR 616.1 / 702.35a: which of the card's madness abilities was the replacement
 -- that exiled it, and so which trigger fires -- Falkenrath Gorger's ruling,

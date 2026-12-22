@@ -2420,9 +2420,9 @@ apply settle batch applied batchPrevented candidate event =
           answer <-
             if most == 0
               then pure 0
-              else Game.choose (Prompt.ChooseNumber (Decide.deciderFor controller gs) controller oid 0 NumberFloor.Least (Just most))
+              else Game.choose (Prompt.ChooseNumber (Decide.deciderFor controller gs) controller oid 0 NumberFloor.Least (Just most) Set.empty)
           let paid = min most answer
-          State.modify' (Game.recordChoice Chosen.Number (Game.acquisitionOf oid gs) (const (Just paid)) oid)
+          State.modify' (Game.recordChoice Chosen.Number (Game.acquisitionOf oid gs) (const (Just (pure paid))) oid)
           payLife settle controller paid
         pure (Just event)
       -- CR 702.145b's first static ability: "if it is night and this permanent
@@ -3411,7 +3411,7 @@ apply settle batch applied batchPrevented candidate event =
         gs <- State.get
         -- Where the rules leave nothing to ask, don't prompt: a discard CR
         -- 101.2 refuses (Tamiyo, Collector of Tales) has no card to choose.
-        let held = if Caused.causedActProhibited CausedAct.Discard pid gs gs then [] else Game.cardsIn Zone.Hand pid gs
+        let held = filter (not . Caused.causedActProhibited CausedAct.Discard pid gs gs) (Game.cardsIn Zone.Hand pid gs)
         picked <- case held of
           [] -> pure Nothing
           [only] -> pure (Just only)
@@ -4844,6 +4844,13 @@ changeZoneReturning settle oid requestedDest = changeZoneAttaching settle Nothin
 changeZoneAttaching :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> Zone.Zone -> LibraryPosition.LibraryPosition -> Maybe Recipient.Recipient -> TapState.TapState -> Map.Map EntryCounter.EntryCounter Natural.Type.Natural -> Maybe PlayerId.PlayerId -> Maybe CardName.CardName -> Facing.Facing -> Bool -> Bool -> CarryOver.CarryOver -> Bool -> Seq.Seq (ObjectId.ObjectId, Modification.Modification (GrantedAbility.Type.GrantedAbility Card.Type.Card)) -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
 changeZoneAttaching settle = changeZoneWithCause settle Nothing Nothing
 
+-- CR 704.8 / 608.2f: the board `oid`'s move in a batch is judged on: the one
+-- the batch began on where it holds the object, else the live one.
+batchBoard :: ObjectId.ObjectId -> Maybe GameState.GameState -> GameState.GameState -> GameState.GameState
+batchBoard oid asOf gs = case asOf of
+  Just before | Maybe.isJust (Game.lookupObject oid before) -> before
+  _ -> gs
+
 -- changeZoneAttaching with the two things only one door each states: `discarded`,
 -- and `tappedIf`, EntryRiders.tappedIf's condition, changeZoneEnteringIn's.
 changeZoneWithCause :: Settle.Settle -> Maybe DiscardCause.DiscardCause -> Maybe (Filter.Type.Filter Keyword.Type.Keyword) -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> Zone.Zone -> LibraryPosition.LibraryPosition -> Maybe Recipient.Recipient -> TapState.TapState -> Map.Map EntryCounter.EntryCounter Natural.Type.Natural -> Maybe PlayerId.PlayerId -> Maybe CardName.CardName -> Facing.Facing -> Bool -> Bool -> CarryOver.CarryOver -> Bool -> Seq.Seq (ObjectId.ObjectId, Modification.Modification (GrantedAbility.Type.GrantedAbility Card.Type.Card)) -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
@@ -4897,6 +4904,13 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
     -- data/scenarios/leaves-trigger's "a card moved from a library into a
     -- library" the library's.
     Just obj | Entry.alreadyIn oid obj requestedDest gs -> Entry.stayPut oid obj requestedDest requestedPosition False
+    -- CR 101.2 / 701.13a: an effect says the spell or ability exiling this
+    -- can't cause it (The Master, Multiplied). Asked of the destination the
+    -- instruction names, so a move a replacement redirects into exile still
+    -- happens: that exile is the replacement's. Judged on the batch's board
+    -- (CR 608.2f), so an effect leaving in the batch still speaks. The
+    -- scenarios named for The Master prove it.
+    Just _ | requestedDest == Zone.Exile, Caused.exileProhibited gs (batchBoard oid asOf gs) oid -> pure Seq.empty
     Just obj -> do
       let pid = Object.owner obj
           fromZone = Object.zone obj
@@ -4909,9 +4923,7 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
           -- Live for an id the batch board does not hold: destroyIn follows the
           -- object its replacement loop settled on, which CR 614.6 lets a
           -- rewrite redirect to one that board never held.
-          lki = case asOf of
-            Just before | Maybe.isJust (Game.lookupObject oid before) -> before
-            _ -> gs
+          lki = batchBoard oid asOf gs
           -- CR 608.2h: last known information -- the object as it exists in the
           -- zone it is LEAVING, read off `lki` by the one builder every road out
           -- of the game shares (lastKnownFrom). The fallback to `obj` is
@@ -5076,7 +5088,8 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
               -- CR 400.7: Object.newIncarnation is the whole forgetting -- the
               -- entry controller (CR 110.2), the as-enters choices (CR 614.1c),
               -- damage, counters, bindings and the rest all go back to their
-              -- no-memory values there, and Setup's two hand-written moves into
+              -- no-memory values there (Carry.keepingCounters writes back the
+              -- counters an ability says remain), and Setup's two hand-written moves into
               -- a library call the same function. What is set back here is only
               -- what this MOVE decides: the destination, CR 613.7d's moment of
               -- entry, CR 110.5b's "enters tapped" (meaningful only for a
@@ -5748,13 +5761,16 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
                       )
                   -- CR 123.5c: only the component `keeps` names takes the
                   -- departing permanent's stickers.
+                  --
+                  -- keepingCounters last, over the zone THIS arrival goes to.
                   asComponent keeps zone mComponent ts =
-                    ( case mComponent of
-                        Nothing -> mkObj entrySeed ts
-                        Just component -> (Game.representComponent component (mkObj entrySeed ts)) {Object.stickers = if keeps then Object.stickers obj else Seq.empty}
-                    )
-                      { Object.zone = zone
-                      }
+                    Carry.keepingCounters lki oid obj $
+                      ( case mComponent of
+                          Nothing -> mkObj entrySeed ts
+                          Just component -> (Game.representComponent component (mkObj entrySeed ts)) {Object.stickers = if keeps then Object.stickers obj else Seq.empty}
+                      )
+                        { Object.zone = zone
+                        }
               -- CR 713.8a, asked BEFORE the first placeObject: the arrangement is
               -- the order the cards are put down in, so nothing can be placed
               -- until it is settled.
@@ -6411,7 +6427,7 @@ sacrificeIn settle cause asOf victims = Record.simultaneously $ do
           -- CR 101.2 again, over the player: an effect says the spell or
           -- ability causing this sacrifice can't cause it (Tamiyo, Collector
           -- of Tales). The cause is the live one (Scratch.causing).
-          | Caused.causedActProhibited CausedAct.Sacrifice pid live gs -> pure ()
+          | Caused.causedActProhibited CausedAct.Sacrifice pid live gs oid -> pure ()
           | otherwise -> do
               -- CR 601.2: the casts under way, each spell's keywords read
               -- now, the moment the sacrifice happens.
@@ -6602,7 +6618,7 @@ discardReturning settle cause announcedX pid oid = do
   before <- State.get
   -- CR 101.2: an effect says the spell or ability causing this discard can't
   -- cause it (Tamiyo, Collector of Tales), so nothing moves.
-  if Caused.causedActProhibited CausedAct.Discard pid before before then pure Seq.empty else discardPermitted settle cause announcedX pid oid before
+  if Caused.causedActProhibited CausedAct.Discard pid before before oid then pure Seq.empty else discardPermitted settle cause announcedX pid oid before
 
 -- discardReturning past its CR 101.2 refusal, `before` the board it began on.
 discardPermitted :: Settle.Settle -> DiscardCause.DiscardCause -> Maybe Natural.Type.Natural -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)

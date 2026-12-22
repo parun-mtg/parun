@@ -23,8 +23,17 @@
             "type": "BearersTrigger",
             "value": {
               "bearers": {
-                "type": "HasSubtype",
-                "value": "Doctor"
+                "type": "And",
+                "value": [
+                  {
+                    "type": "IsInZone",
+                    "value": "Battlefield"
+                  },
+                  {
+                    "type": "HasSubtype",
+                    "value": "Doctor"
+                  }
+                ]
               },
               "triggering": "AnAdditionalTime"
             }

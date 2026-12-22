@@ -70,6 +70,7 @@ import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CarryOver as CarryOver
+import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.ChangeWord as ChangeWord
 import qualified Parun.Types.ChooseCastSpell as ChooseCastSpell
@@ -1201,7 +1202,7 @@ search settle performManaAbility runSubgame resolving source controller legal (S
                 let mayDecline zone = exactly || upTo || (isHidden zone && Filter.statesAQuality admits)
                     randomCount
                       | Foldable.any (\(zone, inZone) -> not (Foldable.null inZone) && mayDecline zone) byZone =
-                          min capHere <$> Game.choose (Prompt.ChooseNumber decider searcher resolving 0 NumberFloor.Least (Just capHere))
+                          min capHere <$> Game.choose (Prompt.ChooseNumber decider searcher resolving 0 NumberFloor.Least (Just capHere) Set.empty)
                       | otherwise = pure capHere
                 answer <-
                   if Set.null searchedZones
@@ -1713,12 +1714,13 @@ chooseCastSpell resolving source controller legal (ChooseCastSpell.MkChooseCastS
 -- docs/decisions/a-linked-choice-made-again-replaces-the-earlier-one.md. The
 -- Zenos yae Galvus scenarios prove it.
 choosePermanents :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ChoosePermanents.ChoosePermanents -> Game.Type.Game ()
-choosePermanents resolving source controller legal (ChoosePermanents.MkChoosePermanents choice slot pileChooser rest linked) = do
+choosePermanents resolving source controller legal (ChoosePermanents.MkChoosePermanents choice slot pileChooser rest linked act) = do
+  let offered = maybe Common.Present (\x -> Common.Possible (Common.mayBeActedOn x resolving source controller)) act
   candidates <- State.gets (\gs -> Slots.chosenCandidates legal resolving controller source gs choice)
   picked <- case pileChooser of
     Nothing -> do
       let purpose = maybe AnyNumberOf.Permanents (const AnyNumberOf.IntoPile) rest
-      (asked, picked) <- Common.chosenPermanents purpose legal resolving controller source choice
+      (asked, picked) <- Common.chosenPermanents offered purpose legal resolving controller source choice
       gs <- State.get
       let named = case Common.decidersOf legal resolving source controller gs (ChosenPermanents.chooser choice) of
             [seat] -> Just seat
@@ -1733,7 +1735,7 @@ choosePermanents resolving source controller legal (ChoosePermanents.MkChoosePer
       let matching = Slots.chosenCandidates legal resolving controller source gs choice
       split <- case matching of
         [_] -> pure matching
-        _ -> snd <$> Common.chosenPermanents AnyNumberOf.IntoPile legal resolving controller source choice
+        _ -> snd <$> Common.chosenPermanents offered AnyNumberOf.IntoPile legal resolving controller source choice
       Common.takePile resolving source controller legal chooserRef matching split
   Monad.unless (Foldable.null picked) (State.modify' (Common.bindObjectsSlot resolving slot (Seq.fromList picked)))
   let note g = Game.recordChoice Chosen.Objects (Game.readingAcquisition resolving source g source) (const (if Foldable.null picked then Nothing else Just (Set.fromList picked))) source g
@@ -2435,7 +2437,9 @@ sacrifice settle resolving source controller legal chosen (SacrificeEffect.MkSac
   -- member's CR 616.1 loop reads the board the batch began on -- All Is Dust
   -- sacrificing Rest in Peace beside another coloured permanent exiles both.
   -- Parun.EventSpec's All Is Dust case is the proof.
-  victims <- Common.askingObjects Common.Present Nothing resolving source controller legal chosen ref
+  -- CR 608.2d: a pick is offered only what this resolution can cause to be
+  -- sacrificed.
+  victims <- Common.askingObjects (Common.Possible (Common.mayBeActedOn CausedAct.Sacrifice resolving source controller)) Nothing resolving source controller legal chosen ref
   gs <- State.get
   Event.sacrificeAll settle (Maybe.mapMaybe (Common.sacrificerFor sacrificer controller gs) victims)
   -- "That many" is what the funnel SACRIFICED, never what the sweep named

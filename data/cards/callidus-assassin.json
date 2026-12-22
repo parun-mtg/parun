@@ -1,0 +1,149 @@
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "Flash"
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 4
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        }
+      ],
+      "name": "Callidus Assassin",
+      "oracleText": "Flash\nPolymorphine — You may have this creature enter tapped as a copy of any creature on the battlefield, except it has \"When this creature enters, destroy up to one other target creature with the same name as this creature.\"",
+      "power": {
+        "type": "Literal",
+        "value": 3
+      },
+      "replacementEffects": [
+        {
+          "effect": {
+            "type": "EntryR",
+            "value": {
+              "matching": {
+                "type": "IsSource"
+              },
+              "rewrite": {
+                "type": "AsCopy",
+                "value": {
+                  "clauses": [
+                    {
+                      "exceptions": [
+                        {
+                          "type": "GainAbility",
+                          "value": {
+                            "type": "Triggered",
+                            "value": {
+                              "condition": {
+                                "type": "Enters",
+                                "value": {}
+                              },
+                              "modal": {
+                                "modes": [
+                                  {
+                                    "clauses": [
+                                      {
+                                        "effects": [
+                                          {
+                                            "type": "Destroy",
+                                            "value": {
+                                              "ref": {
+                                                "type": "InSlot",
+                                                "value": "target"
+                                              },
+                                              "regenerability": "Regenerable"
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    ],
+                                    "targetSlots": {
+                                      "target": {
+                                        "count": {
+                                          "type": "Printed",
+                                          "value": {
+                                            "least": 0,
+                                            "most": 1
+                                          }
+                                        },
+                                        "filter": {
+                                          "type": "And",
+                                          "value": [
+                                            {
+                                              "type": "Not",
+                                              "value": {
+                                                "type": "IsSource"
+                                              }
+                                            },
+                                            {
+                                              "type": "Shares",
+                                              "value": {
+                                                "anchor": {
+                                                  "type": "Source"
+                                                },
+                                                "trait": {
+                                                  "type": "Name"
+                                                }
+                                              }
+                                            }
+                                          ]
+                                        },
+                                        "pool": {
+                                          "type": "Creatures"
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "eligible": {
+                    "type": "HasCardType",
+                    "value": "Creature"
+                  },
+                  "tapped": true
+                }
+              }
+            }
+          }
+        }
+      ],
+      "toughness": {
+        "type": "Literal",
+        "value": 3
+      },
+      "typeLine": {
+        "subtypes": [
+          "Human",
+          "Shapeshifter",
+          "Assassin"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

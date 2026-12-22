@@ -105,12 +105,14 @@ import qualified Parun.Types.BlockChoice as BlockChoice
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardAbilities as CardAbilities
+import qualified Parun.Types.CardGuess as CardGuess
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CarryOver as CarryOver
 import qualified Parun.Types.CastOrigin as CastOrigin
 import qualified Parun.Types.Cause as Cause
+import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.ChangeCount as ChangeCount
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChooseDamageSource as ChooseDamageSource
@@ -185,6 +187,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GateX as GateX
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Guess as Guess
+import qualified Parun.Types.GuessSubject as GuessSubject
 import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.History as History
 import qualified Parun.Types.HowMany as HowMany
@@ -265,6 +268,7 @@ import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Types.RepeatPicks as RepeatPicks
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.ReplacementOrigin as ReplacementOrigin
+import qualified Parun.Types.RestrictedAction as RestrictedAction
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.RevealCause as RevealCause
@@ -841,8 +845,11 @@ oneSeat legal resolving source controller gs ref = case Slots.playerRefPlayers l
 --
 -- Each prompt carries Scratch.loopPicks (CR 101.4b). Beside the picks, the
 -- seat that was asked, pickCounted's; nobody for a pick made at random.
-chosenPermanents :: AnyNumberOf.AnyNumberOf -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> ChosenPermanents.ChosenPermanents -> Game.Type.Game (Maybe PlayerId.PlayerId, [ObjectId.ObjectId])
-chosenPermanents purpose legal resolving controller source choice = do
+--
+-- CR 608.2d: a seat is offered only what `offered` says the instruction can act
+-- on. A random pick is not narrowed (Tyrant of Discord's ruling).
+chosenPermanents :: Members -> AnyNumberOf.AnyNumberOf -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> ChosenPermanents.ChosenPermanents -> Game.Type.Game (Maybe PlayerId.PlayerId, [ObjectId.ObjectId])
+chosenPermanents offered purpose legal resolving controller source choice = do
   gs <- State.get
   let candidates = Slots.chosenCandidates legal resolving controller source gs choice
       chooser = ChosenPermanents.chooser choice
@@ -883,7 +890,7 @@ chosenPermanents purpose legal resolving controller source choice = do
         amount
         count
         admits
-        candidates
+        (case offered of Possible can -> filter (\oid -> can oid gs) candidates; Present -> candidates; LastKnown -> candidates)
 
 -- CR 608.2d: may a candidate join the picks so far under a TotalCap? Each is
 -- weighed against its own projection, a negative weight counting as it is (CR
@@ -989,8 +996,8 @@ data Members
     Present
   | -- | CR 608.2h: every one, a departed member by last known information, for an instruction only reading its pick.
     LastKnown
-  | -- | CR 608.2d: those still in the game, a pick offered only those the predicate lets enter the battlefield.
-    Entering (ObjectId.ObjectId -> GameState.GameState -> Bool)
+  | -- | CR 608.2d: those still in the game, a pick offered only those the predicate says the instruction can act on.
+    Possible (ObjectId.ObjectId -> GameState.GameState -> Bool)
 
 -- The objects an ObjectRef names, for every opcode whose ref may be a CR 608.2d
 -- question: the asking arms are answered here in the Game monad, and every other
@@ -1001,7 +1008,8 @@ data Members
 -- Every ask reads its candidates off the board before the instruction acts and
 -- filters the answer rather than trusting it.
 --
--- `offered` is the calling opcode's, read by the "from among them" arm alone;
+-- `offered` is the calling opcode's, read by the "from among them" and chosen
+-- permanents arms alone;
 -- `forKind`, the counter kind the pick is for, by the chosen OneAmong arm alone
 -- (Prompt.ChoosePermanent's, Exotic Pets).
 askingObjects ::
@@ -1043,7 +1051,7 @@ askingObjects offered forKind resolving source controller legal chosen ref =
             CardSelection.ByChoice -> Target.onePiled source Seq.empty (\decider who candidates -> Prompt.ChoosePermanent decider who source candidates Seq.empty forKind) controller pool
         -- Tovolar's "any number of Human Werewolves you control", read off a board CR
         -- 702.145c has already turned him over on.
-        ObjectRef.ChosenPermanents choice -> snd <$> chosenPermanents AnyNumberOf.Permanents legal resolving controller source choice
+        ObjectRef.ChosenPermanents choice -> snd <$> chosenPermanents offered AnyNumberOf.Permanents legal resolving controller source choice
         -- Each ref asked or read in the order written, before anything moves; an
         -- object two refs name is named once.
         ObjectRef.AllOf refs -> fmap (ListUtils.nubOrd . Foldable.concat) (traverse (askingObjects offered forKind resolving source controller legal chosen) (NonEmpty.toList refs))
@@ -2622,7 +2630,7 @@ chooseCardFromAmong offered resolving source controller legal chosen (ChosenCard
       candidates = case offered of
         Present -> stillPresent gs members
         LastKnown -> members
-        Entering _ -> stillPresent gs members
+        Possible _ -> stillPresent gs members
       matching = Slots.matchingFromAmong legal resolving controller source gs filter_ candidates
       weighs = Quantity.evaluateFor viewOf context gs resolving
       oneEach = onePerAdmits legal resolving source controller gs
@@ -2658,7 +2666,7 @@ chooseCardFromAmong offered resolving source controller legal chosen (ChosenCard
       -- Cage leaves among the milled cards". A choice made before the put
       -- (Thieves' Auction's) is a BindObjects pick, not filtered here.
       offerable = case (selection, offered) of
-        (CardSelection.ByChoice, Entering enters) -> filter (\oid -> enters oid gs)
+        (CardSelection.ByChoice, Possible can) -> filter (\oid -> can oid gs)
         _ -> id
   fmap named $ case pileChooser of
     Nothing -> pick AnyNumberOf.CardsFromAmong (offerable matching)
@@ -2826,6 +2834,33 @@ causeOf resolving source controller gs =
           Cause.keyword = Event.keywordOf resolving gs,
           Cause.kind = Foldable.asum [onStackKind resolving gs, riding]
         }
+
+-- `gs` as the resolution's instructions see it, causeOf's cause causing, for a
+-- question asked ahead of one: Parun.Engine.Cost.withoutForbiddenPayments then
+-- takes out of a CR 118.12 cost what this resolution can't cause (CR 101.2;
+-- Tamiyo, Collector of Tales' ruling of 2019-05-03, "you can't choose to
+-- sacrifice or discard"), so such an option is never offered.
+asCausedBy :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
+asCausedBy resolving source controller gs = gs {GameState.scratch = (GameState.scratch gs) {Scratch.causing = Just (causeOf resolving source controller gs)}}
+
+-- CR 101.2 / 608.2d: those of `candidates` no effect says this resolution can't
+-- cause `performer` to perform `act` on (Tamiyo, Collector of Tales).
+causable :: CausedAct.CausedAct -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId] -> [ObjectId.ObjectId]
+causable act performer resolving source controller gs candidates = case PlayerEffect.forbiddenCausing act performer (causeOf resolving source controller gs) gs of
+  Nothing -> candidates
+  Just forbidden -> filter (not . forbidden) candidates
+
+-- CR 101.2 / 608.2d: may this resolution have `act` performed on `oid`? By the
+-- player the act's rule names: a permanent's controller sacrifices it (CR
+-- 701.21a), a card's owner discards it (CR 701.9a), and an effect's controller
+-- exiles (Event.exileProhibited).
+mayBeActedOn :: CausedAct.CausedAct -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
+mayBeActedOn act resolving source controller oid gs =
+  let by performer = not (Foldable.null (causable act performer resolving source controller gs [oid]))
+   in case act of
+        CausedAct.Discard -> Foldable.all (by . Object.owner) (Game.lookupObject oid gs)
+        CausedAct.Sacrifice -> not (ObjectRestriction.prohibited RestrictedAction.Sacrifice oid gs) && Foldable.all by (Projection.controllerOf oid gs)
+        CausedAct.Exile -> by controller
 
 -- CR 112.1 / 113.3: what `resolving` resolves as, a spell or an ability on
 -- the stack; Nothing off it, as a mana ability resolves (CR 605.3b) and no
@@ -3785,7 +3820,9 @@ effectIsImpossible asked resolving source controller legal gs effect =
       -- chooseCardFromAmong, chosenPermanents), and a random card in hand is the
       -- same pick with randomness choosing; a ref naming no chooser, a choice
       -- the empty answer satisfies, and every ref that reads, answers False.
-      choosesFromNothing ref = case ref of
+      -- A permanent `can` refuses is no option.
+      choosesFromNothing = choosesFromNone (const True)
+      choosesFromNone can ref = case ref of
         ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand player filter_ count _) ->
           let choosers = handChoosers legal resolving source controller gs player
            in mustPick count && not (Foldable.null choosers) && Foldable.all (\pid -> Foldable.null (Slots.handCardsOf context gs pid filter_)) choosers
@@ -3811,9 +3848,9 @@ effectIsImpossible asked resolving source controller legal gs effect =
                 Chooser.BoundInSlot _ -> False
         ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong slot filter_ count _ _ _ _ _ _ _ _) ->
           mustPick count && maybe False (Foldable.null . Slots.matchingFromAmong legal resolving controller source gs filter_ . stillPresent gs) (fromAmongBound slot)
-        ObjectRef.ChosenPermanents choice -> mustPick (ChosenPermanents.count choice) && Foldable.null (Slots.chosenCandidates legal resolving controller source gs choice)
+        ObjectRef.ChosenPermanents choice -> mustPick (ChosenPermanents.count choice) && not (Foldable.any can (Slots.chosenCandidates legal resolving controller source gs choice))
         -- Only when no member names anything: a read always might.
-        ObjectRef.AllOf refs -> Foldable.all choosesFromNothing refs
+        ObjectRef.AllOf refs -> Foldable.all (choosesFromNone can) refs
         _ -> False
       -- The subject named, and no host Objects.attachTarget could choose moves it.
       hostsMoveNothing (AttachTarget.MkAttachTarget slot filter_) = case Slots.legalOne slot legal >>= Recipient.objectOf of
@@ -3932,7 +3969,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Effect.Unattach ref ->
           let named = Slots.objectRefObjects legal resolving controller source gs ref
            in not (Foldable.null named) && Foldable.all ((== Just Nothing) . fmap Object.attachedTo . flip Game.lookupObject gs) named
-        Effect.MoveToZone (MoveToZone.MkMoveToZone ref _ _ _ _ _ _ _) -> choosesFromNothing ref
+        Effect.MoveToZone (MoveToZone.MkMoveToZone ref zone _ _ _ _ _ _) -> choosesFromNone (\oid -> zone /= Zone.Exile || mayBeActedOn CausedAct.Exile resolving source controller oid gs) ref
         -- CR 121.3's second sentence and CR 121.2b: a player an effect says can't
         -- draw can't choose an offered draw, nor one of more cards than a limit
         -- leaves. The drawers are the executing arm's own read.
@@ -4191,10 +4228,12 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Effect.ChooseDamageSource choice -> Foldable.null (damageSourceCandidates context gs (ChooseDamageSource.filter choice))
         -- The ask askingObjects makes of the same choice, so "choose a creature"
         -- over an empty board is impossible and "up to" never is.
-        Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _) -> choosesFromNothing (ObjectRef.ChosenPermanents choice)
+        Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _ act) -> choosesFromNone (\oid -> Foldable.all (\x -> mayBeActedOn x resolving source controller oid gs) act) (ObjectRef.ChosenPermanents choice)
         Effect.RollDie {} -> False
         Effect.FlipCoin {} -> False
-        Effect.Guess guess -> choosesFromNothing (Guess.subject guess)
+        Effect.Guess guess -> case Guess.subject guess of
+          GuessSubject.Cards cards -> choosesFromNothing (CardGuess.cards cards)
+          GuessSubject.SecretNumber _ -> False
         Effect.ExileHandThenDraw {} -> False
         Effect.Note {} -> False
         Effect.Proliferate {} -> False
@@ -4269,7 +4308,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
         -- sacrifice of two Foods is not offered with one Food" proves the count.
         Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices players who filter_ also quantity _ _) ->
           let victims = playersWho viewOf context gs who (Slots.playerRefPlayers legal resolving source controller gs players)
-              poolOf victim f = Set.fromList (Replacement.sacrificeCandidates (Filter.perspective context) (Binding.recipientsBySlot legal (Slots.slotBindings resolving gs)) victim (Just source) f gs)
+              poolOf victim f = Set.fromList (causable CausedAct.Sacrifice victim resolving source controller gs (Replacement.sacrificeCandidates (Filter.perspective context) (Binding.recipientsBySlot legal (Slots.slotBindings resolving gs)) victim (Just source) f gs))
               tooFewToGive victim = case evaluateForRecipient viewOf context gs resolving source victim quantity of
                 Just n | n > 0 -> not (Claim.countable (fmap (\f -> (poolOf victim f, Integer.toNaturalSaturating n)) (filter_ : also)))
                 _ -> False
@@ -5874,7 +5913,8 @@ gateSubject resolving gate gs = Foldable.foldr Cost.announcingFor (PaymentSubjec
 gateAffordable :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> PayGate.PayGate -> GameState.GameState -> Bool
 gateAffordable resolving source controller legal payer gate gs =
   let (slots, options) = gateCostOf resolving source controller legal gate gs
-   in Foldable.elem payer (Game.stillPlaying gs) && Foldable.any (\cost -> causablyPaid controller payer gs cost && Cost.canPayReading slots (gateSubject resolving gate gs) payer source cost gs) (gateOptionsFor resolving source payer options gs)
+      causing = asCausedBy resolving source controller gs
+   in Foldable.elem payer (Game.stillPlaying gs) && Foldable.any (\cost -> Cost.canPayReading slots (gateSubject resolving gate gs) payer source cost causing) (gateOptionsFor resolving source payer options gs)
 
 -- CR 107.3f / 118.3: a gate's chosen X (GateX.Chosen), named by its one payer
 -- as the offer is made and bound under its slot for gateCostOf and the clause
@@ -5911,7 +5951,7 @@ chooseGateX resolving source controller legal gate = case PayGate.x gate of
             most = List.genericLength (takeWhile payable (capped [1 ..]))
         if most == 0
           then pure 0
-          else fmap (min most) (Game.choose (Prompt.ChooseNumber (Decide.deciderFor payer gs) payer resolving 0 NumberFloor.Least (Just most)))
+          else fmap (min most) (Game.choose (Prompt.ChooseNumber (Decide.deciderFor payer gs) payer resolving 0 NumberFloor.Least (Just most) Set.empty))
     State.modify' (bindAmountSlot resolving source slot named)
   _ -> pure ()
 
@@ -5945,15 +5985,6 @@ gateOptionsFor resolving source payer options gs =
         _ -> []
    in ListUtils.nubOrd (NonEmpty.toList options <> alternatives)
 
--- CR 101.2 / 118.12: whether this resolution, controlled by `controller`, may
--- cause `payer` to pay `cost`: not where an effect says it can't cause them to
--- perform one of its components' acts (Tamiyo, Collector of Tales' ruling of
--- 2019-05-03: "you can't choose to sacrifice or discard"). Asked beside CR
--- 118.3's affordability, so such an option is never offered.
-causablyPaid :: PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
-causablyPaid controller payer gs cost =
-  not (Foldable.any (Foldable.any (\act -> PlayerEffect.prohibitsBeingCausedTo act payer controller gs) . Cost.causedActOf) (Cost.Type.components cost))
-
 -- CR 118.12a's question, before anything is paid: does this payer take the
 -- offer, and with which option? The option agreed to, Nothing for none. CR
 -- 800.4f and CR 118.3 first, as payGatePaidBy says. `owed` is what the payer has
@@ -5972,7 +6003,8 @@ payGateAgreed :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> 
 payGateAgreed resolving source controller offer earlier payer gate slots owed options = do
   gs <- State.get
   let total cost = maybe cost (\x -> Cost.plus x cost) owed
-      payable = filter (\cost -> causablyPaid controller payer gs (total cost) && Cost.canPayReading slots (gateSubject resolving gate gs) payer source (total cost) gs) (gateOptionsFor resolving source payer options gs)
+      causing = asCausedBy resolving source controller gs
+      payable = filter (\cost -> Cost.canPayReading slots (gateSubject resolving gate gs) payer source (total cost) causing) (gateOptionsFor resolving source payer options gs)
   if Foldable.notElem payer (Game.stillPlaying gs)
     then pure Nothing
     else do

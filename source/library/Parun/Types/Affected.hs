@@ -7,6 +7,7 @@ import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.TurnOrdinal as TurnOrdinal
 
 -- | What a continuous effect applies to. CR 611.2c: a resolution effect's set is
@@ -75,7 +76,12 @@ data Affected
     -- Given an ordinal, only the spell that is the turn's nth cast matching the
     -- Filter, on a turn the scope admits, as Parun.Types.CostModifier.onlyNth
     -- reads (TARDIS Bay).
-    MatchingOffBattlefield (Filter.Filter Keyword.Keyword) (Maybe TurnOrdinal.TurnOrdinal)
+    --
+    -- Given an amount, the number the Filter's EnclosingAmount operand compares
+    -- against, read for the SOURCE at each projection (CR 611.3a) --
+    -- Parun.Types.AffectedUnless's `amount` on a static ability (Abaddon the
+    -- Despoiler).
+    MatchingOffBattlefield (Filter.Filter Keyword.Keyword) (Maybe TurnOrdinal.TurnOrdinal) (Maybe Quantity.Quantity)
   | -- | CR 303.4m: the object this ability's SOURCE is attached to -- "enchanted
     -- creature". Neither a fixed id set nor a predicate over candidates:
     -- TheseObjects is fixed at resolution (CR 611.2c) and the three Matching arms
@@ -91,7 +97,11 @@ data Affected
     -- CR 704.5m's falls-off check, not by this affected set. "equipped
     -- creature"/"fortified land" ARE typed (CR 301.5f, CR 301.6), and spell the
     -- type out beside this atom's own content: @Matching (And [HasCardType
-    -- Creature, HasAttached IsSource])@, as Bonesplitter's card data does.
+    -- Creature, HasAttached IsSource])@, as Bonesplitter's card data does --
+    -- unless the ability also changes control, name or text: that set is asked
+    -- below layer 4 (CR 613.6), before a host is a creature by a type change, so
+    -- it is this bare atom (Psychic Paper). Parun.FilterPositionLintSpec's
+    -- earlyTypedHostOffends keeps the typed form out of such an ability.
     --
     -- Proven by data/scenarios/aura's "CR 613.1b/704.5m Control Magic keeps a
     -- crewed Vehicle and loses it the instant the crew wears off".

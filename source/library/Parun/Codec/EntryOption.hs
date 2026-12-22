@@ -3,6 +3,7 @@
 module Parun.Codec.EntryOption where
 
 import qualified Data.Set as Set
+import qualified Parun.Codec.CardType as CardType
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.Subtype as Subtype
 import qualified Parun.JsonCodec.Codec as Codec
@@ -21,3 +22,4 @@ codec =
       <*> Fields.required "toughness" Common.integer EntryOption.toughness
       <*> Fields.defaulted "keywords" Set.empty (Common.set Keyword.codec) EntryOption.keywords
       <*> Fields.defaulted "subtypes" Set.empty (Common.set Subtype.codec) EntryOption.subtypes
+      <*> Fields.defaulted "cardTypes" Set.empty (Common.set CardType.codec) EntryOption.cardTypes

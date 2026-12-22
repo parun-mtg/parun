@@ -149,7 +149,7 @@ subjectOf prompt = case prompt of
   Prompt.ChooseDistributedMovedCounters _ pid _ _ _ _ -> Just pid
   Prompt.ChooseMovedCounterOrNone _ pid _ _ _ -> Just pid
   Prompt.ChoosePaidEnergy _ pid _ _ -> Just pid
-  Prompt.ChooseNumber _ pid _ _ _ _ -> Just pid
+  Prompt.ChooseNumber _ pid _ _ _ _ _ -> Just pid
   Prompt.ChooseReadAheadChapter _ pid _ _ -> Just pid
   Prompt.ChooseDamageSource _ pid _ _ -> Just pid
   Prompt.ChooseDelayedTriggerEvent _ pid _ _ -> Just pid
@@ -359,7 +359,7 @@ deciderOf prompt = case prompt of
   Prompt.ChooseDistributedMovedCounters decider _ _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseMovedCounterOrNone decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChoosePaidEnergy decider _ _ _ -> Just (Decider.unwrap decider)
-  Prompt.ChooseNumber decider _ _ _ _ _ -> Just (Decider.unwrap decider)
+  Prompt.ChooseNumber decider _ _ _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseReadAheadChapter decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseDamageSource decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseDelayedTriggerEvent decider _ _ _ -> Just (Decider.unwrap decider)

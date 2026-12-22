@@ -27,9 +27,10 @@ data Operand
   | -- | CR 608.2c: a number an earlier clause bound at a slot.
     AmountInSlot SlotName.SlotName
   | -- | CR 202.3 / 601.2c: the amount the enclosing target slot, conjure
-    -- reference, combat restriction, free-cast grant, cast permission or
-    -- enter-as-copy offer names (Parun.Types.TargetSlot's,
+    -- reference, combat restriction, static ability's affected set, free-cast
+    -- grant, cast permission or enter-as-copy offer names (Parun.Types.TargetSlot's,
     -- Parun.Types.FromReference's, Parun.Types.AffectedUnless's,
+    -- Parun.Types.Affected's MatchingOffBattlefield's,
     -- Parun.Types.FreeCast's, Parun.Types.CastFromZone's and
     -- Parun.Types.AsCopy's @amount@).
     EnclosingAmount

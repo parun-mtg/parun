@@ -11,13 +11,14 @@ import qualified Parun.Types.QualityChooser as QualityChooser
 data ChooseQuality = MkChooseQuality
   { quality :: ChosenQuality.ChosenQuality Keyword.Keyword,
     -- | CR 607.2d: whether another ability of the source refers to the choice
-    -- (Shapeshifter's "the last chosen number"), which then stands until the
-    -- next one. Otherwise it is the resolving ability's own "of your choice"
+    -- (Shapeshifter's "the last chosen number"), or a later resolution of this
+    -- one does (The Toymaker's Trap's "that hasn't been chosen"), which then
+    -- stands until the next one. Otherwise it is the resolving ability's own "of your choice"
     -- and ends with the resolution (Distorting Lens).
     linked :: Bool,
     -- | A secret choice (A Killer Among Us's ruling): the chooser is
     -- recorded on the source (PlayerChoice.SecretChooser), so that only they
-    -- can reveal it (CostComponent.RevealSecretChoice). Each player's is
+    -- can reveal it (CostComponent.RevealSecretChoice, GuessSubject.SecretNumber). Each player's is
     -- hidden from the others until all have chosen, then revealed at once
     -- (Menacing Ogre).
     secret :: Bool,

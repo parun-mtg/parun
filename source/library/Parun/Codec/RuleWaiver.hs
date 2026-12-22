@@ -24,7 +24,8 @@ codec =
       Arm.nullary "ShadowEvasion" RuleWaiver.ShadowEvasion,
       Arm.optionalPayload "LandwalkEvasion" (Filter.codec Keyword.codec) RuleWaiver.LandwalkEvasion (\x -> case x of RuleWaiver.LandwalkEvasion y -> Just y; _ -> Nothing),
       Arm.nullary "UntappedBlocker" RuleWaiver.UntappedBlocker,
-      Arm.nullary "AttackTap" RuleWaiver.AttackTap
+      Arm.nullary "AttackTap" RuleWaiver.AttackTap,
+      Arm.nullary "CounterLoss" RuleWaiver.CounterLoss
     ]
 
 tagOf :: RuleWaiver.RuleWaiver -> String
@@ -38,6 +39,7 @@ tagOf waiver = case waiver of
   RuleWaiver.LandwalkEvasion {} -> "LandwalkEvasion"
   RuleWaiver.UntappedBlocker -> "UntappedBlocker"
   RuleWaiver.AttackTap -> "AttackTap"
+  RuleWaiver.CounterLoss -> "CounterLoss"
 
 -- | One value of every waiver, in declaration order, LandwalkEvasion in both
 -- shapes: the list Enum would derive, which its payload keeps it from deriving.
@@ -52,5 +54,6 @@ values =
     RuleWaiver.LandwalkEvasion Nothing,
     RuleWaiver.LandwalkEvasion (Just (Filter.Type.HasSubtype Subtype.Island)),
     RuleWaiver.UntappedBlocker,
-    RuleWaiver.AttackTap
+    RuleWaiver.AttackTap,
+    RuleWaiver.CounterLoss
   ]
