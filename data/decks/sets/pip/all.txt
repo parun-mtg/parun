@@ -1,0 +1,336 @@
+1 Abundant Growth
+1 Acquired Mutation
+1 Agent Frank Horrigan
+1 Agility Bobblehead
+1 All That Glitters
+1 Almost Perfect
+1 Alpha Deathclaw
+1 Anguished Unmaking
+1 Animal Friend
+1 Aradesh, the Founder
+1 Arcade Gannon
+1 Arcane Signet
+1 Armory Paladin
+1 Ash Barrens
+1 Assaultron Dominator
+1 Assemble the Legion
+1 Atomize
+1 Austere Command
+1 Automated Assembly Line
+1 Ayula, Queen Among Bears
+1 Basilisk Collar
+1 Bastion of Remembrance
+1 Battle of Hoover Dam
+1 Behemoth Sledge
+1 Behemoth of Vault 0
+1 Bighorner Rancher
+1 Biomass Mutation
+1 Black Market
+1 Blasphemous Act
+1 Bloatfly Swarm
+1 Bloodforged Battle-Axe
+1 Boomer Scrapper
+1 Bottle-Cap Blast
+1 Branching Evolution
+1 Brass Knuckles
+1 Break Down
+1 Brotherhood Outcast
+1 Brotherhood Scribe
+1 Brotherhood Vertibird
+1 Buried Ruin
+1 Butch DeLoria, Tunnel Snake
+1 C.A.M.P.
+1 Caesar, Legion's Emperor
+1 Cait, Cage Brawler
+1 Canopy Vista
+1 Canyon Slough
+1 Captain of the Watch
+1 Cass, Hand of Vengeance
+1 Casualties of War
+1 Cathedral Acolyte
+1 Champion's Helm
+1 Chaos Warp
+1 Charisma Bobblehead
+1 Cinder Glade
+1 Clifftop Retreat
+1 Codsworth, Handy Helper
+1 Colonel Autumn
+1 Command Tower
+1 Commander Sofia Daguerre
+1 Contagion Clasp
+1 Contaminated Drink
+1 Corpsejack Menace
+1 Craig Boone, Novac Guard
+1 Crimson Caravaneer
+1 Crucible of Worlds
+1 Crush Contraband
+1 Cultivate
+1 Curie, Emergent Intelligence
+1 Darkwater Catacombs
+1 Deadly Dispute
+1 Desdemona, Freedom's Edge
+1 Desolate Mire
+1 Diamond City
+1 Dispatch
+1 Dogmeat, Ever Loyal
+1 Dr. Madison Li
+1 Dragonskull Summit
+1 Drowned Catacomb
+1 Duchess, Wayward Tavernkeep
+1 ED-E, Lonesome Eyebot
+1 Elder Arthur Maxson
+1 Elder Owyn Lyons
+1 Electrosiphon
+1 Endurance Bobblehead
+1 Entrapment Maneuver
+1 Everflowing Chalice
+1 Evolving Wilds
+1 Exotic Orchard
+1 Expert-Level Safe
+1 Explorer's Scope
+1 Farewell
+1 Farseek
+1 Feral Ghoul
+1 Ferrous Lake
+1 Fertile Ground
+1 Fervent Charge
+1 Fetid Pools
+1 Find // Finality
+1 Fireshrieker
+1 Forest
+1 Fraying Sanity
+1 Gary Clone
+1 Gemrazer
+1 General's Enforcer
+1 Glacial Fortress
+1 Glimmer of Genius
+1 Glowing One
+1 Grave Titan
+1 Grim Reaper's Sprint
+1 Guardian Project
+1 Gunner Conscript
+1 HELIOS One
+1 Hancock, Ghoulish Mayor
+1 Hardened Scales
+1 Harmonize
+1 Harold and Bob, First Numens
+1 Heroic Intervention
+1 Heroic Reinforcements
+1 Hinterland Harbor
+1 Hornet Queen
+1 Hour of Reckoning
+1 Hullbreaker Horror
+1 Ian the Reckless
+1 Idolized
+1 Impassioned Orator
+1 Inexorable Tide
+1 Infesting Radroach
+1 Inspiring Call
+1 Intangible Virtue
+1 Intelligence Bobblehead
+1 Inventory Management
+1 Irrigated Farmland
+1 Island
+1 Isolated Chapel
+1 James, Wandering Dad // Follow Him
+1 Jason Bright, Glowing Prophet
+1 Jungle Shrine
+1 Junk Jet
+1 Junktown
+1 Keeper of the Accord
+1 Kellogg, Dangerous Mind
+1 Legate Lanius, Caesar's Ace
+1 Lethal Scheme
+1 Liberty Prime, Recharged
+1 Lightning Greaves
+1 Lily Bowen, Raging Grandma
+1 Lord of the Undead
+1 Loyal Apprentice
+1 Luck Bobblehead
+1 Lumbering Megasloth
+1 MacCready, Lamplight Mayor
+1 Mantle of the Ancients
+1 Marcus, Mutant Mayor
+1 Mariposa Military Base
+1 Marshal's Anthem
+1 Martial Coup
+1 Masterwork of Ingenuity
+1 Mechanized Production
+1 Megaton's Fate
+1 Memorial to Glory
+1 Mind Stone
+1 Mirelurk Queen
+1 Mister Gutsy
+1 Moira Brown, Guide Author
+1 Morbid Opportunist
+1 Mortuary Mire
+1 Mossfire Valley
+1 Mountain
+1 Mr. House, President and CEO
+1 Mutational Advantage
+1 Myriad Landscape
+1 Mysterious Stranger
+1 Mystic Forge
+1 Mystic Monastery
+1 Nerd Rage
+1 Nesting Grounds
+1 Nick Valentine, Private Eye
+1 Nightkin Ambusher
+1 Nomad Outpost
+1 Nuclear Fallout
+1 Nuka-Cola Vending Machine
+1 Nuka-Nuke Launcher
+1 One with the Machine
+1 Open the Vaults
+1 Opulent Palace
+1 Overencumbered
+1 Overflowing Basin
+1 Overseer of Vault 76
+1 Paladin Danse, Steel Maverick
+1 Paladin Elizabeth Taggerdy
+1 Panharmonicon
+1 Path of Ancestry
+1 Path to Exile
+1 Perception Bobblehead
+1 Pip-Boy 3000
+1 Piper Wright, Publick Reporter
+1 Pitiless Plunderer
+1 Plains
+1 Plasma Caster
+1 Powder Ganger
+1 Power Fist
+1 Prairie Stream
+1 Pre-War Formalwear
+1 Preston Garvey, Minuteman
+1 Puresteel Paladin
+1 Putrefy
+1 Radstorm
+1 Rampaging Yao Guai
+1 Rampant Growth
+1 Rancor
+1 Raul, Trouble Shooter
+1 Ravages of War
+1 Razortide Bridge
+1 Recon Craft Theta
+1 Red Death, Shipwrecker
+1 Rex, Cyber-Hound
+1 Roadside Reliquary
+1 Robobrain War Mind
+1 Rogue's Passage
+1 Rootbound Crag
+1 Rose, Cutthroat Raider
+1 Ruinous Ultimatum
+1 Rustvale Bridge
+1 Ruthless Radrat
+1 Scattered Groves
+1 Scavenger Grounds
+1 Screeching Scorchbeast
+1 Secure the Wastes
+1 Securitron Squadron
+1 Sentinel Sarah Lyons
+1 Sentry Bot
+1 Shadowblood Ridge
+1 Shaun, Father of Synths
+1 Sheltered Thicket
+1 Sierra, Nuka's Biggest Fan
+1 Silver Shroud Costume
+1 Silverbluff Bridge
+1 Single Combat
+1 Skullclamp
+1 Skycloud Expanse
+1 Smoldering Marsh
+1 Sol Ring
+1 Solemn Simulacrum
+1 Spire of Industry
+1 Squirrel Nest
+1 Steel Overseer
+1 Sticky Fingers
+1 Stolen Strategy
+1 Strength Bobblehead
+1 Strong Back
+1 Strong, the Brutish Thespian
+1 Struggle for Project Purity
+1 Sulfur Falls
+1 Sungrass Prairie
+1 Sunken Hollow
+1 Sunpetal Grove
+1 Sunscorched Divide
+1 Super Mutant Scavenger
+1 Survivor's Med Kit
+1 Swamp
+1 Swiftfoot Boots
+1 Swords to Plowshares
+1 Synth Eradicator
+1 Synth Infiltrator
+1 T-45 Power Armor
+1 Tainted Field
+1 Tainted Isle
+1 Tainted Peak
+1 Tainted Wood
+1 Talisman of Conviction
+1 Talisman of Creativity
+1 Talisman of Curiosity
+1 Talisman of Dominance
+1 Talisman of Hierarchy
+1 Talisman of Indulgence
+1 Talisman of Progress
+1 Talisman of Resilience
+1 Tarmogoyf
+1 Tato Farmer
+1 Temple of Abandon
+1 Temple of Deceit
+1 Temple of Enlightenment
+1 Temple of Epiphany
+1 Temple of Malady
+1 Temple of Malice
+1 Temple of Mystery
+1 Temple of Plenty
+1 Temple of Silence
+1 Temple of Triumph
+1 Temple of the False God
+1 Terramorphic Expanse
+1 The Master, Transcendent
+1 The Motherlode, Excavator
+1 The Nipton Lottery
+1 The Prydwen, Steel Flagship
+1 The Wise Mothman
+1 Thirst for Knowledge
+1 Thought Vessel
+1 Three Dog, Galaxy News DJ
+1 Thrill-Kill Disciple
+1 Tireless Tracker
+1 Treasure Vault
+1 Unexpected Windfall
+1 V.A.T.S.
+1 Valorous Stance
+1 Vandalblast
+1 Vault 101: Birthday Party
+1 Vault 112: Sadistic Simulation
+1 Vault 11: Voter's Dilemma
+1 Vault 12: The Necropolis
+1 Vault 13: Dweller's Journey
+1 Vault 21: House Gambit
+1 Vault 75: Middle School
+1 Vault 87: Forced Evolution
+1 Veronica, Dissident Scribe
+1 Vexing Radgull
+1 Vigor
+1 Viridescent Bog
+1 Wake the Past
+1 Walking Ballista
+1 War Room
+1 Wasteland
+1 Wasteland Raider
+1 Watchful Radstag
+1 Wayfarer's Bauble
+1 Wear // Tear
+1 Well Rested
+1 Whirler Rogue
+1 White Glove Gourmand
+1 Wild Growth
+1 Wild Wasteland
+1 Windbrisk Heights
+1 Winding Constrictor
+1 Woodland Cemetery
+1 Yes Man, Personal Securitron
+1 Young Deathclaws
