@@ -1184,11 +1184,11 @@ effectPlayerRefs effect = case effect of
   Effect.Heal {} -> []
   -- CR 115.7d's chooser (Psychic Battle's revealer of the greatest mana value).
   Effect.ChooseNewTargets x -> [ChooseNewTargets.chooser x]
-  -- CR 115.7's player the targets change to (Ricochet).
-  Effect.ChangeTargets (ChangeTargets.MkChangeTargets _ _ onto _) -> case onto of
-    Just (RecipientRef.Players ref) -> [ref]
-    Just (RecipientRef.Permanents _) -> []
-    Nothing -> []
+  -- CR 115.7's players the targets change to (Ricochet) or may not (Chef's
+  -- Kiss).
+  Effect.ChangeTargets change -> flip foldMap (ChangeTargets.newTargetRefs change) $ \recipients -> case recipients of
+    RecipientRef.Players ref -> [ref]
+    RecipientRef.Permanents _ -> []
 
 -- CR 701.10f: whose pool a production doubles (ManaProduction.Pooled).
 productionPlayerRefs :: ManaProduction.ManaProduction -> [PlayerRef.PlayerRef]

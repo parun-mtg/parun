@@ -2,6 +2,7 @@
 
 module Parun.Types.ChangeTargets where
 
+import qualified Data.Maybe as Maybe
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChangeCount as ChangeCount
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -20,10 +21,17 @@ data ChangeTargets = MkChangeTargets
     -- Meddler's "to this creature", Ricochet's "to the player with the lowest
     -- result").
     onto :: Maybe RecipientRef.RecipientRef,
+    -- | What no new target may be, whatever `onto` admits: Chef's Kiss's "the
+    -- new targets can't be you or a permanent you control".
+    barred :: [RecipientRef.RecipientRef],
     -- | ByChoice: the resolving controller picks each new target among the
     -- others legal (CR 115.7a). AtRandom: each is drawn among every legal
-    -- recipient, the current one included (Grip of Chaos's "reselect its target
-    -- at random", its rulings of 2004-10-04).
+    -- recipient not `barred`, the current one included (Grip of Chaos's
+    -- "reselect its target at random", its rulings of 2004-10-04).
     selection :: CardSelection.CardSelection
   }
   deriving (Eq, Ord, Show)
+
+-- | Every ref bounding the new targets, admitting or barring them.
+newTargetRefs :: ChangeTargets -> [RecipientRef.RecipientRef]
+newTargetRefs change = Maybe.maybeToList (onto change) <> barred change

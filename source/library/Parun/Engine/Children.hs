@@ -1621,7 +1621,7 @@ effectChildren c effect = case effect of
   Effect.RepeatIf (RepeatIf.MkRepeatIf process condition ifHolds across) -> fmap Effect.RepeatIf (RepeatIf.MkRepeatIf <$> traverse (onEffect c) process <*> onCondition c condition <*> traverse (onEffect c) ifHolds <*> traverseSet (onSlot c) across)
   Effect.Heal ref -> fmap Effect.Heal (onObjectRef c ref)
   Effect.ChooseNewTargets (ChooseNewTargets.MkChooseNewTargets objects chooser) -> fmap Effect.ChooseNewTargets (ChooseNewTargets.MkChooseNewTargets <$> onObjectRef c objects <*> onPlayer c chooser)
-  Effect.ChangeTargets (ChangeTargets.MkChangeTargets objects count onto selection) -> fmap Effect.ChangeTargets (ChangeTargets.MkChangeTargets <$> onObjectRef c objects <*> pure count <*> traverse (recipientRefChildren c) onto <*> pure selection)
+  Effect.ChangeTargets (ChangeTargets.MkChangeTargets objects count onto barred selection) -> fmap Effect.ChangeTargets (ChangeTargets.MkChangeTargets <$> onObjectRef c objects <*> pure count <*> traverse (recipientRefChildren c) onto <*> traverse (recipientRefChildren c) barred <*> pure selection)
 
 -- | A damage clause's children: its recipients and its amount (CR 120.1).
 damagePartChildren :: (Applicative f) => EffectChildren card ability f -> DamagePart.DamagePart -> f DamagePart.DamagePart

@@ -1,0 +1,340 @@
+{
+  "description": "CR 115.7 / 707.10 Chef's Kiss redraws the stolen spell and its copy apart, never onto its controller or their permanent",
+  "note": "Bob casts Lightning Bolt at alice, who answers with Chef's Kiss. Each draw offers bob and his Hill Giant, never alice or her Savannah Lions; the Bolt goes to bob, the copy to the Giant.",
+  "board": {
+    "active": "bob",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "m1"
+          },
+          {
+            "card": "Mountain",
+            "label": "m2"
+          },
+          {
+            "card": "Mountain",
+            "label": "m3"
+          },
+          {
+            "card": "Savannah Lions",
+            "label": "lions"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Chef's Kiss",
+            "label": "kiss"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "r"
+          },
+          {
+            "card": "Hill Giant",
+            "label": "giant"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Lightning Bolt",
+            "label": "bolt"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "bob",
+      "do": {
+        "Cast": {
+          "object": "$bolt",
+          "mana": [
+            "$r"
+          ],
+          "targets": [
+            "$alice"
+          ]
+        }
+      }
+    },
+    {
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "bob",
+      "do": "Pass"
+    },
+    {
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$kiss",
+          "mana": [
+            "$m1",
+            "$m2",
+            "$m3"
+          ]
+        }
+      }
+    },
+    {
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "bob",
+      "do": "Pass"
+    },
+    {
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "bob",
+      "refuse": {
+        "Answer": {
+          "prompt": "RandomTarget",
+          "with": [
+            "Player",
+            "alice"
+          ]
+        }
+      }
+    },
+    {
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "bob",
+      "refuse": {
+        "Answer": {
+          "prompt": "RandomTarget",
+          "with": [
+            "Creature",
+            "$lions"
+          ]
+        }
+      }
+    },
+    {
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "bob",
+      "do": {
+        "Answer": {
+          "prompt": "RandomTarget",
+          "with": [
+            "Player",
+            "bob"
+          ]
+        }
+      }
+    },
+    {
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "bob",
+      "refuse": {
+        "Answer": {
+          "prompt": "RandomTarget",
+          "with": [
+            "Player",
+            "alice"
+          ]
+        }
+      }
+    },
+    {
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "bob",
+      "refuse": {
+        "Answer": {
+          "prompt": "RandomTarget",
+          "with": [
+            "Creature",
+            "$lions"
+          ]
+        }
+      }
+    },
+    {
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "bob",
+      "do": {
+        "Answer": {
+          "prompt": "RandomTarget",
+          "with": [
+            "Creature",
+            "$giant"
+          ]
+        }
+      }
+    },
+    {
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "bob",
+      "check": {
+        "View": {
+          "of": "Stack",
+          "is": [
+            "Lightning Bolt#2",
+            "Lightning Bolt"
+          ]
+        }
+      }
+    },
+    {
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "bob",
+      "check": {
+        "View": {
+          "of": "Controller",
+          "object": "Lightning Bolt",
+          "is": "alice"
+        }
+      }
+    },
+    {
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "bob",
+      "do": "Pass"
+    },
+    {
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "bob",
+      "check": {
+        "Count": {
+          "card": "Hill Giant",
+          "count": 1,
+          "player": "bob",
+          "zone": "Graveyard"
+        }
+      }
+    },
+    {
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "bob",
+      "check": {
+        "Life": {
+          "player": "bob",
+          "life": 20
+        }
+      }
+    },
+    {
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "bob",
+      "do": "Pass"
+    },
+    {
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "bob",
+      "check": {
+        "Life": {
+          "player": "bob",
+          "life": 17
+        }
+      }
+    },
+    {
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "bob",
+      "check": {
+        "Life": {
+          "player": "alice",
+          "life": 20
+        }
+      }
+    },
+    {
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "bob",
+      "check": {
+        "Count": {
+          "card": "Savannah Lions",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      }
+    }
+  ]
+}
