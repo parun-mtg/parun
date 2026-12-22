@@ -28,6 +28,7 @@ import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.BlockTrigger as BlockTrigger
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CombatStep as CombatStep
+import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamageRecipient as DamageRecipient
@@ -124,7 +125,7 @@ recurring :: Grammar TriggerCondition.TriggerCondition
 recurring =
   let attacks = TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue)
       blocking role = TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger role Filter.IsSource BlockCount.Once PairwiseFrame.Source Batching.EachOccurrence Nothing)
-      deals kind recipients = TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self kind (Set.fromList (fmap (DamageRecipient.Player . PlayerRef.Relative) recipients)) 0 TriggerFrequency.EveryTime Batching.EachOccurrence)
+      deals kind recipients = TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self kind (Set.fromList (fmap (DamageRecipient.Player . PlayerRef.Relative) recipients)) Comparison.AtLeast 0 TriggerFrequency.EveryTime Batching.EachOccurrence)
       combat = Just DamageKind.Combat
       life direction = TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger direction PlayerRelation.You (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Batching.EachOccurrence TriggerFrequency.EveryTime Nothing Nothing Nothing)
       permanent slot verb make match = Reference.noting (\c s -> s {Scope.called = foldMap nounsOf (match c)}) . about [slot] $ Grammar.embed make match (Grammar.after (Grammar.choice [Cost.articled Noun.Permanent, included, whole]) (" " <> verb))

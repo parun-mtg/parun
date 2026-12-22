@@ -84,6 +84,7 @@ import qualified Parun.Types.ClassLevelChange as ClassLevelChange
 import qualified Parun.Types.CoinFlipTrigger as CoinFlipTrigger
 import qualified Parun.Types.CoinFlipped as CoinFlipped
 import qualified Parun.Types.CommittedCrime as CommittedCrime
+import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ControlChanged as ControlChanged
 import qualified Parun.Types.ControlDirection as ControlDirection
 import qualified Parun.Types.ControlSubject as ControlSubject
@@ -1778,7 +1779,8 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                           ( DamageRecipient.Player (PlayerRef.Relative (PermanentsDealDamageToPlayer.recipient p))
                               : (Monad.guard (PermanentsDealDamageToPlayer.orBattle p) *> [DamageRecipient.Permanent CardType.Battle (Filter.Type.And [])])
                           ),
-                      DamageTrigger.atLeast = 0,
+                      DamageTrigger.comparison = Comparison.AtLeast,
+                      DamageTrigger.amount = 0,
                       DamageTrigger.frequency = TriggerFrequency.EveryTime,
                       DamageTrigger.batching = Batching.EachOccurrence
                     }
