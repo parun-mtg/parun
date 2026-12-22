@@ -27,6 +27,7 @@ import qualified Parun.Engine.Attach as Attach
 import qualified Parun.Engine.Attraction as Attraction
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Blight as Blight
+import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Claim as Claim
@@ -39,6 +40,7 @@ import qualified Parun.Engine.CounterRestriction as CounterRestriction
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Departure as Departure
+import qualified Parun.Engine.EntryRestriction as EntryRestriction
 import qualified Parun.Engine.Event.Caused as Event
 import qualified Parun.Engine.Event.Choice as Event
 import qualified Parun.Engine.Event.Core as Event
@@ -168,6 +170,7 @@ import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EnclosingEvent as EnclosingEvent
 import qualified Parun.Types.EntryAttack as EntryAttack
+import qualified Parun.Types.EntryController as EntryController
 import qualified Parun.Types.EntryCounter as EntryCounter
 import qualified Parun.Types.EntryLink as EntryLink
 import qualified Parun.Types.EntryRiders as EntryRiders
@@ -1042,6 +1045,46 @@ boardOf offered = case offered of
   LastKnown -> State.get
   Possible board _ -> board
 
+-- CR 608.2d: the candidates an ask may offer, those the instruction can act on.
+possibleAmong :: Members -> GameState.GameState -> [ObjectId.ObjectId] -> [ObjectId.ObjectId]
+possibleAmong offered gs = case offered of
+  Present -> id
+  LastKnown -> id
+  Possible _ can -> filter (\oid -> can oid gs)
+
+-- CR 608.2d: could a move with these riders put the object onto the battlefield?
+-- Not where an entry prohibition bars it (the funnel's EntryRestriction.prohibited
+-- gate, and its entry loop's first ask, prohibitedArrival), nor where it is an
+-- Aura CR 303.4f would find nothing to enchant (CR 303.4g). The Aura test is the
+-- funnel's, for a move whose riders leave the host to it. Shared by the
+-- MoveToZone arm and effectIsImpossible, so the offer and the pick cannot
+-- disagree.
+canEnter ::
+  ObjectId.ObjectId ->
+  ObjectId.ObjectId ->
+  PlayerId.PlayerId ->
+  Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) ->
+  EntryRiders.EntryRiders count ability ->
+  ObjectId.ObjectId ->
+  GameState.GameState ->
+  Bool
+canEnter resolving source controller legal entry target g =
+  let barred = maybe False (\from -> EntryRestriction.prohibited target from g) (Game.zoneOf target g)
+      shown = if EntryRiders.transformed entry then Attach.showingFace (fmap Face.name (Game.cardOf target g >>= Card.backFace)) target g else g
+      asItself = Maybe.isNothing (EntryRiders.faceDown entry) && Seq.null (EntryRiders.characteristics entry)
+      plainEntry = Maybe.isNothing (EntryRiders.attachedTo entry) && asItself
+      owner = fmap Object.owner (Game.lookupObject target g)
+      chooser = case EntryRiders.under entry of
+        EntryController.Instructed who -> oneSeat legal resolving source controller g who
+        EntryController.EachOwner -> owner
+        EntryController.Stated Nothing -> owner
+        EntryController.Stated (Just who) -> oneSeat legal resolving source controller g who
+      hostless = case chooser of
+        Just who -> plainEntry && Set.member Subtype.Aura (Projection.subtypesOf target shown) && Foldable.null (Attach.entryHostsFor who target shown)
+        Nothing -> False
+      refused = asItself && EntryRestriction.prohibitedArrival chooser target shown
+   in not barred && not refused && not hostless
+
 -- The objects an ObjectRef names, for every opcode whose ref may be a CR 608.2d
 -- question: the asking arms are answered here in the Game monad, and every other
 -- arm is objectRefObjects' pure sweep, read off the board as it stands (CR
@@ -1051,8 +1094,8 @@ boardOf offered = case offered of
 -- Every ask reads its candidates off the board before the instruction acts and
 -- filters the answer rather than trusting it.
 --
--- `offered` is the calling opcode's, read by the "from among them" and chosen
--- permanents arms alone;
+-- `offered` is the calling opcode's, read by every arm that asks a player to
+-- choose;
 -- `forKind`, the counter kind the pick is for, by the chosen OneAmong arm alone
 -- (Prompt.ChoosePermanent's, Exotic Pets).
 askingObjects ::
@@ -1072,10 +1115,10 @@ askingObjects offered forKind resolving source controller legal chosen ref =
         -- Fall of the Thran's "two land cards from their graveyard": the count per
         -- chooser, DISTINCT cards (CR 608.2c's rules of English), asked in APNAP order
         -- (CR 101.4).
-        ObjectRef.ChosenCardInGraveyard fromGraveyard -> chosenCardsInGraveyard legal resolving controller source fromGraveyard
+        ObjectRef.ChosenCardInGraveyard fromGraveyard -> chosenCardsInGraveyard offered legal resolving controller source fromGraveyard
         -- The arm above over CR 400.2's hidden zone, CR 402.3 deciding who may be
         -- asked.
-        ObjectRef.ChosenCardInHand inHand -> chooseCardsInHand resolving source controller legal inHand
+        ObjectRef.ChosenCardInHand inHand -> chooseCardsInHand offered resolving source controller legal inHand
         -- The printed "from among them".
         ObjectRef.ChosenCardFromAmong from -> chooseCardFromAmong offered resolving source controller legal chosen from
         -- Randomness, asked of the interpreter.
@@ -1320,9 +1363,11 @@ byChooser =
         _ -> runs |> (who, Set.singleton oid)
    in Foldable.foldl' join Seq.empty
 
--- askingObjects' ChosenCardInGraveyard arm.
-chosenCardsInGraveyard :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> ChosenCardInGraveyard.ChosenCardInGraveyard -> Game.Type.Game [ObjectId.ObjectId]
-chosenCardsInGraveyard legal resolving controller source (ChosenCardInGraveyard.MkChosenCardInGraveyard chooser scope filter_ count total differentIn) = do
+-- askingObjects' ChosenCardInGraveyard arm. CR 608.2d: a pick is offered only
+-- what `offered` says the instruction can act on, proved by the scenario
+-- entry-restriction/cr-608-2d-rise-of-the-witch-king-under-the-cage-offers-no-creature-card.
+chosenCardsInGraveyard :: Members -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> ChosenCardInGraveyard.ChosenCardInGraveyard -> Game.Type.Game [ObjectId.ObjectId]
+chosenCardsInGraveyard offered legal resolving controller source (ChosenCardInGraveyard.MkChosenCardInGraveyard chooser scope filter_ count total differentIn) = do
   gs <- State.get
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
@@ -1361,15 +1406,16 @@ chosenCardsInGraveyard legal resolving controller source (ChosenCardInGraveyard.
               count
               admits
               candidates
+      offerable = possibleAmong offered gs
       ask asked = fmap (fmap snd . Foldable.toList) . pick Seq.empty asked
   case chooser of
-    Chooser.TheController -> ask controller (graveyardCards context legal source controller gs scope filter_)
+    Chooser.TheController -> ask controller (offerable (graveyardCards context legal source controller gs scope filter_))
     Chooser.EachInScope ->
-      fmap (fmap snd . Foldable.toList) . Foldable.foldlM (\made pid -> pick made pid (Slots.graveyardCardsOf context gs pid filter_)) Seq.empty $
+      fmap (fmap snd . Foldable.toList) . Foldable.foldlM (\made pid -> pick made pid (offerable (Slots.graveyardCardsOf context gs pid filter_))) Seq.empty $
         Target.zoneScopePlayers (Plane.rangePerspective source controller gs) (Just controller) legal scope gs
     -- EachInScope's fold with the controller asked at every graveyard.
     Chooser.TheControllerInEach ->
-      fmap (fmap snd . Foldable.toList) . Foldable.foldlM (\made pid -> pick made controller (Slots.graveyardCardsOf context gs pid filter_)) Seq.empty $
+      fmap (fmap snd . Foldable.toList) . Foldable.foldlM (\made pid -> pick made controller (offerable (Slots.graveyardCardsOf context gs pid filter_))) Seq.empty $
         Target.zoneScopePlayers (Plane.rangePerspective source controller gs) (Just controller) legal scope gs
     -- TheController's read with ONE chooser out of a slot. Through
     -- playerRefPlayers so the slot is read as every other is (CR 608.2b):
@@ -1377,7 +1423,7 @@ chosenCardsInGraveyard legal resolving controller source (ChosenCardInGraveyard.
     -- and nobody asked is nothing moved (CR 101.3).
     Chooser.BoundInSlot slot ->
       case Slots.playerRefPlayers legal resolving source controller gs (PlayerRef.InSlot slot) of
-        [pid] -> ask pid (graveyardCards context legal source controller gs scope filter_)
+        [pid] -> ask pid (offerable (graveyardCards context legal source controller gs scope filter_))
         _ -> pure []
 
 -- The seats an ObjectRef.ChosenCardInHand asks -- and an
@@ -2559,17 +2605,20 @@ controlledTeam controller target gs =
 -- puts each player's chosen lands onto the battlefield together". A onePer
 -- bounds the picks as chooseCardFromAmong's does (onePerAdmits): proved by the
 -- scenario "Only I Know What Awaits offers no second card of a card type
--- already answered for".
+-- already answered for". CR 608.2d: a pick is offered only what `offered` says
+-- the instruction can act on, proved by the scenario
+-- entry-restriction/cr-608-2d-elvish-piper-under-worms-offers-no-land-creature-card.
 --
 -- askingObjects' ChosenCardInHand arm.
 chooseCardsInHand ::
+  Members ->
   ObjectId.ObjectId ->
   ObjectId.ObjectId ->
   PlayerId.PlayerId ->
   Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) ->
   ChosenCardInHand.ChosenCardInHand ->
   Game.Type.Game [ObjectId.ObjectId]
-chooseCardsInHand resolving source controller legal (ChosenCardInHand.MkChosenCardInHand player filter_ count onePer) = do
+chooseCardsInHand offered resolving source controller legal (ChosenCardInHand.MkChosenCardInHand player filter_ count onePer) = do
   gs <- State.get
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
@@ -2584,7 +2633,7 @@ chooseCardsInHand resolving source controller legal (ChosenCardInHand.MkChosenCa
             amount
             count
             (fmap (onePerAdmits legal resolving source controller gs) onePer)
-            (Slots.handCardsOf context gs pid filter_)
+            (possibleAmong offered gs (Slots.handCardsOf context gs pid filter_))
   fmap Foldable.concat . traverse pick $ handChoosers legal resolving source controller gs player
 
 -- CR 608.2d: may a candidate join the picks so far under a OnePer? Each pick
@@ -2708,9 +2757,9 @@ chooseCardFromAmong offered resolving source controller legal chosen (ChosenCard
       -- and for an exact count by "Fetch Quest puts the land card Grafdigger's
       -- Cage leaves among the milled cards". A choice made before the put
       -- (Thieves' Auction's) is a BindObjects pick, not filtered here.
-      offerable = case (selection, offered) of
-        (CardSelection.ByChoice, Possible _ can) -> filter (\oid -> can oid gs)
-        _ -> id
+      offerable = case selection of
+        CardSelection.ByChoice -> possibleAmong offered gs
+        CardSelection.AtRandom -> id
   fmap named $ case pileChooser of
     Nothing -> pick AnyNumberOf.CardsFromAmong (offerable matching)
     -- CR 700.3: the chooser separates and the pile chooser takes a pile --
@@ -3879,12 +3928,12 @@ effectIsImpossible asked resolving source controller legal gs effect =
       -- chooseCardFromAmong, chosenPermanents), and a random card in hand is the
       -- same pick with randomness choosing; a ref naming no chooser, a choice
       -- the empty answer satisfies, and every ref that reads, answers False.
-      -- A permanent `can` refuses is no option.
+      -- An object `can` refuses is no option.
       choosesFromNothing = choosesFromNone (const True)
       choosesFromNone can ref = case ref of
         ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand player filter_ count _) ->
           let choosers = handChoosers legal resolving source controller gs player
-           in mustPick count && not (Foldable.null choosers) && Foldable.all (\pid -> Foldable.null (Slots.handCardsOf context gs pid filter_)) choosers
+           in mustPick count && not (Foldable.null choosers) && Foldable.all (\pid -> not (Foldable.any can (Slots.handCardsOf context gs pid filter_))) choosers
         -- randomCards' pool over a hand: Pillaging Horde's "unless you discard a
         -- card at random" over an empty hand (CR 118.3, 118.12a), which the
         -- scenario "CR 118.3 Pillaging Horde is sacrificed over an empty hand"
@@ -3892,21 +3941,21 @@ effectIsImpossible asked resolving source controller legal gs effect =
         -- before the hand and library refs were one.
         ObjectRef.RandomCard (RandomCard.MkRandomCard HiddenZone.Hand player filter_ _) ->
           let holders = handChoosers legal resolving source controller gs player
-           in not (Foldable.null holders) && Foldable.all (\pid -> Foldable.null (Slots.handCardsOf context gs pid filter_)) holders
+           in not (Foldable.null holders) && Foldable.all (\pid -> not (Foldable.any can (Slots.handCardsOf context gs pid filter_))) holders
         ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard chooser scope filter_ count _ _) ->
           let scoped = Target.zoneScopePlayers (Plane.rangePerspective source controller gs) (Just controller) legal scope gs
-              eachScopedEmpty = not (Foldable.null scoped) && Foldable.all (\pid -> Foldable.null (Slots.graveyardCardsOf context gs pid filter_)) scoped
+              eachScopedEmpty = not (Foldable.null scoped) && Foldable.all (\pid -> not (Foldable.any can (Slots.graveyardCardsOf context gs pid filter_))) scoped
            in mustPick count && case chooser of
                 -- Short of the count, not merely empty: The Mimeoplasm's ruling,
                 -- and CR 118.3 for Nefarious Lich's "exile that many cards from
                 -- your graveyard instead. If you can't", which the scenarios
                 -- under data/scenarios/nefarious-lich prove.
-                Chooser.TheController -> fewerThan count (graveyardCards context legal source controller gs scope filter_)
+                Chooser.TheController -> fewerThan count (filter can (graveyardCards context legal source controller gs scope filter_))
                 Chooser.EachInScope -> eachScopedEmpty
                 Chooser.TheControllerInEach -> eachScopedEmpty
                 Chooser.BoundInSlot _ -> False
         ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong slot filter_ count _ _ _ _ _ _ _ _) ->
-          mustPick count && maybe False (Foldable.null . Slots.matchingFromAmong legal resolving controller source gs filter_ . stillPresent gs) (fromAmongBound slot)
+          mustPick count && maybe False (not . Foldable.any can . Slots.matchingFromAmong legal resolving controller source gs filter_ . stillPresent gs) (fromAmongBound slot)
         ObjectRef.ChosenPermanents choice -> mustPick (ChosenPermanents.count choice) && not (Foldable.any can (Slots.chosenCandidates legal resolving controller source gs choice))
         -- Only when no member names anything: a read always might.
         ObjectRef.AllOf refs -> Foldable.all (choosesFromNone can) refs
@@ -4035,11 +4084,17 @@ effectIsImpossible asked resolving source controller legal gs effect =
           let named = Slots.objectRefObjects legal resolving controller source gs ref
            in not (Foldable.null named) && Foldable.all ((== Just Nothing) . fmap Object.attachedTo . flip Game.lookupObject gs) named
         -- CR 608.2d: nothing named or to choose from that the executing arm could
-        -- move -- each has changed zones (CR 400.7) or can't be exiled (CR
-        -- 101.2). The academy-rector-offers-no-exile and
-        -- king-macar-the-gold-cursed-makes-no-gold scenarios prove the two.
-        Effect.MoveToZone (MoveToZone.MkMoveToZone ref zone _ _ _ _ _ _) ->
-          let can oid = Maybe.isJust (Game.lookupObject oid gs) && (zone /= Zone.Exile || mayBeActedOn CausedAct.Exile resolving source controller oid gs)
+        -- move -- each has changed zones (CR 400.7), can't be exiled (CR
+        -- 101.2) or can't enter the battlefield (canEnter). The
+        -- academy-rector-offers-no-exile, king-macar-the-gold-cursed-makes-no-gold
+        -- and entry-restriction/cr-608-2d-deeproot-wayfinder-under-worms-offers-no-return
+        -- scenarios prove the three.
+        Effect.MoveToZone (MoveToZone.MkMoveToZone ref zone riders _ _ _ _ _) ->
+          let able oid = case zone of
+                Zone.Battlefield -> canEnter resolving source controller legal riders oid gs
+                Zone.Exile -> mayBeActedOn CausedAct.Exile resolving source controller oid gs
+                _ -> True
+              can oid = Maybe.isJust (Game.lookupObject oid gs) && able oid
            in choosesFromNone can ref || noneNamed can ref
         -- CR 121.3's second sentence and CR 121.2b: a player an effect says can't
         -- draw can't choose an offered draw, nor one of more cards than a limit
