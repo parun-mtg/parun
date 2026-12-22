@@ -50,8 +50,8 @@ token named card = case Card.faces card of
       face == bare (Face.name face) Nothing Nothing (Face.colorIndicator face) (Face.typeLine face) (Face.power face) (Face.toughness face) (Face.keywords face) -> do
         let line = Face.typeLine face
         names <- traverse Filter.subtype (TypeLine.subtypes line)
-        -- A name of its own follows the keywords: "token with flying named
-        -- Wirefly" (Wirefly Hive), its subtypes in any order.
+        -- A name of its own, "token with flying named Wirefly" (Wirefly Hive),
+        -- leaves its subtypes in any order.
         (subtypes, called) <- case Text.stripSuffix (Text.pack " Token") (CardName.unwrap (Face.name face)) of
           Just prefix | List.sort (Text.words prefix) == List.sort names -> [(Text.words prefix, Text.empty)]
           Just _ -> []
@@ -77,7 +77,13 @@ token named card = case Card.faces card of
               if Foldable.null keywords && Set.size (Face.colorIndicator face) >= 3
                 then fmap (\hue -> (back <> Text.pack " token that's " <> hue, back <> Text.pack " tokens that are " <> hue)) (filter (/= Text.pack "colorless") colors)
                 else []
-        [(front <> Text.pack " token" <> with <> called, front <> Text.pack " tokens" <> with <> called)] <> thatIs
+            -- The name before the keywords too: "token named Zeppelin with flying
+            -- and crew 3" (Lita, Mechanical Engineer).
+            tails =
+              with <> called : do
+                Monad.guard (not (Text.null called || Text.null with))
+                pure (called <> with)
+        fmap (\end -> (front <> Text.pack " token" <> end, front <> Text.pack " tokens" <> end)) tails <> thatIs
   _ -> []
 
 -- | A face with the given Oracle text, characteristics and keywords and nothing
