@@ -26,6 +26,7 @@ import qualified Parun.Engine.Event.Reveal as Reveal
 import qualified Parun.Engine.Event.Step as Step
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Replacement as Replacement
@@ -42,7 +43,6 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility.Type
-import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Modification as Modification
@@ -54,6 +54,7 @@ import qualified Parun.Types.PendingOrigin as PendingOrigin
 import qualified Parun.Types.PendingReplacementEffect as PendingReplacementEffect
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
@@ -64,28 +65,43 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Zone as Zone
 
--- CR 607.2i / 607.5: a permanent spell entering as a copy keeps its own
--- instances' payments, and their gift promises, only for the own instances it
--- still has, so a kicker or gift the copy overwrote links to no copied payoff.
--- An identical keyword the copy has too keeps its payment. Granted keys are
--- left for Parun.Engine.Stack.settlePromises. The scenario
+-- CR 607.5: the abilities a permanent spell entering as a copy acquires "can't be
+-- linked to any other ability", so nothing paid for its own instances of a
+-- keyword, nor promised for a gift, answers for a copied one, an identical one
+-- included. Granted instances are no part of the copy (CR 707.2) and keep
+-- theirs; Parun.Engine.Stack.settlePromises settles those. The scenarios
 -- cr-607-5-prison-barricade-kicked-for-its-own-kicker-enters-as-faerie-squadron-without-counters
--- proves it.
+-- and data/scenarios/copy/cr-607-5-*-entering-as-* prove it.
 unlinkLostPayments :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 unlinkLostPayments oid gs = case Game.lookupObject oid gs of
   Nothing -> gs
   Just obj ->
-    let kept keyword which = case which of
-          KeywordInstance.Own _ -> Foldable.elem which (Projection.keywordInstances keyword oid gs)
+    let granted which = case which of
+          KeywordInstance.Own _ -> False
           KeywordInstance.Granted {} -> True
-        paid = Map.filter (not . Map.null) (Map.mapWithKey (\keyword -> Map.filterWithKey (\which _ -> kept keyword which)) (Object.paidCosts obj))
+        paid = Map.filter (not . Map.null) (fmap (Map.filterWithKey (\which _ -> granted which)) (Object.paidCosts obj))
         promise choice = case choice of
-          PlayerChoice.Promised something which -> kept (Keyword.Type.Gift something) which
+          PlayerChoice.Promised _ which -> granted which
           PlayerChoice.ChosenPlayer -> True
           PlayerChoice.SecretChooser -> True
           PlayerChoice.Targeted {} -> True
         promises = fmap (Map.filterWithKey (\choice _ -> promise choice)) (Object.chosenPlayers obj)
-        settled = obj {Object.paidCosts = paid, Object.chosenPlayers = promises}
+        castKept keyword = not (Keyword.linksCastPayment keyword) || maybe (hasGranted keyword) granted (Object.castInstance obj)
+        -- More instances than the copy gave it, worded as castUsing is. Where
+        -- it was cast with its own and an equal granted one, asking which was
+        -- paid is not implemented (#14084): the granted one counts.
+        hasGranted keyword =
+          let held = Projection.project oid gs
+              copied = PC.keywords (Projection.copiableCharacteristics oid gs)
+           in Map.lookup keyword (Keyword.withPrintedPayments (PC.rewordedKeywords held) (PC.keywords held)) > Map.lookup keyword copied
+        castUsing = Monad.mfilter castKept (Object.castUsing obj)
+        settled =
+          obj
+            { Object.paidCosts = paid,
+              Object.chosenPlayers = promises,
+              Object.castUsing = castUsing,
+              Object.castInstance = castUsing *> Object.castInstance obj
+            }
      in gs {GameState.objects = Map.insert oid settled (GameState.objects gs)}
 
 -- CR 303.4f for an object that is an Aura only once its entry loop has run --
