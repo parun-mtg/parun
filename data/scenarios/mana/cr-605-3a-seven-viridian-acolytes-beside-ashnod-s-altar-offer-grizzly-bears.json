@@ -1,0 +1,94 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ashnod's Altar",
+            "label": "altar",
+            "ready": true
+          },
+          {
+            "card": "Viridian Acolyte",
+            "label": "a1",
+            "ready": true
+          },
+          {
+            "card": "Viridian Acolyte",
+            "label": "a2",
+            "ready": true
+          },
+          {
+            "card": "Viridian Acolyte",
+            "label": "a3",
+            "ready": true
+          },
+          {
+            "card": "Viridian Acolyte",
+            "label": "a4",
+            "ready": true
+          },
+          {
+            "card": "Viridian Acolyte",
+            "label": "a5",
+            "ready": true
+          },
+          {
+            "card": "Viridian Acolyte",
+            "label": "a6",
+            "ready": true
+          },
+          {
+            "card": "Viridian Acolyte",
+            "label": "a7",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 605.3a seven Viridian Acolytes beside Ashnod's Altar offer Grizzly Bears",
+  "note": "One Acolyte is sacrificed for the {1} another taps with. Guards the clock too: an order that can no longer sacrifice each Acolyte after it taps must be given up at once.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $bears",
+            "ActivateManaAbility $altar",
+            "ActivateManaAbility $a1",
+            "ActivateManaAbility $a2",
+            "ActivateManaAbility $a3",
+            "ActivateManaAbility $a4",
+            "ActivateManaAbility $a5",
+            "ActivateManaAbility $a6",
+            "ActivateManaAbility $a7"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

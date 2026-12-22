@@ -1,0 +1,74 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "March of the Machines",
+            "label": "march",
+            "ready": true
+          },
+          {
+            "card": "Priest of Yawgmoth",
+            "label": "priest",
+            "ready": true
+          },
+          {
+            "card": "Transmogrant Altar",
+            "label": "altar",
+            "ready": true
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "bears",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "swamp",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Drudge Reavers",
+            "label": "reavers"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "BeginningOfCombat"
+  },
+  "description": "CR 605.3a Transmogrant Altar taps before Priest of Yawgmoth sacrifices it",
+  "note": "The Swamp pays the Altar's {B}, which sacrifices Grizzly Bears for {C}{C}{C}, and the Priest then sacrifices the Altar for {B}{B}.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $reavers",
+            "ActivateManaAbility $priest",
+            "ActivateManaAbility $altar",
+            "ActivateManaAbility $swamp"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "BeginningOfCombat",
+      "turn": 1
+    }
+  ]
+}
