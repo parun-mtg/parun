@@ -3979,12 +3979,15 @@ applyCopyExceptions this own exceptions snapshot =
 -- "any enchantment", and this function must not know which. The domain is the
 -- card's too (Parun.Types.AsCopy's `among`): the battlefield for Clone, for
 -- Superior Spider-Man's "any creature card in a graveyard" every player's
--- graveyard, for Dinosaur Headdress's "an exiled creature card used to craft
--- this Equipment" its craft materials (Game.linkedPile), and for Mystic
--- Reflection's "the chosen creature" what the installing resolution's slot
--- named, live or gone (CR 608.2h). Any other zone answers nothing. A gone
--- object's view is blank, so of the Filter only its slot atom (Filter.IsBound)
--- still matches it, which is all Mystic Reflection writes.
+-- graveyard, for The Master, Formed Anew's "a creature card in exile with a
+-- takeover counter on it" every player's exiled cards (no linked pile, CR
+-- 607.2a: the text names no exiler), for Dinosaur Headdress's "an exiled
+-- creature card used to craft this Equipment" its craft materials
+-- (Game.linkedPile), and for Mystic Reflection's "the chosen creature" what the
+-- installing resolution's slot named, live or gone (CR 608.2h). Any other zone
+-- answers nothing. A gone object's view is blank, so of the Filter only its
+-- slot atom (Filter.IsBound) still matches it, which is all Mystic Reflection
+-- writes.
 --
 -- Matched through each candidate's own CR 613 projection, revealableFromHand's
 -- reading, so a continuous effect that made a permanent an enchantment reaches
@@ -4018,9 +4021,11 @@ legalCopyTargets context batch filter_ among self gs =
           && not (Set.member oid batch)
           && Filter.matches context (viewOf oid) filter_
           && Foldable.all (\you -> inRangeOf you oid) judge
+      everyonesCards zone = Foldable.concatMap (\pid -> Game.cardsIn zone pid gs) (GameState.seating gs)
       domain = case among of
         CopyDomain.InZone Zone.Battlefield -> Set.toAscList (GameState.battlefield gs)
-        CopyDomain.InZone Zone.Graveyard -> Foldable.concatMap (\pid -> Game.cardsIn Zone.Graveyard pid gs) (GameState.seating gs)
+        CopyDomain.InZone Zone.Graveyard -> everyonesCards Zone.Graveyard
+        CopyDomain.InZone Zone.Exile -> everyonesCards Zone.Exile
         CopyDomain.InZone _ -> []
         CopyDomain.InPile pile ->
           let src = Maybe.fromMaybe self (Filter.source context)

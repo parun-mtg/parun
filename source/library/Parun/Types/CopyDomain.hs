@@ -9,7 +9,8 @@ import qualified Parun.Types.Zone as Zone
 -- | Where a Parun.Types.AsCopy choice looks for the object to copy.
 data CopyDomain
   = -- | CR 707.5: every object in this zone, every player's alike (Clone's
-    -- battlefield, Superior Spider-Man's graveyards).
+    -- battlefield, Superior Spider-Man's graveyards, The Master, Formed Anew's
+    -- exile).
     InZone Zone.Zone
   | -- | CR 607.2a / 702.167c: the cards in exile linked to the source (Dinosaur
     -- Headdress's "exiled creature card used to craft this Equipment").
