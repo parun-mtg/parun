@@ -4340,6 +4340,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Biting Tether", 1), -- a counter put on each upkeep, Narcolepsy's shape
         ("Consuming Ferocity", 2), -- Biting Tether's counter put and a destroy of its host, in one upkeep trigger
         ("Predatory Hunger", 1), -- a counter put on its host, Biting Tether's shape in a cast trigger
+        ("Stark's Ingenuity", 1), -- Predatory Hunger's shape, in a draw trigger
         ("Sadistic Glee", 1), -- Predatory Hunger's counter, in a dies trigger
         ("Vampiric Embrace", 2), -- a counter put on its host, and a CR 603.4 count of the host that damaged the departed creature
         ("Abduction", 1), -- an untap in the same entering trigger
