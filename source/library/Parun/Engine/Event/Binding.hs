@@ -191,7 +191,7 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 -- shield stamped for more than one player (#3079), and a batch LeavesZone reads
 -- both, to re-ask its subject of each card that left.
 eventBindings :: GameState.GameState -> Maybe ObjectId.ObjectId -> Map.Map ObjectId.ObjectId ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> TriggerCondition.TriggerCondition -> GameEvent.GameEvent -> Map.Map SlotName.SlotName Binding.Type.Binding
-eventBindings = eventBindingsOver Map.empty
+eventBindings gs = eventBindingsOver Map.empty gs gs
 
 -- CR 107.3e / 601.2b: the X a spell on the stack was cast with, off its own
 -- bindings while it is still there; 0 where it announced none.
@@ -233,10 +233,11 @@ watchesOnlyPlayers :: CounterTrigger.CounterTrigger -> Bool
 watchesOnlyPlayers counterTrigger = watchesPlayers counterTrigger && Either.isLeft (CounterTrigger.kind counterTrigger)
 
 -- `eventBindings` given the event's CR 603.10 sample (Event.Trigger.battlefieldAt),
--- the board matchesTriggerGiven read the same event against; empty answers
--- every id off the live board (`postEventView`).
-eventBindingsOver :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> Maybe ObjectId.ObjectId -> Map.Map ObjectId.ObjectId ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> TriggerCondition.TriggerCondition -> GameEvent.GameEvent -> Map.Map SlotName.SlotName Binding.Type.Binding
-eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event = case (cond, event) of
+-- the board matchesTriggerGiven read the same event against, and the game it
+-- left (Event.Match.gameAfter); an empty sample answers every id off the live
+-- board (`postEventView`).
+eventBindingsOver :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> GameState.GameState -> Maybe ObjectId.ObjectId -> Map.Map ObjectId.ObjectId ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> TriggerCondition.TriggerCondition -> GameEvent.GameEvent -> Map.Map SlotName.SlotName Binding.Type.Binding
+eventBindingsOver board atEvent gs bearerBecame becameInGraveyard bearer you cond event = case (cond, event) of
   -- CR 603.2b's "that player": the active player, on whose turn the step began.
   -- Shizuko, Caller of Autumn's "at the beginning of each player's upkeep, THAT
   -- PLAYER adds {G}{G}{G}" is the reader, and the seat it names is nobody the
@@ -349,7 +350,7 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
         whole = PermanentsDealDamageToPlayer.oneOrMorePlayers p
         damaged = if whole then Nothing else Recipient.playerOf (DamageEvent.target ev)
         battle = if whole then Nothing else Recipient.objectOf (DamageEvent.target ev)
-        controller = if PermanentsDealDamageToPlayer.anyController p then Nothing else Filter.controller =<< postEventView board gs damager
+        controller = if PermanentsDealDamageToPlayer.anyController p then Nothing else Filter.controller =<< postEventView board atEvent gs damager
      in maybe id Binding.setTriggerPlayer damaged
           . maybe id Binding.setBecame battle
           . maybe id Binding.setDamagersController controller
@@ -368,7 +369,7 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
   -- so the first damaging creature stands for the occurrence.
   (TriggerCondition.CreaturesDealtCombatDamageToInitiative, GameEvent.DamageDealt ev) ->
     let damager = DamageEvent.source ev
-     in maybe id Binding.setDamagersController (Filter.controller =<< postEventView board gs damager) (Binding.setTriggerSource damager Map.empty)
+     in maybe id Binding.setDamagersController (Filter.controller =<< postEventView board atEvent gs damager) (Binding.setTriggerSource damager Map.empty)
   -- CR 400.7e off the CARD rather than off the move: Planar Void's "exile that
   -- card" acts on the one arrival its trigger matched, so this binds
   -- ZoneChange.object alone where the two arms above bind every arrival as a
@@ -379,7 +380,7 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
   (TriggerCondition.PutIntoZone t, GameEvent.CardArrived zc)
     | bindsArrival t -> arrivalBindings t (ZoneChange.object zc)
   -- CR 603.6a: entersSlots' slots, off the entry matched.
-  (TriggerCondition.Enters t, GameEvent.Moved (Moved.MkMoved zc _ _ _ _ _ _ _ _ _ _ _)) -> entersBindings board gs t zc
+  (TriggerCondition.Enters t, GameEvent.Moved (Moved.MkMoved zc _ _ _ _ _ _ _ _ _ _ _)) -> entersBindings board atEvent gs t zc
   -- CR 708.7 through CR 603.2. A Matching subject binds Pine Walker's "that
   -- creature" (CR 603.2): the permanent that was turned face up, which it
   -- untaps. The bearer is a bystander here -- CR 113.7a's source slot names the
@@ -489,7 +490,7 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
     only :<| Seq.Empty -> Binding.setBecame only Map.empty
     every -> Binding.setBecameGroup every Map.empty
   -- CR 508.3: attackSlots' slots, off the event each arity matches.
-  (TriggerCondition.Attacks t, _) -> attackBindings board gs bearer you t event
+  (TriggerCondition.Attacks t, _) -> attackBindings board atEvent gs bearer you t event
   -- CR 603.6c: leavesSlots' slots, off the departure matched.
   (TriggerCondition.Leaves t, _) -> leavesBindings gs bearerBecame t event
   -- CR 615.13's "that many": how much this prevention effect prevented, which is
@@ -651,7 +652,7 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
   -- Filter admits, as the event left them.
   (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker _ count _ _ _), GameEvent.BlocksDeclared (BlocksDeclared.MkBlocksDeclared blocker blocked)) -> case count of
     BlockCount.Once -> Binding.setBlockingCreature blocker Map.empty
-    BlockCount.AtLeast _ others -> Binding.setBlockingCreature blocker (blockCounted (Projection.sourceContext gs (Just you) bearer) board gs others blocked)
+    BlockCount.AtLeast _ others -> Binding.setBlockingCreature blocker (blockCounted (Projection.sourceContext gs (Just you) bearer) board atEvent gs others blocked)
     BlockCount.EachCreature _ -> Map.empty
   -- CR 509.3b's "that creature": the ATTACKER on the very same declaration, which
   -- Loyal Sentry's payload destroys. CR 509.3d's "that creature": the blocker,
@@ -671,9 +672,9 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
   -- data/cards, 2026-11-03.
   (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger role creature (BlockCount.EachCreature _) _ _ _), GameEvent.BecameBlocking (BecameBlocking.MkBecameBlocking {BecameBlocking.attacker = attacker, BecameBlocking.blocker = blocker})) -> case role of
     BlockRole.Blocker
-      | admittedAt (Projection.sourceContext gs (Just you) bearer) board gs blocker creature -> Binding.setBlockedCreature attacker (Binding.setBlockingOrBlocked blocker Map.empty)
+      | admittedAt (Projection.sourceContext gs (Just you) bearer) board atEvent gs blocker creature -> Binding.setBlockedCreature attacker (Binding.setBlockingOrBlocked blocker Map.empty)
     BlockRole.Attacker
-      | admittedAt (Projection.sourceContext gs (Just you) bearer) board gs attacker creature -> Binding.setBlockingCreature blocker (Binding.setBlockingOrBlocked attacker Map.empty)
+      | admittedAt (Projection.sourceContext gs (Just you) bearer) board atEvent gs attacker creature -> Binding.setBlockingCreature blocker (Binding.setBlockingOrBlocked attacker Map.empty)
     _ -> Map.empty
   -- CR 509.3c: the blocked attacker is Somberwald Alpha's "it", and CR 702.130a's
   -- "defending player" (afflict) is CR 508.5's, which every writer of the event
@@ -689,12 +690,12 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
   -- The arrival's blockers are the ones before it and itself, or on the effect
   -- road the producer's whole set after the change.
   (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker _ (BlockCount.AtLeast _ others) _ _ _), GameEvent.AttackerBlocked (AttackerBlocked.MkAttackerBlocked attacker _ blockers)) ->
-    Binding.setAttackingCreature attacker (blockCounted (Projection.sourceContext gs (Just you) bearer) board gs others blockers)
+    Binding.setAttackingCreature attacker (blockCounted (Projection.sourceContext gs (Just you) bearer) board atEvent gs others blockers)
   (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker _ (BlockCount.AtLeast _ others) _ _ _), GameEvent.BecameBlocking (BecameBlocking.MkBecameBlocking {BecameBlocking.attacker = attacker, BecameBlocking.blocker = blocker, BecameBlocking.producer = producer, BecameBlocking.blockersBefore = before})) ->
     let after = case producer of
           BlockProducer.ByEffect whole -> whole
           _ -> Set.insert blocker before
-     in Binding.setAttackingCreature attacker (blockCounted (Projection.sourceContext gs (Just you) bearer) board gs others after)
+     in Binding.setAttackingCreature attacker (blockCounted (Projection.sourceContext gs (Just you) bearer) board atEvent gs others after)
   -- CR 701.3a's "that creature" read from the ATTACHMENT: the host the bearer
   -- went onto, which Enormous Energy Blade taps. A Host end has no arm here at
   -- all, and the two together are the pair -- whichever end of rule
@@ -1016,13 +1017,13 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
   -- promises is stamped by whichever branch matched. The slots only some branch
   -- binds are eventBindingSlotsSometimes' AnyOf arm.
   (TriggerCondition.AnyOf conditions, _) ->
-    Map.unions (fmap (\c -> eventBindingsOver board gs bearerBecame becameInGraveyard bearer you c event) conditions)
+    Map.unions (fmap (\c -> eventBindingsOver board atEvent gs bearerBecame becameInGraveyard bearer you c event) conditions)
   -- CR 609.1's causer's controller, Karmic Justice's "that opponent", beside
   -- what the narrowed condition binds. A matched event records a cause
   -- (Event.Match's CausedBy arm), so the slot is claimed unconditionally.
   (TriggerCondition.CausedBy narrowed, _) ->
     maybe id (Binding.setCausingController . Cause.controller) (causeOf event) $
-      eventBindingsOver board gs bearerBecame becameInGraveyard bearer you (CausedBy.condition narrowed) event
+      eventBindingsOver board atEvent gs bearerBecame becameInGraveyard bearer you (CausedBy.condition narrowed) event
   -- The CR 701/702 keyword-action conditions reach this fallthrough and
   -- stamp nothing, deliberately: no card in the pool reads the scrying player,
   -- the plotted card, the explorer or the forager, and
@@ -1153,24 +1154,24 @@ batchBindings (first :| rest) =
 -- CR 509.3b / 509.3d: whether one end of a block is what the pair's Filter
 -- watches, as the event's own board sample shows it (`postEventView`, CR
 -- 603.10), so Venom's host is still enchanted after CR 704.5m buried Venom.
-admittedAt :: Filter.Context -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> Bool
-admittedAt context board gs oid f = maybe False (\view -> Filter.matches context view f) (postEventView board gs oid)
+admittedAt :: Filter.Context -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> GameState.GameState -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> Bool
+admittedAt context board atEvent gs oid f = maybe False (\view -> Filter.matches context view f) (postEventView board atEvent gs oid)
 
 -- CR 509.3e: the other side's creatures a count trigger's Filter admits,
 -- read as admittedAt reads them, under Binding.blockCreatures.
-blockCounted :: Filter.Context -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> Set.Set ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding
-blockCounted context board gs others oids = Binding.setBlockCreatures (Seq.fromList (filter (\oid -> admittedAt context board gs oid others) (Set.toAscList oids))) Map.empty
+blockCounted :: Filter.Context -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> Set.Set ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding
+blockCounted context board atEvent gs others oids = Binding.setBlockCreatures (Seq.fromList (filter (\oid -> admittedAt context board atEvent gs oid others) (Set.toAscList oids))) Map.empty
 
 -- CR 509.3b / 509.3d / 109.5: the context a pairwise block trigger's count
 -- Filter is read in (Parun.Types.BlockTrigger's frame). Counterpart frames it by `named`, the
 -- creature the trigger's own Filter admitted, as the event's board sample shows
 -- it (postEventView, CR 603.10 and 509.3f): its controller is "you", its
 -- measures the source's. No Quarter's scenarios in data/scenarios are the proof.
-counterpartContext :: Filter.Context -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> PairwiseFrame.PairwiseFrame -> ObjectId.ObjectId -> Filter.Context
-counterpartContext context board gs frame named = case frame of
+counterpartContext :: Filter.Context -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> GameState.GameState -> PairwiseFrame.PairwiseFrame -> ObjectId.ObjectId -> Filter.Context
+counterpartContext context board atEvent gs frame named = case frame of
   PairwiseFrame.Source -> context
   PairwiseFrame.Counterpart ->
-    let view = postEventView board gs named
+    let view = postEventView board atEvent gs named
      in Projection.withCharacteristicsFrom view named gs (Filter.contextIn gs (view >>= Filter.controller) (Just named))
 
 -- CR 509.3: the slots eventBindings stamps for a block trigger. The blocker for
@@ -1194,9 +1195,9 @@ blockSlots role count = case (role, count) of
 -- (Projection.sampledView), and CR 608.2h's last known information for an id
 -- the sample does not hold -- one gone before the sample was taken, or any id
 -- when the caller has no sample (an empty board).
-postEventView :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> ObjectId.ObjectId -> Maybe Filter.View
-postEventView board gs oid = case Map.lookup oid board of
-  Just candidate -> Just (Projection.sampledView board oid candidate gs)
+postEventView :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> GameState.GameState -> ObjectId.ObjectId -> Maybe Filter.View
+postEventView board atEvent gs oid = case Map.lookup oid board of
+  Just candidate -> Just (Projection.sampledView board atEvent oid candidate gs)
   Nothing -> Projection.viewWithLastKnown oid gs oid
 
 -- CR 726.2 / CR 727.2: the creature that dealt this event's COMBAT damage to
@@ -1277,9 +1278,9 @@ admittedPreventedSources context gs f =
 -- attacking players (`declaringPlayers`) and each viewed as admitsAttacker
 -- views it, framed by the bearer: each of Count.declaredThisCombat, so one that
 -- left after the attack is counted.
-admittedAttackers :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> (PlayerId.PlayerId -> Bool) -> Seq.Seq ObjectId.ObjectId
-admittedAttackers board gs bearer you f declaring =
-  let admits oid d = declaring (AttackerDeclared.attackingPlayer d) && admitsAttacker board gs bearer you f oid
+admittedAttackers :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> (PlayerId.PlayerId -> Bool) -> Seq.Seq ObjectId.ObjectId
+admittedAttackers board atEvent gs bearer you f declaring =
+  let admits oid d = declaring (AttackerDeclared.attackingPlayer d) && admitsAttacker board atEvent gs bearer you f oid
    in Seq.fromList (Map.keys (Map.filterWithKey admits (declarations gs)))
 
 -- CR 508.3d / 805.10b: whose declared attackers a Declaration trigger reads off
@@ -1308,8 +1309,8 @@ declaringFor gs bearer you relation = declaringPlayers (Projection.sourceContext
 -- 704.5m burying an Aura) changes nothing it admits: data/scenarios's
 -- rigo-streetwise-mentor-draws-nothing-when-the-small-attacker-shrinks-only-after-the-attack
 -- proves it; Count.declaredThisCombat keeps one that leaves.
-admitsAttacker :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> Bool
-admitsAttacker board gs bearer you f oid = maybe False (\view -> Filter.matches (Projection.sourceContext gs (Just you) bearer) view f) (postEventView board gs oid)
+admitsAttacker :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> Bool
+admitsAttacker board atEvent gs bearer you f oid = maybe False (\view -> Filter.matches (Projection.sourceContext gs (Just you) bearer) view f) (postEventView board atEvent gs oid)
 
 -- CR 508.3: the slots eventBindings stamps for an attack trigger, each off the
 -- event its arity matches. A declared or unblocked attacker and CR 508.5's
@@ -1472,14 +1473,14 @@ entersAttacking t f =
    in EntersTrigger.batching t == Batching.EachOccurrence && requiresAttacking f
 
 -- CR 603.6a: entersSlots, stamped off the entry eventBindings was reached past.
-entersBindings :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> EntersTrigger.EntersTrigger -> ZoneChange.ZoneChange -> Map.Map SlotName.SlotName Binding.Type.Binding
-entersBindings board gs t zc =
+entersBindings :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> GameState.GameState -> EntersTrigger.EntersTrigger -> ZoneChange.ZoneChange -> Map.Map SlotName.SlotName Binding.Type.Binding
+entersBindings board atEvent gs t zc =
   let entrant = ZoneChange.object zc
    in case EntersTrigger.permanent t of
         ActingPermanent.Self -> maybe Map.empty (\x -> Binding.setAttachedHost x Map.empty) (Game.hostWithLastKnown entrant gs)
         ActingPermanent.Matching f -> case EntersTrigger.batching t of
           Batching.EachOccurrence ->
-            maybe id Binding.setTriggerPlayer (Filter.controller =<< postEventView board gs entrant)
+            maybe id Binding.setTriggerPlayer (Filter.controller =<< postEventView board atEvent gs entrant)
               . (if entersAttacking t f then Binding.setAttackingCreature entrant else id)
               $ Binding.setBecame entrant Map.empty
           Batching.OneOrMore -> Binding.setBecameGroup (Seq.singleton entrant) Map.empty
@@ -1670,12 +1671,12 @@ leavesBindings gs bearerBecame t event =
 -- creatures"), and only those the trigger's count admits (Attuma, Atlantean
 -- Warlord's "Merfolk you control"), each off Count.declaredThisCombat as
 -- admittedAttackers reads them.
-attackedBy :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> AttackedTrigger.AttackedTrigger -> BecameAttacked.BecameAttacked -> Seq.Seq ObjectId.ObjectId
-attackedBy board gs bearer you t (BecameAttacked.MkBecameAttacked attacker target) =
+attackedBy :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> AttackedTrigger.AttackedTrigger -> BecameAttacked.BecameAttacked -> Seq.Seq ObjectId.ObjectId
+attackedBy board atEvent gs bearer you t (BecameAttacked.MkBecameAttacked attacker target) =
   let admits oid d =
         AttackerDeclared.target d == target
           && (Maybe.isNothing (AttackedTrigger.attacker t) || AttackerDeclared.attackingPlayer d == attacker)
-          && maybe True (\count -> admitsAttacker board gs bearer you (AttackCount.filter count) oid) (AttackedTrigger.attackers t)
+          && maybe True (\count -> admitsAttacker board atEvent gs bearer you (AttackCount.filter count) oid) (AttackedTrigger.attackers t)
    in Seq.fromList (Map.keys (Map.filterWithKey admits (declarations gs)))
 
 -- Count.declaredThisCombat, keyed by the creature.
@@ -1684,8 +1685,8 @@ declarations gs = Map.fromList (fmap (\d -> (AttackerDeclared.attacker d, d)) (C
 
 -- CR 508.3: attackSlots, stamped. A Source subject binds no "that player":
 -- the match has already pinned the attacked to the bearer.
-attackBindings :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> AttackTrigger.AttackTrigger -> GameEvent.GameEvent -> Map.Map SlotName.SlotName Binding.Type.Binding
-attackBindings board gs bearer you trigger event = case (trigger, event) of
+attackBindings :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> AttackTrigger.AttackTrigger -> GameEvent.GameEvent -> Map.Map SlotName.SlotName Binding.Type.Binding
+attackBindings board atEvent gs bearer you trigger event = case (trigger, event) of
   (AttackTrigger.Attacker _, GameEvent.AttackerDeclared d) ->
     Binding.setTriggerPlayer (AttackerDeclared.defender d) (Binding.setAttackingCreature (AttackerDeclared.attacker d) Map.empty)
   (AttackTrigger.Attacked t, GameEvent.BecameAttacked payload@(BecameAttacked.MkBecameAttacked attacker target)) ->
@@ -1694,15 +1695,15 @@ attackBindings board gs bearer you trigger event = case (trigger, event) of
           (_, AttackTarget.OfPlayer player) -> Binding.setTriggerPlayer player
           _ -> id
         attacking = maybe id (const (Binding.setAttackingPlayer attacker)) (AttackedTrigger.attacker t)
-     in attacking (attacked (Binding.setAttackingCreatures (attackedBy board gs bearer you t payload) Map.empty))
+     in attacking (attacked (Binding.setAttackingCreatures (attackedBy board atEvent gs bearer you t payload) Map.empty))
   (AttackTrigger.Declaration t, GameEvent.AttackersDeclared attacker) -> case DeclarationTrigger.attackers t of
     Nothing -> Binding.setAttackingPlayer attacker Map.empty
-    Just count -> Binding.setAttackingPlayer attacker (Binding.setAttackingCreatures (admittedAttackers board gs bearer you (AttackCount.filter count) (declaringFor gs bearer you (DeclarationTrigger.player t) attacker)) Map.empty)
+    Just count -> Binding.setAttackingPlayer attacker (Binding.setAttackingCreatures (admittedAttackers board atEvent gs bearer you (AttackCount.filter count) (declaringFor gs bearer you (DeclarationTrigger.player t) attacker)) Map.empty)
   (AttackTrigger.Unblocked t, GameEvent.AttackerUnblocked u) -> case UnblockedTrigger.batching t of
     Batching.EachOccurrence -> Binding.setTriggerPlayer (AttackerUnblocked.defender u) (Binding.setAttackingCreature (AttackerUnblocked.attacker u) Map.empty)
     -- The controller off the sample the matcher read the Filter through,
     -- which batchPartition splits by.
-    Batching.OneOrMore -> maybe id Binding.setAttackingPlayer (Filter.controller =<< postEventView board gs (AttackerUnblocked.attacker u)) Map.empty
+    Batching.OneOrMore -> maybe id Binding.setAttackingPlayer (Filter.controller =<< postEventView board atEvent gs (AttackerUnblocked.attacker u)) Map.empty
   _ -> Map.empty
 
 -- CR 508.3: the creatures whose attacking was `event`, as `condition` reads
@@ -1711,14 +1712,14 @@ attackBindings board gs bearer you trigger event = case (trigger, event) of
 -- 508.3c / 508.3d), a count's being those it admits. None for CR 508.3f's
 -- "attacks and isn't blocked", whose event is the declaration of blockers
 -- (docs/decisions/which-abilities-a-creature-attacking-causes-to-trigger.md).
-attackCausers :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> TriggerCondition.TriggerCondition -> GameEvent.GameEvent -> Set.Set ObjectId.ObjectId
-attackCausers board gs bearer you condition event = case condition of
-  TriggerCondition.AnyOf conditions -> foldMap (\each -> attackCausers board gs bearer you each event) conditions
+attackCausers :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> TriggerCondition.TriggerCondition -> GameEvent.GameEvent -> Set.Set ObjectId.ObjectId
+attackCausers board atEvent gs bearer you condition event = case condition of
+  TriggerCondition.AnyOf conditions -> foldMap (\each -> attackCausers board atEvent gs bearer you each event) conditions
   TriggerCondition.Attacks trigger -> case (trigger, event) of
     (AttackTrigger.Attacker _, GameEvent.AttackerDeclared d) -> Set.singleton (AttackerDeclared.attacker d)
-    (AttackTrigger.Attacked t, GameEvent.BecameAttacked payload) -> Set.fromList (Foldable.toList (attackedBy board gs bearer you t payload))
+    (AttackTrigger.Attacked t, GameEvent.BecameAttacked payload) -> Set.fromList (Foldable.toList (attackedBy board atEvent gs bearer you t payload))
     (AttackTrigger.Declaration t, GameEvent.AttackersDeclared attacker) ->
-      Set.fromList (Foldable.toList (admittedAttackers board gs bearer you (maybe (Filter.Type.And []) AttackCount.filter (DeclarationTrigger.attackers t)) (declaringFor gs bearer you (DeclarationTrigger.player t) attacker)))
+      Set.fromList (Foldable.toList (admittedAttackers board atEvent gs bearer you (maybe (Filter.Type.And []) AttackCount.filter (DeclarationTrigger.attackers t)) (declaringFor gs bearer you (DeclarationTrigger.player t) attacker)))
     _ -> Set.empty
   _ -> Set.empty
 

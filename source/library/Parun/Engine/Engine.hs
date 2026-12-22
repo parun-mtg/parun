@@ -863,7 +863,7 @@ placePendingTriggersGiven given boards = do
   -- CR 605.5a: the EVENT that fired it decides too, so a trigger watching mana
   -- added by an ability that resolved (Caged Sun off Crumbling Vestige) is no
   -- mana ability and is placed here like any other.
-  gathered <- reactions (Snapshots.battlefieldWhenTriggered (GameState.snapshots gs)) (filter (\p -> not (ManaAbility.isTriggeredManaAbility (fmap LoggedEvent.event (PendingTrigger.firedBy p)) (PendingTrigger.ability p))) pending <> inherent)
+  gathered <- reactions (Snapshots.battlefieldWhenTriggered (GameState.snapshots gs)) (Snapshots.boardAfterEvent (GameState.snapshots gs)) (filter (\p -> not (ManaAbility.isTriggeredManaAbility (fmap LoggedEvent.event (PendingTrigger.firedBy p)) (PendingTrigger.ability p))) pending <> inherent)
   -- CR 603.3b's two sentences, run one after the other rather than ordered
   -- together and placed at the end: the rule's first sentence PUTS its abilities
   -- on the stack before its second is reached, which is observable both in the
@@ -910,10 +910,11 @@ reacts = Maybe.isJust . (Event.abilityTriggeredOf . LoggedEvent.event <=< Pendin
 -- reflexive entries fired at the batch's first gather, which spent them.
 --
 -- `samples` are the CR 603.10 samples the first round was gathered over, kept
--- for `triggeredEvent` past their clearing; a later round's events are records
+-- for `triggeredEvent` past their clearing, and `boards` the games those events
+-- left (Snapshots.boardAfterEvent), kept likewise; a later round's events are records
 -- of abilities triggering, which `triggeredEvent` reads no sample for.
-reactions :: Map.Map EventGroup.EventGroup (Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)) -> [PendingTrigger.PendingTrigger] -> Game.Type.Game [PendingTrigger.PendingTrigger]
-reactions samples incoming = do
+reactions :: Map.Map EventGroup.EventGroup (Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)) -> Map.Map EventGroup.EventGroup GameState.GameState -> [PendingTrigger.PendingTrigger] -> Game.Type.Game [PendingTrigger.PendingTrigger]
+reactions samples boards incoming = do
   before <- State.get
   case Event.withinTriggerLimit before incoming of
     [] -> pure []
@@ -925,7 +926,7 @@ reactions samples incoming = do
       -- around the lot: a batch is "the abilities that have triggered since the
       -- last time a player received priority" (CR 603.3b), which can have
       -- triggered off different events at different moments.
-      State.modify' (\g -> List.foldl' (flip Event.recordEvent) g (fmap (triggeredEvent samples before) batch))
+      State.modify' (\g -> List.foldl' (flip Event.recordEvent) g (fmap (triggeredEvent samples boards before) batch))
       -- The per-GAME rider's own record, written beside the log because the log
       -- is cleared at the turn handoff. Only that rider's bearers are stored, so
       -- the record stays the size of the rider's use rather than the game's.
@@ -953,7 +954,7 @@ reactions samples incoming = do
                 GameState.stored = (GameState.stored g) {StoredEffects.delayedTriggers = surviving}
               }
         )
-      rest <- reactions Map.empty (fresh <> fromDelayed)
+      rest <- reactions Map.empty Map.empty (fresh <> fromDelayed)
       pure (batch <> rest)
 
 -- CR 603.3b's record of one ability triggering: what it hangs on (CR 113.7), its
@@ -962,8 +963,8 @@ reactions samples incoming = do
 -- Parun.Types.TriggerSource, so there is no id it lacks. Its attackers are read
 -- off the firing event's CR 603.10 sample, as the trigger matched them, and its
 -- entrant off the firing event.
-triggeredEvent :: Map.Map EventGroup.EventGroup (Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)) -> GameState.GameState -> PendingTrigger.PendingTrigger -> GameEvent.GameEvent
-triggeredEvent samples gs pending =
+triggeredEvent :: Map.Map EventGroup.EventGroup (Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)) -> Map.Map EventGroup.EventGroup GameState.GameState -> GameState.GameState -> PendingTrigger.PendingTrigger -> GameEvent.GameEvent
+triggeredEvent samples boards gs pending =
   let -- CR 603.6a: the permanent whose entering the firing event was, by
       -- Parun.Engine.Event.Trigger's reading for Yarok, the Desecrated
       -- (docs/decisions/a-silenced-entry-silences-its-departure.md and
@@ -978,7 +979,7 @@ triggeredEvent samples gs pending =
             AbilityTriggered.causers = Map.filter (not . Set.null) $ case (PendingTrigger.source pending, PendingTrigger.firedBy pending) of
               (TriggerSource.OfObject bearer, Just logged) ->
                 Map.fromList
-                  [ (TriggeringMove.Attacking, EventBinding.attackCausers (Map.findWithDefault Map.empty (LoggedEvent.group logged) samples) gs bearer (PendingTrigger.controller pending) (TriggeredAbility.condition (PendingTrigger.ability pending)) (LoggedEvent.event logged)),
+                  [ (TriggeringMove.Attacking, EventBinding.attackCausers (Map.findWithDefault Map.empty (LoggedEvent.group logged) samples) (Map.findWithDefault gs (LoggedEvent.group logged) boards) gs bearer (PendingTrigger.controller pending) (TriggeredAbility.condition (PendingTrigger.ability pending)) (LoggedEvent.event logged)),
                     (TriggeringMove.Entering, entrantOf logged)
                   ]
               (TriggerSource.Sourceless, Just logged) -> Map.singleton TriggeringMove.Entering (entrantOf logged)
