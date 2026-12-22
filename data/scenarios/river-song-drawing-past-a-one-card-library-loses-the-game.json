@@ -58,9 +58,9 @@
     },
     {
       "View": {
-        "is": [
-          "bob"
-        ],
+        "is": {
+          "won": "bob"
+        },
         "of": "Result"
       }
     }

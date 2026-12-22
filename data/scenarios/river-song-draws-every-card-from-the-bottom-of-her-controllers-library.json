@@ -82,7 +82,8 @@
       "do": {
         "Cast": {
           "mana": [
-            "$i1"
+            "$i1",
+            null
           ],
           "object": "$opt"
         }
@@ -133,7 +134,7 @@
       "check": {
         "View": {
           "is": [
-            "$top",
+            "Plains",
             "Swamp",
             "Mountain",
             "Forest",
@@ -201,7 +202,7 @@
       "check": {
         "View": {
           "is": [
-            "$top",
+            "Plains",
             "Swamp",
             "Mountain"
           ],
@@ -251,7 +252,7 @@
       "check": {
         "View": {
           "is": [
-            "$top",
+            "Plains",
             "Swamp"
           ],
           "of": "Zone",

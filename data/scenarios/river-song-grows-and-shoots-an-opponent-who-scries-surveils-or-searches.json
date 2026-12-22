@@ -59,7 +59,7 @@
             "label": "d"
           },
           {
-            "card": "Swamp",
+            "card": "Goblin Piker",
             "label": "e"
           },
           {
@@ -87,7 +87,8 @@
       "do": {
         "Cast": {
           "mana": [
-            "$i1"
+            "$i1",
+            null
           ],
           "object": "$preordain"
         }
@@ -175,7 +176,7 @@
           "with": [
             [],
             [
-              "$b"
+              "Swamp"
             ]
           ]
         }

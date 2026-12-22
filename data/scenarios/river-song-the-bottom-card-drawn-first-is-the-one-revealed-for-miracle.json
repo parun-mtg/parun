@@ -30,7 +30,8 @@
         "name": "bob"
       }
     ],
-    "step": "Upkeep"
+    "step": "Upkeep",
+    "turn": 2
   },
   "description": "CR 702.94a: with River Song the turn's first drawn card is the library's bottom one, so Devastation Tide there is offered its miracle reveal",
   "note": "The Island on top would be drawn without River Song, and no reveal offered.",
@@ -44,7 +45,7 @@
       },
       "player": "alice",
       "step": "DrawStep",
-      "turn": 1
+      "turn": 2
     },
     {
       "check": {
@@ -59,7 +60,7 @@
       },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1
+      "turn": 2
     },
     {
       "check": {
@@ -75,7 +76,7 @@
       },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1
+      "turn": 2
     }
   ]
 }
