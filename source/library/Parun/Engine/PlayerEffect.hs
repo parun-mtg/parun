@@ -3678,11 +3678,20 @@ mayPlotFrom pid zone oid gs =
           )
     )
 
+-- CR 601.3c: does some row apply an alternative cost that lends flash to the
+-- cast paying it (Primal Prayers)? Whether it reaches the card proposed is
+-- ratherThanManaCost's.
+appliesFlashCost :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> Bool
+appliesFlashCost effects = Foldable.or $ do
+  (_, PlayerEffect.PayRatherThanManaCost grant) <- effects
+  pure (FreeCast.asThoughFlash grant)
+
 -- CR 118.9 / Omniscience, Dream Halls, Leyline of Mutation, Kentaro, the Smiling
 -- Cat: what may `pid` pay rather than `oid`'s mana cost, because an EFFECT
 -- applies that alternative cost to it? One price and list of components per
 -- distinct cost, {0} and empty for "without paying its mana cost", each with the
--- budget it spends (freeCastBudget).
+-- budget it spends (freeCastBudget) and whether paying it lends flash (CR
+-- 601.3c).
 --
 -- The typed question Parun.Engine.Cost.candidateCostsFor asks wherever it
 -- offers the printed cost, so that module never sees a PlayerEffect
@@ -3707,13 +3716,13 @@ mayPlotFrom pid zone oid gs =
 -- nothing of alice's cast from bob's hand under Sen Triplets (see #2169), so
 -- the card's owner is asked beside its zone. `variable` is the cast's
 -- Cost.castChoice, which freeCastAdmits judges a defined X by.
-ratherThanManaCost :: VariableChoice.VariableChoice -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(PermissionCost.PermissionCost, [CostComponent.CostComponent Keyword.Type.Keyword], Maybe (ObjectId.ObjectId, FreeCast.FreeCast))]
+ratherThanManaCost :: VariableChoice.VariableChoice -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(PermissionCost.PermissionCost, [CostComponent.CostComponent Keyword.Type.Keyword], Maybe (ObjectId.ObjectId, FreeCast.FreeCast), Bool)]
 ratherThanManaCost variable pid oid gs =
   let inTheirOwn zone = Game.zoneOf oid gs == Just zone && fmap Object.owner (Game.lookupObject oid gs) == Just pid
       allows (source, effect) = case effect of
         PlayerEffect.PayRatherThanManaCost grant -> do
           budget <- freeCastBudget pid source grant gs
-          if Foldable.all inTheirOwn (FreeCast.from grant) && freeCastAdmits variable pid source grant oid gs then Just (FreeCast.price grant, FreeCast.instead grant, budget) else Nothing
+          if Foldable.all inTheirOwn (FreeCast.from grant) && freeCastAdmits variable pid source grant oid gs then Just (FreeCast.price grant, FreeCast.instead grant, budget, FreeCast.asThoughFlash grant) else Nothing
         PlayerEffect.CantGetCounters _ -> Nothing
         PlayerEffect.StateCoinFlip _ -> Nothing
         PlayerEffect.ModifyDieRoll _ -> Nothing

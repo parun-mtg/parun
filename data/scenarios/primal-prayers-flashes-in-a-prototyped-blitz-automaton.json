@@ -1,0 +1,103 @@
+{
+  "board": {
+    "active": "bob",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Primal Prayers"
+          }
+        ],
+        "counters": [
+          {
+            "key": "Energy",
+            "value": 1
+          }
+        ],
+        "hand": [
+          {
+            "card": "Blitz Automaton",
+            "label": "automaton"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "Upkeep"
+  },
+  "description": "CR 719.3a / 601.3c Primal Prayers casts a prototyped Blitz Automaton on an opponent's turn for {E}",
+  "note": "Blitz Automaton is mana value 7, and 3 prototyped (its ruling of 2022-10-14), so only the prototyped cast is within the grant.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$automaton"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PlayerCounters": {
+          "count": 0,
+          "kind": "Energy",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "Blitz Automaton",
+          "power": 3,
+          "toughness": 2
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    }
+  ]
+}

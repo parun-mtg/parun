@@ -43,14 +43,14 @@ spec s = Spec.describe s "Parun.Codec.FreeCast" $ do
     Common.assertCodec
       s
       FreeCast.codec
-      (FreeCast.MkFreeCast {FreeCast.spells = Filter.And [], FreeCast.price = PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost []), FreeCast.instead = [], FreeCast.amount = Nothing, FreeCast.from = Nothing, FreeCast.onlyNth = Nothing, FreeCast.limit = PermissionLimit.Unlimited})
+      (FreeCast.MkFreeCast {FreeCast.spells = Filter.And [], FreeCast.price = PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost []), FreeCast.instead = [], FreeCast.amount = Nothing, FreeCast.from = Nothing, FreeCast.onlyNth = Nothing, FreeCast.limit = PermissionLimit.Unlimited, FreeCast.asThoughFlash = False})
       " {\"spells\":{\"type\":\"And\",\"value\":[]}} "
   -- Omniscience: "from your hand".
   Spec.it s "MkFreeCast, from written" $
     Common.assertCodec
       s
       FreeCast.codec
-      (FreeCast.MkFreeCast {FreeCast.spells = Filter.And [], FreeCast.price = PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost []), FreeCast.instead = [], FreeCast.amount = Nothing, FreeCast.from = Just Zone.Hand, FreeCast.onlyNth = Nothing, FreeCast.limit = PermissionLimit.Unlimited})
+      (FreeCast.MkFreeCast {FreeCast.spells = Filter.And [], FreeCast.price = PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost []), FreeCast.instead = [], FreeCast.amount = Nothing, FreeCast.from = Just Zone.Hand, FreeCast.onlyNth = Nothing, FreeCast.limit = PermissionLimit.Unlimited, FreeCast.asThoughFlash = False})
       " {\"spells\":{\"type\":\"And\",\"value\":[]},\"from\":\"Hand\"} "
   -- Omnipresence: the number the spells' mana value compares against.
   Spec.it s "MkFreeCast, amount written" $
@@ -64,7 +64,8 @@ spec s = Spec.describe s "Parun.Codec.FreeCast" $ do
             FreeCast.amount = Just (Quantity.Literal 2),
             FreeCast.from = Nothing,
             FreeCast.onlyNth = Nothing,
-            FreeCast.limit = PermissionLimit.Unlimited
+            FreeCast.limit = PermissionLimit.Unlimited,
+            FreeCast.asThoughFlash = False
           }
       )
       " {\"spells\":{\"type\":\"Measures\",\"value\":{\"measure\":\"ManaValue\",\"comparison\":\"AtMost\",\"operand\":{\"type\":\"EnclosingAmount\"}}},\"amount\":{\"type\":\"Literal\",\"value\":2}} "
@@ -73,7 +74,7 @@ spec s = Spec.describe s "Parun.Codec.FreeCast" $ do
     Common.assertCodec
       s
       FreeCast.codec
-      (FreeCast.MkFreeCast {FreeCast.spells = Filter.And [], FreeCast.price = PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost []), FreeCast.instead = [], FreeCast.amount = Nothing, FreeCast.from = Nothing, FreeCast.onlyNth = Just (TurnOrdinal.MkTurnOrdinal (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You)) 1), FreeCast.limit = PermissionLimit.Unlimited})
+      (FreeCast.MkFreeCast {FreeCast.spells = Filter.And [], FreeCast.price = PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost []), FreeCast.instead = [], FreeCast.amount = Nothing, FreeCast.from = Nothing, FreeCast.onlyNth = Just (TurnOrdinal.MkTurnOrdinal (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You)) 1), FreeCast.limit = PermissionLimit.Unlimited, FreeCast.asThoughFlash = False})
       " {\"spells\":{\"type\":\"And\",\"value\":[]},\"onlyNth\":{\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"ordinal\":1}} "
   -- Dream Halls: a discard sharing a colour with the spell, paid instead.
   Spec.it s "MkFreeCast, instead written" $
@@ -87,7 +88,8 @@ spec s = Spec.describe s "Parun.Codec.FreeCast" $ do
             FreeCast.amount = Nothing,
             FreeCast.from = Nothing,
             FreeCast.onlyNth = Nothing,
-            FreeCast.limit = PermissionLimit.Unlimited
+            FreeCast.limit = PermissionLimit.Unlimited,
+            FreeCast.asThoughFlash = False
           }
       )
       " {\"spells\":{\"type\":\"And\",\"value\":[]},\"instead\":[{\"type\":\"DiscardCards\",\"value\":{\"count\":{\"type\":\"Fixed\",\"value\":1},\"whichCards\":{\"type\":\"Shares\",\"value\":{\"trait\":{\"type\":\"Color\"},\"anchor\":{\"type\":\"Source\"}}}}}]} "
@@ -96,15 +98,22 @@ spec s = Spec.describe s "Parun.Codec.FreeCast" $ do
     Common.assertCodec
       s
       FreeCast.codec
-      (FreeCast.MkFreeCast {FreeCast.spells = Filter.And [], FreeCast.price = PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.White)]), FreeCast.instead = [], FreeCast.amount = Nothing, FreeCast.from = Nothing, FreeCast.onlyNth = Nothing, FreeCast.limit = PermissionLimit.Unlimited})
+      (FreeCast.MkFreeCast {FreeCast.spells = Filter.And [], FreeCast.price = PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.White)]), FreeCast.instead = [], FreeCast.amount = Nothing, FreeCast.from = Nothing, FreeCast.onlyNth = Nothing, FreeCast.limit = PermissionLimit.Unlimited, FreeCast.asThoughFlash = False})
       " {\"spells\":{\"type\":\"And\",\"value\":[]},\"price\":{\"type\":\"InsteadOfManaCost\",\"value\":[{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"White\"}}]}} "
   -- Warped Space: "Once each turn".
   Spec.it s "MkFreeCast, limit written" $
     Common.assertCodec
       s
       FreeCast.codec
-      (FreeCast.MkFreeCast {FreeCast.spells = Filter.IsInZone Zone.Exile, FreeCast.price = PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost []), FreeCast.instead = [], FreeCast.amount = Nothing, FreeCast.from = Nothing, FreeCast.onlyNth = Nothing, FreeCast.limit = PermissionLimit.OnceEachTurn})
+      (FreeCast.MkFreeCast {FreeCast.spells = Filter.IsInZone Zone.Exile, FreeCast.price = PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost []), FreeCast.instead = [], FreeCast.amount = Nothing, FreeCast.from = Nothing, FreeCast.onlyNth = Nothing, FreeCast.limit = PermissionLimit.OnceEachTurn, FreeCast.asThoughFlash = False})
       " {\"spells\":{\"type\":\"IsInZone\",\"value\":\"Exile\"},\"limit\":\"OnceEachTurn\"} "
+  -- Primal Prayers: "as though it had flash" for a cast paying the grant.
+  Spec.it s "MkFreeCast, asThoughFlash written" $
+    Common.assertCodec
+      s
+      FreeCast.codec
+      (FreeCast.MkFreeCast {FreeCast.spells = Filter.And [], FreeCast.price = PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost []), FreeCast.instead = [], FreeCast.amount = Nothing, FreeCast.from = Nothing, FreeCast.onlyNth = Nothing, FreeCast.limit = PermissionLimit.Unlimited, FreeCast.asThoughFlash = True})
+      " {\"spells\":{\"type\":\"And\",\"value\":[]},\"asThoughFlash\":true} "
   Spec.it s "refuses onlyNth beside amount" $
     Spec.assertBool
       s
