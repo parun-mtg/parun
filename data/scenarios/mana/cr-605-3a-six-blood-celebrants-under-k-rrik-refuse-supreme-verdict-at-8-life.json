@@ -1,0 +1,102 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ashnod's Altar",
+            "label": "altar"
+          },
+          {
+            "card": "K'rrik, Son of Yawgmoth",
+            "label": "krrik"
+          },
+          {
+            "card": "Blood Celebrant",
+            "label": "celebrant1"
+          },
+          {
+            "card": "Blood Celebrant",
+            "label": "celebrant2"
+          },
+          {
+            "card": "Blood Celebrant",
+            "label": "celebrant3"
+          },
+          {
+            "card": "Blood Celebrant",
+            "label": "celebrant4"
+          },
+          {
+            "card": "Blood Celebrant",
+            "label": "celebrant5"
+          },
+          {
+            "card": "Blood Celebrant",
+            "label": "celebrant6"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Supreme Verdict",
+            "label": "spell"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "life": 8,
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 605.3a six Blood Celebrants an altar could sacrifice cannot pay for Supreme Verdict at 8 life under K'rrik",
+  "note": "K'rrik pays each {B} with 2 life, so a colored mana costs 3 and the Verdict's three cost 9. Refused quickly: one Celebrant is tried for all of them, whichever way its {B} is paid.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $altar",
+            "ActivateManaAbility $celebrant1",
+            "ActivateManaAbility $celebrant2",
+            "ActivateManaAbility $celebrant3",
+            "ActivateManaAbility $celebrant4",
+            "ActivateManaAbility $celebrant5",
+            "ActivateManaAbility $celebrant6"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

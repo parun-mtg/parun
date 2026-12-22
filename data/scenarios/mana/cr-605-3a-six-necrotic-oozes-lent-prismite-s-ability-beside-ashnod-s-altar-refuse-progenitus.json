@@ -1,0 +1,102 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ashnod's Altar",
+            "label": "altar"
+          },
+          {
+            "card": "Necrotic Ooze",
+            "label": "ooze1"
+          },
+          {
+            "card": "Necrotic Ooze",
+            "label": "ooze2"
+          },
+          {
+            "card": "Necrotic Ooze",
+            "label": "ooze3"
+          },
+          {
+            "card": "Necrotic Ooze",
+            "label": "ooze4"
+          },
+          {
+            "card": "Necrotic Ooze",
+            "label": "ooze5"
+          },
+          {
+            "card": "Necrotic Ooze",
+            "label": "ooze6"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Prismite"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Progenitus",
+            "label": "spell"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 605.3a six Necrotic Oozes with Prismite's ability an altar could sacrifice cannot pay for Progenitus",
+  "note": "Refused quickly: the lent abilities make the same, so the walk tries one Ooze for all of them.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $altar",
+            "ActivateManaAbility $ooze1",
+            "ActivateManaAbility $ooze2",
+            "ActivateManaAbility $ooze3",
+            "ActivateManaAbility $ooze4",
+            "ActivateManaAbility $ooze5",
+            "ActivateManaAbility $ooze6"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
