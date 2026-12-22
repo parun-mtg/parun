@@ -18,6 +18,7 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Lazy as Map.Lazy
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Semigroup as Semigroup
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Traversable as Traversable
@@ -2622,7 +2623,7 @@ eventTriggersGiven scope standing events gs =
             -- CR 400.7d: an ability of a permanent may read what costs were
             -- paid for the spell it was, so the bearer's record rides on every
             -- ability it triggers, as what it devoured does (bearerRecord).
-            pend (cond, ab) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) (controllerFor cond) ab (Map.unions [bearerRecord gs oid ab, arrivalsIfRead (delayedAsTriggered board oid gs) ab (Event.Binding.eventBindingsOver board (Match.gameAfter (LoggedEvent.group logged) gs) gs (Map.lookup oid becameInGraveyard) becameInPublicZone oid (controllerFor cond) cond event)]) Nothing (Just logged) (EventGroup.next (LoggedEvent.group logged)) (copiesIn (fmap snd abilities) ab) (delayedAsTriggered board oid gs) Nothing
+            pend (cond, ab) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) (controllerFor cond) ab (Map.unions [bearerRecord gs oid ab, arrivalsIfRead (delayedAsTriggered board oid gs) ab (Event.Binding.eventBindingsOver board (Match.gameAfter (LoggedEvent.group logged) gs) gs (Map.lookup oid becameInGraveyard) becameInPublicZone oid (controllerFor cond) cond event)]) Nothing (Just (logged :| [])) (EventGroup.next (LoggedEvent.group logged)) (copiesIn (fmap snd abilities) ab) (delayedAsTriggered board oid gs) Nothing
             -- CR 603.2d: a permanent entering may make an ability of a
             -- permanent trigger additional times (Yarok, the Desecrated),
             -- whichever side of the move its condition names
@@ -2765,11 +2766,12 @@ eventTriggersGiven scope standing events gs =
 -- The FIRST match keeps its place rather than the last, which keeps the
 -- canonical order intact: this drops later duplicates and reorders nothing, so
 -- a batch trigger sits exactly where its earliest matching event would have put
--- it. Its BINDINGS are every duplicate's, joined by batchBindings, since the
--- trigger event is the whole group -- Rakshasa Vizier's "that many" counts every
+-- it. Its BINDINGS are every duplicate's, joined by batchBindings, and its
+-- EVENTS (PendingTrigger.firedBy) every duplicate's too, since the trigger
+-- event is the whole group -- Rakshasa Vizier's "that many" counts every
 -- card the group moved.
 --
--- `joinOn` names which keys share those bindings: every CR 603.2d instance of
+-- `joinOn` names which keys share those: every CR 603.2d instance of
 -- one batch trigger is a trigger of the whole batch, though only the instances
 -- an entry added survive past the entry's own match. The join reads the least
 -- key's members alone -- the first instance, which every matching member has --
@@ -2800,10 +2802,14 @@ oncePerBatch joinOn entries =
           ( do
               (Just batch, trigger) <- entries
               Monad.guard (Map.lookup (joinOn batch) canonical == Just batch)
-              pure (joinOn batch, [PendingTrigger.bindings trigger])
+              pure (joinOn batch, [trigger])
           )
       joinedFor batch trigger = case Map.lookup (joinOn batch) joined of
-        Just (first : rest) -> trigger {PendingTrigger.bindings = Event.Binding.batchBindings (first :| rest)}
+        Just (first : rest) ->
+          trigger
+            { PendingTrigger.bindings = Event.Binding.batchBindings (fmap PendingTrigger.bindings (first :| rest)),
+              PendingTrigger.firedBy = Semigroup.sconcat (fmap PendingTrigger.firedBy (first :| rest))
+            }
         _ -> trigger
       go seen remaining = case remaining of
         [] -> []
@@ -2864,7 +2870,7 @@ inherentTriggers held events gs =
             frozen = case source of
               TriggerSource.OfObject oid -> delayedAsTriggered board oid gs
               TriggerSource.Sourceless -> Map.empty
-            pend logged = PendingTrigger.MkPendingTrigger source you ability (Event.Binding.eventBindingsOver board (Match.gameAfter (LoggedEvent.group logged) gs) gs Nothing Map.empty bearer you cond (LoggedEvent.event logged)) Nothing (Just logged) (EventGroup.next (LoggedEvent.group logged)) 1 frozen Nothing
+            pend logged = PendingTrigger.MkPendingTrigger source you ability (Event.Binding.eventBindingsOver board (Match.gameAfter (LoggedEvent.group logged) gs) gs Nothing Map.empty bearer you cond (LoggedEvent.event logged)) Nothing (Just (logged :| [])) (EventGroup.next (LoggedEvent.group logged)) 1 frozen Nothing
             -- CR 603.2d: a room ability triggers additional times (Hama
             -- Pashar, Ruin Seeker), its dungeon card read as the bearer off the
             -- game after the event; a sourceless ability has no object to name.
@@ -3960,14 +3966,14 @@ delayedMatches grouped gs =
       memberSlots entry logged = Event.Binding.eventBindingsOver (battlefieldAt (LoggedEvent.group logged) gs) (Match.gameAfter (LoggedEvent.group logged) gs) gs Nothing Map.empty (DelayedTrigger.source entry) (DelayedTrigger.controller entry) (TriggeredAbility.condition (DelayedTrigger.ability entry)) (LoggedEvent.event logged)
       partitionOf entry = Event.Binding.batchPartition (TriggeredAbility.condition (DelayedTrigger.ability entry)) . memberSlots entry
       -- CR 603.2c's first sentence on this path, `oncePerBatch`'s join: a
-      -- batch-scoped condition's bindings are every matching member's of the
-      -- group that fired it, a per-occurrence one's are its own event's.
-      eventSlots entry logged =
-        let one = memberSlots entry
-            sameOccurrence other = LoggedEvent.group other == LoggedEvent.group logged && batched entry other && partitionOf entry other == partitionOf entry logged
+      -- batch-scoped condition's trigger event is every matching member of the
+      -- group that fired it, a per-occurrence one's its own event.
+      members entry logged =
+        let sameOccurrence other = LoggedEvent.group other == LoggedEvent.group logged && batched entry other && partitionOf entry other == partitionOf entry logged
          in case filter sameOccurrence (matching entry) of
-              first : rest | batched entry logged -> Event.Binding.batchBindings (fmap one (first :| rest))
-              _ -> one logged
+              first : rest | batched entry logged -> first :| rest
+              _ -> logged :| []
+      eventSlots entry = Event.Binding.batchBindings . fmap (memberSlots entry) . members entry
       pend entry logged =
         PendingTrigger.MkPendingTrigger
           (TriggerSource.OfObject (DelayedTrigger.source entry))
@@ -3997,8 +4003,8 @@ delayedMatches grouped gs =
           -- CR 603.7a: what tells the ability this becomes apart from one its
           -- source simply has, once it is on the stack.
           (Just (DelayedTrigger.createdAt entry))
-          -- CR 603.2's event, the same one the slots above were read off.
-          (Just logged)
+          -- CR 603.2's event, the same members the slots above were read off.
+          (Just (members entry logged))
           (EventGroup.next (LoggedEvent.group logged))
           -- One entry is one instance, CR 603.7's ability created on its own.
           1
@@ -4242,9 +4248,9 @@ asTriggered live pending
       let (after, oid, context) = triggerFrame live pending
           condition = TriggeredAbility.condition (PendingTrigger.ability pending)
           gs = Maybe.fromMaybe after $ do
-            logged <- PendingTrigger.firedBy pending
+            fired <- PendingTrigger.firedBy pending
             Monad.guard (looksBack condition)
-            Match.bearerBoard live oid (LoggedEvent.group logged) True
+            Match.bearerBoard live oid (LoggedEvent.group (NonEmpty.head fired)) True
           fix bindings (BindAmount.MkBindAmount quantity slot) =
             maybe bindings (\n -> Map.insert slot (Binding.toAmount (Integer.toNaturalSaturating n)) bindings) (Quantity.evaluate (Projection.viewWithLastKnownAnywhere gs) context gs oid quantity)
        in Just pending {PendingTrigger.bindings = Foldable.foldl' fix (PendingTrigger.bindings pending) (TriggeredAbility.fixed (PendingTrigger.ability pending))}
@@ -4308,7 +4314,7 @@ admitsAmount dealt cond = case cond of
 -- one) is answered by `live`.
 boardWhenTriggered :: GameState.GameState -> PendingTrigger.PendingTrigger -> GameState.GameState
 boardWhenTriggered live pending = case PendingTrigger.firedBy pending of
-  Just logged -> Match.gameAfter (LoggedEvent.group logged) live
+  Just fired -> Match.gameAfter (LoggedEvent.group (NonEmpty.head fired)) live
   Nothing -> live
 
 -- CR 801.16: the players a triggered ability's placement names as in a loop
@@ -4395,7 +4401,7 @@ neededLimit = 8
 firesWithout :: Set.Set ObjectId.ObjectId -> PendingTrigger.PendingTrigger -> GameState.GameState -> Bool
 firesWithout gone pending gs =
   case (PendingTrigger.firedBy pending, PendingTrigger.createdAt pending, PendingTrigger.source pending) of
-    (Just logged, Nothing, TriggerSource.OfObject _) ->
+    (Just (logged :| _), Nothing, TriggerSource.OfObject _) ->
       let without =
             gs
               { GameState.battlefield = Set.difference (GameState.battlefield gs) gone,
