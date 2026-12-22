@@ -2403,10 +2403,11 @@ destroy settle resolving source controller legal chosen (Destroy.MkDestroy ref r
   -- A reader saying "card" is kept from it by CR 111.8, which refuses the token
   -- the move Come Back Wrong asks (data/scenarios/board-effect's CR 111.6 case).
   --
-  -- Nothing is bound when nothing qualifies, MoveToZone's rule: no slot names
-  -- an empty set, so the later clause finds an unbound slot and does nothing --
-  -- which is exactly what "IF a creature card is put into a graveyard this way"
-  -- asks for.
+  -- Nothing is bound when nothing arrives, MoveToZone's rule: no slot names an
+  -- empty set, so the later clause finds an unbound slot and does nothing. What
+  -- arrived is not tested here: "if a CREATURE card is put into a graveyard this
+  -- way" is the reader's filter, on the card as it is there (CR 109.2a, 400.7;
+  -- data/scenarios/come-back-wrong-leaves-a-destroyed-mutavault-in-its-owners-graveyard.json).
   --
   -- EVERY arrival of each destruction, not just the first: CR 713.8c gives an
   -- effect that finds what a melded permanent becomes both cards, and CR

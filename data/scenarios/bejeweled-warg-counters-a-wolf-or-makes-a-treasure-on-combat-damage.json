@@ -124,7 +124,7 @@
               "target",
               [
                 [
-                  "Creature",
+                  "Object",
                   "$bears"
                 ]
               ]
@@ -145,7 +145,7 @@
               "target",
               [
                 [
-                  "Creature",
+                  "Object",
                   "$bwolf"
                 ]
               ]
@@ -165,7 +165,7 @@
               "target",
               [
                 [
-                  "Creature",
+                  "Object",
                   "$wolf"
                 ]
               ]
