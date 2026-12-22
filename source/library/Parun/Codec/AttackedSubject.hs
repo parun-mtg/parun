@@ -5,6 +5,7 @@ module Parun.Codec.AttackedSubject where
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Codec.AttackTargetKind as AttackTargetKind
+import qualified Parun.Codec.Condition as Condition
 import qualified Parun.Codec.PlayerRelation as PlayerRelation
 import qualified Parun.Codec.SourcePlayer as SourcePlayer
 import qualified Parun.JsonCodec.Arm as Arm
@@ -21,7 +22,8 @@ codec =
     tagOf
     [ Arm.payload "Related" related (uncurry AttackedSubject.Related) (\x -> case x of AttackedSubject.Related relation kinds -> Just (relation, kinds); _ -> Nothing),
       Arm.payload "NamedBySource" SourcePlayer.codec AttackedSubject.NamedBySource (\x -> case x of AttackedSubject.NamedBySource y -> Just y; _ -> Nothing),
-      Arm.nullary "Source" AttackedSubject.Source
+      Arm.nullary "Source" AttackedSubject.Source,
+      Arm.payload "PlayerWho" Condition.codec AttackedSubject.PlayerWho (\x -> case x of AttackedSubject.PlayerWho y -> Just y; _ -> Nothing)
     ]
 
 tagOf :: AttackedSubject.AttackedSubject -> String
@@ -29,6 +31,7 @@ tagOf x = case x of
   AttackedSubject.Related {} -> "Related"
   AttackedSubject.NamedBySource {} -> "NamedBySource"
   AttackedSubject.Source -> "Source"
+  AttackedSubject.PlayerWho {} -> "PlayerWho"
 
 -- | Related's two keys, "kinds" defaulting to the player alone, as "attacks
 -- you" and "attack a player" read.

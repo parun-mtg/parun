@@ -30,6 +30,7 @@ import qualified Parun.Engine.Modal as Modal.Engine
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Players as Players
+import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Quantity as Quantity
@@ -549,7 +550,9 @@ slotContext reader perspective unannounced bindings acquisition source amount gs
             -- "target card exiled with this" reads its own pair's exiles.
             -- data/scenarios/myr-welder-acquired-dino-dna-copies-only-what-its-pair-exiled.json
             -- is the proof.
-            Filter.reader = reader
+            Filter.reader = reader,
+            -- CR 106.7, at both of CR 115's moments (Break the Ice).
+            Filter.couldProduce = Production.couldProduce gs
           }
       -- Last known information for every object the bound refers to, targeted or
       -- not (Nihiloor's tapped creature; a departed sibling target): the bound

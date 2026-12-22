@@ -4,6 +4,7 @@ module Parun.Types.AttackedSubject where
 
 import qualified Data.Set as Set
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
+import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 
@@ -19,4 +20,6 @@ data AttackedSubject
     NamedBySource SourcePlayer.SourcePlayer
   | -- | CR 508.3b: the ability's own source, a planeswalker or battle.
     Source
+  | -- | CR 508.3b / 508.3e: a player this holds for, read as PlayerRef.Candidate.
+    PlayerWho Condition.Condition
   deriving (Eq, Ord, Show)

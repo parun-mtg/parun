@@ -1692,7 +1692,7 @@ combatReplaySpec s =
           let p = Prompt.ChooseManaType decider S.alice oid (ManaType.Colored Color.White :| [ManaType.Colored Color.Blue])
           Spec.assertEqWith s "mismatch" (Replay.decode p (Response.AnnouncedHybridHalf (ManaType.Colored Color.White))) Nothing
         Spec.it s "a short mana-type transcript returns the first candidate offered" $
-          -- CR 105.4: every offered type is one Mana.produced offered, so the
+          -- CR 105.4: every offered type is one Production.produced offered, so the
           -- head is legal.
           Spec.assertEqWith
             s

@@ -67,7 +67,10 @@
                                 },
                                 {
                                   "type": "CouldProduceTypeOf",
-                                  "value": "thatManaSource"
+                                  "value": {
+                                    "type": "OfSlot",
+                                    "value": "thatManaSource"
+                                  }
                                 }
                               ]
                             }

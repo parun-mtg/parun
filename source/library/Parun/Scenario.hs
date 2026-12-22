@@ -58,9 +58,9 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.GrandMelee as GrandMelee
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Ledger as Ledger
-import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.PlayerView as PlayerView
+import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Resolve.Effect as Resolve
@@ -684,11 +684,11 @@ stage registry board =
   let seated = NonEmpty.zip (Board.seats board) (fmap PlayerId.MkPlayerId (0 :| [1 ..]))
       ids = Map.fromList (fmap (Bifunctor.first Seat.name) (NonEmpty.toList seated))
       seatOf label = maybe (Left (Failure.MkUnknownMonarch label)) Right (Map.lookup label ids)
-   in case (boardFailure ids board, Map.lookup (Board.active board) ids, traverse seatOf (Board.crowns board)) of
+   in case (boardFailure ids board, Map.lookup (Board.active board) ids, (,) <$> traverse seatOf (Board.crowns board) <*> traverse seatOf (Board.initiative board)) of
         (Just failure, _, _) -> pure (Left failure)
         (_, Nothing, _) -> pure (Left (Failure.MkUnknownActivePlayer (Board.active board)))
         (_, _, Left failure) -> pure (Left failure)
-        (Nothing, Just active, Right crowns) -> do
+        (Nothing, Just active, Right (crowns, initiative)) -> do
           let settings =
                 GameSettings.MkGameSettings
                   { GameSettings.attackOption = Board.attackOption board,
@@ -753,7 +753,8 @@ stage registry board =
                       Map.fromList
                         (fmap (\(seat, pid) -> (pid, Mana.Type.MkMana (fmap ManaUnit.plain (Seat.manaPool seat)))) (filter (\(seat, _) -> not (Foldable.null (Seat.manaPool seat))) (NonEmpty.toList seated))),
                     GameState.players = Map.mapWithKey (\pid p -> p {Player.life = Map.findWithDefault (Player.life p) pid lives, Player.counters = Map.findWithDefault (Player.counters p) pid counters, Player.graveyardOrder = Map.findWithDefault (Player.graveyardOrder p) pid orders, Player.draftNotes = Map.findWithDefault (Player.draftNotes p) pid notes, Player.speed = Map.findWithDefault (Player.speed p) pid speeds, Player.eventTeam = Map.findWithDefault (Player.eventTeam p) pid eventTeams}) (GameState.players base),
-                    GameState.crowns = crowns
+                    GameState.crowns = crowns,
+                    GameState.initiative = initiative
                   }
           case misseat of
             Just label -> pure (Left (Failure.MkMisseated label))
@@ -2020,12 +2021,12 @@ answerActionChoice key verb choices asked =
         -- A miss names every yield offered, whole units and all: a unit's
         -- production tags (an artifact's Artifact) are easy to leave out.
         Prompt.Type.ChooseManaYield _ _ _ candidates ->
-          let offeredYields = fmap (Mana.Type.MkMana . Mana.yieldUnits) (NonEmpty.toList candidates)
+          let offeredYields = fmap (Mana.Type.MkMana . Production.yieldUnits) (NonEmpty.toList candidates)
               unmatched = failWith (Failure.MkUnexpectedActionChoice key verb kind (fmap (Common.render . Codec.encode Codec.Mana.codec) offeredYields))
            in case Seq.viewl (Choices.manaYields choices) of
                 Seq.EmptyL -> unmatched
                 -- Recipient-blind: the yield is matched on its units alone.
-                wanted :< rest -> case filter ((== Mana.Type.unwrap wanted) . Mana.yieldUnits) (NonEmpty.toList candidates) of
+                wanted :< rest -> case filter ((== Mana.Type.unwrap wanted) . Production.yieldUnits) (NonEmpty.toList candidates) of
                   [option] -> do
                     updateChoices (\current -> current {Choices.manaYields = rest})
                     pure option
@@ -2206,8 +2207,8 @@ observe gs asked check = case check of
     oid <- resolveObject ref gs
     let actual = ProjectedCharacteristics.manaValue (Projection.project oid gs)
     pure (if actual == Just value then Nothing else Just (maybe (Text.pack "no mana value") (Text.pack . show) actual))
-  Check.Monarch (Crowned.MkCrowned crown expected) -> do
-    actual <- traverse labelOf (Map.lookup crown (GameState.crowns gs))
+  Check.Monarch (Crowned.MkCrowned designation expected) -> do
+    actual <- traverse labelOf (Game.holderOf designation gs)
     pure (if actual == expected then Nothing else Just (maybe (Text.pack "nobody") Label.unwrap actual))
   -- The projected values (CR 613.4), never the printed card's.
   Check.PowerToughness (PowerToughnessIs.MkPowerToughnessIs ref power toughness) -> do
@@ -2889,7 +2890,7 @@ render failure = case failure of
   Failure.MkMisseated label -> Label.unwrap label <> Text.pack " sits where the board's teams and emperors don't allow"
   Failure.MkTokenOffBattlefield name -> Text.pack "a token " <> CardName.unwrap name <> Text.pack " placed off the battlefield"
   Failure.MkExiledWithOutsideExile name -> CardName.unwrap name <> Text.pack " exiled with cards of a name, placed outside exile"
-  Failure.MkUnknownMonarch label -> Label.unwrap label <> Text.pack " holds a crown but has no seat"
+  Failure.MkUnknownMonarch label -> Label.unwrap label <> Text.pack " holds a crown or the initiative but has no seat"
   Failure.MkUnknownObject ref known ->
     Codec.Reference.toText ref
       <> Text.pack " names nothing in the game"

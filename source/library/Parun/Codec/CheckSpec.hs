@@ -31,6 +31,7 @@ import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind.Type
 import qualified Parun.Types.PlayerCountersAre as PlayerCountersAre.Type
 import qualified Parun.Types.PowerToughnessIs as PowerToughnessIs.Type
 import qualified Parun.Types.Reference as Reference.Type
+import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.Subtype as Subtype.Type
 import qualified Parun.Types.SubtypesAre as SubtypesAre.Type
 import qualified Parun.Types.TapState as TapState.Type
@@ -59,7 +60,7 @@ spec s = Spec.describe s "Parun.Codec.Check" $ do
   Spec.it s "Defenders" $
     Common.assertCodec s Check.codec (Check.Type.Defenders (DefendersAre.Type.MkDefendersAre [Label.Type.MkLabel (Text.pack "bob")])) " {\"Defenders\":{\"players\":[\"bob\"]}} "
   Spec.it s "Monarch" $
-    Common.assertCodec s Check.codec (Check.Type.Monarch (Crowned.MkCrowned Crown.Monarch (Just (Label.Type.MkLabel (Text.pack "alice"))))) " {\"Monarch\":{\"player\":\"alice\"}} "
+    Common.assertCodec s Check.codec (Check.Type.Monarch (Crowned.MkCrowned (SoleDesignation.Crown Crown.Monarch) (Just (Label.Type.MkLabel (Text.pack "alice"))))) " {\"Monarch\":{\"player\":\"alice\"}} "
   Spec.it s "PowerToughness" $
     Common.assertCodec s Check.codec (Check.Type.PowerToughness (PowerToughnessIs.Type.MkPowerToughnessIs (labelled "bear") 3 3)) " {\"PowerToughness\":{\"object\":\"$bear\",\"power\":3,\"toughness\":3}} "
   Spec.it s "PlayerCounters" $

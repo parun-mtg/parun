@@ -101,7 +101,7 @@ data ManaSymbol
     --
     -- The other two neighbours are done, and both are elsewhere. CR 106.11 --
     -- adding mana represented by {S} -- is Parun.Types.ManaProduction.SnowSymbol,
-    -- rewritten to colorless mana by Parun.Engine.Mana.produced. CR 118.7g --
+    -- rewritten to colorless mana by Parun.Engine.Production.produced. CR 118.7g --
     -- a reduction BY {S}, which the rule turns back into a plain generic
     -- reduction -- is why Parun.Engine.CostAdjustments.applyAdjustments asks costGenericOf on
     -- the cost side and reducingGenericOf on the reduction side.

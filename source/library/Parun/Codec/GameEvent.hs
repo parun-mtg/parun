@@ -36,6 +36,7 @@ import qualified Parun.Codec.CounterChange as CounterChange
 import qualified Parun.Codec.Countering as Countering
 import qualified Parun.Codec.CountersPlaced as CountersPlaced
 import qualified Parun.Codec.Crewing as Crewing
+import qualified Parun.Codec.Crown as Crown
 import qualified Parun.Codec.Crowned as Crowned
 import qualified Parun.Codec.DamageEvent as DamageEvent
 import qualified Parun.Codec.DamagePrevented as DamagePrevented
@@ -90,6 +91,7 @@ import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
+import qualified Parun.Types.Crown as Crown.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.PermanentActed as PermanentActed.Type
 
@@ -109,7 +111,7 @@ codec =
       Arm.payload "SpellCast" SpellWasCast.codec GameEvent.SpellCast (\x -> case x of GameEvent.SpellCast y -> Just y; _ -> Nothing),
       Arm.payload "SpellCopied" SpellWasCopied.codec GameEvent.SpellCopied (\x -> case x of GameEvent.SpellCopied y -> Just y; _ -> Nothing),
       Arm.payload "AbilityPutOntoStack" AbilityPutOntoStack.codec GameEvent.AbilityPutOntoStack (\x -> case x of GameEvent.AbilityPutOntoStack y -> Just y; _ -> Nothing),
-      Arm.payload "BecameMonarch" (Crowned.codec PlayerId.codec) GameEvent.BecameMonarch (\x -> case x of GameEvent.BecameMonarch y -> Just y; _ -> Nothing),
+      Arm.payload "BecameMonarch" (Crowned.codec Crown.Type.Monarch Crown.codec PlayerId.codec) GameEvent.BecameMonarch (\x -> case x of GameEvent.BecameMonarch y -> Just y; _ -> Nothing),
       Arm.payload "TookInitiative" PlayerId.codec GameEvent.TookInitiative (\x -> case x of GameEvent.TookInitiative y -> Just y; _ -> Nothing),
       Arm.payload "Discarded" Discarded.codec GameEvent.Discarded (\x -> case x of GameEvent.Discarded y -> Just y; _ -> Nothing),
       Arm.payload "Milled" Milled.codec GameEvent.Milled (\x -> case x of GameEvent.Milled y -> Just y; _ -> Nothing),

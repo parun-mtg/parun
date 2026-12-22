@@ -334,7 +334,8 @@ described face =
       -- What 'Parun.Oracle.Syntax' says, which adds to the wordings written
       -- here until it says them all, of a face it reads: how it words another's
       -- abilities is no claim about that face's text.
-      also old new x = ListUtils.nubOrd (old x <> ((<>) <$> (Text.empty : headings) <*> new x))
+      also old new x = ListUtils.nubOrd (old x <> headed (new x))
+      headed = (<*>) ((<>) <$> (Text.empty : headings))
       heard = readings face
       legible = not (qualified face) && not (Foldable.any (Foldable.null . snd) heard)
       worded a = Monad.guard (legible || Foldable.any (Foldable.elem a . snd) heard) *> wording a
@@ -374,7 +375,7 @@ described face =
       domainSentence = Text.pack "Domain \8212 For each basic land type among lands you control, " <> Target.self context <> Text.pack " has landwalk of that type."
    in grouped Keyword (Face.keywords face) (Keyword.abilities self (Face.keywords face))
         <> each Enchant (Continuous.enchant context) (Face.enchant face)
-        <> each DefiningPowerToughness (Continuous.defining context (Face.power face) (Face.toughness face)) (Maybe.maybeToList (Face.characteristicPT face))
+        <> each DefiningPowerToughness (headed . Continuous.defining context (Face.power face) (Face.toughness face)) (Maybe.maybeToList (Face.characteristicPT face))
         <> each DefiningColors (colorDefining self) (Maybe.maybeToList (Face.characteristicColors face))
         <> grouped Static (filter (\y -> Foldable.notElem y statics) (Face.staticAbilities face), filter (\y -> Foldable.notElem y combat) (Face.combatRestrictions face)) joint
         <> each Static (Continuous.static context attached (Face.enchant face)) (filter (\y -> Foldable.notElem y domain) statics)

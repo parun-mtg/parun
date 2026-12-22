@@ -69,6 +69,7 @@ import qualified Parun.Types.AttackCount as AttackCount
 import qualified Parun.Types.AttackLimitUnless as AttackLimitUnless
 import qualified Parun.Types.AttackRequirement as AttackRequirement
 import qualified Parun.Types.AttackTrigger as AttackTrigger
+import qualified Parun.Types.AttackedSubject as AttackedSubject
 import qualified Parun.Types.AttackedTrigger as AttackedTrigger
 import qualified Parun.Types.AttackerTarget as AttackerTarget
 import qualified Parun.Types.AttackerTrigger as AttackerTrigger
@@ -476,6 +477,7 @@ import qualified Parun.Types.PreventNextDamage as PreventNextDamage
 import qualified Parun.Types.Prevention as Prevention
 import qualified Parun.Types.PreventionRider as PreventionRider
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
+import qualified Parun.Types.ProducedType as ProducedType
 import qualified Parun.Types.Prohibit as Prohibit
 import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
@@ -676,7 +678,8 @@ filterChildren children predicate = case predicate of
   Filter.Shares trait anchor -> fmap (Filter.Shares trait) (anchorChildren children anchor)
   Filter.HasSubtype _ -> pure predicate
   Filter.ProducesColorOf name -> fmap Filter.ProducesColorOf (slot children SlotArity.One name)
-  Filter.CouldProduceTypeOf name -> fmap Filter.CouldProduceTypeOf (slot children SlotArity.One name)
+  Filter.CouldProduceTypeOf (ProducedType.OfType _) -> pure predicate
+  Filter.CouldProduceTypeOf (ProducedType.OfSlot name) -> fmap (Filter.CouldProduceTypeOf . ProducedType.OfSlot) (slot children SlotArity.One name)
   Filter.HasName _ -> pure predicate
   Filter.HasNameOriginallyPrintedIn _ -> pure predicate
   Filter.NameWordsAtLeast _ -> pure predicate
@@ -2058,7 +2061,15 @@ attackTriggerChildren c trigger = case trigger of
   AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger who attacked attackers) ->
     fmap
       AttackTrigger.Attacked
-      (AttackedTrigger.MkAttackedTrigger who attacked <$> traverse (attackCountChildren c) attackers)
+      ( AttackedTrigger.MkAttackedTrigger who
+          <$> ( case attacked of
+                  AttackedSubject.Related _ _ -> pure attacked
+                  AttackedSubject.NamedBySource _ -> pure attacked
+                  AttackedSubject.Source -> pure attacked
+                  AttackedSubject.PlayerWho condition -> fmap AttackedSubject.PlayerWho (triggerState c condition)
+              )
+          <*> traverse (attackCountChildren c) attackers
+      )
   AttackTrigger.Declaration (DeclarationTrigger.MkDeclarationTrigger who attackers frequency while_) ->
     fmap
       AttackTrigger.Declaration

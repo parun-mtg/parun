@@ -71,6 +71,7 @@ import qualified Parun.Types.ParityOperand as ParityOperand
 import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.ProducedType as ProducedType
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.SelfInclusion as SelfInclusion
@@ -373,8 +374,8 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
     Common.assertCodec
       s
       codec
-      (Filter.CouldProduceTypeOf (SlotName.MkSlotName (Text.pack "thatManaSource")))
-      " {\"type\":\"CouldProduceTypeOf\",\"value\":\"thatManaSource\"} "
+      (Filter.CouldProduceTypeOf (ProducedType.OfSlot (SlotName.MkSlotName (Text.pack "thatManaSource"))))
+      " {\"type\":\"CouldProduceTypeOf\",\"value\":{\"type\":\"OfSlot\",\"value\":\"thatManaSource\"}} "
   Spec.it s "IsTarget" $
     Common.assertCodec
       s

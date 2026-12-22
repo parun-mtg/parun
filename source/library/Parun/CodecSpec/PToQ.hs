@@ -103,6 +103,7 @@ import qualified Parun.Codec.PrintedReplacementSpec
 import qualified Parun.Codec.PrintingIdSpec
 import qualified Parun.Codec.PrintingSpec
 import qualified Parun.Codec.PrintingTableSpec
+import qualified Parun.Codec.ProducedTypeSpec
 import qualified Parun.Codec.ProductionTagSpec
 import qualified Parun.Codec.ProhibitSpec
 import qualified Parun.Codec.ProhibitedCostSpec
@@ -219,6 +220,7 @@ spec s = do
   Parun.Codec.PrintedReplacementSpec.spec s
   Parun.Codec.PrintingIdSpec.spec s
   Parun.Codec.PrintingSpec.spec s
+  Parun.Codec.ProducedTypeSpec.spec s
   Parun.Codec.ProductionTagSpec.spec s
   Parun.Codec.ProhibitedCostSpec.spec s
   Parun.Codec.ProhibitionSpec.spec s

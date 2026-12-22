@@ -48,7 +48,9 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
+import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostChoice as CostChoice
+import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.Create as Create
 import qualified Parun.Types.DamagePart as DamagePart
@@ -698,10 +700,12 @@ condition context c =
 -- unless its controller pays {3}." (Mana Leak, CR 118.12a), "unless any
 -- player pays {2}" (Nakaya Shade). A choice of more than two costs, one offered
 -- by an earlier clause or reckoned from an object's mana cost, one the payer
--- is not asked about, or one a team pays together, is not spelled out here.
+-- is not asked about, or one a team pays together, is not spelled out here, nor
+-- is one paid in counters on the source, which is endure (CR 701.63a).
 paid :: Target.Context -> Bool -> PayGate.PayGate -> [Predicate.Predicate] -> [(Text.Text, [SlotName.SlotName])]
 paid context mayYou g predicates
   | Maybe.isJust (PayGate.basis g) || Maybe.isJust (PayGate.offeredAt g) || PayGate.obligation g /= PayObligation.Optional || PayGate.grouping g /= PayerGrouping.Severally = []
+  | Foldable.any (Foldable.any (\c -> case c of CostComponent.PutCountersOnThis _ -> True; _ -> False) . Cost.Type.components) (CostChoice.unwrap (PayGate.cost g)) = []
   | otherwise = do
       (second, third) <- Cost.paymentChoice (Target.self context) (Target.keyword context) (CostChoice.unwrap (PayGate.cost g))
       (each', counted) <- case (PayGate.perEach g, PayGate.x g) of

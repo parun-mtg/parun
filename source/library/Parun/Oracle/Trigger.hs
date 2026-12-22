@@ -80,6 +80,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.SpellCast as SpellCast
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.TriggerCondition as TriggerCondition
@@ -588,8 +589,13 @@ condition context c = case c of
         _ -> []
       [subject <> Text.pack " " <> have <> Text.pack " " <> bound' <> Text.pack " life"]
     (Quantity.IsMonarch (Crowned.MkCrowned crown who), Quantity.Literal 1) | comparison == Comparison.AtLeast -> do
-      (subject, _) <- holder context who
-      [subject <> Text.pack (if subject == Text.pack "you" then "'re" else " is") <> Text.pack (case crown of Crown.Monarch -> " the monarch"; Crown.HeadChef -> " the head chef")]
+      (subject, have) <- holder context who
+      let is = subject <> Text.pack (if subject == Text.pack "you" then "'re" else " is")
+      [ case crown of
+          SoleDesignation.Crown Crown.Monarch -> is <> Text.pack " the monarch"
+          SoleDesignation.Crown Crown.HeadChef -> is <> Text.pack " the head chef"
+          SoleDesignation.Initiative -> subject <> Text.pack " " <> have <> Text.pack " the initiative"
+        ]
     -- CR 732.1, as Oracle text writes it (Wolf Strike).
     (Quantity.HasDaytime daytime, Quantity.Literal 1) | comparison == Comparison.AtLeast -> [Text.pack (if daytime == Daytime.Day then "it's day" else "it's night")]
     -- CR 102.1, as Oracle text writes it (Blood Burglar).
