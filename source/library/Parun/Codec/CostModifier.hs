@@ -24,6 +24,7 @@ import qualified Parun.Types.CostModifier as CostModifier
 import qualified Parun.Types.CostSubject as CostSubject.Type
 import qualified Parun.Types.CountedAgainst as CountedAgainst.Type
 import qualified Parun.Types.Filter as Filter.Type
+import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
@@ -66,9 +67,15 @@ codec =
       thisAbilityCheck modifier = case CostModifier.subject modifier of
         CostSubject.Type.Activations criteria
           | ActivationCriteria.thisAbility criteria,
-            Maybe.isNothing (ActivationCriteria.grantedBy criteria) || CostModifier.matching modifier /= Filter.Type.IsSource ->
-              Left (Text.pack "CostModifier: thisAbility is said of the source's own keyword ability")
+            not (Foldable.any wholeKeyword (ActivationCriteria.grantedBy criteria)) || CostModifier.matching modifier /= Filter.Type.IsSource ->
+              Left (Text.pack "CostModifier: thisAbility is said of the source's own keyword ability, named whole")
         _ -> onlyNthCheck modifier
+      -- CR 113.2c: a family would reach another instance the source was granted.
+      wholeKeyword designator = case designator of
+        KeywordDesignator.OfKeyword _ -> True
+        KeywordDesignator.OfFamily _ -> False
+        KeywordDesignator.Printed _ -> False
+        KeywordDesignator.OfInstance _ _ -> False
       onlyNthCheck modifier = case (CostModifier.subject modifier, CostModifier.onlyNth modifier) of
         (CostSubject.Type.SpecialActions _, _) -> specialActionCheck modifier
         (CostSubject.Type.KeywordCosts family, _) -> keywordCostCheck family modifier
