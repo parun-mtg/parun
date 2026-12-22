@@ -87,6 +87,13 @@ upMergeSource = SlotName.MkSlotName (Text.pack "upMergeSource")
 shownMergeSource :: SlotName.SlotName
 shownMergeSource = SlotName.MkSlotName (Text.pack "shownMergeSource")
 
+-- CR 613.2a: the reserved slot recording that `ownCopySource` above holds an
+-- as-enters shape's values, and what it held before: a stamp, or none where the
+-- object's own card gave them (`setEntryShape`). No card's targetSlots may name
+-- it: an object's own values are not a target.
+beneathShape :: SlotName.SlotName
+beneathShape = SlotName.MkSlotName (Text.pack "beneathShape")
+
 -- CR 702.165d: the reserved slot under which a triggered ability's SOURCE's
 -- copiable values (CR 707.2) are stamped as the ability is put on the stack
 -- (Parun.Engine.Engine.placeBorne), so what backup grants is fixed then rather
@@ -2260,7 +2267,30 @@ setCopy pc = Map.insert copySource (Binding.empty {Binding.copy = Just pc})
 -- a token's or a copy's -- or as it merges (CR 731.2a), under `ownCopySource`.
 -- Later than any copy effect stamped before it (CR 613.7), so that stamp goes.
 setOwnCopy :: ProjectedCharacteristics.ProjectedCharacteristics -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
-setOwnCopy pc = Map.insert ownCopySource (Binding.empty {Binding.copy = Just pc}) . Map.delete copySource
+setOwnCopy pc = Map.insert ownCopySource (Binding.empty {Binding.copy = Just pc}) . Map.delete copySource . Map.delete beneathShape
+
+-- CR 613.2a / 707.2: stamp an as-enters shape over an unmerged object's own
+-- values, with its turned reading where it has one, noting under `beneathShape`
+-- what they were. A double-faced token copy gets no note: its stamps already
+-- hold both faces' values, and turning would leave the noted one behind.
+setEntryShape :: Maybe ProjectedCharacteristics.ProjectedCharacteristics -> ProjectedCharacteristics.ProjectedCharacteristics -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
+setEntryShape turned pc m =
+  let beneath = case Map.lookup beneathShape m of
+        Just noted -> Just noted
+        Nothing
+          | Map.member turnedCopySource m -> Nothing
+          | otherwise -> Just (Binding.empty {Binding.copy = Binding.copy =<< Map.lookup ownCopySource m})
+   in Map.alter (const beneath) beneathShape (setTurnedCopy turned (setOwnCopy pc m))
+
+-- These bindings as they were before `setEntryShape`.
+withoutEntryShape :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
+withoutEntryShape m = case Map.lookup beneathShape m of
+  Nothing -> m
+  Just noted ->
+    Map.delete beneathShape $
+      if Maybe.isJust (Binding.copy noted)
+        then Map.insert ownCopySource noted m
+        else Map.delete turnedCopySource (Map.delete ownCopySource m)
 
 -- CR 707.8a / 707.10g / 731.2i: stamp an object's own values with it turned
 -- over, under `turnedCopySource`, beside the ones `setOwnCopy` stamps; Nothing
@@ -2331,9 +2361,10 @@ mergeStampHolds m = Map.member turnedCopySource m && not (Map.member copySource 
 -- a face-down permanent that is a copy. The object's own values stay
 -- (`ownCopySource`): a token's or a copy's (CR 111.3), and a merge's (CR
 -- 731.2a), read with the copy effects its sides had left out
--- (`shownMergeSource`).
+-- (`shownMergeSource`). An as-enters shape goes too, being the permanent's and
+-- no card's.
 withoutCopyEffect :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
-withoutCopyEffect m = maybe id (Map.insert ownCopySource) (Map.lookup shownMergeSource m) (Map.delete copySource m)
+withoutCopyEffect m = maybe id (Map.insert ownCopySource) (Map.lookup shownMergeSource m) (Map.delete copySource (withoutEntryShape m))
 
 -- Build the binding environment stamped on a stack object at cast: the chosen
 -- targets, the chosen X under variableX, and any chosen modes under

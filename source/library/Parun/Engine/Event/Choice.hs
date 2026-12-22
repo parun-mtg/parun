@@ -129,7 +129,7 @@ chooseEntryOptionAs candidate options oid = do
               answer <- Game.choose (Prompt.ChooseEntryOption decider controller oid options)
               pure (Replacement.at options answer first)
       Replacement.consume (ReplacementCandidate.identity candidate)
-      State.modify' (Replacement.applyEntryOption oid picked)
+      State.modify' (Replacement.applyEntryOption (ReplacementCandidate.source candidate) oid picked)
 
 -- CR 614.1c / 607.2d / 608.2d: `chooser` chooses `quality` for `oid`, written
 -- to it under `acquisition` and NOT to the copiable snapshot, replacing any

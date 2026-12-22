@@ -2820,6 +2820,7 @@ reservedSlots =
         Binding.turnedCopySource,
         Binding.upMergeSource,
         Binding.shownMergeSource,
+        Binding.beneathShape,
         Binding.placedSourceCopy,
         Binding.triggerSource,
         Binding.you,

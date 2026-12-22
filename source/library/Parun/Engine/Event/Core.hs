@@ -1178,7 +1178,7 @@ apply settle batch applied batchPrevented candidate event =
         -- this shape could observe the call. It is here because rule 614.3 is
         -- what governs such a row, not because a test holds it in place.
         Replacement.consume (ReplacementCandidate.identity candidate)
-        Foldable.for_ picked (State.modify' . Replacement.applyEntryOption oid)
+        Foldable.for_ picked (State.modify' . Replacement.applyEntryOption (ReplacementCandidate.source candidate) oid)
         pure (Just event)
       -- CR 614.1c: Painter's Servant's, Convincing Mirage's and Pillar of
       -- Origins' as-enters choices, and Callous Oppressor's opponent's,
