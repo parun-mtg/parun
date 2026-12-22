@@ -81,6 +81,7 @@ import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastsCounted as CastsCounted
 import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.Chosen as Chosen
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CombatDeclaration as CombatDeclaration
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAddition as CostAddition
@@ -779,6 +780,7 @@ prohibitsCasting pid oid variable gs =
         PlayerEffect.DontLoseUnspentMana {} -> False
         PlayerEffect.LoseLifeForUnspentMana -> False
         PlayerEffect.MayPayLifeForMana {} -> False
+        PlayerEffect.MayPayLifeForSymbol _ -> False
         PlayerEffect.SpendManaAsThough _ -> False
         -- CR 702.18a / 702.11c restrict TARGETING, not casting: a player with
         -- shroud may cast anything, and Parun.Engine.Target.targetable is where
@@ -993,6 +995,7 @@ prohibitsPlayingLand effects pid oid gs =
         PlayerEffect.DontLoseUnspentMana {} -> False
         PlayerEffect.LoseLifeForUnspentMana -> False
         PlayerEffect.MayPayLifeForMana {} -> False
+        PlayerEffect.MayPayLifeForSymbol _ -> False
         PlayerEffect.SpendManaAsThough _ -> False
         PlayerEffect.CantBeTargetedBy {} -> False
         -- CR 305.1 again: a land is never cast, so a permission about the timing
@@ -1078,6 +1081,7 @@ searchPortion pid gs =
         PlayerEffect.DontLoseUnspentMana _ _ -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
         PlayerEffect.MayPayLifeForMana {} -> Nothing
+        PlayerEffect.MayPayLifeForSymbol _ -> Nothing
         PlayerEffect.SpendManaAsThough _ -> Nothing
         PlayerEffect.CantBeTargetedBy {} -> Nothing
         PlayerEffect.CastAsThoughItHadFlash {} -> Nothing
@@ -1179,6 +1183,7 @@ prohibitsSearching pid owner causeController gs =
         PlayerEffect.DontLoseUnspentMana {} -> False
         PlayerEffect.LoseLifeForUnspentMana -> False
         PlayerEffect.MayPayLifeForMana {} -> False
+        PlayerEffect.MayPayLifeForSymbol _ -> False
         PlayerEffect.SpendManaAsThough _ -> False
         PlayerEffect.CantBeTargetedBy {} -> False
         PlayerEffect.CastAsThoughItHadFlash {} -> False
@@ -1310,6 +1315,7 @@ prohibitsCounters pid kind gs =
         PlayerEffect.DontLoseUnspentMana {} -> False
         PlayerEffect.LoseLifeForUnspentMana -> False
         PlayerEffect.MayPayLifeForMana {} -> False
+        PlayerEffect.MayPayLifeForSymbol _ -> False
         PlayerEffect.SpendManaAsThough _ -> False
         PlayerEffect.CantBeTargetedBy {} -> False
         PlayerEffect.CastAsThoughItHadFlash {} -> False
@@ -1417,6 +1423,7 @@ exemptsFrom action oid gs =
         PlayerEffect.DontLoseUnspentMana {} -> False
         PlayerEffect.LoseLifeForUnspentMana -> False
         PlayerEffect.MayPayLifeForMana {} -> False
+        PlayerEffect.MayPayLifeForSymbol _ -> False
         PlayerEffect.SpendManaAsThough _ -> False
         PlayerEffect.CantBeTargetedBy {} -> False
         PlayerEffect.CastAsThoughItHadFlash {} -> False
@@ -1545,6 +1552,7 @@ schemesCantBeSetInMotion gs =
         PlayerEffect.DontLoseUnspentMana {} -> False
         PlayerEffect.LoseLifeForUnspentMana -> False
         PlayerEffect.MayPayLifeForMana {} -> False
+        PlayerEffect.MayPayLifeForSymbol _ -> False
         PlayerEffect.SpendManaAsThough _ -> False
         PlayerEffect.CantBeTargetedBy {} -> False
         PlayerEffect.CastAsThoughItHadFlash {} -> False
@@ -1636,6 +1644,7 @@ moveTriggerings move pid subjects (bearer, atBearer) effects board =
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
         PlayerEffect.MayPayLifeForMana {} -> Nothing
+        PlayerEffect.MayPayLifeForSymbol _ -> Nothing
         PlayerEffect.SpendManaAsThough _ -> Nothing
         PlayerEffect.CantBeTargetedBy {} -> Nothing
         PlayerEffect.CastAsThoughItHadFlash {} -> Nothing
@@ -1758,6 +1767,7 @@ bearerTriggerings pid bearer ability gs =
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
         PlayerEffect.MayPayLifeForMana {} -> Nothing
+        PlayerEffect.MayPayLifeForSymbol _ -> Nothing
         PlayerEffect.SpendManaAsThough _ -> Nothing
         PlayerEffect.CantBeTargetedBy {} -> Nothing
         PlayerEffect.CastAsThoughItHadFlash {} -> Nothing
@@ -1845,6 +1855,7 @@ prohibitsAttackingWithCreatures pid gs =
         PlayerEffect.DontLoseUnspentMana {} -> False
         PlayerEffect.LoseLifeForUnspentMana -> False
         PlayerEffect.MayPayLifeForMana {} -> False
+        PlayerEffect.MayPayLifeForSymbol _ -> False
         PlayerEffect.SpendManaAsThough _ -> False
         PlayerEffect.CantBeTargetedBy {} -> False
         PlayerEffect.CastAsThoughItHadFlash {} -> False
@@ -1920,6 +1931,7 @@ combatCostsOver pid gs =
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
         PlayerEffect.MayPayLifeForMana {} -> Nothing
+        PlayerEffect.MayPayLifeForSymbol _ -> Nothing
         PlayerEffect.SpendManaAsThough _ -> Nothing
         PlayerEffect.CantBeTargetedBy {} -> Nothing
         PlayerEffect.CastAsThoughItHadFlash {} -> Nothing
@@ -2854,6 +2866,20 @@ lifeForMana effects =
         pure (oid, life, mana)
     )
 
+-- CR 107.4f / 119.4: the colors whose mana symbols in a cost the player may pay
+-- 2 life for rather than that mana (K'rrik, Son of Yawgmoth). `effects` is the
+-- player's `applying` list.
+lifeForSymbols :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> Set.Set Color.Color
+lifeForSymbols effects = Set.fromList $ do
+  (_, PlayerEffect.MayPayLifeForSymbol color) <- effects
+  pure color
+
+-- CR 119.4b: `lifeForSymbols`' answer toward one payment, none where an effect
+-- says `pid` can't pay life for it.
+lifeForSymbolsOf :: Set.Set Color.Color -> PaymentSubject.PaymentSubject -> PlayerId.PlayerId -> GameState.GameState -> Set.Set Color.Color
+lifeForSymbolsOf colors subject pid gs =
+  if Set.null colors || prohibitsPayingLife subject pid gs then Set.empty else colors
+
 -- CR 602.2's exception granted by an effect rather than printed on the object
 -- (Piracy): the CR 106.6 restriction of each grant letting `pid` tap `oid` for
 -- mana though they don't control it, empty where none reaches it. `effects` is
@@ -2916,6 +2942,7 @@ landPlayFlashGrant effect = case effect of
   PlayerEffect.DontLoseUnspentMana {} -> Nothing
   PlayerEffect.LoseLifeForUnspentMana -> Nothing
   PlayerEffect.MayPayLifeForMana {} -> Nothing
+  PlayerEffect.MayPayLifeForSymbol _ -> Nothing
   PlayerEffect.SpendManaAsThough _ -> Nothing
   PlayerEffect.CantBeTargetedBy {} -> Nothing
   PlayerEffect.CantBeCountered _ -> Nothing
@@ -3236,6 +3263,7 @@ castFromGrantOf effect = case effect of
   PlayerEffect.DontLoseUnspentMana {} -> Nothing
   PlayerEffect.LoseLifeForUnspentMana -> Nothing
   PlayerEffect.MayPayLifeForMana {} -> Nothing
+  PlayerEffect.MayPayLifeForSymbol _ -> Nothing
   PlayerEffect.SpendManaAsThough _ -> Nothing
   PlayerEffect.CantBeTargetedBy {} -> Nothing
   PlayerEffect.CantBeCountered _ -> Nothing
@@ -3723,6 +3751,7 @@ ratherThanManaCost variable pid oid gs =
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
         PlayerEffect.MayPayLifeForMana {} -> Nothing
+        PlayerEffect.MayPayLifeForSymbol _ -> Nothing
         PlayerEffect.SpendManaAsThough _ -> Nothing
         PlayerEffect.CantBeTargetedBy {} -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
@@ -3817,6 +3846,7 @@ playLandPiles effects pid gs =
         PlayerEffect.DontLoseUnspentMana {} -> []
         PlayerEffect.LoseLifeForUnspentMana -> []
         PlayerEffect.MayPayLifeForMana {} -> []
+        PlayerEffect.MayPayLifeForSymbol _ -> []
         PlayerEffect.SpendManaAsThough _ -> []
         PlayerEffect.CantBeTargetedBy {} -> []
         PlayerEffect.CantBeCountered _ -> []
@@ -3946,6 +3976,7 @@ protectedFromTargeting rows pastHexproof kind caster source sourceView pid gs =
         PlayerEffect.DontLoseUnspentMana {} -> False
         PlayerEffect.LoseLifeForUnspentMana -> False
         PlayerEffect.MayPayLifeForMana {} -> False
+        PlayerEffect.MayPayLifeForSymbol _ -> False
         PlayerEffect.SpendManaAsThough _ -> False
         PlayerEffect.CastAsThoughItHadFlash {} -> False
         PlayerEffect.MayPlayAsThoughItHadFlash _ -> False
@@ -4075,6 +4106,7 @@ protectedFromGiven rows aimer view gs =
         PlayerEffect.DontLoseUnspentMana {} -> False
         PlayerEffect.LoseLifeForUnspentMana -> False
         PlayerEffect.MayPayLifeForMana {} -> False
+        PlayerEffect.MayPayLifeForSymbol _ -> False
         PlayerEffect.SpendManaAsThough _ -> False
         PlayerEffect.CastAsThoughItHadFlash {} -> False
         PlayerEffect.MayPlayAsThoughItHadFlash _ -> False
@@ -4182,6 +4214,7 @@ protectionCarriers gs =
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
         PlayerEffect.MayPayLifeForMana {} -> Nothing
+        PlayerEffect.MayPayLifeForSymbol _ -> Nothing
         PlayerEffect.SpendManaAsThough _ -> Nothing
         PlayerEffect.CastAsThoughItHadFlash {} -> Nothing
         PlayerEffect.MayPlayAsThoughItHadFlash _ -> Nothing
@@ -4285,6 +4318,7 @@ landPlaysAllowed effects pid gs =
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
         PlayerEffect.MayPayLifeForMana {} -> Nothing
+        PlayerEffect.MayPayLifeForSymbol _ -> Nothing
         PlayerEffect.SpendManaAsThough _ -> Nothing
         PlayerEffect.CantBeTargetedBy {} -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
@@ -4381,6 +4415,7 @@ votesAllowed pid gs =
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
         PlayerEffect.MayPayLifeForMana {} -> Nothing
+        PlayerEffect.MayPayLifeForSymbol _ -> Nothing
         PlayerEffect.SpendManaAsThough {} -> Nothing
         PlayerEffect.CantBeTargetedBy {} -> Nothing
         PlayerEffect.HasProtectionFrom {} -> Nothing
@@ -4459,6 +4494,7 @@ offeredExtras pid gs =
         PlayerEffect.DontLoseUnspentMana {} -> False
         PlayerEffect.LoseLifeForUnspentMana -> False
         PlayerEffect.MayPayLifeForMana {} -> False
+        PlayerEffect.MayPayLifeForSymbol _ -> False
         PlayerEffect.SpendManaAsThough {} -> False
         PlayerEffect.CantBeTargetedBy {} -> False
         PlayerEffect.HasProtectionFrom {} -> False
@@ -4538,6 +4574,7 @@ cascadeActions pid gs =
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
         PlayerEffect.MayPayLifeForMana {} -> Nothing
+        PlayerEffect.MayPayLifeForSymbol _ -> Nothing
         PlayerEffect.SpendManaAsThough {} -> Nothing
         PlayerEffect.CantBeTargetedBy {} -> Nothing
         PlayerEffect.HasProtectionFrom {} -> Nothing
@@ -4616,6 +4653,7 @@ drawReveals pid nth gs =
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
         PlayerEffect.MayPayLifeForMana {} -> Nothing
+        PlayerEffect.MayPayLifeForSymbol _ -> Nothing
         PlayerEffect.SpendManaAsThough {} -> Nothing
         PlayerEffect.CantBeTargetedBy {} -> Nothing
         PlayerEffect.HasProtectionFrom {} -> Nothing
@@ -4696,6 +4734,7 @@ shownGrantsGiven printed pid gs =
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
         PlayerEffect.MayPayLifeForMana {} -> Nothing
+        PlayerEffect.MayPayLifeForSymbol _ -> Nothing
         PlayerEffect.SpendManaAsThough {} -> Nothing
         PlayerEffect.CantBeTargetedBy {} -> Nothing
         PlayerEffect.HasProtectionFrom {} -> Nothing
@@ -4818,6 +4857,7 @@ maximumHandSize pid gs =
         PlayerEffect.DontLoseUnspentMana {} -> current
         PlayerEffect.LoseLifeForUnspentMana -> current
         PlayerEffect.MayPayLifeForMana {} -> current
+        PlayerEffect.MayPayLifeForSymbol _ -> current
         PlayerEffect.SpendManaAsThough _ -> current
         PlayerEffect.CantBeTargetedBy {} -> current
         PlayerEffect.CastAsThoughItHadFlash {} -> current
@@ -4927,6 +4967,7 @@ unspentManaRows pid gs =
         PlayerEffect.DontLoseUnspentMana f becomes -> Just (f, becomes)
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
         PlayerEffect.MayPayLifeForMana {} -> Nothing
+        PlayerEffect.MayPayLifeForSymbol _ -> Nothing
         PlayerEffect.SpendManaAsThough _ -> Nothing
         PlayerEffect.CantCastSpells -> Nothing
         PlayerEffect.CantActivateAbilities {} -> Nothing
@@ -5026,6 +5067,7 @@ losesLifeForUnspentMana pid gs =
         PlayerEffect.DontLoseUnspentMana {} -> False
         PlayerEffect.LoseLifeForUnspentMana -> True
         PlayerEffect.MayPayLifeForMana {} -> False
+        PlayerEffect.MayPayLifeForSymbol _ -> False
         PlayerEffect.SpendManaAsThough _ -> False
         PlayerEffect.CantBeTargetedBy {} -> False
         PlayerEffect.CastAsThoughItHadFlash {} -> False
@@ -5125,6 +5167,7 @@ forbids reaches pid gs =
         PlayerEffect.DontLoseUnspentMana {} -> False
         PlayerEffect.LoseLifeForUnspentMana -> False
         PlayerEffect.MayPayLifeForMana {} -> False
+        PlayerEffect.MayPayLifeForSymbol _ -> False
         PlayerEffect.SpendManaAsThough _ -> False
         PlayerEffect.CantBeTargetedBy {} -> False
         PlayerEffect.CastAsThoughItHadFlash {} -> False
@@ -5343,6 +5386,7 @@ precludes outcome pid gs =
         PlayerEffect.DontLoseUnspentMana {} -> False
         PlayerEffect.LoseLifeForUnspentMana -> False
         PlayerEffect.MayPayLifeForMana {} -> False
+        PlayerEffect.MayPayLifeForSymbol _ -> False
         PlayerEffect.SpendManaAsThough _ -> False
         PlayerEffect.CantBeTargetedBy {} -> False
         PlayerEffect.CastAsThoughItHadFlash {} -> False
@@ -5425,6 +5469,7 @@ spendManaAsThoughRows pid gs =
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
         PlayerEffect.MayPayLifeForMana {} -> Nothing
+        PlayerEffect.MayPayLifeForSymbol _ -> Nothing
         PlayerEffect.CantCastSpells -> Nothing
         PlayerEffect.CantActivateAbilities {} -> Nothing
         PlayerEffect.CantCastMoreThan {} -> Nothing
@@ -5624,6 +5669,7 @@ cantBeCountered pid counterer oid gs =
         PlayerEffect.DontLoseUnspentMana {} -> False
         PlayerEffect.LoseLifeForUnspentMana -> False
         PlayerEffect.MayPayLifeForMana {} -> False
+        PlayerEffect.MayPayLifeForSymbol _ -> False
         PlayerEffect.SpendManaAsThough _ -> False
         PlayerEffect.CantBeTargetedBy {} -> False
         PlayerEffect.CastAsThoughItHadFlash {} -> False
@@ -5706,6 +5752,7 @@ targetingRestrictions =
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
         PlayerEffect.MayPayLifeForMana {} -> Nothing
+        PlayerEffect.MayPayLifeForSymbol _ -> Nothing
         PlayerEffect.SpendManaAsThough _ -> Nothing
         PlayerEffect.CantBeTargetedBy {} -> Nothing
         PlayerEffect.CastAsThoughItHadFlash {} -> Nothing
@@ -5800,6 +5847,7 @@ hexproofExemptions =
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
         PlayerEffect.MayPayLifeForMana {} -> Nothing
+        PlayerEffect.MayPayLifeForSymbol _ -> Nothing
         PlayerEffect.SpendManaAsThough _ -> Nothing
         PlayerEffect.CantBeTargetedBy {} -> Nothing
         PlayerEffect.CastAsThoughItHadFlash {} -> Nothing
@@ -5979,6 +6027,7 @@ unpreventable gs =
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
         PlayerEffect.MayPayLifeForMana {} -> Nothing
+        PlayerEffect.MayPayLifeForSymbol _ -> Nothing
         PlayerEffect.SpendManaAsThough _ -> Nothing
         PlayerEffect.CantBeTargetedBy {} -> Nothing
         PlayerEffect.CastAsThoughItHadFlash {} -> Nothing
@@ -6074,6 +6123,7 @@ unredirectable gs =
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
         PlayerEffect.MayPayLifeForMana {} -> Nothing
+        PlayerEffect.MayPayLifeForSymbol _ -> Nothing
         PlayerEffect.SpendManaAsThough _ -> Nothing
         PlayerEffect.CantBeTargetedBy {} -> Nothing
         PlayerEffect.CastAsThoughItHadFlash {} -> Nothing
@@ -6153,6 +6203,7 @@ damageAsThough gs =
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
         PlayerEffect.MayPayLifeForMana {} -> Nothing
+        PlayerEffect.MayPayLifeForSymbol _ -> Nothing
         PlayerEffect.SpendManaAsThough _ -> Nothing
         PlayerEffect.CantBeTargetedBy {} -> Nothing
         PlayerEffect.CastAsThoughItHadFlash {} -> Nothing
@@ -6208,6 +6259,7 @@ statedFlips pid gs =
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
         PlayerEffect.MayPayLifeForMana {} -> Nothing
+        PlayerEffect.MayPayLifeForSymbol _ -> Nothing
         PlayerEffect.SpendManaAsThough _ -> Nothing
         PlayerEffect.CantBeTargetedBy {} -> Nothing
         PlayerEffect.CastAsThoughItHadFlash {} -> Nothing
@@ -6299,6 +6351,7 @@ rollModifiers pid gs =
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
         PlayerEffect.MayPayLifeForMana {} -> Nothing
+        PlayerEffect.MayPayLifeForSymbol _ -> Nothing
         PlayerEffect.SpendManaAsThough _ -> Nothing
         PlayerEffect.CantBeTargetedBy {} -> Nothing
         PlayerEffect.CastAsThoughItHadFlash {} -> Nothing
@@ -6485,6 +6538,7 @@ overPlayerRefs f effect = case effect of
   PlayerEffect.DontLoseUnspentMana {} -> pure effect
   PlayerEffect.LoseLifeForUnspentMana -> pure effect
   PlayerEffect.MayPayLifeForMana {} -> pure effect
+  PlayerEffect.MayPayLifeForSymbol _ -> pure effect
   PlayerEffect.SpendManaAsThough _ -> pure effect
   PlayerEffect.CantBeTargetedBy {} -> pure effect
   PlayerEffect.HasProtectionFrom _ -> pure effect
@@ -6598,6 +6652,7 @@ overDamagePatterns f effect = case effect of
   PlayerEffect.DontLoseUnspentMana {} -> pure effect
   PlayerEffect.LoseLifeForUnspentMana -> pure effect
   PlayerEffect.MayPayLifeForMana {} -> pure effect
+  PlayerEffect.MayPayLifeForSymbol _ -> pure effect
   PlayerEffect.SpendManaAsThough _ -> pure effect
   PlayerEffect.CantBeTargetedBy {} -> pure effect
   PlayerEffect.HasProtectionFrom _ -> pure effect

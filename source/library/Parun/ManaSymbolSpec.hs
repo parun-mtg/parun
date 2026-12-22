@@ -450,6 +450,7 @@ pikerOn gs =
 -- Growth with CR 118.8's additional cost bolted on, and the card CR 118.3 was
 -- waiting for.
 --
+-- Without K'rrik, Son of Yawgmoth (data/scenarios/krrik-son-of-yawgmoth),
 -- CR 107.4f's Phyrexian symbol is the only MANA symbol that spends life, so it is
 -- the only way one cost can demand life TWICE: once through the mana part and
 -- once through a component. CR 118.3 measures the demand whole -- "a player can't

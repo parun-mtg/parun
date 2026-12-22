@@ -2335,7 +2335,7 @@ rerollShownDieWith runSubgame payer stated die = do
 rollerWindow :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> PlayerId.PlayerId -> Cost.Type.Cost Keyword.Type.Keyword -> Game.Type.Game ()
 rollerWindow runSubgame roller payer cost =
   Monad.when (roller /= payer && maybe False (not . Cost.requiresNoMana) (Cost.Type.mana cost)) $
-    Monad.void (Cost.payManaWindow (performManaAbility runSubgame) Set.empty Nothing (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced roller (\mc -> pure (mc, [])) (ManaCost.MkManaCost []))
+    Monad.void (Cost.payManaWindow (performManaAbility runSubgame) Set.empty Nothing (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced roller Nothing (\mc -> pure (mc, [])) (ManaCost.MkManaCost []))
 
 -- Activate an ability inside throwDice's or reflipWindow's window and resolve
 -- it at once, answering whether it was paid for. The payment is Parun.Engine.Activate's

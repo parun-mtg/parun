@@ -10,6 +10,7 @@ import qualified Parun.Codec.BlockCost as BlockCost
 import qualified Parun.Codec.CantSearchLibraries as CantSearchLibraries
 import qualified Parun.Codec.CastFromZone as CastFromZone
 import qualified Parun.Codec.CastsCounted as CastsCounted
+import qualified Parun.Codec.Color as Color
 import qualified Parun.Codec.CombatDeclaration as CombatDeclaration
 import qualified Parun.Codec.CostModifier as CostModifier
 import qualified Parun.Codec.CounterProhibition as CounterProhibition
@@ -142,6 +143,7 @@ codec =
           Arm.payload "DontLoseUnspentMana" unspentMana (uncurry PlayerEffect.DontLoseUnspentMana) (\x -> case x of PlayerEffect.DontLoseUnspentMana y z -> Just (y, z); _ -> Nothing),
           Arm.nullary "LoseLifeForUnspentMana" PlayerEffect.LoseLifeForUnspentMana,
           Arm.payload "MayPayLifeForMana" lifeForMana (uncurry PlayerEffect.MayPayLifeForMana) (\x -> case x of PlayerEffect.MayPayLifeForMana life mana -> Just (life, mana); _ -> Nothing),
+          Arm.payload "MayPayLifeForSymbol" Color.codec PlayerEffect.MayPayLifeForSymbol (\x -> case x of PlayerEffect.MayPayLifeForSymbol y -> Just y; _ -> Nothing),
           Arm.payload "SpendManaAsThough" SpendManaAsThough.codec PlayerEffect.SpendManaAsThough (\x -> case x of PlayerEffect.SpendManaAsThough y -> Just y; _ -> Nothing),
           Arm.payload "CantBeTargetedBy" targetingBan (\(y, z, w) -> PlayerEffect.CantBeTargetedBy y z w) (\x -> case x of PlayerEffect.CantBeTargetedBy y z w -> Just (y, z, w); _ -> Nothing),
           Arm.payload "CastAsThoughItHadFlash" flashGrant (uncurry PlayerEffect.CastAsThoughItHadFlash) (\x -> case x of PlayerEffect.CastAsThoughItHadFlash y z -> Just (y, z); _ -> Nothing),
@@ -212,6 +214,7 @@ tagOf x = case x of
   PlayerEffect.DontLoseUnspentMana {} -> "DontLoseUnspentMana"
   PlayerEffect.LoseLifeForUnspentMana {} -> "LoseLifeForUnspentMana"
   PlayerEffect.MayPayLifeForMana {} -> "MayPayLifeForMana"
+  PlayerEffect.MayPayLifeForSymbol _ -> "MayPayLifeForSymbol"
   PlayerEffect.SpendManaAsThough {} -> "SpendManaAsThough"
   PlayerEffect.CantBeTargetedBy {} -> "CantBeTargetedBy"
   PlayerEffect.CastAsThoughItHadFlash {} -> "CastAsThoughItHadFlash"

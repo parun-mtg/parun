@@ -4958,6 +4958,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.DontLoseUnspentMana {} -> []
   PlayerEffect.LoseLifeForUnspentMana -> []
   PlayerEffect.MayPayLifeForMana {} -> []
+  PlayerEffect.MayPayLifeForSymbol _ -> []
   -- CR 609.4b's ManaFilter and set of types name MANA, for the same reason; its
   -- `scope` names spells or ability sources.
   PlayerEffect.SpendManaAsThough clause -> case SpendManaAsThough.scope clause of
