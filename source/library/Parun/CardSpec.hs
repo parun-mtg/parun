@@ -3319,7 +3319,10 @@ namedTokens =
       CardName.MkCardName (Text.pack "Plaguebearer of Nurgle"),
       -- Ral and the Implicit Maze's "a Spellgorger Weird token", CR 111.11's
       -- token by name.
-      CardName.MkCardName (Text.pack "Spellgorger Weird")
+      CardName.MkCardName (Text.pack "Spellgorger Weird"),
+      -- Moira Brown, Guide Author's "a colorless Book Equipment artifact token
+      -- named Wasteland Survival Guide".
+      CardName.MkCardName (Text.pack "Wasteland Survival Guide")
     ]
 
 tokenNameOffends :: Face.Face Card.Type.Card -> Bool
