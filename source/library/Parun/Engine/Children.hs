@@ -330,6 +330,7 @@ import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.InstructionR as InstructionR
 import qualified Parun.Types.InstructionRewrite as InstructionRewrite
 import qualified Parun.Types.JoinAttack as JoinAttack
+import qualified Parun.Types.JoinedAttack as JoinedAttack
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordCostRestriction as KeywordCostRestriction
 import qualified Parun.Types.KeywordCount as KeywordCount
@@ -1427,7 +1428,11 @@ effectChildren c effect = case effect of
   Effect.BecomesBlocked named -> fmap Effect.BecomesBlocked (onSlot c named)
   Effect.BlockAttacker ref -> fmap Effect.BlockAttacker (onObjectRef c ref)
   Effect.ReselectAttack (ReselectAttack.MkReselectAttack ref kinds) -> fmap (\r -> Effect.ReselectAttack (ReselectAttack.MkReselectAttack r kinds)) (onObjectRef c ref)
-  Effect.JoinAttack (JoinAttack.MkJoinAttack creature alongside) -> fmap Effect.JoinAttack (JoinAttack.MkJoinAttack <$> onObjectRef c creature <*> onPlayer c alongside)
+  Effect.JoinAttack (JoinAttack.MkJoinAttack creature attacked) ->
+    let onJoined joined = case joined of
+          JoinedAttack.Alongside who -> JoinedAttack.Alongside <$> onPlayer c who
+          JoinedAttack.ThatPlayer who -> JoinedAttack.ThatPlayer <$> onPlayer c who
+     in fmap Effect.JoinAttack (JoinAttack.MkJoinAttack <$> onObjectRef c creature <*> onJoined attacked)
   Effect.SwitchBlockers named -> fmap Effect.SwitchBlockers (onSlot c named)
   Effect.ExchangeBlocks (ExchangeBlocks.MkExchangeBlocks first second) -> fmap Effect.ExchangeBlocks (ExchangeBlocks.MkExchangeBlocks <$> onSlot c first <*> onSlot c second)
   Effect.AddPhases _ -> pure effect

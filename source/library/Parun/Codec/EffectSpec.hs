@@ -161,6 +161,7 @@ import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.InitiativeTarget as InitiativeTarget
 import qualified Parun.Types.JoinAttack as JoinAttack
+import qualified Parun.Types.JoinedAttack as JoinedAttack
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KindStep as KindStep
 import qualified Parun.Types.LaterPayment as LaterPayment
@@ -2098,8 +2099,8 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.JoinAttack (JoinAttack.MkJoinAttack (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatAttackingPlayer")))))
-      " {\"type\":\"JoinAttack\",\"value\":{\"alongside\":{\"type\":\"InSlot\",\"value\":\"thatAttackingPlayer\"},\"creature\":{\"type\":\"InSlot\",\"value\":\"self\"}}} "
+      (Effect.JoinAttack (JoinAttack.MkJoinAttack (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) (JoinedAttack.Alongside (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatAttackingPlayer"))))))
+      " {\"type\":\"JoinAttack\",\"value\":{\"attacked\":{\"type\":\"Alongside\",\"value\":{\"type\":\"InSlot\",\"value\":\"thatAttackingPlayer\"}},\"creature\":{\"type\":\"InSlot\",\"value\":\"self\"}}} "
   Spec.it s "BecomesBlocked" $
     Common.assertJsonCodec
       s
