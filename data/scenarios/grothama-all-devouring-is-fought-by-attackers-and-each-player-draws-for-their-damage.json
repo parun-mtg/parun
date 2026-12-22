@@ -99,7 +99,7 @@
     "step": "PrecombatMain"
   },
   "description": "Grothama, All-Devouring is fought by the attackers its granted ability names it for, and each player draws for the damage their sources dealt it",
-  "note": "CR 201.5a / 608.2h: each attacker's granted trigger fights the Grothama that granted it; once it has left, the last attacker fights nothing (CR 701.14b). CR 120.1: alice's creatures dealt all 8 damage, so alice draws 8 and bob none.",
+  "note": "CR 201.5a / 608.2h: each attacker's granted trigger fights the Grothama that granted it; once it has left, no fight can happen (CR 701.14b), so the last attacker's is not offered (CR 608.2d). CR 120.1: alice's creatures dealt all 8 damage, so alice draws 8 and bob none.",
   "timeline": [
     {
       "do": {
@@ -141,6 +141,12 @@
       "turn": 1
     },
     {
+      "do": "Pass",
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
       "do": {
         "ChooseOptional": "Exercises"
       },
@@ -168,6 +174,12 @@
           "zone": "Graveyard"
         }
       },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
       "player": "alice",
       "step": "DeclareAttackers",
       "turn": 1
@@ -221,9 +233,13 @@
       "turn": 1
     },
     {
-      "do": {
-        "ChooseOptional": "Exercises"
-      },
+      "do": "Pass",
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
       "player": "alice",
       "step": "DeclareAttackers",
       "turn": 1
