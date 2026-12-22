@@ -21,8 +21,18 @@ spec s = Spec.describe s "Parun.Codec.PlayerCounterTally" $ do
       PlayerCounterTally.codec
       ( PlayerCounterTally.MkPlayerCounterTally
           { PlayerCounterTally.player = PlayerRef.Relative PlayerRelation.AnyPlayer,
-            PlayerCounterTally.kind = PlayerCounterKind.Energy
+            PlayerCounterTally.kind = Just PlayerCounterKind.Energy
           }
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"},\"kind\":\"Energy\"} "
+  Spec.it s "MkPlayerCounterTally, of every kind" $
+    Common.assertCodec
+      s
+      PlayerCounterTally.codec
+      ( PlayerCounterTally.MkPlayerCounterTally
+          { PlayerCounterTally.player = PlayerRef.Candidate,
+            PlayerCounterTally.kind = Nothing
+          }
+      )
+      " {\"player\":{\"type\":\"Candidate\"}} "
   Spec.it s "has a schema" $ Common.assertHasSchema s PlayerCounterTally.codec

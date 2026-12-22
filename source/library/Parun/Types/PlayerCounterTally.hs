@@ -6,8 +6,8 @@ import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerRef as PlayerRef
 
 -- | The payload of Parun.Types.Quantity's PlayerCounters arm (#1305): how many
--- counters of a kind a player has (CR 122). Parun.Codec.Quantity also writes
--- TurnTally.CountersLost as one, for how many a player lost.
+-- counters of that kind, or of every kind summed for Nothing, a player has (CR
+-- 122.1).
 --
 -- NOT parametric, unlike Parun.Types.Plus and its two siblings: this arm is a
 -- LEAF, holding no Quantity, so nothing here can close a cycle with Quantity.
@@ -21,6 +21,6 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 -- since Quantity's tags and Effect's are separate namespaces.
 data PlayerCounterTally = MkPlayerCounterTally
   { player :: PlayerRef.PlayerRef,
-    kind :: PlayerCounterKind.PlayerCounterKind
+    kind :: Maybe PlayerCounterKind.PlayerCounterKind
   }
   deriving (Eq, Ord, Show)

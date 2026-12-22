@@ -707,7 +707,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- GrantedFlashback case is what proves the reading (a two-seat board cannot:
         -- there "an opponent" and "your opponent" name one player).
         Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally ref kind) -> case playersOf ref of
-          Just [pid] -> fmap (toInteger . Map.findWithDefault 0 kind . Player.counters) (Map.lookup pid (GameState.players gs))
+          Just [pid] -> fmap (\player -> toInteger (Foldable.sum (fmap (\one -> Map.findWithDefault 0 one (Player.counters player)) (countedKinds kind)))) (Map.lookup pid (GameState.players gs))
           _ -> Nothing
         -- CR 700.5: that player's devotion. Nothing for a reference naming anything
         -- but exactly one player, LifeTotal's arity and for its reason -- "your
@@ -2003,18 +2003,25 @@ aimedPile quantity = case quantity of
   Quantity.AgainstExiledPile against -> Just (AgainstExiledPile.pile against)
   _ -> Nothing
 
--- CR 810.10a: the kind of player counter this per-player quantity reads off a
--- fold's candidate, when that is all it is, so that a sum over players
--- (Count.evaluate's Scope.OverPlayers arm) counts a team's shared counters
--- once. data/scenarios/team/cr-810-10a-mycosynth-fiend-counts-the-opposing-team-s-poison-once.json
--- proves it.
+-- CR 810.10a: the kinds of player counter this per-player quantity reads off a
+-- fold's candidate, when that is all it is, each beside the quantity reading
+-- that kind alone, so that a sum over players (Count.evaluate's
+-- Scope.OverPlayers arm) counts a team's shared counters once and its members'
+-- own ones each. data/scenarios/team/cr-810-10a-mycosynth-fiend-counts-the-opposing-team-s-poison-once.json
+-- and cr-810-10a-lumbering-megasloth-counts-a-team-s-poison-once.json prove it.
 --
--- A compound answers Nothing, a REGRESSION FENCE: no card sums one over
--- players.
-candidateCounters :: Quantity.Quantity -> Maybe PlayerCounterKind.PlayerCounterKind
+-- A compound answers none, a REGRESSION FENCE: no card sums one over players.
+candidateCounters :: Quantity.Quantity -> [(PlayerCounterKind.PlayerCounterKind, Quantity.Quantity)]
 candidateCounters quantity = case quantity of
-  Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally PlayerRef.Candidate kind) -> Just kind
-  _ -> Nothing
+  Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally PlayerRef.Candidate kind) ->
+    fmap
+      (\one -> (one, Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally PlayerRef.Candidate (Just one))))
+      (countedKinds kind)
+  _ -> []
+
+-- CR 122.1: the kinds of player counter a tally counts, every one for Nothing.
+countedKinds :: Maybe PlayerCounterKind.PlayerCounterKind -> [PlayerCounterKind.PlayerCounterKind]
+countedKinds = maybe [minBound .. maxBound] pure
 
 -- CR 800.4i: does this per-player quantity tally actions players took, so that a
 -- fold over players (Count.evaluate's Scope.OverPlayers arm) still finds a player
