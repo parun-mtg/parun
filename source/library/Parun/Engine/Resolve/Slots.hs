@@ -936,7 +936,7 @@ effectPlayerRefs effect = case effect of
   Effect.Firebend (ManaAddition.MkManaAddition ref production _ _ _ _ _ _) -> ref : productionPlayerRefs production
   Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities ref _) -> [ref]
   Effect.MoveMana (MoveMana.MkMoveMana from to _) -> from : Maybe.maybeToList to
-  Effect.Search (Search.MkSearch searcher owner _ _ _ _ _ _ _ _ under _ _ _ _ _ _ _ _ _ _) -> searcher : owner : foldMap entryControllerRefs under
+  Effect.Search (Search.MkSearch searcher owner _ _ _ _ _ _ _ _ under _ _ _ _ _ _ _ _ _ _ _) -> searcher : owner : foldMap entryControllerRefs under
   Effect.ExileAllGraveyards -> []
   Effect.RestartGame {} -> []
   Effect.ControlPlayerNext {} -> []
@@ -1326,7 +1326,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- matches it in the resolution's own context -- Bifurcate's "with the same
   -- name as target nontoken creature" is the whole of what its target slot is
   -- for, so without this the D4 dataflow lint would call that slot unread.
-  Effect.Search (Search.MkSearch _ _ _ _ quantity filter_ descriptions _ _ counters _ subject _ _ _ _ _ _ portion _ total) ->
+  Effect.Search (Search.MkSearch _ _ _ _ quantity filter_ descriptions _ _ counters _ subject _ _ _ _ _ _ portion _ total _) ->
     joinTwo
       (joinTwo (joinSlots (fmap quantitySlots (Maybe.maybeToList quantity <> searchPortionQuantities portion <> Map.elems counters <> totalCapQuantities total))) (joinSlots (fmap filterSlotsOf (filter_ : Foldable.toList descriptions))))
       -- CR 701.3a's fixed host, read at arity ONE: a slot naming several objects
@@ -2395,7 +2395,7 @@ ownSlotsAreExhaustive effect = case effect of
   -- slotsOf reports them through BoundSlots.boundSlots, the one walk that enumerates
   -- what a Filter reads, and no Filter atom carries a Quantity for
   -- Quantity.slotsAreExhaustive to be about.
-  Effect.Search (Search.MkSearch _ _ _ _ quantity _ _ _ _ counters _ _ _ _ _ _ _ _ portion _ total) -> Foldable.all Quantity.slotsAreExhaustive (Maybe.maybeToList quantity <> searchPortionQuantities portion <> Map.elems counters <> totalCapQuantities total)
+  Effect.Search (Search.MkSearch _ _ _ _ quantity _ _ _ _ counters _ _ _ _ _ _ _ _ portion _ total _) -> Foldable.all Quantity.slotsAreExhaustive (Maybe.maybeToList quantity <> searchPortionQuantities portion <> Map.elems counters <> totalCapQuantities total)
   Effect.ExileAllGraveyards -> True
   Effect.Proliferate _ -> True
   Effect.Rethrow -> True
@@ -2728,7 +2728,7 @@ hasRead wanted =
         Effect.MoveMana _ -> False
         -- The filter too: Citanul Flute's "mana value X or less" compares against
         -- X itself (Operand.AmountInSlot), which no Quantity holds.
-        Effect.Search (Search.MkSearch _ _ _ _ quantity filter_ descriptions _ _ counters _ _ _ _ _ _ _ _ portion _ total) -> Foldable.any (Quantity.hasRead wanted) (Maybe.maybeToList quantity <> searchPortionQuantities portion <> Map.elems counters <> totalCapQuantities total) || (isX && Foldable.any (Set.member Binding.variableX . BoundSlots.boundSlots) (filter_ : Foldable.toList descriptions))
+        Effect.Search (Search.MkSearch _ _ _ _ quantity filter_ descriptions _ _ counters _ _ _ _ _ _ _ _ portion _ total _) -> Foldable.any (Quantity.hasRead wanted) (Maybe.maybeToList quantity <> searchPortionQuantities portion <> Map.elems counters <> totalCapQuantities total) || (isX && Foldable.any (Set.member Binding.variableX . BoundSlots.boundSlots) (filter_ : Foldable.toList descriptions))
         Effect.ExileAllGraveyards -> False
         Effect.Proliferate _ -> False
         Effect.Rethrow -> False

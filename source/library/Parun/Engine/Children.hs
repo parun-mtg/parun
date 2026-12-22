@@ -1226,7 +1226,7 @@ effectChildren c effect = case effect of
   Effect.AddMana addition -> fmap Effect.AddMana (onManaAddition c addition)
   Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities who filter_) -> fmap Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities <$> onPlayer c who <*> onFilter c filter_)
   Effect.MoveMana (MoveMana.MkMoveMana from to tally) -> fmap Effect.MoveMana (MoveMana.MkMoveMana <$> onPlayer c from <*> traverse (onPlayer c) to <*> traverse (onSlot c) tally)
-  Effect.Search (Search.MkSearch searcher owner zones outside quantity filter_ descriptions upTo destination counters under subject named handSlot librarySlot differentIn exactly andOr portion selection total) ->
+  Effect.Search (Search.MkSearch searcher owner zones outside quantity filter_ descriptions upTo destination counters under subject named handSlot librarySlot differentIn exactly andOr portion selection total sharing) ->
     fmap
       Effect.Search
       ( Search.MkSearch
@@ -1251,6 +1251,7 @@ effectChildren c effect = case effect of
           <*> traverse (searchPortionChildren c) portion
           <*> pure selection
           <*> traverse (\(TotalCap.MkTotalCap weight most) -> TotalCap.MkTotalCap <$> onQuantity c weight <*> onQuantity c most) total
+          <*> pure sharing
       )
   Effect.ExileAllGraveyards -> pure effect
   Effect.RestartGame exempt -> fmap Effect.RestartGame (traverse (onObjectRef c) exempt)

@@ -444,7 +444,8 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
               Search.andOr = False,
               Search.portion = Nothing,
               Search.selection = CardSelection.ByChoice,
-              Search.total = Nothing
+              Search.total = Nothing,
+              Search.sharing = Nothing
             }
       )
       " {\"type\":\"Search\",\"value\":{\"searcher\":{\"type\":\"Relative\",\"value\":\"You\"},\"owner\":{\"type\":\"InSlot\",\"value\":\"target\"},\"quantity\":{\"type\":\"Literal\",\"value\":2},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"destination\":\"BattlefieldTapped\"}} "

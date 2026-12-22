@@ -302,6 +302,7 @@ import qualified Parun.Types.ThrowResult as ThrowResult
 import qualified Parun.Types.TotalCap as TotalCap
 import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.Toughness as Toughness
+import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
@@ -5163,6 +5164,20 @@ shufflesAfter destination = case destination of
 -- that keep the group apart -- Event.differingKept over the projection.
 differing :: Set.Set DifferentIn.DifferentIn -> GameState.GameState -> [ObjectId.ObjectId] -> [ObjectId.ObjectId]
 differing axes gs = Event.differingKept (Target.objectDiffering axes gs)
+
+-- Search.sharing: the cards, in order, that hold one value of the trait in
+-- common with every card kept ahead of them (CR 205.3i), the first always kept.
+-- No trait is no constraint.
+sharingKept :: Maybe Trait.Trait -> GameState.GameState -> [ObjectId.ObjectId] -> [ObjectId.ObjectId]
+sharingKept sharing gs oids = case (sharing, oids) of
+  (Just trait, first : rest) ->
+    let go held remaining = case remaining of
+          [] -> []
+          oid : more ->
+            let common = Set.intersection held (Cost.sharedValuesOf trait oid gs)
+             in if Set.null common then go held more else oid : go common more
+     in first : go (Cost.sharedValuesOf trait first gs) rest
+  _ -> oids
 
 -- Search.descriptions (CR 701.23h): the cards, in order, that can each answer
 -- for a distinct description together with every card kept ahead of them. No

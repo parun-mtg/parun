@@ -802,7 +802,7 @@ moveMana settle resolving source controller legal (MoveMana.MkMoveMana fromRef t
   Foldable.for_ mTally $ \slot -> State.modify' (Common.bindAmountSlot resolving source slot lost)
 
 search :: Settle.Settle -> (Game.Type.Game Result.Result -> ManaAbilityPerformer.ManaAbilityPerformer) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Search.Search -> Game.Type.Game ()
-search settle performManaAbility runSubgame resolving source controller legal (Search.MkSearch searcherRef ownerRef zones outside quantity filter_ descriptions upTo destination counters underRef subject foundSlot handSlot librarySlot differentIn exactly andOr printedPortion selection total) =
+search settle performManaAbility runSubgame resolving source controller legal (Search.MkSearch searcherRef ownerRef zones outside quantity filter_ descriptions upTo destination counters underRef subject foundSlot handSlot librarySlot differentIn exactly andOr printedPortion selection total sharing) =
   -- CR 701.23a: match each candidate through its own CR 613 projection --
   -- rule 613.1 names no zone, so a card in any of the searched zones is folded
   -- exactly as a permanent is, and CR 208.2a's characteristic-defining power
@@ -1167,12 +1167,14 @@ search settle performManaAbility runSubgame resolving source controller legal (S
                        in Event.mostDifferingOf required (fmap valuesOf (filter joins outsideCandidates))
                     -- CR 701.23a: a find is cards matching the description, so
                     -- an answer the filters below would cut down -- more than
-                    -- the count, two sharing a Search.differentIn value, one
-                    -- no description admits -- is asked again, not trimmed.
+                    -- the count, two sharing a Search.differentIn value, two
+                    -- sharing no Search.sharing value, one no description
+                    -- admits -- is asked again, not trimmed.
                     -- Under Search.exactly a zone answer the cards out there
                     -- can complete is whole.
                     admissible given =
                       keptTogether (fmap Left given) == fmap Left given
+                        && Common.sharingKept sharing gs given == given
                         && ( if exactly
                                then List.genericLength given <= required && List.genericLength given + outsideJoining given >= required
                                else List.genericLength given <= capHere
@@ -1255,12 +1257,13 @@ search settle performManaAbility runSubgame resolving source controller legal (S
                 let -- Search.differentIn: "with different names" (CR
                     -- 201.2b), "with different powers", "don't share a mana
                     -- value". Filtered, not trusted: a card sharing a value
-                    -- with one kept ahead of it is dropped. The completion
+                    -- with one kept ahead of it is dropped, as is one sharing no
+                    -- Search.sharing value with them. The completion
                     -- below is not held to it, which no card reaches: every
                     -- card in data/cards/ printing one says "up to" or
-                    -- "exactly". Nor to Search.total, which Parun.Codec.Search
-                    -- refuses without Search.upTo.
-                    picked = List.genericTake capHere . described searcher gs . Common.differing differentIn gs . ListUtils.nubOrd $ filter (\oid -> Foldable.elem oid matches) answer
+                    -- "exactly". Nor to Search.total or Search.sharing, which
+                    -- Parun.Codec.Search refuses without Search.upTo.
+                    picked = List.genericTake capHere . described searcher gs . Common.sharingKept sharing gs . Common.differing differentIn gs . ListUtils.nubOrd $ filter (\oid -> Foldable.elem oid matches) answer
                     forced = Foldable.concatMap snd (filter (not . mayDecline . fst) byZone)
                     filler = filter (\oid -> Foldable.notElem oid picked) forced
                     -- CR 701.23j: the searcher "MAY choose" a card out there,
