@@ -53,7 +53,8 @@
                             "quantity": {
                               "type": "Literal",
                               "value": 1
-                            }
+                            },
+                            "revealed": true
                           }
                         }
                       }

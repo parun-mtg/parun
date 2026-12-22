@@ -317,7 +317,8 @@ theRingLootsOnAttack =
               CountedDiscard.MkCountedDiscard
                 { CountedDiscard.player = PlayerRef.Relative PlayerRelation.You,
                   CountedDiscard.quantity = Quantity.Literal 1,
-                  CountedDiscard.discarded = Nothing
+                  CountedDiscard.discarded = Nothing,
+                  CountedDiscard.revealed = False
                 }
           )
    in Mint.trigger

@@ -1662,8 +1662,8 @@ playerQuantityChildren c x = case x of
 -- | A discard's children (CR 701.9).
 discardChildren :: (Applicative f) => EffectChildren card ability f -> Discard.Discard -> f Discard.Discard
 discardChildren c subject = case subject of
-  Discard.Counted (CountedDiscard.MkCountedDiscard who quantity discarded) ->
-    fmap Discard.Counted (CountedDiscard.MkCountedDiscard <$> onPlayer c who <*> onQuantity c quantity <*> traverse (onSlot c) discarded)
+  Discard.Counted (CountedDiscard.MkCountedDiscard who quantity discarded revealed) ->
+    fmap Discard.Counted (CountedDiscard.MkCountedDiscard <$> onPlayer c who <*> onQuantity c quantity <*> traverse (onSlot c) discarded <*> pure revealed)
   Discard.These (TheseDiscard.MkTheseDiscard cards discarded) -> fmap Discard.These (TheseDiscard.MkTheseDiscard <$> onObjectRef c cards <*> traverse (onSlot c) discarded)
   Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard who (AnyNumberMatching.MkAnyNumberMatching filter_ atMost) discarded) ->
     fmap Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard <$> onPlayer c who <*> (AnyNumberMatching.MkAnyNumberMatching <$> onFilter c filter_ <*> traverse (onQuantity c) atMost) <*> traverse (onSlot c) discarded)

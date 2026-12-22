@@ -24,7 +24,8 @@ spec s = Spec.describe s "Parun.Codec.CountedDiscard" $ do
       ( CountedDiscard.MkCountedDiscard
           { CountedDiscard.player = PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "player")),
             CountedDiscard.quantity = Quantity.Literal 1,
-            CountedDiscard.discarded = Nothing
+            CountedDiscard.discarded = Nothing,
+            CountedDiscard.revealed = False
           }
       )
       " {\"player\":{\"type\":\"InSlot\",\"value\":\"player\"},\"quantity\":{\"type\":\"Literal\",\"value\":1}} "
@@ -35,8 +36,21 @@ spec s = Spec.describe s "Parun.Codec.CountedDiscard" $ do
       ( CountedDiscard.MkCountedDiscard
           { CountedDiscard.player = PlayerRef.Relative PlayerRelation.Opponent,
             CountedDiscard.quantity = Quantity.Literal 1,
-            CountedDiscard.discarded = Just (SlotName.MkSlotName (Text.pack "discarded"))
+            CountedDiscard.discarded = Just (SlotName.MkSlotName (Text.pack "discarded")),
+            CountedDiscard.revealed = False
           }
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"Opponent\"},\"quantity\":{\"type\":\"Literal\",\"value\":1},\"discarded\":\"discarded\"} "
+  Spec.it s "MkCountedDiscard, revealed" $
+    Common.assertCodec
+      s
+      CountedDiscard.codec
+      ( CountedDiscard.MkCountedDiscard
+          { CountedDiscard.player = PlayerRef.Relative PlayerRelation.AnyPlayer,
+            CountedDiscard.quantity = Quantity.Literal 1,
+            CountedDiscard.discarded = Nothing,
+            CountedDiscard.revealed = True
+          }
+      )
+      " {\"player\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"},\"quantity\":{\"type\":\"Literal\",\"value\":1},\"revealed\":true} "
   Spec.it s "has a schema" $ Common.assertHasSchema s CountedDiscard.codec

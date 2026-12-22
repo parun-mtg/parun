@@ -41,6 +41,8 @@ data CountedDiscard = MkCountedDiscard
     -- under Rest in Peace is what proves it.
     --
     -- Absent for a discard nothing looks back at.
-    discarded :: Maybe SlotName.SlotName
+    discarded :: Maybe SlotName.SlotName,
+    -- | CR 701.20a / 701.9c: each card is revealed as it is discarded.
+    revealed :: Bool
   }
   deriving (Eq, Ord, Show)

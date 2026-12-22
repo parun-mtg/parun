@@ -2840,7 +2840,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Effect.MoveToZone (MoveToZone.MkMoveToZone ref _ _ mSlot _ _ _ _) -> Maybe.isJust mSlot && not (movesAtMostOne ref)
           _ -> False
         bindsDiscarded effect = case effect of
-          Effect.Discard (Discard.Counted (CountedDiscard.MkCountedDiscard _ _ mDiscarded)) -> Maybe.isJust mDiscarded
+          Effect.Discard (Discard.Counted (CountedDiscard.MkCountedDiscard _ _ mDiscarded _)) -> Maybe.isJust mDiscarded
           _ -> False
         bindsTokens effect = case effect of
           Effect.Create (Create.MkCreate _ _ _ mSlot _ _ _ _ _) -> Maybe.isJust mSlot
@@ -2911,7 +2911,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 Nothing
             )
         victimSlot = SlotName.MkSlotName (Text.pack "victim")
-        discarding = Effect.Discard (Discard.Counted (CountedDiscard.MkCountedDiscard (PlayerRef.InSlot victimSlot) (Quantity.Type.Literal 1) (Just destroyedSlot)))
+        discarding = Effect.Discard (Discard.Counted (CountedDiscard.MkCountedDiscard (PlayerRef.InSlot victimSlot) (Quantity.Type.Literal 1) (Just destroyedSlot) False))
         -- CR 701.9b's chooser, capped at `n` cards of a hand at one seat.
         choosing n = Effect.Discard (Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard (PlayerRef.Relative PlayerRelation.You) (AnyNumberMatching.MkAnyNumberMatching (Filter.Type.HasCardType CardType.Creature) (Just (Quantity.Type.Literal n))) (Just destroyedSlot)))
         minting n = Effect.Create (Create.MkCreate (Quantity.Type.Literal n) (CardSpec.oneFaced (CardSpec.vanillaFace "Soldier" (CardSpec.spellLine CardType.Creature Set.empty []))) EntryRiders.defaultValue (Just destroyedSlot) (PlayerRef.Relative PlayerRelation.You) False False Nothing Nothing)
@@ -6348,7 +6348,7 @@ boundPlurally effect = case effect of
   -- moved, so no ref test and no count test. Psychic Miasma's "if a land
   -- card is discarded this way" is one that writes it. Discard.These and
   -- Discard.AnyNumber bind through the same burial.
-  Effect.Discard (Discard.Counted (CountedDiscard.MkCountedDiscard _ _ mDiscarded)) -> Maybe.maybeToList mDiscarded
+  Effect.Discard (Discard.Counted (CountedDiscard.MkCountedDiscard _ _ mDiscarded _)) -> Maybe.maybeToList mDiscarded
   Effect.Discard (Discard.These (TheseDiscard.MkTheseDiscard _ mDiscarded)) -> Maybe.maybeToList mDiscarded
   -- Except a ceiling of one at one seat: the chooser picks at most that one
   -- card, a group Projection.framedBySlots measures (Disciple of Deceit's

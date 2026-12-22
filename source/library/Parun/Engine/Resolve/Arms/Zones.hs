@@ -2175,7 +2175,7 @@ discard settle resolving source controller legal chosen discarding = case discar
     -- One event group, CR 608.2f, through the other arms' burial, so what
     -- moved is bound the same way.
     Common.buryDiscards settle resolving mDiscarded (Maybe.mapMaybe owned named)
-  Discard.Counted (CountedDiscard.MkCountedDiscard ref quantity mDiscarded) -> do
+  Discard.Counted (CountedDiscard.MkCountedDiscard ref quantity mDiscarded revealed) -> do
     gs <- State.get
     let viewOf = Slots.effectViewOf resolving source legal gs
         context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
@@ -2227,6 +2227,12 @@ discard settle resolving source controller legal chosen discarding = case discar
     -- data/scenarios/zone-change/cr-701-9-101-4-noxious-toad-has-each-opponent-discard-in-apnap-order.json
     -- reads the sequence of prompts.
     doomed <- traverse pickFor victims
+    -- CR 701.20a: shown together, once every seat has chosen (CR 101.4a) and
+    -- before the move, so a redirect into a library is of a revealed card (CR
+    -- 701.9c). Library of Leng's ruling of 2004-10-04 reads the same. Proved by
+    -- cr-701-9c-creeping-dread-reveals-a-discard-library-of-leng-puts-on-top.
+    Monad.when revealed . Foldable.for_ doomed $ \(victim, oids) ->
+      Foldable.traverse_ (Event.revealResolving resolving victim) oids
     Common.buryDiscards settle resolving mDiscarded doomed
 
   -- CR 107.1c: each player the reference names picks any number of the matching

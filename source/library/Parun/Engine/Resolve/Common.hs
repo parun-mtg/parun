@@ -4144,7 +4144,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Effect.Discard (Discard.These (TheseDiscard.MkTheseDiscard ref _)) -> choosesFromNothing ref
         -- CR 107.1c: zero is a legal answer, so no hand makes it impossible.
         Effect.Discard (Discard.AnyNumber {}) -> False
-        Effect.Discard (Discard.Counted (CountedDiscard.MkCountedDiscard ref quantity _)) ->
+        Effect.Discard (Discard.Counted (CountedDiscard.MkCountedDiscard ref quantity _ _)) ->
           -- CR 701.9a: the victims are the players the reference names, read through
           -- playerRefPlayers as the executing arm reads them, and the amount is read
           -- per victim because a card may count something about them.
