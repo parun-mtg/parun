@@ -3390,6 +3390,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Central Elevator", 1), -- its search's filter, negated, at AnyPermanent
         ("Tainted Pact", 2), -- its offer's object and its repeat's condition, negated, against its earlier exiles
         ("Grindstone", 1), -- its repeat's condition Count filter, Color at AnyOtherBound against its milled cards
+        ("Vault 21: House Gambit", 1), -- its token count's Count filter, ManaValue at AnyOtherBound against its revealed cards
         ("Curse of Misfortunes", 1), -- its search's filter, negated, at AnyPermanent against its bound player
         ("Seasinger", 1), -- its ability's target slot, Controller at AnyPermanent
         ("Dwarven Sea Clan", 1), -- its ability's target slot, Controller at AnyPermanent
