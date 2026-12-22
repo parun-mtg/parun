@@ -2,9 +2,11 @@
 
 module Parun.Types.CandidateCost where
 
+import qualified Data.Maybe as Maybe
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.AppliedReduction as AppliedReduction
+import qualified Parun.Types.CastAs as CastAs
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostComponent as CostComponent
@@ -14,6 +16,7 @@ import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PermissionCost as PermissionCost
+import qualified Parun.Types.Prototype as Prototype
 import qualified Parun.Types.WithCounters as WithCounters
 
 -- | CR 601.2b: one of the costs a spell may be cast for, together with WHAT
@@ -102,15 +105,24 @@ data CandidateCost = MkCandidateCost
     -- | CR 118.8 / 601.2b: which option of each of the face's printed cost
     -- choices this candidate pays, by index, in Face.additionalCostChoices'
     -- order. Parun.Engine.Cast binds each under Binding.additionalCostChosen.
-    printedChoices :: [Natural.Natural]
+    printedChoices :: [Natural.Natural],
+    -- | CR 719.3: the inset frame this candidate casts the card as a prototyped
+    -- spell with, or Nothing to cast it normally. Apart from `keyword`, since a
+    -- prototyped cast is no alternative cost and may take one (Blitz
+    -- Automaton's ruling of 2022-10-14).
+    prototyped :: Maybe Prototype.Prototype
   }
   deriving (Eq, Ord, Show)
 
 -- | A candidate bringing no reduction, no window of its own, no delayed ability,
 -- no printed alternative, no grant, no spend rule, no entry counters, no
--- instance and no printed choice.
+-- instance, no printed choice and no prototyping.
 plain :: Maybe Keyword.Keyword -> Cost.Cost Keyword.Keyword -> CandidateCost
-plain k c = MkCandidateCost k c [] False Nothing Nothing Nothing Nothing [] [] Nothing []
+plain k c = MkCandidateCost k c [] False Nothing Nothing Nothing Nothing [] [] Nothing [] Nothing
+
+-- | CR 601.2b: what announcing this candidate makes of the spell.
+castAs :: CandidateCost -> CastAs.CastAs
+castAs candidate = CastAs.MkCastAs {CastAs.keyword = keyword candidate, CastAs.prototyped = Maybe.isJust (prototyped candidate)}
 
 -- | CR 118.6: the unpayable cost, untagged. No gate offers it, so it is also
 -- the answer a cast's or activation's own gate refuses at Prompt.ChooseCost:

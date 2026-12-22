@@ -142,6 +142,7 @@ import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.PromptKind as PromptKind
+import qualified Parun.Types.Prototype as Prototype
 import qualified Parun.Types.Question as Question
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Regenerability as Regenerability
@@ -290,6 +291,15 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         shown = Html.content (Question.Web.view Wording.unnamed (requestFor gs prompt) Question.Web.blank)
     Spec.assertBool s (Text.isInfixOf (Text.pack "(blitz)") shown) "its own names nobody"
     Spec.assertBool s (Text.isInfixOf (Text.pack "(blitz from Grizzly Bears)") shown) "the granted one names its granter"
+
+  Spec.it s "CR 719.3 two equal suspend costs are told apart by which is prototyped" $ do
+    let cost = Cost.MkCost (Just (ManaCost.MkManaCost [])) []
+        frame = Prototype.MkPrototype {Prototype.cost = ManaCost.MkManaCost [ManaSymbol.Generic 2], Prototype.power = 1, Prototype.toughness = 1}
+        suspended = CandidateCost.plain (Just (Keyword.Suspend Nothing)) cost
+        prompt = Prompt.ChooseCost (Decider.MkDecider S.alice) S.alice (ObjectId.MkObjectId 7) [suspended, suspended {CandidateCost.prototyped = Just frame}] Seq.empty CostStep.Elsewhere
+        shown = Html.content (Question.Web.view Wording.unnamed (requestFor (Setup.emptyGame S.bothPlayers) prompt) Question.Web.blank)
+    Spec.assertBool s (Text.isInfixOf (Text.pack "(suspend)") shown) "the normal cast"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "(suspend, prototyped)") shown) "the prototyped one"
 
   Spec.it s "CR 122.1 an amount per permanent within the offer's total, refused outside it" $ do
     bears <- S.printingOf s registry "Grizzly Bears"

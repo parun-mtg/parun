@@ -2100,8 +2100,10 @@ indexed shown request =
           let keywords = foldMap (fmap (Offer.decoded Codec.Keyword.codec)) (Protocol.field "keywords" offer >>= Protocol.arrayOf) <> repeat Nothing
               -- CR 702.152b: whose effect granted the instance, where the offer says.
               granters = foldMap (fmap (\granter -> Text.pack " from " <> Offer.objectName shown granter <$ Offer.objectOf granter)) (Protocol.field "granters" offer >>= Protocol.arrayOf) <> repeat Nothing
-              named cost keyword granter = Offer.candidateName self cost <> foldMap (\k -> Text.pack " (" <> Wording.spaced (Text.pack (Codec.Keyword.tagOf k)) <> Foldable.fold granter <> Text.pack ")") keyword
-          Just (Text.pack "Choose how to pay for " <> self <> Text.pack ".", zipWith3 named costs keywords granters)
+              -- CR 719.3: a prototyped cast another keyword offers, where the offer says.
+              prototyped = foldMap (fmap (\told -> if told == R.Boolean True then Text.pack ", prototyped" else Text.empty)) (Protocol.field "prototyped" offer >>= Protocol.arrayOf) <> repeat Text.empty
+              named cost keyword granter framed = Offer.candidateName self cost <> foldMap (\k -> Text.pack " (" <> Wording.spaced (Text.pack (Codec.Keyword.tagOf k)) <> Foldable.fold granter <> framed <> Text.pack ")") keyword
+          Just (Text.pack "Choose how to pay for " <> self <> Text.pack ".", List.zipWith4 named costs keywords granters prototyped)
         _ -> Nothing
 
 -- | Card options in a stated order and the line saying it: as the seat's

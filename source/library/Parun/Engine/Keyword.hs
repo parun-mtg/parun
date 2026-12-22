@@ -4077,8 +4077,8 @@ oneLessPerEach count =
     }
 
 -- CR 702.160a / CR 719.1: the PROTOTYPE inset frames -- the second mana cost,
--- power and toughness a prototype card prints -- offered as an alternative cost
--- by Parun.Engine.Cost.candidateCostsFor and read back as characteristics by
+-- power and toughness a prototype card prints -- offered as another way to cast
+-- it (CR 719.3) by Parun.Engine.Cost.prototypedBoards and read back by
 -- Parun.Engine.Projection.View.baseCharacteristics once CR 601.2b has settled on
 -- one.
 --
