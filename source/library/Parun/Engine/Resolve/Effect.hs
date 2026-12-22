@@ -647,6 +647,12 @@ applyEffectWith runSubgame resolving source controller legal chosen effect = cau
   -- CR 603.2 / 603.10d: a control change this instruction made, observed before
   -- the next one can make another.
   Monad.void Event.sampleControl
+  -- CR 506.4: a combatant this instruction moved to another controller, or
+  -- stopped being a creature, leaves combat before the board is filed below.
+  -- data/scenarios's
+  -- glyph-of-life-gains-nothing-from-a-fighting-attacker-that-just-returned-to-its-owner
+  -- proves it.
+  State.modify' Combat.removeChanged
   -- CR 101.4 / 611.3a: a Topsy Turvy this instruction put onto or took off the
   -- battlefield, observed before the next one reads the turn order.
   State.modify' PlayerEffect.sampleTurnOrder
@@ -1031,7 +1037,8 @@ recopyAbility runSubgame row = Monad.forM_ (ActiveCopyCast.recopy row) $ \condit
 -- -- runPreventionRiders above in every structural respect and for the same
 -- reason. Emptied before the effects run.
 --
--- Three callers. Settle.entryEffects runs it after each member of a batch
+-- Three callers. Settle.entryEffects runs it before a land play files its board
+-- (Cast.playLandAs) and after each member of a batch
 -- entering the battlefield, so the next member's entry applies after it (CR
 -- 616.1g's Voice of All example, Event.orderEntries), for EntryRun.AsEnters
 -- alone: EntryRun.ThenByPutter's effects follow the whole event (CR 614.12,
@@ -1053,8 +1060,8 @@ recopyAbility runSubgame row = Monad.forM_ (ActiveCopyCast.recopy row) $ \condit
 -- effects left (CR 608.2h) -- Parun.FaceDownSpec's "CR 614.1c / 608.2h the
 -- reanimated Ixidron's power is read after its own sweep" proves it.
 -- Parun.Engine.Engine.performSettle runs it for every other road onto the
--- battlefield (a permanent spell, a land play), before the SBA pass and the
--- trigger scan.
+-- battlefield (a permanent spell, a land play's EntryRun.ThenByPutter), before the
+-- SBA pass and the trigger scan.
 runEntryEffects :: Game.Type.Game Result.Result -> (EntryRun.EntryRun -> Bool) -> Game.Type.Game ()
 runEntryEffects runSubgame which = do
   open <- State.gets Event.eventOpen

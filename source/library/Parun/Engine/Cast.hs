@@ -97,6 +97,7 @@ import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryRewrite as EntryRewrite
+import qualified Parun.Types.EntryRun as EntryRun
 import qualified Parun.Types.EntwineDecision as EntwineDecision
 import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
@@ -3726,6 +3727,12 @@ playLandAs settle offered asCopy pid oid mName = do
     -- Mount Doom's "when you play a card this way" finds it.
     Monad.forM_ (Seq.lookup 0 moved) $ \land ->
       State.modify' (followIntoSpell (heldPermission oid held) oid land)
+    -- CR 614.1c / 508.4: what the land does as it enters (Kira Nerys,
+    -- Firebrand's "enters tapped and attacking") is part of the play, so it is
+    -- on the board filed below. data/scenarios's
+    -- arni-metalbrow-triggers-on-a-dryad-arbor-djinn-of-wishes-plays-into-kira-nerys-attack
+    -- proves it.
+    Settle.entryEffects settle (== EntryRun.AsEnters)
     -- CR 305.1: the play itself, for a condition watching land plays
     -- (TriggerCondition.PlayerPlaysLand), naming the zone it was played from.
     State.modify' (Event.recordEvent (GameEvent.LandPlayed (LandPlayed.MkLandPlayed pid (Maybe.fromMaybe oid (Seq.lookup 0 moved)) (Game.castOrigin (Game.zoneOf oid before)) (exileLinkLeaving oid before))))

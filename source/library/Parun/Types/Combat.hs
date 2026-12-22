@@ -299,8 +299,8 @@ data Combat = MkCombat
     -- entry on CR 506.4c's orders, and the departed permanent's own
     -- characteristics have returned to what they were.
     --
-    -- Written by Parun.Engine.Combat.noteAttackingNothing, which the CR 117.5
-    -- sampler answering rule 506.4's other derived clauses runs, and pruned by
+    -- Written by Parun.Engine.Combat.noteAttackingNothing, which the sampler
+    -- answering rule 506.4's other derived clauses (removeChanged) runs, and pruned by
     -- Parun.Engine.Game.removeFromCombat when the attacker itself leaves combat.
     -- Read by Parun.Engine.Damage.combatRecipient and by
     -- Parun.Engine.Projection.View.viewOfCharacteristics, alongside the live
