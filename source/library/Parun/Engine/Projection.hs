@@ -723,7 +723,7 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
               keywords card = fmap (\(k, n) -> LentKeyword.MkLentKeyword k n (Binding.acquiredFrom card Nothing) triggered extra) (filter (\(k, n) -> Keyword.lends triggered k n && not (barred (PC.barredKeywords pc) k)) (Map.toAscList (PC.keywords (lenderOf card))))
               fired = if triggered then foldMap (\card -> fst (lentTriggersOf card (lenderOf card))) cards else []
               armable card = snd (lentTriggersOf card (lenderOf card))
-              costRows = foldMap (\card -> fmap ((,) stamp) (lentCostRows card (lenderOf card))) cards
+              costRows = foldMap (\card -> fmap ((,) stamp) (lentCostRows card (fmap (named card) (lent card)) (keywords card) (lenderOf card))) cards
            in pc {PC.activatedAbilities = PC.activatedAbilities pc <> fmap restricted gained, PC.triggeredAbilities = PC.triggeredAbilities pc <> fired, PC.delayedAbilities = Map.union (PC.delayedAbilities pc) (foldMap armable cards), PC.lentKeywords = PC.lentKeywords pc <> foldMap keywords cards, PC.grantedPlayerAbilities = PC.grantedPlayerAbilities pc <> costRows}
         -- CR 702.1d: a keyword a resolving lend took (Resolve.Common's
         -- expandGrant), recorded as the arm above records one, and kept out
@@ -1243,11 +1243,20 @@ lentCostRow lender row = case costInstruction row of
   Nothing -> row
 
 -- | CR 602.1b: the cost instructions among `pc`'s player abilities, printed and
--- granted, as an object lent its activated abilities from `lender` has them:
--- what Modification.GainCardAbilities lends beside the abilities. One whose
--- ability the lend leaves out matches nothing, no ability bearing the name.
-lentCostRows :: ObjectId.ObjectId -> PC.ProjectedCharacteristics -> [PlayerStaticAbility.PlayerStaticAbility]
-lentCostRows lender pc = fmap (lentCostRow lender) (filter (Maybe.isJust . costInstruction) (PC.playerAbilities pc <> fmap snd (PC.grantedPlayerAbilities pc)))
+-- granted, that go with the activated abilities and keywords `lender` lends,
+-- each already named for it: what Modification.GainCardAbilities lends beside
+-- them. One whose ability is not lent, as when the lender has lost it (CR
+-- 613.1f), stays behind. The scenarios
+-- grell-philosopher-s-horror-gains-nothing-from-a-stripped-* prove it.
+lentCostRows :: ObjectId.ObjectId -> [ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> [LentKeyword.LentKeyword] -> PC.ProjectedCharacteristics -> [PlayerStaticAbility.PlayerStaticAbility]
+lentCostRows lender abilities keywords pc =
+  let instructs criteria name keyword =
+        name == ActivationCriteria.whichAbility criteria
+          && Foldable.all (\designator -> Foldable.any (Keyword.designates designator) keyword) (ActivationCriteria.grantedBy criteria)
+      isLent (_, criteria) =
+        Foldable.any (\a -> instructs criteria (ActivatedAbility.name a) (ActivatedAbility.keyword a)) abilities
+          || Foldable.any (\k -> instructs criteria (Just (LentKeyword.lender k)) (Just (LentKeyword.keyword k))) keywords
+   in filter (Foldable.any isLent . costInstruction) (fmap (lentCostRow lender) (PC.playerAbilities pc <> fmap snd (PC.grantedPlayerAbilities pc)))
 
 -- CR 201.5a / 608.2h: whether the granted ability reads its granter by slot
 -- (Binding.grantingPermanent) -- in a quantity, a player reference or an
