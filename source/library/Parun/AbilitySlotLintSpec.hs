@@ -1808,9 +1808,12 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Set.unions
             [ if Foldable.any CardSpec.collectsEvidenceAsCost (CardSpec.spellCostsOf face) then Set.singleton Binding.collectedEvidence else Set.empty,
               if Foldable.any CardSpec.waterbendsAsCost (CardSpec.spellCostsOf face) then Set.singleton Binding.waterbendCost else Set.empty,
+              -- CR 702.119a: the creature sacrificed for the face's own
+              -- emerge cost (Adipose Offspring).
+              if Foldable.null (Keyword.Engine.emergeCosts (Face.keywordSet face)) then Set.empty else Set.singleton Binding.emergeSacrifice,
               -- CR 702.82b: what the permanent devoured rides on each
               -- ability it triggers that reads it
-              -- (Event.Trigger.devouredRecord). Not
+              -- (Event.Trigger.bearerRecord). Not
               -- Binding.sacrificedAsEntered: a trigger's slot objects are
               -- its own, so only the permanent's static abilities read that
               -- record (SourceContext.staticContext).

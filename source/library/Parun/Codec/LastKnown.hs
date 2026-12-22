@@ -8,6 +8,7 @@ import qualified Data.Set as Set
 import qualified Parun.Codec.Acquisition as Acquisition
 import qualified Parun.Codec.AloneAmong as AloneAmong
 import qualified Parun.Codec.AttackTarget as AttackTarget
+import qualified Parun.Codec.Binding as Binding
 import qualified Parun.Codec.CardName as CardName
 import qualified Parun.Codec.CardType as CardType
 import qualified Parun.Codec.Color as Color
@@ -95,4 +96,4 @@ codec =
       <*> Fields.defaulted "designationValues" Map.empty (Common.keyedList Object.designationValue) LastKnown.designationValues
       <*> Fields.defaulted "goadedBy" Set.empty (Common.set PlayerId.codec) LastKnown.goadedBy
       <*> Fields.defaulted "commander" False Common.boolean LastKnown.commander
-      <*> Fields.defaulted "devoured" Set.empty (Common.set ObjectId.codec) LastKnown.devoured
+      <*> Fields.defaulted "record" Map.empty Binding.codecMap LastKnown.record

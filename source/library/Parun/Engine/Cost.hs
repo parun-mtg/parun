@@ -624,6 +624,18 @@ withOffering onStack pid oid gs candidate =
               }
         )
 
+-- | CR 702.119c: the permanent an emerge candidate sacrifices for its emerge
+-- cost, Nothing for any other candidate. The FIRST component naming its
+-- permanent outright is `emerged`'s: `withOffering` appends its own after it.
+emergeVictim :: CandidateCost.CandidateCost -> Maybe ObjectId.ObjectId
+emergeVictim candidate = case CandidateCost.keyword candidate of
+  Just (Keyword.Type.Emerge _) ->
+    let named component = case component of
+          CostComponent.Sacrifice sacrifice | Filter.Type.IsObject vid <- Sacrifice.whichPermanents sacrifice -> Just vid
+          _ -> Nothing
+     in Maybe.listToMaybe (Maybe.mapMaybe named (Cost.components (CandidateCost.cost candidate)))
+  _ -> Nothing
+
 -- | CR 118.8a / 601.2b: each optional additional cost an effect offers
 -- (Parun.Engine.PlayerEffect.spellOptionalAdditions) doubles the candidates:
 -- one announced without it, one with its components added at their scale

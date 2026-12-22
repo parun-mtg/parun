@@ -2856,6 +2856,7 @@ reservedSlots =
         Binding.devoured,
         Binding.devouredThisWay,
         Binding.sacrificedPermanent,
+        Binding.emergeSacrifice,
         Binding.returnedPermanent,
         Binding.exiledPermanent,
         Binding.exiledCard,
