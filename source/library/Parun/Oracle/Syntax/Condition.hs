@@ -17,6 +17,7 @@ import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
+import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
@@ -26,6 +27,7 @@ import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
@@ -87,6 +89,15 @@ condition =
       named = Grammar.partial (const (Just ())) (const (Just Target.selfSlot)) (Grammar.after Reference.source " is ")
       cardsInHand :: Grammar (Comparison.Comparison, Integer) -> Grammar ((Comparison.Comparison, Integer), Noun.Conjunct)
       cardsInHand = Grammar.partial (\n -> Just (n, Filter.And [])) (\(n, f) -> Monad.guard (f == Filter.And []) *> Just n)
+      -- CR 601.2h: the mana that paid for the spell the event cast.
+      castFor =
+        Grammar.embed
+          (\(k, slot) -> compares (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.ManaSpent ManaSpent.Total))) Comparison.AtLeast k)
+          ( \c -> case c of
+              Condition.Compares (Compares.MkCompares (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot _)) _ (Quantity.Literal k)) -> Just (k, slot)
+              _ -> Nothing
+          )
+          (Grammar.both (Grammar.after Number.several " mana was spent to cast ") (Grammar.admitting (const (== Trigger.castSpell)) (Reference.pronoun "it")))
       -- CR 726.1.
       monarch who = compares (Quantity.IsMonarch (Crowned.MkCrowned Crown.Monarch who))
    in Grammar.choice
@@ -102,6 +113,7 @@ condition =
           holding graveyard (Grammar.before "there is " (Grammar.after (one Noun.Card) " in your graveyard")),
           holding permanents (Grammar.before "there are " (Grammar.after (many Noun.Permanent) " on the battlefield")),
           holding permanents (Grammar.after (many Noun.Permanent) " are on the battlefield"),
+          Grammar.before "at least " castFor,
           about (itself "it's "),
           about (itself "it is "),
           about named

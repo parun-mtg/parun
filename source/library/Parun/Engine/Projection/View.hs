@@ -42,6 +42,7 @@ import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.AbilitySticker as AbilitySticker
+import qualified Parun.Types.AbilityTrait as AbilityTrait
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
@@ -419,8 +420,11 @@ viewOfCardLapsed lapsed face =
 -- actions, and a vanguard's game-start ones). A REGRESSION FENCE: a card in a
 -- game is read through its projection, and no card in the pool asks this of a
 -- card outside one. For Just a name, printedHasNamedAbility.
-printedHasAbility :: [(AbilityKind.AbilityKind, Cost.Cost Keyword.Type.Keyword)] -> Face.Face Card.Type.Card -> Maybe AbilityName.AbilityName -> Bool
-printedHasAbility activated face = maybe (printedHasAnyAbility activated face) (\name -> printedHasNamedAbility name face)
+printedHasAbility :: [(AbilityKind.AbilityKind, Cost.Cost Keyword.Type.Keyword)] -> Face.Face Card.Type.Card -> Maybe AbilityTrait.AbilityTrait -> Bool
+printedHasAbility activated face trait = case trait of
+  Nothing -> printedHasAnyAbility activated face
+  Just (AbilityTrait.IsNamed name) -> printedHasNamedAbility name face
+  Just AbilityTrait.IsManaAbility -> ManaAbility.anyManaAbility activated (Face.triggeredAbilities face)
 
 -- CR 113.1a: does one of a printed face's own abilities carry this name? A
 -- REGRESSION FENCE, printedHasAbility's reason. The printed carriers of

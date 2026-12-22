@@ -4,7 +4,7 @@ module Parun.Types.Filter where
 
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AbilityKind as AbilityKind
-import qualified Parun.Types.AbilityName as AbilityName
+import qualified Parun.Types.AbilityTrait as AbilityTrait
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.Actor as Actor
 import qualified Parun.Types.AloneAmong as AloneAmong
@@ -793,17 +793,18 @@ data Filter keyword
     -- this CR 605.1a kind, of any kind for Nothing, whose CR 602.1a activation
     -- cost the ProhibitedCost reaches? Zirda, the Dawnwaker's "has an
     -- activated ability", Tsabo's Web's "an activated ability that isn't a mana
-    -- ability", Power Sink's "lands with mana abilities", Magewright's Stone's
-    -- "an activated ability with {T} in its cost" (CR 107.5). The abilities it reads
+    -- ability", Magewright's Stone's "an activated ability with {T} in its
+    -- cost" (CR 107.5). A bare "with a mana ability" is HasAbility's, a
+    -- triggered ability being one too (CR 605.1b). The abilities it reads
     -- are the ones the object HAS, which CR 702.29b and CR 702.77b keep in
     -- existence outside the zone they can be activated from. Characteristic,
     -- unlike the atoms above it: CR 613.1f writes abilities, so Humility stops it
     -- matching.
     HasActivatedAbility (Maybe AbilityKind.AbilityKind) ProhibitedCost.ProhibitedCost
   | -- | CR 113.1a / 113.3: does the CANDIDATE have any ability at all, or for
-    -- Just one carrying this name (Musician's "If it doesn't have")?
+    -- Just one with this trait?
     -- Characteristic, HasActivatedAbility's reason.
-    HasAbility (Maybe AbilityName.AbilityName)
+    HasAbility (Maybe AbilityTrait.AbilityTrait)
   | -- | CR 400.1: the candidate OBJECT is in this zone; "from anywhere other than
     -- their hands" is @Not (IsInZone Hand)@ (#163). A cast gate reads it before
     -- CR 601.2a moves the card to the stack, which is what CR 601.2's "take it

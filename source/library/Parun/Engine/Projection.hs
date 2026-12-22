@@ -6089,10 +6089,8 @@ modificationWrites m = case m of
   -- Writes ProjectedCharacteristics.activatedAbilities or .triggeredAbilities,
   -- which Aspect has no finer grain for than Keywords -- the same answer
   -- LoseNamedAbility gives below, this being the same write in the other
-  -- direction. Filter.HasActivatedAbility is the atom that reads the
-  -- first list, through abilitiesFromCharacteristics; the triggered half is
-  -- over-declared, which is the safe direction, since this is only a SCREEN and
-  -- changesAt confirms the dependency by re-asking the set.
+  -- direction. Filter.HasActivatedAbility reads the first list, through
+  -- abilitiesFromCharacteristics, and Filter.HasAbility both.
   --
   -- Parun.ProjectionSpec's "CR 613.8a a granted activated ability puts the
   -- creature into the Ascent's set" proves it.

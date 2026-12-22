@@ -14,6 +14,7 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
+import qualified Parun.Types.AbilityTrait as AbilityTrait
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.Actor as Actor
 import qualified Parun.Types.AloneAmong as AloneAmong
@@ -1032,8 +1033,8 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
     Common.assertCodec
       s
       codec
-      (Filter.HasAbility (Just (AbilityName.MkAbilityName (Text.pack "music"))))
-      " {\"type\":\"HasAbility\",\"value\":\"music\"} "
+      (Filter.HasAbility (Just (AbilityTrait.IsNamed (AbilityName.MkAbilityName (Text.pack "music")))))
+      " {\"type\":\"HasAbility\",\"value\":{\"type\":\"IsNamed\",\"value\":\"music\"}} "
   Spec.it s "IsInZone Graveyard" $
     Common.assertCodec
       s

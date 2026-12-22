@@ -182,9 +182,17 @@ mayBeTriggeredManaAbility ab =
     && Map.null (Modal.allTargetSlots (TriggeredAbility.modal ab))
 
 -- | CR 605.1b's side of one triggered ability, asked of the ability alone
--- (mayBeTriggeredManaAbility): what a layer-6 removal of one kind sees.
+-- (mayBeTriggeredManaAbility): what a layer-6 removal of one kind and
+-- anyManaAbility see.
 triggeredKind :: TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> AbilityKind.AbilityKind
 triggeredKind ab = if mayBeTriggeredManaAbility ab then AbilityKind.ManaAbility else AbilityKind.NonManaAbility
+
+-- | CR 605.1: is any of these a mana ability, given the kinds `abilityCosts`
+-- measured of the activated ones? Every view builder's answer to
+-- Filter.HasAbility's AbilityTrait.IsManaAbility.
+anyManaAbility :: [(AbilityKind.AbilityKind, Cost.Cost Keyword.Keyword)] -> [TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> Bool
+anyManaAbility activated triggered =
+  Foldable.elem AbilityKind.ManaAbility (fmap fst activated <> fmap triggeredKind triggered)
 
 -- CR 605.5a asked of the event a trigger fired from: was an activated mana
 -- ability what happened? `triggersFromMana` is the same question asked of the

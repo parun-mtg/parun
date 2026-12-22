@@ -8,6 +8,7 @@ import qualified Parun.Codec.AbilityActSpec
 import qualified Parun.Codec.AbilityAddsManaSpec
 import qualified Parun.Codec.AbilityKindSpec
 import qualified Parun.Codec.AbilityNameSpec
+import qualified Parun.Codec.AbilityTraitSpec
 import qualified Parun.Codec.AbilityTriggeredSpec
 import qualified Parun.Codec.AbilityViewSpec
 import qualified Parun.Codec.AbilityWasActivatedSpec
@@ -138,6 +139,7 @@ spec s = do
   Parun.Codec.AbilityAddsManaSpec.spec s
   Parun.Codec.AbilityKindSpec.spec s
   Parun.Codec.AbilityNameSpec.spec s
+  Parun.Codec.AbilityTraitSpec.spec s
   Parun.Codec.AbilityTriggeredSpec.spec s
   Parun.Codec.AcquisitionSpec.spec s
   Parun.Codec.ActingPermanentSpec.spec s
