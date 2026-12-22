@@ -82,6 +82,7 @@ import qualified Parun.Codec.NoteKindSpec
 import qualified Parun.Codec.NotedSpec
 import qualified Parun.Codec.NumberClassSpec
 import qualified Parun.Codec.NumberFloorSpec
+import qualified Parun.Codec.NumberGuessSpec
 import qualified Parun.Codec.ObjectCountSpec
 import qualified Parun.Codec.ObjectDamageSpec
 import qualified Parun.Codec.ObjectIdSpec
@@ -194,6 +195,7 @@ spec s = do
   Parun.Codec.OfferNamedCopySpec.spec s
   Parun.Codec.NamedCopySourceSpec.spec s
   Parun.Codec.NumberFloorSpec.spec s
+  Parun.Codec.NumberGuessSpec.spec s
   Parun.Codec.OnePerSpec.spec s
   Parun.Codec.OnsetSpec.spec s
   Parun.Codec.OperandSpec.spec s

@@ -431,7 +431,7 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
               (Trait.CardType among, Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.ExiledCards SelfInclusion.IncludesCandidate group) ->
                 Just (fmap Filter.Type.HasCardType (Set.toList (foldMap (Filter.cardTypesAmong among) (admitted group (Filter.exiledViews context)))))
               _ -> Nothing
-            baked = Keyword.grantedBy src chosen (Game.currentChoice Chosen.Colorless src gs) (Game.currentChoice Chosen.Subtype src gs) (Game.currentChoice Chosen.CardType src gs) (Game.currentChoice Chosen.Number src gs) (View.controllerOf src gs) already shared k
+            baked = Keyword.grantedBy src chosen (Game.currentChoice Chosen.Colorless src gs) (Game.currentChoice Chosen.Subtype src gs) (Game.currentChoice Chosen.CardType src gs) (NonEmpty.last <$> Game.currentChoice Chosen.Number src gs) (View.controllerOf src gs) already shared k
             -- A granted "protection from each of" no values is no ability:
             -- Earnest Fellowship's ruling (2004-10-04), "a creature with no
             -- color does not gain any Protection ability". The scenarios
@@ -2481,7 +2481,7 @@ freezeQuantities viewOf gs announcedOn source context m =
               acquisition = Game.readingAcquisition announcedOn source gs source
               chosen = Maybe.fromMaybe Set.empty (Game.choiceWithLastKnown Chosen.Colors acquisition source gs)
               shared trait anchor = fmap (\slot -> fmap Filter.Type.HasColor (Set.toList (Map.findWithDefault Set.empty slot (Filter.slotColors context)))) (Keyword.boundColorSlot trait anchor)
-           in Just (Modification.GainKeyword (Keyword.withBoundQualities related bound shared (Keyword.withChoices chosen (Game.choiceWithLastKnown Chosen.Colorless acquisition source gs) (Game.choiceWithLastKnown Chosen.Subtype acquisition source gs) (Game.choiceWithLastKnown Chosen.CardType acquisition source gs) (Game.choiceWithLastKnown Chosen.Number acquisition source gs) k)))
+           in Just (Modification.GainKeyword (Keyword.withBoundQualities related bound shared (Keyword.withChoices chosen (Game.choiceWithLastKnown Chosen.Colorless acquisition source gs) (Game.choiceWithLastKnown Chosen.Subtype acquisition source gs) (Game.choiceWithLastKnown Chosen.CardType acquisition source gs) (NonEmpty.last <$> Game.choiceWithLastKnown Chosen.Number acquisition source gs) k)))
         -- Its cost is derived at projection time, not evaluated from a Quantity,
         -- so there is nothing here to freeze.
         Modification.GainKeywordAtManaCost _ -> Just m

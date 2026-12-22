@@ -32,10 +32,10 @@ data ChosenQuality keyword
     Subtype ChoiceOrdinal.ChoiceOrdinal ChoiceDistinct.ChoiceDistinct SubtypeFamily.SubtypeFamily [Subtype.Subtype] (Maybe (NonEmpty.NonEmpty Subtype.Subtype))
   | -- | CR 205.2a: one card type other than the first list's, of the second's where the card lists them, other than the earlier choices' where Distinct, written to Object.chosenCardType at the ordinal, replacing it and every later one (Umori, the Collector; Season of Gathering; Rite of Ruin).
     CardType ChoiceOrdinal.ChoiceOrdinal ChoiceDistinct.ChoiceDistinct [CardType.CardType] (Maybe (NonEmpty.NonEmpty CardType.CardType))
-  | -- | CR 607.2d: one number from the least through the most, unbounded above where Nothing, by the chooser or at random, replacing the last, written to Object.chosenNumber (Shapeshifter; Fluros of Myra's Marvels; Haktos the Unscarred).
+  | -- | CR 607.2d: one number from the least through the most, unbounded above where Nothing, by the chooser or at random, written to Object.chosenNumber, replacing the last, or after the earlier ones and other than them where Distinct (Shapeshifter; Fluros of Myra's Marvels; Haktos the Unscarred; The Toymaker's Trap).
     --
-    -- Unprinted: a random number with no most. Parun.Codec.ChosenQuality refuses it.
-    Number Natural.Natural (Maybe Natural.Natural) CardSelection.CardSelection
+    -- Unprinted: a random number with no most, or Distinct. Parun.Codec.ChosenQuality refuses both.
+    Number Natural.Natural (Maybe Natural.Natural) CardSelection.CardSelection ChoiceDistinct.ChoiceDistinct
   | -- | CR 607.2d: odd or even, written to Object.chosenNumber as 0 or 1 for Filter.MeasureParity to read (Gollum, Riddle Master).
     Parity
   | -- | CR 607.2f / 614.12c: one of the card's words, written to Object.chosenNumber as its 1-based position for a Quantity.ChosenNumber condition to read (Citadel Siege).

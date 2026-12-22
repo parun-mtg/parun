@@ -75,6 +75,7 @@ import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.Blight as Blight.Type
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardAbilities as CardAbilities
+import qualified Parun.Types.CardGuess as CardGuess
 import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastRepetition as CastRepetition
 import qualified Parun.Types.ChangeTargets as ChangeTargets
@@ -200,6 +201,7 @@ import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Grouping as Grouping
 import qualified Parun.Types.Guess as Guess
+import qualified Parun.Types.GuessSubject as GuessSubject
 import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.HostOfBound as HostOfBound
 import qualified Parun.Types.HowMany as HowMany
@@ -245,6 +247,7 @@ import qualified Parun.Types.NextDamageInstance as NextDamageInstance
 import qualified Parun.Types.NextStepOf as NextStepOf
 import qualified Parun.Types.NextWindowOf as NextWindowOf
 import qualified Parun.Types.NoteKind as NoteKind
+import qualified Parun.Types.NumberGuess as NumberGuess
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -1420,7 +1423,9 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.LookAt {} -> Map.empty
   -- The two slots are DEFINITIONS (boundSlots below); the reads are the
   -- proposition's.
-  Effect.Guess guess -> filterSlotsOf (Guess.proposition guess)
+  Effect.Guess guess -> case Guess.subject guess of
+    GuessSubject.Cards cards -> filterSlotsOf (CardGuess.proposition cards)
+    GuessSubject.SecretNumber _ -> Map.empty
   Effect.Scry (PlayerQuantity.MkPlayerQuantity _ quantity) -> quantitySlots quantity
   Effect.Surveil (Surveil.MkSurveil _ quantity _) -> quantitySlots quantity
   Effect.Fateseal (PlayerQuantity.MkPlayerQuantity _ quantity) -> quantitySlots quantity
@@ -3022,7 +3027,9 @@ boundSlots effect = case effect of
   Effect.Reveal (Reveal.MkReveal _ mSlot _) -> foldMap Set.singleton mSlot
   -- The cards CR 701.20e's look showed, for a later clause to name.
   Effect.LookAt (LookAt.MkLookAt _ slot _) -> Set.singleton slot
-  Effect.Guess guess -> Set.fromList [Guess.slot guess, Guess.right guess]
+  Effect.Guess guess -> Set.insert (Guess.right guess) $ case Guess.subject guess of
+    GuessSubject.Cards cards -> Set.singleton (CardGuess.slot cards)
+    GuessSubject.SecretNumber number -> Set.singleton (NumberGuess.slot number)
   Effect.Scry {} -> Set.empty
   -- Mill's reason: the incarnations the graveyard moves minted (CR 400.7).
   Effect.Surveil (Surveil.MkSurveil _ _ mSlot) -> foldMap Set.singleton mSlot

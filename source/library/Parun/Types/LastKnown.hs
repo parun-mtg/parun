@@ -188,7 +188,7 @@ data LastKnown = MkLastKnown
     chosenCardType :: !(Map.Map Acquisition.Acquisition (NonEmpty.NonEmpty CardType.CardType)),
     -- | The number last chosen for it, `chosenColors`'s sibling for
     -- Object.chosenNumber.
-    chosenNumber :: !(Map.Map Acquisition.Acquisition Natural.Natural),
+    chosenNumber :: !(Map.Map Acquisition.Acquisition (NonEmpty.NonEmpty Natural.Natural)),
     -- | The word each player last chose for it, `chosenColors`'s sibling for
     -- Object.chosenNumberBy.
     chosenNumberBy :: !(Map.Map Acquisition.Acquisition (Map.Map PlayerId.PlayerId Natural.Natural)),

@@ -2434,9 +2434,9 @@ apply settle batch applied batchPrevented candidate event =
           answer <-
             if most == 0
               then pure 0
-              else Game.choose (Prompt.ChooseNumber (Decide.deciderFor controller gs) controller oid 0 NumberFloor.Least (Just most))
+              else Game.choose (Prompt.ChooseNumber (Decide.deciderFor controller gs) controller oid 0 NumberFloor.Least (Just most) Set.empty)
           let paid = min most answer
-          State.modify' (Game.recordChoice Chosen.Number (Game.acquisitionOf oid gs) (const (Just paid)) oid)
+          State.modify' (Game.recordChoice Chosen.Number (Game.acquisitionOf oid gs) (const (Just (pure paid))) oid)
           payLife settle controller paid
         pure (Just event)
       -- CR 702.145b's first static ability: "if it is night and this permanent

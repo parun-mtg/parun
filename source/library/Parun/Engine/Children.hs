@@ -97,6 +97,7 @@ import qualified Parun.Types.CantBeBlockedBy as CantBeBlockedBy
 import qualified Parun.Types.CantBlockCreatures as CantBlockCreatures
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardAbilities as CardAbilities
+import qualified Parun.Types.CardGuess as CardGuess
 import qualified Parun.Types.CardTally as CardTally
 import qualified Parun.Types.CardsFromHand as CardsFromHand
 import qualified Parun.Types.CastFrom as CastFrom
@@ -316,6 +317,7 @@ import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Grouping as Grouping
 import qualified Parun.Types.Guess as Guess
+import qualified Parun.Types.GuessSubject as GuessSubject
 import qualified Parun.Types.HandAction as HandAction
 import qualified Parun.Types.HexproofExemption as HexproofExemption
 import qualified Parun.Types.HistoryRead as HistoryRead
@@ -397,6 +399,7 @@ import qualified Parun.Types.NextStepOf as NextStepOf
 import qualified Parun.Types.NextWindowOf as NextWindowOf
 import qualified Parun.Types.Ninjutsu as Ninjutsu
 import qualified Parun.Types.NoteKind as NoteKind
+import qualified Parun.Types.NumberGuess as NumberGuess
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectDamage as ObjectDamage
 import qualified Parun.Types.ObjectId as ObjectId
@@ -1480,8 +1483,19 @@ effectChildren c effect = case effect of
   Effect.RerollStoredResults named -> fmap Effect.RerollStoredResults (onSlot c named)
   Effect.FlipCoin (FlipCoin.MkFlipCoin count reading named misses flipper each) ->
     fmap Effect.FlipCoin (FlipCoin.MkFlipCoin <$> (case count of FlipCount.Coins coins -> FlipCount.Coins <$> onQuantity c coins; FlipCount.UntilLoss (FlipStop.AtLossOrCount coins) -> FlipCount.UntilLoss . FlipStop.AtLossOrCount <$> onQuantity c coins; FlipCount.UntilLoss stop -> pure (FlipCount.UntilLoss stop)) <*> pure reading <*> onSlot c named <*> traverse (onSlot c) misses <*> onPlayer c flipper <*> traverse (onObjectRef c) each)
-  Effect.Guess (Guess.MkGuess subject over named guesser proposition right) ->
-    fmap Effect.Guess (Guess.MkGuess <$> onObjectRef c subject <*> pure over <*> onSlot c named <*> onPlayer c guesser <*> onFilter c proposition <*> onSlot c right)
+  Effect.Guess (Guess.MkGuess subject guesser right) ->
+    fmap
+      Effect.Guess
+      ( Guess.MkGuess
+          <$> ( case subject of
+                  GuessSubject.Cards (CardGuess.MkCardGuess cards over named proposition) ->
+                    fmap GuessSubject.Cards (CardGuess.MkCardGuess <$> onObjectRef c cards <*> pure over <*> onSlot c named <*> onFilter c proposition)
+                  GuessSubject.SecretNumber (NumberGuess.MkNumberGuess least most named) ->
+                    fmap GuessSubject.SecretNumber (NumberGuess.MkNumberGuess least most <$> onSlot c named)
+              )
+          <*> onPlayer c guesser
+          <*> onSlot c right
+      )
   Effect.ExileHandThenDraw -> pure effect
   Effect.Note kind ->
     fmap

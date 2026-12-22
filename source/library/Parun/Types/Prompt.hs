@@ -413,9 +413,10 @@ data Prompt r where
   -- the surplus (Cover of Winter's ruling, Parun.Engine.Replacement.claimSurplus), or how much of a
   -- counted row's division goes to the hits settling ahead of the rest (CR 615.7,
   -- Parun.Engine.Replacement.askAllocation); the Natural is its
-  -- floor, the NumberFloor what that floor means, and the Maybe its bound, the
-  -- answer clamped to the bound. Answers as Response.ChoseNumber.
-  ChooseNumber :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Natural.Natural -> NumberFloor.NumberFloor -> Maybe Natural.Natural -> Prompt Natural.Natural
+  -- floor, the NumberFloor what that floor means, the Maybe its bound, the
+  -- answer clamped to the bound, and the Set the numbers between them not on
+  -- offer, each chosen before (The Toymaker's Trap). Answers as Response.ChoseNumber.
+  ChooseNumber :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Natural.Natural -> NumberFloor.NumberFloor -> Maybe Natural.Natural -> Set.Set Natural.Natural -> Prompt Natural.Natural
   -- | CR 702.155b / 715.3b: which chapter a Saga with read ahead enters on; the
   -- Natural is the final chapter (CR 715.2d), the answer clamped into the
   -- range. Not raised for a range of one, nor for a bound of 0.

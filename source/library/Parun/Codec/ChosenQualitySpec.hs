@@ -54,20 +54,31 @@ spec s = Spec.describe s "Parun.Codec.ChosenQuality" $ do
     Common.assertCodec
       s
       (ChosenQuality.codec Keyword.codec)
-      (ChosenQuality.Number 0 (Just 7) CardSelection.ByChoice)
+      (ChosenQuality.Number 0 (Just 7) CardSelection.ByChoice ChoiceDistinct.MayRepeat)
       " {\"type\":\"Number\",\"value\":{\"least\":0,\"most\":7}} "
   Spec.it s "Number with no maximum (Fluros of Myra's Marvels)" $
     Common.assertCodec
       s
       (ChosenQuality.codec Keyword.codec)
-      (ChosenQuality.Number 1 Nothing CardSelection.ByChoice)
+      (ChosenQuality.Number 1 Nothing CardSelection.ByChoice ChoiceDistinct.MayRepeat)
       " {\"type\":\"Number\",\"value\":{\"least\":1}} "
   Spec.it s "Number at random (Haktos the Unscarred)" $
     Common.assertCodec
       s
       (ChosenQuality.codec Keyword.codec)
-      (ChosenQuality.Number 2 (Just 4) CardSelection.AtRandom)
+      (ChosenQuality.Number 2 (Just 4) CardSelection.AtRandom ChoiceDistinct.MayRepeat)
       " {\"type\":\"Number\",\"value\":{\"least\":2,\"most\":4,\"selection\":\"AtRandom\"}} "
+  Spec.it s "Number, other than the earlier ones (The Toymaker's Trap)" $
+    Common.assertCodec
+      s
+      (ChosenQuality.codec Keyword.codec)
+      (ChosenQuality.Number 1 (Just 5) CardSelection.ByChoice ChoiceDistinct.Distinct)
+      " {\"type\":\"Number\",\"value\":{\"least\":1,\"most\":5,\"distinct\":\"Distinct\"}} "
+  Spec.it s "refuses a random Number other than the earlier ones" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Common.parse (Text.pack " {\"type\":\"Number\",\"value\":{\"least\":2,\"most\":4,\"selection\":\"AtRandom\",\"distinct\":\"Distinct\"}} ") >>= Codec.decode (ChosenQuality.codec Keyword.codec)))
+      "expected a decode failure"
   Spec.it s "refuses a random Number with no most" $
     Spec.assertBool
       s

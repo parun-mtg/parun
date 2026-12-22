@@ -53,6 +53,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
+import qualified Parun.Types.SecretChoice as SecretChoice
 
 -- CR 614.1c / 701.27i / 701.32b: an "as [this permanent] enters" (Stuffy
 -- Doll), "as [this permanent] transforms" (Shinryu, Transcendent Rival) or "as
@@ -180,7 +181,7 @@ chooseQuality quality chooser reader acquisition oid = case quality of
         then pure most
         else do
           gs <- State.get
-          answer <- Game.choose (Prompt.ChooseNumber (Decide.deciderFor chooser gs) chooser oid least NumberFloor.Least (Just most))
+          answer <- Game.choose (Prompt.ChooseNumber (Decide.deciderFor chooser gs) chooser oid least NumberFloor.Least (Just most) Set.empty)
           pure (max least (min most answer))
     let pick (chosen, colorless) _ = do
           -- CR 612.1: a text change can leave the list naming one colour twice, which is one option.
@@ -229,20 +230,22 @@ chooseQuality quality chooser reader acquisition oid = case quality of
     picked <- Game.chooseAmong (\decider who offered -> Prompt.ChooseCardType decider who oid offered) chooser (filter (\x -> Foldable.notElem x excluded) (ListUtils.nubOrd listed))
     Foldable.for_ picked $ \cardType -> State.modify' (Game.recordChoice Chosen.CardType acquisition (Just . ChoiceOrdinal.chooseAt ordinal cardType) oid)
     pure (fmap AnnouncedChoice.MkCardType (Maybe.maybeToList picked))
-  ChosenQuality.Number least most selection -> do
+  ChosenQuality.Number least most selection distinct -> do
     gs <- State.get
+    let earlier = case distinct of
+          ChoiceDistinct.MayRepeat -> []
+          ChoiceDistinct.Distinct -> foldMap NonEmpty.toList (Game.choiceWithLastKnown Chosen.Number acquisition oid gs)
     -- At random nobody chooses, each number from the least through
     -- the most equally likely; one number leaves nothing to ask.
     answer <- case (selection, most) of
       (CardSelection.AtRandom, Just greatest)
-        | least < greatest -> Game.ask (Prompt.RandomNumber least greatest)
-        | otherwise -> pure least
+        | least < greatest -> Just . min greatest . max least <$> Game.ask (Prompt.RandomNumber least greatest)
+        | otherwise -> pure (Just least)
       -- Unprinted (ChosenQuality.Number): an unbounded random number, which
       -- Parun.Codec.ChosenQuality refuses; asked as a choice here.
-      _ -> Game.choose (Prompt.ChooseNumber (Decide.deciderFor chooser gs) chooser oid least NumberFloor.Least most)
-    let written = max least (maybe id min most answer)
-    State.modify' (Game.recordChoice Chosen.Number acquisition (const (Just written)) oid)
-    pure [AnnouncedChoice.MkNumber written]
+      _ -> askNumber least most (Set.fromList earlier) chooser oid
+    Foldable.for_ answer $ \n -> State.modify' (Game.recordChoice Chosen.Number acquisition (const (NonEmpty.nonEmpty (earlier <> [n]))) oid)
+    pure (fmap AnnouncedChoice.MkNumber (Maybe.maybeToList answer))
   ChosenQuality.Parity -> do
     gs <- State.get
     picked <- Game.choose (Prompt.ChooseParity (Decide.deciderFor chooser gs) chooser oid)
@@ -250,18 +253,18 @@ chooseQuality quality chooser reader acquisition oid = case quality of
         written = case picked of
           Parity.Even -> 0
           Parity.Odd -> 1
-    State.modify' (Game.recordChoice Chosen.Number acquisition (const (Just written)) oid)
+    State.modify' (Game.recordChoice Chosen.Number acquisition (const (Just (pure written))) oid)
     pure [AnnouncedChoice.MkParity picked]
   ChosenQuality.Word offered -> do
     let numbered = zip [1 :: Natural.Type.Natural ..] (NonEmpty.toList offered)
     picked <- Game.chooseAmong (\decider who anchors -> Prompt.ChooseWord decider who oid anchors) chooser (fmap snd numbered)
     let position = picked >>= \word -> fst <$> Foldable.find ((== word) . snd) numbered
-    Foldable.for_ position $ \n -> State.modify' (Game.recordChoice Chosen.Number acquisition (const (Just n)) oid)
+    Foldable.for_ position $ \n -> State.modify' (Game.recordChoice Chosen.Number acquisition (const (Just (pure n))) oid)
     pure (fmap AnnouncedChoice.MkWord (Maybe.maybeToList (picked <* position)))
   ChosenQuality.Letter -> do
     picked <- Game.chooseAmong (\decider who anchors -> Prompt.ChooseWord decider who oid anchors) chooser (fmap Text.singleton NameWords.alphabet)
     let position = picked >>= Text.uncons >>= NameWords.letterPosition . fst
-    Foldable.for_ position $ \n -> State.modify' (Game.recordChoice Chosen.Number acquisition (const (Just n)) oid)
+    Foldable.for_ position $ \n -> State.modify' (Game.recordChoice Chosen.Number acquisition (const (Just (pure n))) oid)
     pure (fmap AnnouncedChoice.MkWord (Maybe.maybeToList (picked <* position)))
   ChosenQuality.ExiledCard pile cards -> do
     gs <- State.get
@@ -271,6 +274,38 @@ chooseQuality quality chooser reader acquisition oid = case quality of
     picked <- Game.chooseAmong (\decider who -> Prompt.ChooseCardFromAmong decider who oid) chooser candidates
     Foldable.for_ picked $ \card -> State.modify' (Game.markChosenExile (Set.fromList whole) (Just card))
     pure (fmap AnnouncedChoice.MkCard (Maybe.maybeToList picked))
+
+-- CR 608.2d: `chooser` picks a number from `least` through `most` (unbounded
+-- above where Nothing) for `oid`, less those in `except`: Nothing where none is
+-- left, and the last one left leaves nothing to ask. An answer outside the
+-- range is clamped to it, and one not on offer is the first that is.
+askNumber :: Natural.Type.Natural -> Maybe Natural.Type.Natural -> Set.Set Natural.Type.Natural -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game (Maybe Natural.Type.Natural)
+askNumber least most except chooser oid =
+  case filter (\n -> Set.notMember n except) (maybe (enumFrom least) (enumFromTo least) most) of
+    [] -> pure Nothing
+    [only] -> pure (Just only)
+    first : _ -> do
+      gs <- State.get
+      answer <- Game.choose (Prompt.ChooseNumber (Decide.deciderFor chooser gs) chooser oid least NumberFloor.Least most except)
+      let clamped = max least (maybe id min most answer)
+      pure (Just (if Set.member clamped except then first else clamped))
+
+-- A Killer Among Us's ruling (2024-02-02): the choice made in secret for `oid`
+-- under `acquisition` and not yet revealed, through its last known information
+-- (CR 608.2h); Nothing where there is none.
+secretChoiceOf :: Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> Maybe SecretChoice.SecretChoice
+secretChoiceOf acquisition oid gs = do
+  chooser <- Map.lookup PlayerChoice.SecretChooser =<< Game.choiceWithLastKnown Chosen.Players acquisition oid gs
+  let subtype = AnnouncedChoice.MkSubtype . NonEmpty.last <$> Game.choiceWithLastKnown Chosen.Subtype acquisition oid gs
+      number = AnnouncedChoice.MkNumber . NonEmpty.last <$> Game.choiceWithLastKnown Chosen.Number acquisition oid gs
+  SecretChoice.MkSecretChoice chooser oid <$> Monad.mplus subtype number
+
+-- The secret choice secretChoiceOf found, shown to every player, and secret no
+-- longer.
+revealSecretChoice :: Acquisition.Acquisition -> SecretChoice.SecretChoice -> Game.Type.Game ()
+revealSecretChoice acquisition secret = do
+  State.modify' (Game.recordChoice Chosen.Players acquisition (fmap (Map.delete PlayerChoice.SecretChooser)) (SecretChoice.object secret))
+  State.modify' (Record.recordEvent (GameEvent.ChoiceRevealed secret))
 
 -- CR 101.4 / 607.2f: each player on `table` in APNAP order chooses one of
 -- `offered` for `oid`, its position written under its chooser and
@@ -317,7 +352,7 @@ chooseNumberEach table least most acquisition oid = do
   let seated = filter (\x -> Foldable.elem x table) (Game.apnapOrder gs)
   chosen <- Traversable.for seated $ \chooser -> do
     asked <- State.get
-    answer <- Game.choose (Prompt.ChooseNumber (Decide.deciderFor chooser asked) chooser oid least NumberFloor.Least most)
+    answer <- Game.choose (Prompt.ChooseNumber (Decide.deciderFor chooser asked) chooser oid least NumberFloor.Least most Set.empty)
     pure (chooser, max least (maybe id min most answer))
   Foldable.for_ chosen $ \(chooser, n) -> do
     State.modify' (Game.recordChoice Chosen.NumberBy acquisition (Just . Map.insert chooser n . Maybe.fromMaybe Map.empty) oid)

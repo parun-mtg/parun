@@ -1610,12 +1610,14 @@ form naming request texts picked focused typed =
                     | kind == "ChooseNumber" = Text.pack "Choose a number" <> (if Text.null self then Text.empty else Text.pack " for " <> self)
                     | otherwise = capitalized (Question.kind question) <> (if Text.null self then Text.empty else Text.pack " for " <> self)
                   range = maybe (" (at least " <> show least' <> ")") (\g -> " (" <> show least' <> " to " <> show g <> ")") greatest
+                  -- The numbers chosen before, which are not on offer.
+                  except = Maybe.mapMaybe Protocol.naturalOf (Foldable.fold (Protocol.field "except" offer >>= Protocol.arrayOf))
                   -- With no greatest, the first few numbers, and any other typed.
                   shownTo = Maybe.fromMaybe (least' + 9) greatest
                in heading (Text.unpack what <> range)
                     : ( if shownTo - least' <= 20
                           then
-                            [Element.el "div" ["actions", "numbers"] [] (fmap (\n -> button (MkAnswer . R.Number $ toInteger n) (Text.pack $ show n)) [least' .. shownTo])] <> (Monad.guard (Maybe.isNothing greatest) *> [numberInput])
+                            [Element.el "div" ["actions", "numbers"] [] (fmap (\n -> button (MkAnswer . R.Number $ toInteger n) (Text.pack $ show n)) (filter (\n -> Foldable.notElem n except) [least' .. shownTo]))] <> (Monad.guard (Maybe.isNothing greatest) *> [numberInput])
                           else [numberInput]
                       )
                       <> do

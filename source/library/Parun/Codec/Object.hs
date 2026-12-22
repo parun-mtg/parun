@@ -132,7 +132,7 @@ codec =
       <*> Fields.defaulted "chosenCardType" (Object.chosenCardType defaults) (Common.keyedList (Common.keyValue Acquisition.codec (Common.nonEmpty CardType.codec))) Object.chosenCardType
       <*> Fields.defaulted "chosenNames" (Object.chosenNames defaults) (Common.keyedList (Common.keyValue Acquisition.codec (Common.naturalMap PlayerId.codec (Common.set CardName.codec)))) Object.chosenNames
       <*> Fields.defaulted "chosenPlayers" (Object.chosenPlayers defaults) (Common.keyedList (Common.keyValue Acquisition.codec (Common.keyedList (Common.keyValue PlayerChoice.codec PlayerId.codec)))) Object.chosenPlayers
-      <*> Fields.defaulted "chosenNumber" (Object.chosenNumber defaults) (Common.keyedList (Common.keyValue Acquisition.codec Common.natural)) Object.chosenNumber
+      <*> Fields.defaulted "chosenNumber" (Object.chosenNumber defaults) (Common.keyedList (Common.keyValue Acquisition.codec (Common.nonEmpty Common.natural))) Object.chosenNumber
       <*> Fields.defaulted "chosenNumberBy" (Object.chosenNumberBy defaults) (Common.keyedList (Common.keyValue Acquisition.codec (Common.naturalMap PlayerId.codec Common.natural))) Object.chosenNumberBy
       <*> Fields.defaulted "chosenObjects" (Object.chosenObjects defaults) (Common.keyedList (Common.keyValue Acquisition.codec (Common.set ObjectId.codec))) Object.chosenObjects
       <*> Fields.required "timestamp" Timestamp.codec Object.timestamp

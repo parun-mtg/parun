@@ -327,13 +327,15 @@ data Object = MkObject
     -- reasons, save for CR 400.7d's carry of the promises to the permanent the
     -- spell becomes.
     chosenPlayers :: Map.Map Acquisition.Acquisition (Map.Map PlayerChoice.PlayerChoice PlayerId.PlayerId),
-    -- | CR 607.2d: the last number chosen for this object, assigned by each choice
-    -- (Shapeshifter's as it enters and each upkeep), CR 607.2g's life paid as
+    -- | CR 607.2d: the numbers chosen for this object, in the order chosen, the
+    -- last being "the chosen number": one, assigned by each choice
+    -- (Shapeshifter's as it enters and each upkeep), or every one a Distinct
+    -- choice made (The Toymaker's Trap's "that hasn't been chosen"); CR 607.2g's life paid as
     -- it entered (Phyrexian Processor), and a linked Effect.PayAny's amount
     -- (Maralen of the Mornsong Avatar). Read by Quantity.ChosenNumber
     -- off the effect's SOURCE. Not a copiable value and per-incarnation, for
     -- chosenColors's reasons.
-    chosenNumber :: Map.Map Acquisition.Acquisition Natural.Natural,
+    chosenNumber :: Map.Map Acquisition.Acquisition (NonEmpty.NonEmpty Natural.Natural),
     -- | CR 101.4 / 607.2f: chosenNumber's per-chooser sibling, for a word each
     -- player chooses (ChooseQuality.chooser's EachPlayer): the 1-based
     -- position of the word each player last chose for this object, ASSIGNED

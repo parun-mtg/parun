@@ -153,6 +153,7 @@ import qualified Parun.Types.CantBeBlockedBy as CantBeBlockedBy
 import qualified Parun.Types.CantBlockCreatures as CantBlockCreatures
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardAbilities as CardAbilities
+import qualified Parun.Types.CardGuess as CardGuess
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
@@ -171,6 +172,7 @@ import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
+import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.ChooseCardName as ChooseCardName
 import qualified Parun.Types.ChooseCastSpell as ChooseCastSpell
@@ -353,6 +355,7 @@ import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.Grouping as Grouping
 import qualified Parun.Types.Guess as Guess
 import qualified Parun.Types.GuessOver as GuessOver
+import qualified Parun.Types.GuessSubject as GuessSubject
 import qualified Parun.Types.HandAction as HandAction
 import qualified Parun.Types.HexproofExemption as HexproofExemption
 import qualified Parun.Types.HiddenZone as HiddenZone
@@ -933,7 +936,7 @@ objectRefPositions =
         ("reveal", Effect.Reveal (Reveal.MkReveal (plantedRef "rv") Nothing Nothing), [plantedRef "rv"]),
         ("look-at", Effect.LookAt (LookAt.MkLookAt (plantedRef "la") (SlotName.MkSlotName (Text.pack "seen")) (PlayerRef.Relative PlayerRelation.You)), [plantedRef "la"]),
         ("bind-objects", Effect.BindObjects (BindObjects.MkBindObjects (plantedRef "bo") (SlotName.MkSlotName (Text.pack "bound"))), [plantedRef "bo"]),
-        ("guess", Effect.Guess Guess.MkGuess {Guess.subject = plantedRef "gu", Guess.over = GuessOver.TheCard, Guess.slot = SlotName.MkSlotName (Text.pack "gs"), Guess.guesser = PlayerRef.Relative PlayerRelation.You, Guess.proposition = Filter.Type.And [], Guess.right = SlotName.MkSlotName (Text.pack "gr")}, [plantedRef "gu"]),
+        ("guess", Effect.Guess Guess.MkGuess {Guess.subject = GuessSubject.Cards CardGuess.MkCardGuess {CardGuess.cards = plantedRef "gu", CardGuess.over = GuessOver.TheCard, CardGuess.slot = SlotName.MkSlotName (Text.pack "gs"), CardGuess.proposition = Filter.Type.And []}, Guess.guesser = PlayerRef.Relative PlayerRelation.You, Guess.right = SlotName.MkSlotName (Text.pack "gr")}, [plantedRef "gu"]),
         ("explore", Effect.Explore (plantedRef "ex"), [plantedRef "ex"]),
         ("assemble", Effect.Assemble (Just (plantedRef "as")), [plantedRef "as"]),
         ("reassemble", Effect.Reassemble (plantedRef "ra"), [plantedRef "ra"]),
@@ -1041,7 +1044,7 @@ playerRefPositions =
         ("discover", Effect.Discover (Discover.MkDiscover (plantedPlayer "di") one Nothing), [plantedPlayer "di"]),
         ("reveal", Effect.Reveal (Reveal.MkReveal (plantedRef "rv") Nothing (Just (plantedPlayer "rv"))), [plantedPlayer "rv"]),
         ("look-at", Effect.LookAt (LookAt.MkLookAt (plantedRef "la") (SlotName.MkSlotName (Text.pack "seen")) (plantedPlayer "lk")), [plantedPlayer "lk"]),
-        ("guess", Effect.Guess Guess.MkGuess {Guess.subject = plantedRef "gu", Guess.over = GuessOver.TheCard, Guess.slot = SlotName.MkSlotName (Text.pack "gs"), Guess.guesser = plantedPlayer "gu", Guess.proposition = Filter.Type.And [], Guess.right = SlotName.MkSlotName (Text.pack "gr")}, [plantedPlayer "gu"]),
+        ("guess", Effect.Guess Guess.MkGuess {Guess.subject = GuessSubject.Cards CardGuess.MkCardGuess {CardGuess.cards = plantedRef "gu", CardGuess.over = GuessOver.TheCard, CardGuess.slot = SlotName.MkSlotName (Text.pack "gs"), CardGuess.proposition = Filter.Type.And []}, Guess.guesser = plantedPlayer "gu", Guess.right = SlotName.MkSlotName (Text.pack "gr")}, [plantedPlayer "gu"]),
         ("arrange-in-library", Effect.Arrange (Arrange.MkArrange (plantedRef "al") (plantedPlayer "ac") (Just LibraryPosition.Top) Nothing CardSelection.ByChoice (Just (plantedPlayer "ah"))), [plantedPlayer "ac", plantedPlayer "ah"]),
         ("move-to-zone-arranged", Effect.MoveToZone (MoveToZone.MkMoveToZone (plantedRef "ma") Zone.Library EntryRiders.defaultValue {EntryRiders.under = EntryController.Instructed (plantedPlayer "mu")} Nothing Nothing (LibraryPlacement.ArrangedBy (ArrangedArrival.MkArrangedArrival LibraryPosition.Top (plantedPlayer "mc"))) Nothing False), [plantedPlayer "mu", plantedPlayer "mc"]),
         ("move-to-zone-end-chosen", Effect.MoveToZone (MoveToZone.MkMoveToZone (plantedRef "me") Zone.Library EntryRiders.defaultValue {EntryRiders.under = EntryController.Stated Nothing} Nothing Nothing (LibraryPlacement.EndChosenBy (Just (plantedPlayer "mx"))) Nothing False), [plantedPlayer "mx"]),
@@ -6311,7 +6314,9 @@ effectFilters effect = case effect of
   Effect.LookAt (LookAt.MkLookAt ref _ _) -> frame SourceHostFramed (objectRefFilters ref)
   -- The proposition is matched in the resolution's own context, as a mill
   -- tally is, so Liar's Pendulum's chosen name answers there.
-  Effect.Guess (Guess.MkGuess subject _ _ _ proposition _) -> frame SourceHostFramed (objectRefFilters subject) <> resolvedMatchFramed [proposition]
+  Effect.Guess guess -> case Guess.subject guess of
+    GuessSubject.Cards cards -> frame SourceHostFramed (objectRefFilters (CardGuess.cards cards)) <> resolvedMatchFramed [CardGuess.proposition cards]
+    GuessSubject.SecretNumber _ -> []
   Effect.Scry (PlayerQuantity.MkPlayerQuantity _ quantity) -> frame Unframed (quantityFilters quantity)
   Effect.Surveil (Surveil.MkSurveil _ quantity _) -> frame Unframed (quantityFilters quantity)
   Effect.Fateseal (PlayerQuantity.MkPlayerQuantity _ quantity) -> frame Unframed (quantityFilters quantity)
@@ -7979,7 +7984,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
           CostComponent.ChooseQuality _ -> True
           _ -> False
         offending f = Card.isPermanent f && Foldable.any (Foldable.any uncarried . Cost.Type.components) (spellCostsOf f)
-        doctored = face {Face.additionalCosts = [CostComponent.ChooseQuality (ChosenQuality.Number 0 (Just 5) CardSelection.ByChoice)]}
+        doctored = face {Face.additionalCosts = [CostComponent.ChooseQuality (ChosenQuality.Number 0 (Just 5) CardSelection.ByChoice ChoiceDistinct.MayRepeat)]}
         offenders = filter (anyFace offending . Printing.card) ps
     Spec.assertBool s (not (Foldable.null (Face.additionalCosts face)) && not (offending face)) "Caller of the Hunt's creature type is accepted"
     Spec.assertBool s (offending doctored) "a number is rejected"

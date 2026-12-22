@@ -48,6 +48,7 @@ import qualified Parun.Codec.GroupQuantifierSpec
 import qualified Parun.Codec.GuessAnswerSpec
 import qualified Parun.Codec.GuessOverSpec
 import qualified Parun.Codec.GuessSpec
+import qualified Parun.Codec.GuessSubjectSpec
 import qualified Parun.Codec.HalfUnlockedSpec
 import qualified Parun.Codec.HandActionSpec
 import qualified Parun.Codec.HappeningSpec
@@ -237,6 +238,7 @@ spec s = do
   Parun.Codec.LoggedEventSpec.spec s
   Parun.Codec.LookAtSpec.spec s
   Parun.Codec.GuessSpec.spec s
+  Parun.Codec.GuessSubjectSpec.spec s
   Parun.Codec.GuessOverSpec.spec s
   Parun.Codec.LookbackSpec.spec s
   Parun.Codec.LookedSpec.spec s

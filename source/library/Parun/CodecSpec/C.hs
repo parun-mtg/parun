@@ -12,6 +12,7 @@ import qualified Parun.Codec.CantBlockCreaturesSpec
 import qualified Parun.Codec.CantSearchLibrariesSpec
 import qualified Parun.Codec.CardAbilitiesSpec
 import qualified Parun.Codec.CardArrivedInSpec
+import qualified Parun.Codec.CardGuessSpec
 import qualified Parun.Codec.CardIdentitySpec
 import qualified Parun.Codec.CardNameSpec
 import qualified Parun.Codec.CardSelectionSpec
@@ -202,6 +203,7 @@ spec s = do
   Parun.Codec.CantBlockCreaturesSpec.spec s
   Parun.Codec.CantSearchLibrariesSpec.spec s
   Parun.Codec.CardArrivedInSpec.spec s
+  Parun.Codec.CardGuessSpec.spec s
   Parun.Codec.CardIdentitySpec.spec s
   Parun.Codec.CardNameSpec.spec s
   Parun.Codec.CardSpec.spec s

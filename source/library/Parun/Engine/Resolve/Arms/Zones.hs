@@ -82,6 +82,7 @@ import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.BlockChoice as BlockChoice
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card.Type
+import qualified Parun.Types.CardGuess as CardGuess
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CarryOver as CarryOver
 import qualified Parun.Types.CastObligation as CastObligation
@@ -139,6 +140,7 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Guess as Guess
 import qualified Parun.Types.GuessAnswer as GuessAnswer
 import qualified Parun.Types.GuessOver as GuessOver
+import qualified Parun.Types.GuessSubject as GuessSubject
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
@@ -155,6 +157,7 @@ import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.NamedCopySource as NamedCopySource
 import qualified Parun.Types.NumberFloor as NumberFloor
+import qualified Parun.Types.NumberGuess as NumberGuess
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -186,6 +189,7 @@ import qualified Parun.Types.Result as Result
 import qualified Parun.Types.ReturnWatch as ReturnWatch
 import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.Scratch as Scratch
+import qualified Parun.Types.SecretChoice as SecretChoice
 import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.Types.SetOwner as SetOwner
 import qualified Parun.Types.Settle as Settle
@@ -1897,43 +1901,62 @@ lookAt resolving source controller legal chosen (LookAt.MkLookAt ref slot looker
   -- printed "among them".
   Common.bindObjects resolving (Just slot) named
 
--- CR 608.2c: Parun.Types.Guess. The cards are named first and bound -- Master
--- of Predicaments' "choose a card in your hand" is the subject's CR 608.2d
--- question, asked through askingObjects like Reveal's -- then the guesser is
--- asked with the proposition alone, CR 400.2 keeping the cards from them. The
--- answer is announced (CR 608.2d), so Liar's Pendulum's controller decides
--- whether to reveal knowing it, and the truth is read off the cards once the
--- answer is in: GuessOver.AnyCard holds when any matches, so Liar's Pendulum's
--- guess over an empty hand is still made.
--- Under GuessOver.TheCard, no card, or several, is no guess (CR 609.3), so
--- `right` is cleared and neither "guessed right" nor "guessed wrong" holds:
--- bindAmountSlot writes the source too, where an earlier resolution's outcome (a
--- double striker's first trigger) would otherwise be read. A fence: Master of
--- Predicaments' cast reads `slot`, empty then, so no board in the pool observes
--- the clear.
+-- CR 608.2c: Parun.Types.Guess. `right` is cleared first, so where no guess is
+-- made neither "guessed right" nor "guessed wrong" holds: bindAmountSlot writes
+-- the source too, where an earlier resolution's outcome (a double striker's
+-- first trigger) would otherwise be read. A fence: Master of Predicaments' cast
+-- reads the cards' slot, empty then, and every later clause of The Toymaker's
+-- Trap hangs off its "If you do", so no board in the pool observes the clear.
+--
+-- Cards are named first and bound -- Master of Predicaments' "choose a card in
+-- your hand" is the ref's CR 608.2d question, asked through askingObjects like
+-- Reveal's -- then the guesser is asked with the proposition alone, CR 400.2
+-- keeping the cards from them. The answer is announced (CR 608.2d), so Liar's
+-- Pendulum's controller decides whether to reveal knowing it, and the truth is
+-- read off the cards once the answer is in: GuessOver.AnyCard holds when any
+-- matches, so Liar's Pendulum's guess over an empty hand is still made. Under
+-- GuessOver.TheCard, no card, or several, is no guess (CR 609.3).
+--
+-- A secret number is revealed once the guess is in, or with nobody to guess,
+-- and none left unrevealed is no guess (CR 609.3). The numbers chosen before it
+-- are not offered
+-- (docs/decisions/a-guess-at-a-secret-number-offers-only-the-numbers-it-could-be.md).
 guess :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Guess.Guess -> Game.Type.Game ()
-guess resolving source controller legal chosen (Guess.MkGuess subject over slot guesser proposition right) = do
-  named <- Common.askingObjects Common.Present Nothing resolving source controller legal chosen subject
-  Common.bindObjects resolving (Just slot) named
-  let made = case over of
-        GuessOver.TheCard -> Foldable.length named == 1
-        GuessOver.AnyCard -> True
-  if made
-    then do
-      asked <- Common.askedChooser resolving source controller legal guesser
-      Foldable.for_ asked $ \pid -> do
-        before <- State.get
-        answer <- Game.choose (Prompt.ChooseGuess (Decide.deciderFor pid before) pid source proposition)
-        Event.announce pid source [AnnouncedChoice.MkGuess answer]
-        gs <- State.get
-        let context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
-            matching = Foldable.any (\view -> Filter.matches context view proposition) . Slots.effectViewOf resolving source legal gs
-            holds = Foldable.any matching named
-            guessed = answer == GuessAnswer.Holds
-        State.modify' (Common.bindAmountSlot resolving source right (if guessed == holds then 1 else 0))
-    else
-      let clear obj = obj {Object.bindings = Map.delete right (Object.bindings obj)}
-       in State.modify' (\gs -> gs {GameState.objects = Map.adjust clear resolving (Map.adjust clear source (GameState.objects gs))})
+guess resolving source controller legal chosen (Guess.MkGuess subject guesser right) = do
+  let clear obj = obj {Object.bindings = Map.delete right (Object.bindings obj)}
+      outcome correct = State.modify' (Common.bindAmountSlot resolving source right (if correct then 1 else 0))
+  State.modify' (\gs -> gs {GameState.objects = Map.adjust clear resolving (Map.adjust clear source (GameState.objects gs))})
+  case subject of
+    GuessSubject.Cards (CardGuess.MkCardGuess cards over slot proposition) -> do
+      named <- Common.askingObjects Common.Present Nothing resolving source controller legal chosen cards
+      Common.bindObjects resolving (Just slot) named
+      let made = case over of
+            GuessOver.TheCard -> Foldable.length named == 1
+            GuessOver.AnyCard -> True
+      Monad.when made $ do
+        asked <- Common.askedChooser resolving source controller legal guesser
+        Foldable.for_ asked $ \pid -> do
+          before <- State.get
+          answer <- Game.choose (Prompt.ChooseGuess (Decide.deciderFor pid before) pid source proposition)
+          Event.announce pid source [AnnouncedChoice.MkGuess answer]
+          gs <- State.get
+          let context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
+              matching = Foldable.any (\view -> Filter.matches context view proposition) . Slots.effectViewOf resolving source legal gs
+              holds = Foldable.any matching named
+          outcome ((answer == GuessAnswer.Holds) == holds)
+    GuessSubject.SecretNumber (NumberGuess.MkNumberGuess least most slot) -> do
+      before <- State.get
+      let acquisition = Game.readingAcquisition resolving source before source
+          earlier = foldMap (Set.fromList . NonEmpty.init) (Game.choiceWithLastKnown Chosen.Number acquisition source before)
+      Foldable.for_ (Event.secretChoiceOf acquisition source before) $ \secret -> do
+        asked <- Common.askedChooser resolving source controller legal guesser
+        Foldable.for_ asked $ \pid -> do
+          guessed <- Event.askNumber least (Just most) earlier pid source
+          Foldable.for_ guessed $ \n -> do
+            Event.announce pid source [AnnouncedChoice.MkNumberGuess n]
+            State.modify' (Common.bindAmountSlot resolving source slot n)
+            outcome (SecretChoice.choice secret == AnnouncedChoice.MkNumber n)
+        Event.revealSecretChoice acquisition secret
 
 arrange :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Arrange.Arrange -> Game.Type.Game ()
 arrange resolving source controller legal chosen (Arrange.MkArrange ref chooser end slot selection shuffler) = do
@@ -2940,7 +2963,7 @@ bid resolving source controller legal (Bid.MkBid opening others highBidSlot high
       auction high holder waiting = case waiting of
         [] -> pure (high, holder)
         bidder : rest -> do
-          answer <- Game.choose (Prompt.ChooseNumber (Decide.deciderFor bidder gs) bidder resolving high NumberFloor.HighBid Nothing)
+          answer <- Game.choose (Prompt.ChooseNumber (Decide.deciderFor bidder gs) bidder resolving high NumberFloor.HighBid Nothing Set.empty)
           if answer > high
             then auction answer bidder (after bidder)
             else auction high holder rest

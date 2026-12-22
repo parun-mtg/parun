@@ -589,7 +589,7 @@ chooseQuality resolving source controller legal choice = do
     (QualityChooser.EachPlayer distinct, ChosenQuality.Word offered) -> Event.chooseWordEach (Players.table (Plane.rangePerspective source controller gs) gs) distinct offered acquisition source
     (QualityChooser.EachPlayer _, quality@ChosenQuality.Subtype {}) -> Event.chooseSubtypeEach (Players.table (Plane.rangePerspective source controller gs) gs) quality (Slots.resolvingAbilityName resolving gs) acquisition source
     -- Menacing Ogre's "each player secretly chooses a number".
-    (QualityChooser.EachPlayer ChoiceDistinct.MayRepeat, ChosenQuality.Number least most CardSelection.ByChoice)
+    (QualityChooser.EachPlayer ChoiceDistinct.MayRepeat, ChosenQuality.Number least most CardSelection.ByChoice ChoiceDistinct.MayRepeat)
       | ChooseQuality.secret choice -> Event.chooseNumberEach (Players.table (Plane.rangePerspective source controller gs) gs) least most acquisition source
     -- Unprinted (ChooseQuality.chooser): each player choosing another quality.
     (QualityChooser.EachPlayer _, _) -> pure ()
@@ -607,12 +607,10 @@ chooseQuality resolving source controller legal choice = do
         -- A Killer Among Us's ruling: a secret choice remembers its chooser, the one
         -- player who may reveal it (CostComponent.RevealSecretChoice), and is shown
         -- to them and whoever controls them (CR 724.4) alone.
-        Monad.when (ChooseQuality.secret choice) $ do
+        Monad.when (ChooseQuality.secret choice) . Foldable.for_ chosen $ \secret -> do
           State.modify' (Game.recordChoice Chosen.Players acquisition (Just . Map.insert PlayerChoice.SecretChooser chooser . Maybe.fromMaybe Map.empty) source)
           recorded <- State.get
-          -- The last subtype, the one this choice wrote (ChoiceOrdinal.chooseAt).
-          Foldable.for_ (NonEmpty.last <$> Game.choiceWithLastKnown Chosen.Subtype acquisition source recorded) $ \subtype ->
-            State.modify' (Event.recordEvent (GameEvent.ChoseSecretly (ChoseSecretly.MkChoseSecretly (SecretChoice.MkSecretChoice chooser source subtype) (Decide.privyTo chooser recorded))))
+          State.modify' (Event.recordEvent (GameEvent.ChoseSecretly (ChoseSecretly.MkChoseSecretly (SecretChoice.MkSecretChoice chooser source secret) (Decide.privyTo chooser recorded))))
 
 -- CR 400.11c: the resolving controller reveals a card they own from outside the
 -- game matching the filter and puts it into their hand -- Burning Wish.
@@ -1968,7 +1966,7 @@ payAny settle payMana resolving source controller legal (PayAny.MkPayAny resourc
                   PaidResource.Energy -> Prompt.ChoosePaidEnergy (Decide.deciderFor payer gs) payer resolving have
                   PaidResource.Life -> number
                   PaidResource.Mana _ -> number
-                number = Prompt.ChooseNumber (Decide.deciderFor payer gs) payer resolving 0 NumberFloor.Least (Just have)
+                number = Prompt.ChooseNumber (Decide.deciderFor payer gs) payer resolving 0 NumberFloor.Least (Just have) Set.empty
             chosen <-
               if have == 0
                 then pure 0
@@ -1985,7 +1983,7 @@ payAny settle payMana resolving source controller legal (PayAny.MkPayAny resourc
   -- later clause's quantity unevaluable instead.
   State.modify' (Common.bindAmountSlot resolving source slot paid)
   Monad.when linked $
-    State.modify' (\g -> Game.recordChoice Chosen.Number (Game.readingAcquisition resolving source g source) (const (Just paid)) source g)
+    State.modify' (\g -> Game.recordChoice Chosen.Number (Game.readingAcquisition resolving source g source) (const (Just (pure paid))) source g)
 
 -- CR 107.1c: "any number" is any natural, so the answer is taken as given. A
 -- number past what a later instruction can act on is that instruction's CR
@@ -2023,7 +2021,7 @@ chooseNumber resolving source controller legal (ChooseNumber.MkChooseNumber slot
       Foldable.for_ asked $ \pid -> do
         gs <- State.get
         let ask most = do
-              answer <- Game.choose (Prompt.ChooseNumber (Decide.deciderFor pid gs) pid resolving least NumberFloor.Least most)
+              answer <- Game.choose (Prompt.ChooseNumber (Decide.deciderFor pid gs) pid resolving least NumberFloor.Least most Set.empty)
               bind (maybe id min most (max least answer))
         Foldable.for_ (bound gs) $ \most -> case most of
           Just only | only <= least -> Monad.when (only == least) (bind only)

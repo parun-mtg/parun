@@ -843,7 +843,7 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
       place copier original placed = do
         gs <- State.get
         let most = Natural.length placed
-        at <- Game.choose (Prompt.ChooseNumber (Decide.deciderFor copier gs) copier original 0 NumberFloor.Least (Just most))
+        at <- Game.choose (Prompt.ChooseNumber (Decide.deciderFor copier gs) copier original 0 NumberFloor.Least (Just most) Set.empty)
         let (ahead, behind) = List.genericSplitAt (min most at) placed
         pure (ahead <> [((Map.empty, True), True)] <> behind)
    in do

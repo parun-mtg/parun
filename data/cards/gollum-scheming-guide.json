@@ -103,24 +103,29 @@
                             "type": "Relative",
                             "value": "Opponent"
                           },
-                          "over": "TheCard",
-                          "proposition": {
-                            "type": "HasCardType",
-                            "value": "Land"
-                          },
                           "right": "right",
-                          "slot": "top",
                           "subject": {
-                            "type": "TopOfLibrary",
+                            "type": "Cards",
                             "value": {
-                              "count": {
-                                "type": "Literal",
-                                "value": 1
+                              "cards": {
+                                "type": "TopOfLibrary",
+                                "value": {
+                                  "count": {
+                                    "type": "Literal",
+                                    "value": 1
+                                  },
+                                  "player": {
+                                    "type": "Relative",
+                                    "value": "You"
+                                  }
+                                }
                               },
-                              "player": {
-                                "type": "Relative",
-                                "value": "You"
-                              }
+                              "over": "TheCard",
+                              "proposition": {
+                                "type": "HasCardType",
+                                "value": "Land"
+                              },
+                              "slot": "top"
                             }
                           }
                         }
@@ -149,27 +154,32 @@
                             "type": "Relative",
                             "value": "Opponent"
                           },
-                          "over": "TheCard",
-                          "proposition": {
-                            "type": "Not",
-                            "value": {
-                              "type": "HasCardType",
-                              "value": "Land"
-                            }
-                          },
                           "right": "right",
-                          "slot": "top",
                           "subject": {
-                            "type": "TopOfLibrary",
+                            "type": "Cards",
                             "value": {
-                              "count": {
-                                "type": "Literal",
-                                "value": 1
+                              "cards": {
+                                "type": "TopOfLibrary",
+                                "value": {
+                                  "count": {
+                                    "type": "Literal",
+                                    "value": 1
+                                  },
+                                  "player": {
+                                    "type": "Relative",
+                                    "value": "You"
+                                  }
+                                }
                               },
-                              "player": {
-                                "type": "Relative",
-                                "value": "You"
-                              }
+                              "over": "TheCard",
+                              "proposition": {
+                                "type": "Not",
+                                "value": {
+                                  "type": "HasCardType",
+                                  "value": "Land"
+                                }
+                              },
+                              "slot": "top"
                             }
                           }
                         }

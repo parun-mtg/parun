@@ -1201,7 +1201,7 @@ search settle performManaAbility runSubgame resolving source controller legal (S
                 let mayDecline zone = exactly || upTo || (isHidden zone && Filter.statesAQuality admits)
                     randomCount
                       | Foldable.any (\(zone, inZone) -> not (Foldable.null inZone) && mayDecline zone) byZone =
-                          min capHere <$> Game.choose (Prompt.ChooseNumber decider searcher resolving 0 NumberFloor.Least (Just capHere))
+                          min capHere <$> Game.choose (Prompt.ChooseNumber decider searcher resolving 0 NumberFloor.Least (Just capHere) Set.empty)
                       | otherwise = pure capHere
                 answer <-
                   if Set.null searchedZones
