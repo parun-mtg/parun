@@ -92,22 +92,30 @@
               "permanent": {
                 "type": "Matching",
                 "value": {
-                  "type": "And",
+                  "type": "Or",
                   "value": [
                     {
-                      "type": "HasSupertype",
-                      "value": "Legendary"
+                      "type": "IsSource"
                     },
                     {
-                      "type": "HasCardType",
-                      "value": "Creature"
-                    },
-                    {
-                      "type": "HeldBy",
-                      "value": {
-                        "holder": "Controller",
-                        "relation": "You"
-                      }
+                      "type": "And",
+                      "value": [
+                        {
+                          "type": "HasSupertype",
+                          "value": "Legendary"
+                        },
+                        {
+                          "type": "HasCardType",
+                          "value": "Creature"
+                        },
+                        {
+                          "type": "HeldBy",
+                          "value": {
+                            "holder": "Controller",
+                            "relation": "You"
+                          }
+                        }
+                      ]
                     }
                   ]
                 }

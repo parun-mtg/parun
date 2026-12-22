@@ -1,0 +1,27 @@
+Name: Gruul Clans
+
+10 Forest
+4 Gruul Guildgate
+10 Mountain
+1 Stomping Ground
+1 Bolrac-Clan Crusher
+2 Burning-Tree Vandal
+2 Clamor Shaman
+2 Clan Guildmage
+2 Collision // Colossus
+1 Domri's Ambush
+1 End-Raze Forerunners
+2 Frenzied Arynx
+3 Giant Growth
+1 Gruul Spellbreaker
+2 Lava Coil
+2 Leafkin Druid
+1 Living Twister
+1 Pelt Collector
+1 Ravager Wurm
+2 Rhythm of the Wild
+1 Rubblebelt Runner
+2 Savage Smash
+2 Sunder Shaman
+1 Thrash // Threat
+3 Zhur-Taa Goblin

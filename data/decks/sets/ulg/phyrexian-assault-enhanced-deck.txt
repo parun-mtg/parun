@@ -1,0 +1,37 @@
+Name: Phyrexian Assault - Enhanced Deck
+
+3 Cinder Marsh
+3 City of Brass
+1 Ghitu Encampment
+6 Mountain
+1 Polluted Mire
+3 Reflecting Pool
+1 Smoldering Crater
+1 Spawning Pool
+7 Swamp
+2 Avalanche Riders
+3 Bone Shredder
+2 Expunge
+3 Fireslinger
+3 Ghitu Slinger
+2 Goblin Medics
+1 Lightning Blast
+1 Molten Hydra
+2 Phyrexian Broodlings
+3 Phyrexian Debaser
+3 Phyrexian Defiler
+2 Phyrexian Plaguelord
+2 Phyrexian Reclamation
+1 Price of Progress
+2 Shock
+1 Viashino Cutthroat
+1 Viashino Heretic
+
+Sideboard
+2 Coercion
+2 Dread of Night
+2 Engineered Plague
+2 Gloom
+2 Oath of Ghouls
+2 Perish
+3 Pyroblast

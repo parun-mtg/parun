@@ -1,0 +1,40 @@
+1 Ancient Tomb
+1 Balefire Dragon
+1 Bitterblossom
+1 Cavern of Souls
+1 Celestial Colonnade
+1 Creeping Tar Pit
+1 Dark Depths
+1 Demonic Tutor
+1 Emrakul, the Aeons Torn
+1 Engineered Explosives
+1 Eternal Witness
+1 Fulminator Mage
+1 Gaddock Teeg
+1 Goryo's Vengeance
+1 Karakas
+1 Karn Liberated
+1 Kitchen Finks
+1 Kozilek, Butcher of Truth
+1 Lavaclaw Reaches
+1 Leovold, Emissary of Trest
+1 Life from the Loam
+1 Liliana of the Veil
+1 Lord of Extinction
+1 Maelstrom Pulse
+1 Mana Vault
+1 Mikaeus, the Unhallowed
+1 Noble Hierarch
+1 Platinum Emperion
+1 Raging Ravine
+1 Reanimate
+1 Sigarda, Host of Herons
+1 Snapcaster Mage
+1 Stirring Wildwood
+1 Tarmogoyf
+1 Tasigur, the Golden Fang
+1 Temporal Manipulation
+1 Through the Breach
+1 Ulamog, the Infinite Gyre
+1 Urborg, Tomb of Yawgmoth
+1 Vengevine

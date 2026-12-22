@@ -22,7 +22,7 @@ multi-faced cards); 55 were in the pool, 125 missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/frf/` holds only
+None was committed: decks are optional, so `data/decks/sets/frf/` held only
 the set list, 180 names.
 
 ## How it went

@@ -1,0 +1,34 @@
+Name: The Plague - Enhanced Deck
+
+3 Drifting Meadow
+7 Plains
+2 Polluted Mire
+4 Reflecting Pool
+8 Swamp
+3 Dark Ritual
+4 Disciple of Grace
+2 Drain Life
+2 Expunge
+3 Humble
+1 Marble Titan
+1 Opal Acrolith
+2 Paladin en-Vec
+3 Pariah
+4 Pestilence
+1 Sanctum Guardian
+1 Spirit Mirror
+1 Standing Troops
+2 Voice of Grace
+2 Wall of Essence
+2 Wall of Junk
+1 Wall of Nets
+1 Worship
+
+Sideboard
+2 Circle of Protection: Red
+3 Disenchant
+2 Light of Day
+3 Perish
+2 Persecute
+1 Warmth
+2 Yawgmoth's Edict

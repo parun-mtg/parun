@@ -29,7 +29,7 @@ face, so the set list holds all 266. 226 faces were missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/snc/` holds only
+None was committed: decks are optional, so `data/decks/sets/snc/` held only
 the set list, 266 names.
 
 ## How it went

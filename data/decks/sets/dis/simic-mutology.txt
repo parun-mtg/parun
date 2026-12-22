@@ -1,0 +1,26 @@
+Name: Simic Mutology
+
+10 Forest
+11 Island
+1 Novijen, Heart of Progress
+2 Simic Growth Chamber
+2 Coiling Oracle
+1 Drowned Rusalka
+1 Experiment Kraj
+2 Flash Foliage
+2 Helium Squirter
+1 Indrik Stomphowler
+2 Plaxmanta
+1 Protean Hulk
+2 Shielding Plax
+2 Silkwing Scout
+2 Simic Basilisk
+1 Simic Guildmage
+3 Simic Initiate
+2 Simic Ragworm
+1 Starved Rusalka
+2 Stasis Cell
+2 Surveilling Sprite
+2 Thrive
+2 Vigean Graftmage
+3 Vigean Hydropon

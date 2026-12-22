@@ -20,7 +20,7 @@ CHK has 291 whole card names. The census counted 226 missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/chk/` holds only
+None was committed: decks are optional, so `data/decks/sets/chk/` held only
 the set list, 291 names.
 
 ## How it went

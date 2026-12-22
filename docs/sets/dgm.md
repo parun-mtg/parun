@@ -25,7 +25,7 @@ census counted 120 missing (14 split).
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/dgm/` holds only
+None was committed: decks are optional, so `data/decks/sets/dgm/` held only
 the set list, 156 names.
 
 ## How it went

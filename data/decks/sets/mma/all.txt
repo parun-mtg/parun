@@ -1,0 +1,229 @@
+1 Absorb Vis
+1 Academy Ruins
+1 Adarkar Valkyrie
+1 Aether Spellbomb
+1 Aether Vial
+1 Aethersnipe
+1 Amrou Scout
+1 Amrou Seekers
+1 Angel's Grace
+1 Arcbound Ravager
+1 Arcbound Stinger
+1 Arcbound Wanderer
+1 Arcbound Worker
+1 Auntie's Snitch
+1 Auriok Salvagers
+1 Avian Changeling
+1 Blightspeaker
+1 Blind-Spot Giant
+1 Blinding Beam
+1 Blinkmoth Nexus
+1 Blood Moon
+1 Bonesplitter
+1 Bound in Silence
+1 Bridge from Below
+1 Brute Force
+1 Careful Consideration
+1 Cenn's Enlistment
+1 Chalice of the Void
+1 Citanul Woodreaders
+1 City of Brass
+1 Cloudgoat Ranger
+1 Cold-Eyed Selkie
+1 Countryside Crusher
+1 Court Homunculus
+1 Crush Underfoot
+1 Cryptic Command
+1 Dakmor Salvage
+1 Dampen Thought
+1 Dark Confidant
+1 Death Cloud
+1 Death Denied
+1 Death Rattle
+1 Deepcavern Imp
+1 Demigod of Revenge
+1 Desperate Ritual
+1 Dispeller's Capsule
+1 Divinity of Pride
+1 Doubling Season
+1 Drag Down
+1 Dragonstorm
+1 Dreamspoiler Witches
+1 Durkwood Baloth
+1 Earwig Squad
+1 Echoing Courage
+1 Echoing Truth
+1 Electrolyze
+1 Elspeth, Knight-Errant
+1 Empty the Warrens
+1 Engineered Explosives
+1 Epochrasite
+1 Errant Ephemeron
+1 Erratic Mutation
+1 Esperzoa
+1 Etched Oracle
+1 Eternal Witness
+1 Etherium Sculptor
+1 Ethersworn Canonist
+1 Executioner's Capsule
+1 Extirpate
+1 Facevaulter
+1 Faerie Macabre
+1 Faerie Mechanist
+1 Festering Goblin
+1 Feudkiller's Verdict
+1 Fiery Fall
+1 Figure of Destiny
+1 Flickerwisp
+1 Frogmite
+1 Fury Charm
+1 Giant Dustwasp
+1 Gifts Ungiven
+1 Glacial Ray
+1 Gleam of Resistance
+1 Glen Elendra Archmage
+1 Glimmervoid
+1 Grand Arbiter Augustin IV
+1 Grapeshot
+1 Greater Gargadon
+1 Greater Mossdog
+1 Grinning Ignus
+1 Hammerheim Deadeye
+1 Hana Kami
+1 Hillcomber Giant
+1 Horobi's Whisper
+1 Imperiosaur
+1 Incremental Growth
+1 Ivory Giant
+1 Jhoira of the Ghitu
+1 Jugan, the Rising Star
+1 Kataki, War's Wage
+1 Keiga, the Tide Star
+1 Kiki-Jiki, Mirror Breaker
+1 Kira, Great Glass-Spinner
+1 Kitchen Finks
+1 Kithkin Greatheart
+1 Knight of the Reliquary
+1 Kodama's Reach
+1 Kokusho, the Evening Star
+1 Krosan Grip
+1 Latchkey Faerie
+1 Lava Spike
+1 Life from the Loam
+1 Lightning Helix
+1 Logic Knot
+1 Lotus Bloom
+1 Mad Auntie
+1 Maelstrom Pulse
+1 Manamorphose
+1 Marsh Flitter
+1 Masked Admirers
+1 Meadowboon
+1 Meloku the Clouded Mirror
+1 Mind Funeral
+1 Mogg War Marshal
+1 Moldervine Cloak
+1 Molten Disaster
+1 Mothdust Changeling
+1 Mulldrifter
+1 Murderous Redcap
+1 Myr Enforcer
+1 Myr Retriever
+1 Nantuko Shaman
+1 Narcomoeba
+1 Oona, Queen of the Fae
+1 Otherworldly Journey
+1 Pact of Negation
+1 Pallid Mycoderm
+1 Paradise Mantle
+1 Pardic Dragon
+1 Path to Exile
+1 Peer Through Depths
+1 Penumbra Spider
+1 Peppersmoke
+1 Perilous Research
+1 Pestermite
+1 Petals of Insight
+1 Phthisis
+1 Plumeveil
+1 Progenitus
+1 Pyrite Spellbomb
+1 Pyromancer's Swath
+1 Rathi Trapper
+1 Raven's Crime
+1 Reach Through Mists
+1 Reach of Branches
+1 Relic of Progenitus
+1 Reveillark
+1 Rift Bolt
+1 Rift Elemental
+1 Riftsweeper
+1 Riftwing Cloudskate
+1 Rude Awakening
+1 Runed Stalactite
+1 Ryusei, the Falling Star
+1 Saltfield Recluse
+1 Sanctum Gargoyle
+1 Sandsower
+1 Sarkhan Vol
+1 Scion of Oona
+1 Search for Tomorrow
+1 Shrapnel Blast
+1 Skeletal Vampire
+1 Skyreach Manta
+1 Slaughter Pact
+1 Spell Snare
+1 Spellstutter Sprite
+1 Sporesower Thallid
+1 Sporoloth Ancient
+1 Squee, Goblin Nabob
+1 Stingscourger
+1 Stinkdrinker Daredevil
+1 Stinkweed Imp
+1 Stir the Pride
+1 Stonehewer Giant
+1 Street Wraith
+1 Sudden Shock
+1 Summoner's Pact
+1 Sword of Fire and Ice
+1 Sword of Light and Shadow
+1 Sylvan Bounty
+1 Syphon Life
+1 Take Possession
+1 Tar Pitcher
+1 Tarmogoyf
+1 Terashi's Grasp
+1 Terramorphic Expanse
+1 Test of Faith
+1 Thallid
+1 Thallid Germinator
+1 Thallid Shell-Dweller
+1 Thieving Sprite
+1 Thirst for Knowledge
+1 Thundercloud Shaman
+1 Thundering Giant
+1 Tidehollow Sculler
+1 Tombstalker
+1 Tooth and Nail
+1 Torrent of Stone
+1 Traumatic Visions
+1 Tribal Flames
+1 Tromp the Domains
+1 Trygon Predator
+1 Vedalken Dismisser
+1 Vedalken Shackles
+1 Vendilion Clique
+1 Verdeloth the Ancient
+1 Veteran Armorer
+1 Vivid Crag
+1 Vivid Creek
+1 Vivid Grove
+1 Vivid Marsh
+1 Vivid Meadow
+1 Walker of the Grove
+1 War-Spike Changeling
+1 Warren Pilferers
+1 Warren Weirding
+1 Woodfall Primus
+1 Worm Harvest
+1 Yosei, the Morning Star

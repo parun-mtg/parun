@@ -1,0 +1,28 @@
+Name: Death's Encroach
+
+24 Swamp
+3 Altar's Reap
+1 Cemetery Reaper
+2 Crypt Creeper
+3 Despise
+4 Diregraf Ghoul
+2 Dismember
+2 Doom Blade
+1 Geralf's Messenger
+3 Ghoulraiser
+1 Gloom Surgeon
+3 Go for the Throat
+1 Gravecrawler
+4 Highborn Ghoul
+2 Lashwrithe
+4 Skinrender
+
+Sideboard
+2 Appetite for Brains
+2 Crypt Creeper
+3 Deathmark
+1 Despise
+2 Distress
+1 Ghoulraiser
+1 Surgical Extraction
+3 Triumph of Cruelty

@@ -46,7 +46,7 @@
               "type": "CardType",
               "value": {
                 "cardType": "Creature",
-                "mode": "InAddition"
+                "mode": "Replace"
               }
             },
             {

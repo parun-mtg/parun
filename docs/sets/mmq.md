@@ -19,7 +19,7 @@ MMQ has 335 whole card names; the census counted 245 missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/mmq/` holds only
+None was committed: decks are optional, so `data/decks/sets/mmq/` held only
 the set list, 335 names.
 
 ## How it went

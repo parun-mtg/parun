@@ -100,10 +100,13 @@
                       }
                     },
                     "filter": {
-                      "type": "HeldBy",
+                      "type": "Not",
                       "value": {
-                        "holder": "Controller",
-                        "relation": "Opponent"
+                        "type": "HeldBy",
+                        "value": {
+                          "holder": "Controller",
+                          "relation": "You"
+                        }
                       }
                     },
                     "pool": {

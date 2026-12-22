@@ -29,7 +29,7 @@ multi-faced. The census counted 187 missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/kld/` holds only
+None was committed: decks are optional, so `data/decks/sets/kld/` held only
 the set list, 264 names.
 
 ## How it went

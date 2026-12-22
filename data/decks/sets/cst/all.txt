@@ -1,0 +1,52 @@
+1 Arcum's Weathervane
+1 Ashen Ghoul
+1 Aurochs
+1 Balduvian Dead
+1 Barbed Sextant
+1 Binding Grasp
+1 Bounty of the Hunt
+1 Brainstorm
+1 Browse
+1 Casting of Bones
+1 Dark Banishing
+1 Dark Ritual
+1 Deadly Insect
+1 Death Spark
+1 Disenchant
+1 Drift of the Dead
+1 Essence Flare
+1 Forest
+1 Gangrenous Zombies
+1 Giant Trap Door Spider
+1 Gorilla Shaman
+1 Iceberg
+1 Incinerate
+1 Insidious Bookworms
+1 Island
+1 Kjeldoran Dead
+1 Kjeldoran Elite Guard
+1 Kjeldoran Home Guard
+1 Kjeldoran Pride
+1 Lat-Nam's Legacy
+1 Legions of Lim-Dûl
+1 Mistfolk
+1 Mountain
+1 Orcish Healer
+1 Orcish Lumberjack
+1 Phantasmal Fiend
+1 Plains
+1 Portent
+1 Reinforcements
+1 Scars of the Veteran
+1 Skull Catapult
+1 Snow Devil
+1 Soul Burn
+1 Storm Elemental
+1 Swamp
+1 Swords to Plowshares
+1 Tinder Wall
+1 Viscerid Drone
+1 Whalebone Glider
+1 Wings of Aesthir
+1 Woolly Mammoths
+1 Zuran Spellcaster

@@ -21,7 +21,7 @@ LGN has 145 whole card names; the census counted 100 missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/lgn/` holds only
+None was committed: decks are optional, so `data/decks/sets/lgn/` held only
 the set list, 145 names.
 
 ## How it went

@@ -1,0 +1,30 @@
+Name: Sweet Revenge
+
+1 Darkslick Shores
+1 Desolate Lighthouse
+4 Evolving Wilds
+7 Island
+9 Mountain
+1 Sulfur Falls
+1 Swamp
+2 Armored Skaab
+4 Burning Vengeance
+4 Desperate Ravings
+4 Faithless Looting
+4 Fettergeist
+1 Firewing Phoenix
+3 Forbidden Alchemy
+2 Geistflame
+3 Pillar of Flame
+1 Red Sun's Zenith
+1 Rolling Temblor
+1 Silent Departure
+2 Slagstorm
+4 Think Twice
+
+Sideboard
+2 Arc Trail
+4 Bloodcrazed Neonate
+2 Dismember
+4 Screeching Skaab
+3 Secrets of the Dead

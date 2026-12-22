@@ -364,6 +364,16 @@
     },
     {
       "do": {
+        "ChooseToPay": {
+          "decision": "Declines"
+        }
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 4
+    },
+    {
+      "do": {
         "Answer": {
           "prompt": "ChooseCost",
           "with": 0
@@ -380,16 +390,6 @@
         }
       },
       "player": "carol",
-      "step": "DeclareAttackers",
-      "turn": 4
-    },
-    {
-      "do": {
-        "ChooseToPay": {
-          "decision": "Declines"
-        }
-      },
-      "player": "bob",
       "step": "DeclareAttackers",
       "turn": 4
     },

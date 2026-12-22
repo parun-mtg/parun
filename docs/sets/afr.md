@@ -27,7 +27,7 @@ single-faced; the set list holds its 266 card names. 228 were missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/afr/` holds only
+None was committed: decks are optional, so `data/decks/sets/afr/` held only
 the set list, 266 names.
 
 ## How it went

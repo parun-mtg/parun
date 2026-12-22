@@ -1,0 +1,54 @@
+1 Aggravated Assault
+1 Armageddon
+1 Attrition
+1 Austere Command
+1 Avatar of Woe
+1 Aven Mindcensor
+1 Blood Moon
+1 Boil
+1 Bontu the Glorified
+1 Capsize
+1 Chain Lightning
+1 Choke
+1 Consecrated Sphinx
+1 Containment Priest
+1 Counterbalance
+1 Counterspell
+1 Cryptic Command
+1 Damnation
+1 Dark Ritual
+1 Daze
+1 Desolation Angel
+1 Diabolic Edict
+1 Diabolic Intent
+1 Divert
+1 Doomsday
+1 Entomb
+1 Forbid
+1 Force of Will
+1 Hazoret the Fervent
+1 Kefnet the Mindful
+1 Lord of Extinction
+1 Loyal Retainers
+1 Maelstrom Pulse
+1 Mind Twist
+1 No Mercy
+1 Oketra the True
+1 Omniscience
+1 Opposition
+1 Pact of Negation
+1 Rhonas the Indomitable
+1 Shatterstorm
+1 Slaughter Pact
+1 Spell Pierce
+1 Stifle
+1 Sunder
+1 The Locust God
+1 The Scarab God
+1 The Scorpion God
+1 Thoughtseize
+1 Threads of Disloyalty
+1 Through the Breach
+1 Vindicate
+1 Worship
+1 Wrath of God

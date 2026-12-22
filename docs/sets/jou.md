@@ -20,7 +20,7 @@ JOU has 165 card names; 26 were in the pool, 139 missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/jou/` holds only
+None was committed: decks are optional, so `data/decks/sets/jou/` held only
 the set list, 165 names.
 
 ## How it went

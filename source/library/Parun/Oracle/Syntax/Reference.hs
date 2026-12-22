@@ -279,6 +279,24 @@ targetPermanent number =
       final = Grammar.embed (uncurry TargetSlot.required) (\t -> Just (TargetSlot.pool t, TargetSlot.filter t)) (Grammar.before "a third target " (described (third phrase)))
    in naming number (announced (if number == Oracle.Filter.Singular then Grammar.choice [whole, final] else whole))
 
+-- | The land "earthbend N" targets (CR 701.66a), which no words name for "that
+-- creature" to mean.
+earthbent :: Grammar SlotName.SlotName
+earthbent =
+  let land = Filter.And [Filter.HasCardType CardType.Land, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)]
+   in announced $ Grammar.exactly "" (TargetSlot.required Pool.Permanents (Just land))
+
+-- | How many creatures "support N" targets, other ones where a permanent says it
+-- (CR 701.41a).
+supported :: Grammar SlotName.SlotName
+supported =
+  let slot isOther n = (TargetSlot.required Pool.Creatures (Monad.guard isOther *> Just (Filter.Not Filter.IsSource))) {TargetSlot.count = SlotCount.Printed (TargetCount.upTo (Integer.toNaturalSaturating n))}
+      match t = case TargetSlot.count t of
+        SlotCount.Printed count -> fmap toInteger (TargetCount.most count)
+        _ -> Nothing
+      said isOther = Grammar.admitting (\s _ -> Scope.permanent s == isOther) (Grammar.embed (slot isOther) match Grammar.digits)
+   in naming Oracle.Filter.Plural (announced (Grammar.choice (fmap said [True, False])))
+
 -- | The pool and filter of a description of permanents. A creature type alone,
 -- "target Goblin", names permanents (CR 109.2), a noncreature kindred among them.
 targeting :: [Noun.Conjunct] -> Grammar [Noun.Conjunct] -> Grammar (Pool.Pool, Maybe Noun.Conjunct)

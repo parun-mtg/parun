@@ -393,7 +393,7 @@ applyWordSwaps swaps pc =
 -- `textBoxOf` answers CR 612.5's "the rules text of the other object" as of the
 -- moment this effect applies: layer 3 run over the partner as far as the effects
 -- strictly ahead of this one (CR 613.7). Lazy; the exchange arm forces it, and
--- the battlefield lend reads a lender through it (`resolve`'s running board).
+-- a static lend reads its lender through it (`resolve`'s running board).
 -- Every other arm ignores it.
 applyModification :: (ObjectId.ObjectId -> PC.ProjectedCharacteristics) -> Count.ViewOf -> ObjectId.ObjectId -> Timestamp.Timestamp -> GameState.GameState -> ObjectId.ObjectId -> Set.Set CardType.CardType -> Affected.Affected -> Rewrite.Modification -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
@@ -604,8 +604,8 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
               found = foldMap (foldMap (Map.keysSet . Filter.keywords) . viewOf) holders
            in Foldable.foldl' grantingTo pc (filter (Keyword.designates designator) (Set.toAscList found))
         -- CR 613.1f / 607.2a: the activated abilities of each card the payload
-        -- walks that its Filter matches, framed by `src`, read off its copiable values
-        -- (CR 707.2), each with the payload's restrictions added. Like
+        -- walks that its Filter matches, framed by `src`, as it has them (`lenderOf`),
+        -- each with the payload's restrictions added. Like
         -- GainAbility above, the receiver is their source (CR 113.7). The
         -- Filter's IsExiledWithSource reads as no ability of `src`'s
         -- (Filter.reader is Nothing), so the craft pile is the cards linked
@@ -710,12 +710,13 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
                 -- card data. A resolving one is Resolve.Common's expandGrant.
                 LentCards.Bound -> (Zone.Stack, [])
               cards = filter (maybe False (\view -> Filter.matches context view criterion) . viewOf) lenders
-              -- CR 613.8a: a permanent lends the abilities it has as this
-              -- layer stands, off `resolve`'s running board (modificationReads
-              -- sends this layer there); a card elsewhere its copiable values.
-              lenderOf card = case from of
-                LentCards.OnTheBattlefield -> textBoxOf card
-                _ -> View.copiableCharacteristics card gs
+              -- CR 613.8a: a lender lends the abilities it has as this layer
+              -- stands, off `resolve`'s running board (modificationReads sends
+              -- this layer there). Off the battlefield the board holds each one
+              -- a layer-6 effect can reach, and any other has its own text. The
+              -- scenarios projection/cr-613-8b-necrotic-ooze-finds-nothing-* and
+              -- patriars-humiliation/cr-613-1f-agatha-s-soul-cauldron-* prove it.
+              lenderOf = textBoxOf
               named card a = a {ActivatedAbility.name = Just (Binding.acquiredFrom card (ActivatedAbility.name a))}
               -- CR 113.6 / 702.178b: a card has, where it is, only the "as long
               -- as" grants that function there (AbilityZone.grantFunctionsIn).
@@ -3425,7 +3426,8 @@ wordSwapOf m = case m of
 --
 -- Three ability losses: CR 305.7's land-subtype strip (liveGiven) drops the
 -- permanent outright, CR 613.1f's layer-6 removal (abilitiesRemovedBy) drops only
--- an ability with no part below layer 6 (removalReaches), and the "as long as"
+-- an ability with no part below layer 6 (removalReaches), whatever zone its
+-- object is in, and the "as long as"
 -- gate (CR 611.3a) drops one whose clause is currently false. Neither of the
 -- first two touches a stored effect or a counter (CR 611.2a; CR 122.1a/613.4c).
 -- Each needs a projection, so it is answered against the SEED list below,
@@ -3847,6 +3849,15 @@ gatherGiven stripped waited functioning seed gs =
       -- Walked once here rather than once per permanent (textChangesGiven).
       statics = textChangeStaticsGiven functioning gs
       static = Foldable.concatMap (fmap snd . permanentParts statics stripped waited functioning setEffs setStripped gs) (View.abilitySources gs)
+      -- The parts of the static abilities of `face` that `keeps` admits, for an
+      -- object off the battlefield. CR 604.2: one an effect took from the object
+      -- (removedFrom) generates none, Anger's under Yixlid Jailer say. The
+      -- scenarios projection/cr-613-8b-yixlid-jailer-takes-* and
+      -- patriars-humiliation/cr-604-2-* prove it in a graveyard and on the
+      -- stack; in the other zones it is a regression fence.
+      fromElsewhere oid obj keeps face =
+        let partsOf n sa = gatherStatic (functioning oid) oid (Object.timestamp obj) [] (removedFrom stripped waited oid n sa) n sa
+         in Foldable.concatMap (uncurry partsOf) (filter (keeps . snd) (zip [0 :: Natural.Type.Natural ..] (Face.staticAbilities face)))
       fromCommandZone commandId = case Game.lookupObject commandId gs of
         Nothing -> []
         Just commandObj -> case View.abilityFaceOf commandId commandObj gs of
@@ -3873,15 +3884,11 @@ gatherGiven stripped waited functioning seed gs =
             -- describes), and a Grist that is somebody's commander is a 1/1 Insect
             -- in the command zone. data/scenarios/commander's Grist scenario
             -- proves the stated limb, and its Walls pair the unstated one.
-            --
-            -- Never stripped: the pool's CR 613.1f removers reach creatures, which
-            -- CR 114.5 says an emblem is not and CR 313.2 and CR 315.3 keep a
-            -- vanguard card and a conspiracy out of being.
             let keeps sa =
                   if Set.null (StaticAbility.functionsFrom sa)
                     then Vanguard.functionsFromCommandZone commandId gs
                     else statesZone Zone.Command sa
-             in Foldable.concatMap (uncurry (gatherStatic (functioning commandId) commandId (Object.timestamp commandObj) [] (const False))) (filter (\(_, sa) -> keeps sa) (zip [0 :: Natural.Type.Natural ..] (Face.staticAbilities face)))
+             in fromElsewhere commandId commandObj keeps face
       inCommand = Foldable.concatMap fromCommandZone (Set.toList (GameState.command gs))
       fromSpell spellId = case Game.lookupObject spellId gs of
         Nothing -> []
@@ -3898,14 +3905,13 @@ gatherGiven stripped waited functioning seed gs =
             -- SPELL is a creature spell -- and an instant's are dropped where it
             -- names some other zone (Viral Spawning). The other exceptions that
             -- reach the stack (CR 113.6d/e/g) are asked elsewhere. CR 613.7a:
-            -- the effect shares the stack object's timestamp. Never stripped,
-            -- for the emblem branch's reason.
+            -- the effect shares the stack object's timestamp.
             let isSpellStatic = not (Set.null (Set.intersection spellStaticTypes (TypeLine.types (Face.typeLine face))))
                 keeps sa =
                   if Set.null (StaticAbility.functionsFrom sa)
                     then isSpellStatic
                     else statesZone Zone.Stack sa
-             in Foldable.concatMap (uncurry (gatherStatic (functioning spellId) spellId (Object.timestamp spellObj) [] (const False))) (filter (\(_, sa) -> keeps sa) (zip [0 :: Natural.Type.Natural ..] (Face.staticAbilities face)))
+             in fromElsewhere spellId spellObj keeps face
       spells = Foldable.concatMap fromSpell (Game.allStacks gs)
       fromGraveyardCard cardId = case Game.lookupObject cardId gs of
         Nothing -> []
@@ -3920,7 +3926,6 @@ gatherGiven stripped waited functioning seed gs =
             -- type line answers rule 702.34a's instant-or-sorcery clause, since
             -- reading it off the projection this walk is building would be
             -- circular. CR 613.7a: the effect shares the card's own timestamp.
-            -- Never stripped, for the emblem and spell branches' reason.
             --
             -- CR 113.6b takes precedence where an ability states its zones,
             -- CR 113.6f's classification decides where it does not, and the two
@@ -3931,8 +3936,7 @@ gatherGiven stripped waited functioning seed gs =
             -- CR 113.6c's negative form arrives here as a stated set holding
             -- the graveyard, so Grist, the Hunger Tide is kept by the second
             -- limb rather than by CR 113.6f's classification.
-            let indexed = zip [0 :: Natural.Type.Natural ..] (Face.staticAbilities face)
-             in Foldable.concatMap (uncurry (gatherStatic (functioning cardId) cardId (Object.timestamp cardObj) [] (const False))) (filter (functionsInGraveyard face . snd) indexed)
+            fromElsewhere cardId cardObj (functionsInGraveyard face) face
       graveyards = Foldable.concatMap fromGraveyardCard (graveyardCards gs)
       -- CR 113.6b/c: the three zones no default in CR 113.6 ever reaches -- the
       -- two HIDDEN ones (CR 400.2) and exile, whose being public buys it no
@@ -3941,7 +3945,7 @@ gatherGiven stripped waited functioning seed gs =
       -- rather than `functionsFromZone`: an ability that states no zone must NOT
       -- be gathered here, or every creature card in a library would start pumping
       -- the board from inside it. CR 613.7a: the effect shares the card's own
-      -- timestamp. Never stripped, for the emblem branch's reason.
+      -- timestamp.
       --
       -- CR 113.6f's classification gets no limb here, where fromGraveyardCard
       -- above has one: Keyword.permissionsFor turns a keyword only into
@@ -3971,8 +3975,7 @@ gatherGiven stripped waited functioning seed gs =
         Just cardObj | not (mayStateZone stating cardObj) -> []
         Just cardObj -> case View.abilityFaceOf cardId cardObj gs of
           Nothing -> []
-          Just face ->
-            Foldable.concatMap (uncurry (gatherStatic (functioning cardId) cardId (Object.timestamp cardObj) [] (const False))) (filter (\(_, sa) -> statesZone zone sa) (zip [0 :: Natural.Type.Natural ..] (Face.staticAbilities face)))
+          Just face -> fromElsewhere cardId cardObj (statesZone zone) face
       hands = foldStatingCards stateable GameState.hand (staticStating Zone.Hand gs) (fromStatingCard Zone.Hand) gs
       libraries = foldStatingCards stateable GameState.library (staticStating Zone.Library gs) (fromStatingCard Zone.Library) gs
       -- Grist, the Hunger Tide's CR 113.6c clause names every zone but the
@@ -4060,9 +4063,7 @@ withStaticGrants stripped waited setStripped functioning gs base =
         Just obj ->
           let offset = List.genericLength (View.staticAbilitiesOf oid gs) + List.genericLength (View.grantedStaticAbilitiesOf oid gs) :: Natural.Type.Natural
               removed n sa lowest =
-                (removalReaches sa lowest && stripped (StaticAbility.name sa) (const True) oid)
-                  || (waitsOnRemoval sa lowest && waited (oid, n))
-                  || (lowest > Layer.Type && setStripped oid)
+                removedFrom stripped waited oid n sa lowest || (lowest > Layer.Type && setStripped oid)
               fromText n sa =
                 if View.functionsFromZone Zone.Battlefield sa
                   then gatherStatic (functioning oid) oid (View.staticTimestampOf oid obj gs) [] (removed n sa) n sa
@@ -4716,6 +4717,14 @@ grantedDefiningParts m = case m of
 -- (waitsOnRemoval).
 removalReaches :: StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> Layer.Layer -> Bool
 removalReaches sa lowest = lowest >= Layer.Ability && not (waitsOnRemoval sa lowest)
+
+-- CR 613.1f: does either layer-6 gate (layerSixGate) take the `n`th static
+-- ability of `oid`, `lowest` being its decision layer? permanentParts asks the
+-- same of a printed ability, sharing one wipe answer over the permanent's list.
+removedFrom :: (Maybe AbilityName.AbilityName -> (Gathered -> Bool) -> ObjectId.ObjectId -> Bool) -> ((ObjectId.ObjectId, Natural.Type.Natural) -> Bool) -> ObjectId.ObjectId -> Natural.Type.Natural -> StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> Layer.Layer -> Bool
+removedFrom stripped waited oid n sa lowest =
+  (removalReaches sa lowest && stripped (StaticAbility.name sa) (const True) oid)
+    || (waitsOnRemoval sa lowest && waited (oid, n))
 
 -- Does this ability start applying in layer 6 carrying a removal of its own?
 -- CR 613.8's dependency between such removals is removerWaits'.
@@ -6239,11 +6248,9 @@ modificationReads m = case m of
   -- objects its Filter matches, which layer 6 writes: a removal reaching one
   -- of them changes what this grants (changesGrant).
   Modification.GainKeywordsAmong {} -> Set.singleton Keywords
-  -- CR 613.8a: a battlefield lend reads its lenders' abilities, which layer 6
-  -- writes (changesGrant); a card elsewhere lends its copiable values.
-  Modification.GainCardAbilities lend -> case CardAbilities.from lend of
-    LentCards.OnTheBattlefield -> Set.singleton Keywords
-    _ -> Set.empty
+  -- CR 613.8a: a lend reads its lenders' abilities, which layer 6 writes
+  -- (changesGrant).
+  Modification.GainCardAbilities _ -> Set.singleton Keywords
   -- A resolving lend's record, read off its lender as it resolved.
   Modification.GainLentKeyword _ -> Set.empty
   -- The objects whose stickers it reads; a sticker itself is no Aspect.
@@ -7166,7 +7173,7 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                           -- CR 613.8a clause (b)'s last limb a third time, for an
                           -- effect that reads the KEYWORDS or ABILITIES of objects
                           -- it does not apply to (CR 702.1c's grant, CR 613.1f's
-                          -- battlefield lend): applying `b` to one of them changes
+                          -- lend): applying `b` to one of them changes
                           -- what `a` grants. changesMagnitude's comparison, of the
                           -- abilities `a` writes rather than the P/T, against the
                           -- view and the running board `b` leaves. Screened on the
@@ -8126,6 +8133,15 @@ replacementsAffecting gs =
       commandZoneHas oid = case View.abilityFaceOfId oid gs of
         Nothing -> False
         Just face -> not (Foldable.null (Face.replacementEffects face))
+      -- A printed row of an object off the battlefield. CR 604.2: it lives only
+      -- while the object has the ability, so not once an effect took it (CR
+      -- 613.1f), a removal of its name included. Asked in the liveness thunk,
+      -- which costs a gather only for a row that matches the event. The
+      -- scenarios zone-replacement/cr-613-1f-yixlid-jailer-leaves-dearly-departed-no-counter-to-give
+      -- and patriars-humiliation/cr-604-2-a-humiliated-darksteel-colossus-* prove
+      -- it in a graveyard, a hand and on the stack.
+      rowElsewhere oid pr = (not (removed (PrintedReplacement.name pr) oid) && printedRowLives oid gs pr, (oid, ReplacementProvenance.Printed, PrintedReplacement.effect pr))
+      removed = namedAbilityRemoval gs
       -- CR 113.6b's stated set, in the zones CR 113.6 gives no default that
       -- reaches a replacement row: Nexus of Fate's "would be put into a graveyard
       -- from anywhere" names every one of them, and a row that states nothing is
@@ -8138,8 +8154,9 @@ replacementsAffecting gs =
       --
       -- The ability face (abilityFaceOf), which is how every off-battlefield arm
       -- of gatherGiven reads one, rather than the projection the two walks above
-      -- take: `project` is what the short-circuit beneath exists to skip. The
-      -- "as long as" clause (CR 611.3a) still gates each row.
+      -- take: `project` is what the short-circuit beneath exists to skip. A
+      -- removal and the "as long as" clause (CR 611.3a) still gate each row
+      -- (rowElsewhere).
       --
       -- MINTED rows are deliberately absent from THIS arm: CR 122.1c, 122.1d and
       -- 122.1h mint theirs from counters on a PERMANENT, and every other
@@ -8160,7 +8177,7 @@ replacementsAffecting gs =
           Nothing -> []
           Just face ->
             fmap
-              (\pr -> (printedRowLives oid gs pr, (oid, ReplacementProvenance.Printed, PrintedReplacement.effect pr)))
+              (rowElsewhere oid)
               (filter (statesZoneOfRow zone) (Face.replacementEffects face))
       -- The stack has a default where the four zones above have none, so it gets
       -- its own arm: CR 113.6's first sentence functions an instant's or a
@@ -8181,7 +8198,7 @@ replacementsAffecting gs =
                     then isSpellStatic
                     else statesZoneOfRow Zone.Stack pr
              in fmap
-                  (\pr -> (printedRowLives oid gs pr, (oid, ReplacementProvenance.Printed, PrintedReplacement.effect pr)))
+                  (rowElsewhere oid)
                   (filter keeps (Face.replacementEffects face))
       -- CR 702.35a's replacement, minted for a card in a HAND rather than read
       -- off its printed list -- `statedFrom`'s sibling, and one of the two

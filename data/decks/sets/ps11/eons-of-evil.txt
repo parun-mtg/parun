@@ -1,0 +1,26 @@
+Name: Eons of Evil
+
+4 Island
+8 Mountain
+10 Swamp
+2 Terramorphic Expanse
+1 Acolyte of Xathrid
+2 Banewasp Affliction
+1 Deathbringer Thoctar
+1 Demon's Horn
+1 Dragon's Claw
+1 Garza Zol, Plague Queen
+2 Grixis Battlemage
+2 Hamletback Goliath
+1 Hellkite Charger
+2 Hidden Horror
+1 Into the Roil
+2 Mana Leak
+1 Obelisk of Grixis
+3 Sift
+3 Terminate
+2 Terror
+1 Vampiric Dragon
+3 Wanderer's Twig
+2 Zombie Goliath
+4 Zombify

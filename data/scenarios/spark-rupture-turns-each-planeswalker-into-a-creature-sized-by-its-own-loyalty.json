@@ -86,7 +86,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 613.1d / 613.4b: Spark Rupture draws a card on entering and makes each planeswalker with loyalty counters an abilityless creature whose base power and toughness are its own loyalty count",
+  "description": "CR 205.1a / 613.1d / 613.4b: Spark Rupture draws a card on entering and makes each planeswalker with loyalty counters an abilityless creature whose base power and toughness are its own loyalty count",
   "note": "Ajani Goldmane (4 loyalty, alice's) becomes a 4/4 and bob's Basri Ket (6 loyalty) a 6/6, so the count is read per affected planeswalker, not from Spark Rupture or a shared total; Ajani's loyalty abilities are no longer offered; alice draws one card.",
   "timeline": [
     {
@@ -157,8 +157,7 @@
         "Types": {
           "object": "$ajani",
           "types": [
-            "Creature",
-            "Planeswalker"
+            "Creature"
           ]
         }
       },

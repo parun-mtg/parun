@@ -1,0 +1,22 @@
+Name: Forest Dragon
+
+22 Forest
+4 Cockatrice
+4 Craw Wurm
+1 Crumble
+3 Desert Twister
+3 Living Lands
+4 Llanowar Elves
+4 Lure
+2 Regeneration
+2 Sandstorm
+2 Stream of Life
+4 Thicket Basilisk
+4 Untamed Wilds
+2 Wall of Brambles
+
+Sideboard
+2 Giant Spider
+2 Living Lands
+2 Stream of Life
+2 Wall of Brambles

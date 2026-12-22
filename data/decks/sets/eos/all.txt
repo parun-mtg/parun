@@ -1,0 +1,45 @@
+1 Ancient Tomb
+1 Blast Zone
+1 Blinkmoth Nexus
+1 Bonders' Enclave
+1 Cascading Cataracts
+1 Cathedral of War
+1 Celestial Colonnade
+1 Contested War Zone
+1 Creeping Tar Pit
+1 Crystal Quarry
+1 Deserted Temple
+1 Dust Bowl
+1 Echoing Deeps
+1 Eldrazi Temple
+1 Endless Sands
+1 Gemstone Caverns
+1 Grove of the Burnwillows
+1 High Market
+1 Hissing Quagmire
+1 Inkmoth Nexus
+1 Inventors' Fair
+1 Lavaclaw Reaches
+1 Lotus Field
+1 Lumbering Falls
+1 Mana Confluence
+1 Meteor Crater
+1 Mirrorpool
+1 Mutavault
+1 Mystifying Maze
+1 Needle Spires
+1 Nesting Grounds
+1 Petrified Field
+1 Plaza of Heroes
+1 Power Depot
+1 Raging Ravine
+1 Reflecting Pool
+1 Scavenger Grounds
+1 Shambling Vent
+1 Stirring Wildwood
+1 Strip Mine
+1 Sunken Citadel
+1 Swarmyard
+1 Terrain Generator
+1 Thespian's Stage
+1 Wandering Fumarole

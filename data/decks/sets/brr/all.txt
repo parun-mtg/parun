@@ -1,0 +1,63 @@
+1 Adaptive Automaton
+1 Aetherflux Reservoir
+1 Altar of Dementia
+1 Ashnod's Altar
+1 Astral Cornucopia
+1 Blackblade Reforged
+1 Bone Saw
+1 Burnished Hart
+1 Caged Sun
+1 Chromatic Lantern
+1 Chromatic Star
+1 Cloud Key
+1 Defense Grid
+1 Door to Nothingness
+1 Elsewhere Flask
+1 Foundry Inspector
+1 Gilded Lotus
+1 Goblin Charbelcher
+1 Helm of the Host
+1 Howling Mine
+1 Ichor Wellspring
+1 Inspiring Statuary
+1 Ivory Tower
+1 Jalum Tome
+1 Journeyer's Kite
+1 Keening Stone
+1 Key to the City
+1 Liquimetal Coating
+1 Lodestone Golem
+1 Mazemind Tome
+1 Mesmeric Orb
+1 Millstone
+1 Mind's Eye
+1 Mishra's Bauble
+1 Mox Amber
+1 Mystic Forge
+1 Ornithopter
+1 Perilous Vault
+1 Phyrexian Processor
+1 Phyrexian Revoker
+1 Platinum Angel
+1 Precursor Golem
+1 Pristine Talisman
+1 Psychosis Crawler
+1 Quicksilver Amulet
+1 Quietus Spike
+1 Ramos, Dragon Engine
+1 Runechanter's Pike
+1 Scrap Trawler
+1 Sculpting Steel
+1 Self-Assembler
+1 Semblance Anvil
+1 Sigil of Valor
+1 Soul-Guide Lantern
+1 Springleaf Drum
+1 Staff of Domination
+1 Sundering Titan
+1 Swiftfoot Boots
+1 Sword of the Meek
+1 Thorn of Amethyst
+1 Unwinding Clock
+1 Well of Lost Dreams
+1 Wurmcoil Engine

@@ -245,7 +245,8 @@ withoutAnnouncement before entry between closed =
         notes <- mapOf GameState.notes
         nextPrintingId <- newest (Bookkeeping.nextPrintingId . GameState.bookkeeping)
         nextTimestamp <- newest (Bookkeeping.nextTimestamp . GameState.bookkeeping)
-        lastChoice <- newest (Bookkeeping.lastChoice . GameState.bookkeeping)
+        sinceQuestion <- newest (Bookkeeping.sinceQuestion . GameState.bookkeeping)
+        sinceChoice <- newest (Bookkeeping.sinceChoice . GameState.bookkeeping)
         -- CR 801.16: stamps, which only ever rise; the announcement's are no later
         -- than the choice that began it, so no loop's window can reach them.
         loopInvolvement <- newest GameState.loopInvolvement
@@ -437,7 +438,8 @@ withoutAnnouncement before entry between closed =
                     Bookkeeping.lookedUp = lookedUp,
                     Bookkeeping.referenceNames = referenceNames,
                     Bookkeeping.referenceCards = referenceCards,
-                    Bookkeeping.lastChoice = lastChoice,
+                    Bookkeeping.sinceQuestion = sinceQuestion,
+                    Bookkeeping.sinceChoice = sinceChoice,
                     Bookkeeping.repeatPicks = repeatPicks,
                     Bookkeeping.undone = undone,
                     Bookkeeping.fellShort = fellShort,
