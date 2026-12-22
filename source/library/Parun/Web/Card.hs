@@ -83,7 +83,7 @@ import qualified Parun.Web.Side as Side
 
 -- | How a tile looks beyond the object itself, and what tapping it sends.
 data Cue msg = MkCue
-  { -- | Extra classes: "playable", "choosable", "chosen", "reads".
+  { -- | Extra classes: "playable", "choosable", "chosen", "offered", "reads".
     marks :: [String],
     tap :: msg,
     -- | What a pointer resting on the tile sends, what leaving it does, and
@@ -104,6 +104,15 @@ data Pointer
   | MkBlocks ObjectId.ObjectId
   | MkTargets Recipient.Recipient
   deriving (Eq, Show)
+
+-- | Whether the prompt lets the seat pick the tile's object.
+picking :: Cue msg -> Bool
+picking = Foldable.any (\m -> Foldable.elem m ["choosable", "chosen", "focused", "offered"]) . marks
+
+-- | A back for a card the seat cannot see (CR 402.3), of which the view says
+-- only that it is there: no button, and naming no object.
+unseen :: Html.Html msg
+unseen = Element.el "span" ["card-back"] [] [Element.string "Hidden card"]
 
 -- | An object's tile: its name and cost, type line, keywords, and a foot of
 -- its status and stats.
@@ -786,7 +795,11 @@ said how asPrinted = case how of
   MkWorded [] -> [Text.pack "It has no abilities."]
   MkWorded worded -> worded
   -- Not implemented: wording an ability the renderer can't (#8955).
-  MkUnworded -> Text.pack "Its abilities have changed; this text may be out of date." : asPrinted
+  MkUnworded -> outOfDate : asPrinted
+
+-- | The note over printed text the object's abilities have left behind (said).
+outOfDate :: Text.Text
+outOfDate = Text.pack "Its abilities have changed; this text may be out of date."
 
 -- | wording of the faces an object has together, combined as CR 709.4 and
 -- 709.5 combine them (Parun.Engine.Card.foldSplit). The combined view keeps
@@ -946,7 +959,9 @@ sheet naming texts view o reading actions close =
                  )
               <> ( do
                      Monad.guard (not (Foldable.null (Side.text x)))
-                     [Element.el "div" ["oracle"] [] (fmap (Element.el "p" [] [] . Mana.rich) (filter (not . Text.null) (Side.text x)))]
+                     -- The note alone would say nothing once the text is hidden.
+                     let (notes, text) = List.partition (== outOfDate) (Side.text x)
+                     [Element.el "div" ["oracle"] [] (Mana.oracle [] notes <> Mana.oracle [] text)]
                  )
               <> ( let corner = if lively then badges o <> stats o else foldMap printedStats (Side.face x)
                     in Monad.guard (not (Foldable.null corner)) *> [Element.el "div" ["stats-row"] [] corner]

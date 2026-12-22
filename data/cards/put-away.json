@@ -45,6 +45,10 @@
                   {
                     "type": "ShuffleIntoLibrary",
                     "value": {
+                      "library": {
+                        "type": "Relative",
+                        "value": "You"
+                      },
                       "ref": {
                         "type": "InSlot",
                         "value": "cards"

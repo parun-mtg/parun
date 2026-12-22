@@ -4,6 +4,8 @@ module Parun.Types.Activations where
 
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Claim as Claim
+import qualified Parun.Types.CounterClaim as CounterClaim
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaCost as ManaCost
 
 -- | What a payment could get out of ONE mana ability: how many times over it
@@ -16,10 +18,10 @@ import qualified Parun.Types.ManaCost as ManaCost
 -- has to add several of them up: two sources whose costs each sacrifice a
 -- creature both answer 1 beside one creature, and two whose costs each pay 3 life
 -- both answer 2 at 6 life. What stops either pair being counted twice over is
--- the claims, the life and the energy.
+-- the claims, the life, the energy and the counters.
 --
--- The claims, the life and the energy are ONE activation's, unscaled, whatever the count --
--- the reader multiplies by however many it takes.
+-- The claims, the life, the energy and the counters taken are ONE activation's,
+-- unscaled, whatever the count -- the reader multiplies by however many it takes.
 data Activations = MkActivations
   { -- | CR 118.3: how many times in a row this player could pay the cost.
     times :: Natural.Natural,
@@ -31,6 +33,8 @@ data Activations = MkActivations
     life :: Natural.Natural,
     -- | CR 107.14: the energy one activation pays.
     energy :: Natural.Natural,
+    -- | CR 118.3: the counters one activation removes.
+    takes :: [CounterClaim.CounterClaim Keyword.Keyword],
     -- | CR 601.2f / 602.2b: every total one activation's mana part could come
     -- to, the payer choosing among them (CR 118.7e).
     charges :: [ManaCost.ManaCost],

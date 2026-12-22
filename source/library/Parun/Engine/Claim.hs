@@ -14,6 +14,8 @@ import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Claim as Claim
 import qualified Parun.Types.ClaimAxis as ClaimAxis
+import qualified Parun.Types.CounterClaim as CounterClaim
+import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.DifferingValue as DifferingValue
 import qualified Parun.Types.ObjectId as ObjectId
@@ -119,6 +121,34 @@ fillable capacity entries =
               pure (index, count)
           )
 
+-- `satisfiable` for counters (CR 118.3, 122.1): can every one of these claims
+-- take its count, no counter going to two? Proved by data/scenarios/cost's
+-- cr-118-3-doubling-cube-does-not-offer-ooze-flux-the-one-counter-workhorse-would-spend.
+--
+-- Unprinted: a cost taking two or more counters off ONE object the payer
+-- chooses, which this would divide among several.
+countersSatisfiable :: (Ord keyword) => [CounterClaim.CounterClaim keyword] -> Bool
+countersSatisfiable claims =
+  let capacity = Map.unionsWith max (fmap CounterClaim.carried claims)
+   in fillable
+        (\key -> Map.findWithDefault 0 key capacity)
+        (Map.toList (Map.fromListWith (+) (fmap (\claim -> (Map.keysSet (CounterClaim.carried claim), CounterClaim.count claim)) claims)))
+
+-- `repeats` for counters: how many times over every one of these claims, at
+-- least one counter each, could be met.
+counterRepeats :: (Ord keyword) => [CounterClaim.CounterClaim keyword] -> Natural.Type.Natural
+counterRepeats claims =
+  let bound = Foldable.sum (Map.unionsWith max (fmap CounterClaim.carried claims))
+      search low high
+        | low >= high = low
+        | otherwise = let middle = div (low + high + 1) 2 in if countersSatisfiable (Foldable.concat (List.genericReplicate middle claims)) then search middle high else search low (middle - 1)
+   in search 0 bound
+
+-- `contested` for counters: the ones two or more of these groups could each
+-- take.
+countersContested :: (Ord keyword) => [[CounterClaim.CounterClaim keyword]] -> Set.Set (ObjectId.ObjectId, CounterKind.CounterKind keyword)
+countersContested = wantedTwice . fmap (Set.unions . fmap (Map.keysSet . CounterClaim.carried))
+
 -- CR 609.3: how many of these pools can each give an object of its own. Greedy,
 -- which is exact: the sets of pools a matching serves are a matroid's
 -- independent sets, so every maximal one is a largest.
@@ -151,7 +181,7 @@ sparing later pool =
 -- already asked it, for that function's reason.
 assignable :: [Claim.Claim] -> Bool
 assignable claims =
-  let shared = objectsWantedTwice (fmap Claim.pool claims)
+  let shared = wantedTwice (fmap Claim.pool claims)
       selective = do
         claim <- claims
         Just selection <- [Claim.selection claim]
@@ -333,19 +363,19 @@ reaching need candidates
                   pure (if taken > 0 then (index, Integer.toNaturalSaturating taken) : completion else completion)
              in finishing <> partial
 
--- The objects that appear in two or more of these pools -- what makes a pool
+-- What appears in two or more of these pools -- what makes a pool
 -- meet another one. Counted rather than compared pairwise, so this is linear in
 -- the pools' total size where the pairwise question is quadratic.
-objectsWantedTwice :: [Set.Set ObjectId.ObjectId] -> Set.Set ObjectId.ObjectId
-objectsWantedTwice pools =
+wantedTwice :: (Ord a) => [Set.Set a] -> Set.Set a
+wantedTwice pools =
   Map.keysSet
     . Map.filter (> (1 :: Natural.Type.Natural))
     $ Map.fromListWith
       (+)
       ( do
           pool <- pools
-          oid <- Set.toList pool
-          pure (oid, 1)
+          each <- Set.toList pool
+          pure (each, 1)
       )
 
 -- The same question asked of whole CLAIMS rather than of one axis's merged

@@ -1445,8 +1445,8 @@ demandsNoManaSpec s registry = Spec.describe s "a cost demanding no mana" $ do
         tapping = Claim.Type.MkClaim {Claim.Type.axis = ClaimAxis.Tapping, Claim.Type.pool = Set.singleton elfId, Claim.Type.count = 1, Claim.Type.selection = Nothing}
         ask life energy claims symbols =
           let cost = ManaCost.MkManaCost symbols
-           in ( Mana.canPayCommittingGiven (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses sources pcs S.alice life energy claims cost gs,
-                not (Foldable.null (Mana.payableResolutionsGiven (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses sources pcs S.alice life energy claims cost gs))
+           in ( Mana.canPayCommittingGiven (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses sources pcs S.alice life energy [] claims cost gs,
+                not (Foldable.null (Mana.payableResolutionsGiven (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses sources pcs S.alice life energy [] claims cost gs))
               )
     Spec.assertBool s (not (Foldable.null (Mana.sourceIds sources))) "the board offers sources for the walk to take"
     Spec.assertEqWith s "nothing committed pays" (ask 0 0 [] []) (True, True)
@@ -1486,8 +1486,8 @@ plainSourcesSpec s registry = Spec.describe s "plain sources" $ do
         tapping oid = Claim.Type.MkClaim {Claim.Type.axis = ClaimAxis.Tapping, Claim.Type.pool = Set.singleton oid, Claim.Type.count = 1, Claim.Type.selection = Nothing}
         ask life energy claims symbols =
           let cost = ManaCost.MkManaCost symbols
-           in ( Mana.plainPayable (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses sources S.alice life energy claims cost gs,
-                not (Foldable.null (Mana.payableResolutionsGiven (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses sources pcs S.alice life energy claims cost gs))
+           in ( Mana.plainPayable (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses sources S.alice life energy [] claims cost gs,
+                not (Foldable.null (Mana.payableResolutionsGiven (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses sources pcs S.alice life energy [] claims cost gs))
               )
         red = ManaSymbol.OfType (ManaType.Colored Color.Red)
         green = ManaSymbol.OfType (ManaType.Colored Color.Green)
@@ -1597,7 +1597,7 @@ askCeiling gs symbols =
       clauses = Mana.costClausesFor ManaSpending.AsProduced (Mana.sourceClauses sources) S.alice (PaymentSubject.ForNeither Nothing ManaNarrowing.none) gs
       cost = ManaCost.MkManaCost symbols
    in ( Mana.ceilingAdmits ManaSpending.AsProduced clauses sources S.alice cost gs,
-        not (Foldable.null (Mana.payableResolutionsGiven (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses sources pcs S.alice 0 0 [] cost gs))
+        not (Foldable.null (Mana.payableResolutionsGiven (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses sources pcs S.alice 0 0 [] [] cost gs))
       )
 
 -- Activates the ALTAR and nothing else, pays its {B} off the Birds, and asks the

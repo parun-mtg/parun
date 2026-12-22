@@ -64,14 +64,14 @@ function note(line) {
   }
 }
 
-// The settings menu: theme (the system's unless one is picked), card size
-// and motion, each kept and applied as an attribute of the page's root. It
+// The settings menu: theme (the system's unless one is picked), card size,
+// motion and reminder text, each kept and applied as an attribute of the page's root. It
 // opens from the game's turn bar (data-settings), else from its own button.
 const settingsButton = document.getElementById("settings-button");
 const settings = document.getElementById("settings");
 const dark = matchMedia("(prefers-color-scheme: dark)");
 const systemTheme = () => (dark.matches ? "dark" : "light");
-const chosen = { theme: localStorage.getItem("parun-theme") ?? "system", density: document.documentElement.dataset.density, motion: document.documentElement.dataset.motion, notify: localStorage.getItem("parun-notify") === "on" && "Notification" in window && Notification.permission === "granted" ? "on" : "off" };
+const chosen = { theme: localStorage.getItem("parun-theme") ?? "system", density: document.documentElement.dataset.density, motion: document.documentElement.dataset.motion, reminder: document.documentElement.dataset.reminder, notify: localStorage.getItem("parun-notify") === "on" && "Notification" in window && Notification.permission === "granted" ? "on" : "off" };
 for (const [name, value] of Object.entries(chosen)) {
   const input = settings.querySelector(`input[name="${name}"][value="${value}"]`);
   if (input) input.checked = true;
@@ -204,7 +204,11 @@ let arrived = [];
 // Writes a prop. An input's value and checkedness stop following their
 // attributes once the user has touched the control, so those go in as DOM
 // properties too, and only when they differ, to leave a caret where it is.
+// A pile the view holds open (Parun.Web.Board's opening) is afterwards as
+// the player left it: open if it was before and they have not closed it.
+const heldOpen = new WeakMap();
 function setProp(element, name, value) {
+  if (name === "open" && element.tagName === "DETAILS") heldOpen.set(element, element.open);
   element.setAttribute(name, value);
   if (name === "value" && ["INPUT", "TEXTAREA", "SELECT"].includes(element.tagName)) {
     if (element.value !== value) element.value = value;
@@ -215,7 +219,9 @@ function setProp(element, name, value) {
 
 // Removes a prop, with the property that setProp wrote beside it.
 function removeProp(element, name) {
+  const stays = name === "open" && element.tagName === "DETAILS" && element.open && heldOpen.get(element);
   element.removeAttribute(name);
+  if (stays) element.open = true;
   if (name === "value" && ["INPUT", "TEXTAREA"].includes(element.tagName)) {
     if (element.value !== "") element.value = "";
   } else if ((name === "checked" && element.tagName === "INPUT") || (name === "selected" && element.tagName === "OPTION")) {

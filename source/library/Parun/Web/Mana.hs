@@ -7,10 +7,13 @@ module Parun.Web.Mana where
 
 import qualified Control.Monad as Monad
 import qualified Data.Char as Char
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Text as Text
 import qualified Numeric
 import qualified Parun.Extra.Text as Text.Extra
+import qualified Parun.Oracle.Normalise as Normalise
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaCost as ManaCost
@@ -32,6 +35,28 @@ rich t =
                in case drawn of
                     Just html | not (Text.null closing) -> plain <> [html] <> rich (Text.drop 1 closing)
                     _ -> plain <> [Element.text (Text.singleton opening)] <> rich afterOpening
+
+-- | A face's Oracle text, given a line each: a paragraph with these classes for
+-- each line that says anything, its symbols drawn and its reminder text (CR
+-- 207.2a) marked for the page's setting to hide, the paragraph too where it is
+-- all reminder text. Text that is nothing but reminder text is left unmarked,
+-- so hiding never blanks a card (Forest).
+oracle :: [String] -> [Text.Text] -> [Html.Html msg]
+oracle classes texts =
+  let whole = Text.intercalate (Text.singleton '\n') texts
+      breaks = Text.isPrefixOf (Text.singleton '\n') . snd
+      blank = Text.null . Text.strip
+      marking = not (blank (Normalise.withoutReminders whole))
+      draw (reminding, t)
+        | marking && reminding = [Element.el "span" ["reminder"] [] (rich t)]
+        | otherwise = rich t
+      paragraph pieces =
+        let reminding = marking && Foldable.all (\(x, t) -> x || blank t) pieces
+         in Element.el "p" (classes <> (Monad.guard reminding *> ["reminder"])) [] (Foldable.concatMap draw pieces)
+   in fmap paragraph
+        . filter (Foldable.any (not . blank . snd))
+        . NonEmpty.groupBy (\x y -> breaks x == breaks y)
+        $ Normalise.reminders whole
 
 -- | A cost's symbols, drawn.
 cost :: ManaCost.ManaCost -> Html.Html msg

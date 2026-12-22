@@ -1226,7 +1226,7 @@ paymentSource pid cost candidates gs =
       clauses = Engine.Mana.costClausesFor ManaSpending.AsProduced (Engine.Mana.sourceClauses swept) pid (PaymentSubject.ForNeither Nothing ManaNarrowing.none) gs
       sources = Engine.Mana.manaSourcesGiven Set.empty Engine.Cost.manaActivations grants pcs off (Engine.PlayerEffect.applying pid gs) pid gs
       tapping oid = Claim.MkClaim {Claim.axis = ClaimAxis.Tapping, Claim.pool = Set.singleton oid, Claim.count = 1, Claim.selection = Nothing}
-      paysWithout aside = Engine.Mana.canPayCommittingGiven (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses swept pcs pid 0 0 (fmap tapping aside) cost gs
+      paysWithout aside = Engine.Mana.canPayCommittingGiven (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses swept pcs pid 0 0 [] (fmap tapping aside) cost gs
       needed candidate =
         let aside = Foldable.foldl' (\kept source -> if paysWithout (source : kept) then source : kept else kept) [] (filter (/= candidate) sources)
          in paysWithout aside && not (paysWithout (candidate : aside))

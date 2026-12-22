@@ -64,6 +64,7 @@ import qualified Parun.Types.AbilitySticker as AbilitySticker
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
+import qualified Parun.Types.ActivationRestriction as ActivationRestriction
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AgainstExiledPile as AgainstExiledPile
 import qualified Parun.Types.AgainstLastCardExiledWith as AgainstLastCardExiledWith
@@ -720,7 +721,7 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
               lent card = let copied = lenderOf card in filter (lendsKind only loyalty) (intrinsicManaAbilitiesOf copied <> filter (AbilityZone.grantFunctionsIn Zone.Battlefield (PC.delayedAbilities copied) zone) (PC.activatedAbilities copied))
               gained = foldMap (\card -> fmap (named card) (lent card)) cards
               restricted a = a {ActivatedAbility.restrictions = ActivatedAbility.restrictions a <> extra}
-              keywords card = fmap (\(k, n) -> LentKeyword.MkLentKeyword k n (Binding.acquiredFrom card Nothing) triggered extra) (filter (\(k, n) -> Keyword.lends triggered k n && not (barred (PC.barredKeywords pc) k)) (Map.toAscList (PC.keywords (lenderOf card))))
+              keywords card = filter (not . barred (PC.barredKeywords pc) . LentKeyword.keyword) (lentKeywordsOf triggered extra card (lenderOf card))
               fired = if triggered then foldMap (\card -> fst (lentTriggersOf card (lenderOf card))) cards else []
               armable card = snd (lentTriggersOf card (lenderOf card))
               costRows = foldMap (\card -> fmap ((,) stamp) (lentCostRows card (fmap (named card) (lent card)) (keywords card) (lenderOf card))) cards
@@ -1203,23 +1204,48 @@ freezesLend from = case from of
   LentCards.OnTheBattlefield -> True
   LentCards.Bound -> True
 
+-- | CR 702.1 / 702.1d: the keywords a lend takes off a lender with these
+-- characteristics, its own and those it was itself lent, each named for
+-- `lender` as a named ability is (Binding.acquiredFrom) and gaining the lend's
+-- restrictions. One lent without its triggered abilities passes on none. The
+-- scenarios marvin-murderous-mimic/marvin-equips-for-less-with-a-plate-armor-trazyn-has
+-- and grell-philosopher-s-horror-equips-for-less-with-a-plate-armor-trazyn-has
+-- prove the second half, for a static lend and a resolving one.
+lentKeywordsOf :: Bool -> [ActivationRestriction.ActivationRestriction] -> ObjectId.ObjectId -> PC.ProjectedCharacteristics -> [LentKeyword.LentKeyword]
+lentKeywordsOf triggered extra lender pc =
+  let own = fmap (\(k, n) -> LentKeyword.MkLentKeyword k n (Binding.acquiredFrom lender Nothing) triggered extra) (Map.toAscList (PC.keywords pc))
+      relent l =
+        l
+          { LentKeyword.lender = Binding.acquiredFrom lender (Just (LentKeyword.lender l)),
+            LentKeyword.triggered = triggered && LentKeyword.triggered l,
+            LentKeyword.restrictions = LentKeyword.restrictions l <> extra
+          }
+   in filter (\l -> Keyword.lends (LentKeyword.triggered l) (LentKeyword.keyword l) (LentKeyword.instances l)) (own <> fmap relent (PC.lentKeywords pc))
+
 -- CR 113.2c / 201.5a / 607.5: an activated ability `src` grants `receiver`,
 -- named for its granter (Binding.acquiredFrom) where another object lends it,
 -- a rider counts its activations or a quantity of it reads the granter by
--- slot (readsGranter). A resolving lend has already named the counted one, and
--- its cost instruction with it (lentCostRows).
+-- slot (readsGranter). An ability a resolving lend named (Resolve.Common's
+-- expandGrant) keeps that name on every receiver: CR 609.4b's "those abilities"
+-- (ActivationScope.lentBy) reads the resolving ability off it, and
+-- Binding.setGranter the first granter. The scenarios
+-- grell-philosopher-s-horror-pays-a-lent-ability-as-any-color-with-blue and
+-- quicksilver-elemental-counts-the-arrows-on-the-aura-that-granted-a-gained-ability
+-- prove it.
 namedForGranter :: ObjectId.ObjectId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
 namedForGranter src receiver a
-  | src /= receiver || (Keyword.countsActivations a && not (Foldable.any Binding.isAcquired (ActivatedAbility.name a))) || readsGranter (ActivatedAbility.modal a) = a {ActivatedAbility.name = Just (Binding.acquiredFrom src (ActivatedAbility.name a))}
+  | Foldable.any Binding.isAcquired (ActivatedAbility.name a) = a
+  | src /= receiver || Keyword.countsActivations a || readsGranter (ActivatedAbility.modal a) = a {ActivatedAbility.name = Just (Binding.acquiredFrom src (ActivatedAbility.name a))}
   | otherwise = a
 
 -- CR 602.1b: a player ability `src` grants `receiver`, renamed as
 -- namedForGranter renames the activated ability whose cost it modifies: The
--- Dominion Bracelet's "This ability costs {X} less to activate". A keyword's
--- is left alone, as GainLentKeyword leaves the keyword's own name.
+-- Dominion Bracelet's "This ability costs {X} less to activate". One a
+-- resolving lend named (lentCostRows) is left alone, as its ability is, and so
+-- is a keyword's, as GainLentKeyword leaves the keyword's own name.
 costRowForGranter :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerStaticAbility.PlayerStaticAbility -> PlayerStaticAbility.PlayerStaticAbility
 costRowForGranter src receiver row = case costInstruction row of
-  Just (_, criteria) | src /= receiver && Maybe.isNothing (ActivationCriteria.grantedBy criteria) -> lentCostRow src row
+  Just (_, criteria) | src /= receiver && Maybe.isNothing (ActivationCriteria.grantedBy criteria) && not (Foldable.any Binding.isAcquired (ActivationCriteria.whichAbility criteria)) -> lentCostRow src row
   _ -> row
 
 -- CR 602.1b: the modifier and criteria of a player ability that is an

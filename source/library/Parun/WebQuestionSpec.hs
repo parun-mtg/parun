@@ -114,6 +114,7 @@ import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaRestriction as ManaRestriction
+import qualified Parun.Types.ManaRetention as ManaRetention
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
@@ -150,6 +151,7 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.Reply as R
 import qualified Parun.Types.Request as Request
+import qualified Parun.Types.RevealWindow as RevealWindow
 import qualified Parun.Types.RollReading as RollReading
 import qualified Parun.Types.RoomHalf as RoomHalf
 import qualified Parun.Types.ScenarioFailure as Failure
@@ -173,10 +175,12 @@ import qualified Parun.Types.WordFamily as WordFamily
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Web.Board as Board
 import qualified Parun.Web.Card as Card
+import qualified Parun.Web.Diff as Diff
 import qualified Parun.Web.Ending as Ending
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Log as Log
 import qualified Parun.Web.Mana as Web.Mana
+import qualified Parun.Web.Patch as Patch
 import qualified Parun.Web.Question as Question.Web
 import qualified Parun.Web.Replay as Replay
 import qualified Parun.Web.Side as Side
@@ -243,7 +247,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
           found@(Html.MkElement node) <- Html.elements tag html
           Monad.guard (Html.propertyOf (Text.pack "class") node == Just (Text.pack cls))
           pure (f found)
-        reminder pool = [Text.pack ("You have " <> pool <> " unspent. It empties when this step ends.")]
+        reminder pool = [Text.pack ("You have " <> pool <> " unspent. It empties when this phase ends.")]
         of' = ManaUnit.plain . ManaType.Colored
         mixed = [of' Color.Green, of' Color.Blue, of' Color.Green, of' Color.Blue, of' Color.Blue, ManaUnit.plain ManaType.Colorless]
         single = [of' Color.Red]
@@ -646,6 +650,32 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "a one-face card: one side" (fmap Side.standing bears) [Side.MkCurrent]
     Spec.assertEqWith s "a one-face card: one card, unlabelled" (count "faced" sheet + count "<article" sheet + count "face-label" sheet) 0
 
+  Spec.it s "CR 207.2a the sheet marks reminder text, and none where a face says nothing else" $ do
+    let sheetOf name = do
+          printing <- S.printingOf s registry name
+          let (oid, gs) = S.addPermanent printing S.alice (Setup.emptyGame S.bothPlayers)
+              card = Printing.card printing
+              view = PlayerView.viewFor S.alice gs
+              lookUp n = Right (if Foldable.any ((== n) . Face.name) (Card.Type.faces card) then Just card else Nothing) :: Either () (Maybe Card.Type.Card)
+          o <- maybe (Spec.assertFailure s (name <> ": not in view")) pure (Wording.recalled view oid)
+          sides <- either (Spec.assertFailure s . show) pure (Card.sidesOf lookUp o)
+          pure (\note -> Html.toText (Card.sheet Wording.unnamed Map.empty view o (Card.MkReading oid (fmap (\side -> side {Side.text = note <> Side.text side}) sides) True) [] ()))
+        says name sheet wanted = Spec.assertBool s (Text.isInfixOf (Text.pack wanted) sheet) (name <> ": " <> wanted <> " in " <> Text.unpack sheet)
+        unmarked name sheet = do
+          says name sheet "<p>(<span class=\"ms\""
+          Spec.assertBool s (not (Text.isInfixOf (Text.pack "class=\"reminder\"") sheet)) (name <> ": nothing marked")
+    angel <- sheetOf "Serra Angel"
+    says "Serra Angel" (angel []) "<p>Flying</p><p>Vigilance<span class=\"reminder\"> (Attacking doesn't cause this creature to tap.)</span></p>"
+    forest <- sheetOf "Forest"
+    unmarked "Forest" (forest [])
+    unmarked "Forest under the out-of-date note" (forest [Card.outOfDate])
+    savannah <- sheetOf "Savannah"
+    unmarked "Savannah" (savannah [])
+    saga <- sheetOf "The Mending of Dominaria"
+    says "a Saga" (saga []) "<p class=\"reminder\"><span class=\"reminder\">(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)</span></p><p>I, II"
+    scientists <- sheetOf "Those Old Scientists"
+    says "Those Old Scientists" (scientists []) "<p class=\"reminder\"><span class=\"reminder\">(As this Saga enters and after your draw</span></p><p class=\"reminder\"><span class=\"reminder\">step, add a lore counter. Sacrifice after III.)</span></p><p>I "
+
   Spec.it s "CR 604.1 an ability a permanent's own static ability grants it reads as printed: a Sliver and Karlov Watchdog alone"
     . Foldable.for_ ["Karlov Watchdog", "Sentinel Sliver"]
     $ \name -> do
@@ -936,6 +966,73 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "opening to each, the Aura after its host" (fmap objectsIn piles) [fmap token [host, aura, other]]
     Spec.assertBool s (not (Text.isInfixOf (Text.pack "row phased") (Html.toText page))) "no row of tiles"
 
+  Spec.describe s "CR 402.3 another seat's hand is a chip opening to the cards seen and a back for each of the rest" $ do
+    let marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing)
+        pageOf gs = Board.view Wording.unnamed marks Map.empty (PlayerView.viewFor S.alice gs)
+        token = Text.pack . show . ObjectId.unwrap
+        -- Bob's hand of a creature, a land and a spell, by id.
+        dealt = do
+          held <- traverse (S.printingOf s registry) ["Grizzly Bears", "Forest", "Lightning Bolt"]
+          let deal (ids, g) printing = let (oid, g') = S.addObjectIn Zone.Hand printing S.bob g in (ids <> [oid], g')
+          pure (Foldable.foldl' deal ([], inMain (Setup.emptyGame S.bothPlayers)) held)
+        seen oid gs = gs {GameState.objects = Map.adjust (\o -> o {Object.revealed = Set.singleton RevealWindow.UntilPriority}) oid (GameState.objects gs)}
+        property name html = case html of
+          Html.MkElement node -> Html.propertyOf (Text.pack name) node
+          Html.MkText _ -> Nothing
+        handsOf page = filter (Foldable.any (Text.isPrefixOf (Text.pack "Hand, ") . Html.spoken) . Html.elements (Text.pack "summary")) (Html.elements (Text.pack "details") page)
+        objectsIn = Maybe.mapMaybe (property "data-object") . Html.elements (Text.pack "button")
+        backsIn = filter ((== Just (Text.pack "card-back")) . property "class") . Html.elements (Text.pack "span")
+        chipsOf hands = fmap Html.spoken (foldMap (Html.elements (Text.pack "summary")) hands)
+        heldOpen = Maybe.isJust . property "open"
+    Spec.it s "CR 701.20a every card under Telepathy, with no back" $ do
+      telepathy <- S.printingOf s registry "Telepathy"
+      (ids, g) <- dealt
+      let page = pageOf (snd (S.addPermanent telepathy S.alice g))
+          hands = handsOf page
+      Spec.assertEqWith s "the chip" (chipsOf hands) [Text.pack "Hand, 3 cards, 3 seen"]
+      Spec.assertEqWith s "every card a tile" (fmap (Set.fromList . objectsIn) hands) [Set.fromList (fmap token ids)]
+      Spec.assertEqWith s "no backs" (Foldable.length (foldMap backsIn hands)) 0
+      Spec.assertBool s (not (Text.isInfixOf (Text.pack "Seen in hand") (Html.toText page))) "no strip"
+    Spec.it s "CR 400.2 only backs where none is seen, naming no card or object" $ do
+      (_, g) <- dealt
+      let hands = handsOf (pageOf g)
+          source = foldMap Html.toText hands
+      Spec.assertEqWith s "the chip" (chipsOf hands) [Text.pack "Hand, 3 cards"]
+      Spec.assertEqWith s "a back each" (Foldable.length (foldMap backsIn hands)) 3
+      Spec.assertEqWith s "one name for them all" (Maybe.mapMaybe (property "aria-label") (foldMap (Html.elements (Text.pack "div")) hands)) [Text.pack "3 unseen cards"]
+      Spec.assertEqWith s "nothing telling" (filter (\x -> Text.isInfixOf (Text.pack x) source) ["data-object", "<button", "Grizzly Bears", "Forest", "Lightning Bolt"]) []
+      Spec.assertEqWith s "closed" (fmap heldOpen hands) [False]
+    Spec.it s "CR 701.20a a tile for the one card revealed, and backs for the others" $ do
+      (ids, g) <- dealt
+      let hands = handsOf (pageOf (Foldable.foldl' (flip seen) g (take 1 ids)))
+      Spec.assertEqWith s "the chip" (chipsOf hands) [Text.pack "Hand, 3 cards, 1 seen"]
+      Spec.assertEqWith s "the tile" (foldMap objectsIn hands) (fmap token (take 1 ids))
+      Spec.assertEqWith s "the backs" (Foldable.length (foldMap backsIn hands)) 2
+    Spec.it s "an empty hand is a plain chip, as the seat's own is" $ do
+      bears <- S.printingOf s registry "Grizzly Bears"
+      let page = pageOf (snd (S.addObjectIn Zone.Hand bears S.alice (inMain (Setup.emptyGame S.bothPlayers))))
+      Spec.assertEqWith s "no pile" (Foldable.length (Html.elements (Text.pack "details") page)) 0
+    Spec.it s "a prompt offering a card in it holds it open, whether or not a tap on the table picks one" $ do
+      telepathy <- S.printingOf s registry "Telepathy"
+      (ids, g) <- dealt
+      let (source, gs) = S.addPermanent telepathy S.alice g
+          decider = Decider.MkDecider S.alice
+          asked request = fmap heldOpen (handsOf (Question.Web.view Wording.unnamed request Question.Web.blank))
+      Spec.assertEqWith s "one of its cards, by the prompt's own tiles" (asked (requestFor gs (Prompt.ChooseCardFromAmong decider S.alice source (NonEmpty.fromList ids)))) [True]
+      Spec.assertEqWith s "cards picked on the table" (asked (requestFor gs (Prompt.ChooseDiscard decider S.alice ids 1 Seq.empty))) [True]
+      Spec.assertEqWith s "none of them" (asked (requestFor gs (Prompt.ChooseAction decider S.alice [Action.Pass]))) [False]
+    Spec.it s "a chip coming or going before it leaves its node, and so the player's opening of it" $ do
+      (_, g) <- dealt
+      let held who = pageOf g {GameState.turn = (GameState.turn g) {TurnRegisters.priority = who}}
+          built patch = case patch of
+            Patch.MkReplace _ html -> [html]
+            Patch.MkAppend _ html -> Foldable.toList html
+            Patch.MkArrange _ sources -> foldMap (\source -> case source of Patch.MkCreated html -> [html]; Patch.MkKept _ -> []) sources
+            _ -> []
+          remade a b = Foldable.length (foldMap (Html.elements (Text.pack "details")) (foldMap built (Diff.diff (held a) (held b))))
+      Spec.assertEqWith s "bob taking priority" (remade Nothing (Just S.bob)) 0
+      Spec.assertEqWith s "and passing it" (remade (Just S.bob) Nothing) 0
+
   Spec.it s "CR 509.1h a blocked attacker has its own tile, so the block's arrow finds it, while alike unblocked attackers share one" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
     let (first, b1) = S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers)
@@ -1006,6 +1103,28 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (not (Text.isInfixOf (Text.pack "Still yours after you pass") (reminder [cast]))) "and with nothing lapsing, nothing is headed"
     Spec.assertBool s (Text.isInfixOf (Text.pack "Gone once you pass or end the turn</h3><div class=\"actions\"><button type=\"button\" data-pending=\"Playing\x2026\">Play Mountain</button></div><h3 class=\"subhead\">Still yours after you pass</h3><div class=\"actions\"><button type=\"button\" data-pending=\"Casting\x2026\">Cast Shock</button>") (reminder [cast, Action.Play land Nothing])) "CR 305.1: the land play lapses, the instant under the other heading"
     Spec.assertBool s (not (Text.isInfixOf (Text.pack "you can still") (reminder [cast, Action.Play land Nothing]))) "the buttons are the reminder: no banner repeats them"
+
+  Spec.it s "CR 106.4 / 500.5 the unspent mana reminder names only the mana that empties" $ do
+    bears <- S.printingOf s registry "Grizzly Bears"
+    omnath <- S.printingOf s registry "Omnath, Locus of Mana"
+    upwelling <- S.printingOf s registry "Upwelling"
+    kruphix <- S.printingOf s registry "Kruphix, God of Horizons"
+    let green = ManaUnit.plain (ManaType.Colored Color.Green)
+        blue = ManaUnit.plain (ManaType.Colored Color.Blue)
+        said phase units printing =
+          let (_, gs) = S.addPermanent printing S.alice (Setup.emptyGame S.bothPlayers)
+              floated = gs {GameState.manaPool = Map.singleton S.alice (Mana.Type.MkMana units), GameState.turn = (GameState.turn gs) {TurnRegisters.phase = phase}}
+              view = Question.Web.view Wording.unnamed (requestFor floated (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])) Question.Web.blank
+           in filter (Text.isInfixOf (Text.pack "unspent")) (fmap Html.spoken (Html.elements (Text.pack "p") view))
+        reminder mana window = [Text.pack ("You have " <> mana <> " unspent. It empties when this " <> window <> " ends.")]
+        inMainPhase = said Phase.PrecombatMain [green, green, blue]
+        combatLong step = said (Phase.Combat step) [green {ManaUnit.retention = ManaRetention.UntilEndOfCombat}, blue] bears
+    Spec.assertEqWith s "Grizzly Bears: all of it" (inMainPhase bears) (reminder "1 blue, 2 green" "phase")
+    Spec.assertEqWith s "Omnath: only the blue" (inMainPhase omnath) (reminder "1 blue" "phase")
+    Spec.assertEqWith s "Upwelling: none of it" (inMainPhase upwelling) []
+    Spec.assertEqWith s "CR 614.1a Kruphix: none, it becomes colorless" (inMainPhase kruphix) []
+    Spec.assertEqWith s "mana kept until end of combat outlasts the declare attackers step" (combatLong CombatStep.DeclareAttackers) (reminder "1 blue" "step")
+    Spec.assertEqWith s "CR 500.5a and empties with the end of combat step" (combatLong CombatStep.EndOfCombat) (reminder "1 blue, 1 green" "step")
 
   Spec.it s "an answering button says what it does while the engine works: Casting, Activating, Passing" $ do
     shock <- S.printingOf s registry "Shock"

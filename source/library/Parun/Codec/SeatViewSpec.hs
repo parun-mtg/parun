@@ -12,9 +12,12 @@ import qualified Parun.Codec.SeatView as SeatView
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Departure as Departure
 import qualified Parun.Types.DraftNote as DraftNote
 import qualified Parun.Types.Mana as Mana
+import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.PlayerDesignation as PlayerDesignation
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.SeatView as SeatView
@@ -73,6 +76,12 @@ spec s = Spec.describe s "Parun.Codec.SeatView" $ do
       SeatView.codec
       testSeat {SeatView.ante = [ObjectViewSpec.hidden]}
       (Common.withMembers testSeatJson ("\"ante\":[" <> ObjectViewSpec.hiddenJson <> "]"))
+  Spec.it s "CR 500.5 the mana the pool would lose" $
+    Common.assertCodec
+      s
+      SeatView.codec
+      testSeat {SeatView.emptying = Mana.MkMana [ManaUnit.plain (ManaType.Colored Color.Green)]}
+      (Common.withMembers testSeatJson "\"emptying\":[{\"manaType\":{\"type\":\"Colored\",\"value\":\"Green\"},\"tags\":[],\"retention\":\"Ordinary\",\"restriction\":null,\"rider\":null,\"sourceChoices\":null}]")
   Spec.it s "has a schema" $ Common.assertHasSchema s SeatView.codec
 
 -- A seat whose hand shows one of its three cards.
@@ -93,6 +102,7 @@ testSeat =
       SeatView.exile = [],
       SeatView.ante = [],
       SeatView.manaPool = Mana.MkMana [],
+      SeatView.emptying = Mana.MkMana [],
       SeatView.ringTemptations = 0,
       SeatView.speed = Nothing,
       SeatView.designations = Set.empty,

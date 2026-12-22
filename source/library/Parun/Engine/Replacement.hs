@@ -30,6 +30,7 @@ module Parun.Engine.Replacement where
 import qualified Control.Applicative as Applicative
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
@@ -54,6 +55,7 @@ import qualified Parun.Engine.Expiry as Expiry.Engine
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Interchangeable.Mentions as Mentions
+import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.ManaFilter as ManaFilter
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Plane as Plane
@@ -129,7 +131,9 @@ import qualified Parun.Types.EntryOption as EntryOption
 import qualified Parun.Types.EntryPrice as EntryPrice
 import qualified Parun.Types.EntryR as EntryR
 import qualified Parun.Types.EntryRewrite as EntryRewrite
+import qualified Parun.Types.EntryRun as EntryRun
 import qualified Parun.Types.EventShape as EventShape
+import qualified Parun.Types.ExileFromGraveyard as ExileFromGraveyard
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.ExtraTurn as ExtraTurn
 import qualified Parun.Types.Facing as Facing
@@ -1789,13 +1793,12 @@ subsetsOf n candidates = case (n, candidates) of
   (_, x : xs) -> fmap (x :) (subsetsOf (n - 1) xs) <> subsetsOf n xs
 
 -- CR 614.12b with CR 614.13a: can every demand, each a count out of its own
--- candidates, still be paid from what `used` has not already taken, no
--- permanent paying twice?
-jointlyPayable :: Set.Set ObjectId.ObjectId -> [(Natural.Type.Natural, [ObjectId.ObjectId])] -> Bool
-jointlyPayable used demands = case demands of
+-- candidates, be paid together, no permanent paying twice?
+jointlyPayable :: [(Natural.Type.Natural, [ObjectId.ObjectId])] -> Bool
+jointlyPayable demands = case demands of
   [] -> True
   (n, pool) : rest ->
-    Foldable.any (\chosen -> jointlyPayable (used <> Set.fromList chosen) rest) (subsetsOf n (filter (\x -> Set.notMember x used) pool))
+    Foldable.any (\chosen -> jointlyPayable (fmap (fmap (filter (\x -> Foldable.notElem x chosen))) rest)) (subsetsOf n pool)
 
 matchesPutter :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> CounterSubject.CounterSubject -> CounterCause.CounterCause -> Bool
 matchesPutter gs candidate subject cause = case (subject, cause) of
@@ -3401,25 +3404,31 @@ data EntryPool = OnBattlefield | InGraveyards | InExile | InHands | LifeTotals |
 -- controls or owns ("you control", "your graveyard").
 -- `shared` is the part of `removes` another seat's member can spend from
 -- too: not a sacrifice's battlefield, since a player sacrifices only their own
--- permanents (CR 701.21a).
+-- permanents (CR 701.21a). `takes` is the permanents the row can take off the
+-- battlefield, every one where it runs a card's effects that do more than
+-- choose (Ixidron turns them face down), and `strips` those it can take
+-- counters from: what a row of a permanent already there is judged by
+-- (`outsideChanged`).
 data EntryAccess = MkEntryAccess
   { removes :: Set.Set EntryPool,
     adds :: Set.Set EntryPool,
     records :: Set.Set EntryPool,
     ownRecords :: Set.Set EntryPool,
-    shared :: Set.Set EntryPool
+    shared :: Set.Set EntryPool,
+    takes :: Set.Set ObjectId.ObjectId,
+    strips :: Set.Set ObjectId.ObjectId
   }
   deriving (Eq, Show)
 
 instance Semigroup EntryAccess where
-  MkEntryAccess r a c y o <> MkEntryAccess r' a' c' y' o' = MkEntryAccess (r <> r') (a <> a') (c <> c') (y <> y') (o <> o')
+  MkEntryAccess r a c y o t s <> MkEntryAccess r' a' c' y' o' t' s' = MkEntryAccess (r <> r') (a <> a') (c <> c') (y <> y') (o <> o') (t <> t') (s <> s')
 
 instance Monoid EntryAccess where
-  mempty = MkEntryAccess Set.empty Set.empty Set.empty Set.empty Set.empty
+  mempty = MkEntryAccess Set.empty Set.empty Set.empty Set.empty Set.empty Set.empty Set.empty
 
 -- Every pool read and changed: a row whose work is a card's own effects.
 touchesEverything :: EntryAccess
-touchesEverything = let every = Set.fromList [minBound .. maxBound :: EntryPool] in MkEntryAccess every every every Set.empty every
+touchesEverything = let every = Set.fromList [minBound .. maxBound :: EntryPool] in mempty {removes = every, adds = every, records = every, shared = every}
 
 -- Every pool read: an opponent's choice, or a condition of the board.
 seeingEverything :: EntryAccess
@@ -3436,14 +3445,20 @@ seeingEverything = mempty {records = records touchesEverything}
 -- (Thunder-Thrash Elder beside Gorger Wurm), though not a sacrifice of
 -- "each" one, which is no choice (Sheltered Valley); between two seats the first takes
 -- its pick first from a pool both can spend from. What `first` adds to a pool
--- `second` spends from is no candidate for it (CR 614.13a).
-entryConflicts :: (PlayerId.PlayerId, EntryAccess) -> (PlayerId.PlayerId, EntryAccess) -> Bool
-entryConflicts (seat, first) (otherSeat, second) =
-  let meets x y = not (Set.null (Set.intersection x y))
+-- `second` spends from is no candidate for it (CR 614.13a). Or `first` can
+-- change what a permanent already there does to `second`'s entry (`changedBy`).
+entryConflicts :: EntryMember -> EntryMember -> Bool
+entryConflicts firstMember secondMember =
+  let seat = memberSeat firstMember
+      first = memberAccess firstMember
+      otherSeat = memberSeat secondMember
+      second = memberAccess secondMember
+      meets x y = not (Set.null (Set.intersection x y))
       reaching = if seat == otherSeat then removes first else shared first
    in meets (removes first <> adds first) (records second)
         || meets (reaching <> adds first) (ownRecords second)
         || (seat /= otherSeat && meets (shared first) (removes second))
+        || changedBy secondMember first
 
 -- What an entry row touches (`EntryAccess`), read against the board it would
 -- enter: a copy entry (CR 707.5) records its domain and may take on any
@@ -3455,9 +3470,9 @@ entryConflicts (seat, first) (otherSeat, second) =
 -- by `seat` for `oid` that can take a permanent with a static ability also
 -- changes the state of the permanents it affects (`Elsewhere`), another
 -- seat's included (Thunder-Thrash Elder devouring Goblin King beside a
--- teammate's Frontier Mastodon).
-entryAccess :: GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> EntryAccess
-entryAccess gs seat oid =
+-- teammate's Frontier Mastodon). `counting` is what a count of counters reads.
+entryAccess :: (Quantity.Type.Quantity -> EntryAccess) -> GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> EntryAccess
+entryAccess counting gs seat oid =
   let row onCopy effect = case effect of
         ReplacementEffect.EntryR (EntryR.MkEntryR _ rewrite) -> go onCopy rewrite
         _ -> mempty
@@ -3516,7 +3531,9 @@ entryAccess gs seat oid =
            in paid <> foldMap conditionAccess (OrTapped.unless orTapped) <> countsFrom (OrTapped.counters orTapped)
         EntryRewrite.PayAnyLife _ -> spending [LifeTotals] []
         EntryRewrite.EntersTransformed -> mempty
-        EntryRewrite.RunEffects _ _ -> touchesEverything
+        EntryRewrite.RunEffects EntryRun.AsEnters effects -> touchesEverything {takes = if Foldable.all Children.choosesOnly effects then Set.empty else GameState.battlefield gs}
+        -- Runs once the whole batch has entered.
+        EntryRewrite.RunEffects EntryRun.ThenByPutter _ -> mempty
       reading pools = mempty {records = Set.fromList pools}
       spending from to = mempty {removes = Set.fromList from, adds = Set.fromList to, shared = Set.fromList from}
       sacrificing criterion = leaving InGraveyards (sacrificeCandidates (Just seat) Map.empty seat (Just oid) criterion gs)
@@ -3524,7 +3541,8 @@ entryAccess gs seat oid =
       -- what those permanents are, and what it can take depends on which are
       -- still there (Sin, Unending Cataclysm beside Thunder-Thrash Elder).
       removingCounters criterion =
-        reading [OnBattlefield] <> if Map.null (countersOnEntry seat oid criterion gs) then mempty else spending [Elsewhere] [OnBattlefield]
+        let carrying = Map.keysSet (countersOnEntry seat oid criterion gs)
+         in reading [OnBattlefield] <> if Set.null carrying then mempty else (spending [Elsewhere] [OnBattlefield]) {strips = carrying}
       -- CR 616.1: "each" chooses nothing, so its result records its
       -- controller's battlefield, which a same-seat member spending first
       -- changes and no later answer restores (Sheltered Valley beside
@@ -3538,14 +3556,29 @@ entryAccess gs seat oid =
         let statics = do
               Monad.guard (not (Foldable.all (Foldable.null . flip Projection.staticAbilitiesOf gs) candidates))
               [Elsewhere]
-         in (spending [OnBattlefield] [to]) {adds = Set.fromList (to : statics), shared = Set.empty}
-      -- A count other than a printed number reads the board (Banner of Kinship).
+         in (spending [OnBattlefield] [to]) {adds = Set.fromList (to : statics), shared = Set.empty, takes = Set.fromList candidates}
       countsFrom :: Maybe WithCounters.WithCounters -> EntryAccess
-      countsFrom = foldMap (\counters -> if Foldable.all isLiteral (WithCounters.counters counters) then mempty else seeingEverything)
-      isLiteral quantity = case quantity of
-        Quantity.Type.Literal _ -> True
-        _ -> False
+      countsFrom = foldMap (foldMap counting . WithCounters.counters)
    in row asEntering
+
+-- A member's own count of counters, other than a printed number, reads the
+-- board (Banner of Kinship).
+ownCount :: Quantity.Type.Quantity -> EntryAccess
+ownCount quantity = case quantity of
+  Quantity.Type.Literal _ -> mempty
+  _ -> seeingEverything
+
+-- A count in a row of something already there: what it reads elsewhere than
+-- the battlefield, whose permanents and their measures `outsideChanged`
+-- evaluates.
+outsideCount :: Quantity.Type.Quantity -> EntryAccess
+outsideCount quantity = case quantity of
+  Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield _)) criterion aggregation) ->
+    let measured counted = Const.Const $ case counted of
+          Quantity.Type.Measure _ -> mempty
+          _ -> quantityAccess counted
+     in filterAccess criterion <> Const.getConst (Children.aggregationChildren accessChildren {Children.member = measured} aggregation)
+  _ -> quantityAccess quantity
 
 -- What a condition (CR 614.1d's "unless") reads, as entry pools: a count of a
 -- zone records that zone, confined to the reader's own where the count is of
@@ -3659,21 +3692,173 @@ zoneAccess over criterion =
 -- (`conditionAccess`), whether or not it is live on the board before the batch
 -- (Sunpetal Grove beside Thunder-Thrash Elder devouring Alice's only Forest).
 entryMemberAccess :: GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe EntryAccess
-entryMemberAccess gs seat oid =
+entryMemberAccess gs seat oid = case ownEntryRows gs oid of
+  [] -> Nothing
+  rows -> Just (foldMap (\(effect, condition) -> entryAccess ownCount gs seat oid effect <> foldMap conditionAccess condition) rows)
+
+-- The entry rows a member carries: those live on the board before the batch,
+-- then the conditioned printed ones, each with its condition.
+ownEntryRows :: GameState.GameState -> ObjectId.ObjectId -> [(ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)), Maybe Condition.Type.Condition)]
+ownEntryRows gs oid =
   let isEntry effect = case effect of
         ReplacementEffect.EntryR _ -> True
         _ -> False
       live = filter isEntry (fmap snd (Projection.replacementsOf Zone.Battlefield oid gs))
-      conditioned =
-        do
-          pr <- PC.replacementEffects (Projection.project oid gs)
-          Monad.guard (Projection.functionsFromZoneOfRow Zone.Battlefield pr)
-          Monad.guard (isEntry (PrintedReplacement.effect pr))
-          Just condition <- [PrintedReplacement.condition pr]
-          pure (PrintedReplacement.effect pr, condition)
-   in case (live, conditioned) of
-        ([], []) -> Nothing
-        _ -> Just (foldMap (entryAccess gs seat oid) live <> foldMap (\(effect, condition) -> entryAccess gs seat oid effect <> conditionAccess condition) conditioned)
+      conditioned = do
+        pr <- PC.replacementEffects (Projection.project oid gs)
+        Monad.guard (Projection.functionsFromZoneOfRow Zone.Battlefield pr)
+        Monad.guard (isEntry (PrintedReplacement.effect pr))
+        Just condition <- [PrintedReplacement.condition pr]
+        pure (PrintedReplacement.effect pr, Just condition)
+   in fmap (\effect -> (effect, Nothing)) live <> conditioned
+
+-- One member of a batch entering together, as Event.orderEntries weighs it: the
+-- player it enters under, what its entry touches, whether any row applies to it
+-- as it enters, and whether an access can change what the rows of permanents
+-- already there do to it.
+data EntryMember = MkEntryMember
+  { memberSeat :: PlayerId.PlayerId,
+    memberAccess :: EntryAccess,
+    memberCarries :: Bool,
+    changedBy :: EntryAccess -> Bool
+  }
+
+-- CR 614.12: the members of a batch, each with its own entry rows
+-- (`entryMemberAccess`) and those that "come from other sources" (Master
+-- Biomancer), read as if it had entered. `arriving` is everything entering in
+-- the event, whose own rows reach none of it.
+--
+-- The second half is skipped where nothing on the board writes such a row,
+-- which is almost every board.
+entryMembers :: GameState.GameState -> Set.Set ObjectId.ObjectId -> [(ObjectId.ObjectId, PlayerId.PlayerId)] -> Map.Map ObjectId.ObjectId EntryMember
+entryMembers gs arriving seated =
+  let outside = outsideReaches gs arriving
+      alone (oid, seat) =
+        let own = entryMemberAccess gs seat oid
+            rows = if outside then fmap fst (outsideRows arriving kinds oid (boardEntering gs arriving seat oid)) else []
+            kinds = foldMap (entryCounterKinds . fst) (ownEntryRows gs oid)
+            pools = foldMap (entryAccess outsideCount gs seat oid . ReplacementCandidate.effect) rows
+         in ( oid,
+              MkEntryMember
+                { memberSeat = seat,
+                  memberAccess = Maybe.fromMaybe mempty own <> pools,
+                  memberCarries = Maybe.isJust own || not (Foldable.null rows),
+                  changedBy = \access -> outside && outsideChanged arriving kinds oid (boardEntering gs arriving seat oid) access
+                }
+            )
+      members = Map.fromList (fmap alone seated)
+      -- A row that applies only once another member has acted.
+      reached oid member =
+        member {memberCarries = memberCarries member || Foldable.any (changedBy member . memberAccess) (Map.delete oid members)}
+   in if outside then Map.mapWithKey reached members else members
+
+-- Whether any row of the board, but for the arriving objects' own, could apply
+-- to a permanent entering beside it: an entry row or a counter-scaling one
+-- (Winding Constrictor) of a general subset, a stored one included.
+outsideReaches :: GameState.GameState -> Set.Set ObjectId.ObjectId -> Bool
+outsideReaches gs arriving =
+  let general effect = case effect of
+        ReplacementEffect.EntryR (EntryR.MkEntryR matching _) -> not (confinedToSource matching)
+        ReplacementEffect.CounterR (CounterR.MkCounterR pat _ _) -> not (confinedToSource (CounterPattern.onWhat pat))
+        _ -> False
+      printed (_, (source, _, effect)) = not (Set.member source arriving) && general effect
+   in Foldable.any (general . ActiveReplacement.effect) (StoredEffects.replacements (GameState.stored gs))
+        || Foldable.any printed (Projection.replacementsAffecting gs)
+
+-- The board with `oid` materialized under `seat`, as Event.runEntry has it when
+-- it collects the rows that apply.
+boardEntering :: GameState.GameState -> Set.Set ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState
+boardEntering gs arriving seat oid =
+  let entered = Game.arrivingUnder (Just seat) oid gs
+      scratch = GameState.scratch entered
+   in entered
+        { GameState.scratch =
+            scratch
+              { Scratch.enteringBeside = Set.union (Set.delete oid arriving) (Scratch.enteringBeside scratch),
+                Scratch.enteringSubjects = Map.insert oid Nothing (Scratch.enteringSubjects scratch),
+                Scratch.enteringPutters = Map.insert oid seat (Scratch.enteringPutters scratch)
+              }
+        }
+
+-- The rows of anything but the arriving objects that apply to `oid` as it
+-- enters `board` (`boardEntering`), each with the counters it puts there, or
+-- makes of one, by kind. `kinds` are those its own rows could place, which with
+-- the outside rows' are what a counter-scaling row is offered.
+outsideRows :: Set.Set ObjectId.ObjectId -> Set.Set (CounterKind.CounterKind Keyword.Type.Keyword) -> ObjectId.ObjectId -> GameState.GameState -> [(ReplacementCandidate.ReplacementCandidate, Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) (Maybe Integer))]
+outsideRows arriving kinds oid board =
+  let affecting = Projection.replacementsAffecting board
+      theirs candidate = case ReplacementCandidate.identity candidate of
+        CandidateId.OfPermanent _ -> not (Set.member (ReplacementCandidate.source candidate) arriving)
+        CandidateId.OfFloating _ -> True
+      rowsOn on = filter theirs (applicable affecting Nothing on (ProposedEvent.WouldEnter oid))
+      entries = rowsOn board
+      offered = Map.fromSet (const (1 :: Natural.Type.Natural)) (kinds <> foldMap (entryCounterKinds . ReplacementCandidate.effect) entries)
+      countered = board {GameState.scratch = (GameState.scratch board) {Scratch.enteringCounters = Map.singleton oid (Map.singleton Nothing offered)}}
+      -- Event.Counters.placeEntryCounters' reading.
+      evaluated candidate = Quantity.evaluate (Projection.viewAsEntering Projection.viewWithLastKnownAnywhere board) (candidateContext board candidate) (Projection.boardAsEntering board) oid
+      placing candidate = case ReplacementCandidate.effect candidate of
+        ReplacementEffect.EntryR (EntryR.MkEntryR _ rewrite) -> fmap (evaluated candidate) (rewriteCounters rewrite)
+        ReplacementEffect.CounterR (CounterR.MkCounterR pat scaling _) ->
+          foldMap (fmap (Just . toInteger . scale countered candidate scaling)) (matchingEnteringCounters countered candidate pat oid)
+        _ -> Map.empty
+   in fmap (\candidate -> (candidate, placing candidate)) (rowsOn countered)
+
+-- Whether an access can change what `outsideRows` answers: one permanent it
+-- takes put into a graveyard, or stripped of its counters, or all of them
+-- (Master Biomancer sacrificed, or without its counters).
+outsideChanged :: Set.Set ObjectId.ObjectId -> Set.Set (CounterKind.CounterKind Keyword.Type.Keyword) -> ObjectId.ObjectId -> GameState.GameState -> EntryAccess -> Bool
+outsideChanged arriving kinds oid board access =
+  let answer on = fmap (Bifunctor.first ReplacementCandidate.identity) (outsideRows arriving kinds oid on)
+      now = answer board
+      died subjects = Foldable.foldr toGraveyard board (subjects :: [ObjectId.ObjectId])
+      toGraveyard subject g = case Game.lookupObject subject g of
+        Nothing -> g
+        Just obj ->
+          let left = Game.removeFromZones subject g
+              card = (Object.newIncarnation obj) {Object.zone = Zone.Graveyard}
+           in Game.insertIntoZone Zone.Graveyard LibraryPosition.defaultValue (Object.owner obj) subject left {GameState.objects = Map.insert subject card (GameState.objects left)}
+      stripped subjects = board {GameState.objects = Foldable.foldr (Map.adjust (\obj -> obj {Object.counters = Map.empty})) (GameState.objects board) (subjects :: [ObjectId.ObjectId])}
+      changes act subjects =
+        let there = Foldable.toList (Set.difference subjects arriving)
+            together = case there of
+              _ : _ : _ -> [there]
+              _ -> []
+            groups = fmap pure there <> together
+         in Foldable.any ((/= now) . answer . act) groups
+   in changes died (takes access) || changes stripped (strips access)
+
+-- The counters an entry rewrite states with their number.
+rewriteCounters :: EntryRewrite.EntryRewrite ability effect -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Quantity.Type.Quantity
+rewriteCounters rewrite = case rewrite of
+  EntryRewrite.WithCounters counters -> WithCounters.counters counters
+  EntryRewrite.ChoiceOfCounters choice -> WithCounters.counters (ChoiceOfCounters.from choice)
+  EntryRewrite.EntersWith with -> foldMap WithCounters.counters (EntersWith.counters with)
+  EntryRewrite.OrTapped orTapped -> foldMap WithCounters.counters (OrTapped.counters orTapped)
+  EntryRewrite.InOrder _ rewrites -> foldMap rewriteCounters rewrites
+  _ -> Map.empty
+
+-- Every kind of counter an entry row could place on what enters: the stated
+-- ones and those a choice or a rule buys. None for a copy entry, which already
+-- reads the battlefield (`entryAccess`), so its order is asked regardless.
+entryCounterKinds :: ReplacementEffect.ReplacementEffect card ability effect -> Set.Set (CounterKind.CounterKind Keyword.Type.Keyword)
+entryCounterKinds effect =
+  let plusOne = Set.singleton CounterKind.PlusOnePlusOne
+      bought rewrite = case rewrite of
+        EntryRewrite.ActOnPermanents acting -> foldMap Set.singleton (ActOnPermanents.kind acting)
+        EntryRewrite.ExileFromGraveyard exiling -> Set.fromList (ExileFromGraveyard.kinds exiling)
+        EntryRewrite.Riot -> plusOne
+        EntryRewrite.Unleash -> plusOne
+        EntryRewrite.Sunburst -> Set.insert (CounterKind.Named Keyword.chargeCounter) plusOne
+        EntryRewrite.ModularSunburst -> plusOne
+        EntryRewrite.Bloodthirst _ -> plusOne
+        EntryRewrite.RevealAnyNumber _ -> plusOne
+        EntryRewrite.Tribute _ -> plusOne
+        EntryRewrite.ReadAhead -> Set.singleton CounterKind.Lore
+        EntryRewrite.InOrder _ rewrites -> foldMap bought rewrites
+        _ -> Map.keysSet (rewriteCounters rewrite)
+   in case effect of
+        ReplacementEffect.EntryR (EntryR.MkEntryR _ rewrite) -> bought rewrite
+        _ -> Set.empty
 
 -- Whether a row's whole work is a choice its entering or attaching object's controller alone
 -- makes and the object records (Object.chosenColors, chosenSubtype,

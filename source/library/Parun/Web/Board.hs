@@ -3,7 +3,8 @@
 -- | A seat's view of the game as a table: the turn and step, the other
 -- seats across the top, the stack between, and the seat's own battlefield
 -- and hand nearest it. Each permanent is a tile (Parun.Web.Card), its
--- attachments tucked behind it; graveyards and exile open on a tap.
+-- attachments tucked behind it; graveyards, exile and the other seats'
+-- hands open on a tap.
 module Parun.Web.Board where
 
 import qualified Control.Monad as Monad
@@ -14,6 +15,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Oracle.Cost as Oracle.Cost
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Types.BeginningStep as BeginningStep
@@ -281,7 +283,7 @@ seatArea naming marks board own s =
       -- which one it picks can matter in ways the tile does not draw
       -- (another blocker's pairing); so does one an arrow ends at, since
       -- page.js finds that end by its object alone.
-      picking o = Foldable.any (\m -> Foldable.elem m ["choosable", "chosen", "focused"]) (Card.marks (object marks o))
+      picking = Card.picking . object marks
       ends = Card.pointedAt board (object marks)
       apart o = picking o || Set.member (ObjectView.object o) ends
       looks = Html.toText . Html.without Card.identifying . tileOf
@@ -341,6 +343,7 @@ seatHead naming marks board own s =
       zoneChip z = chipWith (Card.traffic board pid z) "zone" . iconLabel (Icon.zoneIcon z)
       -- A public zone's pile, newest first.
       zonePile z title = pile naming marks board [] (Card.traffic board pid z) (Icon.zoneIcon z) title . reverse
+      named k = fmap ((,) (Text.pack k))
       counterWord = Text.unpack . Oracle.Cost.playerCounterWord
       -- CR 903.10a: the combat damage each commander has dealt the seat, in
       -- one quiet chip by the most any one has dealt, opening to each by its
@@ -427,30 +430,26 @@ seatHead naming marks board own s =
         (["seat-head"] <> (Monad.guard (not (Foldable.null aimed)) *> ["targeted"]))
         (Monad.guard (not (Foldable.null aimed)) *> [Element.attr "title" (Text.pack "Targeted by " <> Wording.listing aimed)])
         $ [ identity,
-            Element.el
+            -- Keyed, so a chip coming or going leaves a pile the player
+            -- opened its node, and so open.
+            Element.keyed
               "div"
               ["counts"]
               []
-              ( holding
-                  <> commanderDamage
-                  <> [ zoneChip Zone.Hand "Hand" (show (SeatView.handSize s)) "Cards in hand",
-                       zoneChip Zone.Library "Library" (show (SeatView.librarySize s)) "Cards in library"
-                     ]
-                  <> zonePile Zone.Graveyard "Graveyard" (SeatView.graveyard s)
-                  <> zonePile Zone.Exile "Exile" (SeatView.exile s)
-                  <> zonePile Zone.Ante "Ante" (SeatView.ante s)
-                  <> pile naming marks board ["phased"] [] (Just Icon.MkPhasedOut) "Phased out" (phasedOut board pid)
-                  <> designations
+              ( named "holding" holding
+                  <> named "commander-damage" commanderDamage
+                  <> named "hand" (if own || SeatView.handSize s == 0 then [zoneChip Zone.Hand "Hand" (show (SeatView.handSize s)) "Cards in hand"] else [handPile naming marks board s])
+                  <> named "library" [zoneChip Zone.Library "Library" (show (SeatView.librarySize s)) "Cards in library"]
+                  <> named "graveyard" (zonePile Zone.Graveyard "Graveyard" (SeatView.graveyard s))
+                  <> named "exile" (zonePile Zone.Exile "Exile" (SeatView.exile s))
+                  <> named "ante" (zonePile Zone.Ante "Ante" (SeatView.ante s))
+                  <> named "phased" (pile naming marks board ["phased"] [] (Just Icon.MkPhasedOut) "Phased out" (phasedOut board pid))
+                  <> named "designation" designations
               )
           ]
           <> ( do
                  Monad.guard (not (Foldable.null (Mana.unwrap (SeatView.manaPool s))))
                  [Element.el "div" ["pool"] [Element.attr "title" (Text.pack "Mana pool")] [Element.el "span" ["k"] [] [Element.string "Pool"], Web.Mana.pool (SeatView.manaPool s)]]
-             )
-          <> ( do
-                 Monad.guard (not own)
-                 Monad.guard (not (Foldable.null (SeatView.hand s)))
-                 [Element.el "div" ["seen"] [] (Element.el "span" ["k"] [] [Element.string "Seen in hand"] : fmap (\o -> Card.tile naming board (object marks o) o) (Wording.handOrder board (SeatView.hand s)))]
              )
           <> (Monad.guard (not (Foldable.null (SeatView.library s))) *> [Element.el "div" ["seen"] [] (Element.el "span" ["k"] [] [Element.string "Library, top first"] : fmap (\o -> Card.tile naming board (object marks o) o) (SeatView.library s))])
 
@@ -483,14 +482,52 @@ pile :: Naming.Naming -> Marks msg -> PlayerView.PlayerView -> [String] -> [Attr
 pile naming marks board classes summaryAttributes glyph title objects = case objects of
   [] -> []
   _ ->
-    [ Element.el
-        "details"
-        (["count", "zone", "pile"] <> classes)
-        []
-        [ Element.el "summary" [] (Element.attr "title" (Text.pack title) : summaryAttributes) [Element.el "span" ["k"] [] (iconLabel glyph title), Element.string (show (Foldable.length objects))],
-          Element.keyed "div" ["pile-cards"] [] (fmap (\o -> (key o, Card.tile naming board (object marks o) o)) objects)
-        ]
+    [ opening
+        classes
+        False
+        (Element.attr "title" (Text.pack title) : summaryAttributes)
+        [Element.el "span" ["k"] [] (iconLabel glyph title), Element.string (show (Foldable.length objects))]
+        (keyedTiles naming marks board objects)
     ]
+
+-- | A chip opening to its cards, by its summary's attributes and contents;
+-- held open where so given, and otherwise as the player leaves it (page.js's
+-- setProp).
+opening :: [String] -> Bool -> [Attribute.Attribute msg] -> [Html.Html msg] -> [(Text.Text, Html.Html msg)] -> Html.Html msg
+opening classes held summaryAttributes summary cards =
+  Element.el
+    "details"
+    (["count", "zone", "pile"] <> classes)
+    (Monad.guard held *> [Element.attr "open" Text.empty])
+    [ Element.el "summary" [] summaryAttributes summary,
+      Element.keyed "div" ["pile-cards"] [] cards
+    ]
+
+keyedTiles :: Naming.Naming -> Marks msg -> PlayerView.PlayerView -> [ObjectView.ObjectView] -> [(Text.Text, Html.Html msg)]
+keyedTiles naming marks board = fmap (\o -> (key o, Card.tile naming board (object marks o) o))
+
+-- | Another seat's hand, a chip by its count and how many of its cards the
+-- viewer sees (CR 402.3, 701.20a), opening to those and a back for each of
+-- the rest; held open while the prompt offers one of them.
+handPile :: Naming.Naming -> Marks msg -> PlayerView.PlayerView -> SeatView.SeatView -> Html.Html msg
+handPile naming marks board s =
+  let size = SeatView.handSize s
+      seen = Natural.length (SeatView.hand s)
+      hidden = Natural.minusSaturating size seen
+      cards n = if n == 1 then "card" else "cards"
+      said = "Hand, " <> show size <> " " <> cards size <> (if seen == 0 then "" else ", " <> show seen <> " seen")
+      icon glyph = Element.el "span" ["k"] [] [Icon.icon [] glyph]
+   in opening
+        []
+        (Foldable.any (Card.picking . object marks) (SeatView.hand s))
+        ([Element.attr "title" (Text.pack "Cards in hand"), Element.attr "aria-label" (Text.pack said)] <> Card.traffic board (SeatView.player s) Zone.Hand)
+        ([icon Icon.MkHand, Element.string (show size)] <> (Monad.guard (seen > 0) *> [icon Icon.MkSeen, Element.string (show seen)]))
+        ( keyedTiles naming marks board (Wording.handOrder board (SeatView.hand s))
+            <> ( do
+                   Monad.guard (hidden > 0)
+                   [(Text.pack "unseen", Element.el "div" ["unseen"] [Element.attr "role" (Text.pack "img"), Element.attr "aria-label" (Text.pack (show hidden <> " unseen " <> cards hidden))] (List.genericReplicate hidden Card.unseen))]
+               )
+        )
 
 controllerOr :: ObjectView.ObjectView -> PlayerId.PlayerId
 controllerOr o = Maybe.fromMaybe (ObjectView.owner o) (ObjectView.controller o)

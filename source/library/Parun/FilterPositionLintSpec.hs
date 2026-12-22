@@ -2762,9 +2762,10 @@ isBoundCounts card =
 --
 -- Only IsBound, of the atoms that read a Context's slots. Shares Name Bound is
 -- fenced to a mode's target slot by its own lint, so a wish's filter already
--- rejects it; IsControllerOfBound and HeldByBound are False wherever
--- Parun.Engine.Filter.matches reaches them -- a fact about every position but a
--- Scope.OverPlayers count's, not about this one.
+-- rejects it; IsControllerOfBound is False wherever Parun.Engine.Filter.matches
+-- reaches it -- a fact about every position but a Scope.OverPlayers count's, not
+-- about this one -- and HeldByBound is False of a card with no controller (CR
+-- 108.4).
 isBoundOffends :: CardSpec.Surveyed -> Bool
 isBoundOffends card =
   let (wished, elsewhere) = isBoundCounts card
@@ -4478,6 +4479,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Shield of the Oversoul", 2), -- Edge of the Divinity's wording
         ("Steel of the Godhead", 2), -- Edge of the Divinity's wording
         ("Oppressive Rays", 1), -- a printed player ability's own effect (Parun.PlayerEffectSpec)
+        ("Observed Stasis", 1), -- the ObjectRef of its removal from combat
         ("Power Artifact", 1), -- Oppressive Rays' wording: a printed player ability's own effect
         ("Pariah", 1), -- a CR 614.1 replacement row's own Filter (Parun.ReplacementSpec)
         ("Artifact Ward", 1), -- Pariah's wording: a CR 614.1 replacement row's own Filter
