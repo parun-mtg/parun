@@ -60,7 +60,8 @@ import qualified Parun.Types.Zone as Zone
 
 -- CR 614.6 / 608.2f / 704.3: run what a replacement put in place of a
 -- destruction as part of that destruction's one event, or a loop's action as the
--- one event it is (Resolve.Common.onOneBoard), whose board is `board`
+-- one event it is (Resolve.Common.onOneBoard), or an offer's payments as theirs
+-- (Resolve.Effect.payRehearsed), whose board is `board`
 -- (Snapshots.enclosingEvent): a destruction or a sacrifice among it reads
 -- its replacements off `board`, so CR 614.4's effects that existed before the
 -- event apply though the event has since removed their source, and a

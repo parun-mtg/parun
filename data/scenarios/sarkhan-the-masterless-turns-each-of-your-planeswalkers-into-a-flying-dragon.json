@@ -85,7 +85,7 @@
     "active": "alice",
     "step": "PrecombatMain"
   },
-  "description": "CR 611.2a / 205.1b: Sarkhan the Masterless's +1 makes each planeswalker its controller controls a 4/4 red Dragon creature with flying until end of turn",
+  "description": "CR 611.2a / 205.1a: Sarkhan the Masterless's +1 makes each planeswalker its controller controls a 4/4 red Dragon creature with flying until end of turn",
   "note": "Bob's Teferi is not a creature, so only planeswalkers you control change.",
   "timeline": [
     {
@@ -113,7 +113,6 @@
         "Types": {
           "object": "$jace",
           "types": [
-            "Planeswalker",
             "Creature"
           ]
         }
@@ -167,7 +166,6 @@
         "Subtypes": {
           "object": "$jace",
           "subtypes": [
-            "Jace",
             "Dragon"
           ]
         }

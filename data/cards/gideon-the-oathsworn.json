@@ -68,7 +68,7 @@
                               "colors": [
                                 "White"
                               ],
-                              "mode": "InAddition"
+                              "mode": "Replace"
                             }
                           },
                           "ref": {

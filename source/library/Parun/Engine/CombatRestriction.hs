@@ -1000,7 +1000,7 @@ gathered gs =
       -- CR 114.4: "abilities of emblems function in the command zone", which is
       -- what makes CR 701.54c's restriction on the emblem named The Ring do
       -- anything at all. Parun.Engine.Projection.gatherGiven walks the same zone
-      -- for the same rule, and this branch takes its posture for the gates: no
+      -- for the same rule. This branch asks no
       -- liveness gate, no CR 612.1 text change and no minted rows, since the
       -- pool's CR 613.1f removers and text changers reach creatures on the
       -- battlefield and none of an emblem (CR 114.5), a vanguard card (CR 313.2)

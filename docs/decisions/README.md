@@ -157,6 +157,7 @@ exist and on an entry the index misses.
 - [Which active player takes the monarch or initiative under shared team turns](which-active-player-takes-the-monarch-or-initiative-under-shared-team-turns.md)
 - [When a team sharing a turn settles the order its players draw in](when-a-team-sharing-a-turn-settles-the-order-its-players-draw-in.md)
 - [Whether a nonactive team names its players' order](whether-a-nonactive-team-names-its-players-order.md)
+- [Whether a loop's mana payments are made in turn](whether-a-loops-mana-payments-are-made-in-turn.md)
 - [Whose range of influence cuts a team's choice](whose-range-of-influence-cuts-a-teams-choice.md)
 - [Whether a melded permanent is one mutate component or two](whether-a-melded-permanent-is-one-mutate-component-or-two.md)
 - [Which rows CR 731.3e counts as reaching only cards](which-rows-cr-731-3e-counts-as-reaching-only-cards.md)
@@ -283,3 +284,4 @@ exist and on an entry the index misses.
 - [Whether Breath of Fury moves when its host can't be sacrificed](whether-breath-of-fury-moves-when-its-host-cant-be-sacrificed.md)
 - [Whether an undefined mana value rivals the greatest](whether-an-undefined-mana-value-rivals-the-greatest.md)
 - [Suspend X's floor outside the special action](suspend-x-floor-outside-the-special-action.md)
+- [A "still a land" artifact creature keeps its creature types](a-still-a-land-artifact-creature-keeps-its-creature-types.md)
