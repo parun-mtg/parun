@@ -5076,7 +5076,8 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
               -- CR 400.7: Object.newIncarnation is the whole forgetting -- the
               -- entry controller (CR 110.2), the as-enters choices (CR 614.1c),
               -- damage, counters, bindings and the rest all go back to their
-              -- no-memory values there, and Setup's two hand-written moves into
+              -- no-memory values there (Carry.keepingCounters writes back the
+              -- counters an ability says remain), and Setup's two hand-written moves into
               -- a library call the same function. What is set back here is only
               -- what this MOVE decides: the destination, CR 613.7d's moment of
               -- entry, CR 110.5b's "enters tapped" (meaningful only for a
@@ -5748,13 +5749,16 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
                       )
                   -- CR 123.5c: only the component `keeps` names takes the
                   -- departing permanent's stickers.
+                  --
+                  -- keepingCounters last, over the zone THIS arrival goes to.
                   asComponent keeps zone mComponent ts =
-                    ( case mComponent of
-                        Nothing -> mkObj entrySeed ts
-                        Just component -> (Game.representComponent component (mkObj entrySeed ts)) {Object.stickers = if keeps then Object.stickers obj else Seq.empty}
-                    )
-                      { Object.zone = zone
-                      }
+                    Carry.keepingCounters lki oid obj $
+                      ( case mComponent of
+                          Nothing -> mkObj entrySeed ts
+                          Just component -> (Game.representComponent component (mkObj entrySeed ts)) {Object.stickers = if keeps then Object.stickers obj else Seq.empty}
+                      )
+                        { Object.zone = zone
+                        }
               -- CR 713.8a, asked BEFORE the first placeObject: the arrangement is
               -- the order the cards are put down in, so nothing can be placed
               -- until it is settled.

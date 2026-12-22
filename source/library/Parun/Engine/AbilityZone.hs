@@ -230,9 +230,8 @@ zoneOfComponent component = case component of
   CostComponent.PayEnergy _ -> Nothing
   CostComponent.AddLoyaltyToThis _ -> Nothing
   CostComponent.RemoveLoyaltyFromThis _ -> Nothing
-  -- CR 122.1's counter is a marker and not an object, and CR 122.2 has counters
-  -- "simply cease to exist" rather than travel, so removing one moves nothing out
-  -- of any zone and CR 113.6's battlefield default stands. A FENCE and not proven
+  -- CR 122.1's counter is a marker and not an object, so removing one moves
+  -- nothing out of any zone and CR 113.6's battlefield default stands. A FENCE and not proven
   -- behaviour, as ReturnThis' answer above is: Barkhide Troll's ability functions
   -- on the battlefield under either answer, so nothing separates them.
   CostComponent.RemoveCountersFromThis _ -> Nothing

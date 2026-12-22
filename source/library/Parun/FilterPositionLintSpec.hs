@@ -32,6 +32,8 @@ import qualified Parun.Codec.KeywordTally as KeywordTally.Codec
 import qualified Parun.Codec.Modification as Modification.Codec
 import qualified Parun.Codec.Operand as Operand.Codec
 import qualified Parun.Codec.PlayerRef as PlayerRef.Codec
+import qualified Parun.Codec.RulePermission as RulePermission.Codec
+import qualified Parun.Codec.RuleWaiver as RuleWaiver.Codec
 import qualified Parun.Codec.Subtype as Subtype.Codec
 import qualified Parun.Codec.Supertype as Supertype.Codec
 import qualified Parun.Codec.TriggerCondition as TriggerCondition.Codec
@@ -780,6 +782,27 @@ filteredWaivers value = case value of
         here = fmap Pair.value (filter (\p -> (String.unwrap (Pair.name p) == Text.pack "against") && hasKey "permanents" (Pair.value p)) pairs)
      in here <> Foldable.concatMap (filteredWaivers . Pair.value) pairs
   Value.Array a -> Foldable.concatMap filteredWaivers (Array.unwrap a)
+  Value.String _ -> []
+  Value.Null _ -> []
+  Value.Boolean _ -> []
+  Value.Number _ -> []
+
+-- Every rule permission in a card's encoding waiving CR 122.2 for anything but
+-- the object it is on, wherever that is.
+foreignCounterLoss :: Value.Value -> [Value.Value]
+foreignCounterLoss value = case value of
+  Value.Object o ->
+    let own = Codec.encode RulePermission.Codec.codec (RulePermission.MkRulePermission (Affected.MatchingAnywhere Filter.Type.IsSource) Nothing RuleWaiver.CounterLoss Nothing Nothing)
+        waivesLoss v = case v of
+          Value.Object inner -> Foldable.elem (Codec.encode RuleWaiver.Codec.codec RuleWaiver.CounterLoss) (fmap Pair.value (filter (\p -> String.unwrap (Pair.name p) == Text.pack "waives") (Object.unwrap inner)))
+          _ -> False
+        here = do
+          p <- Object.unwrap o
+          Monad.guard (String.unwrap (Pair.name p) == Text.pack "rulePermissions")
+          Value.Array a <- [Pair.value p]
+          filter (\v -> waivesLoss v && v /= own) (Array.unwrap a)
+     in here <> Foldable.concatMap (foreignCounterLoss . Pair.value) (Object.unwrap o)
+  Value.Array a -> Foldable.concatMap foreignCounterLoss (Array.unwrap a)
   Value.String _ -> []
   Value.Null _ -> []
   Value.Boolean _ -> []
@@ -6181,6 +6204,21 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         planted = base {Face.rulePermissions = fmap misfile (Face.rulePermissions base)}
     Spec.assertEqWith s "the Saddlebrute's own reach is accepted" (Foldable.length (found base)) 0
     Spec.assertEqWith s "a misfiled reach is seen" (Foldable.length (found planted)) 1
+  -- Parun.Engine.RulePermission.keepsCounters asks the moving object's own rows
+  -- alone, in every zone, so a card writing a CounterLoss waiver over anything
+  -- but itself everywhere would keep fewer counters than it says.
+  Spec.it s "CR 122.2 no card keeps the counters on another object" $ do
+    skullbriar <- S.printingOf s registry "Skullbriar, the Walking Grave"
+    let found = foreignCounterLoss . CardSpec.encodeFace
+        offenders = fmap fst (filter (not . Foldable.all (Foldable.null . foreignCounterLoss . CardSpec.surveyedEncoding) . snd) pool)
+    Spec.assertEqWith s "no rule permission does" (fmap (S.nameOf . Printing.card) offenders) []
+    -- Not vacuous: Skullbriar's waiver widened, or confined to the battlefield, is seen.
+    let over affected permission = permission {RulePermission.affected = affected}
+        base = S.combinedFace skullbriar
+        planted affected = base {Face.rulePermissions = fmap (over affected) (Face.rulePermissions base)}
+    Spec.assertEqWith s "Skullbriar's own is accepted" (Foldable.length (found base)) 0
+    Spec.assertEqWith s "one over creatures is seen" (Foldable.length (found (planted (Affected.MatchingAnywhere (Filter.Type.HasCardType CardType.Creature))))) 1
+    Spec.assertEqWith s "one of the battlefield alone is seen" (Foldable.length (found (planted (Affected.Matching Filter.Type.IsSource)))) 1
   -- The sweep above passes VACUOUSLY for every card but Aura Graft, and Aura
   -- Graft only exercises the ACCEPTING direction, so the rejecting direction is
   -- proven here instead -- hand-built, never a card file, because a card that

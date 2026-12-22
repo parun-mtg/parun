@@ -1124,9 +1124,9 @@ snapshotView viewOf context gs shape event = case event of
           -- stack is that same object, and CR 400.7 gives every later one a new id.
           -- CR 111.1 / 111.7: a token represents a PERMANENT and ceases to exist
           -- anywhere else, so nothing on the stack to be cast was ever one.
-          -- CR 122.1 places a counter on an OBJECT, and CR 122.2 makes the card that
-          -- became this spell shed whatever it carried on its way to the stack, so a
-          -- cast records none.
+          -- Unprinted: a count of past casts by the counters each had as a spell,
+          -- which only Skullbriar, the Walking Grave and Me, the Immortal bring to
+          -- the stack (CR 122.2). The view records none.
           --
           -- CR 108.3's owner comes from Game.ownerWithLastKnown, and is NOT `caster`
           -- again, whom CR 405.4 makes the spell's controller and no more: Dire Fleet
