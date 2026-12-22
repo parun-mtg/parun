@@ -4875,12 +4875,10 @@ storeOn acquisition target sides results gs =
    in gs {GameState.objects = Map.adjust store target (GameState.objects gs)}
 
 -- | CR 706.1's roll, as the log records it once throwDice's results are
--- settled: one CountedAct whose value is the highest kept result, which is all
--- Farideh, Devil's Chosen's "if any of those results was 10 or higher" reads
--- under the trigger's event amount.
+-- settled: `rolledDice` of every kept result.
 recordRoll :: PlayerId.PlayerId -> [(PlayerId.PlayerId, [(PlayerId.PlayerId, Natural.Type.Natural)])] -> [Natural.Type.Natural] -> Game.Type.Game ()
 recordRoll controller throwers results = do
-  State.modify' (Event.recordEvent (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice controller (Foldable.foldl' max 0 results))))
+  State.modify' (Event.recordEvent (rolledDice controller results))
   -- CR 706.2's final number, one entry per die the instruction kept, for
   -- "whenever you roll a 6" -- after every modifier, and never for an ignored
   -- roll (CR 706.6). Recorded under the player who threw the die's final
@@ -4894,6 +4892,21 @@ recordRoll controller throwers results = do
   Foldable.for_ (zip throwers results) $ \((thrower, naturals), result) -> do
     State.modify' (Event.recordEvent (settledResult RollReading.FinalResult thrower result))
     Foldable.for_ naturals (State.modify' . Event.recordEvent . uncurry (settledResult RollReading.NaturalResult))
+
+-- | CR 706.1: the event of `by` rolling dice that came up `results`: a
+-- CountedAct of the highest, which is all Farideh, Devil's Chosen's "if any of
+-- those results was 10 or higher" reads, and their total, Vexing Puzzlebox's
+-- "the result"
+-- (docs/decisions/what-the-result-of-a-roll-of-several-dice-is.md).
+rolledDice :: PlayerId.PlayerId -> [Natural.Type.Natural] -> GameEvent.GameEvent
+rolledDice by results =
+  GameEvent.CountedAct
+    CountedAct.MkCountedAct
+      { CountedAct.action = PlayerAction.RollDice,
+        CountedAct.player = by,
+        CountedAct.value = Foldable.foldl' max 0 results,
+        CountedAct.total = Just (Foldable.sum results)
+      }
 
 -- | CR 706.2: the number one roll by `by` came up, under `reading`: the
 -- event "a natural 20" and "whenever you roll a 6" read.
@@ -5717,7 +5730,7 @@ clash resolving source controller = do
       -- after the clash ends" (Entangling Trap's reminder text).
       Foldable.for_ clashers $ \pid -> do
         let wonIt = wonBy pid
-        State.modify' (Event.recordEvent (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Clash pid (if wonIt then 1 else 0))))
+        State.modify' (Event.recordEvent (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Clash pid (if wonIt then 1 else 0) Nothing)))
         Monad.when wonIt (State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.WinClash pid))))
       pure (if wonBy controller then 1 else 0, Just opponent)
 

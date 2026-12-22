@@ -2858,6 +2858,7 @@ reservedSlots =
         Binding.assimilatedCards,
         Binding.reassembledContraption,
         Binding.eventAmount,
+        Binding.rollTotal,
         Binding.thoseKinds,
         Binding.paidMana,
         Binding.preventedDamageSource,

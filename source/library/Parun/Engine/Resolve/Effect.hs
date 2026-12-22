@@ -96,7 +96,6 @@ import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
-import qualified Parun.Types.CountedAct as CountedAct
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.DieResult as DieResult
 import qualified Parun.Types.Effect as Effect
@@ -1755,8 +1754,8 @@ throwSettled runSubgame roll perDie = do
       -- (docs/decisions/whether-a-reroll-reaches-a-die-before-the-lowest-roll-is-ignored.md).
       --
       -- A reroll rerolls its dice at once, so "whenever you roll one or more
-      -- dice" triggers once for it (CR 603.2): one event per `key`, its number
-      -- the highest among the kept dice carrying it, as recordRoll's is. Under
+      -- dice" triggers once for it (CR 603.2): one event per `key`, its results
+      -- those of the kept dice carrying it, as recordRoll's are. Under
       -- the rerolling player (Pippa, Duchess of Dice's ruling). The planar
       -- die's has no number (CR 901.9d).
       --
@@ -1780,16 +1779,16 @@ throwSettled runSubgame roll perDie = do
             -- result of its own: it modifies the roll's, which
             -- Parun.Engine.Planechase.roll records
             -- (docs/decisions/which-face-of-a-rerolled-planar-die-a-trigger-reads.md).
-            rolled by number =
+            rolled by faces =
               if numbered
-                then [GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice by number)]
+                then [Common.rolledDice by faces]
                 else [GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.RollDice by), GameEvent.PlanarDieRolled (PlanarDieRolled.MkPlanarDieRolled by Nothing PlanarRollCause.Instruction)]
             over landed = fmap (\event -> (event, landed))
             settled by face landed = Monad.guard numbered *> [(Common.settledResult RollReading.FinalResult by face, landed)]
             groups seen entries = case entries of
               [] -> []
               (_, _, Left event, landed) : rest -> (event, landed) : groups seen rest
-              (_, Nothing, Right (by, face), landed) : rest -> over landed (rolled by face) <> settled by face landed <> groups seen rest
+              (_, Nothing, Right (by, face), landed) : rest -> over landed (rolled by [face]) <> settled by face landed <> groups seen rest
               (_, Just key, Right (by, face), landed) : rest
                 | Set.member key seen -> settled by face landed <> groups seen rest
                 | otherwise ->
@@ -1797,14 +1796,12 @@ throwSettled runSubgame roll perDie = do
                       landed
                       ( rolled
                           by
-                          ( Foldable.foldl'
-                              max
-                              face
-                              ( do
-                                  (_, Just k, Right (_, other), _) <- rest
-                                  Monad.guard (k == key)
-                                  pure other
-                              )
+                          ( face
+                              : ( do
+                                    (_, Just k, Right (_, other), _) <- rest
+                                    Monad.guard (k == key)
+                                    pure other
+                                )
                           )
                       )
                       <> settled by face landed
