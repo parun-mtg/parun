@@ -54,6 +54,7 @@ import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.AttackTrigger as AttackTrigger
 import qualified Parun.Types.AttackerDeclared as AttackerDeclared
 import qualified Parun.Types.AttackerTrigger as AttackerTrigger
+import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.CardName as CardName
@@ -73,7 +74,13 @@ import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword.Type
+import qualified Parun.Types.LifeChange as LifeChange
+import qualified Parun.Types.LifeDirection as LifeDirection
+import qualified Parun.Types.LifeLossCause as LifeLossCause
+import qualified Parun.Types.LifeTrigger as LifeTrigger
 import qualified Parun.Types.LoggedEvent as LoggedEvent
+import qualified Parun.Types.MillTrigger as MillTrigger
+import qualified Parun.Types.Milled as Milled
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
@@ -98,6 +105,7 @@ import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerEntry as TriggerEntry
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 import qualified Parun.Types.TriggerSource as TriggerSource
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnScope as TurnScope
@@ -592,6 +600,26 @@ delayedSpec s registry =
           Spec.assertEqWith s "it fires on its own action's event" (Foldable.length inAction) 1
           Spec.assertEqWith s "and not on a later one" (Foldable.length afterAction) 0
           Spec.assertEqWith s "and the gather retires it" (Seq.length retired) 0
+        -- Kept in Haskell for the reason above. No card arms a delayed ability
+        -- joining the two readings; Lo and Li, Royal Advisors' scenario has a
+        -- permanent's, whose batch half is one event a player.
+        Spec.it s "CR 603.2c an AnyOf batches only the events its batch branch matched" $ do
+          tidalWave <- S.printingOf s registry "Tidal Wave"
+          island <- S.printingOf s registry "Island"
+          let anyTurn = TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)
+              loses = TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger LifeDirection.Lost PlayerRelation.AnyPlayer anyTurn Batching.EachOccurrence TriggerFrequency.EveryTime Nothing Nothing Nothing)
+              mills = TriggerCondition.Mills (MillTrigger.MkMillTrigger (Just PlayerRelation.AnyPlayer) (Filter.Type.And []) Batching.OneOrMore)
+              watching entry = entry {DelayedTrigger.ability = (DelayedTrigger.ability entry) {TriggeredAbility.condition = TriggerCondition.AnyOf [loses, mills]}}
+              armed = withExpiry (Just Expiry.Type.AtCleanup) (castWave tidalWave island)
+              gs = armed {GameState.stored = (GameState.stored armed) {StoredEffects.delayedTriggers = fmap watching (StoredEffects.delayedTriggers (GameState.stored armed))}}
+              -- Any three objects stand in for the milled cards.
+              (two, one) = Seq.splitAt 2 (Seq.fromList (take 3 (Set.toList (GameState.battlefield gs))))
+              lost amount = GameEvent.LifeLost (LifeChange.MkLifeChange S.bob amount True (Just LifeLossCause.ByEffect) Nothing)
+              milled = GameEvent.Milled . Milled.MkMilled S.bob
+              group = Bookkeeping.nextEventGroup (GameState.bookkeeping gs)
+              fired = fst (fst (S.runPureWith S.identityAnswer gs (Event.delayedPending (fmap (LoggedEvent.MkLoggedEvent group) [lost 2, milled two, lost 4, milled one]) gs)))
+          Spec.assertEqWith s "one per loss, and one for both mills" (fmap (fmap LoggedEvent.event . PendingTrigger.firedBy) fired) [Just (lost 2), Just (milled two), Just (lost 4)]
+          Spec.assertEqWith s "each loss reads its own amount, the mill the batch's" (fmap (Binding.amountOf Binding.eventAmount . PendingTrigger.bindings) fired) [Just 2, Just 3, Just 4]
         -- IMPORTANT-1 (fix pass 1): Engine.placeOne merges a delayed ability's
         -- OWN placement-time bindings (its chosen modes/targets, chosen just now)
         -- with the environment CAPTURED when the ability was armed, under
