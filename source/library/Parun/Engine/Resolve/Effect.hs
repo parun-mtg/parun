@@ -478,7 +478,12 @@ offerCastOnce runSubgame context fits named caster optionality verb retake offer
             -- face-down characteristics, so it is the stamped state's face that
             -- prices it and carries the additional costs -- none, CR 708.2a's 2/2
             -- printing no text.
-            proposed = Cast.asProposed oid name facing gs
+            --
+            -- CR 601.3 / 608.2g: and off any permission the card holds, the cast
+            -- being made under this offer. The scenario
+            -- toshiro-umezawa-offers-an-instant-mavinda-targeted-at-its-printed-cost
+            -- proves it.
+            proposed = Cast.asProposed oid name facing (Cast.underHeld oid Nothing gs)
             here = Projection.project oid proposed
             --
             -- CR 113.6d / 612.1: its costs as the spell states them

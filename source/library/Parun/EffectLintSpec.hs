@@ -3298,14 +3298,13 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (offends card)) "its controller is accepted"
     Spec.assertBool s (offends (overGates (repay (PlayerRef.Relative PlayerRelation.Opponent)) card)) "each opponent is rejected"
   -- Unprinted: Parun.Engine.Cost and Parun.Engine.Cast read a play
-  -- permission's keywords, a land play's budget, a per-type budget and an
-  -- increase no target waives off a card in exile only (CR 601.3, 601.2f,
-  -- 400.7h), and no printing writes one on a permission reaching a graveyard
+  -- permission's keywords, a land play's budget and a per-type budget off a
+  -- card in exile only (CR 601.3, 400.7h), and no printing writes one on a permission reaching a graveyard
   -- (Scryfall o:mill o:/you may (play|cast) (a|one|up to)[^.]*(from among|of)
   -- (those|them|the milled)/, 2026-12-22: Locke, Treasure Hunter's one cast is
   -- the only standing budget). The printed card that does builds them and
   -- deletes this lint.
-  Spec.it s "no play permission outside exile carries keywords, a land play's or per-type budget, or an unwaived increase" $ do
+  Spec.it s "no play permission outside exile carries keywords, or a land play's or per-type budget" $ do
     let offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted (Foldable.any nonExileRidersOffend . CardSpec.cardResolutionEffects) . snd) pool)
         riders effect = case effect of
           Effect.GrantPlayFromExile grant -> GrantPlayFromExile.zone grant == GrantZone.Exile && exileOnlyRiders grant
@@ -3314,22 +3313,18 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- Chiss-Goria, Forge Tyrant carry the riders in exile, which passes.
     Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any riders . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has an exile permission carrying a rider"
     Spec.assertEqWith s "a permission outside exile carries no exile-only rider" (fmap (S.nameOf . Printing.card) offenders) []
-  Spec.it s "the lint itself catches keywords, a land play's or per-type budget and an unwaived increase on a permission outside exile" $ do
+  Spec.it s "the lint itself catches keywords and a land play's or per-type budget on a permission outside exile" $ do
     let bare = GrantPlayFromExile.MkGrantPlayFromExile Duration.UntilEndOfTurn (PlayerRef.Relative PlayerRelation.You) (ObjectRef.EachMatching (Filter.Type.And [])) ManaSpending.AsProduced Nothing Nothing PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing []
         keyworded zone = (bare zone) {GrantPlayFromExile.keywords = [Keyword.Undaunted]}
         budgeted zone = (bare zone) {GrantPlayFromExile.upTo = Just (PlayAllowance.Plays 1)}
         castOnly grant = grant {GrantPlayFromExile.verb = PermissionVerb.Cast}
         perType zone = castOnly ((bare zone) {GrantPlayFromExile.upTo = Just (PlayAllowance.EachCardTypeBut Set.empty)})
-        increased zone = (bare zone) {GrantPlayFromExile.increase = 1}
-        waived zone = (increased zone) {GrantPlayFromExile.increaseUnless = Just (Filter.Type.And [])}
         caught grant = Foldable.any nonExileRidersOffend (CardSpec.cardResolutionEffects ((CardSpec.vanillaFace "Granter" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton (Effect.GrantPlayFromExile grant))}))
         zones = [GrantZone.Exile, GrantZone.Graveyard, GrantZone.AnyPublic]
     Spec.assertEqWith s "keywords are rejected outside exile" (fmap (caught . keyworded) zones) [False, True, True]
     Spec.assertEqWith s "and a budget a land play could spend" (fmap (caught . budgeted) zones) [False, True, True]
     Spec.assertEqWith s "and a per-type budget" (fmap (caught . perType) zones) [False, True, True]
     Spec.assertEqWith s "but a count of casts is accepted (Locke, Treasure Hunter)" (fmap (caught . castOnly . budgeted) zones) [False, False, False]
-    Spec.assertEqWith s "and an increase no target waives" (fmap (caught . increased) zones) [False, True, True]
-    Spec.assertEqWith s "but a waivable increase is accepted (Mavinda, Students' Advocate)" (fmap (caught . waived) zones) [False, False, False]
     Spec.assertEqWith s "and so is a bare permission" (fmap (caught . bare) zones) [False, False, False]
   -- CR 608.2d: a choice an effect offers is announced while the effect is
   -- applied, so an opcode that gathers its objects through the pure
@@ -6410,8 +6405,8 @@ nonExileRidersOffend effect = case effect of
   Effect.GrantPlayFromExile grant -> GrantPlayFromExile.zone grant /= GrantZone.Exile && exileOnlyRiders grant
   _ -> False
 
--- Whether a play permission carries keywords, a budget other than a count of
--- casts, or an increase no target waives.
+-- Whether a play permission carries keywords or a budget other than a count of
+-- casts.
 exileOnlyRiders :: GrantPlayFromExile.GrantPlayFromExile -> Bool
 exileOnlyRiders grant =
   let unreadBudget allowance = case allowance of
@@ -6423,7 +6418,6 @@ exileOnlyRiders grant =
           PermissionVerb.CastAsAdventure -> False
    in not (Foldable.null (GrantPlayFromExile.keywords grant))
         || Foldable.any unreadBudget (GrantPlayFromExile.upTo grant)
-        || (GrantPlayFromExile.increase grant > 0 && Maybe.isNothing (GrantPlayFromExile.increaseUnless grant))
 
 -- CR 122.5 onto a GROUP of permanents under MovedKinds.EachAbsentKind, the one
 -- `kinds` arm Parun.Engine.Resolve.Arms.Counters's distributePair does not ask
