@@ -2455,6 +2455,7 @@ cardTallyChildren :: (Applicative f) => CostChildren keyword f -> CardTally.Card
 cardTallyChildren c tally = case tally of
   CardTally.ManaValue -> pure tally
   CardTally.ManaSymbolsOf color -> CardTally.ManaSymbolsOf <$> costColor c color
+  CardTally.CardTypes -> pure tally
 
 -- | One visitor per kind of child a player effect (CR 611.1's third clause)
 -- holds. Its payloads are matched positionally in playerEffectChildren; a type

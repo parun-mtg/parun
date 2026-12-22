@@ -265,6 +265,7 @@ import qualified Parun.Types.SpendTrigger as SpendTrigger
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype.Type
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
+import qualified Parun.Types.TallyShare as TallyShare
 import qualified Parun.Types.TapCause as TapCause
 import qualified Parun.Types.TapForTotalPower as TapForTotalPower
 import qualified Parun.Types.TapKeyword as TapKeyword
@@ -3581,8 +3582,8 @@ totallingXs pid oid gs cost =
         ( do
             CostComponent.ExileCardsTotalling exile <- Cost.components cost
             Monad.guard (totalReadsX exile)
-            let values = fmap (\candidate -> tallyValue (ExileCardsTotalling.tally exile) candidate gs) (totallingCandidates Map.empty pid oid exile gs)
-            reached <- Set.toList (Foldable.foldl' (\seen value -> Set.union seen (Set.map (+ value) seen)) (Set.singleton 0) values)
+            let shares = fmap (\candidate -> tallyShare (ExileCardsTotalling.tally exile) candidate gs) (totallingCandidates Map.empty pid oid exile gs)
+            reached <- Set.toList (Set.map Filter.gatheredTotal (Foldable.foldl' (\seen share -> Set.union seen (Set.map (\gathered -> Filter.gather gathered share) seen)) (Set.singleton Filter.nothingGathered) shares))
             Just x <- [Integer.toNatural reached, Integer.toNatural (reached + 1)]
             pure x
         )
@@ -3611,28 +3612,29 @@ totallingPayable board slots pid oid exile n gs =
     (ExileCardsTotalling.comparison exile)
     (toInteger n)
     (ExileCardsTotalling.fewest exile)
-    (fmap (tallyValueGiven (ExileCardsTotalling.tally exile) (Snapshot.views board)) (totallingCandidatesGiven board slots pid oid exile gs))
+    (fmap (tallyShareGiven (ExileCardsTotalling.tally exile) (Snapshot.views board)) (totallingCandidatesGiven board slots pid oid exile gs))
 
 -- CR 202.3's mana value of one card, read off its CR 613 projection.
 evidenceValue :: ObjectId.ObjectId -> GameState.GameState -> Integer
-evidenceValue = tallyValue CardTally.ManaValue
+evidenceValue candidate gs = Filter.shareTotal [tallyShare CardTally.ManaValue candidate gs]
 
--- One card's tally, read off its CR 613 projection -- `tapPower`'s posture one
--- zone over, and through the same projection `exileCandidates` matches the
+-- One card's share of a tally, read off its CR 613 projection -- `tapPower`'s
+-- posture one zone over, and through the same projection `exileCandidates` matches the
 -- criterion against, so the pool and the total describe each card the same way.
 -- 0 where there is no mana cost to read, CR 202.3a's own answer for mana value.
-tallyValue :: CardTally.CardTally -> ObjectId.ObjectId -> GameState.GameState -> Integer
-tallyValue tally candidate gs = tallyValueGiven tally (Projection.viewsOf gs) candidate
+tallyShare :: CardTally.CardTally -> ObjectId.ObjectId -> GameState.GameState -> TallyShare.TallyShare
+tallyShare tally candidate gs = tallyShareGiven tally (Projection.viewsOf gs) candidate
 
--- The same value read through views the caller already took. CR 202.1 / 107.4:
+-- The same share read through views the caller already took. CR 202.1 / 107.4:
 -- a symbol counts toward a colour once if it is that colour, hybrid and
 -- Phyrexian included (ManaSymbolText.symbolsOfColor).
-tallyValueGiven :: CardTally.CardTally -> (ObjectId.ObjectId -> Filter.View) -> ObjectId.ObjectId -> Integer
-tallyValueGiven tally viewOf candidate =
+tallyShareGiven :: CardTally.CardTally -> (ObjectId.ObjectId -> Filter.View) -> ObjectId.ObjectId -> TallyShare.TallyShare
+tallyShareGiven tally viewOf candidate =
   let view = viewOf candidate
    in case tally of
-        CardTally.ManaValue -> Maybe.fromMaybe 0 (Filter.manaValue view)
-        CardTally.ManaSymbolsOf color -> toInteger (ManaSymbolText.symbolsOfColor color (foldMap ManaCost.unwrap (Filter.manaCost view)))
+        CardTally.ManaValue -> TallyShare.Amount (Maybe.fromMaybe 0 (Filter.manaValue view))
+        CardTally.ManaSymbolsOf color -> TallyShare.Amount (toInteger (ManaSymbolText.symbolsOfColor color (foldMap ManaCost.unwrap (Filter.manaCost view))))
+        CardTally.CardTypes -> TallyShare.Holds (Filter.cardTypes view)
 
 -- CR 601.2h's payment of a threshold exile: the payer chooses WHICH objects and
 -- HOW MANY, so this is a prompt, and it is NEVER elided -- TapForTotalPower's
@@ -3640,7 +3642,7 @@ tallyValueGiven tally viewOf candidate =
 --
 -- Reject-not-repair, Sacrifice's posture: Nothing where the answer strays outside
 -- the pool, misses the total or holds too few, or where the threshold is still
--- unannounced. The total is summed over the answer as given, and the
+-- unannounced. The total is taken over the answer as given, and the
 -- candidates are read HERE so an earlier component of the same cost that emptied
 -- the pool refuses this one. The exile goes through Event.changeZonesTogether,
 -- MoveCardsFromGraveyard's route. Answers the objects chosen and the exile
@@ -3652,9 +3654,9 @@ exileTotalling perform slots pid oid exile@(ExileCardsTotalling.MkExileCardsTota
     gs <- State.get
     let candidates = totallingCandidates slots pid oid exile gs
         decider = Decide.deciderFor pid gs
-        valueOf c = tallyValue tally c gs
-    chosen <- Game.choose (Prompt.ChooseExilesTotalling decider pid oid tally (fmap (\c -> (c, valueOf c)) candidates) comparison n fewest)
-    if Set.isSubsetOf chosen (Set.fromList candidates) && Filter.compares comparison (Foldable.sum (fmap valueOf (Set.toAscList chosen))) (toInteger n) && Natural.length chosen >= fewest
+        shareOf c = tallyShare tally c gs
+    chosen <- Game.choose (Prompt.ChooseExilesTotalling decider pid oid tally (fmap (\c -> (c, shareOf c)) candidates) comparison n fewest)
+    if Set.isSubsetOf chosen (Set.fromList candidates) && Filter.compares comparison (Filter.shareTotal (fmap shareOf (Set.toAscList chosen))) (toInteger n) && Natural.length chosen >= fewest
       then do
         arrived <- Event.changeZonesTogether (ManaAbilityPerformer.settle perform) (fmap (\c -> (c, Zone.Exile)) (Set.toAscList chosen))
         pure (Just (chosen, foldMap Foldable.toList arrived))
@@ -4328,6 +4330,11 @@ claimOfGiven board slots pid oid component gs =
         -- "one or more" takes one. canPayComponent asks the exact question.
         CostComponent.ExileCardsTotalling exile@(ExileCardsTotalling.MkExileCardsTotalling (CostAmount.Fixed n) comparison fewest tally _ zone) ->
           let pool = totallingCandidatesGiven board slots pid oid exile gs
+              shareOf = tallyShareGiven tally (Snapshot.views board)
+              amountOf candidate = Filter.shareTotal [shareOf candidate]
+              typesOf candidate = case shareOf candidate of
+                TallyShare.Amount _ -> Nothing
+                TallyShare.Holds types -> Just types
               needed = case comparison of
                 Comparison.AtLeast -> toInteger n
                 Comparison.Exactly -> toInteger n
@@ -4335,7 +4342,11 @@ claimOfGiven board slots pid oid component gs =
                 Comparison.AtMost -> 0
                 Comparison.LessThan -> 0
            in if needed > 0
-                then reaching (ClaimAxis.Removal zone) needed (tallyValueGiven tally (Snapshot.views board)) pool
+                then case tally of
+                  CardTally.ManaValue -> reaching (ClaimAxis.Removal zone) needed amountOf pool
+                  CardTally.ManaSymbolsOf _ -> reaching (ClaimAxis.Removal zone) needed amountOf pool
+                  -- CR 205.2a: card types together, not an amount each.
+                  CardTally.CardTypes -> grouped (ClaimAxis.Removal zone) Selection.Covering (Integer.toNaturalSaturating needed) typesOf pool
                 else
                   if fewest > 0
                     then claim (ClaimAxis.Removal zone) (Set.fromList pool) fewest
@@ -5025,12 +5036,15 @@ uncountedCeiling pid oid claims gs component =
         -- not three times. A FENCE: Cryptex, the one printed mana ability collecting
         -- evidence, also charges {T}.
         CostComponent.ExileCardsTotalling exile@(ExileCardsTotalling.MkExileCardsTotalling (CostAmount.Fixed threshold) Comparison.AtLeast 0 tally _ zone)
+          -- 1 for card types, the header's understatement: one card's are no
+          -- amount `alone` can divide the pool by.
+          | threshold > 0 && tally == CardTally.CardTypes -> Just 1
           | threshold > 0 ->
               Just
                 ( alone
                     (ClaimAxis.Removal zone)
                     threshold
-                    (fmap (\candidate -> tallyValue tally candidate gs) (totallingCandidates Map.empty pid oid exile gs))
+                    (fmap (\candidate -> Filter.shareTotal [tallyShare tally candidate gs]) (totallingCandidates Map.empty pid oid exile gs))
                 )
           | otherwise -> Nothing
         -- 1, the header's understatement: an exact total or a fewest is not a
@@ -6217,7 +6231,7 @@ canPayComponentGiven board slots pid oid component gs = case component of
           && (orMore || n >= Natural.length oneEach)
           && materialsMatch slots pid oid oneEach (Set.fromList candidates) gs
   -- CR 118.3, and CR 701.59b for collect evidence: a player who cannot meet the
-  -- total can't pay at all. The arm above read as a SUM rather than a size,
+  -- total can't pay at all. The arm above read as a TOTAL rather than a size,
   -- TapForTotalPower's question one zone over: whether SOME subset of the pool
   -- meets the comparison and the fewest (Filter.someSubsetMeets), which for
   -- Baron Helmut Zemo's "or more" is every matching card together, and for

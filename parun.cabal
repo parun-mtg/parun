@@ -3938,6 +3938,7 @@ library
     Parun.Types.TakeExtraTurn
     Parun.Types.Taking
     Parun.Types.Tally
+    Parun.Types.TallyShare
     Parun.Types.Tap
     Parun.Types.TapCause
     Parun.Types.TapCount

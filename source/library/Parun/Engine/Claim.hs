@@ -11,6 +11,7 @@ import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Claim as Claim
 import qualified Parun.Types.ClaimAxis as ClaimAxis
 import qualified Parun.Types.DifferentIn as DifferentIn
@@ -208,6 +209,7 @@ data Feature
   = Amount Integer
   | Apart (Set.Set (DifferentIn.DifferentIn, DifferingValue.DifferingValue))
   | Sharing (Set.Set DifferingValue.DifferingValue)
+  | Types (Set.Set CardType.CardType)
   deriving (Eq, Ord)
 
 -- One pool object's feature to this selection.
@@ -216,6 +218,7 @@ featureOf oid selection = case selection of
   Selection.Reaching threshold -> Amount (Map.findWithDefault 0 oid (Threshold.amounts threshold))
   Selection.KeptApart _ values -> Apart (Map.findWithDefault Set.empty oid values)
   Selection.SharingOne _ types -> Sharing (Map.findWithDefault Set.empty oid types)
+  Selection.Covering _ types -> Types (Map.findWithDefault Set.empty oid types)
 
 -- Every minimal selection out of these classes, each an index, its feature and
 -- how many it holds, as a number per class.
@@ -253,6 +256,27 @@ selections selection candidates = case selection of
                     (fmap (\(index, _, held) -> (index, Set.empty :: Set.Set (), held)) (filter (\(_, types, _) -> Set.member value types) typed))
               )
           )
+  Selection.Covering n _ ->
+    covering
+      n
+      Set.empty
+      ( do
+          (index, Types types, _) <- candidates
+          pure (index, types)
+      )
+
+-- Every minimal way to hold `need` card types between objects of these classes,
+-- `have` held already (CR 205.2a): as a number per class. A minimal group's every
+-- member alone holds some type, so each class gives at most one, and only one
+-- adding a type; a group that is not minimal may be among the answers.
+covering :: Natural.Type.Natural -> Set.Set CardType.CardType -> [(Int, Set.Set CardType.CardType)] -> [[(Int, Natural.Type.Natural)]]
+covering need have candidates
+  | Natural.length have >= need = [[]]
+  | otherwise = case candidates of
+      [] -> []
+      (index, types) : rest ->
+        (Monad.guard (not (Set.isSubsetOf types have)) *> fmap ((index, 1) :) (covering need (Set.union have types) rest))
+          <> covering need have rest
 
 -- Every way to take `need` objects out of these classes, no two sharing a
 -- value (CR 201.2b). A class holding a value gives at most one, since its
@@ -394,6 +418,7 @@ objectsOf claim = case Claim.selection claim of
       * max 1 (fewestReaching (Threshold.total threshold) (fmap (\oid -> Map.findWithDefault 0 oid (Threshold.amounts threshold)) (Set.toList (Claim.pool claim))))
   Just (Selection.KeptApart n _) -> Claim.count claim * n
   Just (Selection.SharingOne n _) -> Claim.count claim * n
+  Just (Selection.Covering n types) -> Claim.count claim * max 1 (fewestCovering n (Map.elems types))
 
 -- The fewest of these amounts reaching `threshold` together: the largest first,
 -- until they do. Every amount, where they never do.
@@ -406,18 +431,31 @@ fewestReaching threshold amounts =
           | otherwise -> 1 + go (reached + amount) rest
    in go 0 (List.sortBy (flip compare) (filter (> 0) amounts))
 
+-- The fewest of these objects holding `need` card types together (CR 205.2a),
+-- one object more at a time over the unions so many reach. As many as reach
+-- every union, where none holds enough.
+fewestCovering :: Natural.Type.Natural -> [Set.Set CardType.CardType] -> Natural.Type.Natural
+fewestCovering need held =
+  let go picked unions =
+        let grown = Set.fromList (Set.union <$> Set.toList unions <*> (Set.empty : held))
+         in if Foldable.any ((>= need) . Natural.length) unions || grown == unions
+              then picked
+              else go (picked + 1) grown
+   in go 0 (Set.singleton Set.empty)
+
 -- A claim's threshold, where its selection is one.
 thresholdOf :: Claim.Claim -> Maybe Threshold.Threshold
 thresholdOf claim = case Claim.selection claim of
   Just (Selection.Reaching threshold) -> Just threshold
   _ -> Nothing
 
--- Whether a claim's selection reads its objects' values (CR 201.2b, 205.3m)
+-- Whether a claim's selection reads its objects' values (CR 201.2b, 205.2a, 205.3m)
 -- rather than an amount.
 readsValues :: Claim.Claim -> Bool
 readsValues claim = case Claim.selection claim of
   Just (Selection.KeptApart _ _) -> True
   Just (Selection.SharingOne _ _) -> True
+  Just (Selection.Covering _ _) -> True
   Just (Selection.Reaching _) -> False
   Nothing -> False
 
@@ -428,6 +466,7 @@ without oid claim =
         Selection.Reaching threshold -> Selection.Reaching threshold {Threshold.amounts = Map.delete oid (Threshold.amounts threshold)}
         Selection.KeptApart n values -> Selection.KeptApart n (Map.delete oid values)
         Selection.SharingOne n types -> Selection.SharingOne n (Map.delete oid types)
+        Selection.Covering n types -> Selection.Covering n (Map.delete oid types)
    in claim
         { Claim.pool = Set.delete oid (Claim.pool claim),
           Claim.selection = fmap dropping (Claim.selection claim)
