@@ -589,7 +589,7 @@ condition context c = case c of
       [subject <> Text.pack " " <> have <> Text.pack " " <> bound' <> Text.pack " life"]
     (Quantity.IsMonarch (Crowned.MkCrowned crown who), Quantity.Literal 1) | comparison == Comparison.AtLeast -> do
       (subject, _) <- holder context who
-      [subject <> (if subject == Text.pack "you" then Text.pack " are" else Text.pack " is") <> Text.pack (case crown of Crown.Monarch -> " the monarch"; Crown.HeadChef -> " the head chef")]
+      [subject <> Text.pack (if subject == Text.pack "you" then "'re" else " is") <> Text.pack (case crown of Crown.Monarch -> " the monarch"; Crown.HeadChef -> " the head chef")]
     -- CR 732.1, as Oracle text writes it (Wolf Strike).
     (Quantity.HasDaytime daytime, Quantity.Literal 1) | comparison == Comparison.AtLeast -> [Text.pack (if daytime == Daytime.Day then "it's day" else "it's night")]
     -- CR 102.1, as Oracle text writes it (Blood Burglar).

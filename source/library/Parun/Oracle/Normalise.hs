@@ -103,13 +103,15 @@ replaceWord needle replacement haystack =
                in prefix <> kept <> go (final needle) after
    in if Text.null needle then haystack else go Nothing haystack
 
--- | The text with every parenthesised span removed, nested ones included.
+-- | The text with every parenthesised span removed, nested ones included, and
+-- the spaces before each: "you get {E} (an energy counter)." is "you get {E}.".
 withoutReminders :: Text.Text -> Text.Text
 withoutReminders =
   let go depth string = case string of
         [] -> []
         '(' : rest -> go (depth + 1) rest
         ')' : rest | depth > 0 -> go (depth - 1) rest
+        ' ' : rest | '(' : _ <- dropWhile (== ' ') rest -> go depth rest
         c : rest -> if depth > 0 && c /= '\n' then go depth rest else c : go depth rest
    in Text.pack . go (0 :: Int) . Text.unpack
 

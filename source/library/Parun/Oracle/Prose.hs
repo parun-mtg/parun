@@ -41,6 +41,10 @@ cardinal n = case n of
   20 -> Text.pack "twenty"
   _ -> Text.pack (show n)
 
+-- | So many of a symbol, as Oracle text writes them: "{E}{E}", "eight {E}".
+symbols :: Text.Text -> Integer -> Text.Text
+symbols one n = if n <= 5 then Foldable.foldMap (const one) [1 .. n] else cardinal n <> Text.pack " " <> one
+
 -- | A position spelled out, as Oracle text counts places in a library:
 -- "second from the top". Past tenth it is not spelled out here.
 ordinal :: Integer -> [Text.Text]

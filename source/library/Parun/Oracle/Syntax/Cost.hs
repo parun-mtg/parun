@@ -211,6 +211,8 @@ component =
         CostAmount.Fixed n -> Just (toInteger n)
         CostAmount.Announced _ -> Nothing
       amount = Grammar.choice [Grammar.embed fixed number Grammar.digits, Grammar.exactly "X" (CostAmount.Announced Target.xSlot)]
+      -- CR 107.14.
+      energy = Grammar.choice [Grammar.embed fixed number (Number.symbols "{E}"), Grammar.exactly "X {E}" (CostAmount.Announced Target.xSlot)]
       quantified =
         Grammar.partial
           (\q -> case q of Quantity.Literal n -> Just (fixed n); Quantity.InSlot s | s == Target.xSlot -> Just (CostAmount.Announced s); _ -> Nothing)
@@ -250,6 +252,7 @@ component =
             Grammar.exactly "{Q}" CostComponent.UntapThis,
             Grammar.exactly ("Sacrifice " <> Reference.self) CostComponent.SacrificeThis,
             Grammar.embed CostComponent.PayLife (\c -> case c of CostComponent.PayLife a -> Just a; _ -> Nothing) (Grammar.before "Pay " (Grammar.after amount " life")),
+            Grammar.embed CostComponent.PayEnergy (\c -> case c of CostComponent.PayEnergy a -> Just a; _ -> Nothing) (Grammar.before "Pay " energy),
             Grammar.embed discard discarded (Grammar.before "Discard " (quantified (Number.counted "card" "cards"))),
             Grammar.exactly "Discard a card at random" randomly,
             Grammar.exactly "Discard your hand" everything,

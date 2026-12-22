@@ -50,6 +50,10 @@ counted one many =
       Grammar.after (Grammar.choice [literal several, x]) (" " <> many)
     ]
 
+-- | So many of a symbol: "{E}{E}", "eight {E}".
+symbols :: String -> Grammar.Grammar s Integer
+symbols one = Grammar.spelled (fmap (\n -> (Prose.symbols (Text.pack one) n, n)) [1 .. 20])
+
 -- | A change to power and toughness (CR 208): "+2/+0", "-1/-1", "+X/+X". A zero
 -- takes the other half's sign.
 change :: Grammar (Quantity.Quantity, Quantity.Quantity)

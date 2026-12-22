@@ -236,6 +236,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
   Spec.it s "normalise drops reminder text and splits a keyword line" $ do
     Spec.assertEq s (fmap Text.pack ["flying", "trample", "vigilance"]) (Normalise.normalise x (Text.pack "Flying, vigilance\nTrample (This creature can deal excess combat damage.)"))
     Spec.assertEq s [] (Normalise.normalise x (Text.pack "({T}: Add {G}.)"))
+    Spec.assertEq s [Text.pack "you get {e} equal to its power."] (Normalise.normalise x (Text.pack "You get {E} (an energy counter) equal to its power (as it resolves)."))
     Spec.assertEq s (fmap Text.pack ["haste", "horsemanship"]) (Normalise.normalise x (Text.pack "Haste; horsemanship (This creature can't be blocked except by creatures with horsemanship.)"))
 
   -- CR 207.2c / 207.2d / 715.2: a flavor word goes, past a mode's bullet too,
@@ -1053,6 +1054,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertEq s (Just (Text.pack "Reveal Spark from your hand: Draw a card.")) (costed [CostComponent.RevealThis])
     Spec.assertEq s (Just (Text.pack "Put Spark from your graveyard on the bottom of your library: Draw a card.")) (costed [CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard CostDestination.LibraryBottom)])
     Spec.assertEq s (Just (Text.pack "Pay {E}{E}: Draw a card.")) (costed [CostComponent.PayEnergy (CostAmount.Fixed 2)])
+    Spec.assertEq s (Just (Text.pack "Pay eight {E}: Draw a card.")) (costed [CostComponent.PayEnergy (CostAmount.Fixed 8)])
     Spec.assertEq s (Just (Text.pack "Pay Spark's mana cost: Draw a card.")) (costed [CostComponent.PayManaCostOf (ManaCostSource.OfObject Hop.Itself)])
     Spec.assertEq s (Just (Text.pack "Pay enchanted creature's mana cost: Draw a card.")) (costed [CostComponent.PayManaCostOf (ManaCostSource.OfObject Hop.Host)])
     Spec.assertEq s (Just (Text.pack "Pay X {E}: Draw a card.")) (costed [CostComponent.PayEnergy (CostAmount.Announced (SlotName.MkSlotName (Text.pack "X")))])
