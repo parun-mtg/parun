@@ -210,6 +210,7 @@ import qualified Parun.Types.InherentTriggerSource as InherentTriggerSource
 import qualified Parun.Types.InitiativeTarget as InitiativeTarget
 import qualified Parun.Types.InstructionR as InstructionR
 import qualified Parun.Types.JoinAttack as JoinAttack
+import qualified Parun.Types.JoinedAttack as JoinedAttack
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordTally as KeywordTally
 import qualified Parun.Types.LastKnown as LastKnown
@@ -1039,7 +1040,9 @@ effectPlayerRefs effect = case effect of
   Effect.RemoveFromCombat {} -> []
   Effect.BlockAttacker {} -> []
   Effect.ReselectAttack {} -> []
-  Effect.JoinAttack payload -> [JoinAttack.alongside payload]
+  Effect.JoinAttack payload -> case JoinAttack.attacked payload of
+    JoinedAttack.Alongside player -> [player]
+    JoinedAttack.ThatPlayer player -> [player]
   Effect.BecomesBlocked {} -> []
   Effect.SwitchBlockers {} -> []
   Effect.ExchangeBlocks {} -> []

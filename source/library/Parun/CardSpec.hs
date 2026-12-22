@@ -374,6 +374,7 @@ import qualified Parun.Types.InstructionR as InstructionR
 import qualified Parun.Types.InstructionRewrite as InstructionRewrite
 import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.JoinAttack as JoinAttack
+import qualified Parun.Types.JoinedAttack as JoinedAttack
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordCostRestriction as KeywordCostRestriction
 import qualified Parun.Types.KeywordCount as KeywordCount
@@ -994,7 +995,7 @@ objectRefPositions =
         ("remove-from-combat", Effect.RemoveFromCombat (RemoveFromCombat.MkRemoveFromCombat (plantedRef "rc") Unblocking.StayBlocked), [plantedRef "rc"]),
         ("block-attacker", Effect.BlockAttacker (plantedRef "ba"), [plantedRef "ba"]),
         ("reselect-attack", Effect.ReselectAttack (ReselectAttack.MkReselectAttack (plantedRef "ra") (Set.singleton AttackTargetKind.OfPlayer)), [plantedRef "ra"]),
-        ("join-attack", Effect.JoinAttack (JoinAttack.MkJoinAttack (plantedRef "ja") (PlayerRef.Relative PlayerRelation.You)), [plantedRef "ja"]),
+        ("join-attack", Effect.JoinAttack (JoinAttack.MkJoinAttack (plantedRef "ja") (JoinedAttack.Alongside (PlayerRef.Relative PlayerRelation.You))), [plantedRef "ja"]),
         ("gain-control", Effect.GainControl (GainControl.MkGainControl Duration.UntilEndOfTurn (plantedRef "gc") Nothing (PlayerRef.Relative PlayerRelation.You)), [plantedRef "gc"]),
         ("require-block", Effect.RequireBlock (RequireBlock.MkRequireBlock Duration.UntilEndOfTurn (RestrictedCreatures.Named (plantedRef "rb-blocker")) (Just (RestrictedCreatures.Named (plantedRef "rb-attacker"))) RequirementArity.EachSubject), [plantedRef "rb-blocker", plantedRef "rb-attacker"]),
         ("prohibit", Effect.Prohibit (Prohibit.MkProhibit Prohibition.Regenerate Duration.UntilEndOfTurn (RestrictedCreatures.Named (plantedRef "cb"))), [plantedRef "cb"]),
@@ -1076,7 +1077,8 @@ playerRefPositions =
         ("change-targets", Effect.ChangeTargets (ChangeTargets.MkChangeTargets (plantedRef "ct") ChangeCount.Every (Just (RecipientRef.Players (plantedPlayer "ct-onto"))) CardSelection.ByChoice), [plantedPlayer "ct-onto"]),
         ("choose-new-targets", Effect.ChooseNewTargets (ChooseNewTargets.MkChooseNewTargets (plantedRef "cnt") (plantedPlayer "cnt-chooser")), [plantedPlayer "cnt-chooser"]),
         ("gain-control", Effect.GainControl (GainControl.MkGainControl Duration.Indefinite (plantedRef "gc") Nothing (plantedPlayer "gc")), [plantedPlayer "gc"]),
-        ("join-attack", Effect.JoinAttack (JoinAttack.MkJoinAttack (plantedRef "ja") (plantedPlayer "ja")), [plantedPlayer "ja"]),
+        ("join-attack", Effect.JoinAttack (JoinAttack.MkJoinAttack (plantedRef "ja") (JoinedAttack.Alongside (plantedPlayer "ja"))), [plantedPlayer "ja"]),
+        ("join-attack that player", Effect.JoinAttack (JoinAttack.MkJoinAttack (plantedRef "ja") (JoinedAttack.ThatPlayer (plantedPlayer "ja"))), [plantedPlayer "ja"]),
         ("blight", Effect.Blight (Blight.MkBlight (plantedPlayer "bl") one Nothing), [plantedPlayer "bl"]),
         ("take-extra-turn", Effect.TakeExtraTurn TakeExtraTurn.MkTakeExtraTurn {TakeExtraTurn.player = plantedPlayer "te", TakeExtraTurn.skips = Set.empty, TakeExtraTurn.count = Quantity.Type.Literal 1}, [plantedPlayer "te"]),
         ("shuffle-into-library", Effect.ShuffleIntoLibrary (ShuffleIntoLibrary.MkShuffleIntoLibrary (Just (plantedPlayer "si")) (plantedRef "si") Nothing), [plantedPlayer "si"]),

@@ -66,6 +66,8 @@ import qualified Parun.Types.Activator as Activator
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AnnouncedChoice as AnnouncedChoice
 import qualified Parun.Types.AnyNumberOf as AnyNumberOf
+import qualified Parun.Types.AttackChoice as AttackChoice
+import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardSelection as CardSelection
@@ -115,6 +117,7 @@ import qualified Parun.Types.Grouping as Grouping
 import qualified Parun.Types.HandActionPerformer as HandActionPerformer
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.JoinAttack as JoinAttack
+import qualified Parun.Types.JoinedAttack as JoinedAttack
 import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Mana as Mana.Type
@@ -2575,15 +2578,20 @@ blockAttacker resolving source controller legal ref = do
   gs <- State.get
   Foldable.traverse_ (Combat.blockAttacker controller) (Slots.objectRefObjects legal resolving controller source gs ref)
 
--- CR 508.4's "an effect states that a creature is attacking", through
--- Combat.joinAttack, which owns the choice and its candidates. The resolving
--- controller chooses (Tahngarth, First Mate's "choose"); `alongside` names one
--- player or nothing happens.
+-- CR 508.4's "an effect states that a creature is attacking". Alongside goes
+-- through Combat.joinAttack, which owns the choice and its candidates, the
+-- resolving controller choosing (Tahngarth, First Mate's "choose"). ThatPlayer
+-- is the effect specifying, so nobody chooses, and that player's planeswalkers
+-- are no candidates; data/scenarios/midnight-crusader-shuttle proves it. Either
+-- names one player or nothing happens.
 joinAttack :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> JoinAttack.JoinAttack -> Game.Type.Game ()
-joinAttack resolving source controller legal (JoinAttack.MkJoinAttack ref alongside) = do
+joinAttack resolving source controller legal (JoinAttack.MkJoinAttack ref attacked) = do
   gs <- State.get
-  case Slots.playerRefPlayers legal resolving source controller gs alongside of
-    [attacking] -> Foldable.traverse_ (Combat.joinAttack controller attacking) (Slots.objectRefObjects legal resolving controller source gs ref)
+  let (player, join) = case attacked of
+        JoinedAttack.Alongside attacking -> (attacking, Combat.joinAttack controller)
+        JoinedAttack.ThatPlayer defending -> (defending, Combat.putOntoBattlefieldAttacking . AttackChoice.Specified . AttackTarget.OfPlayer)
+  case Slots.playerRefPlayers legal resolving source controller gs player of
+    [pid] -> Foldable.traverse_ (join pid) (Slots.objectRefObjects legal resolving controller source gs ref)
     _ -> pure ()
 
 -- CR 508.7 for each named creature, through Combat.reselectAttack, which owns

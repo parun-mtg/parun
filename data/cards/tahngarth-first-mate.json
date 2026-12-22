@@ -130,9 +130,12 @@
                       {
                         "type": "JoinAttack",
                         "value": {
-                          "alongside": {
-                            "type": "InSlot",
-                            "value": "thatAttackingPlayer"
+                          "attacked": {
+                            "type": "Alongside",
+                            "value": {
+                              "type": "InSlot",
+                              "value": "thatAttackingPlayer"
+                            }
                           },
                           "creature": {
                             "type": "InSlot",

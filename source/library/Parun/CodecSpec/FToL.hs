@@ -72,6 +72,7 @@ import qualified Parun.Codec.InstructionRSpec
 import qualified Parun.Codec.InstructionRewriteSpec
 import qualified Parun.Codec.InterveningCheckSpec
 import qualified Parun.Codec.JoinAttackSpec
+import qualified Parun.Codec.JoinedAttackSpec
 import qualified Parun.Codec.KeepOneOfTopSpec
 import qualified Parun.Codec.KeptDrawUnrevealedSpec
 import qualified Parun.Codec.KeywordCostPartSpec
@@ -259,4 +260,5 @@ spec s = do
   Parun.Codec.LifeTriggerSpec.spec s
   Parun.Codec.LaterPaymentSpec.spec s
   Parun.Codec.JoinAttackSpec.spec s
+  Parun.Codec.JoinedAttackSpec.spec s
   Parun.Codec.LimitsSpec.spec s

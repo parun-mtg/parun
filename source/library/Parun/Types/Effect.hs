@@ -571,8 +571,7 @@ data Effect card ability
     -- resolving controller's choice (False Orders).
     BlockAttacker ObjectRef.ObjectRef
   | -- | CR 508.4: an effect states that the named creatures are attacking, each
-    -- what the resolving controller chooses among the players and planeswalkers
-    -- a player is attacking (Tahngarth, First Mate).
+    -- what the payload says (Tahngarth, First Mate; Midnight Crusader Shuttle).
     JoinAttack JoinAttack.JoinAttack
   | -- | CR 508.7: the resolving controller may reselect what each named
     -- attacking creature is attacking, among the kinds the payload allows
