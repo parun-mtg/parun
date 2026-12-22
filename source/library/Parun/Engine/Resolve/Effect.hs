@@ -448,9 +448,9 @@ offerCastOnce runSubgame context fits named caster optionality verb retake offer
             -- printing no text.
             proposed = Cast.asProposed oid name facing gs
             --
-            -- CR 113.6d: less the cost abilities a layer-6 wipe took from the
-            -- spell (Projection.wipedFace).
-            priced = Projection.wipedFace (Cost.asSpellProjected caster oid proposed) (if Facing.isFaceDown facing then Maybe.fromMaybe face (Cast.proposedFace oid name proposed) else face)
+            -- CR 113.6d / 612.1: its costs as the spell states them
+            -- (Projection.faceAsCast).
+            priced = Projection.faceAsCast (Cost.asSpellProjected caster oid proposed) (if Facing.isFaceDown facing then Maybe.fromMaybe face (Cast.proposedFace oid name proposed) else face)
             -- CR 601.2f: the offer's own reduction (CastOffer.reduction) rides
             -- every candidate, the printed cost and an alternative alike, so it
             -- applies after any increase. The cast is then handed these

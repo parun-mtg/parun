@@ -874,7 +874,7 @@ payableCountedAtGiven modes board sources x extra spending narrowing (MkProposal
       askWith adjustments aiming =
         let totalled = Cost.plusComponents adjustments substituted
             slots = Binding.withAnnouncedTargets aiming
-            totals m = fmap (assisted . snd) (Cost.resolvedTotals (xConfinement here oid gs) confinedX adjustments m)
+            totals m = fmap (assisted . snd) (Cost.resolvedTotals (xConfinement spell oid gs) confinedX adjustments m)
          in Cost.canPaySomeCompletionGiven slots subject spending costClauses sources board pid oid totals (Cost.manaSubstitutions pricedSpell (Cost.Type.components totalled) slots pid oid priced) totalled priced
       -- The adjustments with nothing aimed at, which are the adjustments under
       -- EVERY aiming unless they read the targets (readsTargets below), so the
@@ -2298,24 +2298,29 @@ controlsLegendaryCreatureOrPlaneswalker pid gs =
 -- with aftermath prints in one word. It reads the FACE, which is how the rule's "this half" comes out right -- Dusk is castable
 -- from a hand and Dawn is not, off the same card.
 --
+-- CR 113.6e: a restriction functions where the card lies and on the stack
+-- both, so one a text change reaches only there (CR 612.1) is asked as printed
+-- and as the spell words it (CR 601.2e). The scenarios
+-- text-change/cr-113-6e-talaras-battalion-* prove it.
+--
 -- `spell` is Cost.asSpellProjected's answer on `gs`, as cardTimingOk takes it.
 printedRestrictionsOk :: PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> Bool
 printedRestrictionsOk spell pid oid name gs = case proposedFace oid name gs of
   Nothing -> False
   Just face ->
-    let wiped = Projection.wipedFace spell face
+    let restrictions = foldMap Face.castingRestrictions [Projection.wipedFace spell face, Projection.faceAsCast spell face]
         aftermath = if Keyword.hasAftermath (Face.keywordSet face) then [CastingRestriction.OnlyFrom Zone.Graveyard] else []
-     in not (Card.isLand face) && Foldable.all (restrictionMet pid oid gs) (Face.castingRestrictions wiped <> aftermath)
+     in not (Card.isLand face) && Foldable.all (restrictionMet pid oid gs) (restrictions <> aftermath)
 
 -- The mana a printed "Spend only [colour] mana on X" lets pay the spell's X
--- (CastingRestriction.SpendOnlyOnX), read as `printedRestrictionsOk` reads the
--- rest. `here` is the card's Projection.project on `gs`.
+-- (CastingRestriction.SpendOnlyOnX), as the spell states it
+-- (Projection.faceAsCast). `spell` is Cost.asSpellProjected's answer on `gs`.
 xConfinement :: PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> Maybe XConfinement.XConfinement
-xConfinement here oid gs = do
+xConfinement spell oid gs = do
   face <- Game.faceOf oid gs
   Maybe.listToMaybe
     ( do
-        CastingRestriction.SpendOnlyOnX confinement <- Face.castingRestrictions (Projection.wipedFace here face)
+        CastingRestriction.SpendOnlyOnX confinement <- Face.castingRestrictions (Projection.faceAsCast spell face)
         pure confinement
     )
 
@@ -4648,7 +4653,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
   answeredChooser <- Players.chooseOne pid sid Nothing =<< State.gets (modeChoosers pid printedFace)
   moved <- State.get
   let modeChooser = Maybe.fromMaybe pid answeredChooser
-      face = textChangedSpell sid moved (chosenBy modeChooser printedFace)
+      face = textChangedSpell sid moved (Projection.faceAsCast (Cost.asSpellProjected pid sid moved) (chosenBy modeChooser printedFace))
       stampChooser = case Face.modeChooser printedFace of
         PlayerRelation.You -> id
         _ -> Binding.setModeChooser modeChooser
@@ -5289,7 +5294,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                   announcedBoard = bestowedGs {GameState.objects = Map.adjust withX sid (GameState.objects bestowedGs)}
                   -- The board's reads, one gather each for every reader of
                   -- them below (#9713).
-                  announcedReads@(MkProposalReads announcedHere announcedSpell _) = proposalReads pid sid announcedBoard
+                  announcedReads@(MkProposalReads _ announcedSpell _) = proposalReads pid sid announcedBoard
                   -- CR 601.3d: the chosen candidate's window re-asked of the
                   -- spell with X announced, on the board Cost.withFlashPermission
                   -- asked it of as the cast began, the card now on the stack
@@ -5354,7 +5359,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                       -- Scryfall `o:"mana on X" is:hybrid` and `is:phyrexian`,
                       -- 2026-10-24, no hit, so no announcement here has a
                       -- choice the confinement could change.
-                      confinement = xConfinement announcedHere sid announcedBoard
+                      confinement = xConfinement announcedSpell sid announcedBoard
                       routeTotals mana = Foldable.concatMap (\g -> fmap snd (Cost.resolvedTotals confinement (Maybe.fromMaybe 0 mAmount) g mana)) aimedGathers
                   let totalledCost = Cost.plusComponents gathered announcedAtX
                       assistedTotal = Cost.assistable announcedSpell (PaymentSubject.Casting sid chosenNarrowing) pid sid announcedBoard
