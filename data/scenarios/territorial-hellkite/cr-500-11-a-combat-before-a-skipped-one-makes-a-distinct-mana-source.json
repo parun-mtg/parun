@@ -18,9 +18,18 @@
             "card": "Cryptolith Rite",
             "label": "rite",
             "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "forest",
+            "ready": true
           }
         ],
         "hand": [
+          {
+            "card": "Fog",
+            "label": "fog"
+          },
           {
             "card": "Raging Goblin",
             "label": "goblin"
@@ -129,8 +138,28 @@
     "step": "PrecombatMain"
   },
   "description": "CR 500.11 what each of two Territorial Hellkites attacked in your last combat makes them distinct mana sources, a skipped combat later",
-  "note": "On turn 1 the first attacks bob and the second carol. False Peace skips alice's combat of turn 4 (CR 500.11), so on turn 7 her last combat is before her last turn and her last upkeep, and both are offered to pay for Raging Goblin: alike, only the first would be. Tapping the second leaves the first, which must attack carol.",
+  "note": "On turn 1 the first attacks bob and the second carol, under Fog so that no damage tells them apart. False Peace skips alice's combat of turn 4 (CR 500.11), so on turn 7 her last combat is before her last turn and her last upkeep, and both are offered to pay for Raging Goblin: alike, only the first would be. Tapping the second leaves the first, which must attack carol.",
   "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$forest",
+            null
+          ],
+          "object": "$fog"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
     {
       "do": {
         "OrderTriggers": [
