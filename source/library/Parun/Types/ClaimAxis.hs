@@ -31,4 +31,6 @@ data ClaimAxis
   | -- | The permanents a gain of control as a cost may take, which it spends
     -- without moving anything (CR 613.1b).
     Controlling
+  | -- | The objects a payment needs still there and spends nothing of (CR 601.2h).
+    Staying
   deriving (Eq, Ord, Show)
