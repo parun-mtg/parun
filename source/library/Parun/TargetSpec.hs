@@ -322,6 +322,22 @@ beholdSpec s registry = Spec.describe s "Behold the Sinister Six!" $ do
     Spec.assertEqWith s "all four are offered" (fmap Set.size (Map.elems offered)) [4]
     Spec.assertEqWith s "at most three are announced" (Map.elems (Target.aimingRanges Nothing (Just S.alice) spellId Nothing slots offered board)) [(0, 3)]
 
+-- CR 601.2c: a slot whose targets share a toughness is offered at most as many
+-- as one toughness has, beholdSpec's reason for reading it here.
+vatsSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+vatsSpec s registry = Spec.describe s "V.A.T.S." $ do
+  Spec.it s "CR 601.2c five creatures, three of one toughness, offer at most three targets" $ do
+    bears <- S.printingOf s registry "Grizzly Bears"
+    warrior <- S.printingOf s registry "Elvish Warrior"
+    piker <- S.printingOf s registry "Goblin Piker"
+    vats <- S.printingOf s registry "V.A.T.S."
+    let creatures = Foldable.foldl' (\g p -> snd (S.addPermanent p S.bob g)) (Setup.emptyGame S.bothPlayers) [bears, bears, bears, warrior, piker]
+        (board, spellId) = S.handOne vats creatures
+        slots = Modal.allTargetSlots (Face.spell (S.combinedFace vats))
+        offered = Target.legalSets StackObjectKind.Spell Nothing [] (Just S.alice) False Map.empty spellId slots board
+    Spec.assertEqWith s "all five are offered" (fmap Set.size (Map.elems offered)) [5]
+    Spec.assertEqWith s "at most three are announced" (Map.elems (Target.aimingRanges Nothing (Just S.alice) spellId Nothing slots offered board)) [(0, 3)]
+
 -- CR 115.5 / 115.7a: Grip of Chaos redraws the target of Azorius Guildmage's
 -- "counter target activated ability", aimed at Prodigal Pyromancer's ability.
 -- The Guildmage's ability is an illegal target for itself, so its lone legal
@@ -362,6 +378,7 @@ gripOfChaosSpec s registry = Spec.describe s "Grip of Chaos (CR 115.5)" $ do
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Target" $ do
   beholdSpec s registry
+  vatsSpec s registry
   gripOfChaosSpec s registry
   pentarchPaladinSpec s registry
   -- CR 110.2 / 601.2c: ControllerRelatesToBound against a sibling slot. A slot

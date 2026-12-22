@@ -980,8 +980,9 @@ castAimable key announced x pid oid gs = case Game.faceOf oid gs of
         -- the walk was cut short. Recipients the cost cannot tell apart may
         -- still differ to the joint check, which is settled three ways. A slot
         -- a pool names is walked once per answer it could take
-        -- (Target.poolSplits). The members of a slot the check tells apart one
-        -- by one (Target.apartSlots) are each their own class, and the members
+        -- (Target.poolSplits), and a Sharing slot once per value its targets
+        -- could share (Target.sharingSplits). The members of a slot the check
+        -- tells apart one by one (Target.apartSlots) are each their own class, and the members
         -- of every other jointly judged slot are classed by what the check reads
         -- of them (Target.jointSignature). A Differing slot taking several
         -- targets is walked by counts per class, blind to the values its
@@ -1014,7 +1015,7 @@ castAimable key announced x pid oid gs = case Game.faceOf oid gs of
                     held r = Map.findWithDefault Set.empty r holders
                  in \r -> (key r, joint (held r) r)
               walkOne narrowed = Maybe.mapMaybe (Target.apartAiming gs (signatureIn narrowed) slots matched narrowed) (Target.aimingsBy Cost.aimedReferent (signatureIn narrowed) (rangesOf narrowed) narrowed)
-              walk = Foldable.concatMap walkOne splits
+              walk = Foldable.concatMap walkOne (Foldable.concatMap (Target.sharingSplits gs slots) splits)
               capped = Target.cappedWalk apart matched ranges slots
               -- Lazy, so only the prefix the gate asks of, and under a cap one
               -- aiming past it, are built.

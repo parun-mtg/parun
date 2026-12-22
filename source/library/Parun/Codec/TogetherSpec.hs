@@ -26,6 +26,12 @@ spec s = Spec.describe s "Parun.Codec.Together" $ do
       Together.codec
       (Together.Differing DifferentIn.Names)
       " {\"type\":\"Differing\",\"value\":\"Names\"} "
+  Spec.it s "Sharing" $
+    Common.assertCodec
+      s
+      Together.codec
+      (Together.Sharing DifferentIn.Toughnesses)
+      " {\"type\":\"Sharing\",\"value\":\"Toughnesses\"} "
   Spec.it s "OfChosenSubtype" $
     Common.assertCodec
       s
