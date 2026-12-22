@@ -63,6 +63,7 @@ import qualified Parun.Engine.QuantitySlot as QuantitySlot
 import qualified Parun.Engine.Resolve as Resolve
 import qualified Parun.Engine.Resolve.Common as Resolve.Common
 import qualified Parun.Engine.Resolve.Slots as Resolve
+import qualified Parun.Engine.Saga as Saga
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Subtype as SubtypeEngine
 import qualified Parun.Extra.Text as Text.Extra
@@ -7114,8 +7115,9 @@ oneFaced face = Card.Type.MkCard {Card.Type.synthetic = False, Card.Type.layout 
 -- and it is what keeps the second half of a card going unlinted from being
 -- possible at all.
 -- CR 701.16a: do a face's Oracle text and its Create.investigate flags
--- disagree, ability by ability? As many lines outside reminder text say
--- "investigate" as abilities or modes (investigateUnits) hold a flagged Create,
+-- disagree, ability by ability? As many abilities outside reminder text say
+-- "investigate", a line being one ability but a chapter line one per numeral
+-- (CR 715.2c), as abilities or modes (investigateUnits) hold a flagged Create,
 -- each making a Clue (CR 111.10f). So a face with two investigating abilities,
 -- one written as a bare Clue Create, offends, and so does a bare "create a Clue
 -- token" (Air Nomad Legacy) written flagged beside an investigate.
@@ -7123,15 +7125,21 @@ investigateMisflagged :: Face.Face Card.Type.Card -> Bool
 investigateMisflagged face =
   let paragraphs = Text.lines (maybe Text.empty Normalise.withoutReminders (Face.oracleText face))
       says line = Foldable.any (\x -> Foldable.elem x (fmap Text.pack ["investigate", "investigates"])) (Text.split (not . Char.isAlpha) (Text.toLower line))
+      -- "I, III -- ..." is two abilities, and a line no chapter symbol heads is one.
+      abilities line =
+        let (heading, rest) = Text.Extra.breakOn (Text.pack " \8212 ") line
+            numerals = Text.Extra.splitOn (',' :| " ") heading
+            isNumeral x = not (Text.null x) && Text.all (\c -> Foldable.elem c ("IVX" :: String)) x
+         in if not (Text.null rest) && Foldable.all isNumeral numerals then Foldable.length numerals else 1
       flagged = fmap (Foldable.concatMap (Maybe.mapMaybe flaggedClue . effectWithNested)) (investigateUnits face)
       flaggedClue effect = case effect of
         Effect.Create c | Create.investigate c -> Just (Create.card c)
         _ -> Nothing
       makesClue token = Foldable.any (Foldable.elem Subtype.Clue . TypeLine.subtypes . Face.typeLine) (Card.Type.faces token)
-   in Foldable.length (filter says paragraphs) /= Foldable.length (filter (not . Foldable.null) flagged) || not (Foldable.all (Foldable.all makesClue) flagged)
+   in Foldable.sum (fmap abilities (filter says paragraphs)) /= Foldable.length (filter (not . Foldable.null) flagged) || not (Foldable.all (Foldable.all makesClue) flagged)
 
 -- The effects of each ability or mode a face prints, one list per Oracle
--- paragraph it is written in: each mode of its spell, rooms and printed and
+-- paragraph it is written in, or per numeral of a chapter line: each mode of its spell, rooms and printed and
 -- granted abilities, its shared clauses, and each pregame action. Nested
 -- effects are left to the reader to close over.
 investigateUnits :: Face.Face Card.Type.Card -> [[Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]]
@@ -8693,12 +8701,14 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- CR 701.16a: an ability flags Create.investigate exactly when its Oracle
   -- text investigates, so a card written as a bare Clue Create is caught.
   -- Thraben Inspector unflagged, Air Nomad Legacy flagged, a flagged non-Clue,
-  -- and Thraben Inspector's ability doubled with one copy unflagged or its
-  -- second line a bare Clue prove the lint is not vacuous.
+  -- Thraben Inspector's ability doubled with one copy unflagged or its second
+  -- line a bare Clue, and Blink with only chapter I flagged prove the lint is
+  -- not vacuous.
   Spec.it s "CR 701.16a each ability flags Create.investigate exactly when it investigates" $ do
     ps <- S.allPrintings s corpus
     inspector <- S.printingOf s registry "Thraben Inspector"
     legacy <- S.printingOf s registry "Air Nomad Legacy"
+    blink <- S.printingOf s registry "Blink"
     let reshape f effect = case effect of
           Effect.Create c -> Effect.Create (f c)
           other -> other
@@ -8716,6 +8726,9 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (investigateMisflagged (doubled id inspectorText (S.combinedFace inspector)))) "two flagged investigates are accepted"
     Spec.assertBool s (investigateMisflagged (doubled (doctor (flag False)) inspectorText (S.combinedFace inspector))) "an unflagged investigate beside a flagged one is rejected"
     Spec.assertBool s (investigateMisflagged (doubled id "Create a Clue token." (S.combinedFace inspector))) "a flagged bare Clue beside an investigate is rejected"
+    let onlyChapterOne face = face {Face.triggeredAbilities = fmap (\ability -> if Saga.chapterOf ability == Just 1 then ability else reflag (flag False) ability) (Face.triggeredAbilities face)}
+    Spec.assertBool s (not (investigateMisflagged (S.combinedFace blink))) "Blink's chapters I and III, one line, are accepted"
+    Spec.assertBool s (investigateMisflagged (onlyChapterOne (S.combinedFace blink))) "Blink with only chapter I flagged is rejected"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace investigateMisflagged . Printing.card) ps)) []
   -- CR 407.3: only an ante card adds a card to the ante or changes a card's
   -- owner, and CR 407.4 makes Effect.Ante the only road into the ante: a
