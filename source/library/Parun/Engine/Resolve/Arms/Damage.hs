@@ -118,7 +118,6 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Grouping as Grouping
 import qualified Parun.Types.HandActionPerformer as HandActionPerformer
-import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.JoinAttack as JoinAttack
 import qualified Parun.Types.JoinedAttack as JoinedAttack
 import qualified Parun.Types.Layer as Layer
@@ -297,52 +296,10 @@ dealDamage runPreventionRiders settleWith runSubgame resolving source controller
 -- read of what the effect IS: the amounts come off the projection, the kind is
 -- data, and the pair guard is arithmetic on two Maybes.
 fight :: (Game.Type.Game Result.Result -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> Settle.Settle) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Fight.Fight -> Game.Type.Game ()
-fight runPreventionRiders settleWith runSubgame resolving source controller legal (Fight.MkFight firstSlot secondSlot firstHop mExcessTally paired) = do
+fight runPreventionRiders settleWith runSubgame resolving source controller legal payload = do
   gs <- State.get
-  -- CR 701.14b, and it is a guard on the PAIR: "if one or both creatures
-  -- instructed to fight are no longer on the battlefield or are no longer
-  -- creatures, NEITHER of them fights or deals damage". Its second sentence --
-  -- an illegal target -- is legalOne's Nothing, CR 608.2b having already
-  -- narrowed the slot.
-  --
-  -- Both powers read off the SAME pre-effect state, which is CR 701.14a's
-  -- "each of those creatures deals damage equal to its power": a fight whose
-  -- first blow shrank the second creature would read the wrong number.
-  --
-  -- CR 608.2h: Hop.Host is read HERE, as the effect is applied, so "equipped
-  -- creature" is whatever the Equipment is attached to now, or was as it left
-  -- (CR 113.7a). Proved by
-  -- data/scenarios/novel-nunchaku-moved-in-response-its-new-creature-fights.json.
-  let fighter hop named = do
-        oid <- case hop of
-          Hop.Itself -> Just named
-          Hop.Host -> Game.hostWithLastKnown named gs
-        Monad.guard (Set.member oid (GameState.battlefield gs))
-        Monad.guard (Projection.isCreatureOf oid gs)
-        power <- Projection.powerOf oid gs
-        pure (oid, power)
-      single hop slot = fighter hop =<< Recipient.objectOf =<< Slots.legalOne slot legal
-      -- A paired fight's slot names a group (Create's tokens, a loop's
-      -- members), or the targets its slot holds; each member that can fight
-      -- now (CR 701.14b) is offered for a pair.
-      group hop slot =
-        let named = maybe (Maybe.mapMaybe Recipient.objectOf (Slots.legalMany slot legal)) Foldable.toList (Slots.slotGroup slot resolving gs)
-         in Maybe.mapMaybe (fighter hop) (ListUtils.nubOrd named)
-      -- One slot named as both holds the pair itself (Rivals' Duel), and a
-      -- slot left holding one creature leaves it no pair (CR 701.14b), which
-      -- data/scenarios/rivals-duel-deals-no-damage-to-or-by-a-lone-survivor.json
-      -- proves.
-      both slot = case ListUtils.nubOrd (Maybe.mapMaybe Recipient.objectOf (Slots.legalMany slot legal)) of
-        [one, two] -> (,) <$> fighter Hop.Itself one <*> fighter Hop.Itself two
-        _ -> Nothing
-  pairs <-
-    if paired
-      then pairFighters controller (group firstHop firstSlot) (group Hop.Itself secondSlot)
-      else
-        pure . Maybe.maybeToList $
-          if firstSlot == secondSlot
-            then both firstSlot
-            else (,) <$> single firstHop firstSlot <*> single Hop.Itself secondSlot
+  let (firsts, seconds) = Common.fightSides resolving legal payload gs
+  pairs <- if Fight.paired payload then pairFighters controller firsts seconds else pure (zip firsts seconds)
   excessDealt <- case pairs of
     [] -> pure 0
     -- The excess is the first pair's: Parun.Codec.Fight refuses a paired
@@ -408,7 +365,7 @@ fight runPreventionRiders settleWith runSubgame resolving source controller lega
   -- The Last Agni Kai's "is dealt excess damage this way". Bound even at 0,
   -- DealDamage's excessTally's posture, and so when no fight happens (CR
   -- 701.14b).
-  Foldable.for_ mExcessTally $ \slot -> State.modify' (Common.bindAmountSlot resolving source slot excessDealt)
+  Foldable.for_ (Fight.excessTally payload) $ \slot -> State.modify' (Common.bindAmountSlot resolving source slot excessDealt)
 
 -- CR 608.2d: the resolving controller pairs each member of the smaller group
 -- with a different member of the other, one ChoosePermanent per member of the
