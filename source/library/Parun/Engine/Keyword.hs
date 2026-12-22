@@ -5688,6 +5688,27 @@ castPerInstance keyword = case keyword of
   Keyword.Blitz _ -> True
   _ -> False
 
+-- | CR 607.5: is "if its [keyword] cost was paid" asked only by abilities linked
+-- to that very keyword ability, so that a permanent entering as a copy loses the
+-- record (Object.castUsing) with it? Not for a keyword something asks of the
+-- cast itself: escape (CR 702.138b), web-slinging ("cast using"), suspend ("cast
+-- a creature spell this way") and warp (Full Bore's "was cast for its warp
+-- cost"). The scenario
+-- cr-702-138b-an-escaped-underworld-rage-hound-entering-as-another-still-escaped
+-- proves escape's half.
+linksCastPayment :: Keyword.Keyword -> Bool
+linksCastPayment keyword = case familyOf keyword of
+  Just KeywordFamily.Blitz -> True
+  Just KeywordFamily.Dash -> True
+  Just KeywordFamily.Evoke -> True
+  Just KeywordFamily.Impending -> True
+  Just KeywordFamily.Madness -> True
+  Just KeywordFamily.Prowl -> True
+  Just KeywordFamily.Sneak -> True
+  Just KeywordFamily.Spectacle -> True
+  Just KeywordFamily.Surge -> True
+  _ -> False
+
 -- | Is this keyword's payment (Object.castUsing) recorded, and asked about by
 -- the ability it mints, in the words it was printed with? A text change leaves
 -- an ability the same one (CR 612.1), so those words tell the evoke paid for

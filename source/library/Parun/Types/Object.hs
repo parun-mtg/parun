@@ -911,11 +911,12 @@ data Object = MkObject
     -- Per-incarnation, save for CR 400.7d's exception -- the permanent a spell
     -- became may reference "what costs were paid" -- so
     -- Parun.Engine.Event.Core.changeZoneAttaching carries it across that one move,
-    -- `paidCosts`'s route. NOT a copiable value (CR 707.2): a Clone of an evoked
-    -- permanent was not cast for that cost. A copy of the SPELL copies the
-    -- alternative cost (CR 707.10) but isn't cast, so it keeps evoke's, dash's
-    -- and blitz's record and drops escape's (CR 702.138b) and web-slinging's --
-    -- Parun.Engine.Keyword.copiedCastUsing.
+    -- `paidCosts`'s route, and Parun.Engine.Event.Entry.unlinkLostPayments clears
+    -- one a copy effect overwrote as it entered (CR 607.5). NOT a copiable value
+    -- (CR 707.2): a Clone of an evoked permanent was not cast for that cost. A
+    -- copy of the SPELL copies the alternative cost (CR 707.10) but isn't cast,
+    -- so it keeps evoke's, dash's and blitz's record and drops escape's (CR
+    -- 702.138b) and web-slinging's -- Parun.Engine.Keyword.copiedCastUsing.
     castUsing :: Maybe Keyword.Keyword,
     -- | CR 702.152b: which of the spell's instances of `castUsing` was paid
     -- for, where Parun.Types.CandidateCost's `instanced` says. Carried,
