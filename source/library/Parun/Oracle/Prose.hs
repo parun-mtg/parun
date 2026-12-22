@@ -15,7 +15,7 @@ import qualified Data.Text as Text
 
 -- | A number spelled out, as Oracle text spells a count of cards or objects:
 -- "two cards", "three target creatures". Past twenty Oracle text writes
--- digits.
+-- digits, but for Fire Nation Turret's "fifty charge counters".
 cardinal :: Integer -> Text.Text
 cardinal n = case n of
   0 -> Text.pack "zero"
@@ -39,6 +39,7 @@ cardinal n = case n of
   18 -> Text.pack "eighteen"
   19 -> Text.pack "nineteen"
   20 -> Text.pack "twenty"
+  50 -> Text.pack "fifty"
   _ -> Text.pack (show n)
 
 -- | So many of a symbol, as Oracle text writes them: "{E}{E}", "eight {E}".
