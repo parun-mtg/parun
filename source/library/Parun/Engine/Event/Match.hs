@@ -1382,7 +1382,10 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
       -- event happened.
       contextOn g = Projection.framedByBindings g bindings (maybe (Projection.framedBy bearer g) (\choices -> Projection.framedWith choices bearer g) frozen (Filter.contextIn g (Just you) (Just bearer)))
       -- CR 102.1: the seats a TurnScope.PlayersTurn names, read from the bearer.
-      scopeNamed = Count.scopePlayers (Projection.viewWithLastKnownAnywhere gs) bearerContext gs
+      scopeNamed = namedIn bearerContext
+      namedIn context = Count.scopePlayers (Projection.viewWithLastKnownAnywhere gs) context gs
+      -- bearerContext with CR 120.1's source of the damage in Binding.combatDamager.
+      damagerContext ev = bearerContext {Filter.slotObjects = Map.insert Binding.combatDamager (Set.singleton (DamageEvent.source ev)) (Filter.slotObjects bearerContext)}
       admitsTurn scope = Turn.duringRunningTurn scopeNamed gs Nothing scope you
       -- A damage condition's watched permanent, the damage's source or recipient:
       -- the bearer by id, or a permanent the Filter admits. The Filter reads it
@@ -1430,10 +1433,12 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
               -- Players.table's roster. Any other reference reads the creating
               -- effect's slots (CR 603.7), Great Train Heist's "that player". Scenario
               -- cr-603-7-great-train-heist-makes-treasure-only-for-damage-to-the-target-opponent.
+              -- The damager's slot is this event's own, CR 108.3's "its owner".
+              -- Scenario the-beast-deathless-prince-untaps-and-draws-only-for-damage-to-the-damagers-owner.
               DamageRecipient.Player ref -> case (ref, Recipient.playerOf target) of
                 (_, Nothing) -> False
                 (PlayerRef.Relative relation, Just damaged) -> PlayerRelation.holds (Game.teams gs) relation you damaged
-                (_, Just damaged) -> maybe False (Foldable.elem damaged) (scopeNamed ref)
+                (_, Just damaged) -> maybe False (Foldable.elem damaged) (namedIn (damagerContext ev) ref)
               DamageRecipient.Permanent cardType qualifier ->
                 let dealt = Filter.dealtTargetsContext (DamageEvent.dealtByTargets ev) bearerContext {Filter.boundAmounts = Map.insert Binding.eventAmount amount (Filter.boundAmounts bearerContext)}
                  in Set.member cardType (Projection.damagedCardTypes gs target)
