@@ -3646,22 +3646,28 @@ playPermissionPiles effects pid gs =
 
 -- CR 305.1 / 400.7i: the ways a play of the land `oid` can be made, asked of
 -- the PRE-MOVE state for castPermissionOptions' reason. Open without any
--- Play-verb permission where the land is in its owner's hand, a PlayLandsFrom
--- grant (Crucible of Worlds) opens its pile at no cost, or the land's own
--- costless mayhem or granted permission admits it (mayPlayByMayhem,
--- mayPlayFromOwnGraveyard) -- so a once-each-turn permission (Serra Paragon)
--- standing beside either is a choice, not a spend.
-landPermissionOptions :: (ObjectId.ObjectId -> Bool) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)]
-landPermissionOptions rides pid oid gs = case Game.lookupObject oid gs of
+-- Play-verb permission where landPlayOpen says so or the card holds a
+-- permission of its own (`held`; Parun.Engine.Cast.playLandAs) -- so a
+-- once-each-turn permission (Serra Paragon) standing beside either is a
+-- choice, not a spend. `differs` is permissionOptions'. The scenario
+-- a-forest-tablet-of-discovery-milled-leaves-muldrotha-s-land-play proves the
+-- held one.
+landPermissionOptions :: (ObjectId.ObjectId -> Bool) -> Bool -> Bool -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)]
+landPermissionOptions rides held differs pid oid gs = case Game.lookupObject oid gs of
   Nothing -> []
-  Just obj ->
-    let origin = Game.castOrigin (Game.zoneOf oid gs)
-        -- CR 400.11: a card outside the game is admitted by a Play-verb
-        -- permission alone (Parun.Types.CastFromZone's outsideTheGame).
-        free = case origin of
-          CastOrigin.OutsideTheGame -> False
-          CastOrigin.FromZone zone -> (zone == Zone.Hand && Object.owner obj == pid) || Foldable.elem (zone, Object.owner obj) (playLandPiles (applying pid gs) pid gs) || mayPlayByMayhem pid oid gs || mayPlayFromOwnGraveyard Map.empty PermissionVerb.Play pid oid gs
-     in permissionOptions rides (\relation -> PlayerRelation.holds (Game.teams gs) relation pid (Object.owner obj)) free False (landPermissionsFrom pid origin oid gs)
+  Just obj -> permissionOptions rides (\relation -> PlayerRelation.holds (Game.teams gs) relation pid (Object.owner obj)) (held || landPlayOpen pid oid gs) differs (landPermissionsFrom pid (Game.castOrigin (Game.zoneOf oid gs)) oid gs)
+
+-- CR 305.1: may `pid` play the land `oid` at no cost under neither a Play-verb
+-- permission nor one the card holds? It is in their hand, a PlayLandsFrom
+-- grant (Crucible of Worlds) opens its pile, or its own costless mayhem or
+-- granted permission admits it (mayPlayByMayhem, mayPlayFromOwnGraveyard).
+landPlayOpen :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
+landPlayOpen pid oid gs = case (Game.lookupObject oid gs, Game.castOrigin (Game.zoneOf oid gs)) of
+  (Nothing, _) -> False
+  -- CR 400.11: a card outside the game is admitted by a Play-verb permission
+  -- alone (Parun.Types.CastFromZone's outsideTheGame).
+  (_, CastOrigin.OutsideTheGame) -> False
+  (Just obj, CastOrigin.FromZone zone) -> (zone == Zone.Hand && Object.owner obj == pid) || Foldable.elem (zone, Object.owner obj) (playLandPiles (applying pid gs) pid gs) || mayPlayByMayhem pid oid gs || mayPlayFromOwnGraveyard Map.empty PermissionVerb.Play pid oid gs
 
 -- CR 702.187c: may `pid` play `oid` out of their graveyard under the card's own
 -- costless mayhem? It is in `pid`'s graveyard (rule 702.187c's "your

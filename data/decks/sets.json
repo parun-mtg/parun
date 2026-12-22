@@ -51,9 +51,17 @@
     "name": "Adventures in the Forgotten Realms",
     "releaseDate": "2021-07-23"
   },
+  "AJMP": {
+    "name": "Jumpstart Arena Exclusives",
+    "releaseDate": "2020-07-17"
+  },
   "AKH": {
     "name": "Amonkhet",
     "releaseDate": "2017-04-28"
+  },
+  "AKR": {
+    "name": "Amonkhet Remastered",
+    "releaseDate": "2020-08-13"
   },
   "ALA": {
     "name": "Shards of Alara",
@@ -63,6 +71,10 @@
     "name": "Alliances",
     "releaseDate": "1996-06-10"
   },
+  "ANB": {
+    "name": "Arena Beginner Set",
+    "releaseDate": "2020-08-13"
+  },
   "APC": {
     "name": "Apocalypse",
     "releaseDate": "2001-06-04"
@@ -71,9 +83,17 @@
     "name": "Alara Reborn",
     "releaseDate": "2009-04-30"
   },
+  "ARC": {
+    "name": "Archenemy",
+    "releaseDate": "2010-06-18"
+  },
   "ARN": {
     "name": "Arabian Nights",
     "releaseDate": "1993-12-17"
+  },
+  "ATH": {
+    "name": "Anthologies",
+    "releaseDate": "1998-11-01"
   },
   "ATQ": {
     "name": "Antiquities",
@@ -82,6 +102,10 @@
   "AVR": {
     "name": "Avacyn Restored",
     "releaseDate": "2012-05-04"
+  },
+  "BCHR": {
+    "name": "Chronicles Foreign Black Border",
+    "releaseDate": "1995-07-01"
   },
   "BFZ": {
     "name": "Battle for Zendikar",
@@ -103,21 +127,153 @@
     "name": "Betrayers of Kamigawa",
     "releaseDate": "2005-02-04"
   },
+  "BRB": {
+    "name": "Battle Royale Box Set",
+    "releaseDate": "1999-11-12"
+  },
   "BRO": {
     "name": "The Brothers' War",
     "releaseDate": "2022-11-18"
+  },
+  "BRR": {
+    "name": "The Brothers' War Retro Artifacts",
+    "releaseDate": "2022-11-18"
+  },
+  "BTD": {
+    "name": "Beatdown Box Set",
+    "releaseDate": "2000-10-01"
+  },
+  "CC1": {
+    "name": "Commander Collection: Green",
+    "releaseDate": "2020-12-04"
+  },
+  "CC2": {
+    "name": "Commander Collection: Black",
+    "releaseDate": "2022-01-28"
   },
   "CHK": {
     "name": "Champions of Kamigawa",
     "releaseDate": "2004-10-01"
   },
+  "CHR": {
+    "name": "Chronicles",
+    "releaseDate": "1995-07-01"
+  },
+  "CLB": {
+    "name": "Commander Legends: Battle for Baldur's Gate",
+    "releaseDate": "2022-06-10"
+  },
   "CON": {
     "name": "Conflux",
     "releaseDate": "2009-02-06"
   },
+  "CP1": {
+    "name": "Magic 2015 Clash Pack",
+    "releaseDate": "2014-07-18"
+  },
+  "CP2": {
+    "name": "Fate Reforged Clash Pack",
+    "releaseDate": "2015-01-23"
+  },
+  "CP3": {
+    "name": "Magic Origins Clash Pack",
+    "releaseDate": "2015-07-17"
+  },
   "CSP": {
     "name": "Coldsnap",
     "releaseDate": "2006-07-21"
+  },
+  "CST": {
+    "name": "Coldsnap Theme Decks",
+    "releaseDate": "2006-07-21"
+  },
+  "DBL": {
+    "name": "Innistrad: Double Feature",
+    "releaseDate": "2022-01-28"
+  },
+  "DD1": {
+    "name": "Duel Decks: Elves vs. Goblins",
+    "releaseDate": "2007-11-16"
+  },
+  "DD2": {
+    "name": "Duel Decks: Jace vs. Chandra",
+    "releaseDate": "2008-11-07"
+  },
+  "DDC": {
+    "name": "Duel Decks: Divine vs. Demonic",
+    "releaseDate": "2009-04-10"
+  },
+  "DDD": {
+    "name": "Duel Decks: Garruk vs. Liliana",
+    "releaseDate": "2009-10-30"
+  },
+  "DDE": {
+    "name": "Duel Decks: Phyrexia vs. the Coalition",
+    "releaseDate": "2010-03-19"
+  },
+  "DDF": {
+    "name": "Duel Decks: Elspeth vs. Tezzeret",
+    "releaseDate": "2010-09-03"
+  },
+  "DDG": {
+    "name": "Duel Decks: Knights vs. Dragons",
+    "releaseDate": "2011-04-01"
+  },
+  "DDH": {
+    "name": "Duel Decks: Ajani vs. Nicol Bolas",
+    "releaseDate": "2011-09-02"
+  },
+  "DDI": {
+    "name": "Duel Decks: Venser vs. Koth",
+    "releaseDate": "2012-03-30"
+  },
+  "DDJ": {
+    "name": "Duel Decks: Izzet vs. Golgari",
+    "releaseDate": "2012-09-07"
+  },
+  "DDK": {
+    "name": "Duel Decks: Sorin vs. Tibalt",
+    "releaseDate": "2013-03-15"
+  },
+  "DDL": {
+    "name": "Duel Decks: Heroes vs. Monsters",
+    "releaseDate": "2013-09-06"
+  },
+  "DDM": {
+    "name": "Duel Decks: Jace vs. Vraska",
+    "releaseDate": "2014-03-14"
+  },
+  "DDN": {
+    "name": "Duel Decks: Speed vs. Cunning",
+    "releaseDate": "2014-09-05"
+  },
+  "DDO": {
+    "name": "Duel Decks: Elspeth vs. Kiora",
+    "releaseDate": "2015-02-27"
+  },
+  "DDP": {
+    "name": "Duel Decks: Zendikar vs. Eldrazi",
+    "releaseDate": "2015-08-28"
+  },
+  "DDQ": {
+    "name": "Duel Decks: Blessed vs. Cursed",
+    "releaseDate": "2016-02-26"
+  },
+  "DDR": {
+    "name": "Duel Decks: Nissa vs. Ob Nixilis",
+    "releaseDate": "2016-09-02"
+  },
+  "DDS": {
+    "name": "Duel Decks: Mind vs. Might",
+    "releaseDate": "2017-03-31"
+  },
+  "DDT": {
+    "name": "Duel Decks: Merfolk vs. Goblins",
+    "releaseDate": "2017-10-24"
+  },
+  "DDU": {
+    "name": "Duel Decks: Elves vs. Inventors",
+    "releaseDate": "2018-04-06"
   },
   "DFT": {
     "name": "Aetherdrift",
@@ -135,6 +291,10 @@
     "name": "Dark Ascension",
     "releaseDate": "2012-02-03"
   },
+  "DKM": {
+    "name": "Deckmasters",
+    "releaseDate": "2001-12-01"
+  },
   "DMU": {
     "name": "Dominaria United",
     "releaseDate": "2022-09-09"
@@ -142,6 +302,14 @@
   "DOM": {
     "name": "Dominaria",
     "releaseDate": "2018-04-27"
+  },
+  "DPA": {
+    "name": "Duels of the Planeswalkers",
+    "releaseDate": "2010-06-04"
+  },
+  "DRB": {
+    "name": "From the Vault: Dragons",
+    "releaseDate": "2008-08-29"
   },
   "DRK": {
     "name": "The Dark",
@@ -158,6 +326,30 @@
   "DTK": {
     "name": "Dragons of Tarkir",
     "releaseDate": "2015-03-27"
+  },
+  "DVD": {
+    "name": "Duel Decks Anthology: Divine vs. Demonic",
+    "releaseDate": "2014-12-05"
+  },
+  "E01": {
+    "name": "Archenemy: Nicol Bolas",
+    "releaseDate": "2017-06-16"
+  },
+  "E02": {
+    "name": "Explorers of Ixalan",
+    "releaseDate": "2017-11-24"
+  },
+  "EA1": {
+    "name": "Explorer Anthology 1",
+    "releaseDate": "2022-07-28"
+  },
+  "EA2": {
+    "name": "Explorer Anthology 2",
+    "releaseDate": "2022-12-13"
+  },
+  "EA3": {
+    "name": "Explorer Anthology 3",
+    "releaseDate": "2023-07-18"
   },
   "ECC": {
     "name": "Lorwyn Eclipsed Commander",
@@ -179,13 +371,25 @@
     "name": "Edge of Eternities",
     "releaseDate": "2025-08-01"
   },
+  "EOS": {
+    "name": "Edge of Eternities: Stellar Sights",
+    "releaseDate": "2025-08-01"
+  },
   "EVE": {
     "name": "Eventide",
     "releaseDate": "2008-07-25"
   },
+  "EVG": {
+    "name": "Duel Decks Anthology: Elves vs. Goblins",
+    "releaseDate": "2014-12-05"
+  },
   "EXO": {
     "name": "Exodus",
     "releaseDate": "1998-06-15"
+  },
+  "EXP": {
+    "name": "Zendikar Expeditions",
+    "releaseDate": "2015-10-02"
   },
   "FDC": {
     "name": "Foundations Commander",
@@ -223,6 +427,18 @@
     "name": "Future Sight",
     "releaseDate": "2007-05-04"
   },
+  "G17": {
+    "name": "2017 Gift Pack",
+    "releaseDate": "2017-10-20"
+  },
+  "GK1": {
+    "name": "GRN Guild Kit",
+    "releaseDate": "2018-11-02"
+  },
+  "GK2": {
+    "name": "RNA Guild Kit",
+    "releaseDate": "2019-02-15"
+  },
   "GN2": {
     "name": "Game Night 2019",
     "releaseDate": "2019-11-15"
@@ -239,6 +455,30 @@
     "name": "Gatecrash",
     "releaseDate": "2013-02-01"
   },
+  "GVL": {
+    "name": "Duel Decks Anthology: Garruk vs. Liliana",
+    "releaseDate": "2014-12-05"
+  },
+  "H09": {
+    "name": "Premium Deck Series: Slivers",
+    "releaseDate": "2009-11-20"
+  },
+  "HA1": {
+    "name": "Historic Anthology 1",
+    "releaseDate": "2019-11-21"
+  },
+  "HA2": {
+    "name": "Historic Anthology 2",
+    "releaseDate": "2020-03-12"
+  },
+  "HA3": {
+    "name": "Historic Anthology 3",
+    "releaseDate": "2020-05-21"
+  },
+  "HA5": {
+    "name": "Historic Anthology 5",
+    "releaseDate": "2021-05-27"
+  },
   "HML": {
     "name": "Homelands",
     "releaseDate": "1995-10-01"
@@ -250,6 +490,10 @@
   "HOC": {
     "name": "The Hobbit Eternal",
     "releaseDate": "2026-08-14"
+  },
+  "HOP": {
+    "name": "Planechase",
+    "releaseDate": "2009-09-04"
   },
   "HOU": {
     "name": "Hour of Devastation",
@@ -283,6 +527,10 @@
     "name": "Judgment",
     "releaseDate": "2002-05-27"
   },
+  "JVC": {
+    "name": "Duel Decks Anthology: Jace vs. Chandra",
+    "releaseDate": "2014-12-05"
+  },
   "KHM": {
     "name": "Kaldheim",
     "releaseDate": "2021-02-05"
@@ -290,6 +538,10 @@
   "KLD": {
     "name": "Kaladesh",
     "releaseDate": "2016-09-30"
+  },
+  "KLR": {
+    "name": "Kaladesh Remastered",
+    "releaseDate": "2020-11-12"
   },
   "KTK": {
     "name": "Khans of Tarkir",
@@ -359,6 +611,34 @@
     "name": "Mirrodin Besieged",
     "releaseDate": "2011-02-04"
   },
+  "MD1": {
+    "name": "Modern Event Deck 2014",
+    "releaseDate": "2014-05-30"
+  },
+  "ME1": {
+    "name": "Masters Edition",
+    "releaseDate": "2007-09-10"
+  },
+  "ME2": {
+    "name": "Masters Edition II",
+    "releaseDate": "2008-09-22"
+  },
+  "ME3": {
+    "name": "Masters Edition III",
+    "releaseDate": "2009-09-07"
+  },
+  "ME4": {
+    "name": "Masters Edition IV",
+    "releaseDate": "2011-01-10"
+  },
+  "MGB": {
+    "name": "Multiverse Gift Box",
+    "releaseDate": "1996-11-01"
+  },
+  "MH2": {
+    "name": "Modern Horizons 2",
+    "releaseDate": "2021-06-18"
+  },
   "MH3": {
     "name": "Modern Horizons 3",
     "releaseDate": "2024-06-14"
@@ -375,6 +655,18 @@
     "name": "Murders at Karlov Manor",
     "releaseDate": "2024-02-09"
   },
+  "MM2": {
+    "name": "Modern Masters 2015",
+    "releaseDate": "2015-05-22"
+  },
+  "MM3": {
+    "name": "Modern Masters 2017",
+    "releaseDate": "2017-03-17"
+  },
+  "MMA": {
+    "name": "Modern Masters",
+    "releaseDate": "2013-06-07"
+  },
   "MMQ": {
     "name": "Mercadian Masques",
     "releaseDate": "1999-10-04"
@@ -386,6 +678,10 @@
   "MOR": {
     "name": "Morningtide",
     "releaseDate": "2008-02-01"
+  },
+  "MP2": {
+    "name": "Amonkhet Invocations",
+    "releaseDate": "2017-04-28"
   },
   "MRD": {
     "name": "Mirrodin",
@@ -431,6 +727,10 @@
     "name": "Planechase Planes",
     "releaseDate": "2009-09-04"
   },
+  "OM1": {
+    "name": "Through the Omenpaths",
+    "releaseDate": "2025-09-23"
+  },
   "ONE": {
     "name": "Phyrexia: All Will Be One",
     "releaseDate": "2023-02-10"
@@ -459,9 +759,33 @@
     "name": "Portal Second Age",
     "releaseDate": "1998-06-24"
   },
+  "PA1": {
+    "name": "Pioneer Anthology 1",
+    "releaseDate": "2025-05-05"
+  },
+  "PAST": {
+    "name": "Astral Cards",
+    "releaseDate": "1997-04-01"
+  },
   "PCY": {
     "name": "Prophecy",
     "releaseDate": "2000-06-05"
+  },
+  "PD2": {
+    "name": "Premium Deck Series: Fire and Lightning",
+    "releaseDate": "2010-11-19"
+  },
+  "PD3": {
+    "name": "Premium Deck Series: Graveborn",
+    "releaseDate": "2011-11-18"
+  },
+  "PHUK": {
+    "name": "Hachette UK",
+    "releaseDate": "2006-01-01"
+  },
+  "PIO": {
+    "name": "Pioneer Masters",
+    "releaseDate": "2024-12-10"
   },
   "PIP": {
     "name": "Fallout",
@@ -483,9 +807,25 @@
     "name": "Portal",
     "releaseDate": "1997-05-01"
   },
+  "PS11": {
+    "name": "Salvat 2011",
+    "releaseDate": "2011-01-01"
+  },
+  "PSAL": {
+    "name": "Salvat 2005",
+    "releaseDate": "2005-08-22"
+  },
+  "PTC": {
+    "name": "Pro Tour Collector Set",
+    "releaseDate": "1996-05-01"
+  },
   "PTK": {
     "name": "Portal Three Kingdoms",
     "releaseDate": "1999-05-01"
+  },
+  "PUMA": {
+    "name": "Ultimate Box Topper",
+    "releaseDate": "2018-12-07"
   },
   "PVAN": {
     "name": "Vanguard Series",
@@ -527,6 +867,14 @@
     "name": "Ravnica: City of Guilds",
     "releaseDate": "2005-10-07"
   },
+  "REN": {
+    "name": "Renaissance",
+    "releaseDate": "1995-08-01"
+  },
+  "RIN": {
+    "name": "Rinascimento",
+    "releaseDate": "1995-08-01"
+  },
   "RIX": {
     "name": "Rivals of Ixalan",
     "releaseDate": "2018-01-19"
@@ -538,6 +886,10 @@
   "ROE": {
     "name": "Rise of the Eldrazi",
     "releaseDate": "2010-04-23"
+  },
+  "RQS": {
+    "name": "Rivals Quick Start Set",
+    "releaseDate": "1996-07-01"
   },
   "RTR": {
     "name": "Return to Ravnica",
@@ -562,6 +914,18 @@
   "SHM": {
     "name": "Shadowmoor",
     "releaseDate": "2008-05-02"
+  },
+  "SIR": {
+    "name": "Shadows over Innistrad Remastered",
+    "releaseDate": "2023-03-21"
+  },
+  "SIS": {
+    "name": "Shadows of the Past",
+    "releaseDate": "2023-03-21"
+  },
+  "SLU": {
+    "name": "Secret Lair: Ultimate Edition",
+    "releaseDate": "2020-05-29"
   },
   "SNC": {
     "name": "Streets of New Capenna",
@@ -591,6 +955,14 @@
     "name": "Marvel's Spider-Man",
     "releaseDate": "2025-09-26"
   },
+  "SS1": {
+    "name": "Signature Spellbook: Jace",
+    "releaseDate": "2018-06-15"
+  },
+  "SS3": {
+    "name": "Signature Spellbook: Chandra",
+    "releaseDate": "2020-06-26"
+  },
   "STH": {
     "name": "Stronghold",
     "releaseDate": "1998-03-02"
@@ -598,6 +970,14 @@
   "STX": {
     "name": "Strixhaven: School of Mages",
     "releaseDate": "2021-04-23"
+  },
+  "TD0": {
+    "name": "Magic Online Theme Decks",
+    "releaseDate": "2010-11-08"
+  },
+  "TD2": {
+    "name": "Duel Decks: Mirrodin Pure vs. New Phyrexia",
+    "releaseDate": "2011-05-14"
   },
   "TDM": {
     "name": "Tarkir: Dragonstorm",
@@ -615,6 +995,10 @@
     "name": "Avatar: The Last Airbender",
     "releaseDate": "2025-11-21"
   },
+  "TLE": {
+    "name": "Avatar: The Last Airbender Eternal",
+    "releaseDate": "2025-11-21"
+  },
   "TMC": {
     "name": "Teenage Mutant Ninja Turtles Eternal",
     "releaseDate": "2026-03-06"
@@ -630,6 +1014,10 @@
   "TOR": {
     "name": "Torment",
     "releaseDate": "2002-02-04"
+  },
+  "TPR": {
+    "name": "Tempest Remastered",
+    "releaseDate": "2015-05-06"
   },
   "TRC": {
     "name": "Star Trek Commander",
@@ -655,9 +1043,45 @@
     "name": "Urza's Legacy",
     "releaseDate": "1999-02-15"
   },
+  "UMA": {
+    "name": "Ultimate Masters",
+    "releaseDate": "2018-12-07"
+  },
   "USG": {
     "name": "Urza's Saga",
     "releaseDate": "1998-10-12"
+  },
+  "V09": {
+    "name": "From the Vault: Exiled",
+    "releaseDate": "2009-08-28"
+  },
+  "V10": {
+    "name": "From the Vault: Relics",
+    "releaseDate": "2010-08-27"
+  },
+  "V11": {
+    "name": "From the Vault: Legends",
+    "releaseDate": "2011-08-26"
+  },
+  "V12": {
+    "name": "From the Vault: Realms",
+    "releaseDate": "2012-08-31"
+  },
+  "V13": {
+    "name": "From the Vault: Twenty",
+    "releaseDate": "2013-08-23"
+  },
+  "V14": {
+    "name": "From the Vault: Annihilation",
+    "releaseDate": "2014-08-22"
+  },
+  "V16": {
+    "name": "From the Vault: Lore",
+    "releaseDate": "2016-08-19"
+  },
+  "V17": {
+    "name": "From the Vault: Transform",
+    "releaseDate": "2017-11-24"
   },
   "VIS": {
     "name": "Visions",
@@ -667,9 +1091,49 @@
     "name": "Innistrad: Crimson Vow",
     "releaseDate": "2021-11-19"
   },
+  "W16": {
+    "name": "Welcome Deck 2016",
+    "releaseDate": "2016-04-08"
+  },
+  "W17": {
+    "name": "Welcome Deck 2017",
+    "releaseDate": "2017-04-15"
+  },
   "WAR": {
     "name": "War of the Spark",
     "releaseDate": "2019-05-03"
+  },
+  "WC00": {
+    "name": "World Championship Decks 2000",
+    "releaseDate": "2000-08-02"
+  },
+  "WC01": {
+    "name": "World Championship Decks 2001",
+    "releaseDate": "2001-08-08"
+  },
+  "WC02": {
+    "name": "World Championship Decks 2002",
+    "releaseDate": "2002-12-01"
+  },
+  "WC03": {
+    "name": "World Championship Decks 2003",
+    "releaseDate": "2003-08-06"
+  },
+  "WC04": {
+    "name": "World Championship Decks 2004",
+    "releaseDate": "2004-09-01"
+  },
+  "WC97": {
+    "name": "World Championship Decks 1997",
+    "releaseDate": "1997-08-13"
+  },
+  "WC98": {
+    "name": "World Championship Decks 1998",
+    "releaseDate": "1998-08-12"
+  },
+  "WC99": {
+    "name": "World Championship Decks 1999",
+    "releaseDate": "1999-08-04"
   },
   "WHO": {
     "name": "Doctor Who",

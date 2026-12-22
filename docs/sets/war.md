@@ -32,7 +32,7 @@ the 265. The census counted 202 missing, every one `normal`.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/war/` holds only
+None was committed: decks are optional, so `data/decks/sets/war/` held only
 the set list, 265 names.
 
 ## How it went

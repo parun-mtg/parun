@@ -25,54 +25,34 @@
                   {
                     "effects": [
                       {
-                        "type": "ModifyTarget",
+                        "type": "WaiveRule",
                         "value": {
+                          "affected": {
+                            "type": "And",
+                            "value": [
+                              {
+                                "type": "HasCardType",
+                                "value": "Creature"
+                              },
+                              {
+                                "type": "HeldBy",
+                                "value": {
+                                  "holder": "Controller",
+                                  "relation": "You"
+                                }
+                              },
+                              {
+                                "type": "HasKeyword",
+                                "value": {
+                                  "type": "Defender"
+                                }
+                              }
+                            ]
+                          },
                           "duration": {
                             "type": "UntilEndOfTurn"
                           },
-                          "modification": {
-                            "type": "GainAbility",
-                            "value": {
-                              "type": "Rules",
-                              "value": {
-                                "rulePermissions": [
-                                  {
-                                    "affected": {
-                                      "type": "Matching",
-                                      "value": {
-                                        "type": "IsSource"
-                                      }
-                                    }
-                                  }
-                                ]
-                              }
-                            }
-                          },
-                          "ref": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "HasCardType",
-                                  "value": "Creature"
-                                },
-                                {
-                                  "type": "HeldBy",
-                                  "value": {
-                                    "holder": "Controller",
-                                    "relation": "You"
-                                  }
-                                },
-                                {
-                                  "type": "HasKeyword",
-                                  "value": {
-                                    "type": "Defender"
-                                  }
-                                }
-                              ]
-                            }
-                          }
+                          "waives": "Defender"
                         }
                       }
                     ]

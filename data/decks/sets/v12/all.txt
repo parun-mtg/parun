@@ -1,0 +1,15 @@
+1 Ancient Tomb
+1 Boseiju, Who Shelters All
+1 Cephalid Coliseum
+1 Desert
+1 Dryad Arbor
+1 Forbidden Orchard
+1 Glacial Chasm
+1 Grove of the Burnwillows
+1 High Market
+1 Maze of Ith
+1 Murmuring Bosk
+1 Shivan Gorge
+1 Urborg, Tomb of Yawgmoth
+1 Vesuva
+1 Windbrisk Heights

@@ -1,0 +1,18 @@
+Name: Vampire Lord
+
+22 Swamp
+4 Animate Dead
+4 Carrion Ants
+4 Dark Ritual
+3 Howling Mine
+3 Mana Vault
+4 Sengir Vampire
+4 Sorceress Queen
+2 Terror
+2 Uncle Istvan
+4 Vampire Bats
+4 Weakness
+
+Sideboard
+3 Black Knight
+3 Winter Orb

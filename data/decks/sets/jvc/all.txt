@@ -1,0 +1,56 @@
+1 Aethersnipe
+1 Air Elemental
+1 Ancestral Vision
+1 Bottle Gnomes
+1 Brine Elemental
+1 Chandra Nalaar
+1 Chartooth Cougar
+1 Condescend
+1 Cone of Flame
+1 Counterspell
+1 Daze
+1 Demonfire
+1 Errant Ephemeron
+1 Fact or Fiction
+1 Fathom Seer
+1 Fireball
+1 Fireblast
+1 Firebolt
+1 Fireslinger
+1 Flame Javelin
+1 Flamekin Brawler
+1 Flametongue Kavu
+1 Flamewave Invoker
+1 Fledgling Mawcor
+1 Furnace Whelp
+1 Guile
+1 Gush
+1 Hostility
+1 Incinerate
+1 Ingot Chewer
+1 Inner-Flame Acolyte
+1 Island
+1 Jace Beleren
+1 Keldon Megaliths
+1 Magma Jet
+1 Man-o'-War
+1 Martyr of Frost
+1 Mind Stone
+1 Mountain
+1 Mulldrifter
+1 Ophidian
+1 Oxidda Golem
+1 Pyre Charger
+1 Quicksilver Dragon
+1 Rakdos Pit Dragon
+1 Repulse
+1 Riftwing Cloudskate
+1 Seal of Fire
+1 Slith Firewalker
+1 Soulbright Flamekin
+1 Spire Golem
+1 Terrain Generator
+1 Voidmage Apprentice
+1 Wall of Deceit
+1 Waterspout Djinn
+1 Willbender

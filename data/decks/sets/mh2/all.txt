@@ -1,0 +1,309 @@
+1 Abiding Grace
+1 Abundant Harvest
+1 Academy Manufactor
+1 Aeromoeba
+1 Aeve, Progenitor Ooze
+1 Altar of the Goyf
+1 Angelic Curator
+1 Arcbound Javelineer
+1 Arcbound Mouser
+1 Arcbound Prototype
+1 Arcbound Shikari
+1 Arcbound Slasher
+1 Arcbound Tracker
+1 Arcbound Whelp
+1 Archfiend of Sorrows
+1 Archon of Cruelty
+1 Arcus Acolyte
+1 Arid Mesa
+1 Asmoranomardicadaistinaculdacar
+1 Bannerhide Krushok
+1 Barbed Spike
+1 Batterbone
+1 Battle Plan
+1 Blacksmith's Skill
+1 Blazing Rootwalla
+1 Blessed Respite
+1 Bloodbraid Marauder
+1 Blossoming Calm
+1 Bone Shards
+1 Bone Shredder
+1 Bottle Golems
+1 Braids, Cabal Minion
+1 Brainstone
+1 Break Ties
+1 Break the Ice
+1 Breathless Knight
+1 Breya's Apprentice
+1 Burdened Aerialist
+1 Cabal Coffers
+1 Cabal Initiate
+1 Calibrated Blast
+1 Caprichrome
+1 Captain Ripley Vance
+1 Captured by Lagacs
+1 Carth the Lion
+1 Chainer, Nightmare Adept
+1 Chance Encounter
+1 Chatterfang, Squirrel General
+1 Chatterstorm
+1 Chef's Kiss
+1 Chitterspitter
+1 Chrome Courier
+1 Clattering Augur
+1 Combine Chrysalis
+1 Constable of the Realm
+1 Counterspell
+1 Crack Open
+1 Cursed Totem
+1 Dakkon, Shadow Slayer
+1 Damn
+1 Darkmoss Bridge
+1 Dauthi Voidwalker
+1 Deepwood Denizen
+1 Dermotaxi
+1 Diamond Lion
+1 Dihada's Ploy
+1 Discerning Taste
+1 Disciple of the Sun
+1 Dragon's Rage Channeler
+1 Dress Down
+1 Drey Keeper
+1 Drossforge Bridge
+1 Duskshell Crawler
+1 Echoing Return
+1 Enchantress's Presence
+1 Endurance
+1 Esper Sentinel
+1 Etherium Spinner
+1 Ethersworn Sphinx
+1 Extruder
+1 Fae Offering
+1 Fairgrounds Patrol
+1 Faithless Salvaging
+1 Fast // Furious
+1 Feast of Sanity
+1 Filigree Attendant
+1 Fire // Ice
+1 Flame Blitz
+1 Flame Rift
+1 Flametongue Yearling
+1 Flay Essence
+1 Floodhound
+1 Flourishing Strike
+1 Fodder Tosser
+1 Forest
+1 Foul Watcher
+1 Foundation Breaker
+1 Foundry Helix
+1 Fractured Sanity
+1 Funnel-Web Recluse
+1 Fury
+1 Gaea's Will
+1 Galvanic Relay
+1 Gargadon
+1 Garth One-Eye
+1 General Ferrous Rokiric
+1 Geyadrone Dihada
+1 Ghost-Lit Drifter
+1 Gilt-Blade Prowler
+1 Glimmer Bairn
+1 Glimpse of Tomorrow
+1 Glinting Creeper
+1 Glorious Enforcer
+1 Goblin Anarchomancer
+1 Goblin Bombardment
+1 Goblin Traprunner
+1 Goldmire Bridge
+1 Gorilla Shaman
+1 Gouged Zealot
+1 Graceful Restoration
+1 Greed
+1 Grief
+1 Grist, the Hunger Tide
+1 Guardian Kirin
+1 Hard Evidence
+1 Harmonic Prodigy
+1 Healer's Flock
+1 Hell Mongrel
+1 Herd Baloth
+1 Hunting Pack
+1 Ignoble Hierarch
+1 Imperial Recruiter
+1 Inevitable Betrayal
+1 Island
+1 Jade Avenger
+1 Jewel-Eyed Cobra
+1 Junk Winder
+1 Kaldra Compleat
+1 Kaleidoscorch
+1 Karmic Guide
+1 Kitchen Imp
+1 Knighted Myr
+1 Landscaper Colos
+1 Late to Dinner
+1 Lazotep Chancellor
+1 Legion Vanguard
+1 Lens Flare
+1 Lightning Spear
+1 Liquimetal Torque
+1 Loathsome Curator
+1 Lonis, Cryptozoologist
+1 Lose Focus
+1 Lucid Dreams
+1 Magus of the Bridge
+1 Marble Gargoyle
+1 Marsh Flats
+1 Master of Death
+1 Mental Journey
+1 Millikin
+1 Mine Collapse
+1 Mirari's Wake
+1 Mishra's Factory
+1 Mistvault Bridge
+1 Misty Rainforest
+1 Moderation
+1 Mogg Salvage
+1 Monoskelion
+1 Mount Velus Manticore
+1 Mountain
+1 Murktide Regent
+1 Myr Scrapling
+1 Mystic Redaction
+1 Necrogoyf
+1 Necromancer's Familiar
+1 Nested Shambler
+1 Nettlecyst
+1 Nevinyrral's Disk
+1 Nykthos Paragon
+1 Obsidian Charmaw
+1 Orchard Strider
+1 Ornithopter of Paradise
+1 Out of Time
+1 Parcel Myr
+1 Patchwork Gnomes
+1 Patriarch's Bidding
+1 Persist
+1 Phantasmal Dreadmaw
+1 Piercing Rays
+1 Piru, the Volatile
+1 Plains
+1 Power Depot
+1 Priest of Fell Rites
+1 Prismatic Ending
+1 Profane Tutor
+1 Prophetic Titan
+1 Quirion Ranger
+1 Radiant Epicure
+1 Ragavan, Nimble Pilferer
+1 Rakdos Headliner
+1 Ravenous Squirrel
+1 Raving Visionary
+1 Razortide Bridge
+1 Recalibrate
+1 Resurgent Belief
+1 Revolutionist
+1 Rift Sower
+1 Riptide Laboratory
+1 Rise and Shine
+1 Rishadan Dockhand
+1 Road // Ruin
+1 Rustvale Bridge
+1 Said // Done
+1 Sanctifier en-Vec
+1 Sanctuary Raptor
+1 Sanctum Prelate
+1 Sanctum Weaver
+1 Scalding Tarn
+1 Scion of Draco
+1 Scour the Desert
+1 Scurry Oak
+1 Scuttletide
+1 Sea Drake
+1 Seal of Cleansing
+1 Seal of Removal
+1 Search the Premises
+1 Serra's Emissary
+1 Shardless Agent
+1 Shattered Ego
+1 Silverbluff Bridge
+1 Sinister Starfish
+1 Skirge Familiar
+1 Skophos Reaver
+1 Skyblade's Boon
+1 Slag Strider
+1 Slagwoods Bridge
+1 Smell Fear
+1 So Shiny
+1 Sojourner's Companion
+1 Sol Talisman
+1 Solitary Confinement
+1 Solitude
+1 Soul Snare
+1 Soul of Migration
+1 Specimen Collector
+1 Spreading Insurrection
+1 Squirrel Mob
+1 Squirrel Sanctuary
+1 Squirrel Sovereign
+1 Steel Dromedary
+1 Steelfin Whale
+1 Step Through
+1 Sterling Grove
+1 Storm God's Oracle
+1 Strike It Rich
+1 Subtlety
+1 Sudden Edict
+1 Suspend
+1 Svyelun of Sea and Sky
+1 Swamp
+1 Sweep the Skies
+1 Sword of Hearth and Home
+1 Sylvan Anthem
+1 Sythis, Harvest's Hand
+1 Tanglepool Bridge
+1 Tavern Scoundrel
+1 Terminal Agony
+1 Terramorph
+1 Territorial Kavu
+1 The Underworld Cookbook
+1 Thornglint Bridge
+1 Thought Monitor
+1 Thraben Watcher
+1 Thrasta, Tempest's Roar
+1 Tide Shaper
+1 Timeless Dragon
+1 Timeless Witness
+1 Tireless Provisioner
+1 Titania, Protector of Argoth
+1 Tizerus Charger
+1 Tormod's Cryptkeeper
+1 Tourach's Canticle
+1 Tourach, Dread Cantor
+1 Tragic Fall
+1 Unbounded Potential
+1 Underworld Hermit
+1 Unholy Heat
+1 Unmarked Grave
+1 Upheaval
+1 Urban Daggertooth
+1 Urza's Saga
+1 Vectis Gloves
+1 Vedalken Infiltrator
+1 Verdant Catacombs
+1 Verdant Command
+1 Vermin Gorger
+1 Viashino Lashclaw
+1 Vile Entomber
+1 Vindicate
+1 Void Mirror
+1 Wavesifter
+1 Wonder
+1 World-Weary
+1 Wren's Run Hydra
+1 Yavimaya Elder
+1 Yavimaya, Cradle of Growth
+1 Young Necromancer
+1 Yusri, Fortune's Flame
+1 Zabaz, the Glimmerwasp
+1 Zuran Orb

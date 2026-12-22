@@ -1,0 +1,174 @@
+1 Abyssal Gatekeeper
+1 Aether Vial
+1 All Hallow's Eve
+1 Anarchist
+1 Ancient Grudge
+1 Anger
+1 Animate Dead
+1 Armadillo Cloak
+1 Ashes to Ashes
+1 Aura of Silence
+1 Auramancer
+1 Avatar of Woe
+1 Azorius Chancery
+1 Azorius Guildmage
+1 Azorius Signet
+1 Bant Panorama
+1 Barren Moor
+1 Benevolent Bodyguard
+1 Bonesplitter
+1 Borderland Ranger
+1 Brawn
+1 Buried Alive
+1 Capsize
+1 Carrion Feeder
+1 Cauldron Dance
+1 Chain Lightning
+1 Chartooth Cougar
+1 Civic Wayfinder
+1 Coastal Tower
+1 Coiling Oracle
+1 Compulsive Research
+1 Concordant Crossroads
+1 Condemn
+1 Confiscate
+1 Constant Mists
+1 Copy Enchantment
+1 Court Hussar
+1 Darigaaz's Caldera
+1 Decree of Justice
+1 Dismantling Blow
+1 Dread Return
+1 Edge of Autumn
+1 Elfhame Palace
+1 Elven Cache
+1 Elvish Visionary
+1 Empyrial Armor
+1 Enlightened Tutor
+1 Eternal Witness
+1 Ethersworn Canonist
+1 Explosive Vegetation
+1 Fact or Fiction
+1 Faith's Fetters
+1 Fertile Ground
+1 Fireblast
+1 Fires of Yavimaya
+1 Flagstones of Trokair
+1 Flames of the Blood Hand
+1 Flametongue Kavu
+1 Flickerwisp
+1 Forest
+1 Forgotten Cave
+1 Genesis
+1 Ghost Quarter
+1 Ghostly Prison
+1 Goblin Guide
+1 Golgari Grave-Troll
+1 Golgari Rot Farm
+1 Golgari Signet
+1 Golgari Thug
+1 Grim Harvest
+1 Gruul Signet
+1 Gruul Turf
+1 Harmonize
+1 Hellspark Elemental
+1 Hinder
+1 Hissing Iguanar
+1 Illusionary Mask
+1 Island
+1 Jund Panorama
+1 Jungle Barrier
+1 Jungle Lion
+1 Jötun Grunt
+1 Kami of Ancient Law
+1 Karakas
+1 Keldon Marauders
+1 Keldon Vandals
+1 Kodama's Reach
+1 Kor Firewalker
+1 Krosan Tusker
+1 Lava Spike
+1 Life from the Loam
+1 Lightning Bolt
+1 Lightning Greaves
+1 Looter il-Kor
+1 Magma Jet
+1 Man-o'-War
+1 Mangara of Corondor
+1 Massacre
+1 Merfolk Looter
+1 Mirari's Wake
+1 Miren, the Moaning Well
+1 Mishra's Factory
+1 Mistmeadow Witch
+1 Moment's Peace
+1 Momentary Blink
+1 Mountain
+1 Mulldrifter
+1 Nezumi Graverobber // Nighteyes the Desecrator
+1 Noble Templar
+1 Oblivion Ring
+1 Overwhelming Intellect
+1 Penumbra Bobcat
+1 Phantom Centaur
+1 Phyrexian Arena
+1 Plains
+1 Price of Progress
+1 Prison Term
+1 Putrefy
+1 Pyroblast
+1 Pyrostatic Pillar
+1 Questing Phelddagrif
+1 Rakdos Carnarium
+1 Rakdos Signet
+1 Rampant Growth
+1 Raven Familiar
+1 Reaping the Graves
+1 Recollect
+1 Relic of Progenitus
+1 Resounding Thunder
+1 Resurrection
+1 Rhystic Study
+1 Rift Bolt
+1 Rootbreaker Wurm
+1 Rubinia Soulsinger
+1 Rupture Spire
+1 Sakura-Tribe Elder
+1 Savage Lands
+1 Seal of Cleansing
+1 Seaside Citadel
+1 Selesnya Sanctuary
+1 Selesnya Signet
+1 Serra Avenger
+1 Shambling Shell
+1 Shoreline Ranger
+1 Shriekmaw
+1 Silence
+1 Simic Growth Chamber
+1 Simic Signet
+1 Skullclamp
+1 Sterling Grove
+1 Stinkweed Imp
+1 Stonecloaker
+1 Stoneforge Mystic
+1 Swamp
+1 Swords to Plowshares
+1 Temporal Spring
+1 Terminate
+1 Terramorphic Expanse
+1 Terror
+1 Tranquil Thicket
+1 Treva's Ruins
+1 Twisted Abomination
+1 Umezawa's Jitte
+1 Vampiric Dragon
+1 Weathered Wayfarer
+1 Werebear
+1 Wickerbough Elder
+1 Wild Mongrel
+1 Willbender
+1 Wirewood Guardian
+1 Wood Elves
+1 Xira Arien
+1 Yavimaya Elder
+1 Yavimaya Enchantress

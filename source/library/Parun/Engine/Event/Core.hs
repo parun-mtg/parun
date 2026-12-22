@@ -2742,8 +2742,13 @@ apply settle batch applied batchPrevented candidate event =
           -- the other answer: CR 801.13a's "that portion of the event does
           -- nothing", so the redirected damage is dealt to no one
           -- (Replacement.sourceReaches).
+          --
+          -- A one-use row (Glarecaster's "the next time") is spent as the batch
+          -- ends, Scale's posture, so it moves every simultaneous hit it reaches
+          -- (Glarecaster's and Mirrorwood Treefolk's rulings;
+          -- docs/decisions/whether-a-one-use-replacement-covers-every-simultaneous-hit.md).
           DamageRewrite.Redirect dest -> do
-            Replacement.consume (ReplacementCandidate.identity candidate)
+            Replacement.holdUse (ReplacementCandidate.identity candidate)
             gs <- State.get
             pure $ case Replacement.redirectDestination gs candidate de dest of
               Nothing -> Just event
@@ -2811,9 +2816,20 @@ apply settle batch applied batchPrevented candidate event =
           -- -1/-1 counters on that creature", Undead Alchemist's "that player
           -- mills that many cards", Delaying Shield's "that many delay counters on
           -- this enchantment".
+          --
+          -- A one-use row replaces every simultaneous hit it reaches, Redirect's
+          -- posture above, and its effects run once for them all
+          -- (docs/decisions/whether-a-one-use-replacement-covers-every-simultaneous-hit.md;
+          -- the scenario kill-suit-cultist-destroys-once-for-two-simultaneous-hits).
+          --
+          -- Unprinted: a one-use row whose effects read the damage's amount or
+          -- recipient would need the hits joined; these are queued off the first
+          -- (Parun.EffectLintSpec's "no one-use damage replacement's effects read
+          -- the damage").
           DamageRewrite.RunEffects effects ifCant -> do
-            Replacement.consume (ReplacementCandidate.identity candidate)
+            Replacement.holdUse (ReplacementCandidate.identity candidate)
             case ReplacementCandidate.controller candidate of
+              _ | Replacement.isOneUse candidate && Replacement.tookEarlier batchPrevented candidate -> pure Nothing
               -- CR 109.5 has nobody to answer with: a permanent-sourced candidate
               -- whose source has left the board (see ReplacementCandidate.controller).
               -- The damage is replaced all the same -- CR 614.1's "instead" is not
@@ -4970,7 +4986,7 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
     -- -- they rewrite the destination -- and none of the three things that loop
     -- does write on this path touches them: CR 701.20's reveal appends to the
     -- event log, Replacement.consume marks a candidate spent, and CR 616.1's
-    -- Replacement.choose writes Bookkeeping.lastChoice when two rows differ enough
+    -- Replacement.choose writes Bookkeeping.sinceQuestion when two rows differ enough
     -- to be worth a prompt (Rest in Peace beside Leyline of the Void, or either
     -- beside Nexus of Fate).
     -- CR 400.11b: a card a search left outside the game is brought in, not

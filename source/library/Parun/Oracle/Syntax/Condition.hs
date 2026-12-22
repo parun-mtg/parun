@@ -18,7 +18,9 @@ import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.AgainstSlot as AgainstSlot
+import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Arithmetic as Arithmetic
+import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
@@ -34,6 +36,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Quotient as Quotient
 import qualified Parun.Types.Rounding as Rounding
+import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.Zone as Zone
 
@@ -46,8 +49,27 @@ compares q comparison k = Condition.Compares (Compares.MkCompares q comparison (
 yourTurn :: Condition.Condition
 yourTurn = compares (Quantity.IsActivePlayer Reference.you) Comparison.Exactly 1
 
+-- | A condition a static ability or a replacement effect asks, whose source is
+-- on the battlefield.
 condition :: Grammar Condition.Condition
 condition =
+  conditionOver
+    (\f -> Count.members Zone.Battlefield Count.anyone (Filter.And [Filter.IsSource, f]))
+    (\n -> case Count.Type.filter n of Filter.And [Filter.IsSource, f] -> Just f; _ -> Nothing)
+
+-- | A condition a triggered ability asks as it resolves, by which time its
+-- source may have left (CR 603.4, CR 608.2h).
+resolving :: Grammar Condition.Condition
+resolving =
+  let scope = Scope.OverBound BoundReading.AsBound Target.selfSlot
+   in conditionOver
+        (\f -> Count.Type.MkCount scope f Aggregation.Members)
+        (\n -> Monad.guard (Count.Type.scope n == scope) *> Just (Count.Type.filter n))
+
+-- | Conditions, a status of the source written and read as the two functions
+-- say.
+conditionOver :: (Noun.Conjunct -> Count.Count) -> (Count.Count -> Maybe Noun.Conjunct) -> Grammar Condition.Condition
+conditionOver ofSource sourceStatus =
   let held relation = Filter.HeldBy Holder.Controller (ControllerRelation.Related relation)
       permanents = Count.members Zone.Battlefield Count.anyone
       hand = Count.members Zone.Hand Reference.you (Filter.And [])
@@ -75,9 +97,9 @@ condition =
       yours = Grammar.choice [one Noun.Permanent, many Noun.Permanent]
       status =
         Grammar.embed
-          (\f -> compares (Quantity.Count (permanents (Filter.And [Filter.IsSource, f]))) Comparison.AtLeast 1)
+          (\f -> compares (Quantity.Count (ofSource f)) Comparison.AtLeast 1)
           ( \c -> case c of
-              Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) | Filter.And [Filter.IsSource, f] <- Count.Type.filter n -> Just f
+              Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) -> sourceStatus n
               _ -> Nothing
           )
           ( Grammar.spelled

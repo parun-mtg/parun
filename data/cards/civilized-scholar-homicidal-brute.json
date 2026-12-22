@@ -175,28 +175,14 @@
                     "type": "Members"
                   },
                   "filter": {
-                    "type": "And",
-                    "value": [
-                      {
-                        "type": "IsSource"
-                      },
-                      {
-                        "type": "DeclaredThisTurn",
-                        "value": {
-                          "type": "Attacked"
-                        }
-                      }
-                    ]
+                    "type": "DeclaredThisTurn",
+                    "value": {
+                      "type": "Attacked"
+                    }
                   },
                   "scope": {
-                    "type": "InZone",
-                    "value": {
-                      "player": {
-                        "type": "Relative",
-                        "value": "AnyPlayer"
-                      },
-                      "zone": "Battlefield"
-                    }
+                    "type": "OverBound",
+                    "value": "self"
                   }
                 }
               },

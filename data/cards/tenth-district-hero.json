@@ -162,26 +162,12 @@
                               "type": "Members"
                             },
                             "filter": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "IsSource"
-                                },
-                                {
-                                  "type": "HasSubtype",
-                                  "value": "Detective"
-                                }
-                              ]
+                              "type": "HasSubtype",
+                              "value": "Detective"
                             },
                             "scope": {
-                              "type": "InZone",
-                              "value": {
-                                "player": {
-                                  "type": "Relative",
-                                  "value": "AnyPlayer"
-                                },
-                                "zone": "Battlefield"
-                              }
+                              "type": "OverBound",
+                              "value": "self"
                             }
                           }
                         },

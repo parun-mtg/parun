@@ -1,0 +1,29 @@
+Name: Janosch Kühn - Angry Non-Hermit
+
+2 Dust Bowl
+10 Forest
+4 Karplusan Forest
+4 Mountain
+4 Rishadan Port
+4 Arc Lightning
+4 Avalanche Riders
+4 Birds of Paradise
+4 Blastoderm
+1 Creeping Mold
+4 Llanowar Elves
+2 Masticore
+1 Phyrexian Processor
+4 Plow Under
+2 Priest of Titania
+2 Saproling Burst
+4 Stone Rain
+
+Sideboard
+4 Boil
+1 Creeping Mold
+2 Flameshot
+1 Masticore
+1 Phyrexian Processor
+2 Rack and Ruin
+1 Splinter
+3 Uktabi Orangutan

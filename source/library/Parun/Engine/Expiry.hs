@@ -17,8 +17,9 @@
 -- CR 800.4c is NOT asked here, and deliberately: a sweep that ends a
 -- control-changing effect leaves the object reading as controlled by its CR
 -- 110.2 default controller, and Parun.Engine.Departure.exileOrphanedByEndedControl
--- answers the rule off that board at the next CR 117.5 settle. Nothing can
--- observe the gap, the cleanup step included (CR 514.3a).
+-- answers the rule off that board, after the action of a resolution
+-- (Parun.Engine.Resolve.Common.observeAction) or at the next CR 117.5 settle,
+-- the cleanup step's included (CR 514.3a).
 module Parun.Engine.Expiry where
 
 import qualified Control.Monad as Monad
@@ -743,7 +744,7 @@ dropAtCleanup gs =
 -- changed anything, so Engine.settleForPriority knows to run again.
 --
 -- Run at every settle and after every action of a resolution
--- (Parun.Engine.Resolve.Common.observeControl), so a later instruction reads
+-- (Parun.Engine.Resolve.Common.observeAction), so a later instruction reads
 -- the board the ended effect leaves.
 -- data/scenarios/aerial-assault-counts-a-flyer-willbreaker-s-death-hands-back.json
 -- proves it. `resolution` is that instruction's resolving object, Nothing at a

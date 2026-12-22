@@ -61,6 +61,7 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.LinkReaders as LinkReaders
 import qualified Parun.Engine.Modal as Modal
+import qualified Parun.Engine.MoveDuration as MoveDuration
 import qualified Parun.Engine.ObjectRestriction as ObjectRestriction
 import qualified Parun.Engine.Phasing as Phasing
 import qualified Parun.Engine.Plane as Plane
@@ -73,8 +74,10 @@ import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.Restamp as Restamp
+import qualified Parun.Engine.Ring as Ring
 import qualified Parun.Engine.Room as Room
 import qualified Parun.Engine.Sba as Sba
+import qualified Parun.Engine.Soulbond as Soulbond
 import qualified Parun.Engine.SourceContext as SourceContext
 import qualified Parun.Engine.Star as Star
 import qualified Parun.Engine.Sticker as Sticker
@@ -177,6 +180,7 @@ import qualified Parun.Types.EntryCounter as EntryCounter
 import qualified Parun.Types.EntryLink as EntryLink
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.ExchangeCardZones as ExchangeCardZones
+import qualified Parun.Types.ExchangeSides as ExchangeSides
 import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
 import qualified Parun.Types.Face as Face
@@ -206,6 +210,8 @@ import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LentCards as LentCards
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.LifeExchange as LifeExchange
+import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LimitedAct as LimitedAct
 import qualified Parun.Types.LoggedEvent as LoggedEvent
@@ -255,6 +261,7 @@ import qualified Parun.Types.PlayerCounters as PlayerCounters
 import qualified Parun.Types.PlayerCountersPart as PlayerCountersPart
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerInstruction as PlayerInstruction
+import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
@@ -291,6 +298,7 @@ import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.Sacrificer as Sacrificer
 import qualified Parun.Types.Scratch as Scratch
+import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SearchDestination as SearchDestination
 import qualified Parun.Types.SetHalfLocked as SetHalfLocked
 import qualified Parun.Types.Settle as Settle
@@ -712,7 +720,7 @@ fallShort = State.modify' (\gs -> gs {GameState.bookkeeping = (GameState.bookkee
 -- Resolve.recordTaken's "If you do". Yes when it recorded a game event, or when
 -- the board changed. The board is every field but GameState.bookkeeping (what
 -- an instruction may write whether or not it happened: supplies, caches,
--- lastChoice, repeatPicks, undone, fellShort) and GameState.snapshots (the
+-- loop tallies, repeatPicks, undone, fellShort) and GameState.snapshots (the
 -- event log's CR 603.10 samples, the control sample and last known
 -- information, written as the board changes). Both are skipped whole, so a
 -- field added to either is not a difference; a field added anywhere else is.
@@ -758,7 +766,7 @@ fallShort = State.modify' (\gs -> gs {GameState.bookkeeping = (GameState.bookkee
 -- Proved: GameState.bookkeeping's skip by "CR 701.28f / 603.12 an ignored
 -- convert arms no reflexive" (nextTimestamp), Parun.ResolveSpec's Victimize
 -- case (nextEventGroup, fellShort) and the scenario "CR 608.2c Djinn of Wishes
--- exiles the revealed card when its controller doesn't play it" (lastChoice);
+-- exiles the revealed card when its controller doesn't play it" (sinceQuestion);
 -- GameState.snapshots' by the ResolveSpec case (controlSample) and
 -- Parun.AuraSpec's "CR 603.12 Thorin's Equipment go to its target, which then
 -- deals damage equal to its power" (boardAtControlSample). The state half: the
@@ -3113,18 +3121,16 @@ recordExilePile before gs =
 -- Synthetic Raising Truce scenarios prove it.
 checkWithoutPriority :: (Game.Type.Game Result.Result -> PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> Game.Type.Game ()
 checkWithoutPriority runDamageRewriteEffect runReplacementEffects runSubgame =
-  let go passes = do
-        begun <- State.gets (Bookkeeping.lastChoice . GameState.bookkeeping)
+  let go = do
         held <- State.gets (Snapshots.heldBoards . GameState.snapshots)
         board <- State.gets (\gs -> gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.heldBoards = []}})
         performed <- fst <$> Sba.performStateBasedActions (runDamageRewriteEffect runSubgame) held
         Monad.when performed (State.modify' (\gs -> gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.heldBoards = held <> [board]}}))
         runReplacementEffects runSubgame
-        passed <- Departure.passesSince begun passes
-        Departure.checkMandatoryLoop passed
+        Departure.checkAfterPass
         ended <- State.gets (Maybe.isJust . GameState.result)
-        Monad.when (performed && not ended) (go passed)
-   in go 0
+        Monad.when (performed && not ended) go
+   in Departure.countingPasses go
 
 -- CR 725.1b: how one object leaves the stack when an effect ends the turn. A card
 -- or a token is EXILED, which is a zone change like any other; an ability is not
@@ -3872,8 +3878,8 @@ conjuredName card = Face.name (NonEmpty.head (Card.Type.faces card))
 -- still an option, so a clause is impossible only when every instruction in it
 -- is -- effectIsImpossible says what that means for one instruction.
 --
--- The exception is CR 121.3's: an option holding a draw by a player who can't
--- draw can't be chosen, whatever else it holds (offersForbiddenDraw). A draw
+-- The exception is offersForbiddenAct's: an option holding a draw, a search or a
+-- life exchange an effect forbids can't be chosen, whatever else it holds. A draw
 -- that only FOLLOWS the choice ("then each player who does draws", Turtles in
 -- Time) is no part of the option, and is written as a later clause.
 --
@@ -3901,20 +3907,35 @@ clauseIsImpossible asked resolving source controller legal gs clause =
         let refs = Slots.effectObjectRefs effect
          in not (Foldable.null refs) && Foldable.all (Map.null . Slots.playerRefSlots) (Slots.effectPlayerRefs effect) && Foldable.all (readsOnly defined) refs
       independent = fmap snd (filter (\(defined, effect) -> not (dependent defined effect)) (zip definedBefore effects))
-   in Foldable.any (offersForbiddenDraw resolving source controller legal gs) effects
+   in Foldable.any (offersForbiddenAct resolving source controller legal gs) effects
         || (not (Foldable.null independent) && Foldable.all (effectIsImpossible asked resolving source controller legal gs) independent)
 
--- CR 121.3 and 121.3a: is this instruction a draw by players an effect says
--- can't draw? The one instruction whose impossibility withholds its whole
--- option, whatever else the option holds: the rule says the choice to draw
--- can't be taken, where CR 609.3 would have the rest carried out. Asked of a
--- dependent instruction too, the answer turning on the drawer alone.
+-- Is this an instruction whose impossibility withholds its whole option,
+-- whatever else the option holds, where CR 609.3 would have the rest carried
+-- out? Asked of a dependent instruction too, the answer turning on the players
+-- alone.
+--
+-- A draw by players who can't draw: CR 121.3 and 121.3a say the choice to draw
+-- can't be taken.
 -- data/scenarios/cant-draw/cr-121-3-a-player-who-can-t-draw-is-not-offered-a-discard-and-draw.json
 -- proves it.
-offersForbiddenDraw :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
-offersForbiddenDraw resolving source controller legal gs effect = case effect of
-  Effect.Draw {} -> effectIsImpossible Feasibility.AsOption resolving source controller legal gs effect
-  _ -> False
+--
+-- A search of libraries that can't be searched: "you can't choose to search, so
+-- you won't shuffle" (Leonin Arbiter's ruling of 2011-01-01), the shuffle being
+-- possible. data/scenarios/corpse-connoisseur-under-leonin-arbiter-is-not-offered-its-search.json
+-- proves it.
+--
+-- A life exchange that can't happen (CR 119.7-8): what follows it is
+-- conditional on it.
+-- data/scenarios/mister-negative-barred-exchange-draws-nothing.json proves it.
+offersForbiddenAct :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
+offersForbiddenAct resolving source controller legal gs effect =
+  let forbidden = effectIsImpossible Feasibility.AsOption resolving source controller legal gs effect
+   in case effect of
+        Effect.Draw {} -> forbidden
+        Effect.Search {} -> forbidden
+        Effect.ExchangeLifeTotals {} -> forbidden
+        _ -> False
 
 -- clauseIsImpossible's per-opcode half: the CR 608.2d question one instruction
 -- at a time.
@@ -3927,7 +3948,8 @@ offersForbiddenDraw resolving source controller legal gs effect = case effect of
 -- still unbound. The one exception is a copy of an earlier clause's slot
 -- naming nothing (Effect.CopyStackObject's arm): "copy the spell" names one
 -- object, and with none there is nothing to choose. Drawing from an empty
--- library is not impossible either (CR 121.3), nor is searching (CR 701.23b's fail to find). Five arms ask more than "nothing at
+-- library is not impossible either (CR 121.3), nor is a search that would find
+-- nothing (CR 701.23b, 701.23g). Five arms ask more than "nothing at
 -- all happens": Effect.Mill, because rule 701.17b states the whole comparison
 -- itself, Effect.Draw under a limit, because rule 121.2b does, and a counted
 -- discard, sacrifice or choice from a graveyard, where an instruction to give up N
@@ -3955,6 +3977,9 @@ effectIsImpossible asked resolving source controller legal gs effect =
         let named = Slots.objectRefObjects legal resolving controller source gs ref
             held = keep (frozenAffected gs named)
          in not (Foldable.null named) && (Foldable.null held || Foldable.all Expiry.unbegun (Expiry.arm (Just resolving) legal controller source duration gs))
+      noneCanChangeLife prohibits ref =
+        let named = Slots.playerRefPlayers legal resolving source controller gs ref
+         in not (Foldable.null named) && Foldable.all (\pid -> prohibits pid gs) named
       nothingTurnsOver ref =
         let named = Slots.objectRefObjects legal resolving controller source gs ref
          in not (Foldable.null named) && not (Foldable.any (turnsOver (Projection.projectAll gs) resolving gs) named)
@@ -4061,7 +4086,23 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Effect.Firebend {} -> False
         Effect.ActivateManaAbilities {} -> False
         Effect.MoveMana {} -> False
-        Effect.Search {} -> False
+        -- CR 101.2 / 608.2d: nobody can choose a search an effect forbids. Only
+        -- where the library is the one place named: the search arm still looks
+        -- through any other, as data/scenarios/
+        -- goldmane-griffin-under-leonin-arbiter-still-finds-in-the-graveyard.json
+        -- proves.
+        Effect.Search payload ->
+          let named = Slots.playerRefPlayers legal resolving source controller gs
+              pairs = do
+                searcher <- named (Search.searcher payload)
+                owner <- case Search.owner payload of
+                  PlayerRef.Candidate -> [searcher]
+                  ref -> named ref
+                pure (searcher, owner)
+           in Search.zones payload == Set.singleton Zone.Library
+                && not (Search.outsideTheGame payload)
+                && not (Foldable.null pairs)
+                && Foldable.all (\(searcher, owner) -> PlayerEffect.prohibitsSearching searcher owner controller gs) pairs
         Effect.ExileAllGraveyards {} -> False
         Effect.RestartGame {} -> False
         Effect.ControlPlayerNext {} -> False
@@ -4194,9 +4235,13 @@ effectIsImpossible asked resolving source controller legal gs effect =
                 Just n | n > 0 -> n > List.genericLength (Game.cardsIn Zone.Hand victim gs)
                 _ -> False
            in not (Foldable.null victims) && Foldable.all shortHanded victims
-        Effect.LoseLife {} -> False
-        Effect.GainLife {} -> False
-        Effect.ExchangeLifeTotals {} -> False
+        -- CR 101.2 / 608.2d, and CR 119.7 for a gain. The prohibition is asked, not
+        -- whether the amount ends at 0: a gain only replaced with nothing can still
+        -- be chosen (Invigorate's ruling of 2020-08-07). The loss is
+        -- docs/decisions/whether-a-player-may-choose-a-loss-of-life-that-cannot-happen.md.
+        Effect.LoseLife payload -> noneCanChangeLife PlayerEffect.prohibitsLosingLife (LifeLoss.player payload)
+        Effect.GainLife payload -> noneCanChangeLife PlayerEffect.prohibitsGainingLife (PlayerQuantity.player payload)
+        Effect.ExchangeLifeTotals payload -> Maybe.isNothing (lifeExchange controller legal gs (LifeExchange.sides payload))
         Effect.ExchangeValues {} -> False
         -- CR 701.12f: an exchange with an empty zone still happens.
         Effect.ExchangeZones {} -> False
@@ -4205,7 +4250,15 @@ effectIsImpossible asked resolving source controller legal gs effect =
         -- and a hand holding no card the filter admits offers nothing to exchange it
         -- with (CR 702.65b).
         Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones one other) -> Foldable.any (\ref -> choosesFromNothing ref || namesOnlyTheGone ref) [one, other]
-        Effect.SetLifeTotal {} -> False
+        -- CR 119.5: reaching the total is a gain or a loss, either of which can be
+        -- forbidden.
+        Effect.SetLifeTotal (PlayerQuantity.MkPlayerQuantity ref quantity) ->
+          let named = Slots.playerRefPlayers legal resolving source controller gs ref
+              barred pid = Maybe.fromMaybe False $ do
+                total <- evaluateForRecipient viewOf context gs resolving source pid quantity
+                life <- Player.life <$> Map.lookup pid (GameState.players gs)
+                pure (barsLifeChange gs pid (total - life))
+           in not (Foldable.null named) && Foldable.all barred named
         -- CR 608.2d: never impossible. Every player the reference can name is one
         -- Game.stillPlaying answered, and a target who has already left the game is an
         -- illegal target CR 608.2b drops before this is asked.
@@ -5268,6 +5321,33 @@ bindAmountSlot resolving source slot n gs =
         then gs {GameState.objects = Map.adjust put resolving (Map.adjust put holder (GameState.objects gs))}
         else gs {GameState.detachedBindings = Map.insertWith Map.union resolving (Map.singleton slot binding) (GameState.detachedBindings gs)}
 
+-- CR 119.7 / 119.8: does an effect forbid the gain or loss this delta to a
+-- player's life total is?
+barsLifeChange :: GameState.GameState -> PlayerId.PlayerId -> Integer -> Bool
+barsLifeChange gs pid delta = case compare delta 0 of
+  GT -> PlayerEffect.prohibitsGainingLife pid gs
+  LT -> PlayerEffect.prohibitsLosingLife pid gs
+  EQ -> False
+
+-- CR 701.12c: the two sides of a life exchange, each with the delta that takes
+-- it to the other's previous total, both read off the one `gs`. Nothing where
+-- the exchange won't happen: a side is gone (CR 701.12a) or can't reach its new
+-- total (CR 119.7-8). Shared by the ExchangeLifeTotals arm and
+-- effectIsImpossible, so the offer and the exchange cannot disagree.
+lifeExchange :: PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> ExchangeSides.ExchangeSides -> Maybe ((PlayerId.PlayerId, Integer), (PlayerId.PlayerId, Integer))
+lifeExchange controller legal gs sides = do
+  (this, that) <- case sides of
+    ExchangeSides.WithController slot -> case Slots.legalOne slot legal of
+      Just (Recipient.ToPlayer other) -> Just (controller, other)
+      _ -> Nothing
+    ExchangeSides.BetweenTargets slot -> case Slots.legalMany slot legal of
+      [Recipient.ToPlayer one, Recipient.ToPlayer two] -> Just (one, two)
+      _ -> Nothing
+  let lifeOf pid = maybe 0 Player.life (Map.lookup pid (GameState.players gs))
+      delta = lifeOf that - lifeOf this
+  Monad.guard (not (barsLifeChange gs this delta || barsLifeChange gs that (negate delta)))
+  pure ((this, delta), (that, negate delta))
+
 -- CR 119.5 / 701.12c: move a player's life total by a delta. A DOWNWARD delta is
 -- a life loss and goes through Event.resolveLifeLoss first, CR 614.1's funnel for
 -- the class, so a replacement watching life loss reaches it and the SETTLED loss
@@ -5951,7 +6031,7 @@ installControl legal resolving controller source recipient duration ref mSlot gs
           -- control never changed.
           Nothing -> gs
           -- CR 613.1b / 608.2h: the new controller is baked in now. CR 302.6
-          -- re-Sicks what moved once the action is over (observeControl).
+          -- re-Sicks what moved once the action is over (observeAction).
           Just expiry -> objectsBound resolving mSlot targets (Cost.storeControl source recipient expiry targets gs)
 
 -- CR 608.2f / 613.7b: the control effects stored since `before`, by one action
@@ -5966,31 +6046,55 @@ asOneControlEffect before gs =
         | otherwise = eff
    in gs {GameState.stored = (GameState.stored gs) {StoredEffects.continuousEffects = fmap stamp (StoredEffects.continuousEffects (GameState.stored gs))}}
 
--- What a change of controller an action made ends or triggers, observed before
--- the next action can make another. Nothing while an event is open
--- (Event.eventOpen): the members of one action change hands simultaneously (CR
--- 608.2f), so a board partway through never exists, and whoever closes the event
+-- What an action's events end, return or start a clock on, observed before the
+-- next action reads the board (CR 608.2c), and what a cost paid on resolution
+-- does (Resolve.Effect.payOffers). Nothing while an event is open
+-- (Event.eventOpen): the members of one action act simultaneously (CR 608.2f),
+-- so a board partway through never exists, and whoever closes the event
 -- observes. data/scenarios's four the-fall-of-lord-konda-* Control Magic
--- scenarios prove it, one per sample. `resolving` is Expiry.sweepConditional's.
-observeControl :: Maybe ObjectId.ObjectId -> Game.Type.Game ()
-observeControl resolving = do
+-- scenarios prove it for control, one per sample. `resolving` is
+-- Expiry.sweepConditional's.
+--
+-- Repeated until nothing more ends or returns, since each can end another: what
+-- comes back is observed as an event of its own. Done as no effect of
+-- `resolving` (Event.causedBy): CR 610.3's and 610.4's second effects are the
+-- first one's, and CR 800.4c's exile is a rule's.
+observeAction :: Settle.Settle -> Maybe ObjectId.ObjectId -> Game.Type.Game ()
+observeAction settle resolving = do
   open <- State.gets Event.eventOpen
-  Monad.unless open $ do
-    -- CR 611.2b: a "for as long as" duration this action ended, ended
-    -- before the next one reads the board, and before the samples below, so the
-    -- control it handed back is observed; one this resolution stored that has
-    -- yet to begin, begun or held off the board likewise.
-    Monad.void (Expiry.sweepConditional resolving)
-    -- CR 603.2 / 603.10d: the control change itself.
-    Monad.void Event.sampleControl
-    -- CR 302.6: a permanent its controller has not held continuously.
-    Monad.void Summoning.checkControlContinuity
-    -- CR 506.4: a combatant moved to another controller, or no longer a
-    -- creature, leaves combat before the board is filed (Trigger.fileBoards).
-    -- data/scenarios's
-    -- glyph-of-life-gains-nothing-from-a-fighting-attacker-that-just-returned-to-its-owner
-    -- proves it.
-    State.modify' Combat.removeChanged
+  let observe = do
+        -- CR 611.2b: a "for as long as" duration this action ended, ended
+        -- before the next one reads the board, and before the samples below, so the
+        -- control it handed back is observed; one this resolution stored that has
+        -- yet to begin, begun or held off the board likewise.
+        swept <- Expiry.sweepConditional resolving
+        -- CR 704.5k: what became world by this action, ahead of what the returns
+        -- below put down. The scenario
+        -- cr-704-5k-of-two-world-enchantments-eureka-puts-down-in-turn-the-later-stays
+        -- proves it.
+        Sba.sampleWorldSince =<< State.gets Projection.projectAll
+        -- CR 800.4c: "as soon as the control-changing effect ends".
+        orphaned <- Departure.exileOrphanedByEndedControl
+        -- CR 603.2 / 603.10d: the control change itself.
+        Monad.void Event.sampleControl
+        -- CR 302.6: a permanent its controller has not held continuously.
+        Monad.void Summoning.checkControlContinuity
+        -- CR 506.4: a combatant moved to another controller, or no longer a
+        -- creature, leaves combat before the board is filed (Trigger.fileBoards).
+        -- data/scenarios's
+        -- glyph-of-life-gains-nothing-from-a-fighting-attacker-that-just-returned-to-its-owner
+        -- proves it.
+        State.modify' Combat.removeChanged
+        -- CR 702.95e: a pair broken now is unpaired for good.
+        unpaired <- Soulbond.endWhenBroken
+        -- CR 701.54a: so is a Ring-bearer another player gained control of.
+        Monad.void Ring.endOnControlChange
+        -- CR 610.3 / 610.4: "immediately after the specified event", so after the
+        -- samples above of the board that event left.
+        returned <- MoveDuration.returnDue settle
+        phasedIn <- State.state Phasing.phaseInDue
+        Monad.when (swept || orphaned || unpaired || returned || phasedIn) observe
+  Monad.unless open (Event.causedBy Nothing observe)
 
 -- CR 101.2: `oids` less what `gainer` can't gain control of (Guardian Beast) --
 -- installControl's narrowing and effectIsImpossible's, so the "may" offered and

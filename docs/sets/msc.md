@@ -24,7 +24,7 @@ seven of them Sagas MTGJSON's candidates omit, so translate never saw them.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/msc/` holds only
+None was committed: decks are optional, so `data/decks/sets/msc/` held only
 the set list, 616 names.
 
 ## How it went

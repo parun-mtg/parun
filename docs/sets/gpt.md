@@ -24,7 +24,7 @@ GPT has 165 whole card names from 167 `normal` printings; the census counted
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/gpt/` holds only
+None was committed: decks are optional, so `data/decks/sets/gpt/` held only
 the set list, 165 names.
 
 ## How it went

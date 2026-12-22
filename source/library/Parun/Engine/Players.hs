@@ -299,10 +299,12 @@ namedUncut given gs ref =
         -- Curse of Misfortunes' destroyed-in-response one prove it.
         PlayerRef.PlayerHostOfBound slot -> fmap pure (slotObject given slot >>= \oid -> Game.enchantedPlayerWithLastKnown oid gs)
         -- CR 508.1b / 508.7: the player the attacker a slot names is attacking,
-        -- read live off Combat.attackers. Unanswered while it attacks a
-        -- planeswalker or battle, or nothing (Capricopian's ruling).
+        -- or was attacking as it left (CR 608.2h). Unanswered while it attacks a
+        -- planeswalker or battle, or nothing (Capricopian's ruling; CR 506.4).
+        -- Scourge of the Throne's scenarios, killed and removed from combat in
+        -- response, prove both.
         PlayerRef.AttackedByBound Nothing slot ->
-          fmap pure (slotObject given slot >>= (\x -> Map.lookup x (Combat.attackers (TurnRegisters.combat (GameState.turn gs)))) >>= attackedPlayer)
+          fmap pure (slotObject given slot >>= (\oid -> Game.attackTargetWithLastKnown oid gs) >>= attackedPlayer)
         -- Angel of Destiny's "each player this creature attacked this turn".
         PlayerRef.AttackedByBound (Just AttackedDuring.ThisTurn) slot -> fmap (\oid -> Set.toList (attackedThisTurnBy oid gs)) (slotObject given slot)
         -- Territorial Hellkite's "didn't attack during your last combat".

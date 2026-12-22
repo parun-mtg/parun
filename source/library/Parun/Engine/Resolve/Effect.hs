@@ -478,7 +478,12 @@ offerCastOnce runSubgame context fits named caster optionality verb retake offer
             -- face-down characteristics, so it is the stamped state's face that
             -- prices it and carries the additional costs -- none, CR 708.2a's 2/2
             -- printing no text.
-            proposed = Cast.asProposed oid name facing gs
+            --
+            -- CR 601.3 / 608.2g: and off any permission the card holds, the cast
+            -- being made under this offer. The scenario
+            -- toshiro-umezawa-offers-an-instant-mavinda-targeted-at-its-printed-cost
+            -- proves it.
+            proposed = Cast.asProposed oid name facing (Cast.underHeld oid Nothing gs)
             here = Projection.project oid proposed
             --
             -- CR 113.6d / 612.1: its costs as the spell states them
@@ -680,7 +685,8 @@ applyEffectWith runSubgame resolving source controller legal chosen effect = cau
   -- no test loses a player the game mid-resolution and reads the board after,
   -- so Engine.performSettle's drain answers every test the same without it.
   runReplacementEffects runSubgame
-  Common.observeControl (Just resolving)
+  -- CR 608.2c: what this instruction ended or returned.
+  Common.observeAction (settleWith runSubgame) (Just resolving)
   -- CR 101.4 / 611.3a: a Topsy Turvy this instruction put onto or took off the
   -- battlefield, observed before the next one reads the turn order.
   State.modify' PlayerEffect.sampleTurnOrder
@@ -2571,6 +2577,12 @@ payOffers runSubgame resolving source controller offer legal gate offers = do
         _ -> Nothing
   Foldable.for_ (Map.toAscList (PayGate.marks gate)) $ \(branch, action) ->
     Monad.unless (Foldable.null (selected branch)) (State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed action source Nothing (spentOn branch) (selected branch)))))
+  -- CR 118.12 / 608.2c: a payment is an action too, and what it ended is over
+  -- before the clause it is for. Braids, Arisen Nightmare's scenario
+  -- braids-arisen-nightmare-s-opponent-may-sacrifice-the-creature-her-sacrifice-returned
+  -- proves it.
+  Common.observeAction (settleWith runSubgame) (Just resolving)
+  State.modify' Trigger.fileBoards
   pure outcomes
 
 -- CR 805.2 / 118.12: a Jointly gate's one offer to `team`, the players it

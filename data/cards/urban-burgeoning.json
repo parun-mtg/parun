@@ -23,15 +23,7 @@
       ],
       "name": "Urban Burgeoning",
       "oracleText": "Enchant land\nEnchanted land has \"Untap this land during each other player's untap step.\"",
-      "typeLine": {
-        "subtypes": [
-          "Aura"
-        ],
-        "types": [
-          "Enchantment"
-        ]
-      },
-      "untapRestrictions": [
+      "staticAbilities": [
         {
           "affected": {
             "type": "Matching",
@@ -51,12 +43,40 @@
               ]
             }
           },
-          "hold": {
-            "type": "DuringOthersSteps",
-            "value": "AnotherPlayer"
-          }
+          "modifications": [
+            {
+              "type": "GainAbility",
+              "value": {
+                "type": "Rules",
+                "value": {
+                  "untapRestrictions": [
+                    {
+                      "affected": {
+                        "type": "Matching",
+                        "value": {
+                          "type": "IsSource"
+                        }
+                      },
+                      "hold": {
+                        "type": "DuringOthersSteps",
+                        "value": "AnotherPlayer"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          ]
         }
-      ]
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Aura"
+        ],
+        "types": [
+          "Enchantment"
+        ]
+      }
     }
   ]
 }

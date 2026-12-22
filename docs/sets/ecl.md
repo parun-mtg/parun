@@ -24,7 +24,7 @@ pool, 238 missing.
 ## Decks
 
 MTGJSON lists two theme decks (Angels, Pirates), two land packs and the MTGO
-redemption list. None is committed: decks are optional, so
+redemption list. None was committed: decks are optional, so
 `data/decks/sets/ecl/` holds only the set list. It writes each of the seven
 transforming cards by MTGJSON's joined name (`Oko, Lorwyn Liege // Oko,
 Shadowmoor Scion`), and each shock land once.

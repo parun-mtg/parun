@@ -1,0 +1,26 @@
+Name: Sacrilege
+
+10 Plains
+12 Swamp
+2 Tainted Field
+1 Angel of Retribution
+1 Auramancer
+1 Aven Cloudchaser
+3 Buried Alive
+2 Cabal Surgeon
+1 Carrion Wurm
+4 Crippling Fatigue
+1 Crypt Creeper
+4 Gravedigger
+1 Grotesque Hybrid
+1 Hypochondria
+1 Ichorid
+1 Malevolent Awakening
+3 Mystic Familiar
+3 Putrid Imp
+1 Stern Judge
+1 Strength of Isolation
+3 Teroh's Faithful
+1 Teroh's Vanguard
+1 Whispering Shade
+1 Zombify

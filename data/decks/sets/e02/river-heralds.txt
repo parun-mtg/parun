@@ -1,0 +1,28 @@
+Name: River Heralds
+
+12 Forest
+12 Island
+2 Unknown Shores
+1 Aether Gale
+2 Air Elemental
+1 Concentrate
+2 Deeproot Warrior
+1 Giant Growth
+2 Jungle Barrier
+2 Kumena's Speaker
+1 Merfolk Sovereign
+2 Prey Upon
+2 Prismatic Lens
+2 Rancor
+1 River Sneak
+2 Shaper Apprentice
+2 Shapers of Nature
+1 Soul of the Harvest
+1 Tempest Caller
+1 Threads of Disloyalty
+1 Time Warp
+2 Unsummon
+2 Vineshaper Mystic
+1 Vow of Flight
+1 Waker of the Wilds
+1 Watertrap Weaver

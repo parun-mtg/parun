@@ -1,0 +1,30 @@
+Name: Eruption
+
+14 Mountain
+10 Plains
+2 Alabaster Wall
+1 Arc Mage
+1 Belbe's Armor
+2 Chieftain en-Dal
+1 Crenellated Wall
+1 Defender en-Vec
+1 Disenchant
+1 Downhill Charge
+1 Flaming Sword
+1 Flowstone Armor
+2 Flowstone Crusher
+1 Flowstone Overseer
+1 Inviolability
+1 Iron Lance
+1 Kris Mage
+3 Laccolith Grunt
+2 Laccolith Warrior
+2 Laccolith Whelp
+1 Oracle's Attendants
+1 Ramosian Rally
+1 Seal of Cleansing
+3 Seal of Fire
+1 Sivvi's Ruse
+1 Thunderclap
+2 Trap Runner
+1 Volcanic Wind

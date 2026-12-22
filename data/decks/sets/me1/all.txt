@@ -1,0 +1,185 @@
+1 Adun Oakenshield
+1 Amnesia
+1 Angry Mob
+1 Animate Dead
+1 Animate Wall
+1 Ankh of Mishra
+1 Apprentice Wizard
+1 Arcane Denial
+1 Argivian Archaeologist
+1 Armageddon
+1 Artifact Blast
+1 Ashnod's Transmogrant
+1 Autumn Willow
+1 Balduvian Horde
+1 Ball Lightning
+1 Baron Sengir
+1 Basal Thrull
+1 Benalish Hero
+1 Berserk
+1 Bestial Fury
+1 Black Knight
+1 Blight
+1 Breeding Pit
+1 Brothers of Fire
+1 Carnivorous Plant
+1 Centaur Archer
+1 Chains of Mephistopheles
+1 Chub Toad
+1 Clockwork Beast
+1 Contagion
+1 Copper Tablet
+1 Crookshank Kobolds
+1 Crusade
+1 Cuombajj Witches
+1 Cursed Rack
+1 Dakkon Blackblade
+1 Death Speakers
+1 Death Ward
+1 Derelor
+1 Diamond Valley
+1 Diminishing Returns
+1 Divine Transformation
+1 Dragon Engine
+1 Dust to Dust
+1 Dwarven Catapult
+1 Dwarven Soldier
+1 Eater of the Dead
+1 Elder Land Wurm
+1 Energy Arc
+1 Erg Raiders
+1 Eureka
+1 Exile
+1 Feast or Famine
+1 Fire Covenant
+1 Fissure
+1 Force of Will
+1 Forcefield
+1 Forest
+1 Fyndhorn Elves
+1 Gargantuan Gorilla
+1 Ghazbán Ogre
+1 Giant Tortoise
+1 Goblin Chirurgeon
+1 Goblin Grenade
+1 Goblin Mutant
+1 Goblin Wizard
+1 Goblins of the Flarg
+1 Granite Gargoyle
+1 Greater Realm of Preservation
+1 Hallowed Ground
+1 Hand of Justice
+1 Hecatomb
+1 High Tide
+1 Holy Light
+1 Homarid Spawning Bed
+1 Hungry Mist
+1 Hyalopterous Lemure
+1 Hydroblast
+1 Hymn of Rebirth
+1 Hymn to Tourach
+1 Icatian Lieutenant
+1 Icatian Town
+1 Ice Storm
+1 Ifh-Bíff Efreet
+1 Illusionary Forces
+1 Illusionary Wall
+1 Illusions of Grandeur
+1 Island
+1 Island of Wak-Wak
+1 Ivory Tower
+1 Jacques le Vert
+1 Jokulhaups
+1 Juxtapose
+1 Juzám Djinn
+1 Keldon Warlord
+1 Khabál Ghoul
+1 Knights of Thorn
+1 Lake of the Dead
+1 Lightning Bolt
+1 Lim-Dûl's Vault
+1 Lord of Tresserhorn
+1 Mana Flare
+1 Mesa Pegasus
+1 Mindstab Thrull
+1 Mirror Universe
+1 Mishra's Factory
+1 Moat
+1 Mountain
+1 Mountain Yeti
+1 Mystic Remora
+1 Márton Stromgald
+1 Nature's Lore
+1 Nether Shadow
+1 Nevinyrral's Disk
+1 Onulet
+1 Orcish Mechanics
+1 Order of Leitbur
+1 Order of the Ebon Hand
+1 Oubliette
+1 Paralyze
+1 Petra Sphinx
+1 Phantom Monster
+1 Phelddagrif
+1 Phyrexian Boon
+1 Phyrexian War Beast
+1 Plains
+1 Polar Kraken
+1 Pox
+1 Preacher
+1 Primal Order
+1 Psychic Purge
+1 Psychic Venom
+1 Pyroblast
+1 Rabid Wombat
+1 Rainbow Vale
+1 Righteous Avengers
+1 Ring of Ma'rûf
+1 River Merfolk
+1 Roots
+1 Scryb Sprites
+1 Sea Sprite
+1 Seasinger
+1 Seraph
+1 Serendib Efreet
+1 Serpent Generator
+1 Shambling Strider
+1 Shield Sphere
+1 Shield of the Ages
+1 Singing Tree
+1 Spectral Bears
+1 Spinal Villain
+1 Stone Calendar
+1 Stone Giant
+1 Storm Seeker
+1 Su-Chi
+1 Sunken City
+1 Swamp
+1 Sylvan Library
+1 Tawnos's Coffin
+1 Telekinesis
+1 Thawing Glaciers
+1 The Fallen
+1 Thicket Basilisk
+1 Thorn Thallid
+1 Thrull Champion
+1 Thrull Retainer
+1 Thunder Spirit
+1 Time Elemental
+1 Tivadar's Crusade
+1 Tornado
+1 Urza's Bauble
+1 Urza's Chalice
+1 Varchild's War-Riders
+1 Vesuvan Doppelganger
+1 Vodalian Knights
+1 Walking Wall
+1 Wanderlust
+1 Winds of Change
+1 Winter Blast
+1 Winter Orb
+1 Word of Undoing
+1 Wyluli Wolf
+1 Yavimaya Ants
+1 Ydwen Efreet
+1 Zuran Orb

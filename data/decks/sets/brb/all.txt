@@ -1,0 +1,105 @@
+1 Abyssal Specter
+1 Advance Scout
+1 Air Elemental
+1 Angelic Page
+1 Arc Lightning
+1 Argothian Elder
+1 Armored Pegasus
+1 Azure Drake
+1 Blinking Spirit
+1 Broken Fall
+1 Cackling Fiend
+1 Catastrophe
+1 Cinder Marsh
+1 Control Magic
+1 Counterspell
+1 Crazed Skirge
+1 Curfew
+1 Dark Ritual
+1 Dirtcowl Wurm
+1 Disenchant
+1 Disruptive Student
+1 Drifting Meadow
+1 Elvish Lyrist
+1 Exhume
+1 Fecundity
+1 Fertile Ground
+1 Fire Ants
+1 Flood
+1 Forest
+1 Giant Growth
+1 Gorilla Warrior
+1 Healing Salve
+1 Heat Ray
+1 Hurricane
+1 Infantry Veteran
+1 Island
+1 Land Tax
+1 Lhurgoyf
+1 Lightning Elemental
+1 Living Death
+1 Llanowar Elves
+1 Man-o'-War
+1 Mana Leak
+1 Maniacal Rage
+1 Manta Riders
+1 Master Decoy
+1 Mogg Hollows
+1 Mountain
+1 Nekrataal
+1 Opportunity
+1 Pacifism
+1 Pestilence
+1 Phyrexian Ghoul
+1 Pincher Beetles
+1 Plains
+1 Plated Rootwalla
+1 Polluted Mire
+1 Prodigal Sorcerer
+1 Raging Goblin
+1 Ray of Command
+1 Reanimate
+1 Remote Isle
+1 River Boa
+1 Rolling Thunder
+1 Sadistic Glee
+1 Sanctum Custodian
+1 Sanctum Guardian
+1 Sandstorm
+1 Scaled Wurm
+1 Scryb Sprites
+1 Seasoned Marshal
+1 Seeker of Skybreak
+1 Sengir Vampire
+1 Sewer Rats
+1 Shower of Sparks
+1 Skyshroud Elite
+1 Slippery Karst
+1 Soltari Foot Soldier
+1 Songstitcher
+1 Soul Warden
+1 Spike Colony
+1 Spike Feeder
+1 Spike Weaver
+1 Spike Worker
+1 Steam Blast
+1 Subversion
+1 Sun Clasp
+1 Swamp
+1 Swords to Plowshares
+1 Symbiosis
+1 Syphon Soul
+1 Terror
+1 Thalakos Lowlands
+1 Tranquility
+1 Trumpeting Armodon
+1 Unnerve
+1 Uthden Troll
+1 Vec Townships
+1 Village Elder
+1 Wall of Heat
+1 Weakness
+1 Wildfire Emissary
+1 Wind Drake
+1 Windfall
+1 Wrath of God

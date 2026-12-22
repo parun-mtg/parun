@@ -62,7 +62,7 @@ settledOrHastyGiven pcs pid oid gs = case Game.lookupObject oid gs of
 -- dropped any.
 --
 -- Run at every settle, after every action of a resolution
--- (Resolve.Common.observeControl) and as a cost moves control: the one writer
+-- (Resolve.Common.observeAction) and as a cost moves control: the one writer
 -- of a lost settle.
 checkControlContinuity :: Game.Type.Game Bool
 checkControlContinuity = do

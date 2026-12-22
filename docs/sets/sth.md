@@ -20,7 +20,7 @@ pool.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/sth/` holds only
+None was committed: decks are optional, so `data/decks/sets/sth/` held only
 the set list, 143 names.
 
 ## How it went

@@ -342,6 +342,8 @@ scried context (PlayerQuantity.MkPlayerQuantity who q) = do
 -- (Jovens' Tools' "this turn except by Walls").
 unblockable :: Target.Context -> ForbidBeingBlocked.ForbidBeingBlocked -> [Predicate.Predicate]
 unblockable context f
+  -- A number of blockers allowed is spelled out nowhere here.
+  | ForbidBeingBlocked.allowed f /= 0 = []
   | Filter.Type.IsBound slot <- ForbidBeingBlocked.affected f,
     ForbidBeingBlocked.duration f == Duration.UntilEndOfTurn = do
       who <- Target.object context Target.Affected (ObjectRef.InSlot slot)

@@ -1,0 +1,21 @@
+Name: Fungus Master
+
+11 Forest
+11 Island
+2 Oasis
+2 Carnivorous Plant
+4 Fungusaur
+3 Ironroot Treefolk
+3 Power Sink
+4 Prodigal Sorcerer
+4 Regeneration
+4 Rod of Ruin
+4 Unsummon
+2 Untamed Wilds
+2 Wall of Brambles
+2 Wall of Wood
+2 Wild Growth
+
+Sideboard
+2 Kormus Bell
+2 Living Lands

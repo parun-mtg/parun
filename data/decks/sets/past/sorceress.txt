@@ -1,0 +1,20 @@
+Name: Sorceress
+
+23 Mountain
+3 Ball Lightning
+4 Bird Maiden
+4 Blood Lust
+2 Dragon Whelp
+4 Dwarven Warriors
+4 Firebreathing
+2 Hurloon Minotaur
+4 Hurr Jackal
+3 Iron Star
+2 Meekstone
+2 Shatter
+3 The Brute
+
+Sideboard
+1 Red Elemental Blast
+1 Sunglasses of Urza
+2 The Brute

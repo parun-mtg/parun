@@ -1111,7 +1111,7 @@ unregeneratable source oid gs =
 evasion :: ObjectId.ObjectId -> Filter.Filter Keyword.Keyword -> GameState.GameState -> GameState.GameState
 evasion source affected gs =
   let (ts, gs1) = Game.freshTimestamp gs
-      row = ActiveEvasion.MkActiveEvasion {ActiveEvasion.source = source, ActiveEvasion.controller = S.alice, ActiveEvasion.timestamp = ts, ActiveEvasion.expiry = Expiry.AtCleanup, ActiveEvasion.affected = affected, ActiveEvasion.blockers = Filter.HasCardType CardType.Creature}
+      row = ActiveEvasion.MkActiveEvasion {ActiveEvasion.source = source, ActiveEvasion.controller = S.alice, ActiveEvasion.timestamp = ts, ActiveEvasion.expiry = Expiry.AtCleanup, ActiveEvasion.affected = affected, ActiveEvasion.blockers = Filter.HasCardType CardType.Creature, ActiveEvasion.allowed = 0}
    in gs1 {GameState.stored = (GameState.stored gs1) {StoredEffects.evasions = row : StoredEffects.evasions (GameState.stored gs1)}}
 
 -- Bob's attacker declared at alice and, when given, the creature blocking it

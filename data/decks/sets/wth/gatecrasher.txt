@@ -1,0 +1,25 @@
+Name: Gatecrasher
+
+15 Forest
+7 Mountain
+1 Aboroth
+3 Arctic Wolves
+1 Bogardan Firefiend
+2 Cone of Flame
+1 Creeping Mold
+2 Dragon Mask
+2 Fire Whip
+2 Granger Guildmage
+2 Incinerate
+1 Kaervek's Torch
+1 Llanowar Behemoth
+3 Llanowar Sentinel
+1 Maraxus of Keld
+3 Rampant Growth
+2 Redwood Treefolk
+1 Savage Twister
+2 Stampeding Wildebeests
+2 Striped Bears
+2 Uktabi Efreet
+1 Uktabi Orangutan
+3 Wall of Roots

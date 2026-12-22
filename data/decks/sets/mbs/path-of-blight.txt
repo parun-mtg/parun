@@ -1,0 +1,26 @@
+Name: Path of Blight
+
+14 Forest
+11 Plains
+2 Banishment Decree
+2 Blight Mamba
+1 Blightwidow
+2 Choking Fumes
+1 Core Prowler
+1 Corpse Cur
+1 Decimator Web
+2 Hunters' Feast
+1 Mighty Leap
+2 Phyrexian Digester
+1 Phyrexian Hydra
+2 Phyrexian Juggernaut
+1 Pistus Strike
+2 Plague Myr
+2 Priests of Norn
+2 Rot Wolf
+1 Safe Passage
+2 Tangle Angler
+2 Tine Shrike
+2 Trigon of Infestation
+2 Unnatural Predation
+1 Viridian Corrupter

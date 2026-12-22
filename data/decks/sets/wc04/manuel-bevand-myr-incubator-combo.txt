@@ -1,0 +1,27 @@
+Name: Manuel Bevand - Myr Incubator Combo
+
+2 Ancient Den
+4 Chrome Mox
+4 Condescend
+4 Darksteel Citadel
+3 Fabricate
+1 Fireball
+1 Goblin Charbelcher
+4 Great Furnace
+4 Krark-Clan Ironworks
+4 Myr Incubator
+4 Pentad Prism
+4 Seat of the Synod
+3 Serum Visions
+3 Talisman of Dominance
+3 Talisman of Progress
+3 Thirst for Knowledge
+4 Thoughtcast
+3 Tree of Tales
+2 Vault of Whispers
+
+Sideboard
+4 Furnace Dragon
+4 Mana Leak
+3 Pyroclasm
+4 Seething Song

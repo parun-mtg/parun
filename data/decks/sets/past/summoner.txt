@@ -1,0 +1,21 @@
+Name: Summoner
+
+20 Forest
+4 Plains
+4 Birds of Paradise
+1 Channel
+3 Circle of Protection: Green
+2 Colossus of Sardia
+2 Disenchant
+3 Force of Nature
+3 Giant Growth
+2 Healing Salve
+4 Hurricane
+4 Lifelace
+4 Radjan Spirit
+4 War Mammoth
+
+Sideboard
+1 Disenchant
+1 Lifeforce
+1 Tsunami

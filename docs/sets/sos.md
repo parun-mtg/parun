@@ -21,7 +21,7 @@ pool, 245 missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/sos/` holds only
+None was committed: decks are optional, so `data/decks/sets/sos/` held only
 the set list. It writes each prepare card by MTGJSON's joined name
 (`Emeritus of Conflict // Lightning Bolt`). Twelve of them name a prepare spell
 after an older card, whose lookup answers that card; the finish taught

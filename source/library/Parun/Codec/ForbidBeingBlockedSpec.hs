@@ -23,8 +23,9 @@ spec s = Spec.describe s "Parun.Codec.ForbidBeingBlocked" $ do
       ( ForbidBeingBlocked.MkForbidBeingBlocked
           { ForbidBeingBlocked.duration = Duration.UntilEndOfTurn,
             ForbidBeingBlocked.affected = Filter.HasCardType CardType.Creature,
-            ForbidBeingBlocked.blockers = Filter.Not (Filter.Shares Trait.Sector Anchor.Source)
+            ForbidBeingBlocked.blockers = Filter.Not (Filter.Shares Trait.Sector Anchor.Source),
+            ForbidBeingBlocked.allowed = 1
           }
       )
-      " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"affected\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"blockers\":{\"type\":\"Not\",\"value\":{\"type\":\"Shares\",\"value\":{\"trait\":{\"type\":\"Sector\"},\"anchor\":{\"type\":\"Source\"}}}}} "
+      " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"affected\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"blockers\":{\"type\":\"Not\",\"value\":{\"type\":\"Shares\",\"value\":{\"trait\":{\"type\":\"Sector\"},\"anchor\":{\"type\":\"Source\"}}}},\"allowed\":1} "
   Spec.it s "has a schema" $ Common.assertHasSchema s ForbidBeingBlocked.codec

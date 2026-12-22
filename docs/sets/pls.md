@@ -21,7 +21,7 @@ PLS has 143 whole card names; the census counted 117 missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/pls/` holds only
+None was committed: decks are optional, so `data/decks/sets/pls/` held only
 the set list, 143 names.
 
 ## How it went

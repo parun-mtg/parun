@@ -21,7 +21,7 @@ missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/tsp/` holds only
+None was committed: decks are optional, so `data/decks/sets/tsp/` held only
 the set list. The set has no multi-faced card, so every line is a plain card
 name. `data/printings.json` lacks the TSP printing (the dump predates it) and
 was not regenerated: the set list has no `(SET) NUMBER` suffixes.

@@ -1,0 +1,81 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Priest of Yawgmoth",
+            "label": "priest",
+            "ready": true
+          },
+          {
+            "card": "Phyrexian Altar",
+            "label": "altar",
+            "ready": true
+          },
+          {
+            "card": "Izzet Signet",
+            "label": "signet",
+            "ready": true
+          },
+          {
+            "card": "Bonesplitter",
+            "label": "bonesplitter",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Mantis Rider",
+            "label": "rider"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 605.3a Priest of Yawgmoth sacrifices Bonesplitter and spares the Signet its mana feeds",
+  "note": "Only Bonesplitter's {B} can feed Izzet Signet and leave Phyrexian Altar to make {W} from the Priest. The Signet and the Altar have the larger mana values.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $rider",
+            "Activate $bonesplitter",
+            "ActivateManaAbility $priest",
+            "ActivateManaAbility $altar",
+            "ActivateManaAbility $signet"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

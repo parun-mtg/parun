@@ -398,12 +398,14 @@ declinable tally gs joined de =
    in Set.fromList (fmap ReplacementCandidate.identity (filter (\row -> Maybe.isJust (decliner row) && answered row) (Replacement.applicable (Projection.replacementsAffecting gs) Nothing gs event)))
 
 -- The rows still applicable to a thread: those CR 614.5 has not spent on it
--- and no earlier answer in the batch declined (Replacement.declinedEarlier),
+-- and no earlier answer in the batch declined (Replacement.declinedEarlier) or
+-- passed over (Replacement.withoutPassedOver, kept to agree with what
+-- Step.freshCandidates offers; no scenario tells it apart here),
 -- `affecting` being Projection.replacementsAffecting of `gs`.
 threadRows :: [Projection.AffectingRow] -> Replacement.Tally -> GameState.GameState -> Replacement.DamageThread -> [ReplacementCandidate.ReplacementCandidate]
 threadRows affecting tally gs (de, spent) =
   let event = ProposedEvent.WouldDealDamage de
-   in filter (\row -> not (Set.member (ReplacementCandidate.identity row) spent || Replacement.declinedEarlier tally row event)) (Replacement.applicable affecting Nothing gs event)
+   in Replacement.withoutPassedOver gs tally event (filter (\row -> not (Set.member (ReplacementCandidate.identity row) spent || Replacement.declinedEarlier tally row event)) (Replacement.applicable affecting Nothing gs event))
 
 -- CR 805.6: whether the order these active teammates settle in changes the
 -- game. Which of two teammates ranks first decides whether the second's

@@ -659,18 +659,14 @@ tempt pid = do
 -- Event.sampleControl mints a GameEvent.ControlChanged off the same difference for
 -- CR 603.2's benefit; this stays a sampler for the reason given there.
 --
--- Running in the settle loop is indistinguishable from checking continuously
--- TODAY, and the argument is now about the readers there are rather than about
--- there being none. Both of them -- theRingIsLegendary above, and isRingBearerOf
--- below -- ask CR 701.54e's "under your control" alongside the designation, so a
--- mark this sweep has not yet lifted is a mark whose controller has already
--- changed, and both answer False on it regardless. Parun.RingSpec pins that window
--- open with an unsettled Act of Treason. What the sweep buys is that the mark does
--- not come BACK when control does; no single projection can ask that.
---
--- The claim has to be re-argued for the first reader that drops the control
--- conjunct -- CR 704.3 is about when state-based actions are CHECKED and settles
--- nothing about how finely a designation can be observed.
+-- Run after every action of a resolution (Resolve.Common.observeAction) and at
+-- every settle, so a control change undone by a later instruction still ends the
+-- designation. Calming Verse's scenario
+-- cr-701-54a-calming-verse-ends-a-ring-bearer-bob-controls-between-its-instructions
+-- proves it. Inside one action both readers -- theRingIsLegendary above, and
+-- isRingBearerOf below -- ask CR 701.54e's "under your control" alongside the
+-- designation, so a mark not yet lifted answers False. Parun.RingSpec pins that
+-- window open with a stored control effect nothing has observed.
 --
 -- ONLY EVER CLEARS. That is the rule, not a conservatism: 701.54a ENDS the
 -- designation when another player gains control, so a creature borrowed and handed

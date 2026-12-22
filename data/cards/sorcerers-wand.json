@@ -75,26 +75,12 @@
                                       "type": "Members"
                                     },
                                     "filter": {
-                                      "type": "And",
-                                      "value": [
-                                        {
-                                          "type": "IsSource"
-                                        },
-                                        {
-                                          "type": "HasSubtype",
-                                          "value": "Wizard"
-                                        }
-                                      ]
+                                      "type": "HasSubtype",
+                                      "value": "Wizard"
                                     },
                                     "scope": {
-                                      "type": "InZone",
-                                      "value": {
-                                        "player": {
-                                          "type": "Relative",
-                                          "value": "AnyPlayer"
-                                        },
-                                        "zone": "Battlefield"
-                                      }
+                                      "type": "OverBound",
+                                      "value": "self"
                                     }
                                   }
                                 },
@@ -136,26 +122,12 @@
                                       "type": "Members"
                                     },
                                     "filter": {
-                                      "type": "And",
-                                      "value": [
-                                        {
-                                          "type": "IsSource"
-                                        },
-                                        {
-                                          "type": "HasSubtype",
-                                          "value": "Wizard"
-                                        }
-                                      ]
+                                      "type": "HasSubtype",
+                                      "value": "Wizard"
                                     },
                                     "scope": {
-                                      "type": "InZone",
-                                      "value": {
-                                        "player": {
-                                          "type": "Relative",
-                                          "value": "AnyPlayer"
-                                        },
-                                        "zone": "Battlefield"
-                                      }
+                                      "type": "OverBound",
+                                      "value": "self"
                                     }
                                   }
                                 },

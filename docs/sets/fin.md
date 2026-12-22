@@ -24,7 +24,7 @@ Deliverance as its own name); 25 were already in the pool, 287 missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/fin/` holds only
+None was committed: decks are optional, so `data/decks/sets/fin/` held only
 the set list, 311 names. It writes each transforming card, Saga creature and
 Adventure land by MTGJSON's joined name, and Fang, Fearless l'Cie and
 Vanille, Cheerful l'Cie by their own faces, as their pool cards name them.

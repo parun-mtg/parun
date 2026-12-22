@@ -1,0 +1,40 @@
+Name: Izzet
+
+1 Forgotten Cave
+10 Island
+2 Izzet Boilerworks
+1 Lonely Sandbar
+9 Mountain
+1 Nivix, Aerie of the Firemind
+1 Brainstorm
+1 Call to Heel
+1 Dissipate
+1 Djinn Illuminatus
+1 Fire // Ice
+1 Force Spike
+1 Galvanoth
+1 Gelectrode
+1 Goblin Electromancer
+1 Invoke the Firemind
+1 Isochron Scepter
+1 Izzet Charm
+1 Izzet Chronarch
+1 Izzet Guildmage
+1 Izzet Signet
+2 Kiln Fiend
+1 Magma Spray
+1 Niv-Mizzet, the Firemind
+1 Ogre Savant
+1 Overwhelming Intellect
+1 Prophetic Bolt
+2 Pyromatics
+1 Quicksilver Dagger
+1 Reminisce
+2 Shrewd Hatchling
+1 Sphinx-Bone Wand
+1 Steamcore Weird
+1 Street Spasm
+1 Thunderheads
+1 Train of Thought
+1 Vacuumelt
+2 Wee Dragonauts

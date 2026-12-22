@@ -25,7 +25,7 @@ spec s =
           Spec.it s "collects every pattern, in order" $
             Spec.assertEq s (fmap Config.patterns $ configured [Flag.Pattern "a", Flag.Pattern "b c"]) (Right [Text.pack "a", Text.pack "b c"])
           Spec.it s "reads the CI's timeout" $
-            Spec.assertEq s (fmap Config.timeout $ configured [Flag.Timeout "30s"]) (Right (Just 30000000))
+            Spec.assertEq s (fmap Config.timeout $ configured [Flag.Timeout "60s"]) (Right (Just 60000000))
           Spec.it s "reads a seed" $
             Spec.assertEq s (fmap Config.seed $ configured [Flag.Seed (replicate 63 '0' <> "7")]) (Right (Key.fromHex . Text.pack $ replicate 63 '0' <> "7"))
           Spec.it s "reads where to write the report" $

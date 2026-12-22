@@ -2,6 +2,7 @@
 
 module Parun.Types.ActiveEvasion where
 
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
@@ -35,6 +36,9 @@ data ActiveEvasion = MkActiveEvasion
     affected :: Filter.Filter Keyword.Keyword,
     -- | The blockers barred from each such attacker, matched in the attacker's
     -- context (Parun.Types.ForbidBeingBlocked's 'blockers').
-    blockers :: Filter.Filter Keyword.Keyword
+    blockers :: Filter.Filter Keyword.Keyword,
+    -- | Parun.Types.ForbidBeingBlocked's 'allowed'. A row allowing some is read
+    -- at Parun.Engine.CombatRestriction.blockedLimits instead.
+    allowed :: Natural.Natural
   }
   deriving (Eq, Ord, Show)

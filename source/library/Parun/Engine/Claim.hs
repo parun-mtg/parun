@@ -51,11 +51,14 @@ import qualified Parun.Types.Threshold as Threshold
 -- and Transmutation Font beside the only third name is
 -- the Black Lotus scenario
 -- transmutation-font-cannot-sacrifice-the-token-that-pays-its-mana.
+--
+-- What a claim needs only STAYING is spent by none, so any number share it.
 satisfiable :: [Claim.Claim] -> Bool
 satisfiable claims =
-  Foldable.all
-    (\axisClaims -> countable (merged axisClaims) && (Foldable.all (Maybe.isNothing . Claim.selection) axisClaims || assignable axisClaims))
-    (byAxis claims)
+  let (staying, spent) = List.partition ((== ClaimAxis.Staying) . Claim.axis) claims
+   in Foldable.all
+        (\axisClaims -> countable (merged axisClaims) && (Foldable.all (Maybe.isNothing . Claim.selection) axisClaims || assignable axisClaims))
+        (byAxis spent <> fmap pure staying)
 
 -- Hall's condition over one axis's merged entries, asked as the matching it is
 -- equivalent to: every entry takes its count of distinct objects out of its own

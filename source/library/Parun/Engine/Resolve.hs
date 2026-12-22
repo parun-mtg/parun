@@ -450,6 +450,7 @@ resolveSpellWith runSubgame oid = do
                   -- instructions ran, per instance because CR 700.2d makes a mode
                   -- chosen twice make its offer twice.
                   foldActions_
+                    (Resolve.Effect.settleWith runSubgame)
                     ( \(answers, picked, ran) (cIdx, clause) -> do
                         -- CR 118.12's "If you do" first: a clause hanging off one
                         -- the fold has not recorded is skipped entirely, so no
@@ -969,6 +970,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
                in -- CR 608.2e's clause is what each gate covers. Run only when
                   -- `removed` is False. Its last component is the clauses taken.
                   foldActions
+                    (Resolve.Effect.settleWith runSubgame)
                     ( \(answers, picked, ran) (cIdx, clause) -> do
                         -- CR 118.12's "If you do" first, off the same fold the
                         -- spell path keeps. Proved on this path, not merely
@@ -1465,7 +1467,7 @@ orElseLimbs cIdx orElse = NonEmpty.sort (cIdx :| Set.toList (Set.delete cIdx (Or
 -- No drain follows the bracket: a limb putting a land would leave Land
 -- Equilibrium's sacrifice (Resolve.Effect.runEntryEffects) for the next
 -- instruction's. Every plain group in data/cards/ (2026-12-20) creates tokens
--- or taps; none puts a land. The same pool leaves Common.observeControl nothing
+-- or taps; none puts a land. The same pool leaves Common.observeAction nothing
 -- to see here; it runs because CR 608.2f makes the group one action.
 --
 -- Plain means mandatory and unconditional, with no cost paid on resolution and
@@ -1473,8 +1475,8 @@ orElseLimbs cIdx orElse = NonEmpty.sort (cIdx :| Set.toList (Set.delete cIdx (Or
 -- mid-action. A limb of several instructions is several actions of its own,
 -- and a villainous pair is performed seat by seat (CR 701.55d), so neither is
 -- bracketed.
-foldActions :: (acc -> (ClauseIndex.ClauseIndex, Clause.Clause card ability) -> Game.Type.Game acc) -> acc -> [(ClauseIndex.ClauseIndex, Clause.Clause card ability)] -> Game.Type.Game acc
-foldActions step =
+foldActions :: Settle.Settle -> (acc -> (ClauseIndex.ClauseIndex, Clause.Clause card ability) -> Game.Type.Game acc) -> acc -> [(ClauseIndex.ClauseIndex, Clause.Clause card ability)] -> Game.Type.Game acc
+foldActions settle step =
   let go acc clauses = case clauses of
         [] -> pure acc
         (cIdx, clause) : _
@@ -1484,7 +1486,7 @@ foldActions step =
                 (action, rest) = List.splitAt (Foldable.length limbs) clauses,
             fmap fst action == limbs,
             Foldable.all (plain . snd) action -> do
-              acc2 <- Event.simultaneously (Event.together (Foldable.foldlM step acc action)) <* Common.observeControl Nothing
+              acc2 <- Event.simultaneously (Event.together (Foldable.foldlM step acc action)) <* Common.observeAction settle Nothing
               go acc2 rest
         next : rest -> step acc next >>= (\x -> go x rest)
       plain limb =
@@ -1498,8 +1500,8 @@ foldActions step =
    in go
 
 -- `foldActions`, its answer discarded.
-foldActions_ :: (acc -> (ClauseIndex.ClauseIndex, Clause.Clause card ability) -> Game.Type.Game acc) -> acc -> [(ClauseIndex.ClauseIndex, Clause.Clause card ability)] -> Game.Type.Game ()
-foldActions_ step acc = Monad.void . foldActions step acc
+foldActions_ :: Settle.Settle -> (acc -> (ClauseIndex.ClauseIndex, Clause.Clause card ability) -> Game.Type.Game acc) -> acc -> [(ClauseIndex.ClauseIndex, Clause.Clause card ability)] -> Game.Type.Game ()
+foldActions_ settle step acc = Monad.void . foldActions settle step acc
 
 -- CR 701.55a: is this clause half of a villainous pair whose process has not yet
 -- been performed? An empty answer map filed under the pair's ordinal is what
