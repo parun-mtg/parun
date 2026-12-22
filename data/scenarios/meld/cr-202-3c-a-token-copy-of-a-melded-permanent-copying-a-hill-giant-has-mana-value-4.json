@@ -147,7 +147,8 @@
           "mana": [
             "$f1",
             "$i1",
-            "$i2"
+            "$i2",
+            null
           ],
           "object": "$cyto",
           "targets": [
@@ -197,10 +198,7 @@
             "$i4",
             "$i5"
           ],
-          "object": "$counterpart",
-          "targets": [
-            "Hanweir, the Writhing Township"
-          ]
+          "object": "$counterpart"
         }
       },
       "player": "alice",
@@ -219,7 +217,7 @@
           "names": [
             "Hill Giant"
           ],
-          "object": "Hill Giant#2"
+          "object": "Hanweir, the Writhing Township#2"
         }
       },
       "player": "alice",
@@ -229,7 +227,7 @@
     {
       "check": {
         "ManaValue": {
-          "object": "Hill Giant#2",
+          "object": "Hanweir, the Writhing Township#2",
           "value": 4
         }
       },
