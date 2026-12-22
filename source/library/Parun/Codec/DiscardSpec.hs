@@ -34,7 +34,8 @@ spec s = Spec.describe s "Parun.Codec.Discard" $ do
           CountedDiscard.MkCountedDiscard
             { CountedDiscard.player = PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "player")),
               CountedDiscard.quantity = Quantity.Literal 1,
-              CountedDiscard.discarded = Nothing
+              CountedDiscard.discarded = Nothing,
+              CountedDiscard.revealed = False
             }
       )
       " {\"type\":\"Counted\",\"value\":{\"player\":{\"type\":\"InSlot\",\"value\":\"player\"},\"quantity\":{\"type\":\"Literal\",\"value\":1}}} "

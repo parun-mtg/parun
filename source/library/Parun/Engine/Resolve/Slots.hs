@@ -975,7 +975,7 @@ effectPlayerRefs effect = case effect of
   Effect.Arrange (Arrange.MkArrange _ chooser _ _ _ shuffler) -> chooser : Maybe.maybeToList shuffler
   Effect.Connive {} -> []
   Effect.Discard subject -> case subject of
-    Discard.Counted (CountedDiscard.MkCountedDiscard ref _ _) -> [ref]
+    Discard.Counted (CountedDiscard.MkCountedDiscard ref _ _ _) -> [ref]
     Discard.These {} -> []
     Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard ref _ _) -> [ref]
   Effect.LoseLife (LifeLoss.MkLifeLoss ref _ _ _) -> [ref]
@@ -1447,7 +1447,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.Discard subject -> case subject of
     -- The bound slot is a DEFINITION, not a read, so it is not joined in here.
     -- The discarders are a PlayerRef, reported at the head with every other one.
-    Discard.Counted (CountedDiscard.MkCountedDiscard _ quantity _) -> quantitySlots quantity
+    Discard.Counted (CountedDiscard.MkCountedDiscard _ quantity _ _) -> quantitySlots quantity
     Discard.These {} -> Map.empty
     -- The ceiling's read joined with what the card filter reads. The discarders
     -- are a PlayerRef, reported at the head with every other one.
@@ -2474,7 +2474,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.Arrange {} -> True
   Effect.Connive (Connive.MkConnive quantity _) -> Quantity.slotsAreExhaustive quantity
   Effect.Discard subject -> case subject of
-    Discard.Counted (CountedDiscard.MkCountedDiscard _ quantity _) -> Quantity.slotsAreExhaustive quantity
+    Discard.Counted (CountedDiscard.MkCountedDiscard _ quantity _ _) -> Quantity.slotsAreExhaustive quantity
     Discard.These {} -> True
     Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard _ (AnyNumberMatching.MkAnyNumberMatching _ atMost) _) -> Foldable.all Quantity.slotsAreExhaustive atMost
   Effect.LoseLife (LifeLoss.MkLifeLoss _ quantity _ _) -> Quantity.slotsAreExhaustive quantity
@@ -2808,7 +2808,7 @@ hasRead wanted =
         Effect.Arrange {} -> False
         Effect.Connive (Connive.MkConnive quantity _) -> Quantity.hasRead wanted quantity
         Effect.Discard subject -> case subject of
-          Discard.Counted (CountedDiscard.MkCountedDiscard _ quantity _) -> Quantity.hasRead wanted quantity
+          Discard.Counted (CountedDiscard.MkCountedDiscard _ quantity _ _) -> Quantity.hasRead wanted quantity
           Discard.These {} -> False
           Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard _ (AnyNumberMatching.MkAnyNumberMatching _ atMost) _) -> Foldable.any (Quantity.hasRead wanted) atMost
         Effect.LoseLife (LifeLoss.MkLifeLoss _ quantity _ _) -> Quantity.hasRead wanted quantity
@@ -3156,7 +3156,7 @@ boundSlots effect = case effect of
   -- quantitySlots above reports that scope, so emptying this arm reddens
   -- Parun.CardSpec's "no dangling or unused slots".
   Effect.Discard subject -> case subject of
-    Discard.Counted (CountedDiscard.MkCountedDiscard _ _ mDiscarded) -> foldMap Set.singleton mDiscarded
+    Discard.Counted (CountedDiscard.MkCountedDiscard _ _ mDiscarded _) -> foldMap Set.singleton mDiscarded
     Discard.These (TheseDiscard.MkTheseDiscard _ mDiscarded) -> foldMap Set.singleton mDiscarded
     Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard _ _ mDiscarded) -> foldMap Set.singleton mDiscarded
   -- How much life was ACTUALLY lost, summed over the players the instruction

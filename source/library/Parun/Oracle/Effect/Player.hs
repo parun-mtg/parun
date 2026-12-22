@@ -276,11 +276,11 @@ slotted ref = case ref of
   _ -> False
 
 -- | "[Player] discards [cards]", of the player's choice or at random (CR
--- 701.9). Cards another player chooses, or a set the instruction names, are
--- not spelled out here.
+-- 701.9). Cards another player chooses, a set the instruction names, or cards
+-- revealed as they go are not spelled out here.
 discarded :: Target.Context -> Discard.Discard -> [Predicate.Predicate]
 discarded context d = case d of
-  Discard.Counted c -> do
+  Discard.Counted c | not (CountedDiscard.revealed c) -> do
     n <- Target.cards (CountedDiscard.quantity c)
     Predicate.imperative context (CountedDiscard.player c) (Text.pack "discard " <> n) (Text.pack "discards " <> n)
   Discard.These t

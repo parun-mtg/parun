@@ -1447,7 +1447,7 @@ countersAnd kind n ref also = Effect.PutCounters (PutCounters.MkPutCounters kind
 
 -- An instruction to the player to discard this many cards of their choice.
 discard :: PlayerRef.PlayerRef -> Integer -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
-discard who n = Effect.Discard (Discard.Counted (CountedDiscard.MkCountedDiscard who (Quantity.Literal n) Nothing))
+discard who n = Effect.Discard (Discard.Counted (CountedDiscard.MkCountedDiscard who (Quantity.Literal n) Nothing False))
 
 -- A slot of up to this many creatures, matching the filter.
 upTo :: Natural.Natural -> Maybe (Filter.Filter Keyword.Keyword) -> TargetSlot.TargetSlot
