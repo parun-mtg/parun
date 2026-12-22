@@ -892,7 +892,8 @@ candidateCostsGiven permitted projected spell pid name oid gs =
               -- copy stamp, a stored copy row (`obj` is Game.lookupLayerOne's) or
               -- a conjured duplicate's values is priced off those
               -- (Game.castingFaceOf).
-              face = Projection.wipedFace spell (Game.castingFaceNamed obj card name)
+              -- As the spell states them on the stack (Projection.faceAsCast).
+              face = Projection.faceAsCast spell (Game.castingFaceNamed obj card name)
               printed = Cost.MkCost {Cost.mana = Face.manaCost face, Cost.components = Face.additionalCosts face}
               -- CR 118.9d: an alternative replaces only the MANA cost; every
               -- additional cost still applies. CR 702.34a's last sentence sends
@@ -918,7 +919,7 @@ candidateCostsGiven permitted projected spell pid name oid gs =
                     oid
                     cond
               -- CR 113.6d: a printed alternative cost is an ability that
-              -- functions on the stack, so `Projection.wipedFace` has dropped it where a
+              -- functions on the stack, so `Projection.faceAsCast` has dropped it where a
               -- layer-6 wipe reaches the spell. A GRANTED one (Mine Security's
               -- perpetual "You may pay {0} rather than pay this spell's mana
               -- cost") is read off `spell` too, CR 113.6d's standing; the
@@ -1773,7 +1774,8 @@ raiseCandidate pid oid gs cost =
 --
 -- The PRINTED reductions come straight off the object rather than through a
 -- projection: it is the half Cast.asProposed already stamped (CR 709.3b), with
--- its copy stamp's costs laid over it (Game.castingFaceOf, CR 707.2). They are
+-- its copy stamp's costs laid over it (Game.castingFaceOf, CR 707.2), as the
+-- spell words them (CR 612.1, Projection.faceAsCast). They are
 -- abilities (CR 113.6d), so a layer-6 wipe in force on the spell takes them
 -- (CR 613.1f) -- Parun.CostSpec's "CR 601.2f a Thrasta that perpetually lost all
 -- abilities is not reduced" proves it. The GRANTED ones (CR 613.1f) are read
@@ -1816,8 +1818,7 @@ selfReductions spell announced aiming pid oid gs =
 selfSentences :: PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [CostReduction.CostReduction]
 selfSentences spell pid oid gs = case (Game.lookupLayerOne oid gs, Game.cardOf oid gs, Game.faceOf oid gs) of
   (Just obj, Just card, Just printedFace) ->
-    let face = Game.castingFaceOf obj card printedFace
-        printed = if Set.member AbilityKind.NonManaAbility (PC.lostAbilities spell) then [] else Face.costReductions face
+    let printed = Face.costReductions (Projection.faceAsCast spell (Game.castingFaceOf obj card printedFace))
         -- The permission's own, off the card before the move or the spell after it.
         permitted = Object.castCostChanges obj <> foldMap permissionCostChanges (castPermission [Zone.Exile, Zone.Graveyard] pid oid gs)
      in printed <> PC.grantedCostReductions spell <> Keyword.selfCostReductionsOf (PC.keywords spell) <> permitted
@@ -3728,7 +3729,9 @@ linkExiles oid link arrived = do
 -- grants). A keyword's substitute is never one: linkSubstitutedExiles decides
 -- it. Compared with every amount blanked, since CR 601.2b's announced counts and
 -- X are substituted into the component paid; Gorex, the Tombshell's scenario
--- proves it.
+-- proves it. The printed ones take the spell's text changes (CR 612.1), as the
+-- component paid did: a regression fence, no card printing such a cost with a
+-- colour or land type word reading what it exiled.
 printedCastCost :: ObjectId.ObjectId -> CostComponent.CostComponent Keyword.Type.Keyword -> GameState.GameState -> Bool
 printedCastCost oid component gs =
   let blank = Identity.runIdentity . CostAmount.Engine.traverseAmount (const (Identity.Identity (CostAmount.Fixed 0)))
@@ -3739,7 +3742,8 @@ printedCastCost oid component gs =
           <> foldMap (Cost.components . OptionalCost.cost) (Face.optionalCosts face)
           <> foldMap (Cost.components . AlternativeCost.cost) (Face.alternativeCosts face)
           <> foldMap (foldMap Cost.components . keywordCosts) (Map.keys (Face.keywords face))
-   in Foldable.any (Foldable.elem (blank component) . fmap blank . printed) (faceCast oid gs)
+      changes = Projection.textChangesAffecting oid gs
+   in Foldable.any (Foldable.elem (blank component) . fmap (blank . WordSwap.rewriteComponent changes) . printed) (faceCast oid gs)
 
 -- The face the spell `oid` was cast as, with its copiable values
 -- (Game.castingFaceOf), a stored copy row's among them (Game.lookupLayerOne).
