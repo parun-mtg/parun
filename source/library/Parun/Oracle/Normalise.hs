@@ -49,7 +49,8 @@ normalise name =
 -- "she" or "him" is written "it", the pronoun the renderer gives the source
 -- (Edgar, Ancient Bloodlord's "He gains menace"; Scarlet Spider, Kaine's
 -- "on him"), and their "his owner" and "her owner" are written "its owner"
--- (Bob, Reluctant HYDRA Agent).
+-- (Bob, Reluctant HYDRA Agent). "Her" is also a possessive, so it is written
+-- "it" only after "counter on" (Mockingbird, Bobbi Morse).
 selfReferences :: CardName.CardName -> Text.Text -> Text.Text
 selfReferences name text =
   let full = Text.toLower (CardName.unwrap name)
@@ -69,7 +70,7 @@ selfReferences name text =
         _ -> Text.empty
       nouns = fmap (\noun -> Text.pack ("this " <> noun)) ["creature", "spell", "artifact", "enchantment", "land", "permanent", "card", "planeswalker", "aura", "equipment", "vehicle", "scheme", "class", "case", "saga", "siege", "spacecraft"]
       named = Foldable.foldl' (\t needle -> replaceWord needle (Text.pack "~") t) text (nouns <> [full, short, titled, regnal, beforeOf, epithet " the ", epithet " of "])
-      pronouns = fmap (\pronoun -> (pronoun, "it")) ["he", "she", "him"] <> [("his owner", "its owner"), ("her owner", "its owner")]
+      pronouns = fmap (\pronoun -> (pronoun, "it")) ["he", "she", "him"] <> [("counter on her", "counter on it"), ("his owner", "its owner"), ("her owner", "its owner")]
    in Foldable.foldl' (\t (pronoun, replacement) -> replaceWord (Text.pack pronoun) (Text.pack replacement) t) named pronouns
 
 -- | Every occurrence of the needle standing as whole words replaced, so a card
