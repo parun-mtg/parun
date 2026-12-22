@@ -41,12 +41,6 @@
                       "type": "And",
                       "value": [
                         {
-                          "type": "Not",
-                          "value": {
-                            "type": "IsSource"
-                          }
-                        },
-                        {
                           "type": "Or",
                           "value": [
                             {

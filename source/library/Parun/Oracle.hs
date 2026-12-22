@@ -32,6 +32,8 @@ import qualified Parun.Oracle.Keyword as Keyword
 import qualified Parun.Oracle.Normalise as Normalise
 import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Replacement as Replacement
+import qualified Parun.Oracle.Syntax.Ability as Ability
+import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
@@ -112,6 +114,55 @@ renderable card = case (Card.layout card, Card.faces card) of
   (Layout.Normal, faces@(_ :| [])) -> Just faces
   (Layout.Preparation, faces) -> Just faces
   _ -> Nothing
+
+-- | What a face that attaches is to its host: "enchanted", "equipped".
+attachedWord :: Face.Face Card.Card -> Maybe Text.Text
+attachedWord face =
+  let bestowed = Foldable.any (\k -> case k of Keyword.Type.Bestow _ -> True; _ -> False) (Map.keys (Face.keywords face))
+   in Continuous.attachedWord (Set.fromList (TypeLine.subtypes (Face.typeLine face))) bestowed
+
+-- | What a face's abilities call the object it is attached to.
+attachedTo :: Face.Face Card.Card -> [Text.Text]
+attachedTo face = do
+  word <- Maybe.maybeToList (attachedWord face)
+  slot' <-
+    Face.enchant face <> (Monad.guard (Foldable.null (Face.enchant face)) *> [TargetSlot.required Pool.Creatures Nothing])
+  let context = contextOf (CardName.unwrap (Face.name face)) []
+  -- Free: a later reference leaves out what the enchant ability asks of
+  -- the creature's controller (Aquitect's Defenses).
+  (one, _) <- Target.described context slot' <> Target.described context slot' {TargetSlot.filter = Nothing}
+  -- Free: a later reference may be "that creature" (Unstable Mutation).
+  [word <> Text.pack " " <> one, Text.pack "that " <> one]
+
+-- | The scope a face's abilities are rendered in.
+scopeOf :: Face.Face Card.Card -> Scope.Scope
+scopeOf face =
+  Scope.empty
+    { Scope.host = fmap Text.toLower (attachedTo face),
+      Scope.kinds = Set.map Filter.HasCardType (TypeLine.types (Face.typeLine face)) <> Set.fromList (fmap Filter.HasSubtype (TypeLine.subtypes (Face.typeLine face)))
+    }
+
+-- | A face's stamped text as the passages 'Ability.parse' reads, one per
+-- ability. An instant's or sorcery's paragraphs are one spell ability (CR
+-- 113.3a) but for those that say otherwise. A heading that is a keyword's name
+-- stays, since the rest of the paragraph alone would misread it, and the text
+-- stops where a level, a station symbol or a case's solution qualifies what
+-- follows (CR 711.2, CR 717.2, CR 720.3a, CR 722.2).
+passages :: Face.Face Card.Card -> [Text.Text]
+passages face =
+  let labels = Set.fromList (fmap Text.pack ["boast", "exhaust", "forecast", "maxspeed", "powerup", "solved", "tosolve"])
+      clean = Normalise.selfReferences (Face.name face) . Text.toLower . Normalise.withoutReminders . Normalise.withoutHeadingsBut labels
+      paragraphs = filter (not . Text.null) (fmap Text.strip (Text.lines (foldMap clean (Face.oracleText face))))
+      qualifies t = t == Text.pack "station" || Text.isPrefixOf (Text.pack "level ") t || Text.isInfixOf (Text.pack ": level ") t || Text.isPrefixOf (Text.pack "to solve") t
+      apart t =
+        not (Foldable.null (Ability.keywords t))
+          || Foldable.any (\opener -> Text.isPrefixOf (Text.pack opener) t) ["as an additional cost", "cast ~", "~ c", "you may cast ~", "splice", "affinity", "forecast", "suspend", "{"]
+          -- "Whenever ... this turn" is a delayed trigger, the spell's own.
+          || (Text.isPrefixOf (Text.pack "when") t && not (Text.isInfixOf (Text.pack "this turn") t))
+          || Text.isInfixOf (Text.pack "rather than pay ~'s mana cost") t
+      spells = not (Set.disjoint (Set.fromList [CardType.Instant, CardType.Sorcery]) (TypeLine.types (Face.typeLine face)))
+      (others, spell) = List.partition apart (takeWhile (not . qualifies) paragraphs)
+   in if spells then others <> filter (not . Text.null) [Text.unwords spell] else takeWhile (not . qualifies) paragraphs
 
 -- | Whether the text says what the card's face of that name says: each of
 -- the face's abilities takes one of its wordings' pieces from the text's,
@@ -198,20 +249,11 @@ data Kind
 described :: Face.Face Card.Card -> [Described]
 described face =
   let self = CardName.unwrap (Face.name face)
-      host = do
-        word <- Maybe.maybeToList attached
-        slot' <-
-          Face.enchant face <> (Monad.guard (Foldable.null (Face.enchant face)) *> [TargetSlot.required Pool.Creatures Nothing])
-        -- Free: a later reference leaves out what the enchant ability asks of
-        -- the creature's controller (Aquitect's Defenses).
-        (one, _) <- Target.described context slot' <> Target.described context slot' {TargetSlot.filter = Nothing}
-        -- Free: a later reference may be "that creature" (Unstable Mutation).
-        [word <> Text.pack " " <> one, Text.pack "that " <> one]
+      host = attachedTo face
       context = (contextOf self host) {Target.types = Set.toList (TypeLine.types (Face.typeLine face)), Target.delayed = Face.delayedAbilities face}
       -- A printed loyalty (CR 306.5a) or vanguard modifier (CR 313.6, CR
       -- 313.7) is no Oracle text, as power is not.
       rest = face {Face.loyalty = Nothing, Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.attackRequirements = [], Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing, Face.countsAsNamedFor = Set.empty, Face.costReductions = [], Face.castingRestrictions = [], Face.delayedAbilities = if Set.isSubsetOf (Map.keysSet (Face.delayedAbilities face)) armed then Map.empty else Face.delayedAbilities face}
-      subtypes = Set.fromList (TypeLine.subtypes (Face.typeLine face))
       -- The delayed abilities the spell's own instructions arm, which they word.
       armed =
         Set.fromList
@@ -224,12 +266,21 @@ described face =
       unread = rest /= Face.Oracle.bare (Face.name face) (Face.oracleText face) (Face.manaCost face) (Face.colorIndicator face) (Face.typeLine face) (Face.power face) (Face.toughness face) Map.empty
       -- Free for fathomless descent on a spell: printed (Terror Tide).
       spell = Monad.guard (Face.spell face /= Face.defaultSpell) *> [spellText]
-      spellText = do
+      -- What 'Parun.Oracle.Syntax' says, which adds to the wordings written
+      -- here until it says them all.
+      also old new x = ListUtils.nubOrd (old x <> ((<>) <$> (Text.empty : headings) <*> new x))
+      worded = Ability.render self (scopeOf face)
+      -- An ability word means nothing (CR 207.2c), so what it heads is the
+      -- stamped text's to say.
+      headings = foldMap Normalise.abilityWords (Face.oracleText face)
+      spellText = also (const phrased) (Foldable.concatMap broken . worded . Ability.Spell) (Face.spell face)
+      -- Free: a spell's next sentence may open a paragraph (CR 113.3a).
+      broken t = t : fmap (\(before, after) -> before <> Text.pack ".\n" <> Text.drop 2 after) (Text.breakOnAll (Text.pack ". ") t)
+      phrased = do
         stated <- Effect.modal context {Target.breaks = [Text.pack " ", Text.pack "\n"]} (Face.spell face)
         heading <- Text.empty : Trigger.effectWord stated
         pure (heading <> stated)
-      bestowed = Foldable.any (\k -> case k of Keyword.Type.Bestow _ -> True; _ -> False) (Map.keys (Face.keywords face))
-      attached = Continuous.attachedWord subtypes bestowed
+      attached = attachedWord face
       (statics, combat, joint) = Continuous.evasive context attached (Face.enchant face) (Face.staticAbilities face) (Face.combatRestrictions face)
       each k word = fmap (\x -> MkDescribed k (show x) (word x))
       grouped k xs = fmap (MkDescribed k (show xs))
@@ -259,9 +310,9 @@ described face =
         <> each CombatRestriction (Continuous.attackRequirement context attached (Face.enchant face)) (Face.attackRequirements face)
         <> each PlayerRule (Continuous.playerRule context) (Face.playerAbilities face)
         <> grouped Spell (Face.spell face) spell
-        <> each Activated (activated context context) (Face.activatedAbilities face)
+        <> each Activated (also (activated context context) (worded . Ability.Activated)) (Face.activatedAbilities face)
         <> each CastingRestriction castingRestriction (Face.castingRestrictions face)
-        <> each Triggered (triggered context (Set.member CardType.Creature (TypeLine.types (Face.typeLine face))) (fmap (Text.unpack . Text.toLower . Text.pack . show) (Set.toList (TypeLine.types (Face.typeLine face))))) (Face.triggeredAbilities face)
+        <> each Triggered (also (triggered context (Set.member CardType.Creature (TypeLine.types (Face.typeLine face))) (fmap (Text.unpack . Text.toLower . Text.pack . show) (Set.toList (TypeLine.types (Face.typeLine face))))) (worded . Ability.Triggered)) (Face.triggeredAbilities face)
         <> each DeckLimit (deckLimit self) (Maybe.maybeToList (Face.deckLimit face))
         <> each Static countsAsNamed (Set.toList (Face.countsAsNamedFor face))
         <> (Monad.guard unread *> [MkDescribed Unread (show rest) []])

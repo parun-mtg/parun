@@ -11,9 +11,9 @@ import qualified Parun.Types.SlotName as SlotName
 
 -- | The payload of Parun.Types.Effect's CreateCopy arm (#1305).
 --
--- The quantity is how many copies. Rite of Replication is the only producer
--- above one, and its five enter SIMULTANEOUSLY, which is what CR 614.12's entry
--- loop and CR 616.1g's containment are asked about.
+-- The quantity is how many copies. Above one (Rite of Replication's five), they
+-- enter SIMULTANEOUSLY, which is what CR 614.12's entry loop and CR 616.1g's
+-- containment are asked about.
 data CreateCopy card ability = MkCreateCopy
   { quantity :: Quantity.Quantity,
     -- | What each token copies: the objects a ref names, or a card outside the

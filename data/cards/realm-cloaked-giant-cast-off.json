@@ -96,7 +96,7 @@
                           ]
                         }
                       },
-                      "regenerability": "CantBeRegenerated"
+                      "regenerability": "Regenerable"
                     }
                   }
                 ]

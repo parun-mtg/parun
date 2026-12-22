@@ -189,7 +189,6 @@
                             "type": "InSlot",
                             "value": "target"
                           },
-                          "slot": "exiled",
                           "zone": "Exile"
                         }
                       }
