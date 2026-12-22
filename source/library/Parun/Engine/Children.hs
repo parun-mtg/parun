@@ -2877,7 +2877,7 @@ entryRewriteChildren c rewrite = case rewrite of
   EntryRewrite.PayAnyLife cap -> EntryRewrite.PayAnyLife <$> traverse (replacementQuantity c) cap
   EntryRewrite.EntersTransformed -> pure rewrite
   EntryRewrite.RunEffects run effects -> EntryRewrite.RunEffects run <$> traverse (replacementEffect c) effects
-  EntryRewrite.InOrder rewrites -> EntryRewrite.InOrder <$> traverse (entryRewriteChildren c) rewrites
+  EntryRewrite.InOrder optional rewrites -> EntryRewrite.InOrder optional <$> traverse (entryRewriteChildren c) rewrites
 
 -- | The seat or seats a Parun.Types.QualityChooser names.
 qualityChooserChildren :: (Applicative f) => (PlayerRef.PlayerRef -> f PlayerRef.PlayerRef) -> QualityChooser.QualityChooser -> f QualityChooser.QualityChooser

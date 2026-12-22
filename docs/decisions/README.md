@@ -61,6 +61,7 @@ exist and on an entry the index misses.
 - [Whether a cost paid on resolution is an effect](whether-a-cost-paid-on-resolution-is-an-effect.md)
 - [Whether "unless a player has it deal damage" asks every player](whether-unless-a-player-has-it-deal-damage-asks-every-player.md)
 - [Whether a player may reveal an empty hand](whether-a-player-may-reveal-an-empty-hand.md)
+- ["If you do" after entering tapped asks what was chosen](if-you-do-after-entering-tapped-asks-what-was-chosen.md)
 - [Each age counter's payment of a cumulative upkeep is its own event](each-age-counters-payment-of-a-cumulative-upkeep-is-its-own-event.md)
 - [Whether one instruction naming a recipient twice deals one damage event](whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md)
 - [Whether damage a replacement adds joins a division already owed](whether-damage-a-replacement-adds-joins-a-division-already-owed.md)
