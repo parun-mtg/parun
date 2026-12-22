@@ -90,6 +90,17 @@
     },
     {
       "check": {
+        "View": {
+          "is": [],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
         "Keywords": {
           "count": 0,
           "keyword": {
@@ -172,6 +183,17 @@
     },
     {
       "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "Stack"
+        }
+      },
       "player": "bob",
       "step": "PrecombatMain",
       "turn": 2
