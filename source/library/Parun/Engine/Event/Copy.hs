@@ -35,6 +35,7 @@ import qualified Parun.Types.DelayedKind as DelayedKind
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.Effect as Effect.Type
 import qualified Parun.Types.Expiry as Expiry.Type
+import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility.Type
@@ -303,7 +304,11 @@ copiedReading src gs =
       -- value 4" prove it.
       copiedOver obj = case Object.source obj of
         Source.OfMerge _ -> Maybe.isJust (Game.storedCopyOf src gs) || not (Binding.mergeStampHolds (Object.bindings obj))
-        _ -> Maybe.isJust (Game.lookupLayerOne src gs >>= Game.copyStampOf)
+        -- An as-enters shape stamps the shown face's own values (CR 613.2a),
+        -- told by the name they keep, and settles no mana value.
+        _ -> case Game.lookupLayerOne src gs >>= Game.copyStampOf of
+          Just stamp -> PC.names stamp /= foldMap (Set.singleton . Face.name) (Game.faceOf src gs)
+          Nothing -> False
       backFace = case (Game.lookupObject src gs, Game.cardOf src gs) of
         (Just obj, Just card) -> not (copiedOver obj) && Card.showsBackFace card (Game.shownFace obj)
         _ -> False

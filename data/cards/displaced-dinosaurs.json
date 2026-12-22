@@ -62,70 +62,17 @@
                 ]
               },
               "rewrite": {
-                "type": "RunEffects",
+                "type": "ChoiceOf",
                 "value": [
                   {
-                    "type": "ModifyTarget",
-                    "value": {
-                      "duration": {
-                        "type": "Indefinite"
-                      },
-                      "modification": {
-                        "type": "CardType",
-                        "value": {
-                          "cardType": "Creature",
-                          "mode": "InAddition"
-                        }
-                      },
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "self"
-                      }
-                    }
-                  },
-                  {
-                    "type": "ModifyTarget",
-                    "value": {
-                      "duration": {
-                        "type": "Indefinite"
-                      },
-                      "modification": {
-                        "type": "CreatureSubtype",
-                        "value": {
-                          "mode": "InAddition",
-                          "subtype": "Dinosaur"
-                        }
-                      },
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "self"
-                      }
-                    }
-                  },
-                  {
-                    "type": "ModifyTarget",
-                    "value": {
-                      "duration": {
-                        "type": "Indefinite"
-                      },
-                      "modification": {
-                        "type": "SetBasePowerToughness",
-                        "value": {
-                          "power": {
-                            "type": "Literal",
-                            "value": 7
-                          },
-                          "toughness": {
-                            "type": "Literal",
-                            "value": 7
-                          }
-                        }
-                      },
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "self"
-                      }
-                    }
+                    "cardTypes": [
+                      "Creature"
+                    ],
+                    "power": 7,
+                    "subtypes": [
+                      "Dinosaur"
+                    ],
+                    "toughness": 7
                   }
                 ]
               }

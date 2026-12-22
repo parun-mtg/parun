@@ -53,8 +53,8 @@ data EntryRewrite ability effect
     -- Metamorphic Alteration's choice of what its host is a copy of; and another
     -- permanent's mandatory one (Essence of the Wild).
     AsCopy (AsCopy.AsCopy ability effect)
-  | -- | CR 208.2b / 614.1c / Primal Plasma: the controller chooses one of these
-    -- entry options as it enters.
+  | -- | CR 208.2b / 614.1c / Primal Plasma, Displaced Dinosaurs: the controller
+    -- chooses one of these entry options as it enters, unasked where there is one.
     ChoiceOf [EntryOption.EntryOption]
   | -- | CR 614.1c decided by CR 705.2's winnerless flip / Molten Sentry: the arm
     -- above's options, picked by a coin rather than by the controller.
