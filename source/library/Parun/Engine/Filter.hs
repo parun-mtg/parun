@@ -1849,7 +1849,8 @@ data Context = MkContext
     -- CR 105.2: the COLOURS of the objects the slots hold, for Shares Color
     -- Bound -- radiance's "each other creature that shares a color with it"
     -- (Rally the Righteous). `slotCreatureTypes` above in every respect, under
-    -- that lint too.
+    -- that lint too. A resolution's slot holding mana answers with the mana's
+    -- colours (C.A.M.P., Parun.Engine.Resolve.Slots.framedByMana).
     slotColors :: Map.Map SlotName.SlotName (Set.Set Color.Color),
     -- CR 608.2c: the MEASURES of the object a resolution's slot holds, for the
     -- Measures atom's OfBound operand (Profaner of the Dead's "the exploited

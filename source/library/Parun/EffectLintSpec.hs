@@ -243,6 +243,7 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaRestriction as ManaRestriction
 import qualified Parun.Types.ManaSpending as ManaSpending
+import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.MayPass as MayPass
 import qualified Parun.Types.Measure as Measure
@@ -460,7 +461,8 @@ againstPaidMana quantity = case quantity of
 
 -- Anywhere in `quantity`, a payment's mana (Binding.paidMana) read for
 -- anything but the mana spent: Parun.Engine.Quantity's AgainstSlot arm
--- answers only Quantity.ManaSpent there, and sums of it.
+-- answers only Quantity.ManaSpent there, and sums of it. Or a tap's
+-- (Binding.producedMana) read at all: it says the types and no amount.
 misaimedAtPaidMana :: Quantity.Type.Quantity -> Bool
 misaimedAtPaidMana quantity =
   let spentOnly q = case q of
@@ -468,6 +470,7 @@ misaimedAtPaidMana quantity =
         Quantity.Type.Arithmetic (Arithmetic.Plus (Plus.MkPlus left right)) -> spentOnly left && spentOnly right
         _ -> False
    in case quantity of
+        Quantity.Type.AgainstSlot (AgainstSlot.MkAgainstSlot slot _) | slot == Binding.producedMana -> True
         Quantity.Type.AgainstSlot (AgainstSlot.MkAgainstSlot slot inner) | slot == Binding.paidMana -> not (spentOnly inner)
         _ -> Monoid.getAny (Const.getConst (Children.quantityChildren (Children.descendingQuantities (Const.Const . Monoid.Any . misaimedAtPaidMana)) quantity))
 
@@ -2557,6 +2560,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (Foldable.any (Foldable.any (Monoid.getAny . foldMap (Monoid.Any . againstPaidMana) . effectQuantities) . CardSpec.cardAuthoredEffects) (Card.Type.faces (Printing.card fallen)) && not (offends fallen)) "Balduvian Fallen reads its payment and passes"
     let aimed = Quantity.Type.AgainstSlot (AgainstSlot.MkAgainstSlot Binding.paidMana (Quantity.Type.Literal 1))
     Spec.assertBool s (misaimedAtPaidMana (Quantity.Type.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.Type.Literal 1) aimed)))) "a literal aimed at a payment's mana offends"
+    Spec.assertBool s (misaimedAtPaidMana (Quantity.Type.AgainstSlot (AgainstSlot.MkAgainstSlot Binding.producedMana (Quantity.Type.ManaSpent ManaSpent.Total)))) "a count of a tap's mana offends"
   Spec.it s "no card writes a baked goader (CR 608.2h)" $ do
     let offenders = fmap fst (filter (Foldable.any (bakesGoader . CardSpec.surveyedEncoding) . snd) pool)
     Spec.assertEqWith s "a goader is the resolving controller, never card data" (fmap (S.nameOf . Printing.card) offenders) []

@@ -2892,6 +2892,7 @@ reservedSlots =
         Binding.crewedOrSaddled,
         Binding.crewers,
         Binding.manaSource,
+        Binding.producedMana,
         Binding.castSpell,
         Binding.playedLand,
         Binding.castSpellTargets,
@@ -9712,7 +9713,8 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
                 fmap (\t -> t {TriggeredAbility.modal = overModal (rebind slot) (TriggeredAbility.modal t)}) (Face.triggeredAbilities card)
             }
         offender = withBind Binding.eventAmount (S.combinedFace baneOfProgress)
-        manaOffender = withBind Binding.manaSource (S.combinedFace baneOfProgress)
+        tapSlots = [Binding.manaSource, Binding.producedMana]
+        manaOffenders = fmap (\slot -> withBind slot (S.combinedFace baneOfProgress)) tapSlots
     Spec.assertEqWith
       s
       "CR 615.13 thatMuch bound by a Destroy is caught, and the declaration sweep misses it"
@@ -9730,14 +9732,14 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
       "a Destroy binding thoseKinds, or an assimilate or reassemble slot, is caught"
       (fmap (\slot -> reservedBindings (withBind slot (S.combinedFace baneOfProgress))) [Binding.thoseKinds, Binding.assimilatedPermanents, Binding.assimilatedCards, Binding.reassembledContraption])
       (fmap Set.singleton [Binding.thoseKinds, Binding.assimilatedPermanents, Binding.assimilatedCards, Binding.reassembledContraption])
-    -- CR 106.12a's `thatManaSource`, asserted for the same reason reservedSlots
+    -- CR 106.12a's two slots, asserted for the same reason reservedSlots
     -- is Parun.Engine.Binding's whole list rather than a subset: a name missing
     -- from it is in NEITHER sweep, and nothing else in the tree would say so.
     Spec.assertEqWith
       s
-      "CR 106.12a thatManaSource bound by a Destroy is caught"
-      (reservedBindings manaOffender)
-      (Set.singleton Binding.manaSource)
+      "CR 106.12a thatManaSource or thatProducedMana bound by a Destroy is caught"
+      (fmap reservedBindings manaOffenders)
+      (fmap Set.singleton tapSlots)
   -- A choice binds a slot too, so a misnamed one is the same defect: Siren's
   -- Call naming its chosen player `thatPlayer` would have its CR 603.7 end-step
   -- trigger read CR 102.1's active player instead. Built from the committed

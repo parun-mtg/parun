@@ -18,18 +18,7 @@ import qualified Parun.Types.Supertype as Supertype
 -- | The unit almost every source makes, spelled once so the cases below differ
 -- only in what this spec is about.
 plain :: ManaType.ManaType -> ManaUnit.ManaUnit
-plain manaType =
-  ManaUnit.MkManaUnit
-    { ManaUnit.manaType = manaType,
-      ManaUnit.tags = Set.empty,
-      ManaUnit.retention = ManaRetention.Ordinary,
-      ManaUnit.restrictions = Set.empty,
-      ManaUnit.rider = Nothing,
-      ManaUnit.spendTrigger = Nothing,
-      ManaUnit.sourceChoices = Nothing,
-      ManaUnit.sourceLastExiled = Nothing,
-      ManaUnit.producer = Nothing
-    }
+plain = ManaUnit.plain
 
 plainJson :: String -> String
 plainJson manaType =

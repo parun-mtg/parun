@@ -3928,7 +3928,7 @@ effectContext :: GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -
 effectContext gs resolving controller source legal bindings =
   -- CR 115.1's "could target", for Beamsplitter Mage's "choose one of those
   -- creatures" (framedByRetargets).
-  framedByRetargets gs bindings $
+  framedByRetargets gs bindings . framedByMana bindings $
     Projection.framedBySlots
       gs
       (Binding.recipientsBySlot legal bindings)
@@ -3965,6 +3965,16 @@ effectContext gs resolving controller source legal bindings =
           -- (Object.manaSpent).
           Filter.spentColors = spentColorsOf resolving gs
         }
+
+-- CR 106.1a / 106.12a: a slot holding mana has that mana's colours, for Shares
+-- Color Bound -- C.A.M.P.'s "shares a color with the mana that land produced".
+--
+-- Unprinted: a slot's mana compared outside a clause's own "if";
+-- Parun.FilterPositionLintSpec's "CR 106.12a no card compares colors with a
+-- slot's mana outside a clause's condition" keeps it out of card data.
+framedByMana :: Map.Map SlotName.SlotName Binding.Type.Binding -> Filter.Context -> Filter.Context
+framedByMana bindings context =
+  context {Filter.slotColors = Map.unionWith Set.union (Filter.slotColors context) (Map.mapMaybe (fmap ManaSymbolText.colorsOf . Binding.Type.mana) bindings)}
 
 -- CR 106.1a: the colours of the mana spent to cast or activate the resolving
 -- spell or ability, none for an object nothing paid for.
