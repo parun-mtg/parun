@@ -4967,7 +4967,7 @@ manaPartPayable sources pcs adjustments pid oid named narrowing cost gs = case C
 -- below. A cost of mana ALONE (Orochi Leafcaller's {G}) is limited by nothing
 -- here and answers Mana.unlimitedRepeats: a mana part is a demand the supply walk
 -- charges once per activation, and Mana.repeatsWithin holds the count to what
--- that walk could use. An announced {X} in it answers 1, each activation
+-- that walk could use, save where Mana.converts takes the route off the walk. An announced {X} in it answers 1, each activation
 -- announcing its own. The offer paths (Mana.manaSourcesGiven, tapForMana) read
 -- only whether the count exceeds 0.
 --
