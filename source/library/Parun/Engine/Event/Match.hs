@@ -1147,8 +1147,9 @@ additionalLeavingTriggers gs you bearer group looksBack departed dies
   | otherwise = 0
 
 -- CR 603.2d: how many additional times `bearer`'s triggered ability triggers on
--- the event of `group`, for a bearer that was a permanent then (CR 110.1): a card
--- in a graveyard or an emblem has no such abilities. Read off the board the
+-- the event of `group`, for a bearer that was a permanent (CR 110.1) or a spell
+-- (CR 112.1, Echoes of Eternity) then: a card in a graveyard or an emblem has no
+-- such abilities. Read off the board the
 -- ability itself reads: CR 603.10's after the event (Snapshots.boardAfterEvent),
 -- or for `looksBack` the board before it (Snapshots.boardBeforeEvent; CR
 -- 603.10a, 603.10b, 603.10c, 603.10d, 603.10f; CR 603.2d's count is taken in that
@@ -1163,7 +1164,7 @@ additionalTriggers gs you bearer ability group looksBack = maybe 0 (PlayerEffect
 -- trigger on the event of `group`, or does an effect silence it whatever its
 -- event (Nowhere to Run's "ward abilities of those creatures don't trigger")?
 -- Read off `additionalTriggers`' board, so the silencer must stand on it; a
--- bearer that was no permanent then answers True.
+-- bearer that was no permanent or spell then answers True.
 bearerTriggers :: GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> TriggeredAbility.TriggeredAbility card ability -> EventGroup.EventGroup -> Bool -> Bool
 bearerTriggers gs you bearer ability group looksBack = maybe True (not . PlayerEffect.silencesTriggers you bearer ability) (bearerBoard gs bearer group looksBack)
 
@@ -1216,12 +1217,14 @@ additionalPlayerTriggers gs you bearer group looksBack event =
         _ -> 0
 
 -- The board `bearer`'s ability on the event of `group` reads, while the bearer
--- is a permanent on it (`additionalTriggers`).
+-- is a permanent or a spell on it (`additionalTriggers`); which of the two an
+-- effect admits is its own filter's to say.
 bearerBoard :: GameState.GameState -> ObjectId.ObjectId -> EventGroup.EventGroup -> Bool -> Maybe GameState.GameState
 bearerBoard gs bearer group looksBack =
   let after = gameAfter group gs
       before = if looksBack then Maybe.maybeToList (Map.lookup group (Snapshots.boardBeforeEvent (GameState.snapshots gs))) else []
-   in Foldable.find (Set.member bearer . GameState.battlefield) (before <> [after])
+      stands board = Set.member bearer (GameState.battlefield board) || Foldable.elem bearer (Game.allStacks board)
+   in Foldable.find stands (before <> [after])
 
 -- The game filed immediately after `entrant` entered the battlefield, or the
 -- live game for an entry none is filed for.

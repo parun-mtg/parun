@@ -37,6 +37,10 @@
                 "type": "And",
                 "value": [
                   {
+                    "type": "IsInZone",
+                    "value": "Battlefield"
+                  },
+                  {
                     "type": "HasSubtype",
                     "value": "Elemental"
                   },
