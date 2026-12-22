@@ -3,27 +3,6 @@
     "active": "alice",
     "seats": [
       {
-        "name": "alice",
-        "library": [
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          }
-        ],
         "battlefield": [
           {
             "card": "Sylvan Hierophant",
@@ -34,20 +13,17 @@
             "label": "m1"
           }
         ],
+        "graveyard": [
+          {
+            "card": "Divination"
+          }
+        ],
         "hand": [
           {
             "card": "Shock",
             "label": "shock"
           }
         ],
-        "graveyard": [
-          {
-            "card": "Divination"
-          }
-        ]
-      },
-      {
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -67,7 +43,31 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
       }
     ],
     "step": "PrecombatMain"
@@ -75,71 +75,71 @@
   "description": "CR 603.3d: with no other creature card in your graveyard Sylvan Hierophant's trigger has no target and is removed, so it neither exiles itself nor returns anything",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
+          "mana": [
+            "$m1"
+          ],
           "object": "$shock",
           "targets": [
             "$sh"
-          ],
-          "mana": [
-            "$m1"
           ]
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
+      },
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "alice",
       "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
       "player": "bob",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "alice",
-          "zone": "Graveyard",
           "card": "Sylvan Hierophant",
-          "count": 1
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "alice",
-          "zone": "Exile",
           "card": "Sylvan Hierophant",
-          "count": 0
+          "count": 0,
+          "player": "alice",
+          "zone": "Exile"
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "alice",
-          "zone": "Hand",
           "card": "Sylvan Hierophant",
-          "count": 0
+          "count": 0,
+          "player": "alice",
+          "zone": "Hand"
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
     }
   ]
 }

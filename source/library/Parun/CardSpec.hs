@@ -622,6 +622,7 @@ import qualified Parun.Types.TurnUpR as TurnUpR
 import qualified Parun.Types.TurnUpRewrite as TurnUpRewrite
 import qualified Parun.Types.TurnedFaceUpTrigger as TurnedFaceUpTrigger
 import qualified Parun.Types.TypeLine as TypeLine
+import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
 import qualified Parun.Types.Unblocking as Unblocking
 import qualified Parun.Types.Undesignate as Undesignate
 import qualified Parun.Types.UntapR as UntapR
@@ -4759,7 +4760,7 @@ triggerConditionFilters triggerCondition =
                   pure (AttackCount.filter count)
               )
               <> foldMap (frame Unframed . conditionFilters) (DeclarationTrigger.while t)
-          AttackTrigger.Unblocked f -> unframed [f]
+          AttackTrigger.Unblocked t -> unframed [UnblockedTrigger.creature t]
         -- CR 509.3 names a quality of the creature that blocks or becomes blocked
         -- (Venom's "enchanted creature", CR 701.54c's "your Ring-bearer") and of the
         -- creatures on the other side (Netcaster Spider's "with flying", rule

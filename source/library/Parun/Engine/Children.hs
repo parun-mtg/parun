@@ -573,6 +573,7 @@ import qualified Parun.Types.TurnUpR as TurnUpR
 import qualified Parun.Types.TurnUpRewrite as TurnUpRewrite
 import qualified Parun.Types.TurnedFaceUpTrigger as TurnedFaceUpTrigger
 import qualified Parun.Types.TypeLine as TypeLine
+import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
 import qualified Parun.Types.Undesignate as Undesignate
 import qualified Parun.Types.UntapR as UntapR
 import qualified Parun.Types.UntapRestriction as UntapRestriction
@@ -2015,7 +2016,8 @@ attackTriggerChildren c trigger = case trigger of
           <*> triggerFrequency c HistoryRead.Attacks frequency
           <*> traverse (triggerState c) while_
       )
-  AttackTrigger.Unblocked filter_ -> fmap AttackTrigger.Unblocked (triggerFilter c filter_)
+  AttackTrigger.Unblocked (UnblockedTrigger.MkUnblockedTrigger creature batching) ->
+    fmap AttackTrigger.Unblocked (UnblockedTrigger.MkUnblockedTrigger <$> triggerFilter c creature <*> pure batching)
 
 -- CR 508.3: an attack trigger's count of declared creatures, its Filter the one
 -- child.

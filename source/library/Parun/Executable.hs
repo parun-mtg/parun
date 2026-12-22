@@ -50,6 +50,7 @@ import qualified Parun.Legality as Legality
 import qualified Parun.Mtgish as Mtgish
 import qualified Parun.Oracle as Oracle
 import qualified Parun.Oracle.Normalise as Normalise
+import qualified Parun.Oracle.Syntax.Ability as Ability
 import qualified Parun.Play.Command
 import qualified Parun.Play.Command.Config
 import qualified Parun.Play.Fit
@@ -312,6 +313,8 @@ oracle dataRoot = do
   -- Every face, whatever its layout: what the web client words (#9868).
   let described = concatMap (concatMap Oracle.described . Card.Type.faces) cards
       ranked = List.sortOn (\(name, (alone, _)) -> (negate alone, name)) (Map.toList (Oracle.blockers described))
+      parsed = concatMap (concatMap (\face -> fmap (not . null . Ability.parse (Oracle.scopeOf face) []) (Oracle.passages face)) . Card.Type.faces) cards
+  putStrLn $ "passages parsed: " <> show (length (filter id parsed)) <> " of " <> show (length parsed)
   putStrLn "abilities with a wording, by kind, on every face:"
   Foldable.for_ [minBound .. maxBound] $ \k -> do
     let these = filter ((== k) . Oracle.kind) described

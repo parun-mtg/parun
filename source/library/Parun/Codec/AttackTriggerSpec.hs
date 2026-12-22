@@ -16,6 +16,7 @@ import qualified Parun.Types.DeclarationTrigger as DeclarationTrigger
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
+import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AttackTrigger" $ do
@@ -41,6 +42,6 @@ spec s = Spec.describe s "Parun.Codec.AttackTrigger" $ do
     Common.assertCodec
       s
       AttackTrigger.codec
-      (AttackTrigger.Unblocked Filter.IsSource)
-      " {\"type\":\"Unblocked\",\"value\":{\"type\":\"IsSource\"}} "
+      (AttackTrigger.Unblocked UnblockedTrigger.defaultValue)
+      " {\"type\":\"Unblocked\",\"value\":{}} "
   Spec.it s "has a schema" $ Common.assertHasSchema s AttackTrigger.codec

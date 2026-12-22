@@ -113,6 +113,11 @@
           }
         }
       ],
+      "keywords": [
+        {
+          "type": "DoctorsCompanion"
+        }
+      ],
       "manaCost": [
         {
           "type": "Generic",

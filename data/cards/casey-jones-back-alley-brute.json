@@ -69,7 +69,7 @@
                       "type": "IsAttacking"
                     },
                     "pool": {
-                      "type": "Permanents"
+                      "type": "Creatures"
                     }
                   }
                 }

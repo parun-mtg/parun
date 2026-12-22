@@ -67,7 +67,8 @@
                         {
                           "type": "Not",
                           "value": {
-                            "type": "IsSource"
+                            "type": "IsBound",
+                            "value": "became"
                           }
                         }
                       ]

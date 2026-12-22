@@ -48,17 +48,8 @@
                 "targetSlots": {
                   "target": {
                     "filter": {
-                      "type": "And",
-                      "value": [
-                        {
-                          "type": "HasCardType",
-                          "value": "Artifact"
-                        },
-                        {
-                          "type": "HasCardType",
-                          "value": "Creature"
-                        }
-                      ]
+                      "type": "HasCardType",
+                      "value": "Artifact"
                     },
                     "pool": {
                       "type": "Creatures"
