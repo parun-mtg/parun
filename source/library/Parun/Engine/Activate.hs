@@ -33,7 +33,6 @@ import qualified Parun.Engine.Resolve.Common as Resolve
 import qualified Parun.Engine.Resolve.Effect as Resolve
 import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.Target as Target
-import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityWasActivated as AbilityWasActivated
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
@@ -297,7 +296,8 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
           -- the cost's own options with it, so "if you blighted this way" is read
           -- off the records its payment WILL bind (Cost.announcedRecords),
           -- Cast.castProposed's `settledFor` exactly. `bound` is the announcement
-          -- so far and `counting` its reading of a "choose up to" number.
+          -- so far and `counting` its reading of a computed number
+          -- of modes, if it can be read yet.
           -- data/scenarios/synthetic-withering-relay-chooses-both-modes-when-its-blight-was-announced.json
           -- proves the read.
           settledGiven bound counting cost =
@@ -321,7 +321,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
       -- Each cost is asked at every X the gate asks (Activatable.gateXs). A
       -- fence: no card pairs a criterion reading X with a second cost, and one
       -- cost is paid whether offered or not.
-      let admitsModes cost = Modal.selectionSatisfiedBy legal (settledGiven Map.empty (const (Natural.length legal)) cost) chosenModes
+      let admitsModes cost = Modal.selectionSatisfiedBy legal (settledGiven Map.empty (const Nothing) cost) chosenModes
           offeredCosts = filter (\cost -> admitsModes cost && Foldable.any (\x -> Activatable.payableCostAt aimableUnannounced x facts spendable pid srcId gs cost) (Activatable.gateXs mCeiling floorX pid srcId gs cost)) (Activatable.costsFor (PlayerEffect.applying pid gs) pid srcId ability gs)
       printedCost <- case offeredCosts of
         _ : _ : _ -> CandidateCost.cost <$> Game.choose (Prompt.ChooseCost decider pid abilId (fmap Cost.untagged offeredCosts) Seq.empty CostStep.Announcement)
@@ -401,7 +401,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
           -- data/scenarios/synthetic-tiered-relay-chooses-up-to-the-x-its-activation-announced.json
           -- proves. The modes were checked above against no ceiling, CR 601.2b
           -- choosing them before X.
-          settledSelection = settledGiven seed (Target.countingBy (ActivatedAbility.name ability) (Just pid) seed srcId gs) printedCost
+          settledSelection = settledGiven seed (Just . Target.countingBy (ActivatedAbility.name ability) (Just pid) seed srcId gs) printedCost
       -- CR 602.2: an activation a player cannot comply with is illegal, and the
       -- game returns to the moment before it started. The X just named is where
       -- that can first become true: `activatable` measured the cost at the

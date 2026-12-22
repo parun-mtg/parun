@@ -4960,11 +4960,18 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
           -- The scenario
           -- pyrrhic-strike-chooses-both-modes-when-its-blight-was-paid is the
           -- proof.
+          --
+          -- "Choose X" reads the X these modes will announce (Modal.announcedX)
+          -- where this candidate has an {X}, and 0 where it has none (CR
+          -- 107.3b), which
+          -- data/scenarios/doomsday-confluence-cast-free-has-x-0-and-chooses-no-mode.json
+          -- proves.
           settledFor candidate =
             let proposed = Cost.stampPaidCosts paid sid (proposedUnder held pid sid (CandidateCost.castAs candidate) gs)
                 sourced = Projection.sourceContext proposed (Just pid) sid
-                context = sourced {Filter.boundAmounts = Map.union (Filter.boundAmounts sourced) (Map.fromSet (const 0) (Cost.announcedRecords (CandidateCost.cost candidate)))}
-                counting = Integer.toNaturalSaturating . Maybe.fromMaybe 0 . Quantity.evaluate (Projection.fullView proposed) context proposed sid
+                context = sourced {Filter.boundAmounts = Map.unions [foldMap (Map.singleton Binding.variableX) modesX, Filter.boundAmounts sourced, Map.fromSet (const 0) (Cost.announcedRecords (CandidateCost.cost candidate))]}
+                modesX = Monad.guard (Cost.hasVariable (folded (CandidateCost.cost candidate))) *> Modal.announcedX selection chosenModes
+                counting = Just . Integer.toNaturalSaturating . Maybe.fromMaybe 0 . Quantity.evaluate (Projection.fullView proposed) context proposed sid
              in Modal.selectionSatisfiedBy legal (Modal.settle (Condition.holds (Projection.fullView proposed) context proposed sid) counting selection) chosenModes
           -- CR 702.27a's cost is additional too, so it rides the same fold.
           withBuyback candidate = maybe candidate (Cost.plus candidate) boughtBack
@@ -5213,13 +5220,15 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
               -- nobody to choose rejects the cast below, a fence no test
               -- reaches. Then CR 107.3c: an X the face's text defines is read
               -- here and once -- Spoils of War's "as you cast this spell" -- and
-              -- is the announcement, which its caster does not get to choose.
+              -- is the announcement, which its caster does not get to choose. Nor
+              -- is "Choose X" asked (Doomsday Confluence): the number of modes
+              -- chosen is the only X there is (Modal.announcedX).
               announcedPlayer <- traverse (\each -> (,) (PlayerSlot.slot each) <$> Players.chooseOne pid sid Nothing (Players.offer pid bestowedGs (PlayerSlot.players each))) (Face.chosenPlayer face)
               let unchosen = Foldable.any (Maybe.isNothing . snd) announcedPlayer
                   defined = Cost.spellDefinedX (sequenceA =<< announcedPlayer) pid sid face bestowedGs
               xAnswer <-
                 if Cost.hasVariable chargedCost && not countWithdrawn && not unchosen
-                  then maybe (fmap Just (Game.choose (Prompt.ChooseX decider pid sid Binding.variableX (leastX (Just face) chargedCost) (affordableX chosenModes mCeiling chosenReductions chosenSpending chosenNarrowing pid sid bestowedGs chargedCost)))) (pure . Just . XDecision.Announces) defined
+                  then maybe (fmap Just (Game.choose (Prompt.ChooseX decider pid sid Binding.variableX (leastX (Just face) chargedCost) (affordableX chosenModes mCeiling chosenReductions chosenSpending chosenNarrowing pid sid bestowedGs chargedCost)))) (pure . Just . XDecision.Announces) (Foldable.asum [defined, Modal.announcedX selection chosenModes])
                   else pure Nothing
               -- CR 107.3c: a defined X stands where the chosen cost left no
               -- {X} to announce, which CR 107.3b's 0 does not override.

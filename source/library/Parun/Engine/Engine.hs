@@ -1196,7 +1196,7 @@ placeBorne srcId pending = do
       selection =
         Modal.settle
           (Condition.holds (Projection.fullView gs) (Target.slotContext Nothing (Just controller) False seed (Game.acquisitionFor Nothing srcId gs) srcId Nothing gs) gs srcId)
-          (Target.countingBy Nothing (Just controller) seed srcId gs)
+          (Just . Target.countingBy Nothing (Just controller) seed srcId gs)
           (Modal.Type.selection modal)
       obj =
         Object.newSettled

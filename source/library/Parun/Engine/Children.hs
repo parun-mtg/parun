@@ -3356,7 +3356,7 @@ modalChildren c (Modal.MkModal modes selection memory shared) =
 modeSelectionChildren :: (Applicative f) => ModalChildren card ability f -> ModeSelection.ModeSelection -> f ModeSelection.ModeSelection
 modeSelectionChildren c selection = case selection of
   ModeSelection.ChooseExactly _ -> pure selection
-  ModeSelection.ChooseExactlyWithRepeats _ -> pure selection
+  ModeSelection.ChooseExactlyWithRepeats quantity -> ModeSelection.ChooseExactlyWithRepeats <$> modalQuantity c quantity
   ModeSelection.ChooseBetween _ -> pure selection
   ModeSelection.ChooseBetweenWithRepeats _ -> pure selection
   ModeSelection.ChooseInstead (ChooseInstead.MkChooseInstead condition ordinary instead) -> fmap ModeSelection.ChooseInstead (ChooseInstead.MkChooseInstead <$> modalInstead c condition <*> modeSelectionChildren c ordinary <*> modeSelectionChildren c instead)

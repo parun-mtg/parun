@@ -17,7 +17,10 @@ import qualified Parun.Types.Quantity as Quantity
 -- 'ChooseExactly' is the default, 'ChooseExactlyWithRepeats' the printed
 -- exception (Mystic Confluence, Fiery Confluence). Both carry n = how many
 -- modes are chosen, with
--- n = 1 for a charm AND for every non-modal card (one mode, forced).
+-- n = 1 for a charm AND for every non-modal card (one mode, forced). The
+-- exception's n is a number computed as the modes are chosen ("Choose X.",
+-- Doomsday Confluence), settled to a literal where 'ChooseUpTo' is settled and
+-- until then read as fixing no size.
 --
 -- 'ChooseBetween' is the third printed shape: an instruction naming a RANGE
 -- rather than a number, `least` then `most`, both inclusive. "Choose one or
@@ -69,7 +72,7 @@ import qualified Parun.Types.Quantity as Quantity
 -- that cast alone; nothing rewrites the card.
 data ModeSelection
   = ChooseExactly Natural.Natural
-  | ChooseExactlyWithRepeats Natural.Natural
+  | ChooseExactlyWithRepeats Quantity.Quantity
   | ChooseBetween ChooseBetween.ChooseBetween
   | ChooseBetweenWithRepeats ChooseBetween.ChooseBetween
   | ChooseInstead (ChooseInstead.ChooseInstead ModeSelection)

@@ -36,8 +36,8 @@ spec s = Spec.describe s "Parun.Codec.ModeSelection" $ do
     Common.assertCodec
       s
       ModeSelection.codec
-      (ModeSelection.ChooseExactlyWithRepeats 3)
-      " {\"type\":\"ChooseExactlyWithRepeats\",\"value\":3} "
+      (ModeSelection.ChooseExactlyWithRepeats (Quantity.Literal 3))
+      " {\"type\":\"ChooseExactlyWithRepeats\",\"value\":{\"type\":\"Literal\",\"value\":3}} "
 
   -- CR 700.2's "Choose one or both --" (data/cards/vandalize.json). Named fields
   -- rather than a two-element list, so the bound a card means is written down.

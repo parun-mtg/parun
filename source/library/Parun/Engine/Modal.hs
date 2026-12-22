@@ -19,8 +19,10 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural.Type
+import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.BoundSlots as BoundSlots
 import qualified Parun.Engine.QuantitySlot as QuantitySlot
+import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Types.ChooseBetween as ChooseBetween
@@ -418,13 +420,20 @@ modeTargetSlots :: ModeIndex.ModeIndex -> Modal.Modal card ability -> Maybe (Map
 modeTargetSlots (ModeIndex.MkModeIndex n) m =
   fmap Mode.targetSlots (Seq.lookup (Natural.toIntSaturating n) (Modal.modes m))
 
+-- The number a mode count settles to (settle), Nothing where it is still to be
+-- computed.
+settledCount :: Quantity.Quantity -> Maybe Natural.Type.Natural
+settledCount quantity = case quantity of
+  Quantity.Literal n -> Just (Integer.toNaturalSaturating n)
+  _ -> Nothing
+
 -- CR 700.2: the FEWEST modes a selection satisfying this instruction may name.
 -- Equal to mostOf for an exact instruction, whichever half of CR 700.2d it is;
 -- a range's lower bound otherwise ("Choose one or both" is 1).
 leastOf :: ModeSelection.ModeSelection -> Natural.Type.Natural
 leastOf selection = case selection of
   ModeSelection.ChooseExactly n -> n
-  ModeSelection.ChooseExactlyWithRepeats n -> n
+  ModeSelection.ChooseExactlyWithRepeats q -> Maybe.fromMaybe 0 (settledCount q)
   ModeSelection.ChooseBetween cb -> ChooseBetween.least cb
   ModeSelection.ChooseBetweenWithRepeats cb -> ChooseBetween.least cb
   ModeSelection.ChooseInstead ci -> min (leastOf (ChooseInstead.ordinary ci)) (leastOf (ChooseInstead.instead ci))
@@ -435,14 +444,14 @@ leastOf selection = case selection of
 
 -- CR 700.2: the MOST modes a selection satisfying this instruction may name --
 -- leastOf's counterpart, and the same number for every exact instruction.
--- Nothing for an unsettled ChooseUpTo, which could still compute any number
--- (Target.countAt's posture), leaving the legal modes as the only ceiling.
+-- Nothing for an unsettled ChooseUpTo or ChooseExactlyWithRepeats, which could
+-- still compute any number (Target.countAt's posture).
 -- CR 700.2i's budget for a pawprint selection, every mode being worth at least
 -- one (Parun.Types.ChoosePawprints).
 mostOf :: ModeSelection.ModeSelection -> Maybe Natural.Type.Natural
 mostOf selection = case selection of
   ModeSelection.ChooseExactly n -> Just n
-  ModeSelection.ChooseExactlyWithRepeats n -> Just n
+  ModeSelection.ChooseExactlyWithRepeats q -> settledCount q
   ModeSelection.ChooseBetween cb -> Just (ChooseBetween.most cb)
   ModeSelection.ChooseBetweenWithRepeats cb -> Just (ChooseBetween.most cb)
   ModeSelection.ChooseInstead ci -> max <$> mostOf (ChooseInstead.ordinary ci) <*> mostOf (ChooseInstead.instead ci)
@@ -481,19 +490,29 @@ selectionSizes ceiling_ selection = case selection of
   _ -> [leastOf selection .. Maybe.fromMaybe ceiling_ (mostOf selection)]
 
 -- CR 601.4: the instruction an unsettled ChooseInstead stands for once its
--- condition can be read, `holds` reading it, and the range an unsettled
--- ChooseUpTo stands for once its number can be, `counting` reading it. Every
+-- condition can be read, `holds` reading it, and the size or range an unsettled
+-- ChooseExactlyWithRepeats or ChooseUpTo stands for once its number can be,
+-- `counting` reading it and answering Nothing while it cannot. Every
 -- other selection is already settled. Until then, every other function here
--- reads a ChooseInstead as EITHER instruction and a ChooseUpTo as having no
--- ceiling: the player may announce modes only the settled instruction refuses,
--- and the announcement is judged once the choices it depends on are made
+-- reads a ChooseInstead as EITHER instruction, a ChooseUpTo as having no
+-- ceiling and a ChooseExactlyWithRepeats as fixing no size: the player may
+-- announce modes only the settled instruction refuses, and the announcement is judged once the choices it depends on are made
 -- (Parun.Engine.Cast).
-settle :: (Condition.Condition -> Bool) -> (Quantity.Quantity -> Natural.Type.Natural) -> ModeSelection.ModeSelection -> ModeSelection.ModeSelection
+settle :: (Condition.Condition -> Bool) -> (Quantity.Quantity -> Maybe Natural.Type.Natural) -> ModeSelection.ModeSelection -> ModeSelection.ModeSelection
 settle holds counting selection = case selection of
   ModeSelection.ChooseInstead ci -> settle holds counting (if holds (ChooseInstead.condition ci) then ChooseInstead.instead ci else ChooseInstead.ordinary ci)
-  ModeSelection.ChooseUpTo q -> ModeSelection.ChooseBetween ChooseBetween.MkChooseBetween {ChooseBetween.least = 0, ChooseBetween.most = counting q}
+  ModeSelection.ChooseExactlyWithRepeats q -> maybe selection (ModeSelection.ChooseExactlyWithRepeats . Quantity.Literal . toInteger) (counting q)
+  ModeSelection.ChooseUpTo q -> maybe selection (\most -> ModeSelection.ChooseBetween ChooseBetween.MkChooseBetween {ChooseBetween.least = 0, ChooseBetween.most = most}) (counting q)
   ModeSelection.ChooseOptionally inner -> ModeSelection.ChooseOptionally (settle holds counting inner)
   _ -> selection
+
+-- CR 601.2b: the X that choosing these modes leaves its caster, where "Choose X"
+-- makes X their number and so the modes chosen before it the only value it may
+-- take. Nothing where X is still a choice.
+announcedX :: ModeSelection.ModeSelection -> Seq.Seq ModeIndex.ModeIndex -> Maybe Natural.Type.Natural
+announcedX selection chosen = case selection of
+  ModeSelection.ChooseExactlyWithRepeats (Quantity.InSlot slot) | slot == Binding.variableX -> Just (Natural.length chosen)
+  _ -> Nothing
 
 -- CR 700.2b: does this settled instruction draw its modes at random rather than
 -- ask for them ("choose one at random")?
@@ -606,8 +625,9 @@ pawprintsOf selection idx = case selection of
   _ -> Nothing
 
 -- CR 700.2: every answer selectionSatisfiedBy accepts over `legal`, each in
--- printed order -- the announcements a gate standing before CR 601.2b has to
--- consider when a cost reads the targets they bring (Parun.Engine.Cast.castAimable).
+-- printed order, an unsettled count going no higher than the number of legal
+-- modes -- the announcements a gate standing before CR 601.2b has to consider
+-- when a cost reads the targets they bring (Parun.Engine.Cast.castAimable).
 -- Exponential in the mode count, which no printing takes past five, and for a
 -- pawprint selection in its budget, which none takes past five either.
 selections :: Set.Set ModeIndex.ModeIndex -> ModeSelection.ModeSelection -> [Seq.Seq ModeIndex.ModeIndex]

@@ -200,7 +200,7 @@ activationModalSpec s registry = Spec.describe s "M4h activation modal (CR 602.2
 -- CR 700.2d's exception, "some modal spells include the instruction 'You may
 -- choose the same mode more than once' ... If a particular mode is chosen
 -- multiple times, the spell is treated as if that mode appeared that many times
--- in sequence." Mystic Confluence is the pool's one PRINTING of it; the
+-- in sequence." The Confluences are PRINTINGS of it; the
 -- synthetics writing the same instruction over slots that read each other are in
 -- Parun.TargetSpec's CR 700.2d cases and in the two synthetic groups below.
 repeatedModeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -305,6 +305,19 @@ chooseOneOrBothSpec s = Spec.describe s "ChooseOneOrBoth (CR 700.2)" $ do
     Spec.assertEqWith s "none, over one" (Modal.forcedSelection (Set.singleton (ModeIndex.MkModeIndex 0)) optional) (Just Seq.empty)
     Spec.assertEqWith s "none, over none" (Modal.forcedSelection Set.empty optional) (Just Seq.empty)
     Spec.assertBool s (Modal.selectionPossible Set.empty optional) "declining is always possible"
+
+  -- "Choose X. You may choose the same mode more than once." (Doomsday
+  -- Confluence) before and after X is known.
+  Spec.it s "CR 601.2b 'choose X' with repeats fixes no size until X does, and its modes fix X" $ do
+    let chooseX = ModeSelection.ChooseExactlyWithRepeats (Quantity.InSlot (SlotName.MkSlotName (Text.pack "X")))
+        modes = Seq.fromList . fmap ModeIndex.MkModeIndex
+        two = Set.fromList (fmap ModeIndex.MkModeIndex [0, 1])
+        settledAt n = Modal.settle (const False) (const n) chooseX
+        admitted selection = fmap (Modal.selectionSatisfiedBy two selection . modes) [[], [0], [0, 0], [0, 0, 1]]
+    Spec.assertEqWith s "unsettled" (admitted (settledAt Nothing)) [True, True, True, True]
+    Spec.assertEqWith s "settled at two" (admitted (settledAt (Just 2))) [False, False, True, False]
+    Spec.assertEqWith s "one legal mode is still a choice of how many" (Modal.forcedSelection (Set.singleton (ModeIndex.MkModeIndex 0)) chooseX) Nothing
+    Spec.assertEqWith s "the X three modes leave" (Modal.announcedX chooseX (modes [0, 0, 1])) (Just 3)
 
 -- Modal.combinations' two halves, side by side: the same inputs under CR 700.2d's
 -- default and under its exception. The enumeration Parun.Engine.Mana reads when a

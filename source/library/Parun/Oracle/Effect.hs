@@ -151,7 +151,9 @@ choose context memory selection count =
         (ModeMemory.ThisTurn, _) -> []
         (ModeMemory.NoMemory, _) -> case selection of
           ModeSelection.ChooseExactly n -> [Text.pack "Choose " <> Prose.cardinal (toInteger n) <> Text.pack " \8212"]
-          ModeSelection.ChooseExactlyWithRepeats n -> [Text.pack "Choose " <> Prose.cardinal (toInteger n) <> Text.pack ". You may choose the same mode more than once."]
+          ModeSelection.ChooseExactlyWithRepeats (Quantity.InSlot slot)
+            | slot == Target.xSlot -> [Text.pack "Choose X. You may choose the same mode more than once."]
+          ModeSelection.ChooseExactlyWithRepeats (Quantity.Literal n) -> [Text.pack "Choose " <> Prose.cardinal n <> Text.pack ". You may choose the same mode more than once."]
           ModeSelection.ChooseBetween b
             | ChooseBetween.least b == 1, toInteger (ChooseBetween.most b) == toInteger count -> [Text.pack (if count == 2 then "Choose one or both \8212" else "Choose one or more \8212")]
           ModeSelection.ChooseBetweenWithRepeats b
