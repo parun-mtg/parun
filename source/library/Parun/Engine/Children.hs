@@ -986,8 +986,8 @@ quantityChildren children quantity =
         Quantity.NotedNumber reader -> fmap Quantity.NotedNumber (traverse (player children) reader)
         Quantity.ManaSpent _ -> pure quantity
         Quantity.WasToken -> pure quantity
-        Quantity.WasAttacking -> pure quantity
-        Quantity.WasBlocking -> pure quantity
+        Quantity.WasAttacking _ -> pure quantity
+        Quantity.WasBlocking _ -> pure quantity
         Quantity.WasBlockedThisTurn -> pure quantity
         Quantity.Convokers -> pure quantity
         Quantity.ControlGained window ref -> fmap (Quantity.ControlGained window) (player children ref)
@@ -1737,9 +1737,10 @@ voteChoicesChildren c choices = case choices of
 -- and the keyword it is offered by.
 castOfferChildren :: (Applicative f) => EffectChildren card ability f -> CastOffer.CastOffer -> f CastOffer.CastOffer
 castOfferChildren c offer = case offer of
-  CastOffer.MkCastOffer transformed withoutPaying payingInstead spending restriction offeredBy faceDown payableFromSpent reduction ->
+  CastOffer.MkCastOffer transformed withoutPaying payingInstead payingManaValue spending restriction offeredBy faceDown payableFromSpent reduction ->
     CastOffer.MkCastOffer transformed withoutPaying
       <$> traverse (onCost c) payingInstead
+      <*> pure payingManaValue
       <*> pure spending
       <*> traverse (onFilter c) restriction
       <*> traverse (onKeyword c) offeredBy
@@ -1813,9 +1814,9 @@ triggerConditionChildren c condition = case condition of
   TriggerCondition.Enters (EntersTrigger.MkEntersTrigger permanent batching) -> fmap TriggerCondition.Enters (EntersTrigger.MkEntersTrigger <$> actingChildren c permanent <*> pure batching)
   TriggerCondition.StepBegins step -> fmap TriggerCondition.StepBegins (stepBeginsChildren c step)
   TriggerCondition.StateIs (StateTrigger.MkStateTrigger subject state) -> fmap TriggerCondition.StateIs (StateTrigger.MkStateTrigger <$> actingChildren c subject <*> triggerState c state)
-  TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger actor kind recipients atLeast frequency batching) -> (\renamed qualified -> TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger renamed kind qualified atLeast frequency batching)) <$> actingChildren c actor <*> traverseSet (damageRecipientChildren (triggerPlayer c) (triggerFilter c)) recipients
-  TriggerCondition.IsDealtDamage (PermanentIsDealtDamage.MkPermanentIsDealtDamage (DealtDamage.MkDealtDamage recipient kind by) batching wholeBatch excess atLeast) ->
-    fmap (\renamed -> TriggerCondition.IsDealtDamage (PermanentIsDealtDamage.MkPermanentIsDealtDamage (DealtDamage.MkDealtDamage renamed kind by) batching wholeBatch excess atLeast)) (actingChildren c recipient)
+  TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger actor kind recipients atLeast frequency batching) -> (\renamed qualified often -> TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger renamed kind qualified atLeast often batching)) <$> actingChildren c actor <*> traverseSet (damageRecipientChildren (triggerPlayer c) (triggerFilter c)) recipients <*> triggerFrequency c HistoryRead.Damage frequency
+  TriggerCondition.IsDealtDamage (PermanentIsDealtDamage.MkPermanentIsDealtDamage (DealtDamage.MkDealtDamage recipient kind by) batching wholeBatch excess atLeast frequency) ->
+    (\renamed often -> TriggerCondition.IsDealtDamage (PermanentIsDealtDamage.MkPermanentIsDealtDamage (DealtDamage.MkDealtDamage renamed kind by) batching wholeBatch excess atLeast often)) <$> actingChildren c recipient <*> triggerFrequency c HistoryRead.Damage frequency
   TriggerCondition.PlayerIsDealtDamage (PlayerIsDealtDamage.MkPlayerIsDealtDamage dealt orTheirPlaneswalkers batching turn) -> fmap (TriggerCondition.PlayerIsDealtDamage . PlayerIsDealtDamage.MkPlayerIsDealtDamage dealt orTheirPlaneswalkers batching) (triggerTurn c turn)
   TriggerCondition.PermanentsDealDamageToPlayer (PermanentsDealDamageToPlayer.MkPermanentsDealDamageToPlayer filter_ kind recipient oneOrMore anyController orBattle while_) ->
     fmap TriggerCondition.PermanentsDealDamageToPlayer (PermanentsDealDamageToPlayer.MkPermanentsDealDamageToPlayer <$> triggerFilter c filter_ <*> pure kind <*> pure recipient <*> pure oneOrMore <*> pure anyController <*> pure orBattle <*> traverse (triggerState c) while_)
@@ -1831,7 +1832,7 @@ triggerConditionChildren c condition = case condition of
               DiscardSubject.Discarder acts -> fmap DiscardSubject.Discarder (playerActsOnChildren c acts)
           )
       <*> triggerFrequency c HistoryRead.Discards frequency
-  TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard drawers nth within exceptTurnBased) -> fmap (\step -> TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard drawers nth step exceptTurnBased)) (traverse (stepBeginsChildren c) within)
+  TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard drawers nth within exceptTurnBased playerWho) -> (\step who -> TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard drawers nth step exceptTurnBased who)) <$> traverse (stepBeginsChildren c) within <*> traverse (triggerState c) playerWho
   TriggerCondition.Attacks trigger -> fmap TriggerCondition.Attacks (attackTriggerChildren c trigger)
   TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger role creature count frame batching while_) ->
     fmap
@@ -1887,7 +1888,7 @@ triggerConditionChildren c condition = case condition of
   TriggerCondition.DamageToPlayerPrevented _ -> pure condition
   TriggerCondition.SelfPreventsDamage filter_ -> fmap TriggerCondition.SelfPreventsDamage (triggerFilter c filter_)
   TriggerCondition.SelfRegenerates -> pure condition
-  TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger direction who turn batching frequency exactly whichCause) ->
+  TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger direction who turn batching frequency exactly whichCause playerWho) ->
     fmap
       TriggerCondition.LifeChanges
       ( LifeTrigger.MkLifeTrigger direction who
@@ -1902,6 +1903,7 @@ triggerConditionChildren c condition = case condition of
             frequency
           <*> pure exactly
           <*> pure whichCause
+          <*> traverse (triggerState c) playerWho
       )
   TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger kind motion holder threshold grouping frequency turn) ->
     fmap
@@ -2455,6 +2457,7 @@ cardTallyChildren :: (Applicative f) => CostChildren keyword f -> CardTally.Card
 cardTallyChildren c tally = case tally of
   CardTally.ManaValue -> pure tally
   CardTally.ManaSymbolsOf color -> CardTally.ManaSymbolsOf <$> costColor c color
+  CardTally.CardTypes -> pure tally
 
 -- | One visitor per kind of child a player effect (CR 611.1's third clause)
 -- holds. Its payloads are matched positionally in playerEffectChildren; a type
@@ -2804,7 +2807,6 @@ entryRewriteChildren c rewrite = case rewrite of
   EntryRewrite.ChooseQuality chooser quality -> EntryRewrite.ChooseQuality chooser <$> chosenQualityChildren (replacementSubtype c) (replacementColor c) (replacementFilter c) quality
   EntryRewrite.ChoosePlayer _ -> pure rewrite
   EntryRewrite.ChooseCardNames names -> EntryRewrite.ChooseCardNames <$> replacementFilter c names
-  EntryRewrite.ChooseCardName names -> EntryRewrite.ChooseCardName <$> replacementFilter c names
   EntryRewrite.WithCounters counters -> EntryRewrite.WithCounters <$> replacementCounters c counters
   EntryRewrite.ChoiceOfCounters (ChoiceOfCounters.MkChoiceOfCounters pool count) -> EntryRewrite.ChoiceOfCounters <$> (ChoiceOfCounters.MkChoiceOfCounters <$> replacementCounters c pool <*> pure count)
   EntryRewrite.EntersWith (EntersWith.MkEntersWith counters keywords abilities creatureTypes) ->
@@ -2842,7 +2844,7 @@ qualityChooserChildren onSeat chooser = case chooser of
   QualityChooser.EachPlayer distinct -> pure (QualityChooser.EachPlayer distinct)
 
 -- | The subtypes a choice of a quality lists or excludes (CR 205.3), the colours
--- it lists (CR 105.1) and the Filter a choice of an exiled card states: its
+-- it lists (CR 105.1) and the Filter a choice of an exiled card or a card name states: its
 -- children, as a card type, a number and a CR 614.12c anchor word hold none.
 chosenQualityChildren :: (Applicative f) => (Subtype.Subtype -> f Subtype.Subtype) -> (Color.Color -> f Color.Color) -> (Filter.Filter keyword -> f (Filter.Filter keyword)) -> ChosenQuality.ChosenQuality keyword -> f (ChosenQuality.ChosenQuality keyword)
 chosenQualityChildren onListed onListedColor onCards quality = case quality of
@@ -2854,6 +2856,7 @@ chosenQualityChildren onListed onListedColor onCards quality = case quality of
   ChosenQuality.Word _ -> pure quality
   ChosenQuality.Letter -> pure quality
   ChosenQuality.ExiledCard pile cards -> ChosenQuality.ExiledCard pile <$> onCards cards
+  ChosenQuality.CardName names -> ChosenQuality.CardName <$> onCards names
 
 -- | One option an entering permanent may be (CR 208.2b).
 entryOptionChildren :: (Applicative f) => ReplacementChildren card ability effect f -> EntryOption.EntryOption -> f EntryOption.EntryOption
@@ -2901,7 +2904,7 @@ drawRewriteChildren c rewrite = case rewrite of
   DrawRewrite.RevealUntilChosenKind _ -> pure rewrite
   DrawRewrite.DrawInstead _ -> pure rewrite
   DrawRewrite.DiscardThenDrawOrMill -> pure rewrite
-  DrawRewrite.KeepOneOfTopThenDraw count -> DrawRewrite.KeepOneOfTopThenDraw <$> replacementQuantity c count
+  DrawRewrite.KeepOneOfTopThenDraw keep -> DrawRewrite.KeepOneOfTopThenDraw <$> traverse (replacementQuantity c) keep
   DrawRewrite.RunEffects optional effects -> DrawRewrite.RunEffects optional <$> traverse (replacementEffect c) effects
 
 -- | What a turn-up replacement does (CR 614.1e).

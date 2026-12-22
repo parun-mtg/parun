@@ -388,6 +388,7 @@ import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LifeLossR as LifeLossR
 import qualified Parun.Types.LifeLossRewrite as LifeLossRewrite
+import qualified Parun.Types.LifeTrigger as LifeTrigger
 import qualified Parun.Types.LimitUnless as LimitUnless
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.LoopMembers as LoopMembers
@@ -484,6 +485,7 @@ import qualified Parun.Types.PlayAsCopy as PlayAsCopy
 import qualified Parun.Types.PlayerActsOn as PlayerActsOn
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCounters as PlayerCounters
+import qualified Parun.Types.PlayerDrawsNthCard as PlayerDrawsNthCard
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -2297,9 +2299,9 @@ playerKindUnreached counterTrigger = case CounterTrigger.kind counterTrigger of
 cardLimitDangles :: Face.Face Card.Type.Card -> Bool
 cardLimitDangles face =
   let dangles ability = case TriggeredAbility.limit ability of
-        TriggerLimit.OncePerTurn (SpentOn.TakingInstruction named) ->
+        TriggerLimit.PerTurn (SpentOn.TakingInstruction named) ->
           Foldable.any (Foldable.notElem named . zipWith (const . ClauseIndex.MkClauseIndex) [0 ..] . Foldable.toList . Mode.clauses) (Modal.modes (TriggeredAbility.modal ability))
-        TriggerLimit.OncePerTurn SpentOn.Triggering -> False
+        TriggerLimit.PerTurn (SpentOn.Triggering _) -> False
         TriggerLimit.Unlimited -> False
         TriggerLimit.OncePerGame -> False
    in Foldable.any dangles (Face.triggeredAbilities face)
@@ -4360,8 +4362,8 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.NotedNumber _ -> []
   Quantity.Type.ManaSpent _ -> []
   Quantity.Type.WasToken -> []
-  Quantity.Type.WasAttacking -> []
-  Quantity.Type.WasBlocking -> []
+  Quantity.Type.WasAttacking _ -> []
+  Quantity.Type.WasBlocking _ -> []
   Quantity.Type.WasBlockedThisTurn -> []
   Quantity.Type.Convokers -> []
   Quantity.Type.ControlGained _ _ -> []
@@ -4785,7 +4787,7 @@ triggerConditionFilters triggerCondition =
         TriggerCondition.Discards discardTrigger -> case DiscardTrigger.subject discardTrigger of
           DiscardSubject.Self -> []
           DiscardSubject.Discarder payload -> unframed [PlayerActsOn.filter payload]
-        TriggerCondition.PlayerDrawsNthCard {} -> []
+        TriggerCondition.PlayerDrawsNthCard t -> foldMap (frame Unframed . conditionFilters) (PlayerDrawsNthCard.playerWho t)
         -- CR 726.1's crowning condition is a PlayerRelation, which holds no Filter.
         TriggerCondition.PlayerBecomesMonarch _ -> []
         -- CR 603.7's slot-named subject holds a SlotName, which is no Filter -- what
@@ -4836,7 +4838,7 @@ triggerConditionFilters triggerCondition =
         -- for PermanentActs' reason.
         TriggerCondition.SelfPreventsDamage f -> unframed [f]
         TriggerCondition.SelfRegenerates -> []
-        TriggerCondition.LifeChanges _ -> []
+        TriggerCondition.LifeChanges t -> foldMap (frame Unframed . conditionFilters) (LifeTrigger.playerWho t)
         -- A counter trigger may name a counter kind, and CR 122.1b's kind may be a
         -- whole Keyword carrying a Filter -- "whenever the second
         -- hexproof-from-Goblins counter is put on this permanent"; see #2728. A
@@ -5168,7 +5170,6 @@ entryOptionFilters option = Foldable.concatMap keywordFilters (Set.toList (Entry
 entryRewriteFilters :: EntryRewrite.EntryRewrite (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 entryRewriteFilters entryRewrite = case entryRewrite of
   EntryRewrite.ChooseCardNames f -> unframed [f]
-  EntryRewrite.ChooseCardName f -> unframed [f]
   -- The price's criterion over a card in hand or a beheld object, unframed, and
   -- the waiver's Condition (Fortified Beachhead's "you control a Soldier").
   EntryRewrite.OrTapped (OrTapped.MkOrTapped price unless_ counters) -> entryPriceFilters price <> foldMap conditionFilters unless_ <> foldMap withCountersFilters counters
@@ -5365,7 +5366,7 @@ replacementEffectFilters replacementEffect = case replacementEffect of
       DrawRewrite.RevealUntilChosenKind _ -> []
       DrawRewrite.DrawInstead _ -> []
       DrawRewrite.DiscardThenDrawOrMill -> []
-      DrawRewrite.KeepOneOfTopThenDraw quantity -> quantityFilters quantity
+      DrawRewrite.KeepOneOfTopThenDraw keep -> foldMap quantityFilters keep
       DrawRewrite.RunEffects _ _ -> []
   ReplacementEffect.DrawCountR {} -> []
   ReplacementEffect.InstructionR (InstructionR.MkInstructionR _ _ (InstructionRewrite.Scaled scaling)) -> scalingFilters scaling
@@ -6050,6 +6051,7 @@ chosenQualityFilters quality = case quality of
   ChosenQuality.Word _ -> []
   ChosenQuality.Letter -> []
   ChosenQuality.ExiledCard pile cards -> unframed [Filter.Type.IsExiledWithSource pile, cards]
+  ChosenQuality.CardName names -> unframed [names]
 
 outsideTheGameFramed :: [Filter.Type.Filter Keyword.Keyword] -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 outsideTheGameFramed = fmap ((,) OutsideTheGameFramed)
@@ -7911,7 +7913,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     ps <- S.allPrintings s corpus
     planetarium <- S.printingOf s registry "Planetarium of Wan Shi Tong"
     let face = S.combinedFace planetarium
-        renamed n = face {Face.triggeredAbilities = fmap (\ability -> ability {TriggeredAbility.limit = TriggerLimit.OncePerTurn (SpentOn.TakingInstruction (ClauseIndex.MkClauseIndex n))}) (Face.triggeredAbilities face)}
+        renamed n = face {Face.triggeredAbilities = fmap (\ability -> ability {TriggeredAbility.limit = TriggerLimit.PerTurn (SpentOn.TakingInstruction (ClauseIndex.MkClauseIndex n))}) (Face.triggeredAbilities face)}
         offenders = filter (anyFace cardLimitDangles . Printing.card) ps
     Spec.assertBool s (not (Foldable.null (Face.triggeredAbilities face)) && not (cardLimitDangles face)) "Planetarium's limit names its second clause, and is accepted"
     Spec.assertBool s (not (cardLimitDangles (renamed 0))) "as is one naming its first"

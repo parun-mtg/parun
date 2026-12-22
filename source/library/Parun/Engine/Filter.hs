@@ -120,6 +120,7 @@ import qualified Parun.Types.StickerRef as StickerRef
 import qualified Parun.Types.StoredResult as StoredResult
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
+import qualified Parun.Types.TallyShare as TallyShare
 import qualified Parun.Types.TapCount as TapCount
 import qualified Parun.Types.TapKeyword as TapKeyword
 import qualified Parun.Types.TargetSlot as TargetSlot
@@ -393,6 +394,8 @@ data View = MkView
     -- Combat.blockers is keyed by attacker, and a blocking creature is a MEMBER
     -- of some attacker's set.
     blocking :: Bool,
+    -- CR 506.5: is it blocking, and no other creature?
+    blockingAlone :: Bool,
     -- CR 509.1h: is this candidate a blocked or an unblocked creature right
     -- now, or neither -- not attacking, or blockers not yet declared? Read from
     -- TurnRegisters.combat like the two above, and off the same map `blocking`
@@ -1261,6 +1264,7 @@ nobodyView =
       declaredAttackedBy = Set.empty,
       -- CR 509.1a: only a creature can block, either.
       blocking = False,
+      blockingAlone = False,
       -- CR 509.1h: block status is a status of an ATTACKING creature, and by CR
       -- 506.3 a player never is one.
       blockStatus = Nothing,
@@ -2601,33 +2605,51 @@ compares comparison n t = case comparison of
 
 -- CR 118.3 for a cost exiling objects by their total (Fabrication Foundry's
 -- "one or more ... with total mana value X"): does some subset of at least
--- `fewest` of these values total a number comparing thus to `t`? Values are
--- never negative (CR 202.3), so every value together answers an upward
+-- `fewest` of these shares total a number comparing thus to `t`? A share never
+-- lowers a total (CR 202.3, 205.2a), so every one together answers an upward
 -- comparison, and a bounded one is a search over the totals reachable without
 -- passing `t`.
-someSubsetMeets :: Comparison.Comparison -> Integer -> Natural.Natural -> [Integer] -> Bool
-someSubsetMeets comparison t fewest values =
-  let step seen value =
+someSubsetMeets :: Comparison.Comparison -> Integer -> Natural.Natural -> [TallyShare.TallyShare] -> Bool
+someSubsetMeets comparison t fewest brought =
+  let step seen share =
         Set.union
           seen
           ( Set.fromList
-              (fmap (\(total, count) -> (total + value, min fewest (count + 1))) (filter (\(total, _) -> total + value <= t) (Set.toList seen)))
+              (filter (\(gathered, _) -> gatheredTotal gathered <= t) (fmap (\(gathered, count) -> (gather gathered share, min fewest (count + 1))) (Set.toList seen)))
           )
    in if Foldable.elem comparison [Comparison.AtLeast, Comparison.GreaterThan]
-        then compares comparison (Foldable.sum values) t && List.genericLength values >= fewest
-        else Foldable.any (\(total, count) -> count >= fewest && compares comparison total t) (Set.toList (Foldable.foldl' step (Set.singleton (0, 0)) values))
+        then compares comparison (shareTotal brought) t && List.genericLength brought >= fewest
+        else Foldable.any (\(gathered, count) -> count >= fewest && compares comparison (gatheredTotal gathered) t) (Set.toList (Foldable.foldl' step (Set.singleton (nothingGathered, 0)) brought))
+
+-- What a group's Parun.Types.TallyShares come to together: the amounts added
+-- up, and the card types held, each once (CR 205.2a).
+shareTotal :: [TallyShare.TallyShare] -> Integer
+shareTotal = gatheredTotal . Foldable.foldl' gather nothingGathered
+
+-- `shareTotal`'s running state: the sum so far, and the card types so far.
+nothingGathered :: (Integer, Set.Set CardType.CardType)
+nothingGathered = (0, Set.empty)
+
+gather :: (Integer, Set.Set CardType.CardType) -> TallyShare.TallyShare -> (Integer, Set.Set CardType.CardType)
+gather (amount, types) share = case share of
+  TallyShare.Amount n -> (amount + n, types)
+  TallyShare.Holds held -> (amount, Set.union types held)
+
+gatheredTotal :: (Integer, Set.Set CardType.CardType) -> Integer
+gatheredTotal (amount, types) = amount + toInteger (Set.size types)
 
 -- The subsets `someSubsetMeets` asks after, each in the items' order, one
 -- taking an item listed before one leaving it.
-meetingSubsets :: Comparison.Comparison -> Integer -> Natural.Natural -> [(a, Integer)] -> [[a]]
+meetingSubsets :: Comparison.Comparison -> Integer -> Natural.Natural -> [(a, TallyShare.TallyShare)] -> [[a]]
 meetingSubsets comparison t fewest =
   let bounded = Foldable.notElem comparison [Comparison.AtLeast, Comparison.GreaterThan]
-      go total count items = case items of
-        [] -> Monad.guard ((count >= fewest) && compares comparison total t) *> [[]]
-        (item, value) : later ->
-          let taken = if bounded && total + value > t then [] else fmap (item :) (go (total + value) (count + 1 :: Natural.Natural) later)
-           in taken <> go total count later
-   in go 0 0
+      go gathered count items = case items of
+        [] -> Monad.guard ((count >= fewest) && compares comparison (gatheredTotal gathered) t) *> [[]]
+        (item, share) : later ->
+          let grown = gather gathered share
+              taken = if bounded && gatheredTotal grown > t then [] else fmap (item :) (go grown (count + 1 :: Natural.Natural) later)
+           in taken <> go gathered count later
+   in go nothingGathered 0
 
 -- A whole number's parity, zero being even (Void Winnower's and Gollum, Riddle
 -- Master's reminder text).

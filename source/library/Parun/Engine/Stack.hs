@@ -790,15 +790,20 @@ functionsOnBattlefield subtypes modification = case modification of
 -- whose granter has left (CR 611.3a-b): CR 611.3d keeps only an ability that
 -- "functions only on the battlefield", which is blitz's haste and draw and not
 -- its sacrifice (CR 702.152a), so the row it stores is read past
--- (Event.withoutCastForGrant). The scenarios
+-- (Event.withoutCastForGrant). Of two equal instances, only the one paid for
+-- (Object.castInstance, CR 702.152b) counts. The scenarios
 -- cr-707-10-a-double-major-copy-of-a-caldaia-blitzed-giant-gets-neither-haste-nor-sacrifice
 -- and cr-611-3d-a-hill-giant-blitzed-under-henzie-has-haste-and-draws-after-henzie-dies
--- prove them.
+-- prove them, and cr-702-152b-a-hill-giant-blitzed-for-henzie-s-instance-stays-once-henzie-dies
+-- the instance.
 armBecame :: ObjectId.ObjectId -> Object.Object -> GameState.GameState -> Seq.Seq ObjectId.ObjectId -> Game.Type.Game ()
 armBecame oid obj gs1 arrivals = do
   gs <- State.get
   let permanents = filter (\arrival -> fmap Object.zone (Game.lookupObject arrival gs) == Just Zone.Battlefield) (Foldable.toList arrivals)
-      stillHas keyword = Map.member keyword (Projection.keywordsOf oid (Event.withoutCastForGrant (Object.castUsing obj) oid gs1))
+      onStack = Event.withoutCastForGrant (Object.castUsing obj) oid gs1
+      stillHas keyword = case Object.castInstance obj of
+        Just which -> Foldable.elem which (Projection.keywordInstances keyword oid onStack)
+        Nothing -> Map.member keyword (Projection.keywordsOf oid onStack)
       ability = Keyword.resolutionDelayedAbility (Monad.mfilter stillHas (Object.castUsing obj)) >>= Keyword.mintedDelayedAbility
       arm delayed permanent g = Event.armDelayed DelayedKind.Ordinary delayed (Projection.delayedSnapshotOf oid gs1) oid (Game.acquisitionOf oid g) Nothing (Resolve.spellController obj oid gs1) (Map.singleton Keyword.becameSlot (Binding.toObject permanent)) (Just TurnWindow.AnyTurn) Nothing g
       -- CR 603.7g: a delayed ability the cast itself created

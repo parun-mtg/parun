@@ -95,6 +95,7 @@ import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
 import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
+import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.Clash as Clash
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Cloak as Cloak
@@ -1864,7 +1865,7 @@ replacementRowReads re = case re of
   ReplacementEffect.TokenR (TokenR.MkTokenR pat _ plus _) -> (TokenPattern.whatToken pat : foldMap tokenPlusReads plus, [])
   ReplacementEffect.TurnUpR (TurnUpR.MkTurnUpR pat _ _ rewrite) -> addFilter pat (turnUpRewriteReads rewrite)
   ReplacementEffect.AttachR (AttachR.MkAttachR pat (AttachRewrite.AsCopy asCopy)) -> addFilter pat (asCopyReads asCopy)
-  ReplacementEffect.AttachR (AttachR.MkAttachR pat (AttachRewrite.ChooseQuality _)) -> ([pat], [])
+  ReplacementEffect.AttachR (AttachR.MkAttachR pat (AttachRewrite.ChooseQuality quality)) -> (pat : chosenQualityReads quality, [])
   -- The effects are replacementRowEffects' answer.
   ReplacementEffect.TransformR (TransformR.MkTransformR pat _) -> ([pat], [])
   ReplacementEffect.SetInMotionR _ -> ([], [])
@@ -1923,10 +1924,9 @@ entryRewriteReads rewrite = case rewrite of
   EntryRewrite.AsCopy asCopy -> asCopyReads asCopy
   EntryRewrite.ChoiceOf _ -> ([], [])
   EntryRewrite.ChoiceByCoinFlip _ -> ([], [])
-  EntryRewrite.ChooseQuality {} -> ([], [])
+  EntryRewrite.ChooseQuality _ quality -> (chosenQualityReads quality, [])
   EntryRewrite.ChoosePlayer _ -> ([], [])
   EntryRewrite.ChooseCardNames restriction -> ([restriction], [])
-  EntryRewrite.ChooseCardName restriction -> ([restriction], [])
   -- CR 614.1c's count per kind, evaluated as the row applies and against the ROW's
   -- Context (Parun.Engine.Event's WithCounters arm), so a Quantity.InSlot in one
   -- reads the captured map. The KINDS beside them cannot name a slot.
@@ -2043,7 +2043,7 @@ drawRewriteReads rewrite = case rewrite of
   DrawRewrite.RevealUntilChosenKind _ -> ([], [])
   DrawRewrite.DrawInstead _ -> ([], [])
   DrawRewrite.DiscardThenDrawOrMill -> ([], [])
-  DrawRewrite.KeepOneOfTopThenDraw quantity -> ([], [quantity])
+  DrawRewrite.KeepOneOfTopThenDraw keep -> ([], Foldable.toList keep)
   DrawRewrite.RunEffects _ _ -> ([], [])
 
 -- The slots a player effect's own Filters read (a Filter.IsBound), through
@@ -2218,6 +2218,10 @@ replacementRowEffects re = case re of
   -- CR 614.10b's action after a skip (Time Vault).
   ReplacementEffect.PhaseR r -> (case PhaseR.rewrite r of PhaseRewrite.Skip -> []; PhaseRewrite.MaySkipFor effects -> Foldable.toList effects)
 
+-- The filters a choice of a quality reads (Children.chosenQualityChildren).
+chosenQualityReads :: ChosenQuality.ChosenQuality Keyword.Type.Keyword -> [Filter.Type.Filter Keyword.Type.Keyword]
+chosenQualityReads = Functor.getConst . Children.chosenQualityChildren (const (Functor.Const [])) (const (Functor.Const [])) (\filter_ -> Functor.Const [filter_])
+
 -- The program an ENTRY rewrite runs. entryRewriteReads' discipline: no wildcard,
 -- so a second arm that nests one is asked here rather than losing its reads.
 entryRewriteEffects :: EntryRewrite.EntryRewrite (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
@@ -2232,7 +2236,6 @@ entryRewriteEffects rewrite = case rewrite of
   EntryRewrite.ChooseQuality {} -> []
   EntryRewrite.ChoosePlayer _ -> []
   EntryRewrite.ChooseCardNames _ -> []
-  EntryRewrite.ChooseCardName _ -> []
   EntryRewrite.WithCounters _ -> []
   EntryRewrite.ChoiceOfCounters _ -> []
   EntryRewrite.EntersWith _ -> []

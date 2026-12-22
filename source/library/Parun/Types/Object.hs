@@ -293,8 +293,9 @@ data Object = MkObject
     -- Filter.HasChosenCardType off the effect's SOURCE. Not a copiable value and per-incarnation, for chosenColors's
     -- reasons.
     chosenCardType :: Map.Map Acquisition.Acquisition (NonEmpty.NonEmpty CardType.CardType),
-    -- | CR 201.4: the card names chosen for this object, keyed by who chose each. THREE moments
-    -- write it -- CR 614.1c's as-enters choice (Null Chamber), CR 608.2d's
+    -- | CR 201.4: the card names chosen for this object, keyed by who chose each. FOUR moments
+    -- write it -- CR 614.1c's as-enters choice (Null Chamber), CR 607.2d's as it
+    -- becomes attached (Psychic Paper), CR 608.2d's
     -- on-resolution one (Ancient Vendetta) and CR 702.106a's hidden agenda
     -- (Immediate Action) -- and every reader asks the effect's SOURCE,
     -- chosenColors's direction.
@@ -306,7 +307,7 @@ data Object = MkObject
     -- never chose, which matches no card at all (CR 201.2a). Not a copiable value
     -- and per-incarnation, for chosenColors's reasons.
     --
-    -- ASSIGNED by both writers and never added to, which keeps one choice in force
+    -- ASSIGNED by every writer and never added to, which keeps one choice in force
     -- for a PERMANENT that chooses on two separate resolutions: the later one is
     -- the whole of what "the chosen name" then means (Petra Sphinx activated
     -- twice, Parun.ResolveSpec).
@@ -914,6 +915,11 @@ data Object = MkObject
     -- and blitz's record and drops escape's (CR 702.138b) and web-slinging's --
     -- Parun.Engine.Keyword.copiedCastUsing.
     castUsing :: Maybe Keyword.Keyword,
+    -- | CR 702.152b: which of the spell's instances of `castUsing` was paid
+    -- for, where Parun.Types.CandidateCost's `instanced` says. Carried,
+    -- cleared and copied with `castUsing`. Read by Parun.Engine.Stack's
+    -- armBecame.
+    castInstance :: Maybe KeywordInstance.KeywordInstance,
     -- | CR 400.7: the rule-702 keyword whose ability's effect put this
     -- permanent onto the battlefield -- Malfegor Avatar's "if it was unearthed"
     -- (CR 702.84a). Stamped by Parun.Engine.Resolve.Arms.Zones's
@@ -1210,6 +1216,7 @@ new o s z t =
       -- CR 400.7d's exception is written back by
       -- Parun.Engine.Event.Core.changeZoneAttaching's mkObj.
       castUsing = Nothing,
+      castInstance = Nothing,
       enteredUsing = Nothing,
       -- CR 400.7g's carry ends with the spell: the rule names the object the
       -- card became ON THE STACK, and nothing writes it back.

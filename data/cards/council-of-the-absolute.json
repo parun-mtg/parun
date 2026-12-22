@@ -80,25 +80,30 @@
                 "type": "IsSource"
               },
               "rewrite": {
-                "type": "ChooseCardName",
+                "type": "ChooseQuality",
                 "value": {
-                  "type": "And",
-                  "value": [
-                    {
-                      "type": "Not",
-                      "value": {
-                        "type": "HasCardType",
-                        "value": "Creature"
-                      }
-                    },
-                    {
-                      "type": "Not",
-                      "value": {
-                        "type": "HasCardType",
-                        "value": "Land"
-                      }
+                  "quality": {
+                    "type": "CardName",
+                    "value": {
+                      "type": "And",
+                      "value": [
+                        {
+                          "type": "Not",
+                          "value": {
+                            "type": "HasCardType",
+                            "value": "Creature"
+                          }
+                        },
+                        {
+                          "type": "Not",
+                          "value": {
+                            "type": "HasCardType",
+                            "value": "Land"
+                          }
+                        }
+                      ]
                     }
-                  ]
+                  }
                 }
               }
             }

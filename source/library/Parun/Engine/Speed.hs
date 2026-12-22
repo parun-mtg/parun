@@ -141,7 +141,7 @@ increaseAbility =
       -- the data because the rule states it, and enforced from there like every
       -- other rider: Event.withinTriggerLimit reads the CR 603.3b log, which
       -- records a sourceless trigger under its controller.
-      TriggeredAbility.limit = TriggerLimit.OncePerTurn SpentOn.Triggering
+      TriggeredAbility.limit = TriggerLimit.PerTurn (SpentOn.Triggering 1)
     }
 
 -- | CR 702.179d's "whenever one or more opponents lose life during your turn".
@@ -155,7 +155,8 @@ opponentsLoseLifeDuringYourTurn =
         LifeTrigger.batching = Batching.OneOrMore,
         LifeTrigger.frequency = TriggerFrequency.EveryTime,
         LifeTrigger.exactly = Nothing,
-        LifeTrigger.whichCause = Nothing
+        LifeTrigger.whichCause = Nothing,
+        LifeTrigger.playerWho = Nothing
       }
 
 -- | CR 702.179d's "if your speed is less than 4", as the Condition both checks

@@ -74,6 +74,7 @@ afterWalk discoverer n =
         CastOffer.MkCastOffer
           { CastOffer.transformed = False,
             CastOffer.withoutPayingManaCost = True,
+            CastOffer.payingManaValue = Nothing,
             CastOffer.payingInstead = Nothing,
             CastOffer.spending = ManaSpending.AsProduced,
             CastOffer.restriction = Just (atMost n),

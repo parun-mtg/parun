@@ -79,6 +79,7 @@ spec s registry = Spec.describe s "Adventure" $ do
           CastOffer.MkCastOffer
             { CastOffer.transformed = False,
               CastOffer.withoutPayingManaCost = True,
+              CastOffer.payingManaValue = Nothing,
               CastOffer.payingInstead = Nothing,
               CastOffer.spending = ManaSpending.AsProduced,
               CastOffer.restriction = Just (Filter.Type.Measures (Measures.MkMeasures Measure.ManaValue Comparison.LessThan (Operand.OfSource Measure.ManaValue))),

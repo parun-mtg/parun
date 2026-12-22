@@ -74,6 +74,8 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterLink as CounterLink
 import qualified Parun.Types.CounterLinked as CounterLinked
 import qualified Parun.Types.Countering as Countering
+import qualified Parun.Types.DamageEvent as DamageEvent
+import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryLink as EntryLink
 import qualified Parun.Types.ExileLink as ExileLink
@@ -181,6 +183,22 @@ spec s registry = Spec.describe s "a fragmented loop (CR 733.3)" $ do
            in Fragmented.lapIsRead (Fragmented.digest gs2) (S.withEvents [GameEvent.SpellCast cast] gs2)
     Spec.assertEqWith s "CR 733.3 Backdraft reads the lap's cast" (lap (Just backdraft)) True
     Spec.assertEqWith s "CR 733.3 with no reader the lap's cast is unread" (lap Nothing) False
+
+  Spec.it s "a first-time damage trigger reads the damage a lap appends" $ do
+    bears <- S.printingOf s registry "Grizzly Bears"
+    hercules <- S.printingOf s registry "Hercules, Olympian Hero"
+    stensia <- S.printingOf s registry "Stensia"
+    -- A lap in which a Grizzly Bears deals bob 2 appends one damage event to
+    -- the log (CR 120.1). Hercules and Stensia, in alice's library, each ask
+    -- for the turn's first, so the lap is read; without them, nothing reads it.
+    let lap reader =
+          let (bearsId, gs1) = S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers)
+              gs2 = maybe gs1 (\printing -> snd (S.addLibraryCard printing S.alice gs1)) reader
+              hit = DamageEvent.MkDamageEvent bearsId (Recipient.ToPlayer S.bob) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing DamageKind.Noncombat False
+           in Fragmented.lapIsRead (Fragmented.digest gs2) (S.withEvents [GameEvent.DamageDealt hit] gs2)
+    Spec.assertEqWith s "CR 733.3 Hercules reads the lap's damage" (lap (Just hercules)) True
+    Spec.assertEqWith s "CR 733.3 Stensia reads the lap's damage" (lap (Just stensia)) True
+    Spec.assertEqWith s "CR 733.3 with no reader the lap's damage is unread" (lap Nothing) False
 
   Spec.it s "a parity filter on the cast ordinal reads the turn's casts, by id" $ do
     -- A doctored filter: data/cards/, 2026-12-21, writes MeasureParity only of

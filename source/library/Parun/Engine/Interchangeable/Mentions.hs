@@ -1401,9 +1401,9 @@ triggerFrequencyNames asking events x = case x of
 triggerLimitNames :: (Monoid r) => Asking r -> TriggerLimit.TriggerLimit -> r
 triggerLimitNames asking x = case x of
   TriggerLimit.Unlimited -> mempty
-  TriggerLimit.OncePerTurn SpentOn.Triggering -> history asking HistoryRead.Triggers
+  TriggerLimit.PerTurn (SpentOn.Triggering _) -> history asking HistoryRead.Triggers
   -- TurnRegisters.instructionsTakenThisTurn, which Parun.Engine.Fragmented.digest keeps.
-  TriggerLimit.OncePerTurn (SpentOn.TakingInstruction _) -> mempty
+  TriggerLimit.PerTurn (SpentOn.TakingInstruction _) -> mempty
   -- History.triggeredThisGame, which Parun.Engine.Fragmented.digest keeps.
   TriggerLimit.OncePerGame -> mempty
 

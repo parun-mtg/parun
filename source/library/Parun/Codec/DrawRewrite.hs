@@ -6,6 +6,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Typeable as Typeable
 import qualified Parun.Codec.CardSelection as CardSelection
 import qualified Parun.Codec.FromOutsideTheGame as FromOutsideTheGame
+import qualified Parun.Codec.KeepOneOfTop as KeepOneOfTop
 import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
@@ -26,7 +27,7 @@ codec effectCodec =
       Arm.payload "RevealUntilChosenKind" CardSelection.codec DrawRewrite.RevealUntilChosenKind (\x -> case x of DrawRewrite.RevealUntilChosenKind y -> Just y; _ -> Nothing),
       Arm.payload "DrawInstead" Common.natural DrawRewrite.DrawInstead (\x -> case x of DrawRewrite.DrawInstead y -> Just y; _ -> Nothing),
       Arm.nullary "DiscardThenDrawOrMill" DrawRewrite.DiscardThenDrawOrMill,
-      Arm.payload "KeepOneOfTopThenDraw" Quantity.codec DrawRewrite.KeepOneOfTopThenDraw (\x -> case x of DrawRewrite.KeepOneOfTopThenDraw y -> Just y; _ -> Nothing),
+      Arm.payload "KeepOneOfTopThenDraw" (KeepOneOfTop.codec Quantity.codec) DrawRewrite.KeepOneOfTopThenDraw (\x -> case x of DrawRewrite.KeepOneOfTopThenDraw y -> Just y; _ -> Nothing),
       Arm.payload "RunEffects" (runEffects effectCodec) (uncurry DrawRewrite.RunEffects) (\x -> case x of DrawRewrite.RunEffects optional effects -> Just (optional, effects); _ -> Nothing)
     ]
 

@@ -216,7 +216,10 @@
                           },
                           "modification": {
                             "type": "SetName",
-                            "value": "Mileva, the Stalwart"
+                            "value": {
+                              "type": "Printed",
+                              "value": "Mileva, the Stalwart"
+                            }
                           },
                           "ref": {
                             "type": "InSlot",

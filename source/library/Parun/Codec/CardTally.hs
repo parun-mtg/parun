@@ -13,10 +13,12 @@ codec =
   Arm.tagged
     tagOf
     [ Arm.nullary "ManaValue" CardTally.ManaValue,
-      Arm.payload "ManaSymbolsOf" Color.codec CardTally.ManaSymbolsOf (\x -> case x of CardTally.ManaSymbolsOf y -> Just y; _ -> Nothing)
+      Arm.payload "ManaSymbolsOf" Color.codec CardTally.ManaSymbolsOf (\x -> case x of CardTally.ManaSymbolsOf y -> Just y; _ -> Nothing),
+      Arm.nullary "CardTypes" CardTally.CardTypes
     ]
 
 tagOf :: CardTally.CardTally -> String
 tagOf x = case x of
   CardTally.ManaValue {} -> "ManaValue"
   CardTally.ManaSymbolsOf {} -> "ManaSymbolsOf"
+  CardTally.CardTypes {} -> "CardTypes"

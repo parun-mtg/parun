@@ -129,6 +129,8 @@ printed self keyword = case keyword of
   Keyword.Flying -> [Text.pack "Flying"]
   Keyword.Haste -> [Text.pack "Haste"]
   Keyword.Hexproof Nothing -> [Text.pack "Hexproof"]
+  -- CR 113.3's two kinds that go on the stack (Volatile Stormdrake).
+  Keyword.Hexproof (Just Filter.Type.IsAbility) -> [Text.pack "Hexproof from activated and triggered abilities"]
   Keyword.Hexproof (Just f) -> fmap (Text.pack "Hexproof from " <>) (quality self f)
   Keyword.Indestructible -> [Text.pack "Indestructible"]
   Keyword.Intimidate -> [Text.pack "Intimidate"]

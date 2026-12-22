@@ -69,6 +69,7 @@ import qualified Parun.Types.BallotChoice as BallotChoice
 import qualified Parun.Types.Board as Board
 import qualified Parun.Types.CandidateCost as CandidateCost
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.CardTally as CardTally
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoosePawprints as ChoosePawprints
 import qualified Parun.Types.ClauseIndex as ClauseIndex
@@ -103,6 +104,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GraveyardArrangement as GraveyardArrangement
 import qualified Parun.Types.HandActionIndex as HandActionIndex
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.KickerDecision as KickerDecision
 import qualified Parun.Types.Label as Label
 import qualified Parun.Types.LandOrNonland as LandOrNonland
@@ -154,11 +156,13 @@ import qualified Parun.Types.Staged as Staged
 import qualified Parun.Types.StoredResult as StoredResult
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
+import qualified Parun.Types.TallyShare as TallyShare
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TargetCount as TargetCount
 import qualified Parun.Types.TeamId as TeamId
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.ThrowResult as ThrowResult
+import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
@@ -288,6 +292,12 @@ spec s registry = Spec.describe s "Protocol" $ do
         spending = PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseCost (Decider.MkDecider S.alice) S.alice oid [CandidateCost.plain Nothing cost, (CandidateCost.plain Nothing cost) {CandidateCost.granted = Just (FreeCast.price grant, [], Just (space, grant))}] Seq.empty CostStep.Elsewhere)
     Spec.assertEqWith s "CR 118.9 the budgets spent" (field "spending" spending) (Just (R.Array [R.Null, Reply.encode Reply.object Protocol.namer space]))
     Spec.assertEqWith s "and none where no candidate spends one" (field "spending" choosing) Nothing
+    -- CR 702.152b: whose effect granted each instance, only where equal candidates differ in that.
+    let blitzed which = (CandidateCost.plain (Just blitz) cost) {CandidateCost.instanced = Just which}
+        granted = KeywordInstance.Granted space (Timestamp.MkTimestamp 3) 1
+        instances whiches = PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseCost (Decider.MkDecider S.alice) S.alice oid (CandidateCost.plain Nothing cost : fmap blitzed whiches) Seq.empty CostStep.Elsewhere)
+    Spec.assertEqWith s "CR 702.152b the granters" (field "granters" (instances [KeywordInstance.Own 1, granted])) (Just (R.Array [R.Null, R.Null, Reply.encode Reply.object Protocol.namer space]))
+    Spec.assertEqWith s "and none for a lone instance" (field "granters" (instances [granted])) Nothing
 
   Spec.it s "CR 101.4b / 608.2f a may offers what earlier seats answered, and a loop's offer to pay names its member or number" $ do
     let oid = ObjectId.MkObjectId 7
@@ -465,6 +475,7 @@ spec s registry = Spec.describe s "Protocol" $ do
     Spec.assertEqWith s "no more than there are" (bounds (Prompt.ChooseTaps alice S.alice o7 TapState.Tapped [o9] 2)) [Just (PromptOffer.object Protocol.namer o7), Just (R.Number 1), Just (R.Number 1)]
     Spec.assertEqWith s "CR 702.167a one or more is a least" (bounds (Prompt.ChooseMaterials alice S.alice o7 [o9, o11] 1 True)) [Just (PromptOffer.object Protocol.namer o7), Just (R.Number 1), Nothing]
     Spec.assertEqWith s "CR 702.122a a power threshold, unbounded, each candidate's power told" (fmap (\key -> field key (PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseForTotalPower alice S.alice o7 TotalPowerAct.Tap [(o9, 4), (o11, 1)] 3))) ["power", "least", "most", "counts"]) [Just (R.Number 3), Nothing, Nothing, Just (R.Array [R.Number 4, R.Number 1])]
+    Spec.assertEqWith s "CR 205.2a a card type threshold, each candidate's types told" (fmap (\key -> field key (PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseExilesTotalling alice S.alice o7 CardTally.CardTypes [(o9, TallyShare.Holds (Set.fromList [CardType.Artifact, CardType.Land])), (o11, TallyShare.Holds (Set.singleton CardType.Instant))] Comparison.AtLeast 3 0))) ["cardTypes", "least", "counts"]) [Just (R.Number 3), Nothing, Just (R.Array [R.Array [R.Text (Text.pack "Artifact"), R.Text (Text.pack "Land")], R.Array [R.Text (Text.pack "Instant")]])]
     Spec.assertEqWith s "any number up to the most" (bounds (Prompt.ChooseAnyNumber alice S.alice o7 AnyNumberOf.ToExile [o9, o11] (Just 1) Seq.empty)) [Just (PromptOffer.object Protocol.namer o7), Just (R.Number 0), Just (R.Number 1)]
     Spec.assertEqWith s "CR 608.2d one loop member is exactly one" (bounds (Prompt.ChooseLoopMembers alice S.alice o7 LoopMembers.One [Recipient.ToCreature o9, Recipient.ToPlayer S.bob])) [Just (PromptOffer.object Protocol.namer o7), Just (R.Number 1), Just (R.Number 1)]
     Spec.assertEqWith s "recipients read back as the answer" (fmap (Protocol.decodeAnswer loop . R.Array) (field "among" (PromptOffer.offerOf Protocol.namer gs loop) >>= arrayOf)) (Just (Right (Set.fromList [Recipient.ToCreature o9, Recipient.ToPlayer S.bob])))

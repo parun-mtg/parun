@@ -1020,6 +1020,8 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
                         Object.acquisition = Acquisition.Own,
                         -- CR 707.10 copies the alternative cost, but a copy isn't
                         -- CAST, so it keeps evoke's record and not escape's.
+                        -- Object.castInstance comes over with it: a copy lacking
+                        -- that instance (CR 707.2) arms nothing.
                         Object.castUsing = Keyword.copiedCastUsing (Object.castUsing obj),
                         -- CR 707.10: a copy isn't cast, so it was cast from no zone
                         -- (Filter.WasCastFrom). data/scenarios/planechase/cr-707-10-a-double-major-copy-of-a-caldaia-blitzed-giant-gets-neither-haste-nor-sacrifice.json
@@ -1400,8 +1402,8 @@ bakeAmount evaluate re =
         ReplacementEffect.DamageR damage@DamageR.MkDamageR {DamageR.rewrite = DamageRewrite.Scale (Scaling.AddMore quantity)}
           | Just literal <- settled quantity ->
               ReplacementEffect.DamageR damage {DamageR.rewrite = DamageRewrite.Scale (Scaling.AddMore literal)}
-        ReplacementEffect.DrawR draw@DrawR.MkDrawR {DrawR.rewrite = DrawRewrite.KeepOneOfTopThenDraw quantity}
-          | Just literal <- settled quantity ->
+        ReplacementEffect.DrawR draw@DrawR.MkDrawR {DrawR.rewrite = DrawRewrite.KeepOneOfTopThenDraw keep}
+          | Just literal <- traverse settled keep ->
               ReplacementEffect.DrawR draw {DrawR.rewrite = DrawRewrite.KeepOneOfTopThenDraw literal}
         ReplacementEffect.EntryR entry@EntryR.MkEntryR {EntryR.rewrite = EntryRewrite.WithCounters (WithCounters.MkWithCounters counters)} ->
           ReplacementEffect.EntryR entry {EntryR.rewrite = EntryRewrite.WithCounters (WithCounters.MkWithCounters (fmap (\quantity -> Maybe.fromMaybe quantity (settled quantity)) counters))}

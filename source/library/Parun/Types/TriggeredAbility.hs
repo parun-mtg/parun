@@ -39,7 +39,8 @@ data TriggeredAbility card ability = MkTriggeredAbility
     -- Strucker, HYDRA Overlord's "Do this only once each turn". A rider on the
     -- ABILITY rather than a narrowing of the event, which is why it sits here and
     -- not in the TriggerCondition beside it: the condition still matches every
-    -- occurrence, and the rider says the ability declines all but the first.
+    -- occurrence, and the rider says the ability declines all but the first, or
+    -- the first two under Nadu, Winged Wisdom's "only twice each turn".
     -- Unlimited for every ability that prints no such rider.
     --
     -- Enforced at Parun.Engine.Event.Limit.withinTriggerLimit, off the turn-scoped log

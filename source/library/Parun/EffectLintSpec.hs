@@ -537,8 +537,8 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.NotedNumber _ -> False
   Quantity.Type.ManaSpent _ -> False
   Quantity.Type.WasToken -> False
-  Quantity.Type.WasAttacking -> False
-  Quantity.Type.WasBlocking -> False
+  Quantity.Type.WasAttacking _ -> False
+  Quantity.Type.WasBlocking _ -> False
   Quantity.Type.WasBlockedThisTurn -> False
   Quantity.Type.Convokers -> False
   Quantity.Type.ControlGained {} -> False

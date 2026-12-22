@@ -55,6 +55,7 @@ import qualified Parun.Types.PaymentDecision as PaymentDecision
 import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.RollAdjustment as RollAdjustment
+import qualified Parun.Types.TallyShare as TallyShare
 import qualified Parun.Types.TargetCount as TargetCount
 import qualified Parun.Types.TimeTravelChoice as TimeTravelChoice
 import qualified Parun.Types.XDecision as XDecision
@@ -133,7 +134,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   -- the threshold, judged by the values the prompt carries.
   Prompt.ChooseForTotalPower _ _ _ _ candidates power -> fmap (maybe (Replay.defaultAnswer (Asked.prompt asked)) Set.fromList) (reaching (toInteger power) candidates)
   Prompt.ChooseExilesTotalling _ _ _ _ candidates comparison total fewest
-    | comparison == Comparison.AtLeast && fewest == 0 -> fmap (maybe (Replay.defaultAnswer (Asked.prompt asked)) Set.fromList) (reaching (toInteger total) candidates)
+    | comparison == Comparison.AtLeast && fewest == 0 -> fmap (maybe (Replay.defaultAnswer (Asked.prompt asked)) Set.fromList) (tallying (toInteger total) candidates)
     -- Fabrication Foundry's exact total: the first subset meeting it, out of
     -- the candidates shuffled.
     | otherwise -> fmap (maybe (Replay.defaultAnswer (Asked.prompt asked)) Set.fromList . Maybe.listToMaybe . Filter.meetingSubsets comparison (toInteger total) fewest) (Generator.shuffle candidates)
@@ -446,6 +447,34 @@ reaching threshold candidates =
    in if NonEmpty.head counts threshold == 0
         then pure Nothing
         else fmap Just (walk threshold (zip candidates (NonEmpty.tail counts)))
+
+-- | `reaching`'s draw over Parun.Types.TallyShares: a subset whose total is at
+-- least the threshold, each such subset equally likely, or Nothing.
+tallying :: (Monad m) => Integer -> [(a, TallyShare.TallyShare)] -> State.StateT Generator.Type.Generator m (Maybe [a])
+tallying threshold candidates =
+  let grow seen (_, share) = Set.union seen (Set.map (\gathered -> Filter.gather gathered share) seen)
+      -- What the candidates before each one can have gathered.
+      befores = List.scanl' grow (Set.singleton Filter.nothingGathered) candidates
+      met gathered = if Filter.gatheredTotal gathered >= threshold then 1 else 0 :: Natural.Type.Natural
+      -- How many subsets of the candidates from each one on meet the threshold,
+      -- given what was gathered before it.
+      waysFrom pending = case pending of
+        [] -> pure met
+        ((_, share), before) : rest ->
+          let later@(next :| _) = waysFrom rest
+              table = Map.fromSet (\gathered -> next gathered + next (Filter.gather gathered share)) before
+           in NonEmpty.cons (\gathered -> Map.findWithDefault 0 gathered table) later
+      ways = waysFrom (zip candidates befores)
+      walk gathered pending = case pending of
+        [] -> pure []
+        ((candidate, share), later) : rest -> do
+          let grown = Filter.gather gathered share
+              kept = later grown
+          draw <- Generator.between 0 (kept + later gathered - 1)
+          if draw < kept then fmap (candidate :) (walk grown rest) else walk gathered rest
+   in if NonEmpty.head ways Filter.nothingGathered == 0
+        then pure Nothing
+        else fmap Just (walk Filter.nothingGathered (zip candidates (NonEmpty.tail ways)))
 
 -- | For each suffix of the values, the whole list first and the empty one
 -- last, how many of its subsets sum to at least a total.
