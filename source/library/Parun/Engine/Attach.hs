@@ -373,6 +373,7 @@ showingFace shown subject gs = case shown of
 -- by a member's entry, on the live board `gs`? Not one of the group's own: an
 -- arrival (`batch`), a member still to move (Scratch.enteringPending) or the
 -- card one was (CR 400.7), which the board the group began on still holds.
+-- docs/decisions/whether-animate-dead-can-enchant-a-creature-card-returning-beside-it.md.
 hostStands :: Set.Set ObjectId.ObjectId -> GameState.GameState -> Recipient.Recipient -> Bool
 hostStands batch gs host = case Recipient.objectOf host of
   Nothing -> True
