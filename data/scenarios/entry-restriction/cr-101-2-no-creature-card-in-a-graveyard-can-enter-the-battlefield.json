@@ -64,30 +64,8 @@
     "step": "PrecombatMain"
   },
   "description": "CR 101.2 no creature card in a graveyard can enter the battlefield",
-  "note": "Grafdigger's Cage's prohibition beats Exhume's instruction to put, but the sorcery still has each player choose (CR 608.2d), so both prompts are asked; each chosen card stays in its graveyard (CR 400.4a). The control beside it, Titania's Song, differs in what strips the Cage.",
+  "note": "Grafdigger's Cage's prohibition beats Exhume's instruction to put, so no card is an option for either player's choice (CR 608.2d) and neither is asked; each card stays in its graveyard (CR 400.4a). The control beside it, Titania's Song, differs in what strips the Cage.",
   "timeline": [
-    {
-      "do": {
-        "Answer": {
-          "prompt": "ChooseCardInGraveyard",
-          "with": "$maiden"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Answer": {
-          "prompt": "ChooseCardInGraveyard",
-          "with": "$wraith"
-        }
-      },
-      "player": "bob",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
     {
       "do": {
         "Cast": {
@@ -183,14 +161,6 @@
             [
               "alice",
               "ChooseExtraManaSource"
-            ],
-            [
-              "alice",
-              "ChooseCardInGraveyard"
-            ],
-            [
-              "bob",
-              "ChooseCardInGraveyard"
             ]
           ],
           "of": "Asked"
