@@ -4033,7 +4033,8 @@ castWays rides pid oid origin face gs castFor =
       own = if origin == CastOrigin.FromZone Zone.Graveyard && PlayerEffect.inGraveyardAsYours pid oid gs then ownPayingWays pid oid face gs else []
       -- CR 601.3: whether the card's own permission spends a budget of plays,
       -- so that a cast under another differs from one under it. Not one stating
-      -- an alternative cost (CR 118.9), which no other permission lends.
+      -- an alternative cost (CR 118.9), which no other permission lends: a
+      -- regression fence, no card in data/cards/ opening such a card twice.
       budgeted = case Expiry.openPermissions pid oid gs of
         permission : _ -> Maybe.isJust (ExilePlayPermission.budget permission) && Maybe.isNothing (ExilePlayPermission.alternativeCost permission)
         [] -> False

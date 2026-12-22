@@ -74,7 +74,7 @@
       }
     }
   ],
-  "note": "Locke, Treasure Hunter's ruling of 2025-06-06. The Knight is in both permissions, so which it is cast under is asked; its pair answers Locke's.",
+  "note": "Locke, Treasure Hunter's ruling of 2025-06-06. The Knight is in both permissions, so which it is cast under is asked; its pair answers Locke's. Haakon's is offered first, the way that spends nothing.",
   "timeline": [
     {
       "do": {
@@ -100,6 +100,41 @@
       "player": "alice",
       "step": "PostcombatMain",
       "turn": 1
+    },
+    {
+      "turn": 1,
+      "step": "PostcombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChoosePlayPermission",
+            "offer": {
+              "source": "Black Knight",
+              "options": [
+                [
+                  "$haakon",
+                  {
+                    "from": {
+                      "zone": "Graveyard",
+                      "player": {
+                        "type": "Relative",
+                        "value": "You"
+                      }
+                    },
+                    "matching": {
+                      "type": "HasSubtype",
+                      "value": "Knight"
+                    }
+                  }
+                ],
+                null
+              ]
+            }
+          }
+        }
+      }
     },
     {
       "do": {
