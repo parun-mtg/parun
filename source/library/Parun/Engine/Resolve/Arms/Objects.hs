@@ -2167,7 +2167,7 @@ createEmblem resolving source controller legal (CreateEmblem.MkCreateEmblem card
     Foldable.for_ minted $ \emblem ->
       State.modify' (\g -> Game.handChoices (Game.readingAcquisition resolving source g source) source emblem g {GameState.objects = Map.adjust (\o -> o {Object.creator = Just source}) emblem (GameState.objects g)})
 
-becomeMonarch :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Crowned.Crowned MonarchTarget.MonarchTarget -> Game.Type.Game ()
+becomeMonarch :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Crowned.Crowned Crown.Crown MonarchTarget.MonarchTarget -> Game.Type.Game ()
 becomeMonarch resolving source controller legal (Crowned.MkCrowned crown target) = do
   gs <- State.get
   let newMonarch = Common.oneSeat legal resolving source controller gs $ case target of

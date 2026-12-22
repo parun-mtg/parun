@@ -25,6 +25,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
+import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.Zone as Zone
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -56,7 +57,7 @@ spec s = Spec.describe s "Parun.Codec.PrintedReplacement" $ do
               Just
                 ( Condition.Compares
                     ( Compares.MkCompares
-                        (Quantity.IsMonarch (Crowned.MkCrowned Crown.Monarch (PlayerRef.Relative PlayerRelation.You)))
+                        (Quantity.IsMonarch (Crowned.MkCrowned (SoleDesignation.Crown Crown.Monarch) (PlayerRef.Relative PlayerRelation.You)))
                         Comparison.AtLeast
                         (Quantity.Literal 1)
                     )

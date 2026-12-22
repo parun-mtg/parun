@@ -25,6 +25,8 @@ data Board = MkBoard
     phase :: Phase.Phase,
     -- | CR 726.1: the seat holding each crown; a crown nobody holds has no key.
     crowns :: Map.Map Crown.Crown Label.Label,
+    -- | CR 727.1: the seat that has the initiative.
+    initiative :: Maybe Label.Label,
     -- | CR 806.2b: the attack option the game uses; Nothing is CR 507.1's
     -- choice among every opponent.
     attackOption :: Maybe AttackOption.AttackOption,

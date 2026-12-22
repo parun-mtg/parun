@@ -23,6 +23,7 @@ import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RulePermission as RulePermission
 import qualified Parun.Types.RuleWaiver as RuleWaiver
+import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.Subtype as Subtype
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -40,7 +41,7 @@ spec s = Spec.describe s "Parun.Codec.RulePermission" $ do
       RulePermission.codec
       ( RulePermission.MkRulePermission
           (Affected.Matching Filter.IsSource)
-          (Just (Condition.Compares (Compares.MkCompares (Quantity.IsMonarch (Crowned.MkCrowned Crown.Monarch (PlayerRef.Relative PlayerRelation.You))) Comparison.AtLeast (Quantity.Literal 1))))
+          (Just (Condition.Compares (Compares.MkCompares (Quantity.IsMonarch (Crowned.MkCrowned (SoleDesignation.Crown Crown.Monarch) (PlayerRef.Relative PlayerRelation.You))) Comparison.AtLeast (Quantity.Literal 1))))
           RuleWaiver.Defender
           Nothing
           Nothing

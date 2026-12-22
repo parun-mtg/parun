@@ -1396,6 +1396,7 @@ attacksPlayersAlone subject = case subject of
   AttackedSubject.Related _ kinds -> kinds == Set.singleton AttackTargetKind.OfPlayer
   AttackedSubject.NamedBySource _ -> True
   AttackedSubject.Source -> False
+  AttackedSubject.PlayerWho _ -> True
 
 -- CR 400.7: what eventBindings stamps for a LeavesZone, as (guaranteed given
 -- a match, bound for some matches only). CR 400.7e's `became` is never bound:

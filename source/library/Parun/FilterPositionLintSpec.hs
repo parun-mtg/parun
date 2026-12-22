@@ -280,6 +280,7 @@ import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SearchDestination as SearchDestination
 import qualified Parun.Types.SelfInclusion as SelfInclusion
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.SpecialAction as SpecialAction
 import qualified Parun.Types.SpellCast as SpellCast
@@ -6168,7 +6169,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let crowned =
           Condition.Type.Compares
             ( Compares.MkCompares
-                (Quantity.Type.IsMonarch (Crowned.MkCrowned Crown.Monarch (PlayerRef.Specific (PlayerId.MkPlayerId 1))))
+                (Quantity.Type.IsMonarch (Crowned.MkCrowned (SoleDesignation.Crown Crown.Monarch) (PlayerRef.Specific (PlayerId.MkPlayerId 1))))
                 Comparison.AtLeast
                 (Quantity.Type.Literal 1)
             )

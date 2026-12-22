@@ -684,11 +684,11 @@ stage registry board =
   let seated = NonEmpty.zip (Board.seats board) (fmap PlayerId.MkPlayerId (0 :| [1 ..]))
       ids = Map.fromList (fmap (Bifunctor.first Seat.name) (NonEmpty.toList seated))
       seatOf label = maybe (Left (Failure.MkUnknownMonarch label)) Right (Map.lookup label ids)
-   in case (boardFailure ids board, Map.lookup (Board.active board) ids, traverse seatOf (Board.crowns board)) of
+   in case (boardFailure ids board, Map.lookup (Board.active board) ids, (,) <$> traverse seatOf (Board.crowns board) <*> traverse seatOf (Board.initiative board)) of
         (Just failure, _, _) -> pure (Left failure)
         (_, Nothing, _) -> pure (Left (Failure.MkUnknownActivePlayer (Board.active board)))
         (_, _, Left failure) -> pure (Left failure)
-        (Nothing, Just active, Right crowns) -> do
+        (Nothing, Just active, Right (crowns, initiative)) -> do
           let settings =
                 GameSettings.MkGameSettings
                   { GameSettings.attackOption = Board.attackOption board,
@@ -753,7 +753,8 @@ stage registry board =
                       Map.fromList
                         (fmap (\(seat, pid) -> (pid, Mana.Type.MkMana (fmap ManaUnit.plain (Seat.manaPool seat)))) (filter (\(seat, _) -> not (Foldable.null (Seat.manaPool seat))) (NonEmpty.toList seated))),
                     GameState.players = Map.mapWithKey (\pid p -> p {Player.life = Map.findWithDefault (Player.life p) pid lives, Player.counters = Map.findWithDefault (Player.counters p) pid counters, Player.graveyardOrder = Map.findWithDefault (Player.graveyardOrder p) pid orders, Player.draftNotes = Map.findWithDefault (Player.draftNotes p) pid notes, Player.speed = Map.findWithDefault (Player.speed p) pid speeds, Player.eventTeam = Map.findWithDefault (Player.eventTeam p) pid eventTeams}) (GameState.players base),
-                    GameState.crowns = crowns
+                    GameState.crowns = crowns,
+                    GameState.initiative = initiative
                   }
           case misseat of
             Just label -> pure (Left (Failure.MkMisseated label))
@@ -2206,8 +2207,8 @@ observe gs asked check = case check of
     oid <- resolveObject ref gs
     let actual = ProjectedCharacteristics.manaValue (Projection.project oid gs)
     pure (if actual == Just value then Nothing else Just (maybe (Text.pack "no mana value") (Text.pack . show) actual))
-  Check.Monarch (Crowned.MkCrowned crown expected) -> do
-    actual <- traverse labelOf (Map.lookup crown (GameState.crowns gs))
+  Check.Monarch (Crowned.MkCrowned designation expected) -> do
+    actual <- traverse labelOf (Game.holderOf designation gs)
     pure (if actual == expected then Nothing else Just (maybe (Text.pack "nobody") Label.unwrap actual))
   -- The projected values (CR 613.4), never the printed card's.
   Check.PowerToughness (PowerToughnessIs.MkPowerToughnessIs ref power toughness) -> do
@@ -2883,7 +2884,7 @@ render failure = case failure of
   Failure.MkMisseated label -> Label.unwrap label <> Text.pack " sits where the board's teams and emperors don't allow"
   Failure.MkTokenOffBattlefield name -> Text.pack "a token " <> CardName.unwrap name <> Text.pack " placed off the battlefield"
   Failure.MkExiledWithOutsideExile name -> CardName.unwrap name <> Text.pack " exiled with cards of a name, placed outside exile"
-  Failure.MkUnknownMonarch label -> Label.unwrap label <> Text.pack " holds a crown but has no seat"
+  Failure.MkUnknownMonarch label -> Label.unwrap label <> Text.pack " holds a crown or the initiative but has no seat"
   Failure.MkUnknownObject ref known ->
     Codec.Reference.toText ref
       <> Text.pack " names nothing in the game"

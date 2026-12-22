@@ -89,6 +89,7 @@ import qualified Parun.Types.RollTotalsThisTurn as RollTotalsThisTurn
 import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.SpellTally as SpellTally
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
@@ -341,12 +342,12 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
     Common.assertCodec
       s
       Quantity.codec
-      (Quantity.IsMonarch (Crowned.MkCrowned Crown.Monarch (PlayerRef.Relative PlayerRelation.You)))
+      (Quantity.IsMonarch (Crowned.MkCrowned (SoleDesignation.Crown Crown.Monarch) (PlayerRef.Relative PlayerRelation.You)))
       " {\"type\":\"IsMonarch\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
     Common.assertCodec
       s
       Quantity.codec
-      (Quantity.IsMonarch (Crowned.MkCrowned Crown.HeadChef (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target")))))
+      (Quantity.IsMonarch (Crowned.MkCrowned (SoleDesignation.Crown Crown.HeadChef) (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target")))))
       " {\"type\":\"IsMonarch\",\"value\":{\"crown\":\"HeadChef\",\"player\":{\"type\":\"InSlot\",\"value\":\"target\"}}} "
   -- CR 702.131c / 702.195b, IsMonarch's 0/1 answer with the mark beside the
   -- reference. Both marks are round-tripped, since the tag that separates them

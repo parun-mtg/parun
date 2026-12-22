@@ -16,6 +16,7 @@ import qualified Parun.Types.ManaValueIs as ManaValueIs
 import qualified Parun.Types.NamesAre as NamesAre
 import qualified Parun.Types.PlayerCountersAre as PlayerCountersAre
 import qualified Parun.Types.PowerToughnessIs as PowerToughnessIs
+import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.SubtypesAre as SubtypesAre
 import qualified Parun.Types.TappedIs as TappedIs
 import qualified Parun.Types.TypesAre as TypesAre
@@ -33,7 +34,7 @@ data Check
   | Attackers AttackersAre.AttackersAre
   | Blockers BlockersAre.BlockersAre
   | Defenders DefendersAre.DefendersAre
-  | Monarch (Crowned.Crowned (Maybe Label.Label))
+  | Monarch (Crowned.Crowned SoleDesignation.SoleDesignation (Maybe Label.Label))
   | PowerToughness PowerToughnessIs.PowerToughnessIs
   | PlayerCounters PlayerCountersAre.PlayerCountersAre
   | Subtypes SubtypesAre.SubtypesAre
