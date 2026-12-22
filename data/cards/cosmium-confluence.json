@@ -209,7 +209,10 @@
         ],
         "selection": {
           "type": "ChooseExactlyWithRepeats",
-          "value": 3
+          "value": {
+            "type": "Literal",
+            "value": 3
+          }
         }
       },
       "typeLine": {

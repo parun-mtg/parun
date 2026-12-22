@@ -124,6 +124,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Program as Program
 import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.ReplacementEntry as ReplacementEntry
@@ -462,7 +463,7 @@ spec s registry = Spec.describe s "Bot" $ do
     let modes = Set.fromList (fmap ModeIndex.MkModeIndex [0, 1])
         selections = Set.fromList . fmap (Seq.fromList . fmap ModeIndex.MkModeIndex)
     Spec.assertEqWith s "range" (drawn (Prompt.ChooseModes decider S.alice oid modes (ModeSelection.ChooseBetween (ChooseBetween.MkChooseBetween 1 2)))) (selections [[0], [1], [0, 1]])
-    Spec.assertEqWith s "repeats" (drawn (Prompt.ChooseModes decider S.alice oid modes (ModeSelection.ChooseExactlyWithRepeats 2))) (selections [[0, 0], [0, 1], [1, 1]])
+    Spec.assertEqWith s "repeats" (drawn (Prompt.ChooseModes decider S.alice oid modes (ModeSelection.ChooseExactlyWithRepeats (Quantity.Literal 2)))) (selections [[0, 0], [0, 1], [1, 1]])
     -- CR 700.2i: up to three pawprints over modes worth one and two.
     Spec.assertEqWith s "pawprints" (drawn (Prompt.ChooseModes decider S.alice oid modes (ModeSelection.ChoosePawprintsWithRepeats (ChoosePawprints.MkChoosePawprints 3 (Seq.fromList [1, 2]))))) (selections [[], [0], [1], [0, 0], [0, 1], [0, 0, 0]])
 

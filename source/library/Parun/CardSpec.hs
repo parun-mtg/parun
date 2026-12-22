@@ -1995,7 +1995,7 @@ excludesHand f = case f of
 -- "up to X target artifacts and/or enchantments" (Pest Infestation) -- or
 -- through a slot's CR 202.3 computed BOUND, "mana value X or less" (Stir the
 -- Grave) -- or through CR 601.2d's divided TOTAL (Rolling Thunder) -- or
--- through CR 700.2's mode count, "choose up to X" (Synthetic Tiered Relay)?
+-- through CR 700.2's mode count, "Choose X" (Doomsday Confluence)?
 -- Four readers Resolve.hasRead cannot see, that one walking effects and these
 -- sitting on the slot or the selection, so the two reads-equal-declares lints
 -- below ask all five.
@@ -2024,7 +2024,7 @@ entersTargetFilterReadsX face =
 selectionReadsX :: ModeSelection.ModeSelection -> Bool
 selectionReadsX selection = case selection of
   ModeSelection.ChooseExactly _ -> False
-  ModeSelection.ChooseExactlyWithRepeats _ -> False
+  ModeSelection.ChooseExactlyWithRepeats quantity -> Set.member Binding.variableX (QuantitySlot.slots quantity)
   ModeSelection.ChooseBetween _ -> False
   ModeSelection.ChooseBetweenWithRepeats _ -> False
   ModeSelection.ChooseInstead ci -> selectionReadsX (ChooseInstead.ordinary ci) || selectionReadsX (ChooseInstead.instead ci)
@@ -8670,7 +8670,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         modal face = Modal.modeCount (Face.spell face) > 1
         entwined face = face {Face.keywords = Map.insert (Keyword.Entwine free) 1 (Face.keywords face)}
         priced face = if modal face then face {Face.modeCosts = Map.singleton (ModeIndex.MkModeIndex 0) free} else face
-        repeated face = if modal face then face {Face.spell = (Face.spell face) {Modal.selection = ModeSelection.ChooseExactlyWithRepeats 2}} else face
+        repeated face = if modal face then face {Face.spell = (Face.spell face) {Modal.selection = ModeSelection.ChooseExactlyWithRepeats (Quantity.Type.Literal 2)}} else face
         fuses = Maybe.isJust . Card.fusedFace
     Spec.assertEqWith s "as printed, entwined, priced, repeated" (fmap fuses [card, doctored entwined, doctored priced, doctored repeated]) [True, False, False, False]
   -- CR 407.3: a card is ante-only exactly when it prints the ante reminder.

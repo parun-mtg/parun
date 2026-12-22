@@ -2143,7 +2143,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (chosenSubtypeCardOffends (apart (ModeSelection.ChooseExactly 1)))) "one in each of two modes no cast chooses together is accepted"
     Spec.assertBool s (chosenSubtypeCardOffends (apart (ModeSelection.ChooseBetween (ChooseBetween.MkChooseBetween 1 3)))) "one in each of two modes chosen together is rejected"
     Spec.assertBool s (chosenSubtypeCardOffends ((apart (ModeSelection.ChooseExactly 1)) {Face.keywords = Map.singleton (Keyword.Entwine (Cost.Type.MkCost Nothing [])) 1})) "one in each of two entwined modes is rejected"
-    Spec.assertBool s (chosenSubtypeCardOffends (face {Face.spell = (modal (ModeSelection.ChooseExactlyWithRepeats 2)) {Modal.modes = Seq.fromList (snareMode <> bare)}})) "one in a mode chosen twice is rejected"
+    Spec.assertBool s (chosenSubtypeCardOffends (face {Face.spell = (modal (ModeSelection.ChooseExactlyWithRepeats (Quantity.Type.Literal 2))) {Modal.modes = Seq.fromList (snareMode <> bare)}})) "one in a mode chosen twice is rejected"
     Spec.assertBool s (chosenSubtypeCardOffends activated) "one on an activated ability is rejected"
   -- The slot's FOURTH read: a CR 115.1 chooser naming its seat through a
   -- binding (Curse of Inertia's "that attacking player ... of their choice").

@@ -138,6 +138,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Question as Question
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Regenerability as Regenerability
@@ -582,7 +583,7 @@ spec s registry = Spec.describe s "Protocol" $ do
         told :: Prompt.Prompt r -> [String] -> [Maybe R.Reply]
         told prompt = fmap (\key -> field key (PromptOffer.offerOf Protocol.namer gs prompt))
         mode = ModeIndex.MkModeIndex
-        modes = Prompt.ChooseModes alice S.alice o7 (Set.fromList [mode 0, mode 2]) (ModeSelection.ChooseExactlyWithRepeats 2)
+        modes = Prompt.ChooseModes alice S.alice o7 (Set.fromList [mode 0, mode 2]) (ModeSelection.ChooseExactlyWithRepeats (Quantity.Literal 2))
         spliceCost = Cost.Type.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1, ManaSymbol.OfType (ManaType.Colored Color.Red)])) []
         splice = Prompt.ChooseSplice alice S.alice o7 [(o9, free), (card, spliceCost)]
         zones = Prompt.ChooseSearchZones alice S.alice (Set.fromList [SearchPlace.InZone Zone.Graveyard, SearchPlace.OutsideTheGame])
