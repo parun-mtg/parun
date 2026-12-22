@@ -1,0 +1,97 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Springjack Pasture",
+            "label": "pasture",
+            "ready": true
+          },
+          {
+            "card": "Maskwood Nexus",
+            "label": "nexus",
+            "ready": true
+          },
+          {
+            "card": "Prismite",
+            "label": "prismite1"
+          },
+          {
+            "card": "Prismite",
+            "label": "prismite2"
+          },
+          {
+            "card": "Memnite",
+            "label": "memnite1"
+          },
+          {
+            "card": "Memnite",
+            "label": "memnite2"
+          },
+          {
+            "card": "Memnite",
+            "label": "memnite3"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Mantis Rider",
+            "label": "rider"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 605.3c two Prismites Springjack Pasture sacrifices to one activation each filter two of its mana",
+  "note": "Maskwood Nexus makes the creatures Goats. Mantis Rider takes X = 5: one {U} pays for itself, and each Prismite, open as it leaves, makes {R} or {W} of two more. One Prismite left behind would have one mana too few.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $rider",
+            "Activate $nexus",
+            "ActivateManaAbility $pasture",
+            "ActivateManaAbility $prismite1",
+            "ActivateManaAbility $prismite2"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

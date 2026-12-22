@@ -1,0 +1,85 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Priest of Yawgmoth",
+            "label": "priest",
+            "ready": true
+          },
+          {
+            "card": "Crossroads Candleguide",
+            "label": "candleguide"
+          },
+          {
+            "card": "Prismite",
+            "label": "prismite"
+          },
+          {
+            "card": "Phyrexian Tower",
+            "label": "tower",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Mantis Rider",
+            "label": "rider"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 605.3c Priest of Yawgmoth sacrifices Crossroads Candleguide and Prismite filters its mana and Phyrexian Tower's",
+  "note": "Candleguide's four {B}, then the Tower's two for the Priest, are Mantis Rider's {U}{R}{W} through Prismite. Sacrificing Prismite would make two {B} fewer, one colored mana short.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $rider",
+            "ActivateManaAbility $priest",
+            "ActivateManaAbility $candleguide",
+            "ActivateManaAbility $prismite",
+            "ActivateManaAbility $tower"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
