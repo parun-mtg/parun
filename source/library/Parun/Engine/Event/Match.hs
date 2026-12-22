@@ -913,7 +913,7 @@ removalAdmitted admits removal = case admits of
 -- - Matching reads its Filter off CR 608.2h's last known information: the card
 --   is no longer in the zone it left by the time CR 603.10 checks. A bearer
 --   absent from the board sees the move only where all players could see it
---   (Moved.revealed), CR 603.10a's look-back reaching such a move only then
+--   (Moved.seenLeaving), CR 603.10a's look-back reaching such a move only then
 --   (standsThrough). Parun.LeavesTriggerSpec's "CR 603.10a an exiled Kithkin
 --   Brinefarer" cases are the proof.
 --
@@ -938,7 +938,7 @@ leavesZone before board gs bearer you admitsTurn t event =
             Game.leftOrigin (Moved.change m),
             maybe True (== ZoneChange.to (Moved.change m)) (LeavesZoneTrigger.to t) ->
               admitsTurn t
-                && seen (Moved.revealed m)
+                && seen (Moved.seenLeaving m)
                 && not (Seq.null (Event.Binding.admittedDepartures gs bearer you t m))
                 && entryTriggers gs you bearer (Moved.change m)
                 && deathTriggers before before you bearer (Moved.change m)
@@ -985,7 +985,7 @@ leavesZone before board gs bearer you admitsTurn t event =
 -- Whether a Matching trigger sees a move its bearer did not stand through is
 -- CR 603.10a's question, `putIntoZoneLooksBack`. A bearer that stood through
 -- the move (standsThrough) sees it whether or not anyone could. One that looks
--- back sees a move all players could see (Moved.revealed), its bearer's own
+-- back sees a move all players could see (Moved.seenLeaving), its bearer's own
 -- departure included. One that does not never sees its bearer's own departure from the
 -- battlefield: by CR 603.10's first sentence the bearer is not among the
 -- objects that exist immediately after the event, though eventTriggers offers
@@ -1019,7 +1019,7 @@ putIntoZone context board atEvent before gs bearer you admitsTurn t event =
             && let arrived = ZoneChange.object zc
                 in maybe False (\view -> Filter.matches context view f) (Projection.viewWithLastKnown arrived gs arrived)
    in case event of
-        GameEvent.Moved m -> admits (Moved.revealed m) (Moved.duringResolution m) (Moved.change m)
+        GameEvent.Moved m -> admits (Moved.seenLeaving m) (Moved.duringResolution m) (Moved.change m)
         GameEvent.CardArrived zc -> admits True False zc
         _ -> False
 
@@ -1864,11 +1864,15 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- control. Parun.ScenarioSpec's "CR 106.12a alice taps bob's Dryad Arbor
         -- under Piracy" proves both seats.
         --
-        -- LIVE, the arm above's reason and not the PermanentSacrificed arm's: nothing
-        -- has moved, and Parun.Engine.Cost.applyManaTriggers records this event with
-        -- the permanent standing tapped on the battlefield. viewWithLastKnown all the
-        -- same, so a permanent that left between the tap and the gather is answered
-        -- for rather than silently missed.
+        -- Both off `board` (CR 603.10), since the rest of the cost the mana pays (CR
+        -- 601.2h) may move the permanent, the bearer or what changes them before the
+        -- gather: data/scenarios's c-a-m-p-triggers-though pair and
+        -- scald-burns-for-a-land-that-was-an-island-only-until-its-cast-sacrificed-stormtide-leviathan
+        -- prove it. A permanent its own mana ability's cost sacrificed is not on
+        -- `board`: a Matching subject reads its last known information, and an
+        -- Attached one is attached to nothing by then (CR 701.3d), as
+        -- wild-growth-adds-nothing-for-crystal-vein-sacrificed-for-its-own-mana
+        -- proves.
         -- CR 605.1b's first alternative read off the bearer's own mana ability:
         -- Tyvar the Bellicose's "whenever a mana ability of this creature
         -- resolves". Self-scoped, so the whole match is an id comparison -- CR
@@ -1885,10 +1889,8 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
           GameEvent.TappedForMana tapped
             | PlayerRelation.holds (Game.teams gs) relation you (TappedForMana.player tapped) && producedSpecified gs bearer specified (TappedForMana.mana tapped) ->
                 case subject of
-                  TappedPermanent.Attached -> Game.hostOf bearer gs == Just (TappedForMana.permanent tapped)
-                  TappedPermanent.Matching f -> case Projection.viewWithLastKnown (TappedForMana.permanent tapped) gs (TappedForMana.permanent tapped) of
-                    Nothing -> False
-                    Just view -> Filter.matches bearerContext view f
+                  TappedPermanent.Attached -> maybe False (Set.member bearer . BattlefieldCandidate.attached) (Map.lookup (TappedForMana.permanent tapped) board)
+                  TappedPermanent.Matching f -> maybe False (\view -> Filter.matches bearerContext view f) (Event.Binding.postEventView board atEvent gs (TappedForMana.permanent tapped))
             | otherwise -> False
           _ -> False
         -- CR 605.1b's "mana being added to a player's mana pool", read by a
@@ -1901,9 +1903,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         TriggerCondition.AbilityAddsMana (AbilityAddsMana.MkAbilityAddsMana relation f specified) -> case event of
           GameEvent.ManaAdded added
             | PlayerRelation.holds (Game.teams gs) relation you (ManaAdded.player added) && producedSpecified gs bearer specified (ManaAdded.mana added) ->
-                case Projection.viewWithLastKnown (ManaAdded.source added) gs (ManaAdded.source added) of
-                  Nothing -> False
-                  Just view -> Filter.matches bearerContext view f
+                maybe False (\view -> Filter.matches bearerContext view f) (Event.Binding.postEventView board atEvent gs (ManaAdded.source added))
             | otherwise -> False
           _ -> False
         -- CR 701.6a: a spell or ability of the payload's kind was countered, by a
@@ -2952,10 +2952,10 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
               && PlayerRelation.holds (Game.teams gs) relation you (Expended.player ev)
           _ -> False
         -- CR 706.2: one die's RESULT, after every modifier, or one roll's
-        -- natural result where the condition reads that, was the stated number,
-        -- the roller read against CR 109.5's "you" as PlayerActs does. Per die
-        -- rather than per instruction, since each die is its own roll, and each
-        -- reroll is one too, read at the face it came up
+        -- natural result where the condition reads that, compares as stated with
+        -- the stated number, the roller read against CR 109.5's "you" as
+        -- PlayerActs does. Per die rather than per instruction, since each die
+        -- is its own roll, and each reroll is one too, read at the face it came up
         -- (docs/decisions/which-result-a-rerolls-trigger-reads.md). A roll to
         -- visit is a die roll (CR 701.52a), so any roll reads its die too; only
         -- a roll to visit reads RolledToVisit, the one result CR 706.6 leaves
@@ -2963,7 +2963,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         TriggerCondition.PlayerRollsResult watched ->
           let rolledBy settled =
                 DieResult.reading settled == RollTrigger.reading watched
-                  && DieResult.result settled == RollTrigger.result watched
+                  && Filter.compares (RollTrigger.comparison watched) (toInteger (DieResult.result settled)) (toInteger (RollTrigger.result watched))
                   && PlayerRelation.holds (Game.teams gs) (RollTrigger.roller watched) you (DieResult.roller settled)
            in case (RollTrigger.roll watched, event) of
                 (RollKind.AnyRoll, GameEvent.DieResultSettled settled) -> rolledBy settled

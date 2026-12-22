@@ -125,6 +125,7 @@ import qualified Parun.Types.Removal as Removal
 import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Scratch as Scratch
+import qualified Parun.Types.Sight as Sight
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.SourceDealtDamage as SourceDealtDamage
@@ -392,10 +393,9 @@ boundMember gs aggregation predicate oid =
 -- zone "without being revealed", so a revealed redirect leaves every Filter an
 -- honest answer and an unrevealed one leaves none.
 --
--- The reveal is read off the log: Parun.Engine.Event.Core.apply's ZoneChangeR arm
--- reveals the DEPARTING id (CR 701.20a, shown in the zone it leaves), and the
--- Moved entry the same change records pairs that id with the incarnation the
--- binding holds, so the two are joined through Moved rather than by id.
+-- The reveal is read off the log: the Moved entry that minted the incarnation
+-- the binding holds says whether the card was revealed as it left (CR 701.20a,
+-- shown in the zone it leaves).
 --
 -- All three legs are proven by the Psychic Miasma scenarios in
 -- data/scenarios/zone-change/: under Rest in Peace the discarded land is read
@@ -465,14 +465,17 @@ revealedInPlace gs oid =
         _ -> False
    in Foldable.any revealed (Turn.eventsThisTurn gs)
 
--- Was the card revealed as it left the zone this incarnation arrived from?
--- The Moved entry naming this id as its arrival gives the departed id; a
--- Revealed entry naming that id is the reveal (CR 701.20a).
+-- Was the card revealed as it left the zone this incarnation arrived from (CR
+-- 701.9c)? Off the Moved entry naming this id as its arrival, not any Revealed
+-- entry naming the departed id: a reveal ends (CR 701.20a), so one another
+-- spell made earlier in the turn says nothing of the move. The scenarios
+-- cr-701-20a-a-land-duress-revealed-is-discarded-into-a-library-unrevealed and
+-- cait-cage-brawler-grows-over-a-discard-duress-revealed-before-library-of-leng-hid-it
+-- prove it.
 revealedArriving :: GameState.GameState -> ObjectId.ObjectId -> Bool
 revealedArriving gs oid =
-  let departed = departedAs gs oid
-      revealed event = case LoggedEvent.event event of
-        GameEvent.Revealed r -> Just (Revealed.card r) == departed
+  let revealed event = case LoggedEvent.event event of
+        GameEvent.Moved m -> Moved.sightLeaving m == Sight.Revealed && Foldable.elem oid (Moved.arrivals m)
         _ -> False
    in Foldable.any revealed (Turn.eventsThisTurn gs)
 

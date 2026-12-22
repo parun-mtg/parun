@@ -86,7 +86,7 @@ witnessed pid logged = case LoggedEvent.event logged of
   GameEvent.ChoseSecretly chose -> visibleIf (Set.member pid (ChoseSecretly.audience chose))
   GameEvent.ChoiceRevealed _ -> Visibility.Visible
   GameEvent.Announced _ -> Visibility.Visible -- CR 608.2d
-  GameEvent.Moved moved -> visibleIf (Moved.revealed moved || Moved.seenArriving moved)
+  GameEvent.Moved moved -> visibleIf (Moved.seenLeaving moved || Moved.seenArriving moved)
   GameEvent.CardArrived change -> visibleIf (not (Game.isHiddenZone (ZoneChange.to change)))
   GameEvent.DamageDealt {} -> Visibility.Visible
   GameEvent.DamagePrevented {} -> Visibility.Visible
@@ -219,28 +219,41 @@ reviewsHandOf pid owner gs =
 -- | CR 401.5 / 400.2 / 708.5: a player effect showing a player's hand, top card
 -- or face-down creatures.
 shownTo :: [PlayerEffect.PrintedRow] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Visibility.Visibility
-shownTo printed seat oid gs = case Game.lookupObject oid gs of
-  Nothing -> Visibility.Obscured
+shownTo printed seat oid gs =
+  let holder = if Game.zoneOf oid gs == Just Zone.Battlefield then View.controllerOf oid gs else fmap Object.owner (Game.lookupObject oid gs)
+      reaches (row, grant) = case Shows.to grant of
+        Audience.Everyone -> True
+        Audience.ThatPlayer -> holder == Just seat
+        Audience.Controller -> RowSource.controller row == Just seat
+   in visibleIf (Foldable.any reaches (grantsShowing printed oid gs))
+
+-- | CR 701.20a / 400.2: is this object revealed by a player effect, one showing
+-- it to every player (Telepathy, Future Sight)? A grant showing it to fewer is a
+-- look, whoever they are:
+-- docs/decisions/whether-a-card-discarded-from-a-revealed-hand-is-revealed.md.
+revealedByGrant :: [PlayerEffect.PrintedRow] -> ObjectId.ObjectId -> GameState.GameState -> Bool
+revealedByGrant printed oid gs = Foldable.any ((== Audience.Everyone) . Shows.to . snd) (grantsShowing printed oid gs)
+
+-- The player effects showing this object to anyone, each with the row it is on.
+grantsShowing :: [PlayerEffect.PrintedRow] -> ObjectId.ObjectId -> GameState.GameState -> [(RowSource.RowSource, Shows.Shows)]
+grantsShowing printed oid gs = case Game.lookupObject oid gs of
+  Nothing -> []
   Just obj ->
     let owner = Object.owner obj
         zone = Game.zoneOf oid gs
         -- CR 108.3, 110.2: a hidden card is its owner's, a permanent its controller's.
         holder = if zone == Just Zone.Battlefield then View.controllerOf oid gs else Just owner
         isTop = Game.shownTop owner gs == Just oid
-        reaches (row, grant) = case Shows.to grant of
-          Audience.Everyone -> True
-          Audience.ThatPlayer -> holder == Just seat
-          Audience.Controller -> RowSource.controller row == Just seat
         covers (row, grant) =
           Foldable.all (\f -> PlayerEffect.matchesObjectFrom row f oid gs) (Shows.matching grant) && case (Shows.cards grant, zone) of
-            (ShownCards.Hand, Just Zone.Hand) -> True
+            (ShownCards.Hand, Just Zone.Hand) -> not (Game.keptFaceDown oid gs) -- CR 121.8
             (ShownCards.TopOfLibrary, Just Zone.Library) -> isTop
             (ShownCards.FaceDownCreatures, Just Zone.Battlefield) -> Projection.isCreatureOf oid gs && not (Map.member oid (GameState.phasedOut gs)) -- CR 109.2, 702.26b
             _ -> False
      in -- Only the top card of a library can be shown, so skip the grants below it.
         if zone == Just Zone.Library && not isTop
-          then Visibility.Obscured
-          else visibleIf (Foldable.any (\row -> covers row && reaches row) (foldMap (\h -> PlayerEffect.shownGrantsGiven printed h gs) holder))
+          then []
+          else filter covers (foldMap (\h -> PlayerEffect.shownGrantsGiven printed h gs) holder)
 
 -- | CR 401.6: the top card of a player's library, if a player effect reveals it
 -- to every player now. A grant showing it to its owner alone is a look, not a

@@ -54,7 +54,6 @@ import qualified Parun.Types.PendingOrigin as PendingOrigin
 import qualified Parun.Types.PendingReplacementEffect as PendingReplacementEffect
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
-import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
@@ -86,17 +85,12 @@ unlinkLostPayments oid gs = case Game.lookupObject oid gs of
           PlayerChoice.SecretChooser -> True
           PlayerChoice.Targeted {} -> True
         promises = fmap (Map.filterWithKey (\choice _ -> promise choice)) (Object.chosenPlayers obj)
-        castKept keyword = not (Keyword.linksCastPayment keyword) || maybe (hasGranted keyword) granted (Object.castInstance obj)
-        -- More instances than the copy gave it, worded as castUsing is; the
-        -- scenario
+        -- A payment naming no instance was for the spell's own: nothing
+        -- grants the other keywords linksCastPayment lists with a part that
+        -- functions on the battlefield (CR 400.7b). The scenario
         -- cr-400-7b-an-air-elemental-evoked-under-ashling-entering-as-grizzly-bears-is-sacrificed
-        -- proves it. Where
-        -- it was cast with its own and an equal granted one, asking which was
-        -- paid is not implemented (#14084): the granted one counts.
-        hasGranted keyword =
-          let held = Projection.project oid gs
-              copied = PC.keywords (Projection.copiableCharacteristics oid gs)
-           in Map.lookup keyword (Keyword.withPrintedPayments (PC.rewordedKeywords held) (PC.keywords held)) > Map.lookup keyword copied
+        -- proves the granted half.
+        castKept keyword = not (Keyword.linksCastPayment keyword) || Foldable.any granted (Object.castInstance obj)
         castUsing = Monad.mfilter castKept (Object.castUsing obj)
         settled =
           obj

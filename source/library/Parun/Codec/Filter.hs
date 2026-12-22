@@ -278,7 +278,7 @@ codec keywordCodec =
 
 -- | IsActivatedAbility's payload when absent: no criterion narrows it.
 everyActivation :: ActivationCriteria.Type.ActivationCriteria keyword
-everyActivation = ActivationCriteria.Type.MkActivationCriteria Nothing Nothing Nothing Nothing ProhibitedCost.Type.EveryCost
+everyActivation = ActivationCriteria.Type.MkActivationCriteria Nothing Nothing Nothing Nothing ProhibitedCost.Type.EveryCost False
 
 -- | CR 110.2's comparison keyed by name: the margin, and the filter
 -- describing the permanents being counted -- recursive like Not, and for the

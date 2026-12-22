@@ -1,0 +1,85 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Crossroads Candleguide",
+            "label": "candleguide"
+          },
+          {
+            "card": "Signpost Scarecrow",
+            "label": "scarecrow"
+          },
+          {
+            "card": "Soldevi Adnate",
+            "label": "adnate",
+            "ready": true
+          },
+          {
+            "card": "Priest of Yawgmoth",
+            "label": "priest",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Ayesha Tanaka",
+            "label": "ayesha"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 605.3a two filters sacrificed one by one are both open as the last goes",
+  "note": "Soldevi Adnate and Priest of Yawgmoth each make {B}{B}{B}{B}, and Ayesha Tanaka's {W}{W}{U}{U} takes all eight. Scarecrow makes two before it is sacrificed and one after, and Candleguide's ability, open since before it was sacrificed, the last.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $ayesha",
+            "ActivateManaAbility $candleguide",
+            "ActivateManaAbility $scarecrow",
+            "ActivateManaAbility $adnate",
+            "ActivateManaAbility $priest"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

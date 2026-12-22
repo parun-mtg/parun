@@ -78,6 +78,7 @@ import qualified Parun.Types.DamagePrevented as DamagePrevented
 import qualified Parun.Types.DamageRecipient as DamageRecipient
 import qualified Parun.Types.DamageTrigger as DamageTrigger
 import qualified Parun.Types.DeclarationTrigger as DeclarationTrigger
+import qualified Parun.Types.DieResult as DieResult
 import qualified Parun.Types.DiscardSubject as DiscardSubject
 import qualified Parun.Types.DiscardTrigger as DiscardTrigger
 import qualified Parun.Types.Discarded as Discarded
@@ -1035,6 +1036,10 @@ eventBindingsOver board atEvent gs bearerBecame becameInGraveyard bearer you con
   (TriggerCondition.CausedBy narrowed, _) ->
     maybe id (Binding.setCausingController . Cause.controller) (causeOf event) $
       eventBindingsOver board atEvent gs bearerBecame becameInGraveyard bearer you (CausedBy.condition narrowed) event
+  -- CR 706.2: the number the condition compared, Mr. House, President and CEO's
+  -- "if you rolled 6 or higher".
+  (TriggerCondition.PlayerRollsResult _, GameEvent.DieResultSettled settled) -> Binding.setEventAmount (DieResult.result settled) Map.empty
+  (TriggerCondition.PlayerRollsResult _, GameEvent.RolledToVisit rolled) -> Binding.setEventAmount (DieResult.result rolled) Map.empty
   -- The CR 701/702 keyword-action conditions reach this fallthrough and
   -- stamp nothing, deliberately: no card in the pool reads the scrying player,
   -- the plotted card, the explorer or the forager, and
@@ -1876,7 +1881,8 @@ eventBindingSlots cond = case cond of
   TriggerCondition.PlayerExpends _ -> Set.empty
   -- The object the sticker went on, for Tusk and Whiskers' "that creature".
   TriggerCondition.PlacesSticker _ -> Set.singleton Binding.became
-  TriggerCondition.PlayerRollsResult _ -> Set.empty
+  -- CR 706.2's number, on every event the condition admits (eventBindings' arm).
+  TriggerCondition.PlayerRollsResult _ -> Set.singleton Binding.eventAmount
   TriggerCondition.Visit -> Set.empty
   TriggerCondition.ChaosEnsues -> Set.empty
   TriggerCondition.DaytimeChanges -> Set.empty

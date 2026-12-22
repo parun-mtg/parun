@@ -1187,15 +1187,14 @@ looksBack condition = case condition of
 -- reading is its FIRST, one trigger event and so one trigger. But a future "whenever one or more" printing on any other
 -- event would answer True here, so the arms are written out rather than folded.
 --
--- CR 603.1b lets one ability carry several conditions, and `any` makes such an
--- ability batch-scoped as a whole: a mixed AnyOf would fire at most once per group
--- rather than once per group plus once per member. FilterPositionLintSpec's
--- anyOfOffends rejects a card that mixes the two readings.
---
--- Not implemented: such a mix, Lo and Li, Royal Advisors' "discards a card or
--- mills one or more cards" (#14298).
-batchScoped :: TriggerCondition.TriggerCondition -> Bool
-batchScoped condition = case condition of
+-- CR 603.1b lets one ability carry several conditions, and only the branches
+-- `matches`, the matcher over the one event asked about, admits have a say: Lo
+-- and Li, Royal Advisors' "discards a card or mills one or more cards" triggers
+-- once per discard and once per mill, which data/scenarios's "Lo and Li, Royal
+-- Advisors" scenarios prove. An event answering to a per-occurrence branch is an
+-- occurrence of its own, whatever batch branch it also answers to.
+batchScoped :: (TriggerCondition.TriggerCondition -> Bool) -> TriggerCondition.TriggerCondition -> Bool
+batchScoped matches condition = case condition of
   TriggerCondition.RoomEntered _ -> False
   -- Per-occurrence, and for PlayerAction.RollDice indistinguishable from the
   -- batch reading of Feywild Trickster's "one or more dice": one Effect.RollDie's
@@ -1268,8 +1267,8 @@ batchScoped condition = case condition of
   -- one or more`, 2026-11-16). EachOccurrence (Mayhem Devil) is CR 603.2c's
   -- second sentence.
   TriggerCondition.PermanentSacrificed t -> SacrificeTrigger.batching t == Batching.OneOrMore
-  TriggerCondition.AnyOf conditions -> Foldable.any batchScoped conditions
-  TriggerCondition.CausedBy narrowed -> batchScoped (CausedBy.condition narrowed)
+  TriggerCondition.AnyOf conditions -> Foldable.all (batchScoped matches) (filter matches conditions)
+  TriggerCondition.CausedBy narrowed -> batchScoped matches (CausedBy.condition narrowed)
   TriggerCondition.TurnedFaceUp _ -> False
   TriggerCondition.FaceDownPermanentLeavesRevealed -> False
   TriggerCondition.Transforms _ -> False
@@ -2603,8 +2602,12 @@ eventTriggersGiven scope standing events gs =
             -- team, so its condition matches any member's act, and the ability
             -- triggers once, controlled by the planar controller (CR 311.7,
             -- 901.6; Plane.planarYous).
+            --
+            -- `matched` asks it of `cond` or of one branch of it, for the
+            -- controller `cond` answers to.
+            matched cond branch = Foldable.any (\you -> Match.matchesTriggerGiven bindings Nothing board (LoggedEvent.group logged) gs oid you branch event) (Plane.planarYous oid (controllerFor cond) gs)
             fires (cond, ab) =
-              Foldable.any (\you -> Match.matchesTriggerGiven bindings Nothing board (LoggedEvent.group logged) gs oid you cond event) (Plane.planarYous oid (controllerFor cond) gs)
+              matched cond cond
                 && eventWithinRange board gs (Plane.rangePerspective oid (controllerFor cond) gs) event
                 && Match.bearerTriggers gs (controllerFor cond) oid ab (LoggedEvent.group logged) (looksBack cond)
             -- CR 400.7d: an ability of a permanent may read what costs were
@@ -2679,7 +2682,7 @@ eventTriggersGiven scope standing events gs =
             -- instances survive as triggers of their own; `oncePerBatch` joins
             -- the batch's bindings without it.
             key (index, (cond, _)) (extra, trigger) =
-              if batchScoped cond
+              if batchScoped (matched cond) cond
                 then Just ((oid, index :: Natural.Type.Natural, Event.Binding.batchPartition cond (PendingTrigger.bindings trigger)), extra :: Natural.Type.Natural)
                 else Nothing
             keyed indexed = fmap (\pair -> (key indexed pair, snd pair)) (pends (snd indexed))
@@ -2834,7 +2837,8 @@ inherentTriggers held events gs =
             perspective = case source of
               TriggerSource.OfObject oid -> Plane.rangePerspective oid you gs
               TriggerSource.Sourceless -> Just you
-            fires event = Match.matchesTriggerGiven Map.empty Nothing board (LoggedEvent.group (NonEmpty.head block)) gs bearer you cond event && eventWithinRange board gs perspective event
+            matched event branch = Match.matchesTriggerGiven Map.empty Nothing board (LoggedEvent.group (NonEmpty.head block)) gs bearer you branch event
+            fires event = matched event cond && eventWithinRange board gs perspective event
             frozen = case source of
               TriggerSource.OfObject oid -> delayedAsTriggered board oid gs
               TriggerSource.Sourceless -> Map.empty
@@ -2847,7 +2851,7 @@ inherentTriggers held events gs =
               TriggerSource.Sourceless -> 0
             -- Keyed by the instance too, as eventTriggers keys it, so a batch
             -- trigger's additional instances survive the join.
-            key extra trigger = if batchScoped cond then Just (Event.Binding.batchPartition cond (PendingTrigger.bindings trigger), extra :: Natural.Type.Natural) else Nothing
+            key event extra trigger = if batchScoped (matched event) cond then Just (Event.Binding.batchPartition cond (PendingTrigger.bindings trigger), extra :: Natural.Type.Natural) else Nothing
          in oncePerBatch
               fst
               ( do
@@ -2856,7 +2860,7 @@ inherentTriggers held events gs =
                   Monad.guard (fires event)
                   extra <- [0 .. additional]
                   trigger <- stepCopies gs bearer you cond event ability (pend logged)
-                  pure (key extra trigger, trigger)
+                  pure (key event extra trigger, trigger)
               )
    in Foldable.concatMap (Maybe.mapMaybe (asTriggered gs) . forHeld) held
 
@@ -3888,17 +3892,19 @@ delayedMatches grouped gs =
               then
                 filter
                   ( \logged ->
-                      let board = battlefieldAt (LoggedEvent.group logged) gs
-                       in delayedSees entry logged
-                            -- CR 901.12c, as eventTriggers asks it: a planar source's
-                            -- "you" is any member of the planar team (Selesnya Loft
-                            -- Gardens' "whenever you tap a land for mana").
-                            && Foldable.any (\you -> Match.matchesTriggerGiven (DelayedTrigger.bindings entry) (Just (DelayedTrigger.choices entry)) board (LoggedEvent.group logged) gs (DelayedTrigger.source entry) you cond (LoggedEvent.event logged)) (Plane.planarYous (DelayedTrigger.source entry) (DelayedTrigger.controller entry) gs)
-                            -- CR 801.7, as eventTriggers asks it.
-                            && eventWithinRange board gs (Plane.rangePerspective (DelayedTrigger.source entry) (DelayedTrigger.controller entry) gs) (LoggedEvent.event logged)
+                      delayedSees entry logged
+                        && matched entry logged cond
+                        -- CR 801.7, as eventTriggers asks it.
+                        && eventWithinRange (battlefieldAt (LoggedEvent.group logged) gs) gs (Plane.rangePerspective (DelayedTrigger.source entry) (DelayedTrigger.controller entry) gs) (LoggedEvent.event logged)
                   )
                   grouped
               else []
+      -- CR 901.12c, as eventTriggers asks it: a planar source's "you" is any
+      -- member of the planar team (Selesnya Loft Gardens' "whenever you tap a
+      -- land for mana").
+      matched entry logged branch = Foldable.any (\you -> Match.matchesTriggerGiven (DelayedTrigger.bindings entry) (Just (DelayedTrigger.choices entry)) (battlefieldAt (LoggedEvent.group logged) gs) (LoggedEvent.group logged) gs (DelayedTrigger.source entry) you branch (LoggedEvent.event logged)) (Plane.planarYous (DelayedTrigger.source entry) (DelayedTrigger.controller entry) gs)
+      -- `batchScoped` of one event the entry matched.
+      batched entry logged = batchScoped (matched entry logged) (TriggeredAbility.condition (DelayedTrigger.ability entry))
       -- CR 603.2c's FIRST sentence on the CR 603.7 path, which is eventTriggers'
       -- `oncePerBatch` asked of a delayed entry: a batch-scoped condition names the
       -- whole Parun.Types.EventGroup as its trigger event, so the group is ONE
@@ -3922,20 +3928,23 @@ delayedMatches grouped gs =
       -- proves on this road. Forth Eorlingas!'s "to one or more players" is
       -- one occurrence however many players its Knights hit, which
       -- Parun.LifeTriggerSpec's three-seat Forth Eorlingas! case proves.
-      occurrences entry
-        | batchScoped (TriggeredAbility.condition (DelayedTrigger.ability entry)) = Foldable.concatMap (ListUtils.nubOrdOn (partitionOf entry) . NonEmpty.toList) (eventGroups (matching entry))
-        | otherwise = matching entry
+      --
+      -- A per-occurrence member keeps its place, keyed by its own position.
+      occurrences entry =
+        let key (index, logged)
+              | batched entry logged = Right (partitionOf entry logged)
+              | otherwise = Left (index :: Natural.Type.Natural)
+         in Foldable.concatMap (fmap snd . ListUtils.nubOrdOn key . zip [0 ..] . NonEmpty.toList) (eventGroups (matching entry))
       memberSlots entry logged = Event.Binding.eventBindingsOver (battlefieldAt (LoggedEvent.group logged) gs) (Match.gameAfter (LoggedEvent.group logged) gs) gs Nothing Map.empty (DelayedTrigger.source entry) (DelayedTrigger.controller entry) (TriggeredAbility.condition (DelayedTrigger.ability entry)) (LoggedEvent.event logged)
       partitionOf entry = Event.Binding.batchPartition (TriggeredAbility.condition (DelayedTrigger.ability entry)) . memberSlots entry
       -- CR 603.2c's first sentence on this path, `oncePerBatch`'s join: a
       -- batch-scoped condition's bindings are every matching member's of the
       -- group that fired it, a per-occurrence one's are its own event's.
       eventSlots entry logged =
-        let cond = TriggeredAbility.condition (DelayedTrigger.ability entry)
-            one = memberSlots entry
-            sameOccurrence other = LoggedEvent.group other == LoggedEvent.group logged && partitionOf entry other == partitionOf entry logged
+        let one = memberSlots entry
+            sameOccurrence other = LoggedEvent.group other == LoggedEvent.group logged && batched entry other && partitionOf entry other == partitionOf entry logged
          in case filter sameOccurrence (matching entry) of
-              first : rest | batchScoped cond -> Event.Binding.batchBindings (fmap one (first :| rest))
+              first : rest | batched entry logged -> Event.Binding.batchBindings (fmap one (first :| rest))
               _ -> one logged
       pend entry logged =
         PendingTrigger.MkPendingTrigger

@@ -1015,8 +1015,13 @@ search settle performManaAbility runSubgame resolving source controller legal (S
           -- same cards, and only the cards both reach are searched -- the
           -- lesser of two tops:
           -- docs/decisions/what-a-replaced-search-leaves-of-a-search-printed-over-a-portion.md.
+          --
+          -- A top counts cards, so a token awaiting CR 704.5d is none of them
+          -- (CR 108.2b), which
+          -- cr-108-2b-a-token-on-top-of-a-library-is-not-one-of-aven-mindcensor-s-top-four-cards
+          -- proves.
           portion <- State.gets $ \g ->
-            let library = Game.zoneMembers Zone.Library owner g
+            let library = Game.cardsIn Zone.Library owner g
                 topOf n = Set.fromList (List.genericTake n library)
                 parts = fmap topOf (Maybe.maybeToList printedTop <> Maybe.maybeToList (PlayerEffect.searchPortion searcher g)) <> fmap (Set.intersection (Set.fromList library)) (Maybe.maybeToList (printedAmong g))
              in if Foldable.null parts then Nothing else Just (List.foldl1' Set.intersection parts)
@@ -1122,7 +1127,7 @@ search settle performManaAbility runSubgame resolving source controller legal (S
             Monad.when ownLibrary (State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.SearchLibrary searcher))))
             Monad.when (searcher == owner && Set.member Zone.Library searchedZones) (Cast.castWhileSearching portion (performManaAbility runSubgame) searcher)
             looking <- State.get
-            Foldable.for_ (Set.toAscList searchedZones) $ \zone -> Foldable.traverse_ (Event.look searcher) (filter (inPortion zone) (Game.zoneMembers zone owner looking))
+            Foldable.for_ (Set.toAscList searchedZones) $ \zone -> Foldable.traverse_ (Event.look searcher) (filter (inPortion zone) (Game.cardsIn zone owner looking))
           -- A cap of zero asks nothing and finds nothing: one legal answer is
           -- no choice to put to a player. An unbounded search has no such
           -- shortcut -- its cap is not known until the zones are read.

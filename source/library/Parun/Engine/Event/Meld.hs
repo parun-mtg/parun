@@ -36,6 +36,7 @@ import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Sickness as Sickness
+import qualified Parun.Types.Sight as Sight
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.StickerPlacement as StickerPlacement
 import qualified Parun.Types.TapState as TapState
@@ -191,9 +192,9 @@ meld settle controller victims resultCard tapState = do
           -- the count.
           placed <- State.get
           let snapshot = Projection.project newId placed
-              -- Moved.revealed is read by no look-back here: none reaches a
+              -- Moved.sightLeaving is read by no look-back here: none reaches a
               -- battlefield destination (Event.Trigger.looksBack), so the origin's
               -- zone answers.
-              entry = (Moved.moved (ZoneChange.MkZoneChange (fst (NonEmpty.head melding)) newId origin Zone.Battlefield) snapshot) {Moved.otherDepartures = Seq.fromList (fmap fst (NonEmpty.tail melding)), Moved.revealed = not (Game.isHiddenZone origin), Moved.seenArriving = Visibility.seenByEveryone newId placed, Moved.causedBy = Scratch.causing (GameState.scratch placed), Moved.arrived = Projection.objectSnapshot newId placed, Moved.whileActivating = Scratch.activating (GameState.scratch placed), Moved.putBy = fmap Cause.controller (Scratch.causing (GameState.scratch placed))}
+              entry = (Moved.moved (ZoneChange.MkZoneChange (fst (NonEmpty.head melding)) newId origin Zone.Battlefield) snapshot) {Moved.otherDepartures = Seq.fromList (fmap fst (NonEmpty.tail melding)), Moved.sightLeaving = if Game.isHiddenZone origin then Sight.Unseen else Sight.Seen, Moved.seenArriving = Visibility.seenByEveryone newId placed, Moved.causedBy = Scratch.causing (GameState.scratch placed), Moved.arrived = Projection.objectSnapshot newId placed, Moved.whileActivating = Scratch.activating (GameState.scratch placed), Moved.putBy = fmap Cause.controller (Scratch.causing (GameState.scratch placed))}
           State.modify' (Record.recordEvent (GameEvent.Moved entry))
           pure (Just newId)

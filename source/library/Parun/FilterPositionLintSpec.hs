@@ -40,7 +40,6 @@ import qualified Parun.Codec.TriggerCondition as TriggerCondition.Codec
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Children as Children
-import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Keyword as Keyword.Engine
 import qualified Parun.Engine.Mana as Mana
@@ -2833,11 +2832,6 @@ timesPaidOffends surveyed =
 -- nesting only multiplies the shapes the classifications above have to be right
 -- for.
 --
--- Disjuncts that DISAGREE on CR 603.2c's batching, because
--- Parun.Engine.Event.Trigger.batchScoped's AnyOf arm answers `any`, so a
--- per-occurrence disjunct beside a batch one would fire once per group. The War
--- Doctor's two "one or more" halves agree.
---
 -- And a CausedBy around a state trigger, at any depth: it narrows an event to
 -- one an effect caused (CR 609.1), and a CR 603.8 state has no event. Unprinted, so
 -- Parun.Engine.Event.Binding.stateBindingSlots reads `became` off a bare StateIs
@@ -2848,9 +2842,8 @@ anyOfOffends condition =
         TriggerCondition.StateIs _ -> True
         TriggerCondition.AnyOf _ -> True
         _ -> False
-      mixed conditions = Foldable.any Trigger.batchScoped conditions && not (Foldable.all Trigger.batchScoped conditions)
    in case condition of
-        TriggerCondition.AnyOf conditions -> Foldable.any inside conditions || Foldable.any anyOfOffends conditions || mixed conditions
+        TriggerCondition.AnyOf conditions -> Foldable.any inside conditions || Foldable.any anyOfOffends conditions
         TriggerCondition.CausedBy narrowed -> case CausedBy.condition narrowed of
           TriggerCondition.StateIs _ -> True
           wrapped -> anyOfOffends wrapped
@@ -2983,7 +2976,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- pool with no AnyOf at all would pass this without examining anything.
   -- The pool's AnyOf cards -- Balemurk Leech, Bartered Cow and their like -- are
   -- all ACCEPTED here.
-  Spec.it s "CR 603.2 no AnyOf mixes in a state trigger, nests another AnyOf or mixes CR 603.2c batching, and no CausedBy wraps a state trigger" $ do
+  Spec.it s "CR 603.2 no AnyOf mixes in a state trigger or nests another AnyOf, and no CausedBy wraps a state trigger" $ do
     ps <- S.allPrintings s corpus
     let conditions c = fmap TriggeredAbility.condition (Face.triggeredAbilities c)
         isAnyOf c = case c of TriggerCondition.AnyOf _ -> True; _ -> False
@@ -2992,7 +2985,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       s
       (Foldable.any (CardSpec.anyFace (Foldable.any isAnyOf . conditions) . Printing.card) ps)
       "the pool has a card with an AnyOf condition to lint"
-    Spec.assertEqWith s "every AnyOf holds only event triggers, flat, batched alike" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "every AnyOf holds only event triggers, flat" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 301.5a: Parun.Engine.Event.Match.leaves reads a leaving permanent's
   -- looked-back IsHostOfSource as a creature, which only an Equipment's host
   -- must be (CR 301.6, 303.4b). Accepted: Unscythe, Killer of Kings.
@@ -3021,10 +3014,6 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- NOT an offence outside an AnyOf: a bare state trigger is how every CR 603.8
     -- card in the pool is written, and this lint must not reject those.
     Spec.assertBool s (not (anyOfOffends (TriggerCondition.StateIs (StateTrigger.ofSelf never)))) "a bare state trigger is left alone"
-    -- CR 603.2c: a batch Enters beside a per-occurrence one.
-    let entersOne = TriggerCondition.Enters EntersTrigger.defaultValue {EntersTrigger.batching = Batching.OneOrMore}
-    Spec.assertBool s (anyOfOffends (TriggerCondition.AnyOf [entersOne, TriggerCondition.Enters EntersTrigger.defaultValue])) "a batch disjunct beside a per-occurrence one is rejected"
-    Spec.assertBool s (not (anyOfOffends (TriggerCondition.AnyOf [entersOne, entersOne]))) "and two batch disjuncts are fine"
     -- CR 609.1: no event, so no cause, for a CR 603.8 state.
     let causedBy c = TriggerCondition.CausedBy CausedBy.MkCausedBy {CausedBy.controller = PlayerRelation.AnyPlayer, CausedBy.sourceKeyword = Nothing, CausedBy.sourceKind = Nothing, CausedBy.sourceFilter = Nothing, CausedBy.condition = c}
     Spec.assertBool s (not (anyOfOffends (causedBy (TriggerCondition.Enters EntersTrigger.defaultValue)))) "the control: a CausedBy around an event trigger is fine"
@@ -3401,6 +3390,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Central Elevator", 1), -- its search's filter, negated, at AnyPermanent
         ("Tainted Pact", 2), -- its offer's object and its repeat's condition, negated, against its earlier exiles
         ("Grindstone", 1), -- its repeat's condition Count filter, Color at AnyOtherBound against its milled cards
+        ("Vault 21: House Gambit", 1), -- its token count's Count filter, ManaValue at AnyOtherBound against its revealed cards
         ("Curse of Misfortunes", 1), -- its search's filter, negated, at AnyPermanent against its bound player
         ("Seasinger", 1), -- its ability's target slot, Controller at AnyPermanent
         ("Dwarven Sea Clan", 1), -- its ability's target slot, Controller at AnyPermanent

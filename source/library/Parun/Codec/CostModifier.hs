@@ -23,6 +23,7 @@ import qualified Parun.Types.CostChange as CostChange.Type
 import qualified Parun.Types.CostModifier as CostModifier
 import qualified Parun.Types.CostSubject as CostSubject.Type
 import qualified Parun.Types.CountedAgainst as CountedAgainst.Type
+import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
@@ -61,6 +62,12 @@ codec :: Codec.Codec CostModifier.CostModifier
 codec =
   let check modifier = case (CostModifier.perEach modifier, CostModifier.countedAgainst modifier) of
         (Nothing, CountedAgainst.Type.PaidFor) -> Left (Text.pack "CostModifier: countedAgainst without perEach counts nothing")
+        _ -> thisAbilityCheck modifier
+      thisAbilityCheck modifier = case CostModifier.subject modifier of
+        CostSubject.Type.Activations criteria
+          | ActivationCriteria.thisAbility criteria,
+            Maybe.isNothing (ActivationCriteria.grantedBy criteria) || CostModifier.matching modifier /= Filter.Type.IsSource ->
+              Left (Text.pack "CostModifier: thisAbility is said of the source's own keyword ability")
         _ -> onlyNthCheck modifier
       onlyNthCheck modifier = case (CostModifier.subject modifier, CostModifier.onlyNth modifier) of
         (CostSubject.Type.SpecialActions _, _) -> specialActionCheck modifier

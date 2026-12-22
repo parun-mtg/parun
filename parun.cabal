@@ -1998,6 +1998,8 @@ library
     Parun.Codec.SicknessSpec
     Parun.Codec.SideDeck
     Parun.Codec.SideDeckSpec
+    Parun.Codec.Sight
+    Parun.Codec.SightSpec
     Parun.Codec.SkipPhase
     Parun.Codec.SkipPhaseSpec
     Parun.Codec.SkipWindow
@@ -3920,6 +3922,7 @@ library
     Parun.Types.ShuffleIntoLibrary
     Parun.Types.Sickness
     Parun.Types.SideDeck
+    Parun.Types.Sight
     Parun.Types.SkipPhase
     Parun.Types.SkipWindow
     Parun.Types.SlotArity

@@ -45,7 +45,7 @@ spec s = Spec.describe s "Parun.Codec.CostModifier" $ do
       s
       CostModifier.codec
       ( CostModifier.Type.MkCostModifier
-          (CostSubject.Activations (ActivationCriteria.MkActivationCriteria Nothing (Just AbilityKind.NonManaAbility) Nothing Nothing ProhibitedCost.EveryCost))
+          (CostSubject.Activations (ActivationCriteria.MkActivationCriteria Nothing (Just AbilityKind.NonManaAbility) Nothing Nothing ProhibitedCost.EveryCost False))
           (Filter.HasCardType CardType.Creature)
           (Just Filter.IsSource)
           (Just (PerTarget.MkPerTarget (Filter.HasCardType CardType.Creature) Nothing))
@@ -69,6 +69,14 @@ spec s = Spec.describe s "Parun.Codec.CostModifier" $ do
       CostModifier.codec
       (CostModifier.Type.MkCostModifier CostSubject.Spells (Filter.And []) Nothing Nothing Nothing CountedAgainst.ChangeSource Nothing (CostChange.AtLeast 3))
       " {\"subject\":{\"type\":\"Spells\"},\"matching\":{\"type\":\"And\",\"value\":[]},\"change\":{\"type\":\"AtLeast\",\"value\":3}} "
+  -- CR 602.1b: "this ability" is the source's own, and a keyword's.
+  Spec.it s "refuses thisAbility of another object's ability or of no keyword's" $ do
+    let decoded criteria matching = Codec.decode CostModifier.codec =<< Common.parse (Text.pack ("{\"subject\":{\"type\":\"Activations\",\"value\":{" <> criteria <> "\"thisAbility\":true}},\"matching\":" <> matching <> ",\"change\":{\"type\":\"Reduce\",\"value\":{\"amount\":[{\"type\":\"Generic\",\"value\":1}]}}}"))
+        equip = "\"grantedBy\":{\"type\":\"OfFamily\",\"value\":\"Equip\"},"
+        source = "{\"type\":\"IsSource\"}"
+    Spec.assertBool s (Either.isRight (decoded equip source)) "the source's own equip ability"
+    Spec.assertBool s (Either.isLeft (decoded equip "{\"type\":\"And\",\"value\":[]}")) "any object's"
+    Spec.assertBool s (Either.isLeft (decoded "" source)) "no keyword's"
   Spec.it s "refuses a floor per each" $
     Spec.assertBool
       s
