@@ -10,10 +10,16 @@
   hand though a replacement sent it elsewhere, as Flood of Tears' ruling of
   2019-07-12 counts a permanent returned to the hand that "ends up in another
   zone", a commander among them.
+  Cards that read what was put into a hand or library follow it: Winds of
+  Change's "that many" counts a commander its owner redirects, as Warp World's
+  ruling of 2019-05-03 does. Its own ruling, the cards "they shuffled into
+  their own library", names no redirect.
 - **Rejected**: Repeating, on CR 614.6's "it never happens" read literally:
   it parts Tainted Pact from the one official ruling on a redirected put into
   the hand, and lets a player take the commander and keep looking.
 - **Site**: `data/cards/tainted-pact.json`'s repeat condition, which counts
   the `put` slot `OverBoundBeforeMove`, read by `Parun.Engine.Count.boundRead`. Proved by the scenario
-  `tainted-pact-stops-when-the-commander-it-puts-into-your-hand-goes-to-the-command-zone`.
-- **Issue**: #13026.
+  `tainted-pact-stops-when-the-commander-it-puts-into-your-hand-goes-to-the-command-zone`,
+  and for the count by
+  `winds-of-change-counts-a-commander-its-owner-puts-into-the-command-zone`.
+- **Issue**: #13026, #14255.
