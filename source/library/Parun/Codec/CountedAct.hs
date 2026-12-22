@@ -16,3 +16,4 @@ codec =
       <$> Fields.required "action" PlayerAction.codec CountedAct.action
       <*> Fields.required "player" PlayerId.codec CountedAct.player
       <*> Fields.required "value" Common.natural CountedAct.value
+      <*> Fields.optional "total" Common.natural CountedAct.total

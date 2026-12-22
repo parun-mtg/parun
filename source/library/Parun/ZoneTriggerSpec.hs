@@ -1898,13 +1898,13 @@ representativeEvents cond =
         -- that stamped CR 109.5's "you" instead of the acting player would still
         -- agree with eventBindingSlots here if the two coincided.
         -- A counted act is its own event, carrying the count: CR 701.57b's N.
-        TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger watched _) | Set.member (PlayerActed.action watched) Game.countedActions -> one (GameEvent.CountedAct (CountedAct.MkCountedAct (PlayerActed.action watched) S.bob 3))
+        TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger watched _) | Set.member (PlayerActed.action watched) Game.countedActions -> one (GameEvent.CountedAct (CountedAct.MkCountedAct (PlayerActed.action watched) S.bob 3 Nothing))
         -- TWO for a roll: the planar die's, which has no number (CR 901.9d), and
-        -- a numbered roll's, carrying its highest result.
+        -- a numbered roll's, carrying its highest result and their total.
         TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger watched _)
           | PlayerActed.action watched == PlayerAction.RollDice ->
               noTable (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.RollDice S.bob))
-                :| [noTable (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice S.bob 13))]
+                :| [noTable (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice S.bob 13 (Just 21)))]
         TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger watched _) -> one (GameEvent.PlayerActed (PlayerActed.MkPlayerActed (PlayerActed.action watched) S.bob))
         -- CR 603.9's own event, the PlayerActs arm's shape and reasoning.
         TriggerCondition.PlayerLosesGame _ -> one (GameEvent.LostTheGame S.bob)

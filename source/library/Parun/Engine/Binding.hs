@@ -442,6 +442,14 @@ handArrival = SlotName.MkSlotName (Text.pack "handArrival")
 eventAmount :: SlotName.SlotName
 eventAmount = SlotName.MkSlotName (Text.pack "thatMuch")
 
+-- CR 706.2: the reserved slot under which a numbered roll's trigger binds the
+-- total of the results the roll kept, Vexing Puzzlebox's "the result", beside
+-- the highest of them under `eventAmount`
+-- (docs/decisions/what-the-result-of-a-roll-of-several-dice-is.md). Not a
+-- target: the same sweeps as eventAmount.
+rollTotal :: SlotName.SlotName
+rollTotal = SlotName.MkSlotName (Text.pack "thatResult")
+
 -- CR 615.5 / 615.13 / 120.1: the reserved slot under which a prevention's
 -- SOURCE is bound -- the object that would have dealt the damage, which
 -- Deflecting Palm's and New Way Forward's "that source's controller" reads
@@ -2157,6 +2165,11 @@ setPaidMana spent
 -- Bind a number under the reserved eventAmount slot (CR 603.2).
 setEventAmount :: Natural.Natural -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setEventAmount n = Map.insert eventAmount (toAmount n)
+
+-- Bind a roll's total under the reserved rollTotal slot; nothing for an event
+-- that is no numbered roll.
+setRollTotal :: Maybe Natural.Natural -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
+setRollTotal = maybe id (Map.insert rollTotal . toAmount)
 
 -- Bind the kinds of counter an event moved, and how many of each, under the
 -- reserved thoseKinds slot.

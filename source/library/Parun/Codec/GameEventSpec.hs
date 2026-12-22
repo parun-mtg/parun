@@ -794,8 +794,15 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     Common.assertCodec
       s
       GameEvent.codec
-      (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Discover (PlayerId.MkPlayerId 2) 5))
+      (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Discover (PlayerId.MkPlayerId 2) 5 Nothing))
       " {\"type\":\"CountedAct\",\"value\":{\"action\":\"Discover\",\"player\":2,\"value\":5}} "
+  -- CR 706.2.
+  Spec.it s "CountedAct for a roll" $
+    Common.assertCodec
+      s
+      GameEvent.codec
+      (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice (PlayerId.MkPlayerId 2) 5 (Just 8)))
+      " {\"type\":\"CountedAct\",\"value\":{\"action\":\"RollDice\",\"player\":2,\"value\":5,\"total\":8}} "
   -- CR 901.9.
   Spec.it s "PlanarDieRolled" $
     Common.assertCodec

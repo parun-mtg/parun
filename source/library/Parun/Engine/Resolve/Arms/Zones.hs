@@ -1582,7 +1582,7 @@ discover applyLoopBody runSubgame resolving source controller legal chosen (Disc
     gs <- State.get
     Common.bindObjects resolving mSlot (Slots.matchingFromAmong legal resolving discoverer source gs (Discover.stopsOn (toInteger n)) exiled)
     apply (Discover.afterWalk who (toInteger n))
-    State.modify' (Event.recordEvent (GameEvent.CountedAct CountedAct.MkCountedAct {CountedAct.action = PlayerAction.Discover, CountedAct.player = discoverer, CountedAct.value = n}))
+    State.modify' (Event.recordEvent (GameEvent.CountedAct CountedAct.MkCountedAct {CountedAct.action = PlayerAction.Discover, CountedAct.player = discoverer, CountedAct.value = n, CountedAct.total = Nothing}))
 
 -- CR 608.2c: the process in written order, then its printed "if" asked of the
 -- state that run left -- live, so the tally the run's own mill just bound is
