@@ -27,6 +27,7 @@ import qualified Parun.Engine.CombatRestriction as CombatRestriction
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Defender as Defender
+import qualified Parun.Engine.Event.Binding as Event.Binding
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Delayed as Event
 import qualified Parun.Engine.Event.Record as Event
@@ -3811,6 +3812,9 @@ joinAttack chooser alongside oid = do
 -- (Capricopian's ruling that "whenever this creature attacks" does not
 -- trigger).
 --
+-- An attack trigger on the stack follows its creature's defending player
+-- (Event.Binding.reseatDefendingPlayer).
+--
 -- Its band moves with it (CR 702.22d, 702.22e):
 -- docs/decisions/a-reselected-attacker-takes-its-band-along.md.
 reselectAttack :: Set.Set AttackTargetKind.AttackTargetKind -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
@@ -3822,25 +3826,27 @@ reselectAttack kinds chooser oid = do
   Foldable.for_ (Map.lookup oid (Combat.attackers (TurnRegisters.combat (GameState.turn gs)))) $ \current -> do
     target <- announceAttackTarget chooser oid (current :| List.delete current (filter allowed (declarableTargets gs)))
     Monad.when (target /= current) . State.modify' $ \g ->
-      let c = TurnRegisters.combat (GameState.turn g)
+      let seated = Defender.playerOf Projection.viewWithLastKnownAnywhere target g
+          c = TurnRegisters.combat (GameState.turn g)
           moved = Set.insert oid (Game.bandmatesOf oid c)
           reseat seat m = Set.foldr (Map.alter (const seat)) m moved
-       in g
-            { GameState.turn =
-                (GameState.turn g)
-                  { TurnRegisters.combat =
-                      c
-                        { Combat.attackers = Map.union (Map.fromSet (const target) moved) (Combat.attackers c),
-                          Combat.attackedUnder = reseat (Defender.playerOf Projection.viewWithLastKnownAnywhere target g) (Combat.attackedUnder c),
-                          Combat.attackedControlledBy = reseat (attackedBattleController target g) (Combat.attackedControlledBy c),
-                          -- Written afresh by noteAttackingNothing, as on the
-                          -- declaration's road.
-                          Combat.attackedProtectedBy = Map.withoutKeys (Combat.attackedProtectedBy c) moved,
-                          -- CR 506.4c: they are attacking something again.
-                          Combat.attackingNothing = Set.difference (Combat.attackingNothing c) moved
-                        }
-                  }
-            }
+       in maybe id (Event.Binding.reseatDefendingPlayer moved) seated $
+            g
+              { GameState.turn =
+                  (GameState.turn g)
+                    { TurnRegisters.combat =
+                        c
+                          { Combat.attackers = Map.union (Map.fromSet (const target) moved) (Combat.attackers c),
+                            Combat.attackedUnder = reseat seated (Combat.attackedUnder c),
+                            Combat.attackedControlledBy = reseat (attackedBattleController target g) (Combat.attackedControlledBy c),
+                            -- Written afresh by noteAttackingNothing, as on the
+                            -- declaration's road.
+                            Combat.attackedProtectedBy = Map.withoutKeys (Combat.attackedProtectedBy c) moved,
+                            -- CR 506.4c: they are attacking something again.
+                            Combat.attackingNothing = Set.difference (Combat.attackingNothing c) moved
+                          }
+                    }
+              }
 
 -- CR 509.4: a creature put onto the battlefield blocking. `choice` is the
 -- rule's two readings: SpecifiedAttacker is the parenthetical, which asks
