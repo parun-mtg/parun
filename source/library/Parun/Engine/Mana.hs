@@ -5055,19 +5055,18 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
       sparing members
         | Foldable.all (\group -> Foldable.all (Foldable.null . optionClaims . snd) group && Foldable.any (ordered . snd) group && Foldable.all (\((oid, _), _) -> Set.member oid ample) group) members = take 1 members
         | otherwise = members
-      -- The groups of ample sources that repeat one ability of their own for
-      -- mana alone, under what it makes: two alike in it make the same, for as
-      -- long as either is there.
+      -- The groups of ample sources that repeat one ability claiming nothing,
+      -- under what it makes: two alike in it make the same, for as long as
+      -- either is there, the life and energy it costs being the player's. A lent
+      -- ability is its holder's, but where the card lending it could leave.
       making =
         Map.fromList
           ( do
               group@((key@(oid, lender), _) : _) <- options
-              Monad.guard (Set.member oid ample && Maybe.isNothing lender)
+              Monad.guard (Set.member oid ample && Foldable.all (\card -> Set.notMember card atRisk) lender)
               Monad.guard (Foldable.any (not . Foldable.null . optionDemands . snd) group)
-              Monad.guard (Foldable.all (\(_, option) -> Foldable.null (optionClaims option) && optionLife option == 0 && optionEnergy option == 0) group)
-              let counted = Map.fromList (fmap (\(_, option) -> (optionTimes option, option)) group)
-              Monad.guard (Map.size counted == Foldable.length group)
-              pure (key, (standing key, counted))
+              Monad.guard (Foldable.all (Foldable.null . optionClaims . snd) group)
+              pure (key, (standing key, fmap snd group))
           )
       makers = Map.fromListWith Set.union (fmap (\((oid, _), made) -> (made, Set.singleton oid)) (Map.toList making))
       -- The most objects a claim could take: with a selection, its whole pool.
@@ -5134,9 +5133,9 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
             pure (key, MkSourceOption {optionSupplies = [supply], optionDemands = [demand], optionClaims = [], optionLife = 0, optionEnergy = 0, optionTimes = 1, optionDoublings = [], optionEach = []})
         )
           <> ( do
-                 ((_, counted), among) <- Map.toList made
-                 Monad.guard (Set.member oid among)
-                 fmap ((,) (oid, Nothing)) (Maybe.maybeToList (Map.lookup 1 counted))
+                 (key, makes@(_, ways)) <- Map.toList making
+                 Monad.guard (fst key == oid && Map.member makes made)
+                 fmap ((,) key) (filter ((== 1) . optionTimes) ways)
              )
       -- A board's positioned options, once per way to say which objects at risk
       -- its activations take. An activation taking any stands at a position of
@@ -5158,7 +5157,7 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
             alike = Map.elems (Map.fromListWith (flip (<>)) (fmap (\oid -> (alikeKey oid, [oid])) (Set.toList relevant)))
             -- Those only `making` stay alike whatever could take them, once it is
             -- said what does: `standingBy` holds a late one until all have left.
-            kinKey oid = if Set.member oid users || Set.member oid converters then Left (alikeKey oid) else Right (Map.keys (Map.filter (Set.member oid) made_))
+            kinKey oid = if Set.member oid users || Set.member oid converters then Left (alikeKey oid) else Right (List.sort (filter (\made -> Map.member made made_) (Map.elems (Map.filterWithKey (\key _ -> fst key == oid) making))))
             kin = Map.elems (Map.fromListWith (flip (<>)) (fmap (\oid -> (kinKey oid, [oid])) (Set.toList relevant)))
             likeness = Map.fromList (Foldable.concat (zipWith (\index members -> fmap (\oid -> (oid, index)) members) [0 :: Int ..] kin))
             sparingAll kept = fmap (\claim -> if removes claim then Foldable.foldr Claim.without claim kept else claim)
@@ -5200,13 +5199,15 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
               Monad.guard (not (Foldable.null each))
               let option = together each
               pure entry {entryOption = (fst (entryOption entry), option {optionClaims = sparingAll relevant (optionClaims option)})}
+            -- One or more of an object's abilities, each open once (CR 605.3c).
+            openAs late = filter (not . Foldable.null) (fmap Maybe.catMaybes (traverse (\ways -> Nothing : fmap Just ways) (Map.elems (Map.fromListWith (flip (<>)) (fmap (\each -> (fst each, [each])) late)))))
             -- Of objects alike, the first to leave are the ones worth catching open.
             catching taken =
               Foldable.concat
                 <$> traverse
                   ( \members -> do
                       caught <- List.inits (filter (\oid -> Foldable.elem oid taken) members)
-                      traverse (\oid -> fmap (\each -> MkEntry {entryClass = Nothing, entryOption = each, entryGone = Set.empty, entryAlike = likenessOf (Set.singleton oid), entryLate = Just oid, entryMakers = maybe Set.empty (\made -> Map.findWithDefault Set.empty made made_) (Map.lookup (fst each) making)}) (lateOf (Map.filter (\among -> Set.isSubsetOf among (Set.fromList taken)) made_) oid)) caught
+                      Foldable.concat <$> traverse (\oid -> fmap (fmap (\each -> MkEntry {entryClass = Nothing, entryOption = each, entryGone = Set.empty, entryAlike = likenessOf (Set.singleton oid), entryLate = Just oid, entryMakers = maybe Set.empty (\made -> Map.findWithDefault Set.empty made made_) (Map.lookup (fst each) making)})) (openAs (lateOf (Map.filter (\among -> Set.isSubsetOf among (Set.fromList taken)) made_) oid))) caught
                   )
                   kin
          in if Set.null relevant
@@ -5226,14 +5227,16 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
         | Set.isSubsetOf among taken =
             let ofMade entry = Map.lookup (fst (entryOption entry)) making == Just made
                 (own, others) = List.partition ofMade entries
-                without each entries_ = case entries_ of
-                  [] -> Monad.guard (each == (0 :: Natural.Type.Natural)) *> [[]]
+                -- An entry less those caught of it is the option making up the rest.
+                level option = option {optionSupplies = List.sort (optionSupplies option), optionDemands = List.sort (optionDemands option), optionEach = []}
+                without caught entries_ = case entries_ of
+                  [] -> Monad.guard (Foldable.null caught) *> [[]]
                   entry : more -> do
-                    let times = optionTimes (snd (entryOption entry))
-                    n <- [0 .. min each times]
-                    rest <- without (each - n) more
-                    pure (Maybe.maybeToList (fmap (\option -> entry {entryOption = (fst (entryOption entry), option), entryMakers = among}) (Monad.guard (n < times) *> Map.lookup (times - n) (snd made))) <> rest)
-             in fmap (others <>) (without (Natural.length (filter ofMade late)) own)
+                    (mine, theirs) <- ListUtils.nubOrd (fmap Foldable.fold (traverse (\each -> [([each], []), ([], [each])]) caught))
+                    option <- take 1 (filter (\option -> level (together (option : mine)) == level (snd (entryOption entry))) (snd made))
+                    rest <- without theirs more
+                    pure (fmap (\left -> entry {entryOption = (fst (entryOption entry), left), entryMakers = among}) (filter ((> 0) . optionTimes) [option]) <> rest)
+             in fmap (others <>) (without (List.sort (fmap (snd . entryOption) (filter ofMade late))) own)
         | otherwise = [entries]
       -- The objects whose leaving an entry's activations answer to one by one:
       -- none for those any of its `making` could make.
@@ -5280,9 +5283,6 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
       --
       -- Nesting is CR 605.3a's window read literally: no board of printed cards
       -- was found that tells it from its absence.
-      --
-      -- Unprinted: a permanent with two repeatable mana-eating mana abilities
-      -- could have one of each open as it leaves; it is held to one.
       --
       -- Asked of each order as it is built, latest first: one it refuses stays
       -- refused however it goes on.

@@ -1,0 +1,91 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ashnod's Altar",
+            "label": "altar"
+          },
+          {
+            "card": "Blood Celebrant",
+            "label": "celebrant1"
+          },
+          {
+            "card": "Blood Celebrant",
+            "label": "celebrant2"
+          },
+          {
+            "card": "Blood Celebrant",
+            "label": "celebrant3"
+          },
+          {
+            "card": "Blood Celebrant",
+            "label": "celebrant4"
+          },
+          {
+            "card": "Blood Celebrant",
+            "label": "celebrant5"
+          },
+          {
+            "card": "Blood Celebrant",
+            "label": "celebrant6"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Supreme Verdict",
+            "label": "spell"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 605.3a six Blood Celebrants an altar could sacrifice cannot pay for Supreme Verdict without black mana",
+  "note": "Refused quickly: the Celebrants make the same, so the walk tries one for all of them rather than every way to share the activations out.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $altar"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
