@@ -1,6 +1,6 @@
 {
   "description": "CR 603.2h Screeching Scorchbeast creates a Zombie Mutant for each nonland card milled, only once each turn, a declined offer not counting",
-  "note": "Each Bell mills a Shock from both players. The rad counters wait for a precombat main phase.",
+  "note": "Each Bell mills a Shock from both players; Tome Scour mills two nonland cards and three lands from bob. The rad counters wait for a precombat main phase.",
   "board": {
     "seats": [
       {
@@ -17,17 +17,20 @@
           },
           {
             "card": "Ghoulcaller's Bell",
-            "label": "b2"
+            "label": "b3"
           },
           {
-            "card": "Ghoulcaller's Bell",
-            "label": "b3"
+            "card": "Island",
+            "label": "i1"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Tome Scour",
+            "label": "scour"
           }
         ],
         "library": [
-          {
-            "card": "Shock"
-          },
           {
             "card": "Shock"
           },
@@ -67,7 +70,19 @@
             "card": "Shock"
           },
           {
+            "card": "Forest"
+          },
+          {
             "card": "Shock"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Memnite"
+          },
+          {
+            "card": "Forest"
           },
           {
             "card": "Shock"
@@ -192,9 +207,14 @@
       "step": "PostcombatMain",
       "player": "alice",
       "do": {
-        "Activate": {
-          "object": "$b2",
-          "ability": 0
+        "Cast": {
+          "object": "$scour",
+          "mana": [
+            "$i1"
+          ],
+          "targets": [
+            "$bob"
+          ]
         }
       }
     },

@@ -1190,8 +1190,10 @@ looksBack condition = case condition of
 -- CR 603.1b lets one ability carry several conditions, and `any` makes such an
 -- ability batch-scoped as a whole: a mixed AnyOf would fire at most once per group
 -- rather than once per group plus once per member. FilterPositionLintSpec's
--- anyOfOffends rejects a card that mixes the two readings; one that needed to
--- would need this arm re-derived rather than reused.
+-- anyOfOffends rejects a card that mixes the two readings.
+--
+-- Not implemented: such a mix, Lo and Li, Royal Advisors' "discards a card or
+-- mills one or more cards" (#14298).
 batchScoped :: TriggerCondition.TriggerCondition -> Bool
 batchScoped condition = case condition of
   TriggerCondition.RoomEntered _ -> False
