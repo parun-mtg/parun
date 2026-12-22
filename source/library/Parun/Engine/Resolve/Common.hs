@@ -209,6 +209,7 @@ import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LimitedAct as LimitedAct
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LookAt as LookAt
+import qualified Parun.Types.LoopPick as LoopPick
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
@@ -321,6 +322,7 @@ import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.Voted as Voted
 import qualified Parun.Types.WhichCounters as WhichCounters
+import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 import qualified Parun.Types.ZoneScope as ZoneScope
@@ -858,6 +860,18 @@ oneSeat legal resolving source controller gs ref = case Slots.playerRefPlayers l
 -- Game.stillPlaying and so has already dropped a departed seat rather than
 -- reassigning its answer.
 
+-- CR 101.4b: the picks made so far in the enclosing loop that this seat knows
+-- of, each beside its chooser: Scratch.loopPicks less another player's secret
+-- ones (Call to the Void), which only Decide.privyTo's seats have seen.
+earlierPicks :: PlayerId.PlayerId -> GameState.GameState -> Seq.Seq (PlayerId.PlayerId, Set.Set ObjectId.ObjectId)
+earlierPicks who gs =
+  let known pick = not (LoopPick.secret pick) || Set.member who (Decide.privyTo (LoopPick.chooser pick) gs)
+   in fmap (\pick -> (LoopPick.chooser pick, LoopPick.picked pick)) (Seq.filter known (Maybe.fromMaybe Seq.empty (Scratch.loopPicks (GameState.scratch gs))))
+
+-- CR 101.4b: a pick joins the enclosing loop's record; outside one, nothing.
+recordLoopPick :: LoopPick.LoopPick -> GameState.GameState -> GameState.GameState
+recordLoopPick pick gs = gs {GameState.scratch = (GameState.scratch gs) {Scratch.loopPicks = fmap (|> pick) (Scratch.loopPicks (GameState.scratch gs))}}
+
 -- CR 608.2d's choice in a shared zone, hoisted so that every opcode making one
 -- asks it the same way: the candidates are the ability's own reading of the
 -- Filter whoever chooses (CR 109.5), chosenCandidates' sweep read live off the
@@ -869,7 +883,7 @@ oneSeat legal resolving source controller gs ref = case Slots.playerRefPlayers l
 -- The count is pickCounted's, read here -- Teferi, Hero of Dominaria's "up to
 -- two lands".
 --
--- Each prompt carries Scratch.loopPicks (CR 101.4b). Beside the picks, the
+-- Each prompt carries earlierPicks (CR 101.4b). Beside the picks, the
 -- seat that was asked, pickCounted's; nobody for a pick made at random.
 --
 -- CR 608.2d: a seat is offered only what `offered` says the instruction can act
@@ -885,7 +899,6 @@ chosenPermanents offered purpose legal resolving controller source choice = do
       viewOf = Slots.effectViewOf resolving source legal gs
       amount = maybe 0 Integer.toNaturalSaturating . Quantity.evaluateFor viewOf context gs resolving source
       weighs = Quantity.evaluateFor viewOf context gs resolving
-      earlier = Maybe.fromMaybe Seq.empty (Scratch.loopPicks (GameState.scratch gs))
       differentIn = ChosenPermanents.differentIn choice
       -- CR 608.2d: each pick within the total and sharing no differentIn
       -- value with those before it, chooseCardFromAmong's bounds.
@@ -912,8 +925,8 @@ chosenPermanents offered purpose legal resolving controller source choice = do
         controller
         legal
         chooser
-        (Target.onePiled source earlier (\decider who pool -> Prompt.ChoosePermanent decider who source pool earlier Nothing))
-        (\decider who pool ceiling_ -> Prompt.ChooseAnyNumber decider who source purpose pool ceiling_ earlier)
+        (\who -> let earlier = earlierPicks who gs in Target.onePiled source earlier (\decider asked pool -> Prompt.ChoosePermanent decider asked source pool earlier Nothing) who)
+        (\decider who pool ceiling_ -> Prompt.ChooseAnyNumber decider who source purpose pool ceiling_ (earlierPicks who gs))
         amount
         count
         admits
@@ -2749,8 +2762,19 @@ chooseCardFromAmong offered resolving source controller legal chosen (ChosenCard
       offerable = case selection of
         CardSelection.ByChoice -> possibleAmong offered gs
         CardSelection.AtRandom -> id
+      -- CR 731.3c / 713.8c: Binding.became holds what departed permanents
+      -- became, so a pick there is of a permanent: the first of its cards stands
+      -- for all of them in the offer, and the pick names each. Any other slot
+      -- holds cards, each its own (CR 713.8e). Proved by the scenarios
+      -- rinoa-angel-wing-returns-every-card-of-a-merged-attacker and
+      -- rinoa-angel-wing-picks-a-melded-attacker-over-another-and-returns-both-cards.
+      parents = Game.departures WhichTurn.ThisGame gs
+      permanentOf oid = Map.findWithDefault oid oid parents
+      (leads, whole)
+        | slot == Binding.became = (ListUtils.nubOrdOn permanentOf, foldMap (\oid -> filter ((== permanentOf oid) . permanentOf) matching))
+        | otherwise = (id, id)
   fmap named $ case pileChooser of
-    Nothing -> pick AnyNumberOf.CardsFromAmong (offerable matching)
+    Nothing -> fmap whole (pick AnyNumberOf.CardsFromAmong (leads (offerable matching)))
     -- CR 700.3: the chooser separates and the pile chooser takes a pile --
     -- Fact or Fiction. Proved by the scenario "CR 700.3 Sphinx of Uthuun".
     Just pileRef -> do
@@ -2770,7 +2794,7 @@ chooseCardFromAmong offered resolving source controller legal chosen (ChosenCard
 -- either. A ref naming nobody takes nothing (CR
 -- 101.3).
 --
--- CR 101.4b: the prompt carries Scratch.loopPicks, and a nonempty take joins
+-- CR 101.4b: the prompt carries earlierPicks, and a nonempty take joins
 -- it beside its taker. Proved by Parun.BoardEffectSpec's "CR 101.4b the later
 -- defending player is told the earlier one's pile" (Stand or Fall).
 takePile :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerRef.PlayerRef -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> Game.Type.Game [ObjectId.ObjectId]
@@ -2779,13 +2803,12 @@ takePile resolving source controller legal pileRef matching split = do
       rest = Set.difference (Set.fromList matching) first
       piles = if rest == first then [first] else [first, rest]
   seat <- askedChooser resolving source controller legal pileRef
-  earlier <- State.gets (Maybe.fromMaybe Seq.empty . Scratch.loopPicks . GameState.scratch)
+  gs <- State.get
   taken <- case seat of
     Nothing -> pure Nothing
-    Just who -> Game.chooseAmong (\decider asked offered -> Prompt.ChoosePile decider asked source offered earlier) who piles
-  let record who pile g = g {GameState.scratch = (GameState.scratch g) {Scratch.loopPicks = fmap (|> (who, pile)) (Scratch.loopPicks (GameState.scratch g))}}
+    Just who -> Game.chooseAmong (\decider asked offered -> Prompt.ChoosePile decider asked source offered (earlierPicks who gs)) who piles
   Foldable.for_ ((,) <$> seat <*> taken) $ \(who, pile) ->
-    Monad.unless (Set.null pile) (State.modify' (record who pile))
+    Monad.unless (Set.null pile) (State.modify' (recordLoopPick (LoopPick.MkLoopPick who pile False)))
   pure (foldMap Set.toList taken)
 
 -- CR 701.20a / 701.9b: the cards randomness names out of each hand the ref
@@ -4368,7 +4391,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Effect.ChooseDamageSource choice -> Foldable.null (damageSourceCandidates context gs (ChooseDamageSource.filter choice))
         -- The ask askingObjects makes of the same choice, so "choose a creature"
         -- over an empty board is impossible and "up to" never is.
-        Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _ act) -> choosesFromNone (\oid -> Foldable.all (\x -> mayBeActedOn x resolving source controller oid gs) act) (ObjectRef.ChosenPermanents choice)
+        Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _ act _) -> choosesFromNone (\oid -> Foldable.all (\x -> mayBeActedOn x resolving source controller oid gs) act) (ObjectRef.ChosenPermanents choice)
         Effect.RollDie {} -> False
         Effect.FlipCoin {} -> False
         Effect.Guess guess -> case Guess.subject guess of
@@ -4875,12 +4898,10 @@ storeOn acquisition target sides results gs =
    in gs {GameState.objects = Map.adjust store target (GameState.objects gs)}
 
 -- | CR 706.1's roll, as the log records it once throwDice's results are
--- settled: one CountedAct whose value is the highest kept result, which is all
--- Farideh, Devil's Chosen's "if any of those results was 10 or higher" reads
--- under the trigger's event amount.
+-- settled: `rolledDice` of every kept result.
 recordRoll :: PlayerId.PlayerId -> [(PlayerId.PlayerId, [(PlayerId.PlayerId, Natural.Type.Natural)])] -> [Natural.Type.Natural] -> Game.Type.Game ()
 recordRoll controller throwers results = do
-  State.modify' (Event.recordEvent (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice controller (Foldable.foldl' max 0 results))))
+  State.modify' (Event.recordEvent (rolledDice controller results))
   -- CR 706.2's final number, one entry per die the instruction kept, for
   -- "whenever you roll a 6" -- after every modifier, and never for an ignored
   -- roll (CR 706.6). Recorded under the player who threw the die's final
@@ -4894,6 +4915,21 @@ recordRoll controller throwers results = do
   Foldable.for_ (zip throwers results) $ \((thrower, naturals), result) -> do
     State.modify' (Event.recordEvent (settledResult RollReading.FinalResult thrower result))
     Foldable.for_ naturals (State.modify' . Event.recordEvent . uncurry (settledResult RollReading.NaturalResult))
+
+-- | CR 706.1: the event of `by` rolling dice that came up `results`: a
+-- CountedAct of the highest, which is all Farideh, Devil's Chosen's "if any of
+-- those results was 10 or higher" reads, and their total, Vexing Puzzlebox's
+-- "the result"
+-- (docs/decisions/what-the-result-of-a-roll-of-several-dice-is.md).
+rolledDice :: PlayerId.PlayerId -> [Natural.Type.Natural] -> GameEvent.GameEvent
+rolledDice by results =
+  GameEvent.CountedAct
+    CountedAct.MkCountedAct
+      { CountedAct.action = PlayerAction.RollDice,
+        CountedAct.player = by,
+        CountedAct.value = Foldable.foldl' max 0 results,
+        CountedAct.total = Just (Foldable.sum results)
+      }
 
 -- | CR 706.2: the number one roll by `by` came up, under `reading`: the
 -- event "a natural 20" and "whenever you roll a 6" read.
@@ -5717,7 +5753,7 @@ clash resolving source controller = do
       -- after the clash ends" (Entangling Trap's reminder text).
       Foldable.for_ clashers $ \pid -> do
         let wonIt = wonBy pid
-        State.modify' (Event.recordEvent (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Clash pid (if wonIt then 1 else 0))))
+        State.modify' (Event.recordEvent (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Clash pid (if wonIt then 1 else 0) Nothing)))
         Monad.when wonIt (State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.WinClash pid))))
       pure (if wonBy controller then 1 else 0, Just opponent)
 

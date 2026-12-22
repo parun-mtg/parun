@@ -28,6 +28,8 @@ import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostDestination as CostDestination
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterName as CounterName
+import qualified Parun.Types.CounterSpread as CounterSpread
+import qualified Parun.Types.CountersFromPermanents as CountersFromPermanents
 import qualified Parun.Types.CountersOnThis as CountersOnThis
 import qualified Parun.Types.DiscardCards as DiscardCards
 import qualified Parun.Types.Filter as Filter
@@ -40,6 +42,7 @@ import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Sacrifice as Sacrifice
+import qualified Parun.Types.WhichCounters as WhichCounters
 
 type Grammar = Reference.Grammar
 
@@ -232,11 +235,20 @@ component =
       discarded c = case c of
         CostComponent.DiscardCards d | ObjectCount.Exactly n <- DiscardCards.count d -> Just n
         _ -> Nothing
+      -- An announced X is a RemoveCounters: Cost.componentDemandGrowsWith bounds
+      -- that one by the counters there (CR 118.3).
+      removing kind n = case n of
+        CostAmount.Fixed _ -> CostComponent.RemoveCountersFromThis CountersOnThis.MkCountersOnThis {CountersOnThis.kind = kind, CountersOnThis.count = n, CountersOnThis.holder = Nothing}
+        CostAmount.Announced _ -> CostComponent.RemoveCounters CountersFromPermanents.MkCountersFromPermanents {CountersFromPermanents.count = ObjectCount.Exactly n, CountersFromPermanents.kind = WhichCounters.OfKind kind, CountersFromPermanents.whichPermanent = Filter.IsSource, CountersFromPermanents.spread = CounterSpread.FromAmong, CountersFromPermanents.partner = Nothing}
       removal kind =
         let named = Text.unpack (counterWord kind)
          in Grammar.embed
-              (\n -> CostComponent.RemoveCountersFromThis CountersOnThis.MkCountersOnThis {CountersOnThis.kind = kind, CountersOnThis.count = n, CountersOnThis.holder = Nothing})
-              (\c -> case c of CostComponent.RemoveCountersFromThis r -> Just (CountersOnThis.count r); _ -> Nothing)
+              (removing kind)
+              ( \c -> case c of
+                  CostComponent.RemoveCountersFromThis r -> Just (CountersOnThis.count r)
+                  CostComponent.RemoveCounters r | ObjectCount.Exactly n@(CostAmount.Announced _) <- CountersFromPermanents.count r, removing kind n == c -> Just n
+                  _ -> Nothing
+              )
               (Grammar.before "Remove " (Grammar.after (quantified (Number.counted (named <> " counter") (named <> " counters"))) (" from " <> Reference.self)))
       -- Braid of Fire's cumulative upkeep.
       types = ManaType.Colorless : fmap ManaType.Colored [minBound .. maxBound :: Color.Color]

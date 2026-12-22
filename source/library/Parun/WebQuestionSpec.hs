@@ -98,6 +98,7 @@ import qualified Parun.Types.Departure as Departure.Type
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Dividing as Dividing
 import qualified Parun.Types.EndingStep as EndingStep
+import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.Facing as Facing
@@ -110,6 +111,7 @@ import qualified Parun.Types.HandActionIndex as HandActionIndex
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordInstance as KeywordInstance
+import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaCost as ManaCost
@@ -151,7 +153,9 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.Reply as R
 import qualified Parun.Types.Request as Request
+import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.RevealWindow as RevealWindow
+import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.RollReading as RollReading
 import qualified Parun.Types.RoomHalf as RoomHalf
 import qualified Parun.Types.ScenarioFailure as Failure
@@ -1008,6 +1012,29 @@ spec s registry = Spec.describe s "WebQuestion" $ do
       Spec.assertEqWith s "the chip" (chipsOf hands) [Text.pack "Hand, 3 cards, 1 seen"]
       Spec.assertEqWith s "the tile" (foldMap objectsIn hands) (fmap token (take 1 ids))
       Spec.assertEqWith s "the backs" (Foldable.length (foldMap backsIn hands)) 2
+    Spec.it s "CR 400.2 a card seen earlier is a dimmed tile after those seen now, only to be read, in place of a back" $ do
+      (ids, g) <- dealt
+      let told oid gs = gs {GameState.turn = (GameState.turn gs) {TurnRegisters.events = TurnRegisters.events (GameState.turn gs) |> LoggedEvent.MkLoggedEvent {LoggedEvent.group = EventGroup.first, LoggedEvent.event = GameEvent.Revealed (Revealed.MkRevealed S.bob oid RevealCause.Ordinary (Projection.project oid gs))}}}
+          -- The Bears revealed and hidden again, the Forest revealed now, the Bolt never.
+          (bears, forest) = case ids of
+            b : f : _ -> ([b], [f])
+            _ -> ([], [])
+          view = PlayerView.viewFor S.alice (Foldable.foldl' (flip seen) (Foldable.foldl' (flip told) g bears) forest)
+          -- Every tile offered to a pick (Left), and read by a long press.
+          offering = Board.MkMarks (\o -> let oid = ObjectView.object o in Card.MkCue ["choosable"] (Left oid) (Just (Left oid, Left oid, Right oid)) []) (const Nothing)
+          hands = handsOf (Board.view Wording.unnamed offering Map.empty view)
+          tiles = foldMap (Html.elements (Text.pack "button")) hands
+          classes tile = foldMap Text.words (property "class" tile)
+          dimmed = filter (Foldable.elem (Text.pack "remembered") . classes) tiles
+      Spec.assertEqWith s "the chip" (chipsOf hands) [Text.pack "Hand, 3 cards, 2 seen"]
+      Spec.assertEqWith s "seen now, then seen earlier" (foldMap objectsIn hands) (fmap token (forest <> bears))
+      Spec.assertEqWith s "the backs" (Foldable.length (foldMap backsIn hands)) 1
+      Spec.assertEqWith s "the one dimmed" (Maybe.mapMaybe (property "data-object") dimmed) (fmap token bears)
+      Spec.assertEqWith s "its title" (Maybe.mapMaybe (property "title") tiles) [Text.pack "Seen earlier"]
+      Spec.assertEqWith s "its name" (fmap (Text.isSuffixOf (Text.pack ", Seen earlier") . Html.spoken) tiles) [False, True]
+      Spec.assertEqWith s "a tap picks the one and reads the other" (fmap (Html.handler (Text.pack "click") Seq.empty) tiles) (fmap (Just . Left) forest <> fmap (Just . Right) bears)
+      Spec.assertBool s (not (Foldable.any (Foldable.elem (Text.pack "choosable") . classes) dimmed)) "not marked as a pick"
+      Spec.assertEqWith s "its sheet has it to show" (fmap (fmap ObjectView.owner . Wording.recalled view) bears) (fmap (const (Just S.bob)) bears)
     Spec.it s "an empty hand is a plain chip, as the seat's own is" $ do
       bears <- S.printingOf s registry "Grizzly Bears"
       let page = pageOf (snd (S.addObjectIn Zone.Hand bears S.alice (inMain (Setup.emptyGame S.bothPlayers))))

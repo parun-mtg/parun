@@ -2084,7 +2084,7 @@ offerRestrictionCriteria card =
 choiceCriteria :: Face.Face Card.Type.Card -> [Filter.Type.Filter Keyword.Keyword]
 choiceCriteria card =
   do
-    Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _ _) <- CardSpec.cardAuthoredEffects card
+    Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _ _ _) <- CardSpec.cardAuthoredEffects card
     pure (ChosenPermanents.filter choice)
 
 -- The criteria of this face's activated abilities' CR 701.9a discard costs,
@@ -3389,6 +3389,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Maelstrom Pulse", 1), -- its destroy's object
         ("Eye of Singularity", 2), -- its two destroys' objects, at AnyOtherPermanent and against its entered permanent
         ("Deputy of Detention", 1), -- its exile's object
+        ("Banishment", 1), -- Deputy of Detention's, across every opponent
         ("Detention Sphere", 1), -- its exile's object
         ("Isle of Vesuva", 1), -- its chaos destroy's object
         ("Legions to Ashes", 1), -- its exile's object
@@ -4266,7 +4267,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 303.4b no card asks IsAttackingPlayer or HeldBy of a player the filter cannot read" $ do
     let offenders = fmap fst (filter (Foldable.any attackedPlayerOffends . snd) pool)
     Spec.assertEqWith s "the atom names only a player its position supplies" (fmap (S.nameOf . Printing.card) offenders) []
-    assertAuthors s registry pool "each author's atoms are framed" enchantedAttackedCounts [("Accursed Witch", 1), ("Bow to My Command", 1), ("Call to Arms", 2), ("Canker Abomination", 1), ("Curse of Clinging Webs", 1), ("Curse of Echoes", 1), ("Curse of Hospitality", 1), ("Curse of Shaken Faith", 3), ("Curse of Silence", 1), ("Fraying Sanity", 1), ("Imprison This Insolent Wretch", 1), ("Jihad", 2), ("Lost Order of Jarkeld", 2), ("Pallimud", 1), ("Radiant Grace", 1), ("Sawhorn Nemesis", 1), ("Skyshroud War Beast", 2), ("Trespasser's Curse", 1), ("Triarch Stalker", 1), ("Two Streams Facility", 1)]
+    assertAuthors s registry pool "each author's atoms are framed" enchantedAttackedCounts [("Accursed Witch", 1), ("Beckoning Will-o'-Wisp", 1), ("Bow to My Command", 1), ("Call to Arms", 2), ("Canker Abomination", 1), ("Curse of Clinging Webs", 1), ("Curse of Echoes", 1), ("Curse of Hospitality", 1), ("Curse of Shaken Faith", 3), ("Curse of Silence", 1), ("Fraying Sanity", 1), ("Imprison This Insolent Wretch", 1), ("Jihad", 2), ("Lost Order of Jarkeld", 2), ("Pallimud", 1), ("Radiant Grace", 1), ("Sawhorn Nemesis", 1), ("Skyshroud War Beast", 2), ("Trespasser's Curse", 1), ("Triarch Stalker", 1), ("Two Streams Facility", 1)]
     assertAuthors s registry pool "each author's slot is a resolution's" slotAttackedCounts [("Namor, Atlantean King", 1)]
     -- The rejected side: the atom in a spell's scry amount, which no source
     -- frames, and an InSlot relation in a target slot, which one does.
@@ -4587,6 +4588,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Mesmerizing Dose", 1), -- Claustrophobia's entering tap, before a proliferate
         ("Blossombind", 1), -- Claustrophobia's wording
         ("Unquenchable Thirst", 1), -- Claustrophobia's wording, behind a Desert check
+        ("So Shiny", 1), -- Claustrophobia's tap, behind a token check
         ("Frozen in Ice", 1), -- Claustrophobia's wording
         ("Starlight Snare", 1), -- Claustrophobia's wording
         ("Ringing Strike Mastery", 1), -- Claustrophobia's wording
@@ -5222,7 +5224,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       ( CardSpec.counterKindFilters plain,
         CardSpec.effectFilters (Effect.RemoveCounters (RemoveCounters.MkRemoveCounters plain one (ObjectRef.InSlot slot) Nothing)),
         CardSpec.quantityFilters (Quantity.Type.ObjectCounters plain),
-        CardSpec.triggerConditionFilters (TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind plain)) CounterMotion.Removed CounterHolder.Self (Just 0) CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))))
+        CardSpec.triggerConditionFilters (TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind plain)) (CounterMotion.Removed Nothing) CounterHolder.Self (Just 0) CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))))
       )
       ([], [], [], [])
     -- The same pair over the three number-shaped roads: a plain kind inside the

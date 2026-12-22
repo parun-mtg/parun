@@ -303,9 +303,10 @@ takeBackCopyException oid = State.modify' $ \gs ->
         }
 
 -- CR 122: take counters off an object, recording a CountersRemoved event from
--- the before/after pair so a trigger can read the crossing. That event's other
--- producer is CR 120.3h's and CR 120.3c's damage to a battle or a planeswalker;
--- it belongs to no one rule in particular. Two costs come through this door as
+-- the before/after pair so a trigger can read the crossing, and the remover it
+-- is told (CounterChange.remover). That event's other producer is CR 120.3h's
+-- and CR 120.3c's damage to a battle or a planeswalker; it belongs to no one
+-- rule in particular. Two costs come through this door as
 -- well: CR 606.4's loyalty (Parun.Engine.Cost's RemoveLoyaltyFromThis arm) and CR
 -- 118.1's counter removal (its RemoveCountersFromThis arm).
 --
@@ -324,8 +325,8 @@ takeBackCopyException oid = State.modify' $ \gs ->
 -- records nothing: "the counters are not 'removed'; they simply cease to
 -- exist", so an event there would fire a counter-watching trigger off something
 -- the rule denies happened.
-removeCounters :: ObjectId.ObjectId -> CounterKind.CounterKind Keyword.Type.Keyword -> Natural.Type.Natural -> Game.Type.Game ()
-removeCounters oid kind n = State.modify' (removeCountersPure oid kind n)
+removeCounters :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> CounterKind.CounterKind Keyword.Type.Keyword -> Natural.Type.Natural -> Game.Type.Game ()
+removeCounters remover oid kind n = State.modify' (removeCountersPure remover oid kind n)
 
 -- Modification.LoyaltyIsToughness: are these counters this permanent's loyalty,
 -- which its toughness is
@@ -356,8 +357,8 @@ moveToughness oid delta gs =
 --
 -- Modification.LoyaltyIsToughness: loyalty counters this permanent would lose
 -- lower its toughness instead, putCountersTogether's redirect.
-removeCountersPure :: ObjectId.ObjectId -> CounterKind.CounterKind Keyword.Type.Keyword -> Natural.Type.Natural -> GameState.GameState -> GameState.GameState
-removeCountersPure oid kind n gs
+removeCountersPure :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> CounterKind.CounterKind Keyword.Type.Keyword -> Natural.Type.Natural -> GameState.GameState -> GameState.GameState
+removeCountersPure remover oid kind n gs
   | n == 0 = gs
   | loyaltyAsToughness oid kind gs = moveToughness oid (negate (toInteger n)) gs
   | otherwise =
@@ -384,7 +385,7 @@ removeCountersPure oid kind n gs
               -- The snapshot is the object as the counters left, before the
               -- write, as putCounters' is the object as they landed.
               case Projection.objectSnapshot oid gs of
-                Just snapshot | before > 0 -> Record.recordEvent (GameEvent.CountersRemoved (CounterChange.MkCounterChange oid kind before after snapshot)) dropped
+                Just snapshot | before > 0 -> Record.recordEvent (GameEvent.CountersRemoved (CounterChange.MkCounterChange oid kind before after snapshot remover)) dropped
                 _ -> gs
 
 -- CR 122.1 / 810.10b: remove up to this many counters of this kind from this

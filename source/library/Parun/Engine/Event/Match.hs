@@ -78,6 +78,7 @@ import qualified Parun.Types.CastUnderWay as CastUnderWay
 import qualified Parun.Types.CastWindow as CastWindow
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.CausedBy as CausedBy
+import qualified Parun.Types.CausingEntry as CausingEntry
 import qualified Parun.Types.ChapterMoment as ChapterMoment
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ClassLevelChange as ClassLevelChange
@@ -114,6 +115,7 @@ import qualified Parun.Types.DrawnUnder as DrawnUnder
 import qualified Parun.Types.Drew as Drew
 import qualified Parun.Types.Enlisted as Enlisted
 import qualified Parun.Types.EntersTrigger as EntersTrigger
+import qualified Parun.Types.EntryBearer as EntryBearer
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.ExileLink as ExileLink
@@ -660,9 +662,10 @@ isMainPhase phase = case phase of
 
 -- CR 122: the holder, count before and count after of a counter event moving
 -- the trigger's kind (any kind for WhichCounters.OfAnyKind, CR 122.1) its way,
--- CR 122.6a's putter read against `you`; Nothing for every other event. A
--- player holder is admitted by OfAnyKind or by its own kind on the Left (CR
--- 107.14's energy), WhichCounters naming object kinds only
+-- CR 122.6a's putter, or the remover a removal's motion asks for, read against
+-- `you`; Nothing for every other event. A player holder is admitted by
+-- OfAnyKind or by its own kind on the Left (CR 107.14's energy), WhichCounters
+-- naming object kinds only
 -- (Parun.Types.PlayerCounterKind is disjoint from them).
 --
 -- CR 122.6: a placement off the battlefield is not "counters put on" anything,
@@ -676,8 +679,8 @@ countersMoved gs you counterTrigger event =
           | wanted kind && ObjectSnapshot.zone snapshot == Zone.Battlefield && PlayerRelation.holds (Game.teams gs) relation you putter -> Just (Right oid, before, after)
         (CounterMotion.Put relation, GameEvent.PlayerCountersPut (PlayerCountersPlaced.MkPlayerCountersPlaced putter pid kind before after))
           | admitsPlayerKind (CounterTrigger.kind counterTrigger) kind && PlayerRelation.holds (Game.teams gs) relation you putter -> Just (Left pid, before, after)
-        (CounterMotion.Removed, GameEvent.CountersRemoved (CounterChange.MkCounterChange oid kind before after _))
-          | wanted kind -> Just (Right oid, before, after)
+        (CounterMotion.Removed relation, GameEvent.CountersRemoved (CounterChange.MkCounterChange oid kind before after _ remover))
+          | wanted kind && Foldable.all (\admitted -> maybe False (PlayerRelation.holds (Game.teams gs) admitted you) remover) relation -> Just (Right oid, before, after)
         _ -> Nothing
 
 -- CR 122.1: whether a counter of this kind on an object is one the trigger
@@ -2083,7 +2086,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                 (_, Nothing, _) -> True
                 (CounterMotion.Put _, Just n, Right oid) -> Saga.chapterTriggers (Saga.readAheadRestricted (Projection.project oid gs) gs oid) before after n
                 (CounterMotion.Put _, Just n, Left _) -> before < n && n <= after
-                (CounterMotion.Removed, Just n, _) -> after <= n && n < before
+                (CounterMotion.Removed _, Just n, _) -> after <= n && n < before
               -- "If it's the first time counters have been put on that creature this
               -- turn" (CR 603.4) asks about the triggering event, so it reads the same
               -- on resolution and is matched here, as "for the first time each turn"
@@ -2778,18 +2781,27 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- a permanent entering, whichever side of the move its condition names, and
         -- not an event riding the entry (Engine.triggeredEvent's entrant; Strict
         -- Proctor's ruling of 2021-04-16 on "enters with" effects). Proved by
-        -- data/scenarios's Strict Proctor scenarios.
+        -- data/scenarios's Strict Proctor scenarios. The entrant is read off the
+        -- game its entry left (atEntry), not one state-based actions have changed
+        -- since: proved by
+        -- data/scenarios/aboleth-spawn-copies-an-ability-of-an-enchantment-that-was-a-creature-only-as-it-entered.json.
         TriggerCondition.AbilityWatch (AbilityWatch.MkAbilityWatch watched relation) ->
           let ownAttack record = case AbilityTriggered.source record of
                 TriggerSource.Sourceless -> False
                 TriggerSource.OfObject srcId ->
                   PlayerRelation.holds (Game.teams gs) relation you (AbilityTriggered.controller record)
                     && Set.member srcId (Map.findWithDefault Set.empty TriggeringMove.Attacking (AbilityTriggered.causers record))
-              -- Any controller's ability, sourceless or not: the watcher's relation
-              -- reads the controller.
-              byEntry record =
-                PlayerRelation.holds (Game.teams gs) relation you (AbilityTriggered.controller record)
-                  && Map.member TriggeringMove.Entering (AbilityTriggered.causers record)
+              -- The watcher's relation reads the ability's controller, sourceless or
+              -- not. That is an entrant's controller too when the ability is the
+              -- entrant's own (CR 603.3a), Aboleth Spawn's "under an opponent's
+              -- control".
+              byEntry entry record =
+                let entered entrant = maybe False (\view -> Filter.matches bearerContext view (CausingEntry.entrant entry)) (Projection.viewWithLastKnown entrant (atEntry gs entrant) entrant)
+                    borne entrant = case CausingEntry.bearer entry of
+                      EntryBearer.AnyObject -> True
+                      EntryBearer.TheEntrant -> AbilityTriggered.source record == TriggerSource.OfObject entrant
+                 in PlayerRelation.holds (Game.teams gs) relation you (AbilityTriggered.controller record)
+                      && Foldable.any (\entrant -> borne entrant && entered entrant) (Map.findWithDefault Set.empty TriggeringMove.Entering (AbilityTriggered.causers record))
               finalChapter record = case AbilityTriggered.source record of
                 -- A SOURCELESS inherent ability (CR 726.2, CR 702.179d) is never a
                 -- chapter ability of a Saga, there being no Saga behind it to read lore
@@ -2804,7 +2816,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                 (WatchedAbility.SagaFinalChapter ChapterMoment.Triggers, GameEvent.AbilityTriggered record) -> finalChapter record
                 (WatchedAbility.SagaFinalChapter ChapterMoment.Resolves, GameEvent.TriggeredAbilityFinished record) -> finalChapter record
                 (WatchedAbility.CausedByOwnAttack, GameEvent.AbilityTriggered record) -> ownAttack record
-                (WatchedAbility.CausedByEntry, GameEvent.AbilityTriggered record) -> byEntry record
+                (WatchedAbility.CausedByEntry entry, GameEvent.AbilityTriggered record) -> byEntry entry record
                 _ -> False
         -- CR 603.7: a Bound subject is "when you lose control of the creature" -- Ray
         -- of Command's third sentence. The slot is read out of CR 603.7c's captured environment, so the

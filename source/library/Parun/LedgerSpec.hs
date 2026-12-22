@@ -131,7 +131,7 @@ spec s registry = Spec.describe s "Ledger" $ do
   Spec.it s "CR 122.6: a placement and a removal through their funnels are accounted for" $ do
     plains <- S.printingOf s registry "Plains"
     let (land, before) = S.addPermanent plains S.alice (S.landsInPlay plains 0)
-        after = S.runPure S.identityAnswer before (Event.putCounters (CounterCause.ByEffect S.alice) land CounterKind.PlusOnePlusOne 3 >> Event.removeCounters land CounterKind.PlusOnePlusOne 3)
+        after = S.runPure S.identityAnswer before (Event.putCounters (CounterCause.ByEffect S.alice) land CounterKind.PlusOnePlusOne 3 >> Event.removeCounters (Just S.alice) land CounterKind.PlusOnePlusOne 3)
     Spec.assertEqWith s "no discrepancy" (Ledger.discrepancies before after) []
   Spec.it s "CR 122.1: counters with no event are named" $ do
     plains <- S.printingOf s registry "Plains"

@@ -81,6 +81,7 @@ import qualified Parun.Support as S
 import qualified Parun.Trustworthy.Directory as Directory
 import qualified Parun.Types.AbilityAddsMana as AbilityAddsMana
 import qualified Parun.Types.AbilityName as AbilityName
+import qualified Parun.Types.AbilityWatch as AbilityWatch
 import qualified Parun.Types.ActOnPermanents as ActOnPermanents
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.ActivateManaAbilities as ActivateManaAbilities
@@ -170,6 +171,7 @@ import qualified Parun.Types.CastsCounted as CastsCounted
 import qualified Parun.Types.Casualty as Casualty
 import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.CausedBy as CausedBy
+import qualified Parun.Types.CausingEntry as CausingEntry
 import qualified Parun.Types.ChangeCount as ChangeCount
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChangeTargets as ChangeTargets
@@ -651,6 +653,7 @@ import qualified Parun.Types.VoteChoices as VoteChoices
 import qualified Parun.Types.VoteObjects as VoteObjects
 import qualified Parun.Types.WaiveRule as WaiveRule
 import qualified Parun.Types.Ward as Ward
+import qualified Parun.Types.WatchedAbility as WatchedAbility
 import qualified Parun.Types.WhenSpent as WhenSpent
 import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.WithCounters as WithCounters
@@ -1093,7 +1096,7 @@ playerRefPositions =
         ("cloak", Effect.Cloak (Cloak.MkCloak (plantedPlayer "ck") (Just (plantedRef "ck-cards")) False Nothing), [plantedPlayer "ck"]),
         ("manifestDread", Effect.ManifestDread (ManifestDread.MkManifestDread (plantedPlayer "md") one Nothing), [plantedPlayer "md"]),
         ("choose-group", Effect.ChooseGroup (ChooseGroup.MkChooseGroup Grouping.Sectors (SlotName.MkSlotName (Text.pack "cgp")) Nothing (plantedPlayer "cgp") CardSelection.ByChoice), [plantedPlayer "cgp"]),
-        ("choose-permanents", Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents (ChosenPermanents.MkChosenPermanents (Filter.Type.And []) (plantedPlayer "cp") (HowMany.UpTo Nothing) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty) (SlotName.MkSlotName (Text.pack "cp")) (Just (plantedPlayer "cp-piles")) Nothing False Nothing), [plantedPlayer "cp", plantedPlayer "cp-piles"]),
+        ("choose-permanents", Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents (ChosenPermanents.MkChosenPermanents (Filter.Type.And []) (plantedPlayer "cp") (HowMany.UpTo Nothing) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty) (SlotName.MkSlotName (Text.pack "cp")) (Just (plantedPlayer "cp-piles")) Nothing False Nothing False), [plantedPlayer "cp", plantedPlayer "cp-piles"]),
         ("discard-counted", Effect.Discard (Discard.Counted (CountedDiscard.MkCountedDiscard (plantedPlayer "dc") one Nothing False)), [plantedPlayer "dc"]),
         ("discard-any-number", Effect.Discard (Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard (plantedPlayer "da") (AnyNumberMatching.MkAnyNumberMatching (Filter.Type.And []) Nothing) Nothing)), [plantedPlayer "da"]),
         ("player-sacrifices", Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices (plantedPlayer "ps") Nothing (Filter.Type.And []) [] one Nothing CardSelection.ByChoice), [plantedPlayer "ps"]),
@@ -2858,6 +2861,7 @@ reservedSlots =
         Binding.assimilatedCards,
         Binding.reassembledContraption,
         Binding.eventAmount,
+        Binding.rollTotal,
         Binding.thoseKinds,
         Binding.paidMana,
         Binding.preventedDamageSource,
@@ -4763,8 +4767,12 @@ triggerConditionFilters triggerCondition =
         -- "an artifact" -- and is swept like Leaves' below.
         TriggerCondition.PermanentSacrificed payload -> unframed [PlayerActsOn.filter (SacrificeTrigger.acts payload)]
         -- CR 715.2d's watcher names a PlayerRelation; the Saga is found through its
-        -- final chapter number rather than through a Filter.
-        TriggerCondition.AbilityWatch _ -> []
+        -- final chapter number rather than through a Filter. An entry's names its
+        -- entrant through one, Aboleth Spawn's "a creature".
+        TriggerCondition.AbilityWatch watch -> case AbilityWatch.ability watch of
+          WatchedAbility.SagaFinalChapter _ -> []
+          WatchedAbility.CausedByOwnAttack -> []
+          WatchedAbility.CausedByEntry entry -> unframed [CausingEntry.entrant entry]
         -- A card-zone trigger's Matching card is card text like any other: Planar
         -- Void's "another card", Dutiful Knowledge Seeker's "cards".
         TriggerCondition.LeavesZone t -> actingFilters (LeavesZoneTrigger.card t)
@@ -6627,7 +6635,7 @@ effectFilters effect = case effect of
   -- CR 608.2i: matched against each cast's snapshot in the resolution's own
   -- context, ChoosePermanents' posture.
   Effect.ChooseCastSpell choice -> unframed [ChooseCastSpell.filter choice]
-  Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _ _) -> unframed [ChosenPermanents.filter choice] <> frame Unframed (foldMap quantityFilters (Resolve.chosenPermanentsQuantities choice))
+  Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _ _ _) -> unframed [ChosenPermanents.filter choice] <> frame Unframed (foldMap quantityFilters (Resolve.chosenPermanentsQuantities choice))
   -- CR 706.2's modifier is a Quantity, so its filters are reachable here.
   Effect.RollDie rollDie -> frame Unframed (quantityFilters (RollDie.count rollDie) <> foldMap quantityFilters (RollDie.modifier rollDie))
   -- CR 705.1's number of coins is a Quantity, so its filters are reachable here.
@@ -8117,7 +8125,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (Foldable.any (Either.isLeft . CounterTrigger.kind) (watched face) && not (offending face)) "Fabrication Module's energy on its controller is accepted"
     Spec.assertBool s (offending (doctor selfHeld)) "a Self holder is rejected"
     Spec.assertBool s (offending (doctor (rewrite (\t -> t {CounterTrigger.holder = CounterHolder.Permanent (Filter.Type.And []) Nothing})))) "a holder admitting no player is rejected"
-    Spec.assertBool s (offending (doctor (rewrite (\t -> t {CounterTrigger.motion = CounterMotion.Removed})))) "a removal is rejected"
+    Spec.assertBool s (offending (doctor (rewrite (\t -> t {CounterTrigger.motion = CounterMotion.Removed Nothing})))) "a removal is rejected"
     Spec.assertBool s (offending (doctor (\c -> TriggerCondition.AnyOf [selfHeld c]))) "one inside an AnyOf is rejected"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 701.46a: an adapting face writes Effect.Adapt, the one arm reading

@@ -61,6 +61,7 @@ import qualified Parun.Types.Scenario as Scenario.Type
 import qualified Parun.Web.Bar as Bar
 import qualified Parun.Web.Builder as Builder
 import qualified Parun.Web.CardIndex as CardIndex
+import qualified Parun.Web.Cards as Web.Cards
 import qualified Parun.Web.DeckBrowser as DeckBrowser
 import qualified Parun.Web.Decks as Web.Decks
 import qualified Parun.Web.Element as Element
@@ -129,8 +130,8 @@ data Loaded = MkLoaded
     -- | The manifest's themes (or why it does not decode), the description
     -- of each scenario it names, and every scenario's name, once listed.
     scenarioList :: Maybe (Either Text.Text (Map.Map Text.Text [Text.Text]), Map.Map Text.Text Text.Text, [Text.Text]),
-    -- | The deck builder's card index, once built, and whether the builder
-    -- has asked for it.
+    -- | The card search's index, once built, and whether the builder or the
+    -- Cards screen has asked for it.
     cardIndex :: Maybe (Seq.Seq CardIndex.Entry),
     indexWanted :: Bool,
     -- | The index built so far, the cards still to index, and when the
@@ -218,6 +219,7 @@ follow shell next =
     Navigate.MkToPaused -> home shell Home.new >>= follow shell . Navigate.afterHome
     Navigate.MkToLobby deck -> lobbyHolding shell deck >>= \shown -> lobby shell shown [] Nothing >>= follow shell
     Navigate.MkToDecks deck -> decksScreen shell deck >>= follow shell
+    Navigate.MkToCards card -> cardsScreen shell card >>= follow shell
     Navigate.MkToMatchup decks -> lobby shell (Navigate.matchup decks) [] Nothing >>= follow shell
     Navigate.MkToAbandoned shown event -> lobby shell shown [] (Just event) >>= follow shell
     Navigate.MkToBuilder deck back -> builder shell deck back >>= follow shell
@@ -671,16 +673,8 @@ builder shell deck back =
             Builder.MkFormat -> go (Builder.update event value shownNow) {Builder.least = Nothing} (snd current) leaving
             Builder.MkPoolChoice
               | Just code <- Text.stripPrefix (Text.pack "set:") value -> do
-                  listed <- setLists <$> IORef.readIORef (loaded shell)
-                  read' <- traverse (Exception.try . ByteString.readFile) (Map.lookup code listed)
-                  go
-                    ( case read' of
-                        Just (Right bytes) -> Builder.setPool code (fmap snd (Lobby.entries (Encoding.decodeUtf8Lenient bytes))) shownNow
-                        Just (Left problem) -> shownNow {Builder.poolProblems = [Text.pack ("The set's cards did not load: " <> Exception.displayException (problem :: Exception.IOException))]}
-                        Nothing -> shownNow {Builder.poolProblems = [Text.pack "No such set: " <> code]}
-                    )
-                    (snd current)
-                    leaving
+                  listed <- setCards shell code
+                  go (either (\problem -> shownNow {Builder.poolProblems = [problem]}) (\names -> Builder.setPool code names shownNow) listed) (snd current) leaving
             _ -> go (Builder.update event value shownNow) (snd current) leaving
           _ -> go shownNow (snd current) leaving
    in do
@@ -699,6 +693,45 @@ builder shell deck back =
                 { Builder.notices = Monad.guard (Maybe.isJust deck) *> [Text.pack "That deck could not be opened, so this is a new one."]
                 }
         go initial Nothing back
+
+-- | The cards a set's list names, by the set's code, or why they were not
+-- read.
+setCards :: Shell -> Text.Text -> IO (Either Text.Text [CardName.CardName])
+setCards shell code = do
+  listed <- setLists <$> IORef.readIORef (loaded shell)
+  read' <- traverse (Exception.try . ByteString.readFile) (Map.lookup code listed)
+  pure $ case read' of
+    Just (Right bytes) -> Right (fmap snd (Lobby.entries (Encoding.decodeUtf8Lenient bytes)))
+    Just (Left problem) -> Left (Text.pack ("The set's cards did not load: " <> Exception.displayException (problem :: Exception.IOException)))
+    Nothing -> Left (Text.pack "No such set: " <> code)
+
+-- | The Cards screen, on the card of this name if any, until the top bar
+-- leads elsewhere, the cards indexed as they load, the address bar naming
+-- the card read in place, so Back leaves the screen.
+cardsScreen :: (Stack.HasCallStack) => Shell -> Maybe Text.Text -> IO Navigate.Next
+cardsScreen shell chosen =
+  let go shown = do
+        now <- IORef.readIORef (loaded shell)
+        let indexed = if Maybe.isNothing (Web.Cards.index shown) then maybe id Web.Cards.withIndex (cardIndex now) shown else shown
+            current = indexed {Web.Cards.sets = Builder.setsNamed (releases now) (Map.keys (setLists now)), Web.Cards.loadProblem = Loading.problem (loading now)}
+        Browser.display (page shell) (framed Bar.MkCards (fmap Screen.MkCards (Web.Cards.view current)))
+        woke <- await shell
+        case woke of
+          MkTapped (Screen.MkNav section) _
+            | section /= Bar.MkCards -> pure (Navigate.sectionNext section)
+          MkTapped (Screen.MkCards Web.Cards.MkSet) code
+            | not (Text.null code) -> setCards shell code >>= \listed -> go (Web.Cards.ofSet code listed current)
+          MkTapped (Screen.MkCards event) value -> do
+            let next = Web.Cards.update event value current
+            Monad.when (Web.Cards.reading next /= Web.Cards.reading current) $
+              Browser.locate Browser.MkReplace (Route.render (Navigate.routeOf (Navigate.MkToCards (Web.Cards.reading next))))
+            go next
+          _ -> go current
+   in do
+        need shell Loading.MkCards
+        need shell Loading.MkDecks
+        IORef.modifyIORef' (loaded shell) $ \l -> l {indexWanted = True}
+        go (Web.Cards.new chosen)
 
 -- | The builder once its deck is saved under the name it was saved as, or
 -- the name typed (Builder.saveTarget), as rememberSaved saves it; refused
@@ -1197,7 +1230,7 @@ joinGame shell stage offer =
         go (Join.new stage) {Join.yourName = saved}
 
 -- | The home screen with a game between these decks (in seat order) paused
--- at this board, its seats called as `called` names them, the replays, the builder and the lobby reachable from it,
+-- at this board, its seats called as `called` names them, the replays, the decks, the cards, the builder and the lobby reachable from it,
 -- until the player resumes the game or gives it up for another, recorded
 -- in `chosen`, which the lobby asks about at its Start. What the game's data
 -- channels say meanwhile is kept for it (Browser.aside).
@@ -1217,6 +1250,7 @@ leaveFor shell called chosen played board =
         Navigate.MkToBuilder deck back -> located next >> builder shell deck back >>= visit
         Navigate.MkToPlayOn game -> located next >> playOnLobby shell game True >>= visit
         Navigate.MkToDecks deck -> located next >> decksScreen shell deck >>= visit
+        Navigate.MkToCards card -> located next >> cardsScreen shell card >>= visit
         Navigate.MkToLobby deck -> located next >> lobbyHolding shell deck >>= \shown -> lobby shell shown {Lobby.paused = True} [] Nothing >>= visit
         Navigate.MkToAbandoned _ _ -> IORef.writeIORef chosen next >> pure Hotseat.MkAbandon
         Navigate.MkToPaused -> pure Hotseat.MkResume
@@ -1554,7 +1588,7 @@ work shell =
                       unread = rest
                     }
               _ -> Nothing
-            -- The builder's index, 500 cards a batch, timed to the console.
+            -- The card search's index, 500 cards a batch, timed to the console.
             buildIndex = case (cards now, indexing now) of
               (Just byFile, Nothing)
                 | indexWanted now,

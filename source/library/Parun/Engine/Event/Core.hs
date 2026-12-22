@@ -1568,7 +1568,7 @@ apply settle batch applied batchPrevented candidate event =
               EntryAct.RemoveCounters -> do
                 let taken = Map.restrictKeys carried chosen
                 Foldable.for_ (Map.toList taken) $ \(permanent, kinds) ->
-                  Foldable.for_ (Map.toList kinds) (uncurry (Counters.removeCounters permanent))
+                  Foldable.for_ (Map.toList kinds) (uncurry (Counters.removeCounters (Just controller) permanent))
                 pure (Foldable.sum (fmap Foldable.sum taken))
             State.modify' Entry.endLapsed
             -- CR 702.82a's "N +1/+1 counters ... for each creature sacrificed this
@@ -2603,7 +2603,7 @@ apply settle batch applied batchPrevented candidate event =
           -- Projection.shieldOf mints the pair only while a counter is there and CR
           -- 616.1f re-collects.
           DamageRewrite.PreventRemovingShieldCounter -> do
-            Counters.removeCounters (ReplacementCandidate.source candidate) CounterKind.Shield 1
+            Counters.removeCounters (ReplacementCandidate.controller candidate) (ReplacementCandidate.source candidate) CounterKind.Shield 1
             pure Nothing
           -- Rock Hydra: one counter and 1 damage at a time, as far as the counters go.
           -- Taken here rather than by a CR 615.5 rider, whose removal waits for the
@@ -2614,7 +2614,7 @@ apply settle batch applied batchPrevented candidate event =
             let source = ReplacementCandidate.source candidate
                 amount = DamageEvent.amount de
                 prevented = min (Projection.counterCount kind source gs) amount
-            Counters.removeCounters source kind prevented
+            Counters.removeCounters (ReplacementCandidate.controller candidate) source kind prevented
             if prevented >= amount
               then pure Nothing
               else pure (Just (ProposedEvent.WouldDealDamage de {DamageEvent.amount = amount - prevented}))
@@ -2931,7 +2931,7 @@ apply settle batch applied batchPrevented candidate event =
       -- this candidate's own source. `consume` is skipped for the damage arm's
       -- reason.
       DestructionRewrite.RemoveShieldCounter -> do
-        Counters.removeCounters oid CounterKind.Shield 1
+        Counters.removeCounters (ReplacementCandidate.controller candidate) oid CounterKind.Shield 1
         pure Nothing
       -- CR 702.89a: "instead remove all damage marked on it and destroy this
       -- Aura", in that order and with nothing else -- rule 702.89a gives umbra
@@ -2974,7 +2974,7 @@ apply settle batch applied batchPrevented candidate event =
         Replacement.consume (ReplacementCandidate.identity candidate)
         Foldable.for_ kind $ \k -> do
           held <- State.gets (maybe 0 (Map.findWithDefault 0 k . Object.counters) . Game.lookupObject oid)
-          Counters.removeCounters oid k held
+          Counters.removeCounters (ReplacementCandidate.controller candidate) oid k held
         State.modify' (\gs -> gs {GameState.objects = Map.adjust Object.removeDamage oid (GameState.objects gs)})
         pure Nothing
       -- CR 614.1a / 614.6: Crackling Emergence's "instead sacrifice this Aura
@@ -3000,7 +3000,7 @@ apply settle batch applied batchPrevented candidate event =
     -- counter is what removing the counter already prevents.
     (ReplacementEffect.UntapR (UntapR.MkUntapR _ _ rewrite), ProposedEvent.WouldUntap oid) -> case rewrite of
       UntapRewrite.RemoveStunCounter -> do
-        Counters.removeCounters oid CounterKind.Stun 1
+        Counters.removeCounters (ReplacementCandidate.controller candidate) oid CounterKind.Stun 1
         pure Nothing
       -- Bewitching Leechcraft's "remove a +1/+1 counter from it instead. If you
       -- do, untap it": the untap that survives is this same event, so CR 614.5
@@ -3010,7 +3010,7 @@ apply settle batch applied batchPrevented candidate event =
         held <- State.gets (fmap (Map.findWithDefault 0 kind . Object.counters) . Game.lookupObject oid)
         case held of
           Just n | n > 0 -> do
-            Counters.removeCounters oid kind 1
+            Counters.removeCounters (ReplacementCandidate.controller candidate) oid kind 1
             pure (Just event)
           _ -> pure Nothing
       -- CR 614.1a / 614.6: Edge of Malacol's "put two +1/+1 counters on it

@@ -23,9 +23,10 @@ import qualified Parun.Web.Lobby as Lobby
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s =
   let page = Html.toText . Builder.view
-      card name = CardIndex.MkEntry (CardName.MkCardName (Text.pack name)) [Text.pack name] Nothing 1 Set.empty Set.empty (Text.pack "Instant") [] (Text.toCaseFold (Text.pack name)) False Set.empty
+      card name = CardIndex.MkEntry (CardName.MkCardName (Text.pack name)) [printed name []] Nothing 1 Set.empty Set.empty (Text.toCaseFold (Text.pack name)) False Set.empty True
+      printed name said = CardIndex.MkPrinted (Text.pack name) Nothing (Text.pack "Instant") (fmap Text.pack said) []
       spires = named "Cryptic Spires"
-      indexed = Builder.withIndex (Seq.fromList [(card "Cryptic Spires") {CardIndex.choices = Set.fromList (fmap (\section -> (section, DeckList.CircledColors)) [DeckList.Main, DeckList.Side, DeckList.Commander])}, (card "Lightning Bolt") {CardIndex.rules = [(Text.pack "Lightning Bolt", [Text.pack "Lightning Bolt deals 3 damage to any target."])]}, (card "Mountain") {CardIndex.basic = True}, card "Shock", (card "Front Face") {CardIndex.faceNames = [Text.pack "Front Face", Text.pack "Back Face"]}]) fresh
+      indexed = Builder.withIndex (Seq.fromList [(card "Cryptic Spires") {CardIndex.choices = Set.fromList (fmap (\section -> (section, DeckList.CircledColors)) [DeckList.Main, DeckList.Side, DeckList.Commander])}, (card "Lightning Bolt") {CardIndex.faces = [printed "Lightning Bolt" ["Lightning Bolt deals 3 damage to any target."]]}, (card "Mountain") {CardIndex.basic = True}, card "Shock", (card "Front Face") {CardIndex.faces = [printed "Front Face" [], printed "Back Face" []]}]) fresh
       planechase = Builder.withIndex (Seq.fromList [(card "Akoum") {CardIndex.types = Set.singleton CardType.Plane}, (card "Bant") {CardIndex.types = Set.singleton CardType.Plane}, (card "Chaotic Aether") {CardIndex.types = Set.singleton CardType.Phenomenon}, card "Lightning Bolt", (card "Mountain") {CardIndex.basic = True}]) fresh
       pooled text = Builder.update Builder.MkUsePool Text.empty (Builder.update Builder.MkPoolText (Text.pack text) (Builder.update Builder.MkPoolChoice (Text.pack "paste") indexed))
       constructed = Builder.update Builder.MkFormat (Text.pack "constructed") fresh
@@ -181,7 +182,7 @@ spec s =
             Spec.assertEqWith s "shown" (fmap (\x -> Text.isInfixOf x (page switched)) [Text.pack "class=\"builder-body deck-shown\"", Text.pack "Back to cards"]) [True, True]
 
           Spec.it s "CR 207.2a the card being read marks its reminder text, a face of nothing else none" $ do
-            let read' said = page (tap (Builder.MkRead bolt) (Builder.withIndex (Seq.fromList [(card "Lightning Bolt") {CardIndex.rules = [(Text.pack "Lightning Bolt", fmap Text.pack said)]}]) fresh))
+            let read' said = page (tap (Builder.MkRead bolt) (Builder.withIndex (Seq.fromList [(card "Lightning Bolt") {CardIndex.faces = [printed "Lightning Bolt" said]}]) fresh))
                 vigilance = read' ["Flying", "Vigilance (Attacking doesn't cause this creature to tap.)"]
                 forest = read' ["({T}: Add {G}.)"]
             Spec.assertBool s (Text.isInfixOf (Text.pack "<p class=\"rules\">Flying</p><p class=\"rules\">Vigilance<span class=\"reminder\"> (Attacking doesn't cause this creature to tap.)</span></p>") vigilance) (Text.unpack vigilance)
@@ -434,6 +435,19 @@ spec s =
           Spec.it s "CR 901.3 searches a planar deck's cards for it, and only for it" $ do
             let offered builder = filter (\card' -> Maybe.isJust (Html.labelled (Text.pack "button") (Text.pack ("Add " <> card')) (Builder.view builder))) ["Akoum", "Chaotic Aether", "Lightning Bolt", "Mountain"]
             Spec.assertEq s (offered (tap (Builder.MkTarget Builder.planar) planechase), offered planechase) (["Akoum", "Chaotic Aether"], ["Lightning Bolt", "Mountain"])
+
+        Spec.describe s "withIndex" $ do
+          Spec.it s "CR 314.1 never offers a scheme the index holds" $ do
+            let scheme = (card "Shock and Awe") {CardIndex.types = Set.singleton CardType.Scheme, CardIndex.buildable = False}
+                built = Builder.withIndex (Seq.fromList [scheme, card "Shock"]) fresh
+                offered builder = filter (\card' -> Maybe.isJust (Html.labelled (Text.pack "button") (Text.pack ("Add " <> card')) (Builder.view builder))) ["Shock and Awe", "Shock"]
+            Spec.assertEqWith s "searched" (offered (Builder.update Builder.MkSearch (Text.pack "shock") built)) ["Shock"]
+            Spec.assertEqWith s "named" (Map.keys (Builder.byName built), Map.keys (Builder.aliases built)) ([named "Shock"], [Text.pack "shock"])
+
+          Spec.it s "keeps a deck's card its own though another card's face shares its name" $ do
+            let emeritus = (card "Emeritus of Woe") {CardIndex.faces = [printed "Emeritus of Woe" [], printed "Demonic Tutor" []]}
+                opened = Builder.open Nothing Text.empty (Text.pack "1 Demonic Tutor\n") fresh
+            Spec.assertEq s (Builder.listText (Builder.withIndex (Seq.fromList [card "Demonic Tutor", emeritus]) opened)) (Text.pack "1 Demonic Tutor\n")
 
         Spec.describe s "choices" $ do
           Spec.it s "CR 207.5 reads a circled choice into colours, and writes it back" $ do

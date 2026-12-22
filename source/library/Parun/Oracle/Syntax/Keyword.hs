@@ -12,19 +12,34 @@ import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Extra.Integer as Integer
+import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Keyword as Keyword
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Reference as Reference
-import qualified Parun.Types.Color as Color
+import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Types.Backup as Backup
+import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Cost as Cost.Type
+import qualified Parun.Types.Cycling as Cycling
+import qualified Parun.Types.Devour as Devour
+import qualified Parun.Types.DevourCount as DevourCount
+import qualified Parun.Types.Emerge as Emerge
 import qualified Parun.Types.Equip as Equip
 import qualified Parun.Types.EquipTarget as EquipTarget
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
+import qualified Parun.Types.Measure as Measure
+import qualified Parun.Types.Measures as Measures
+import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.Protection as Protection
+import qualified Parun.Types.Splice as Splice
+import qualified Parun.Types.Suspend as Suspend
+import qualified Parun.Types.SuspendCounters as SuspendCounters
 
 type Grammar = Reference.Grammar
 
@@ -50,32 +65,120 @@ several conjunction =
 -- | "Protection from black and from red", two keywords or more (CR 702.16g).
 protections :: Grammar [Keyword.Type.Keyword]
 protections =
-  let quality = Grammar.partial protecting protected keyword
+  let protection = Grammar.partial protecting protected keyword
       protecting k = case k of
         Keyword.Type.Protection _ -> Just k
         _ -> Nothing
       protected = protecting
       -- What follows the first says "from" and not "protection".
-      again = Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Grammar.parse quality s (Text.pack "protection " <> t), Grammar.render = \s k -> foldMap (\(t, after) -> foldMap (\rest -> [(rest, after)]) (Text.stripPrefix (Text.pack "protection ") t)) (Grammar.render quality s k)}
+      again = Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Grammar.parse protection s (Text.pack "protection " <> t), Grammar.render = \s k -> foldMap (\(t, after) -> foldMap (\rest -> [(rest, after)]) (Text.stripPrefix (Text.pack "protection ") t)) (Grammar.render protection s k)}
    in Grammar.before "protection " (Grammar.partial (Monad.mfilter ((> 1) . Foldable.length) . Just) (Monad.mfilter ((> 1) . Foldable.length) . Just) (Grammar.listed "and" again))
 
 keyword :: Grammar Keyword.Type.Keyword
 keyword =
-  let every = Grammar.choice ([bare, equipping] <> fmap numbered Keyword.numberedKeywords <> fmap costed Keyword.costedKeywords)
+  let every = Grammar.choice ([bare, equipping, equippingOnly, typecycling, splicing, emerging, devouring, championing, offering, suspending, backing] <> qualified <> fmap numbered Keyword.numberedKeywords <> fmap costed Keyword.costedKeywords <> fmap numberedCosted Keyword.numberedCostedKeywords)
    in every {Grammar.render = \s k -> fmap (\t -> (Text.toLower t, s)) (Keyword.printed (Text.pack Reference.self) k)}
 
--- | A keyword with nothing after its name, or with a colour: "protection from
--- red" (CR 702.16b), or "hexproof from activated and triggered abilities".
+-- | A keyword with nothing after its name but words of its own: "gift a card".
 bare :: Grammar Keyword.Type.Keyword
 bare =
-  let colors = [minBound .. maxBound :: Color.Color]
-      fromColor c = [Keyword.Type.Protection (Protection.MkProtection (Filter.HasColor c) Nothing), Keyword.Type.Hexproof (Just (Filter.HasColor c))]
-   in Grammar.spelled
-        ( do
-            k <- Keyword.standalone <> [Keyword.Type.Hexproof (Just Filter.IsAbility)] <> Keyword.landwalks <> Foldable.concatMap fromColor colors
-            t <- Keyword.printed Text.empty k
-            pure (t, k)
-        )
+  Grammar.spelled
+    ( do
+        k <- Keyword.standalone <> Keyword.worded <> Keyword.landwalks
+        t <- Keyword.printed Text.empty k
+        pure (t, k)
+    )
+
+-- | A keyword with a quality after "from" or "for": "protection from red" (CR
+-- 702.16b), "hexproof from artifacts", "affinity for Forests" (CR 702.41a).
+qualified :: [Grammar Keyword.Type.Keyword]
+qualified =
+  let parsed literal make = Grammar.partial (Just . make) (const Nothing) (Grammar.before literal quality)
+   in [ parsed "protection from " (\f -> Keyword.Type.Protection (Protection.MkProtection f Nothing)),
+        parsed "hexproof from " (Keyword.Type.Hexproof . Just),
+        parsed "affinity for " Keyword.Type.Affinity
+      ]
+
+-- | What 'Keyword.quality' words.
+quality :: Grammar Noun.Conjunct
+quality =
+  let counted comparison = Filter.Measures . Measures.MkMeasures Measure.ColorCount comparison . Operand.Literal
+      types = fmap Filter.HasCardType [CardType.Instant, CardType.Sorcery]
+      valued f = case f of
+        Filter.Measures m -> Measures.measure m == Measure.ManaValue
+        _ -> False
+      adjectives = fmap Filter.HasColor [minBound .. maxBound] <> [counted Comparison.AtLeast 2, counted Comparison.Exactly 1, Filter.And []] <> types
+   in Grammar.choice
+        [ Grammar.spelled (Foldable.concatMap (\f -> fmap (\t -> (t, f)) (take 1 (Keyword.quality Text.empty f))) adjectives),
+          Grammar.admitting (const valued) Noun.measured,
+          Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)
+        ]
+
+-- | One object of a description, with no article: "Goblin", "instant or
+-- sorcery".
+described :: Grammar Noun.Conjunct
+described = Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Singular)
+
+-- | "Equip legendary creature {3}" (CR 702.6c). A creature is what it equips
+-- anyway.
+equippingOnly :: Grammar Keyword.Type.Keyword
+equippingOnly =
+  let creature = Filter.HasCardType CardType.Creature
+      confined f = case filter (/= creature) (Noun.conjuncts f) of
+        [] -> Nothing
+        -- CR 702.6e's variant, no quality.
+        [Filter.HasCardType CardType.Planeswalker] -> Nothing
+        fs -> Just (Noun.conjunction fs)
+      host = Grammar.choice [Grammar.exactly "commander" Filter.IsCommander, Grammar.partial confined Just described]
+   in priced (Grammar.before "equip " host) (\f c -> Keyword.Type.Equip Equip.MkEquip {Equip.cost = c, Equip.costChoices = [], Equip.definedX = Nothing, Equip.quality = Just f, Equip.target = EquipTarget.Creature, Equip.timesEachTurn = Nothing})
+
+-- | "Basic landcycling {1}" (CR 702.29e).
+typecycling :: Grammar Keyword.Type.Keyword
+typecycling =
+  let names = do
+        f <- Keyword.typecyclings
+        t <- take 1 (Keyword.singular Text.empty f)
+        pure (t <> Text.pack "cycling", f)
+   in priced (Grammar.spelled names) (\f c -> Keyword.Type.Cycling Cycling.MkCycling {Cycling.cost = c, Cycling.searchFor = Just f})
+
+-- | "Splice onto Arcane {1}{U}" (CR 702.47a).
+splicing :: Grammar Keyword.Type.Keyword
+splicing = priced (Grammar.before "splice onto " described) (\f c -> Keyword.Type.Splice Splice.MkSplice {Splice.onto = f, Splice.cost = c})
+
+-- | "Emerge from artifact {5}{B}{B}" (CR 702.119b).
+emerging :: Grammar Keyword.Type.Keyword
+emerging = priced (Grammar.before "emerge from " described) (\f c -> Keyword.Type.Emerge Emerge.MkEmerge {Emerge.cost = c, Emerge.quality = Just f})
+
+-- | "Devour land 3" (CR 702.82c).
+devouring :: Grammar Keyword.Type.Keyword
+devouring =
+  Grammar.partial
+    (\(f, n) -> Just (Keyword.Type.Devour Devour.MkDevour {Devour.quality = Just f, Devour.count = DevourCount.Fixed (Integer.toNaturalSaturating n)}))
+    (const Nothing)
+    (Grammar.before "devour " (Grammar.both (Grammar.after described " ") Grammar.digits))
+
+-- | "Champion an Elemental" (CR 702.72a).
+championing :: Grammar Keyword.Type.Keyword
+championing = Grammar.partial (Just . Keyword.Type.Champion) (const Nothing) (Grammar.before "champion " (Cost.single Noun.Permanent))
+
+-- | "Goblin offering" (CR 702.48a).
+offering :: Grammar Keyword.Type.Keyword
+offering = Grammar.partial (Just . Keyword.Type.Offering) (const Nothing) (Grammar.after described " offering")
+
+-- | "Suspend X--{X}{W}{W}. X can't be 0." (CR 107.3d).
+suspending :: Grammar Keyword.Type.Keyword
+suspending = Grammar.partial (\c -> Just (Keyword.Type.Suspend (Just Suspend.MkSuspend {Suspend.counters = SuspendCounters.Variable 1, Suspend.cost = c}))) (const Nothing) (Grammar.before "suspend x\8212" (Grammar.after Cost.cost ". x can't be 0."))
+
+-- | "Backup 2", which grants none of the keywords printed above it (CR
+-- 702.165a).
+backing :: Grammar Keyword.Type.Keyword
+backing =
+  let number = Grammar.before "backup " Grammar.digits
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens number,
+          Grammar.parse = \s t -> fmap (\(n, after, rest) -> (Keyword.Type.Backup Backup.MkBackup {Backup.count = Integer.toNaturalSaturating n, Backup.printedAbove = Scope.above s}, after, rest)) (Grammar.parse number s t),
+          Grammar.render = \_ _ -> []
+        }
 
 -- | "Equip--Pay {3} or discard a card." (CR 602.2b).
 equipping :: Grammar Keyword.Type.Keyword
@@ -108,12 +211,28 @@ numbered make =
 
 -- | "Cycling {2}", or "Cycling--Pay 2 life." with more than mana to pay.
 costed :: (Cost.Type.Cost Keyword.Type.Keyword -> Keyword.Type.Keyword) -> Grammar Keyword.Type.Keyword
-costed make =
-  let sample = Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost [ManaSymbol.Variable]), Cost.Type.components = []}
-      simple c = Foldable.null (Cost.Type.components c)
-      paid wanted = Grammar.partial (\c -> Monad.guard (simple c == wanted) *> Just (make c)) (const Nothing)
-      after literal =
-        [ paid True (Grammar.before (literal <> " ") Cost.cost),
-          paid False (Grammar.before (literal <> "\8212") (Grammar.after Cost.cost "."))
+costed make = Grammar.choice (fmap (\literal -> priced (Grammar.word literal) (const make)) (name " {X}" (make variable)))
+
+-- | A keyword's name, and what it costs.
+priced :: Grammar a -> (a -> Cost.Type.Cost Keyword.Type.Keyword -> Keyword.Type.Keyword) -> Grammar Keyword.Type.Keyword
+priced named make =
+  let simple c = Foldable.null (Cost.Type.components c)
+      paid wanted = Grammar.partial (\(a, c) -> Monad.guard (simple c == wanted) *> Just (make a c)) (const Nothing)
+   in Grammar.choice
+        [ paid True (Grammar.both (Grammar.after named " ") Cost.cost),
+          paid False (Grammar.both (Grammar.after named "\8212") (Grammar.after Cost.cost "."))
         ]
-   in Grammar.choice (Foldable.concatMap after (name " {X}" (make sample)))
+
+-- | "Reinforce 1--{1}{W}", its number perhaps an X.
+numberedCosted :: (Maybe Natural.Natural -> Cost.Type.Cost Keyword.Type.Keyword -> Maybe Keyword.Type.Keyword) -> Grammar Keyword.Type.Keyword
+numberedCosted make =
+  let after number sample count = do
+        k <- foldMap pure (make number variable)
+        literal <- name (sample <> "\8212{X}") k
+        pure (Grammar.partial (uncurry make) (const Nothing) (Grammar.before literal (Grammar.both (Grammar.after count "\8212") Cost.cost)))
+      counted = Grammar.partial (Just . Just . Integer.toNaturalSaturating) (const Nothing) Grammar.digits
+   in Grammar.choice (after (Just 7) "7" counted <> after Nothing "X" (Grammar.exactly "x" Nothing))
+
+-- | A cost no other text of a keyword could be.
+variable :: Cost.Type.Cost Keyword.Type.Keyword
+variable = Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost [ManaSymbol.Variable]), Cost.Type.components = []}

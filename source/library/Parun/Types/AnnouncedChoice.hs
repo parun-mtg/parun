@@ -32,7 +32,7 @@ data AnnouncedChoice
     MkWord Text.Text
   | -- | A card name (CR 201.4).
     MkName CardName.CardName
-  | -- | A card among a linked pile (CR 607.2d).
+  | -- | A card among a linked pile (CR 607.2d), or a permanent (CR 608.2d).
     MkCard ObjectId.ObjectId
   | -- | A player (CR 608.2d).
     MkPlayer PlayerId.PlayerId

@@ -495,7 +495,7 @@ scryPromptSpec s registry = Spec.describe s "ScryPrompt" $ do
     let after = runScry (scryAnswer (ids, [])) ballId board
     Spec.assertEqWith s "asked" (asks ballId board) 1
     Spec.assertEqWith s "and the card is still the whole library" (fmap (\oid -> fmap S.nameOf (Game.cardOf oid after)) (scryLibrary after)) [cardNamed "Goblin Piker"]
-    Spec.assertBool s (Foldable.elem (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.ScryToBottom S.alice 1)) (S.eventsOf after)) "CR 701.22a it was put on the bottom"
+    Spec.assertBool s (Foldable.elem (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.ScryToBottom S.alice 1 Nothing)) (S.eventsOf after)) "CR 701.22a it was put on the bottom"
   -- CR 614.6: Eligeth, Crossroads Augur ("If you would scry a number of cards,
   -- draw that many cards instead.") replaces the scry outright: two cards drawn,
   -- nothing looked at, and no CR 701.22d event for "whenever you scry".

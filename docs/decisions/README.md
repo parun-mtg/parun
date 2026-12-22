@@ -244,6 +244,7 @@ exist and on an entry the index misses.
 - [Whether a natural 20 rerolled away was rolled](whether-a-natural-20-rerolled-away-was-rolled.md)
 - [Which face of a rerolled planar die a trigger reads](which-face-of-a-rerolled-planar-die-a-trigger-reads.md)
 - [Which board a roll's trigger is checked against](which-board-a-rolls-trigger-is-checked-against.md)
+- [What the result of a roll of several dice is](what-the-result-of-a-roll-of-several-dice-is.md)
 - [Whether a coin flipped for an ignored die's reroll was flipped](whether-a-coin-flipped-for-an-ignored-dies-reroll-was-flipped.md)
 - [Which ventures Keen-Eared Sentry counts](which-ventures-keen-eared-sentry-counts.md)
 - [Whether an Emperor game's shared team turns keep the adjacent attack](whether-an-emperor-games-shared-team-turns-keep-the-adjacent-attack.md)

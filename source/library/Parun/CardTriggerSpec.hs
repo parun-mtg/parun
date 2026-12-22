@@ -1225,7 +1225,7 @@ matoyaTriggerSpec s registry =
           (bareBall, bare) <- scryBoardFor False 1
           let after = runBall S.alice ballId board
               baseline = runBall S.alice bareBall bare
-          Spec.assertBool s (Foldable.elem (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Scry S.alice 1)) (S.eventsOf after)) "CR 701.22d the scry is an event, of the one card looked at"
+          Spec.assertBool s (Foldable.elem (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Scry S.alice 1 Nothing)) (S.eventsOf after)) "CR 701.22d the scry is an event, of the one card looked at"
           Spec.assertEqWith s "Matoya drew the lone card" (S.handSize S.alice after) 1
           Spec.assertEqWith s "so alice's library is empty" (Foldable.length (Game.zoneMembers Zone.Library S.alice after)) 0
           Spec.assertEqWith s "and without Matoya nothing was drawn" (S.handSize S.alice baseline) 0
@@ -1316,7 +1316,7 @@ feywildTricksterSpec s registry =
             "and without the Trickster the same roll mints nothing"
             (S.countOnBattlefieldByName faerieDragon S.alice baseline)
             0
-          Spec.assertBool s (Foldable.elem (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice S.alice 13)) (S.eventsOf after)) "CR 706.1 the roll recorded its event under the roller, with its result"
+          Spec.assertBool s (Foldable.elem (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice S.alice 13 (Just 13))) (S.eventsOf after)) "CR 706.1 the roll recorded its event under the roller, with its result"
           Spec.assertEqWith s "the stack is empty, so the trigger really resolved" (TurnRegisters.stack (GameState.turn after)) []
         -- CR 109.5 / 603.3a: the relation is read against the ABILITY'S
         -- CONTROLLER. The same board one seat over -- bob's Windseer, alice's
@@ -1336,8 +1336,8 @@ feywildTricksterSpec s registry =
             "and bob, who rolled, has none either -- he controls no Trickster"
             (S.countOnBattlefieldByName faerieDragon S.bob after)
             0
-          Spec.assertBool s (Foldable.elem (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice S.bob 13)) (S.eventsOf after)) "bob really rolled, so there was an event to match"
-          Spec.assertBool s (Foldable.notElem (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice S.alice 13)) (S.eventsOf after)) "and the event names the roller, not the watcher"
+          Spec.assertBool s (Foldable.elem (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice S.bob 13 (Just 13))) (S.eventsOf after)) "bob really rolled, so there was an event to match"
+          Spec.assertBool s (Foldable.notElem (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice S.alice 13 (Just 13))) (S.eventsOf after)) "and the event names the roller, not the watcher"
 
 -- Karplusan Minotaur {2}{R}{R} Creature -- Minotaur Warrior 3/3, "Cumulative
 -- upkeep--Flip a coin. / Whenever you win a coin flip, this creature deals 1

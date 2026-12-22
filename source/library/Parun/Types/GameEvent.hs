@@ -273,7 +273,8 @@ data GameEvent
     -- Us's ruling (2024-02-02).
     ChoseSecretly ChoseSecretly.ChoseSecretly
   | -- | A secret choice was revealed (CostComponent.RevealSecretChoice,
-    -- GuessSubject.SecretNumber): A Killer Among Us's ruling (2024-02-02).
+    -- GuessSubject.SecretNumber, ChoosePermanents.secret): A Killer Among Us's
+    -- ruling (2024-02-02).
     ChoiceRevealed SecretChoice.SecretChoice
   | -- | CR 608.2d: a player announced a choice made in the open.
     Announced Announced.Announced

@@ -80,6 +80,7 @@ import qualified Parun.Types.IgnoredAbility as IgnoredAbility
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LoggedEvent as LoggedEvent
+import qualified Parun.Types.LoopPick as LoopPick
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.MeldSource as MeldSource
@@ -846,7 +847,7 @@ namedByRelation oid gs =
         || maybe False keyed (Scratch.keptFaceDown (GameState.scratch gs))
         || maybe False (Foldable.elem oid) (Scratch.announcedTops (GameState.scratch gs))
         || maybe False (Foldable.elem oid) (Scratch.actionTops (GameState.scratch gs))
-        || maybe False (Foldable.any (Set.member oid . snd)) (Scratch.loopPicks (GameState.scratch gs))
+        || maybe False (Foldable.any (Set.member oid . LoopPick.picked)) (Scratch.loopPicks (GameState.scratch gs))
         || maybe False (\picks -> Foldable.any (Set.member oid) (RepeatPicks.picked picks) || Foldable.any (Set.member oid) (RepeatPicks.refused picks)) (Bookkeeping.repeatPicks (GameState.bookkeeping gs))
         || Foldable.elem oid (GameState.revealedTops gs)
         || Set.member oid (GameState.outsideCopies gs)
@@ -945,8 +946,9 @@ triggeredNames oid entry = case entry of
 
 -- Whether a causer recorded under this move names it: an attacker does, read
 -- by id by WatchedAbility.CausedByOwnAttack (CR 508.3), while CR 603.6a's
--- entrant does not, WatchedAbility.CausedByEntry reading only that the key is
--- there; proved by
+-- entrant does not: WatchedAbility.CausedByEntry reads it only in the gather
+-- Engine.reactions runs as it writes the record, or for the record's own
+-- source, which triggeredNames names already; proved by
 -- data/scenarios/mana/cr-601-2g-two-plains-whose-entry-triggered-landfall-are-one-mana-source.json.
 causerNames :: TriggeringMove.TriggeringMove -> Bool
 causerNames move = case move of

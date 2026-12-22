@@ -434,7 +434,7 @@ scriesBy :: PlayerId.PlayerId -> GameState.GameState -> Int
 scriesBy pid gs =
   Foldable.length
     ( do
-        GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Scry p _) <- fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events (GameState.turn gs)))
+        GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Scry p _ _) <- fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events (GameState.turn gs)))
         Monad.guard (p == pid)
         pure ()
     )

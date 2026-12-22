@@ -81,6 +81,7 @@ import qualified Parun.Types.ChooseGroup as ChooseGroup
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChoosePlayer as ChoosePlayer
 import qualified Parun.Types.ChoosePlayerAtRandom as ChoosePlayerAtRandom
+import qualified Parun.Types.ChoseSecretly as ChoseSecretly
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.CoinFace as CoinFace
@@ -121,6 +122,7 @@ import qualified Parun.Types.JoinAttack as JoinAttack
 import qualified Parun.Types.JoinedAttack as JoinedAttack
 import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.LoopPick as LoopPick
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
 import qualified Parun.Types.ManaAdded as ManaAdded
@@ -161,6 +163,7 @@ import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SearchPlace as SearchPlace
 import qualified Parun.Types.SearchPortion as SearchPortion
+import qualified Parun.Types.SecretChoice as SecretChoice
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.ShownDie as ShownDie
 import qualified Parun.Types.SlotName as SlotName
@@ -1719,13 +1722,19 @@ chooseCastSpell resolving source controller legal (ChooseCastSpell.MkChooseCastS
 -- recorded unnamed (CR 101.4a), proved by the worldpurge scenario's View of
 -- bob's prompt. A pile chooser's take is Common.takePile's to record.
 --
+-- A secret pick is shown to its chooser and whoever controls them (CR 724.4)
+-- alone, until the loop ends (Zones.forEach). Proved by
+-- data/scenarios/call-to-the-void-*.json.
+--
+-- Unprinted: a secret pile chooser, whose take is recorded in the open.
+--
 -- CR 607.2d: a linked choice is also assigned to the source's record for the
 -- acquisition the resolving ability came with (CR 607.5), replacing an earlier
 -- one and an empty pick clearing it:
 -- docs/decisions/a-linked-choice-made-again-replaces-the-earlier-one.md. The
 -- Zenos yae Galvus scenarios prove it.
 choosePermanents :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ChoosePermanents.ChoosePermanents -> Game.Type.Game ()
-choosePermanents resolving source controller legal (ChoosePermanents.MkChoosePermanents choice slot pileChooser rest linked act) = do
+choosePermanents resolving source controller legal (ChoosePermanents.MkChoosePermanents choice slot pileChooser rest linked act secret) = do
   let offered = maybe Common.Present (\x -> Common.Possible State.get (Common.mayBeActedOn x resolving source controller)) act
   candidates <- State.gets (\gs -> Slots.chosenCandidates legal resolving controller source gs choice)
   picked <- case pileChooser of
@@ -1737,9 +1746,11 @@ choosePermanents resolving source controller legal (ChoosePermanents.MkChoosePer
             [seat] -> Just seat
             _ -> Nothing
           public oid = maybe False (not . Game.isHiddenZone) (Game.zoneOf oid gs)
-          record seat loop = loop |> (seat, Set.fromList (filter public picked))
       Foldable.for_ (Foldable.asum [asked, named]) $ \seat ->
-        Monad.unless (Foldable.null picked) (State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.loopPicks = fmap (record seat) (Scratch.loopPicks (GameState.scratch g))}}))
+        Monad.unless (Foldable.null picked) $ do
+          State.modify' (Common.recordLoopPick (LoopPick.MkLoopPick seat (Set.fromList (filter public picked)) secret))
+          Monad.when secret . Foldable.for_ picked $ \oid ->
+            State.modify' (Event.recordEvent (GameEvent.ChoseSecretly (ChoseSecretly.MkChoseSecretly (SecretChoice.MkSecretChoice seat source (AnnouncedChoice.MkCard oid)) (Decide.privyTo seat gs))))
       pure picked
     Just chooserRef -> do
       gs <- State.get
@@ -1803,8 +1814,7 @@ chooseGroup resolving source controller legal (ChooseGroup.MkChooseGroup among s
     (_, Just who, Grouping.Piles slots) -> do
       gs <- State.get
       let piles = ListUtils.nubOrd (fmap (Set.fromList . Slots.objectRefObjects legal resolving controller source gs . ObjectRef.InSlot) (NonEmpty.toList slots))
-      earlier <- State.gets (Maybe.fromMaybe Seq.empty . Scratch.loopPicks . GameState.scratch)
-      foldMap Set.toList <$> Game.chooseAmong (\decider asked offered -> Prompt.ChoosePile decider asked subject offered earlier) who piles
+      foldMap Set.toList <$> Game.chooseAmong (\decider asked offered -> Prompt.ChoosePile decider asked subject offered (Common.earlierPicks who gs)) who piles
   Monad.unless (Foldable.null members) (State.modify' (Common.bindObjectsSlot resolving slot (Seq.fromList members)))
 
 -- CR 706.1: roll a die of the stated kind, and bind CR 706.4's result at the

@@ -173,7 +173,7 @@ withoutPermanents gone gs = endLapsed gs {GameState.battlefield = Set.difference
 
 withoutCounters :: Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural) -> GameState.GameState -> GameState.GameState
 withoutCounters taken gs =
-  endLapsed (Map.foldrWithKey (\oid kinds board -> Map.foldrWithKey (Counters.removeCountersPure oid) board kinds) gs taken)
+  endLapsed (Map.foldrWithKey (\oid kinds board -> Map.foldrWithKey (Counters.removeCountersPure Nothing oid) board kinds) gs taken)
 
 -- CR 611.2: end each duration an entry choice has just ended ("for as long as",
 -- "until this creature leaves the battlefield"), before the next member of the

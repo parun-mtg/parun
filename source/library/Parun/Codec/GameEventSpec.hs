@@ -435,7 +435,7 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     Common.assertCodec
       s
       GameEvent.codec
-      (GameEvent.CountersRemoved (CounterChange.MkCounterChange (ObjectId.MkObjectId 3) CounterKind.Defense 2 0 (ObjectSnapshot.MkObjectSnapshot (ObjectId.MkObjectId 3) ProjectedCharacteristicsSpec.testCharacteristics (Just (PlayerId.MkPlayerId 0)) (PlayerId.MkPlayerId 0) Zone.Battlefield Zone.Battlefield Set.empty)))
+      (GameEvent.CountersRemoved (CounterChange.MkCounterChange (ObjectId.MkObjectId 3) CounterKind.Defense 2 0 (ObjectSnapshot.MkObjectSnapshot (ObjectId.MkObjectId 3) ProjectedCharacteristicsSpec.testCharacteristics (Just (PlayerId.MkPlayerId 0)) (PlayerId.MkPlayerId 0) Zone.Battlefield Zone.Battlefield Set.empty) Nothing))
       ( " {\"type\":\"CountersRemoved\",\"value\":{\"object\":3,\"kind\":{\"type\":\"Defense\"},\"before\":2,\"after\":0,\"snapshot\":{\"object\":3,\"characteristics\":"
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
           <> ",\"controller\":0,\"owner\":0,\"zone\":\"Battlefield\"}}} "
@@ -794,8 +794,15 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     Common.assertCodec
       s
       GameEvent.codec
-      (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Discover (PlayerId.MkPlayerId 2) 5))
+      (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Discover (PlayerId.MkPlayerId 2) 5 Nothing))
       " {\"type\":\"CountedAct\",\"value\":{\"action\":\"Discover\",\"player\":2,\"value\":5}} "
+  -- CR 706.2.
+  Spec.it s "CountedAct for a roll" $
+    Common.assertCodec
+      s
+      GameEvent.codec
+      (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice (PlayerId.MkPlayerId 2) 5 (Just 8)))
+      " {\"type\":\"CountedAct\",\"value\":{\"action\":\"RollDice\",\"player\":2,\"value\":5,\"total\":8}} "
   -- CR 901.9.
   Spec.it s "PlanarDieRolled" $
     Common.assertCodec
