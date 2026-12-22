@@ -187,6 +187,8 @@ you = SlotName.MkSlotName (Text.pack "you")
 -- slot is the printed PHRASE rather than the fact: CR 508.3a's is the defending
 -- player CR 508.5 resolves, and rule 508.3b's is the player attacked, which CR
 -- 508.1b announced. Each is what "that player" means on the card that reads it.
+-- The former moves with a reselected attack (CR 508.7;
+-- Parun.Engine.Event.Binding.reseatDefendingPlayer).
 --
 -- Two binders are no trigger: CR 614.1a's DamageRewrite.RunEffects stamps the
 -- player a replaced damage event would have dealt damage to, Undead Alchemist's

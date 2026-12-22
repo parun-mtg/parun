@@ -40,6 +40,8 @@ import qualified Parun.Types.AttackedSubject as AttackedSubject
 import qualified Parun.Types.AttackedTrigger as AttackedTrigger
 import qualified Parun.Types.AttackerBlocked as AttackerBlocked
 import qualified Parun.Types.AttackerDeclared as AttackerDeclared
+import qualified Parun.Types.AttackerTarget as AttackerTarget
+import qualified Parun.Types.AttackerTrigger as AttackerTrigger
 import qualified Parun.Types.AttackerUnblocked as AttackerUnblocked
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BattlefieldCandidate as BattlefieldCandidate
@@ -129,6 +131,7 @@ import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
 import qualified Parun.Types.Saddling as Saddling
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SpellCast as SpellCast
 import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.SpellWasCopied as SpellWasCopied
@@ -145,6 +148,9 @@ import qualified Parun.Types.TransformTrigger as TransformTrigger
 import qualified Parun.Types.Transformed as Transformed
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerSource as TriggerSource
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
+import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
+import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnedFaceUp as TurnedFaceUp
 import qualified Parun.Types.TurnedFaceUpTrigger as TurnedFaceUpTrigger
 import qualified Parun.Types.TurnedUpOffDeck as TurnedUpOffDeck
@@ -1737,6 +1743,41 @@ attackBindings board atEvent gs bearer you trigger event = case (trigger, event)
     -- which batchPartition splits by.
     Batching.OneOrMore -> maybe id Binding.setAttackingPlayer (Filter.controller =<< postEventView board atEvent gs (AttackerUnblocked.attacker u)) Map.empty
   _ -> Map.empty
+
+-- CR 508.5 / 802.2a: `moved`, reselected (CR 508.7), are now attacking `seat`
+-- or a permanent of theirs, so each ability on the stack that one of them
+-- triggered by attacking has `seat` as its "defending player" (Portal Mage's
+-- ruling of 2017-08-25 on a target the defending player controls). Beside
+-- attackBindings, whose stamp it rewrites. Only the stack: an attack's triggers
+-- are on it before anything can resolve and reselect.
+--
+-- Unprinted: a blocked or unblocked attacker's trigger would need the same of
+-- an attack reselected after blockers are declared.
+reseatDefendingPlayer :: Set.Set ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
+reseatDefendingPlayer moved seat gs =
+  let reseat obj = case Object.source obj of
+        Source.OfTrigger triggered
+          | namesDefendingPlayer (TriggeredAbility.condition (TriggeredAbilitySource.ability triggered)),
+            Foldable.any (not . Set.disjoint moved) (Map.lookup Binding.attackingCreature (Binding.slotObjects (Object.bindings obj))) ->
+              obj {Object.bindings = Binding.setTriggerPlayer seat (Object.bindings obj)}
+        _ -> obj
+   in gs {GameState.objects = Foldable.foldl' (flip (Map.adjust reseat)) (GameState.objects gs) (TurnRegisters.stack (GameState.turn gs))}
+
+-- Whether attackBindings' "that player" is CR 508.5's defending player, who
+-- moves with the attack, for this condition. A trigger on attacking a PLAYER
+-- (CR 508.3a's second sentence) names the one announced instead, whom the
+-- creature is still considered to have attacked (CR 508.7a; Kaalia of the
+-- Vast's ruling of 2020-08-07). The AnyOf and Permanent arms are regression
+-- fences: no card reading "that player" writes either.
+namesDefendingPlayer :: TriggerCondition.TriggerCondition -> Bool
+namesDefendingPlayer condition = case condition of
+  TriggerCondition.AnyOf conditions -> Foldable.any namesDefendingPlayer conditions
+  TriggerCondition.Attacks (AttackTrigger.Attacker t) -> case AttackerTrigger.target t of
+    AttackerTarget.AnyTarget -> True
+    AttackerTarget.Permanent _ -> True
+    AttackerTarget.Defending _ -> False
+    AttackerTarget.PlayerWho _ -> False
+  _ -> False
 
 -- CR 508.3: the creatures whose attacking was `event`, as `condition` reads
 -- it: the declared attacker (CR 508.3a), the creatures attacking the event's

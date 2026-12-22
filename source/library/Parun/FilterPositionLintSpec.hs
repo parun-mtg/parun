@@ -927,6 +927,29 @@ triggerConditionAtoms needle value = case value of
   Value.Boolean _ -> 0
   Value.Number _ -> 0
 
+-- How many triggered abilities on a creature attacking a player (CR 508.3a)
+-- read that player, as `thatPlayer`, while naming them by the creature's
+-- IsAttackingPlayer rather than by AttackerTrigger.target, which is what tells
+-- Parun.Engine.Event.Binding.namesDefendingPlayer the player from CR 508.5's
+-- defending player.
+misnamedAttackedPlayers :: Value.Value -> Int
+misnamedAttackedPlayers value = case value of
+  Value.Object o ->
+    let pairs = Object.unwrap o
+        named k = fmap Pair.value (filter (\p -> String.unwrap (Pair.name p) == Text.pack k) pairs)
+        misnamed condition = case Codec.decode TriggerCondition.Codec.codec condition of
+          Right (TriggerCondition.Attacks (AttackTrigger.Attacker t)) -> jsonAtoms (Text.pack "IsAttackingPlayer") (atomJson (AttackerTrigger.creature t)) /= 0
+          _ -> False
+        readsPlayer = Foldable.any ((/= 0) . jsonAtoms (SlotName.unwrap Binding.triggerPlayer)) (named "modal" <> named "intervening")
+        own :: Int
+        own = if readsPlayer && Foldable.any misnamed (named "condition") then 1 else 0
+     in own + Foldable.sum (fmap (misnamedAttackedPlayers . Pair.value) pairs)
+  Value.Array a -> Foldable.sum (fmap misnamedAttackedPlayers (Array.unwrap a))
+  Value.String _ -> 0
+  Value.Null _ -> 0
+  Value.Boolean _ -> 0
+  Value.Number _ -> 0
+
 -- The CR 109.5 player-number operand's tag, spelled once.
 yoursTag :: Text.Text
 yoursTag = Text.pack "Yours"
@@ -4291,6 +4314,16 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (attackedPlayerOffends (CardSpec.survey (slotted (Filter.Type.IsAttackingPlayer (ControllerRelation.LeftOf Nothing))))) "an attacked player to your left is an offence"
     Spec.assertBool s (not (attackedPlayerOffends (CardSpec.survey (slotted (Filter.Type.HeldBy Holder.Controller (ControllerRelation.LeftOf Nothing)))))) "and HeldBy's is not"
     Spec.assertBool s (attackedPlayerOffends (CardSpec.survey (slotted (Filter.Type.IsPlayer (ControllerRelation.LeftOf Nothing))))) "but IsPlayer's is"
+  -- CR 508.3a / 508.7a. See misnamedAttackedPlayers.
+  Spec.it s "CR 508.7a no attack trigger reading the attacked player names them by the creature's filter" $ do
+    let offends = (/= 0) . CardSpec.surveyedWalk (Text.pack "IsAttackingPlayer") misnamedAttackedPlayers
+        offenders = fmap fst (filter (Foldable.any offends . snd) pool)
+    Spec.assertEqWith s "each names them by the trigger's target" (fmap (S.nameOf . Printing.card) offenders) []
+    piker <- S.printingOf s registry "Goblin Piker"
+    let attacking = Filter.Type.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.Opponent)
+        drawing reader = (S.combinedFace piker) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger (TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue {AttackerTrigger.creature = attacking})) (Effect.Draw (Draw.MkDraw reader (Quantity.Type.Literal 1) Nothing Nothing))]}
+    Spec.assertBool s (offends (CardSpec.survey (drawing (PlayerRef.InSlot Binding.triggerPlayer)))) "a planted reader is an offence"
+    Spec.assertBool s (not (offends (CardSpec.survey (drawing (PlayerRef.Relative PlayerRelation.You))))) "and a trigger reading nobody is not"
   -- A holder's player view is answerable only where Filter.Context.holderMatches
   -- is filled, which Parun.Engine.SourceContext.framedWith fills: the
   -- positions `sourceFramed` admits. See heldByMatchingOffends.
