@@ -1,0 +1,243 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Variable"
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        }
+      ],
+      "name": "Duelist's Flame",
+      "oracleText": "Until end of turn, target blocked creature you control gets +X/+0 and gains trample and \"Whenever this creature deals combat damage to a player, look at that many cards from the top of your library. Exile up to one nonland card from among them and put the rest on the bottom of your library in a random order. You may cast the exiled card without paying its mana cost.\"",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "ModifyTarget",
+                    "value": {
+                      "duration": {
+                        "type": "UntilEndOfTurn"
+                      },
+                      "modification": {
+                        "type": "ModifyPowerToughness",
+                        "value": {
+                          "power": {
+                            "type": "InSlot",
+                            "value": "X"
+                          },
+                          "toughness": {
+                            "type": "Literal",
+                            "value": 0
+                          }
+                        }
+                      },
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "target"
+                      }
+                    }
+                  },
+                  {
+                    "type": "ModifyTarget",
+                    "value": {
+                      "duration": {
+                        "type": "UntilEndOfTurn"
+                      },
+                      "modification": {
+                        "type": "GainKeyword",
+                        "value": {
+                          "type": "Trample"
+                        }
+                      },
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "target"
+                      }
+                    }
+                  },
+                  {
+                    "type": "ModifyTarget",
+                    "value": {
+                      "duration": {
+                        "type": "UntilEndOfTurn"
+                      },
+                      "modification": {
+                        "type": "GainAbility",
+                        "value": {
+                          "type": "Triggered",
+                          "value": {
+                            "condition": {
+                              "type": "DealsDamage",
+                              "value": {
+                                "actor": {
+                                  "type": "Matching",
+                                  "value": {
+                                    "type": "IsSource"
+                                  }
+                                },
+                                "kind": "Combat",
+                                "recipients": [
+                                  {
+                                    "type": "Player",
+                                    "value": {
+                                      "type": "Relative",
+                                      "value": "AnyPlayer"
+                                    }
+                                  }
+                                ]
+                              }
+                            },
+                            "modal": {
+                              "modes": [
+                                {
+                                  "clauses": [
+                                    {
+                                      "effects": [
+                                        {
+                                          "type": "LookAt",
+                                          "value": {
+                                            "ref": {
+                                              "type": "TopOfLibrary",
+                                              "value": {
+                                                "count": {
+                                                  "type": "InSlot",
+                                                  "value": "thatMuch"
+                                                },
+                                                "player": {
+                                                  "type": "Relative",
+                                                  "value": "You"
+                                                }
+                                              }
+                                            },
+                                            "slot": "looked"
+                                          }
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "effects": [
+                                        {
+                                          "type": "MoveToZone",
+                                          "value": {
+                                            "ref": {
+                                              "type": "ChosenCardFromAmong",
+                                              "value": {
+                                                "count": {
+                                                  "type": "UpTo"
+                                                },
+                                                "filter": {
+                                                  "type": "Not",
+                                                  "value": {
+                                                    "type": "HasCardType",
+                                                    "value": "Land"
+                                                  }
+                                                },
+                                                "slot": "looked"
+                                              }
+                                            },
+                                            "slot": "exiled",
+                                            "zone": "Exile"
+                                          }
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "effects": [
+                                        {
+                                          "type": "MoveToZone",
+                                          "value": {
+                                            "placement": {
+                                              "type": "RandomOrder",
+                                              "value": "Bottom"
+                                            },
+                                            "ref": {
+                                              "type": "InSlot",
+                                              "value": "looked"
+                                            },
+                                            "zone": "Library"
+                                          }
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "effects": [
+                                        {
+                                          "type": "OfferCast",
+                                          "value": {
+                                            "offer": {
+                                              "withoutPayingManaCost": true
+                                            },
+                                            "ref": {
+                                              "type": "InSlot",
+                                              "value": "exiled"
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "target"
+                      }
+                    }
+                  }
+                ]
+              }
+            ],
+            "targetSlots": {
+              "target": {
+                "filter": {
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "HasBlockStatus",
+                      "value": "Blocked"
+                    },
+                    {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "You"
+                      }
+                    }
+                  ]
+                },
+                "pool": {
+                  "type": "Creatures"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Instant"
+        ]
+      }
+    }
+  ]
+}
