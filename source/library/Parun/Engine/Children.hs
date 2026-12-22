@@ -997,6 +997,7 @@ quantityChildren children quantity =
         Quantity.TagWasSpent _ -> pure quantity
         Quantity.TagWasSpentOfOwnColor _ -> pure quantity
         Quantity.ChosenColorsItIs -> pure quantity
+        Quantity.ChosenSubtypes -> pure quantity
         Quantity.ChosenNumber chooser -> fmap Quantity.ChosenNumber (traverse (player children) chooser)
         Quantity.NotedNumber reader -> fmap Quantity.NotedNumber (traverse (player children) reader)
         Quantity.ManaSpent _ -> pure quantity
@@ -1529,7 +1530,7 @@ effectChildren c effect = case effect of
      in fmap Effect.Proliferate (traverse anotherCounter targeted)
   Effect.ChooseCardName (ChooseCardName.MkChooseCardName who restriction among selection earlier) ->
     fmap Effect.ChooseCardName (ChooseCardName.MkChooseCardName <$> onPlayer c who <*> onFilter c restriction <*> traverse (onSlot c) among <*> pure selection <*> pure earlier)
-  Effect.ChooseQuality (ChooseQuality.MkChooseQuality quality linked secret chooser) -> fmap Effect.ChooseQuality (ChooseQuality.MkChooseQuality <$> chosenQualityChildren (onSubtype c) (onColor c) (onFilter c) quality <*> pure linked <*> pure secret <*> qualityChooserChildren (onPlayer c) chooser)
+  Effect.ChooseQuality (ChooseQuality.MkChooseQuality quality linked secret chooser among) -> fmap Effect.ChooseQuality (ChooseQuality.MkChooseQuality <$> chosenQualityChildren (onSubtype c) (onColor c) (onFilter c) quality <*> pure linked <*> pure secret <*> qualityChooserChildren (onPlayer c) chooser <*> traverse (onSlot c) among)
   Effect.Bolster quantity -> fmap Effect.Bolster (onQuantity c quantity)
   Effect.Adapt quantity -> fmap Effect.Adapt (onQuantity c quantity)
   Effect.Amass (Amass.MkAmass who quantity kind named) -> fmap Effect.Amass (Amass.MkAmass <$> onPlayer c who <*> onQuantity c quantity <*> pure kind <*> traverse (onSlot c) named)

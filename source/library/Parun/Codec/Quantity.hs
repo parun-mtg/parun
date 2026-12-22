@@ -193,6 +193,7 @@ codec =
       Arm.payload "TagWasSpent" ProductionTag.codec Quantity.TagWasSpent (\x -> case x of Quantity.TagWasSpent y -> Just y; _ -> Nothing),
       Arm.payload "TagWasSpentOfOwnColor" ProductionTag.codec Quantity.TagWasSpentOfOwnColor (\x -> case x of Quantity.TagWasSpentOfOwnColor y -> Just y; _ -> Nothing),
       Arm.nullary "ChosenColorsItIs" Quantity.ChosenColorsItIs,
+      Arm.nullary "ChosenSubtypes" Quantity.ChosenSubtypes,
       Arm.optionalPayload "ChosenNumber" PlayerRef.codec Quantity.ChosenNumber (\x -> case x of Quantity.ChosenNumber y -> Just y; _ -> Nothing),
       Arm.optionalPayload "NotedNumber" PlayerRef.codec Quantity.NotedNumber (\x -> case x of Quantity.NotedNumber y -> Just y; _ -> Nothing),
       -- CR 702.191a's amount, nothing on the wire for the same reason: the object is
@@ -437,6 +438,7 @@ tagOf x = case x of
   Quantity.TagWasSpent {} -> "TagWasSpent"
   Quantity.TagWasSpentOfOwnColor {} -> "TagWasSpentOfOwnColor"
   Quantity.ChosenColorsItIs {} -> "ChosenColorsItIs"
+  Quantity.ChosenSubtypes {} -> "ChosenSubtypes"
   Quantity.ChosenNumber {} -> "ChosenNumber"
   Quantity.NotedNumber {} -> "NotedNumber"
   Quantity.ManaSpent {} -> "ManaSpent"

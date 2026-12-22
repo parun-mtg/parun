@@ -5,6 +5,7 @@ module Parun.Types.ChooseQuality where
 import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.QualityChooser as QualityChooser
+import qualified Parun.Types.SlotName as SlotName
 
 -- | The payload of Parun.Types.Effect's ChooseQuality arm: CR 608.2d's choice
 -- of a quality as a spell or ability resolves, and whose choice it is.
@@ -27,6 +28,11 @@ data ChooseQuality = MkChooseQuality
     -- Unprinted: each player choosing anything but a word or one subtype
     -- (Harsh Mercy) in the open, the subtype at an ordinal past the first or
     -- Distinct, or a number in the open. Parun.Codec.ChooseQuality refuses each.
-    chooser :: QualityChooser.QualityChooser
+    chooser :: QualityChooser.QualityChooser,
+    -- | CR 205.3m: confines a choice of a subtype to those the objects in that
+    -- slot have (Volo's Journal's "one of its creature types").
+    --
+    -- Unprinted: beside any other quality. Parun.Codec.ChooseQuality refuses it.
+    among :: Maybe SlotName.SlotName
   }
   deriving (Eq, Ord, Show)

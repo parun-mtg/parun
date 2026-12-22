@@ -280,7 +280,8 @@ data Object = MkObject
     -- last as a chapter resolved (CR 607.2e, Long List of the Ents), read
     -- by ChoiceOrdinal.Latest. Also the type a spell's
     -- Behold cost chose as it was paid (Behold.chosenType). Read by
-    -- Modification.ChosenSubtype and by Filter.HasChosenSubtype off the
+    -- Quantity.ChosenSubtypes, a count, and by
+    -- Modification.ChosenSubtype and Filter.HasChosenSubtype off the
     -- effect's SOURCE -- in a CR 106.6 restriction through the value
     -- Parun.Engine.Mana.sourceChoicesOf bakes onto a mana unit at production.
     -- A sibling of chosenColors rather than one generalized
