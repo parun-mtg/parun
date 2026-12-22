@@ -16,7 +16,9 @@ import qualified Parun.Types.Keyword as Keyword
 -- other rider. Part of the KEY rather than the count because the condition
 -- picks which kinds the entrant gets, not how many: one kind could carry two
 -- gates. Read in the entrant's own context (Projection.sourceContext), so a
--- gate can ask only after the entrant's characteristics.
+-- gate can ask only after the entrant's characteristics. A condition on the CARD
+-- before it moves (Turntimber Symbiosis's "if that card has mana value 3 or
+-- less") goes in the count instead, settled off the pre-move board (CR 608.2h).
 data EntryCounter = MkEntryCounter
   { kind :: CounterKind.CounterKind Keyword.Keyword,
     onlyIf :: Maybe (Filter.Filter Keyword.Keyword)

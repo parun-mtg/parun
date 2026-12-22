@@ -164,24 +164,28 @@
                             "type": "Literal",
                             "value": 1
                           },
-                          "riders": {
-                            "counters": [
-                              {
-                                "count": {
-                                  "type": "AgainstSlot",
-                                  "value": {
-                                    "quantity": {
-                                      "type": "Measure",
-                                      "value": "ManaValue"
-                                    },
-                                    "slot": "thatSpell"
-                                  }
-                                },
-                                "kind": {
-                                  "type": "PlusOnePlusOne"
-                                }
-                              }
-                            ]
+                          "slot": "token"
+                        }
+                      },
+                      {
+                        "type": "PutCounters",
+                        "value": {
+                          "kind": {
+                            "type": "PlusOnePlusOne"
+                          },
+                          "quantity": {
+                            "type": "AgainstSlot",
+                            "value": {
+                              "quantity": {
+                                "type": "Measure",
+                                "value": "ManaValue"
+                              },
+                              "slot": "thatSpell"
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "token"
                           }
                         }
                       }
