@@ -146,8 +146,8 @@ the shorter wait; `parun match` keeps 4.
 
 The web client runs about ten times slower than a native build (one random
 game took 60 to 70 seconds against 6), whatever `wasm-opt` level or nursery
-size it is given. A bot's turn took 8 to 16 seconds in Chromium before the
-finals were dropped, single decisions often reaching the 5-second think limit.
+size it is given. In Chromium a bot's turn took about 8 to 16 seconds before
+the finals were dropped, over a few games too unalike to compare builds by.
 
 ## Mono Red again, 2026-12-22
 
