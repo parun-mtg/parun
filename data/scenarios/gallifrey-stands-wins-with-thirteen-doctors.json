@@ -1,0 +1,147 @@
+{
+  "board": {
+    "active": "bob",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Gallifrey Stands",
+            "label": "g"
+          },
+          {
+            "card": "Woodland Changeling",
+            "label": "d1"
+          },
+          {
+            "card": "Woodland Changeling",
+            "label": "d2"
+          },
+          {
+            "card": "Woodland Changeling",
+            "label": "d3"
+          },
+          {
+            "card": "Woodland Changeling",
+            "label": "d4"
+          },
+          {
+            "card": "Woodland Changeling",
+            "label": "d5"
+          },
+          {
+            "card": "Woodland Changeling",
+            "label": "d6"
+          },
+          {
+            "card": "Woodland Changeling",
+            "label": "d7"
+          },
+          {
+            "card": "Woodland Changeling",
+            "label": "d8"
+          },
+          {
+            "card": "Woodland Changeling",
+            "label": "d9"
+          },
+          {
+            "card": "Woodland Changeling",
+            "label": "d10"
+          },
+          {
+            "card": "Woodland Changeling",
+            "label": "d11"
+          },
+          {
+            "card": "Woodland Changeling",
+            "label": "d12"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Woodland Changeling",
+            "label": "h"
+          }
+        ],
+        "library": [
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "EndStep"
+  },
+  "description": "Gallifrey Stands at upkeep puts a Doctor from your hand onto the battlefield, then wins with 13 Doctors",
+  "final": [
+    {
+      "View": {
+        "is": {
+          "won": "alice"
+        },
+        "of": "Result"
+      }
+    }
+  ],
+  "timeline": [
+    {
+      "do": {
+        "ChooseOptional": "Exercises"
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 2
+    }
+  ]
+}
