@@ -795,7 +795,11 @@ said how asPrinted = case how of
   MkWorded [] -> [Text.pack "It has no abilities."]
   MkWorded worded -> worded
   -- Not implemented: wording an ability the renderer can't (#8955).
-  MkUnworded -> Text.pack "Its abilities have changed; this text may be out of date." : asPrinted
+  MkUnworded -> outOfDate : asPrinted
+
+-- | The note over printed text the object's abilities have left behind (said).
+outOfDate :: Text.Text
+outOfDate = Text.pack "Its abilities have changed; this text may be out of date."
 
 -- | wording of the faces an object has together, combined as CR 709.4 and
 -- 709.5 combine them (Parun.Engine.Card.foldSplit). The combined view keeps
@@ -955,7 +959,9 @@ sheet naming texts view o reading actions close =
                  )
               <> ( do
                      Monad.guard (not (Foldable.null (Side.text x)))
-                     [Element.el "div" ["oracle"] [] (fmap (Element.el "p" [] [] . Mana.rich) (filter (not . Text.null) (Side.text x)))]
+                     -- The note alone would say nothing once the text is hidden.
+                     let (notes, text) = List.partition (== outOfDate) (Side.text x)
+                     [Element.el "div" ["oracle"] [] (Mana.oracle [] notes <> Mana.oracle [] text)]
                  )
               <> ( let corner = if lively then badges o <> stats o else foldMap printedStats (Side.face x)
                     in Monad.guard (not (Foldable.null corner)) *> [Element.el "div" ["stats-row"] [] corner]

@@ -650,6 +650,32 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "a one-face card: one side" (fmap Side.standing bears) [Side.MkCurrent]
     Spec.assertEqWith s "a one-face card: one card, unlabelled" (count "faced" sheet + count "<article" sheet + count "face-label" sheet) 0
 
+  Spec.it s "CR 207.2a the sheet marks reminder text, and none where a face says nothing else" $ do
+    let sheetOf name = do
+          printing <- S.printingOf s registry name
+          let (oid, gs) = S.addPermanent printing S.alice (Setup.emptyGame S.bothPlayers)
+              card = Printing.card printing
+              view = PlayerView.viewFor S.alice gs
+              lookUp n = Right (if Foldable.any ((== n) . Face.name) (Card.Type.faces card) then Just card else Nothing) :: Either () (Maybe Card.Type.Card)
+          o <- maybe (Spec.assertFailure s (name <> ": not in view")) pure (Wording.recalled view oid)
+          sides <- either (Spec.assertFailure s . show) pure (Card.sidesOf lookUp o)
+          pure (\note -> Html.toText (Card.sheet Wording.unnamed Map.empty view o (Card.MkReading oid (fmap (\side -> side {Side.text = note <> Side.text side}) sides) True) [] ()))
+        says name sheet wanted = Spec.assertBool s (Text.isInfixOf (Text.pack wanted) sheet) (name <> ": " <> wanted <> " in " <> Text.unpack sheet)
+        unmarked name sheet = do
+          says name sheet "<p>(<span class=\"ms\""
+          Spec.assertBool s (not (Text.isInfixOf (Text.pack "class=\"reminder\"") sheet)) (name <> ": nothing marked")
+    angel <- sheetOf "Serra Angel"
+    says "Serra Angel" (angel []) "<p>Flying</p><p>Vigilance<span class=\"reminder\"> (Attacking doesn't cause this creature to tap.)</span></p>"
+    forest <- sheetOf "Forest"
+    unmarked "Forest" (forest [])
+    unmarked "Forest under the out-of-date note" (forest [Card.outOfDate])
+    savannah <- sheetOf "Savannah"
+    unmarked "Savannah" (savannah [])
+    saga <- sheetOf "The Mending of Dominaria"
+    says "a Saga" (saga []) "<p class=\"reminder\"><span class=\"reminder\">(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)</span></p><p>I, II"
+    scientists <- sheetOf "Those Old Scientists"
+    says "Those Old Scientists" (scientists []) "<p class=\"reminder\"><span class=\"reminder\">(As this Saga enters and after your draw</span></p><p class=\"reminder\"><span class=\"reminder\">step, add a lore counter. Sacrifice after III.)</span></p><p>I "
+
   Spec.it s "CR 604.1 an ability a permanent's own static ability grants it reads as printed: a Sliver and Karlov Watchdog alone"
     . Foldable.for_ ["Karlov Watchdog", "Sentinel Sliver"]
     $ \name -> do

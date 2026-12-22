@@ -4505,6 +4505,16 @@ details.log[open] + .log-recent {
   line-height: 1.45;
 }
 
+/* Reminder text (Parun.Web.Mana's oracle), italic as printed, which the
+   settings menu can hide. */
+.reminder {
+  font-style: italic;
+}
+
+:root[data-reminder="hide"] .reminder {
+  display: none;
+}
+
 .status {
   font-size: 0.88rem;
   color: var(--muted);
