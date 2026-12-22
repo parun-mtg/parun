@@ -2980,7 +2980,7 @@ conditionZones subtypes delayed ability
           zonesOf c = case c of
             -- The empty list keeps zonesTriggeredFrom's own reading.
             TriggerCondition.AnyOf cs@(_ : _) -> Set.unions (fmap zonesOf cs)
-            _ -> Maybe.fromMaybe (zonesTriggeredFrom c) (EffectZone.conjoin (Set.filter (not . exempted c) pinned))
+            _ -> Maybe.fromMaybe (zonesTriggeredFrom c) (EffectZone.conjoin (EffectZone.onlyIn (Set.filter (not . exempted c) pinned)))
        in zonesOf
 
 -- Which slots name "the object it's on" for CR 113.6m, given what the ability
