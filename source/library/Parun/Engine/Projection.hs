@@ -5669,6 +5669,9 @@ filterReads f = case f of
   Filter.Type.BeforeMove _ -> Set.empty
   -- A snapshot filed with the turn's log, BeforeMove's reason.
   Filter.Type.TappedForManaThisTurn _ -> Set.empty
+  -- Over-declared for Controls' reason: whatever the nest reads of each
+  -- attacker. The combat record itself is no characteristic.
+  Filter.Type.IsAttackedBy g -> filterReads g
   -- The nest's own reads again, declared as if they were the CANDIDATE's even
   -- though they are an ATTACHER's -- exactly right rather than merely safe, for
   -- the atom above's reason. The attachment itself reads nothing, for that atom's
@@ -5879,6 +5882,8 @@ filterReadsPeers f = case f of
   -- projections, so the nest is not read here at all. Descending only costs the
   -- re-ask.
   Filter.Type.Controls _ g -> filterReadsPeers g
+  -- DESCENT for Controls' reason.
+  Filter.Type.IsAttackedBy g -> filterReadsPeers g
   -- DESCENT for the atom above's reason, and where filterReads deliberately does
   -- not descend: CR 708.12's nest is matched against viewOfCard, which takes no
   -- `peers` and no board at all.

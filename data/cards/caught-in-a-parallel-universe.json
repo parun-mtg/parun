@@ -41,8 +41,11 @@
                                         "value": {
                                           "holder": "Controller",
                                           "relation": {
-                                            "type": "LeftOf",
-                                            "value": "player"
+                                            "type": "Neighbor",
+                                            "value": {
+                                              "of": "player",
+                                              "side": "Leftward"
+                                            }
                                           }
                                         }
                                       }

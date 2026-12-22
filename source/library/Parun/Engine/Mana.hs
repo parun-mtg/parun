@@ -650,7 +650,7 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
                   && (not (ChoosePlayer.attaching choice) || Attach.canHostPlayer oid pid gs)
               )
             pure (ChoosePlayer.slot choice, Set.singleton pid)
-      options = Production.manaOptionsVisiting Set.empty rewritesOf pcs oid gs
+      options = Production.manaOptionsVisiting Nothing rewritesOf pcs oid gs
       -- Lazy, and forced only for a permanent mixing open and closed routes or
       -- reached by a grant: manaSourcesGiven hands this nothing else pid does
       -- not control.
@@ -784,7 +784,7 @@ triggeredYields watch pid chosen oid option share gs =
           Monad.guard (ManaAbility.mayBeTriggeredManaAbility (DelayedTrigger.ability entry))
           logged <- (if Expiry.firesOnce board (DelayedTrigger.source entry) (DelayedTrigger.expiry entry) then take 1 else id) (occurrences entry)
           pure (pend entry logged)
-      fired = filter (\pending -> ManaAbility.isTriggeredManaAbility (fmap LoggedEvent.event (PendingTrigger.firedBy pending)) (PendingTrigger.ability pending)) (Event.reactionTriggersGiven (Just (watchHolders watch)) (watchStanding watch) recorded board <> Maybe.mapMaybe (Trigger.asTriggered board) delayed)
+      fired = filter (\pending -> ManaAbility.isTriggeredManaAbility (fmap (LoggedEvent.event . NonEmpty.head) (PendingTrigger.firedBy pending)) (PendingTrigger.ability pending)) (Event.reactionTriggersGiven (Just (watchHolders watch)) (watchStanding watch) recorded board <> Maybe.mapMaybe (Trigger.asTriggered board) delayed)
    in fmap (Mana.MkMana . Foldable.concat) (traverse (triggerAdds pid board) fired)
 
 -- What one fired triggered mana ability adds to `pid`'s pool, a list entry per

@@ -53,6 +53,7 @@ import qualified Parun.Types.ControlClock as ControlClock
 import qualified Parun.Types.ControlWindow as ControlWindow
 import qualified Parun.Types.ControllerGrant as ControllerGrant
 import qualified Parun.Types.CostPortion as CostPortion
+import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageTally as DamageTally
@@ -115,6 +116,7 @@ import qualified Parun.Types.Quotient as Quotient
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RollTotalsThisTurn as RollTotalsThisTurn
 import qualified Parun.Types.Rounding as Rounding
+import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.SlotArity as SlotArity
@@ -1800,6 +1802,7 @@ playerRefIsSlotless ref = case ref of
   -- A fact about the board, Relative's answer: no slot is read.
   PlayerRef.Superlative _ -> True
   PlayerRef.InRole _ -> True
+  PlayerRef.Neighbor _ -> True
   -- Slotless when every part is.
   PlayerRef.Together refs -> Foldable.all playerRefIsSlotless refs
 
@@ -1880,6 +1883,7 @@ forCandidate pid =
         PlayerRef.Attacking _ -> ref
         PlayerRef.Superlative _ -> ref
         PlayerRef.InRole _ -> ref
+        PlayerRef.Neighbor _ -> ref
         PlayerRef.Together refs -> PlayerRef.Together (fmap substitute refs)
       go =
         Identity.runIdentity
@@ -1951,6 +1955,7 @@ bakePlayerRef players objects ref = case ref of
   -- Nothing to bake: the set is read off the live board, Relative's posture.
   PlayerRef.Superlative _ -> ref
   PlayerRef.InRole _ -> ref
+  PlayerRef.Neighbor _ -> ref
   -- Each part baked as it would be alone.
   PlayerRef.Together refs -> PlayerRef.Together (fmap (bakePlayerRef players objects) refs)
 
@@ -2015,7 +2020,8 @@ aimedPile quantity = case quantity of
 -- own ones each. data/scenarios/team/cr-810-10a-mycosynth-fiend-counts-the-opposing-team-s-poison-once.json
 -- and cr-810-10a-lumbering-megasloth-counts-a-team-s-poison-once.json prove it.
 --
--- A compound answers none, a REGRESSION FENCE: no card sums one over players.
+-- A compound answers none, a REGRESSION FENCE: no card sums counters over
+-- players through one.
 candidateCounters :: Quantity.Quantity -> [(PlayerCounterKind.PlayerCounterKind, Quantity.Quantity)]
 candidateCounters quantity = case quantity of
   Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally PlayerRef.Candidate kind) ->
@@ -2035,8 +2041,15 @@ countedKinds = maybe [minBound .. maxBound] pure
 -- The departure/cr-800-4i scenarios prove SpellsCast (Daybreak Ranger) and
 -- LifeChanged (Savage Gorger).
 --
--- A compound answers False, a REGRESSION FENCE: no card folds one over players'
--- history, and whether a departed player answers its other parts is per part.
+-- A compound tallies where any part does, and a count where it reads the event
+-- log: the same scenarios prove AtMost (Azula, Ruthless Firebender) and Count
+-- (Ravenous Trap). Nothing observes Arithmetic, whose one tally over players
+-- (Arboria) asks only about a defending player, who is still in the game; it
+-- follows CR 800.4i all the same.
+--
+-- Unprinted: a compound mixing a tally with a candidate's current state,
+-- which would need that state as it last was once the candidate has left.
+--
 -- Exhaustive, not over Parun.Engine.Children: a classification, every arm judged by someone reading it.
 talliesWhatHappened :: Quantity.Quantity -> Bool
 talliesWhatHappened quantity = case quantity of
@@ -2046,9 +2059,16 @@ talliesWhatHappened quantity = case quantity of
   Quantity.BoundCount _ -> False
   Quantity.UniqueVowelsOnSticker _ -> False
   Quantity.VotesReceived _ -> False
-  Quantity.Arithmetic _ -> False
-  Quantity.AtMost _ -> False
-  Quantity.Count _ -> False
+  Quantity.Arithmetic arithmetic -> Foldable.any talliesWhatHappened arithmetic
+  Quantity.AtMost atMost -> Foldable.any talliesWhatHappened atMost
+  Quantity.Count count -> case Count.Type.scope count of
+    Scope.InHistory _ -> True
+    Scope.InZone _ -> False
+    Scope.OverPlayers _ -> False
+    Scope.OverBound _ _ -> False
+    Scope.InPosition _ _ -> False
+    Scope.AsTurnBegan _ -> False
+    Scope.Anywhere -> False
   Quantity.Literal _ -> False
   Quantity.Measure _ -> False
   Quantity.Intensity -> False

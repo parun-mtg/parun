@@ -70,8 +70,8 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.6a / 305.4: Fecund Greenshell looks at the top card as it or another creature you control with toughness greater than its power enters: a land may go onto the battlefield tapped, anything else goes to hand",
-  "note": "Greenshell's own entry finds Shock, which goes to hand. Wall of Wood (0/3) finds Forest, which alice puts onto the battlefield tapped. Grizzly Bears (2/2) does not trigger: Mountain stays on top. A second Wall finds Mountain and alice declines: unlike Risen Reef, a declined land stays on top rather than going to hand.",
+  "description": "CR 603.6a / 305.4: Fecund Greenshell looks at the top card as it or another creature you control with toughness greater than its power enters: a land may go onto the battlefield tapped, anything not put there goes to hand",
+  "note": "Greenshell's own entry finds Shock, which goes to hand. Wall of Wood (0/3) finds Forest, which alice puts onto the battlefield tapped. Grizzly Bears (2/2) does not trigger: Mountain stays on top. A second Wall finds Mountain and alice declines, so it goes to hand (ruling, 2024-07-26).",
   "timeline": [
     {
       "do": {
@@ -238,7 +238,7 @@
       "check": {
         "Count": {
           "card": "Mountain",
-          "count": 0,
+          "count": 1,
           "player": "alice",
           "zone": "Hand"
         }
@@ -264,7 +264,6 @@
       "check": {
         "View": {
           "is": [
-            "Mountain",
             "Island",
             "Island#2",
             "Island#3"

@@ -130,6 +130,7 @@ import qualified Parun.Types.CostChange as CostChange
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostModifier as CostModifier
+import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.CostSubject as CostSubject
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CountedAgainst as CountedAgainst
@@ -212,6 +213,7 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.ManaSymbol as ManaSymbol
+import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Mill as Mill
@@ -226,6 +228,7 @@ import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.MovedKinds as MovedKinds
 import qualified Parun.Types.NameChooser as NameChooser
+import qualified Parun.Types.Neighbor as Neighbor
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -279,6 +282,7 @@ import qualified Parun.Types.Scaling as Scaling
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SearchDestination as SearchDestination
+import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.SelfInclusion as SelfInclusion
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SoleDesignation as SoleDesignation
@@ -720,6 +724,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.FromPerspective {} -> False
   Filter.Type.HoldsBoundAtLeast {} -> False
   Filter.Type.TappedForManaThisTurn {} -> False
+  Filter.Type.IsAttackedBy {} -> False
   Filter.Type.IsAttacking {} -> False
   Filter.Type.IsAttackingPlayer {} -> False
   Filter.Type.IsAttackingPlaneswalker {} -> False
@@ -1138,6 +1143,17 @@ castBanFloors criterion = case criterion of
     | Foldable.elem comparison [Comparison.GreaterThan, Comparison.AtLeast] -> [criterion]
   _ -> []
 
+-- A cast ban's conjuncts holding the mana value to exactly its source's chosen
+-- number (Sanctum Prelate): one mana value is banned, and
+-- PlayerEffect.reachableXs samples an announced X at three or more, so one
+-- always escapes, as the rule has it, and the mana value lint exempts them.
+-- Every other shape is the lint's, one under a Not or an Or included.
+castBanPoints :: Filter.Type.Filter keyword -> [Filter.Type.Filter keyword]
+castBanPoints criterion = case criterion of
+  Filter.Type.And fs -> Foldable.concatMap castBanPoints fs
+  Filter.Type.Measures (Measures.MkMeasures Measure.ManaValue Comparison.Exactly Operand.ChosenNumber) -> [criterion]
+  _ -> []
+
 -- A cast permission's conjuncts bounding the mana value from ABOVE by its
 -- amount (Maralen, Fae Ascendant's "less than or equal to the number of ..."):
 -- an X only raises a mana value, so the unraised view
@@ -1467,7 +1483,7 @@ couldProduceTypeOfTag :: Text.Text
 couldProduceTypeOfTag = Text.pack "CouldProduceTypeOf"
 
 -- How many could-produce atoms this card carries in a target slot, an effect's
--- ref or a spell's reduction of its own cost, and how many anywhere else. The
+-- ref or the count or condition of a spell's reduction of its own cost, and how many anywhere else. The
 -- second number is the offence.
 couldProduceTypeOfCounts :: CardSpec.Surveyed -> (Int, Int)
 couldProduceTypeOfCounts card =
@@ -2459,7 +2475,7 @@ slotAttackedAtoms = decodedAtoms "IsAttackingPlayer" (\atom -> case atom of Filt
 -- The atom asked outside `sourceFramed`, the traversal and the codec disagreeing
 -- about how many the card holds (hostOfSourceOffends' fence), a relation
 -- naming a resolution's players but where slotAttackedCounts admits it, or an
--- attacked player or a candidate player to someone's left.
+-- attacked player or a candidate player who is someone's neighbor.
 attackedPlayerOffends :: CardSpec.Surveyed -> Bool
 attackedPlayerOffends card =
   holdsRelationAtoms card
@@ -2472,8 +2488,8 @@ attackedPlayerOffends card =
         in elsewhere /= 0
              || framed + elsewhere /= relationAtomsIn sourceRelation encoded
              || relationAtomsIn baked encoded /= fst (slotAttackedCounts card)
-             || decodedAtoms "IsAttackingPlayer" (\atom -> case atom of Filter.Type.IsAttackingPlayer (ControllerRelation.LeftOf _) -> True; _ -> False) encoded /= 0
-             || decodedAtoms "IsPlayer" (\atom -> case atom of Filter.Type.IsPlayer (ControllerRelation.LeftOf _) -> True; _ -> False) encoded /= 0
+             || decodedAtoms "IsAttackingPlayer" (\atom -> case atom of Filter.Type.IsAttackingPlayer (ControllerRelation.Neighbor _ _) -> True; _ -> False) encoded /= 0
+             || decodedAtoms "IsPlayer" (\atom -> case atom of Filter.Type.IsPlayer (ControllerRelation.Neighbor _ _) -> True; _ -> False) encoded /= 0
 
 -- The pools Parun.Engine.SourceContext.framedWith fills as Filter.Shares
 -- anchors them, in an encoding: Anchor.AnyObject's ExiledCards (CR 406.1,
@@ -3159,6 +3175,12 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         restricted = face {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction (Affected.Matching (Filter.Type.CouldProduceTypeOf (ProducedType.OfSlot (SlotName.MkSlotName (Text.pack "thatManaSource"))))) Nothing]}
     Spec.assertBool s (couldProduceTypeOfOffends (CardSpec.survey restricted)) "the atom in an affected set offends"
     Spec.assertEqWith s "counted outside the admitted position" (couldProduceTypeOfCounts (CardSpec.survey restricted)) (1, 1)
+    -- And in the target test of a spell's reduction of its own cost.
+    charmaw <- S.printingOf s registry "Obsidian Charmaw"
+    let own = S.combinedFace charmaw
+        colorless = Filter.Type.CouldProduceTypeOf (ProducedType.OfType ManaType.Colorless)
+        aimed = own {Face.costReductions = fmap (\reduction -> reduction {CostReduction.whichTargets = Just colorless}) (Face.costReductions own)}
+    Spec.assertEqWith s "a reduction's target test is counted outside" (couldProduceTypeOfCounts (CardSpec.survey aimed)) (1, 1)
   -- CR 201.4's chosen name is CR 701.3a's atom in nearly the same frame:
   -- answerable only where the resolution's own context is built
   -- (Parun.Engine.Resolve.Slots.effectContext), and a silent False everywhere
@@ -3451,6 +3473,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Light-Paws, Emperor's Voice", 1), -- its search's filter, negated, at AnyPermanent
         ("Volo, Guide to Monsters", 2), -- its cast trigger's spell filter, negated, at AnyPermanent and AnyGraveyardCard
         ("Konda's Banner", 2), -- its two static abilities' affected sets, at AnyPermanent
+        ("Mocking Doppelganger", 1), -- its copy's static ability's affected set, Name at AnyPermanent
         ("Heroic Defiance", 1), -- its static ability's affected set, at MostCommonPermanent
         ("Common Cause", 1), -- its static ability's affected set, Color at CommonToEachPermanent
         ("Frostpyre Arcanist", 1), -- its search's filter, at AnyGraveyardCard
@@ -3677,6 +3700,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Deputy of Detention", 1), -- its exile's object, relative to the target's controller
         ("Run Away Together", 2), -- both target slots, each relative to the other
         ("Kitsune, Dragon's Daughter", 2), -- both target slots, Run Away Together's shape
+        ("Modify Memory", 2), -- both target slots, Run Away Together's shape
         ("Trial of Agony", 1), -- its second target slot, Sorrow's Path's shape
         ("Incriminate", 1), -- its second target slot, Trial of Agony's shape
         ("Barrin's Spite", 1), -- its second target slot, Incriminate's shape
@@ -3805,6 +3829,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- mana value beside an `amount` (castBanFloors): an X only raises the mana
   -- value, so choiceCouldEscape has nothing to sample, and prohibitsAtManaValue
   -- re-judges the announced X against the bound (Lavinia, Azorius Renegade). So
+  -- is a cast ban on the one mana value its source's chosen number names
+  -- (castBanPoints): some sampled X always escapes it, and prohibitsAtManaValue
+  -- judges the announced one (Sanctum Prelate). So
   -- is a stored player effect's bound
   -- operand: Parun.Engine.Resolve.Arms.Objects.affectPlayers bakes it to a
   -- literal before any lookahead reads it (Living Breakthrough).
@@ -3823,6 +3850,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             <> do
               PlayerEffect.CantCastMatching criterion (Just _) <- fmap PlayerStaticAbility.effect (Face.playerAbilities c)
               castBanFloors criterion
+            <> do
+              PlayerEffect.CantCastMatching criterion _ <- fmap PlayerStaticAbility.effect (Face.playerAbilities c)
+              castBanPoints criterion
         inPlayerEffects wanted surveyed =
           Foldable.sum
             (fmap (\(_, f) -> manaValueComparisons wanted (encode f)) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.PlayerEffectFramed, CardSpec.StoredPlayerEffectFramed]) (CardSpec.surveyedFilters surveyed)))
@@ -3853,6 +3883,23 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ceilinged = (S.combinedFace lavinia) {Face.playerAbilities = fmap capped (Face.playerAbilities (S.combinedFace lavinia))}
     Spec.assertEqWith s "Lavinia's floor is exempt" (inPlayerEffects nonLiteral (CardSpec.survey (S.combinedFace lavinia))) 0
     Spec.assertEqWith s "a cast ban's ceiling is counted" (inPlayerEffects nonLiteral (CardSpec.survey ceilinged)) 1
+    -- And a cast ban's chosen number is exempt only as the one mana value
+    -- banned: Sanctum Prelate's turned to "other than the chosen number", or to
+    -- a ceiling, is counted.
+    prelate <- S.printingOf s registry "Sanctum Prelate"
+    let rebanned f ability = case PlayerStaticAbility.effect ability of
+          PlayerEffect.CantCastMatching (Filter.Type.And fs) amount -> ability {PlayerStaticAbility.effect = PlayerEffect.CantCastMatching (Filter.Type.And (fmap f fs)) amount}
+          _ -> ability
+        doctored f = (S.combinedFace prelate) {Face.playerAbilities = fmap (rebanned f) (Face.playerAbilities (S.combinedFace prelate))}
+        negated f = case f of
+          Filter.Type.Measures _ -> Filter.Type.Not f
+          _ -> f
+        capping f = case f of
+          Filter.Type.Measures m -> Filter.Type.Measures m {Measures.comparison = Comparison.AtMost}
+          _ -> f
+    Spec.assertEqWith s "Sanctum Prelate's chosen number is exempt" (inPlayerEffects nonLiteral (CardSpec.survey (S.combinedFace prelate))) 0
+    Spec.assertEqWith s "a cast ban on every other mana value is counted" (inPlayerEffects nonLiteral (CardSpec.survey (doctored negated))) 1
+    Spec.assertEqWith s "and so is one on the chosen number or less" (inPlayerEffects nonLiteral (CardSpec.survey (doctored capping))) 1
     -- And the mirror on a cast permission: Maralen's ceiling is exempt, the
     -- same bound turned to a floor is counted.
     maralen <- S.printingOf s registry "Maralen, Fae Ascendant"
@@ -4289,6 +4336,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             }
         enchanted = Filter.Type.IsAttackingPlayer (ControllerRelation.NamedBySource SourcePlayer.Enchanted)
         inSlot = Filter.Type.IsAttackingPlayer (ControllerRelation.InSlot (SlotName.MkSlotName (Text.pack "target")))
+        toTheLeft = Neighbor.MkNeighbor SeatSide.Leftward PlayerRelation.AnyPlayer
     Spec.assertEqWith s "a planted atom is an offence" (enchantedAttackedCounts (CardSpec.survey (counting enchanted))) (0, 1)
     Spec.assertBool s (attackedPlayerOffends (CardSpec.survey (counting enchanted))) "and the lint says so"
     Spec.assertBool s (not (attackedPlayerOffends (CardSpec.survey (slotted enchanted)))) "a target slot is framed by its source"
@@ -4303,9 +4351,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (attackedPlayerOffends (CardSpec.survey (counting (Filter.Type.IsPlayer (ControllerRelation.NamedBySource SourcePlayer.Enchanted))))) "and IsPlayer's enchanted player too"
     Spec.assertBool s (attackedPlayerOffends (CardSpec.survey (slotted (Filter.Type.IsPlayer (ControllerRelation.InSlot (SlotName.MkSlotName (Text.pack "target"))))))) "as is IsPlayer's InSlot relation"
     Spec.assertBool s (not (attackedPlayerOffends (CardSpec.survey (S.combinedFace curse)))) "and the Curse itself is not"
-    Spec.assertBool s (attackedPlayerOffends (CardSpec.survey (slotted (Filter.Type.IsAttackingPlayer (ControllerRelation.LeftOf Nothing))))) "an attacked player to your left is an offence"
-    Spec.assertBool s (not (attackedPlayerOffends (CardSpec.survey (slotted (Filter.Type.HeldBy Holder.Controller (ControllerRelation.LeftOf Nothing)))))) "and HeldBy's is not"
-    Spec.assertBool s (attackedPlayerOffends (CardSpec.survey (slotted (Filter.Type.IsPlayer (ControllerRelation.LeftOf Nothing))))) "but IsPlayer's is"
+    Spec.assertBool s (attackedPlayerOffends (CardSpec.survey (slotted (Filter.Type.IsAttackingPlayer (ControllerRelation.Neighbor toTheLeft Nothing))))) "an attacked player to your left is an offence"
+    Spec.assertBool s (not (attackedPlayerOffends (CardSpec.survey (slotted (Filter.Type.HeldBy Holder.Controller (ControllerRelation.Neighbor toTheLeft Nothing)))))) "and HeldBy's is not"
+    Spec.assertBool s (attackedPlayerOffends (CardSpec.survey (slotted (Filter.Type.IsPlayer (ControllerRelation.Neighbor toTheLeft Nothing))))) "but IsPlayer's is"
   -- CR 508.3a / 508.7a. See misnamedAttackedPlayers.
   Spec.it s "CR 508.7a no attack trigger reading the attacked player names them by the creature's filter" $ do
     let offends = (/= 0) . CardSpec.surveyedWalk (Text.pack "IsAttackingPlayer") misnamedAttackedPlayers
