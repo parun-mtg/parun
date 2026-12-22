@@ -107,7 +107,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 601.2i, 122.1c: Petrifying Meddler's cast trigger taps up to one target creature and stuns it",
+  "description": "CR 601.2i, 122.1d: Petrifying Meddler's cast trigger taps up to one target creature and stuns it",
   "note": "Bob's Bears are tapped with a stun counter before the Meddler resolves.",
   "timeline": [
     {
