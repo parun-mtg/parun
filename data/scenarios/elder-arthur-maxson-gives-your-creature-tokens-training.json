@@ -93,62 +93,6 @@
   "note": "The token Bears and the nontoken Bears attack beside the 4/2 Maxson; only the token trains. Bob's token Bears, tapped so that no block is offered, has no training.",
   "timeline": [
     {
-      "check": {
-        "Keywords": {
-          "count": 1,
-          "keyword": {
-            "type": "Training"
-          },
-          "object": "$token"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "check": {
-        "Keywords": {
-          "count": 0,
-          "keyword": {
-            "type": "Training"
-          },
-          "object": "$card"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "check": {
-        "Keywords": {
-          "count": 0,
-          "keyword": {
-            "type": "Training"
-          },
-          "object": "$maxson"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "check": {
-        "Keywords": {
-          "count": 0,
-          "keyword": {
-            "type": "Training"
-          },
-          "object": "$theirs"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
       "do": {
         "Attack": [
           "$maxson",
@@ -214,6 +158,62 @@
             "type": "PlusOnePlusOne"
           },
           "object": "$maxson"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Keywords": {
+          "count": 1,
+          "keyword": {
+            "type": "Training"
+          },
+          "object": "$token"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Keywords": {
+          "count": 0,
+          "keyword": {
+            "type": "Training"
+          },
+          "object": "$card"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Keywords": {
+          "count": 0,
+          "keyword": {
+            "type": "Training"
+          },
+          "object": "$maxson"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Keywords": {
+          "count": 0,
+          "keyword": {
+            "type": "Training"
+          },
+          "object": "$theirs"
         }
       },
       "player": "alice",
