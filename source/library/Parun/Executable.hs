@@ -277,7 +277,7 @@ ingest dataRoot path = do
           table = everyCard {LegalityTable.cards = Map.restrictKeys (LegalityTable.cards everyCard) (Set.fromList (fmap (Ingest.cardKey . snd) pool))}
       ByteString.writeFile tableFile (Encoding.encodeUtf8 (Legality.renderTable table))
       sheetsStamped <- fmap length (Monad.filterM (\(file, sheet, new) -> if new == sheet then pure False else True <$ ByteString.writeFile file (Encoding.encodeUtf8 (Common.render (Codec.encode StickerSheet.codec new)))) stickers)
-      markers <- syncUnrendered dataRoot (fmap snd pool)
+      markers <- syncUnrendered dataRoot (filter (Maybe.isNothing . Oracle.render) (fmap snd pool))
       let reasons =
             Map.fromListWith
               (+)
@@ -303,14 +303,17 @@ oracle dataRoot = do
   let root = Registry.rootIn dataRoot
   loaded <- Registry.loadRoot root
   let cards = Maybe.mapMaybe Registry.referenceCard loaded
-      rendered = filter (Maybe.isJust . Oracle.render) cards
-      abilities = concatMap Oracle.abilities cards
-      whole = concatMap Oracle.abilities rendered
-  syncUnrendered dataRoot cards >>= reportMarkers
+      -- Every face, whatever its layout: what the web client words (#9868). Each
+      -- is read once here, the reading being what this command spends its time on.
+      each = fmap (\card -> (card, concatMap Oracle.described (Card.Type.faces card))) cards
+      says = not . null . Oracle.wordings
+      (rendered, unrendered) = List.partition (\(card, these) -> Maybe.isJust (Oracle.renderable card) && all says these) each
+      abilities = concatMap (\(card, these) -> fmap (\a -> Maybe.isJust (Oracle.renderable card) && says a) these) each
+      whole = concatMap snd rendered
+  syncUnrendered dataRoot (fmap fst unrendered) >>= reportMarkers
   putStrLn $ "rendered: " <> show (length rendered) <> " of " <> show (length cards)
-  putStrLn $ "abilities rendered: " <> show (length (filter (not . null) abilities)) <> " of " <> show (length abilities) <> ", " <> show (length whole) <> " of them on cards rendered in full"
-  -- Every face, whatever its layout: what the web client words (#9868).
-  let described = concatMap (concatMap Oracle.described . Card.Type.faces) cards
+  putStrLn $ "abilities rendered: " <> show (length (filter id abilities)) <> " of " <> show (length abilities) <> ", " <> show (length whole) <> " of them on cards rendered in full"
+  let described = concatMap snd each
       ranked = List.sortOn (\(name, (alone, _)) -> (negate alone, name)) (Map.toList (Oracle.blockers described))
       parsed = concatMap (concatMap (fmap (not . null . snd) . Oracle.readings) . Card.Type.faces) cards
   putStrLn $ "passages parsed: " <> show (length (filter id parsed)) <> " of " <> show (length parsed)
@@ -484,7 +487,7 @@ syncUnrendered dataRoot cards = do
   let listed = Map.fromList (fmap (\file -> (maybe file Text.unpack (Text.stripSuffix (Text.pack ".txt") (Text.pack file)), file)) files)
       unrendered =
         Set.fromList
-          (fmap (Text.unpack . Slug.unwrap . Registry.filedAs) (filter (Maybe.isNothing . Oracle.render) cards))
+          (fmap (Text.unpack . Slug.unwrap . Registry.filedAs) cards)
       added = Set.toList (Set.difference unrendered (Map.keysSet listed))
       removed = Map.withoutKeys listed unrendered
   mapM_ (\slug -> writeFile (directory <> "/" <> slug <> ".txt") "") added

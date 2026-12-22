@@ -228,8 +228,7 @@ host =
             rest <- foldMap (\w -> foldMap pure (Text.stripPrefix w t)) openings
             Grammar.parse described s rest,
           Grammar.render = \s f -> do
-            -- A Licid is an Aura only while it is attached, so its type line says none.
-            opening <- take 1 (filter (\w -> null (Scope.host s) || any (Text.isPrefixOf w) (Scope.host s)) openings)
+            opening <- take 1 (filter (\w -> any (Text.isPrefixOf w) (Scope.host s)) openings)
             fmap (Bifunctor.first (opening <>)) (Grammar.render described s f)
         }
 

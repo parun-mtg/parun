@@ -417,7 +417,7 @@ host =
       ref = ObjectRef.EachMatching Filter.IsHostOfSource
    in Grammar.MkGrammar
         { Grammar.parse = Grammar.parse (Grammar.spelled (fmap (\w -> (w, ref)) phrasings)),
-          Grammar.render = \s r -> Monad.guard (r == ref) *> fmap (\w -> (w, s)) (filter (\w -> elem w phrasings) (if null (Scope.host s) then take 1 phrasings else Scope.host s))
+          Grammar.render = \s r -> Monad.guard (r == ref) *> fmap (\w -> (w, s)) (filter (\w -> elem w phrasings) (Scope.host s))
         }
 
 -- | 'host' as an instruction names it, after which "it" is not the source.

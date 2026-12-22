@@ -62,8 +62,8 @@ data Scope = MkScope
     -- | What the sentence says X is (CR 107.3i). Nothing where it says nothing,
     -- so that X is the one announced.
     defined :: Maybe Quantity.Quantity,
-    -- | Whether the last word was "and", after which a sentence may leave its
-    -- subject unsaid.
+    -- | Whether the last instruction changed the object named last, so that "and"
+    -- may go on to say more of it with no subject.
     trailing :: Bool,
     -- | Whether "add {G} or {W}" is a mode for each kind, not a choice made as
     -- the mana is added.

@@ -45,16 +45,13 @@ spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> 
 spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
   -- The cards the suite already loaded, so no test reads the root again.
   let registry = Registry.registryOver (Registry.rootIn dataRoot) corpus :: Registry.Registry IO
+      -- Two cases read these, so each card is rendered once.
+      (rendered, others) = List.partition (Maybe.isJust . Oracle.render) (Maybe.mapMaybe Registry.referenceCard corpus)
   -- The invariant the renderer exists for: each face of a card it renders
   -- says what the face's Oracle text says, in one of the wordings Oracle uses
   -- for it.
   Spec.it s "each card that renders says what its Oracle text says" $ do
-    let rendered = do
-          entry@(_, Right card) <- corpus
-          Monad.guard (Maybe.isJust (Registry.referenceCard entry))
-          Monad.guard (Maybe.isJust (Oracle.render card))
-          pure card
-        disagreements =
+    let disagreements =
           do
             card <- rendered
             face <- NonEmpty.toList (Card.faces card)
@@ -75,14 +72,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
     let root = Registry.rootIn dataRoot
     markers <- Directory.listDirectory (root <> "/../oracle-unrendered")
     let listed = Set.fromList (fmap ((\name -> Text.unpack (Maybe.fromMaybe name (Text.stripSuffix (Text.pack ".txt") name))) . Text.pack) markers)
-    let unrendered =
-          Set.fromList
-            ( do
-                entry@(_, Right card) <- corpus
-                Monad.guard (Maybe.isJust (Registry.referenceCard entry))
-                Monad.guard (Maybe.isNothing (Oracle.render card))
-                pure (Text.unpack (Slug.unwrap (Registry.filedAs card)))
-            )
+    let unrendered = Set.fromList (fmap (Text.unpack . Slug.unwrap . Registry.filedAs) others)
     Spec.assertEqWith s "listed, but renders or is no pool card (run `parun oracle`)" (Set.toList (Set.difference listed unrendered)) []
     Spec.assertEqWith s "does not render, but unlisted (run `parun oracle`)" (Set.toList (Set.difference unrendered listed)) []
 

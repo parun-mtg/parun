@@ -258,11 +258,13 @@ subtyped number =
 -- or blocking": one of several, after "that's".
 eitherOf :: Oracle.Filter.Number -> Grammar.Grammar s Conjunct
 eitherOf number =
-  let several = Grammar.partial (\fs -> Monad.guard (length fs > 1) *> Just (Filter.Or fs)) (\f -> case f of Filter.Or fs | length fs > 1, length fs < 5, all simple fs -> Just fs; _ -> Nothing)
+  let several = Grammar.partial (\fs -> Monad.guard (length fs > 1) *> Just (Filter.Or fs)) (\f -> case f of Filter.Or fs | length fs > 1, all simple fs, not (isPermanent fs) -> Just fs; _ -> Nothing)
       simple f = case f of
         Filter.HasSubtype _ -> True
         Filter.HasCardType _ -> True
         _ -> False
+      -- Five card types or more are "permanent" said at length (CR 110.4a).
+      isPermanent fs = length (filter (\f -> case f of Filter.HasCardType _ -> True; _ -> False) fs) > 4
       articled :: Grammar.Grammar s Conjunct -> Grammar.Grammar s Conjunct
       articled g =
         Grammar.MkGrammar

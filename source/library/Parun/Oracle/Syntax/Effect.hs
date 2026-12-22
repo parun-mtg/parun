@@ -145,10 +145,20 @@ instruction :: Mood -> Grammar [Effect]
 instruction mood =
   let commands = [only (Grammar.choice [move, status, stack, special]), counters, mana]
       statements = [only (damage mood), change mood, players mood]
-   in Grammar.distinct . Reference.noting (\_ s -> s {Scope.trailing = False}) . Grammar.choice $ case mood of
+   in Grammar.distinct . Reference.noting (\es s -> s {Scope.trailing = all modifying es}) . Grammar.choice $ case mood of
         Stated -> only (Grammar.choice [prohibited, unblockable, elided]) : statements <> commands
         Offered -> commands <> [performed Second Reference.you]
         Had -> statements
+
+-- | Whether an effect is a change to what an object is.
+modifying :: Effect -> Bool
+modifying e = case e of
+  Effect.ModifyTarget _ -> True
+  _ -> False
+
+-- | A separator after which a subject is said again.
+apart :: String -> Grammar ()
+apart = Reference.noting (\_ s -> s {Scope.trailing = False}) . Grammar.word
 
 -- | What more is said of the object named last, itself left unsaid: "~ gets +2/+0
 -- until end of turn and can't be blocked this turn".
@@ -211,7 +221,7 @@ dealt dealer =
       -- What is of both descriptions is dealt damage once ('Reference.eachOf').
       overlapping refs = length (filter (\r -> case r of ObjectRef.EachMatching _ -> True; _ -> False) refs) > 1
       part = Grammar.both (Grammar.after Number.amount " damage to ") damaged
-      apart = Grammar.partial (\(a, b) -> Just [a, b]) (\as -> case as of [a, b] -> Just (a, b); _ -> Nothing) (Grammar.both part (Grammar.before " and " part))
+      twofold = Grammar.partial (\(a, b) -> Just [a, b]) (\as -> case as of [a, b] -> Just (a, b); _ -> Nothing) (Grammar.both part (Grammar.before " and " part))
       -- "Its power" is the dealer's.
       equal = Grammar.before "equal to " (Reference.speakingOf dealer Count.amount)
       computed :: Grammar (Quantity.Quantity, a) -> Grammar (Quantity.Quantity, a)
@@ -236,7 +246,7 @@ dealt dealer =
    in Grammar.choice
         [ shared (Grammar.both (Grammar.after Number.amount " damage to ") (Grammar.choice [recipients, Reference.theirs])),
           shared (computed (Grammar.both (Grammar.before "damage " (Grammar.after equal " to ")) (Grammar.admitting (const ((> 1) . length)) recipients))),
-          apart,
+          twofold,
           one (computed (flipped (Grammar.both (Grammar.before "damage to " (Grammar.after damaged " ")) equal))),
           one (computed (Grammar.both (Grammar.before "damage " (Grammar.after equal " to ")) damaged)),
           one (Count.perEach part),
@@ -782,8 +792,8 @@ units :: Natural.Natural -> [Unit]
 units place =
   let may = Optionality.Optional Reference.you MayPass.AllSeatsFirst
       effects = Foldable.toList . Clause.effects
-      sentence = Grammar.distinct . Count.defining $ Grammar.chunked (Grammar.choice [Grammar.word ", then ", Reference.noting (\_ s -> s {Scope.trailing = True}) (Grammar.word " and "), Grammar.heard (Grammar.word ", ")]) (instruction Stated)
-      sentences = Grammar.distinct $ Grammar.sentenced (Grammar.choice (fmap Grammar.word [". ", ". then "])) sentence
+      sentence = Grammar.distinct . Count.defining $ Grammar.chunked (Grammar.choice [apart ", then ", Grammar.word " and ", Grammar.heard (apart ", ")]) (instruction Stated)
+      sentences = Grammar.distinct $ Grammar.sentenced (Grammar.choice (fmap apart [". ", ". then "])) sentence
       -- "You may" governs what is joined to it, not the next sentence.
       offered = Count.defining . Grammar.chunked (Grammar.choice (fmap Grammar.word [" and ", ", then "]))
       plain = Grammar.embed (clause Optionality.Mandatory Nothing) (Just . effects) sentences
@@ -837,7 +847,7 @@ clauses =
       more place afterBare =
         Grammar.choice
           [ Grammar.exactly "" [],
-            Grammar.partial (Just . snd) (\cs -> Monad.guard (not (null cs)) *> Just ((), cs)) (Grammar.both (Grammar.choice [Grammar.word ". ", Grammar.word ". then "]) (from place afterBare))
+            Grammar.partial (Just . snd) (\cs -> Monad.guard (not (null cs)) *> Just ((), cs)) (Grammar.both (Grammar.choice (fmap apart [". ", ". then "])) (from place afterBare))
           ]
    in from 0 False
 
@@ -883,7 +893,9 @@ choosing g =
 
 -- | What an activated ability does, whose "add {G} or {W}" is a mode for each.
 activated :: Grammar (Modal.Modal Card.Card Ability)
-activated = Grammar.choice [ofMana, modal]
+activated =
+  let either_ = Grammar.choice [ofMana, modal]
+   in either_ {Grammar.render = \s m -> let ofOne = Grammar.render ofMana s m in if null ofOne then Grammar.render modal s m else ofOne}
 
 -- | "Add {G} or {W}. ~ deals 1 damage to you.": a mode for each kind of mana,
 -- alike in all else.

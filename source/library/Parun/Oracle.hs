@@ -138,11 +138,15 @@ attachedTo face = do
 -- | The scope a face's abilities are rendered in.
 scopeOf :: Face.Face Card.Card -> Scope.Scope
 scopeOf face =
-  Scope.empty
-    { Scope.announced = any (elem ManaSymbol.Variable . ManaCost.unwrap) (Face.manaCost face),
-      Scope.host = fmap Text.toLower (attachedTo face),
-      Scope.kinds = Set.map Filter.HasCardType (TypeLine.types (Face.typeLine face)) <> Set.fromList (fmap Filter.HasSubtype (TypeLine.subtypes (Face.typeLine face)))
-    }
+  let -- What becomes an Aura, as a Licid does, has a host its type line does not
+      -- tell of.
+      named = filter (\w -> Text.isInfixOf w (Text.toLower (Foldable.fold (Face.oracleText face)))) (fmap Text.pack ["enchanted creature", "fortified land"])
+      becoming = if null (attachedTo face) then named else []
+   in Scope.empty
+        { Scope.announced = any (elem ManaSymbol.Variable . ManaCost.unwrap) (Face.manaCost face),
+          Scope.host = fmap Text.toLower (attachedTo face) <> becoming,
+          Scope.kinds = Set.map Filter.HasCardType (TypeLine.types (Face.typeLine face)) <> Set.fromList (fmap Filter.HasSubtype (TypeLine.subtypes (Face.typeLine face)))
+        }
 
 -- | A face's stamped text as the passages 'Ability.parse' reads, one per
 -- ability. An instant's or sorcery's paragraphs are one spell ability (CR
@@ -203,12 +207,8 @@ passagesBy named face =
 -- which is not rendered yet says nothing; nor does a name no face has.
 says :: Card.Card -> CardName.CardName -> Text.Text -> Bool
 says card name text =
-  let named = do
-        Just faces <- [renderable card]
-        face <- NonEmpty.toList faces
-        Monad.guard (Face.name face == name)
-        pure face
-   in Maybe.isJust (render card) && any (any null . leftovers name text . faceAbilities) named
+  let worded = foldMap (fmap (\face -> (Face.name face, faceAbilities face)) . NonEmpty.toList) (renderable card)
+   in not (any (any null . snd) worded) && any (\(called, each) -> called == name && any null (leftovers name text each)) worded
 
 -- | The text's pieces left over once each ability has taken the pieces of one
 -- of its wordings, one list per way they can. The face keeps no printed
