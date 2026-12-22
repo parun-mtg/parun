@@ -1915,6 +1915,7 @@ reinforce n cost =
               Nothing
               Nothing
               Nothing
+              []
           )
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
@@ -2468,6 +2469,7 @@ scavenge cost =
               Nothing
               Nothing
               Nothing
+              []
           )
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
@@ -3147,6 +3149,7 @@ station =
               Nothing
               Nothing
               Nothing
+              []
           )
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
@@ -3200,7 +3203,7 @@ chargeCounter = CounterName.UnsafeMkCounterName (Text.pack "charge")
 -- the last level symbol's range.
 levelUp :: Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 levelUp cost =
-  let gain = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.Level [] (Quantity.Literal 1) (ObjectRef.InSlot Binding.triggerSource) Nothing Nothing Nothing)
+  let gain = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.Level [] (Quantity.Literal 1) (ObjectRef.InSlot Binding.triggerSource) Nothing Nothing Nothing [])
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
           ActivatedAbility.cost = cost,
@@ -3232,7 +3235,7 @@ levelUp cost =
 -- timing clause and the ONLY restriction.
 outlast :: Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 outlast cost =
-  let grow = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.Literal 1) (ObjectRef.InSlot Binding.triggerSource) Nothing Nothing Nothing)
+  let grow = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.Literal 1) (ObjectRef.InSlot Binding.triggerSource) Nothing Nothing Nothing [])
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
           ActivatedAbility.cost = cost {Cost.components = Cost.components cost <> [CostComponent.TapThis]},
@@ -6603,7 +6606,7 @@ sourceIsCreature =
 -- of a strict ">" (Parun.Types.Comparison).
 increment :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 increment =
-  let grow = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.Literal 1) (ObjectRef.InSlot Binding.triggerSource) Nothing Nothing Nothing)
+  let grow = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.Literal 1) (ObjectRef.InSlot Binding.triggerSource) Nothing Nothing Nothing [])
       spentExceeds quantity =
         Condition.Compares
           ( Compares.MkCompares
@@ -7148,7 +7151,7 @@ provokeTarget = SlotName.MkSlotName (Text.pack "provoked")
 -- ONE clause holding BOTH effects, the rule printing one sentence.
 renown :: Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 renown n =
-  let grow = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.Literal (toInteger n)) (ObjectRef.InSlot Binding.triggerSource) Nothing Nothing Nothing)
+  let grow = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.Literal (toInteger n)) (ObjectRef.InSlot Binding.triggerSource) Nothing Nothing Nothing [])
       designate = Effect.Designate (Designate.MkDesignate Designation.Renowned Binding.triggerSource Nothing)
    in Mint.triggerIf
         Mint.dealsCombatDamageToAPlayer
@@ -7164,7 +7167,7 @@ renown n =
 -- the stack.
 dethrone :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 dethrone =
-  let grow = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.Literal 1) (ObjectRef.InSlot Binding.triggerSource) Nothing Nothing Nothing)
+  let grow = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.Literal 1) (ObjectRef.InSlot Binding.triggerSource) Nothing Nothing Nothing [])
       life = Quantity.LifeTotal PlayerRef.Candidate
       greatest = Quantity.Count (Count.MkCount (Scope.OverPlayers (PlayerRef.Relative PlayerRelation.AnyPlayer)) (Filter.And []) (Aggregation.Greatest life))
       mostLife = Condition.Compares (Compares.MkCompares life Comparison.AtLeast greatest)
@@ -7625,6 +7628,7 @@ backup (Backup.MkBackup n above) =
               Nothing
               Nothing
               Nothing
+              []
           )
       grant =
         Effect.ModifyTarget
@@ -9423,7 +9427,7 @@ cumulativeUpkeep cost =
           )
       ageClause =
         Mint.mandatory
-          (Seq.singleton (Effect.PutCounters (PutCounters.MkPutCounters CounterKind.Age [] (Quantity.Literal 1) (ObjectRef.InSlot Binding.triggerSource) Nothing Nothing Nothing)))
+          (Seq.singleton (Effect.PutCounters (PutCounters.MkPutCounters CounterKind.Age [] (Quantity.Literal 1) (ObjectRef.InSlot Binding.triggerSource) Nothing Nothing Nothing [])))
       upkeepClause =
         Mint.mandatoryPaying
           gate
@@ -9534,6 +9538,7 @@ modular =
               Nothing
               Nothing
               Nothing
+              []
           )
    in Mint.triggerOf
         (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self))

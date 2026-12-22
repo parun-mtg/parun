@@ -178,6 +178,7 @@ import qualified Parun.Types.Power as Power
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.PutCounters as PutCounters
+import qualified Parun.Types.PutCountersPart as PutCountersPart
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RandomCard as RandomCard
 import qualified Parun.Types.Regenerability as Regenerability
@@ -1451,7 +1452,12 @@ effects context n =
             _ -> [Effect.ForEach ForEach.MkForEach {ForEach.ref = ref, ForEach.members = LoopMembers.Every, ForEach.slot = regenerated, ForEach.body = Seq.singleton (shield (Just (Filter.IsBound regenerated))), ForEach.individually = False, ForEach.payGate = Nothing, ForEach.outcomes = Map.empty, ForEach.startingWith = Nothing}]
         "PutCounters" -> do
           actions <- Node.arguments n >>= traverse Node.node
-          fmap concat (traverse (counters context) actions)
+          placements <- traverse (counters context) actions
+          -- One instruction's placements are one action (CR 608.2f).
+          pure $ case placements of
+            [] -> []
+            PutCountersPart.MkPutCountersPart kind alternatives amount ref : also ->
+              [Effect.PutCounters PutCounters.MkPutCounters {PutCounters.kind = kind, PutCounters.alternatives = alternatives, PutCounters.quantity = amount, PutCounters.totalAtMost = Nothing, PutCounters.ref = ref, PutCounters.slot = Nothing, PutCounters.putter = Nothing, PutCounters.also = also}]
         -- CR 701.71a.
         "EmpowerJace" -> do
           q <- Node.argument n >>= quantity context
@@ -1611,11 +1617,11 @@ expiration n = case Node.tag n of
   _ -> Node.untranslated n
 
 -- | Counters put on objects (CR 122.1).
-counters :: Context -> Node.Node -> Translated [Effect]
+counters :: Context -> Node.Node -> Translated PutCountersPart.PutCountersPart
 counters context n =
   let put q k ref = do
         kind <- Node.node k >>= counterKind
-        pure [Effect.PutCounters PutCounters.MkPutCounters {PutCounters.kind = kind, PutCounters.alternatives = [], PutCounters.quantity = q, PutCounters.totalAtMost = Nothing, PutCounters.ref = ref, PutCounters.slot = Nothing, PutCounters.putter = Nothing}]
+        pure PutCountersPart.MkPutCountersPart {PutCountersPart.kind = kind, PutCountersPart.alternatives = [], PutCountersPart.quantity = q, PutCountersPart.ref = ref}
    in case Node.tag n of
         "ACounterOfTypeOnPermanent" -> do
           (k, who) <- pair n

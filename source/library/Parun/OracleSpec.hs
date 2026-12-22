@@ -180,6 +180,7 @@ import qualified Parun.Types.Prohibit as Prohibit
 import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.PutCounters as PutCounters
+import qualified Parun.Types.PutCountersPart as PutCountersPart
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RandomCard as RandomCard
 import qualified Parun.Types.Regenerability as Regenerability
@@ -833,8 +834,13 @@ spec s = Spec.describe s "Parun.Oracle" $ do
         slot n = SlotName.MkSlotName (Text.pack ("target" <> show n))
         unbound n = Filter.Not (Filter.IsBound (slot n))
         three = [(slot 1, TargetSlot.required Pool.Creatures Nothing), (slot 2, TargetSlot.required Pool.Creatures (Just (unbound 1))), (slot 3, TargetSlot.required Pool.Creatures (Just (Filter.And [unbound 1, unbound 2])))]
-        placed = fmap (\n -> counters CounterKind.MinusOneMinusOne n (ObjectRef.InSlot (slot n))) [1 .. 3]
-    Spec.assertEq s (Just (Text.pack "Put a -1/-1 counter on target creature, two -1/-1 counters on another target creature, and three -1/-1 counters on a third target creature.")) (Oracle.render (spell [clause placed] three))
+        part kind n s_ = PutCountersPart.MkPutCountersPart kind [] (Quantity.Literal n) (ObjectRef.InSlot s_)
+        placed = countersAnd CounterKind.MinusOneMinusOne 1 (ObjectRef.InSlot (slot 1)) (fmap (\n -> part CounterKind.MinusOneMinusOne n (slot n)) [2, 3])
+    Spec.assertEq s (Just (Text.pack "Put a -1/-1 counter on target creature, two -1/-1 counters on another target creature, and three -1/-1 counters on a third target creature.")) (Oracle.render (spell [clause [placed]] three))
+    -- Champion of Dusan: two kinds on one object, in one instruction. Two
+    -- instructions are not that sentence.
+    Spec.assertEq s (Just (Text.pack "Put a +1/+1 counter and a trample counter on target creature.")) (Oracle.render (spell [clause [countersAnd CounterKind.PlusOnePlusOne 1 (ObjectRef.InSlot target) [part (CounterKind.Keyword Keyword.Trample) 1 target]]] creature))
+    Spec.assertBool s (not (Oracle.says (spell [clause [counters CounterKind.PlusOnePlusOne 1 (ObjectRef.InSlot target), counters (CounterKind.Keyword Keyword.Trample) 1 (ObjectRef.InSlot target)]] creature) (CardName.MkCardName (Text.pack "Spark")) (Text.pack "Put a +1/+1 counter and a trample counter on target creature."))) "two instructions read as one"
 
   -- CR 701.41a: support names the instruction it means, on a spell for up to
   -- N target creatures (Lead by Example) and on a permanent for up to N other
@@ -972,12 +978,12 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     let opponents = Quantity.Count (Count.MkCount (Scope.OverPlayers (PlayerRef.Relative PlayerRelation.Opponent)) (Filter.And []) Aggregation.Members)
         invasion = Effect.Create (Create.MkCreate opponents snake EntryRiders.defaultValue Nothing (PlayerRef.Relative PlayerRelation.You) False False Nothing Nothing)
     Spec.assertBool s (Oracle.says (spell [clause [invasion]] []) (CardName.MkCardName (Text.pack "Spark")) (Text.pack "Create a number of 1/1 green Snake creature tokens equal to the number of opponents you have.")) "no \"opponents you have\""
-    let ghoul = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] hand (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) Nothing Nothing Nothing)
+    let ghoul = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] hand (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) Nothing Nothing Nothing [])
     Spec.assertEq s [[Text.pack "Put a +1/+1 counter on Spark for each card in your hand.", Text.pack "Put a number of +1/+1 counters on Spark equal to the number of cards in your hand.", Text.pack "Put X +1/+1 counters on Spark, where X is the number of cards in your hand."]] (Oracle.abilities (spell [clause [ghoul]] []))
 
   -- A limit on the total has no wording, so a limited placement can't pass as a plain one.
   Spec.it s "render prints no placement limited by a total" $ do
-    let limited = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.Literal 1) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) (Just 7) Nothing Nothing)
+    let limited = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.Literal 1) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) (Just 7) Nothing Nothing [])
     Spec.assertEq s Nothing (Oracle.render (spell [clause [limited]] []))
 
   -- CR 118.12: a cost paid on resolution. "Unless" makes the instructions
@@ -1425,7 +1431,11 @@ create n t = Effect.Create (Create.MkCreate (Quantity.Literal n) t EntryRiders.d
 
 -- An instruction putting this many counters of the kind on these objects.
 counters :: CounterKind.CounterKind Keyword.Keyword -> Integer -> ObjectRef.ObjectRef -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
-counters kind n ref = Effect.PutCounters (PutCounters.MkPutCounters kind [] (Quantity.Literal n) ref Nothing Nothing Nothing)
+counters kind n ref = countersAnd kind n ref []
+
+-- `counters` with further placements in the same instruction.
+countersAnd :: CounterKind.CounterKind Keyword.Keyword -> Integer -> ObjectRef.ObjectRef -> [PutCountersPart.PutCountersPart] -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
+countersAnd kind n ref also = Effect.PutCounters (PutCounters.MkPutCounters kind [] (Quantity.Literal n) ref Nothing Nothing Nothing also)
 
 -- An instruction to the player to discard this many cards of their choice.
 discard :: PlayerRef.PlayerRef -> Integer -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)

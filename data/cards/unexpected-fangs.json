@@ -25,27 +25,26 @@
                   {
                     "type": "PutCounters",
                     "value": {
+                      "also": [
+                        {
+                          "kind": {
+                            "type": "Keyword",
+                            "value": {
+                              "type": "Lifelink"
+                            }
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "target"
+                          }
+                        }
+                      ],
                       "kind": {
                         "type": "PlusOnePlusOne"
-                      },
-                      "quantity": {
-                        "type": "Literal",
-                        "value": 1
-                      },
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "target"
-                      }
-                    }
-                  },
-                  {
-                    "type": "PutCounters",
-                    "value": {
-                      "kind": {
-                        "type": "Keyword",
-                        "value": {
-                          "type": "Lifelink"
-                        }
                       },
                       "quantity": {
                         "type": "Literal",
