@@ -51,7 +51,7 @@
                   }
                 }
               },
-              "atLeast": 5,
+              "amount": 5,
               "recipients": [
                 {
                   "type": "Player",

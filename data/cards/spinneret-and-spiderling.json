@@ -74,7 +74,7 @@
               "actor": {
                 "type": "Self"
               },
-              "atLeast": 4
+              "amount": 4
             }
           },
           "modal": {
