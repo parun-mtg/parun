@@ -4949,9 +4949,10 @@ manaActivationsOn grants rows effects sources measure pcs pid oid printedCost re
               Activations.takes = counterClaimsOf Map.empty pid oid (Cost.components cost) gs,
               Activations.charges = charged,
               Activations.counters = 0,
-              Activations.carried = 0
+              Activations.carried = 0,
+              Activations.rooted = rootedIn (Cost.components cost)
             }
-        else Activations.MkActivations {Activations.times = 0, Activations.claims = [], Activations.life = 0, Activations.energy = 0, Activations.takes = [], Activations.charges = [], Activations.counters = 0, Activations.carried = 0}
+        else Activations.MkActivations {Activations.times = 0, Activations.claims = [], Activations.life = 0, Activations.energy = 0, Activations.takes = [], Activations.charges = [], Activations.counters = 0, Activations.carried = 0, Activations.rooted = False}
 
 -- CR 601.2f's adjustments for a MANA ability's activation cost, gathered where
 -- CR 605.3b leaves no stack window for Parun.Engine.Activate to gather them in.
@@ -8207,6 +8208,16 @@ sourceOnly component = case component of
   CostComponent.PayLife _ -> Nothing
   CostComponent.PayComputedLife _ -> Nothing
   CostComponent.PayEnergy _ -> Nothing
+
+-- Does a part of this cost need its source where it is, no part moving it
+-- (Activations.rooted)?
+rootedIn :: [CostComponent.CostComponent Keyword.Type.Keyword] -> Bool
+rootedIn components =
+  let fromSource component = case component of
+        -- Morselhoarder, Petalmane Baku.
+        CostComponent.RemoveCounters removal -> CountersFromPermanents.whichPermanent removal == Filter.Type.IsSource
+        _ -> sourceOnly component == Just False
+   in Foldable.any fromSource components && Foldable.notElem (Just True) (fmap sourceOnly components)
 
 -- Can paying this part change what another part of the same cost can pay with?
 -- True for every part that moves an object out of a zone, taps or untaps one, or

@@ -282,7 +282,7 @@ supplyCapacity capacity _measure pcs pid oid cost restrictions ability gs = case
 -- No activation at all: the answer a Capacity gives for a route this player
 -- cannot take.
 noActivations :: Activations.Activations
-noActivations = Activations.MkActivations {Activations.times = 0, Activations.claims = [], Activations.life = 0, Activations.energy = 0, Activations.takes = [], Activations.charges = [], Activations.counters = 0, Activations.carried = 0}
+noActivations = Activations.MkActivations {Activations.times = 0, Activations.claims = [], Activations.life = 0, Activations.energy = 0, Activations.takes = [], Activations.charges = [], Activations.counters = 0, Activations.carried = 0, Activations.rooted = False}
 
 -- CR 105.4: a player asked to choose a color must choose one of the five;
 -- multicolored and colorless are not colors. So an any-colour producer offers
@@ -3904,7 +3904,9 @@ data SourceOption = MkSourceOption
     -- | Two or more activations taking objects out of a zone, or sharing their
     -- source's counters, one by one: a board may put them at different
     -- positions. Empty for any other option.
-    optionEach :: [SourceOption]
+    optionEach :: [SourceOption],
+    -- | Whether they need their source where it is (Activations.rooted).
+    optionRooted :: Bool
   }
   deriving (Eq, Ord, Show)
 
@@ -3924,7 +3926,8 @@ together each =
       optionCounters = Foldable.concatMap optionCounters each,
       optionTimes = Foldable.sum (fmap optionTimes each),
       optionDoublings = Foldable.concatMap optionDoublings each,
-      optionEach = if Foldable.null (drop 1 each) then [] else each
+      optionEach = if Foldable.null (drop 1 each) then [] else each,
+      optionRooted = Foldable.any optionRooted each
     }
 
 -- Whether a claim takes its objects out of their zone, their abilities with them.
@@ -4075,7 +4078,8 @@ sourceOptions clauses admitting contends board demanded needs supplies =
                   optionCounters = removed,
                   optionTimes = 1,
                   optionDoublings = if Map.null doubling then [] else [fmap (fmap (rewriteSupply clauses . supplyOf admitting)) doubling],
-                  optionEach = []
+                  optionEach = [],
+                  optionRooted = Activations.rooted activations
                 }
             resolved k taken =
               if announcing
@@ -4101,7 +4105,8 @@ sourceOptions clauses admitting contends board demanded needs supplies =
                       optionCounters = Foldable.concatMap (\(_, _, _, removed) -> removed) taken,
                       optionTimes = k,
                       optionDoublings = if Map.null doubling then [] else List.genericReplicate k (fmap (fmap (rewriteSupply clauses . supplyOf admitting)) doubling),
-                      optionEach = if k > 1 && Foldable.any (\(_, own, _, _) -> Foldable.any removes own) taken then zipWith single taken ways else []
+                      optionEach = if k > 1 && Foldable.any (\(_, own, _, _) -> Foldable.any removes own) taken then zipWith single taken ways else [],
+                      optionRooted = Activations.rooted activations
                     }
       -- What a group sharing its source's counters (Petalmane Baku's "Remove X
       -- ki counters") could add, as the counters each activation removes and the
@@ -4329,7 +4334,7 @@ sourceOptions clauses admitting contends board demanded needs supplies =
                       . fmap
                         ( \each ->
                             let (units, own) = blockOf blocks each
-                             in MkSourceOption {optionSupplies = units, optionDemands = [], optionClaims = own, optionLife = 0, optionEnergy = 0, optionCounters = [], optionTimes = 1, optionDoublings = [], optionEach = []}
+                             in MkSourceOption {optionSupplies = units, optionDemands = [], optionClaims = own, optionLife = 0, optionEnergy = 0, optionCounters = [], optionTimes = 1, optionDoublings = [], optionEach = [], optionRooted = False}
                         )
               pure
                 ( ListUtils.nubOrd
@@ -4399,7 +4404,7 @@ sourceOptions clauses admitting contends board demanded needs supplies =
       -- Taking a group no times is always a way to fill a pool, so a group the
       -- enumeration leaves empty offers that rather than ending every board. A
       -- FENCE: `resolutions` answers at least one way to pay every cost.
-      none = MkSourceOption {optionSupplies = [], optionDemands = [], optionClaims = [], optionLife = 0, optionEnergy = 0, optionCounters = [], optionTimes = 0, optionDoublings = [], optionEach = []}
+      none = MkSourceOption {optionSupplies = [], optionDemands = [], optionClaims = [], optionLife = 0, optionEnergy = 0, optionCounters = [], optionTimes = 0, optionDoublings = [], optionEach = [], optionRooted = False}
    in fmap (\group@((_, _, _, _, lender), _) -> (lender, case ListUtils.nubOrd (optionsFor group) of [] -> [none]; some -> some)) groups
 
 -- The count of an ability whose cost only its mana limits (Orochi Leafcaller's
@@ -5043,26 +5048,29 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
       -- Cost.greatestPayableX's climb, demandBound growing with X, so lifting
       -- both loops it; lifting one takeWhile changes nothing.
       lifeForManaOptions =
-        fmap (\(oid, life, mana) -> fmap (\k -> ((oid, Nothing), MkSourceOption {optionSupplies = List.genericReplicate k (rewriteSupply clauses (supplyOf admitting (lifeForManaUnit mana))), optionDemands = [], optionClaims = [], optionLife = k * life, optionEnergy = 0, optionCounters = [], optionTimes = k, optionDoublings = [], optionEach = []})) (takeWhile (affordable . (* life)) [0 .. demandBound])) (sourceLifeForMana swept)
+        fmap (\(oid, life, mana) -> fmap (\k -> ((oid, Nothing), MkSourceOption {optionSupplies = List.genericReplicate k (rewriteSupply clauses (supplyOf admitting (lifeForManaUnit mana))), optionDemands = [], optionClaims = [], optionLife = k * life, optionEnergy = 0, optionCounters = [], optionTimes = k, optionDoublings = [], optionEach = [], optionRooted = False})) (takeWhile (affordable . (* life)) [0 .. demandBound])) (sourceLifeForMana swept)
       optionsOf = sourceOptions clauses (admitting . producedDuring subject) (Claim.contends contested) board demandBound typedNeeds
       options = lifeForManaOptions <> Foldable.concat (zipWith (\oid supplies -> fmap (\(lender, each) -> fmap ((,) (oid, lender)) each) (optionsOf supplies)) sources suppliesPer)
       -- The objects an activation reads its ability from: its source, and the
       -- card that lent it (CR 613.1f).
       ownersOf (oid, lender) = Set.fromList (oid : Maybe.maybeToList lender)
-      -- The owners of a repeatable mana-eating ability that another activation
-      -- could take out of its zone. Such an ability is activated any number of
-      -- times before that; afterwards it resolves at most once more, for the
-      -- activation already open when its source left (CR 601.2g, 605.3a),
-      -- since CR 605.3c bars opening it twice. Ashnod's Altar sacrificing a
-      -- lone Skyshroud Elf pays for one {R} and not for {R}{W}.
+      -- The owners of a mana-eating ability, repeatable or needing its source,
+      -- that another activation could take out of its zone. A repeatable one is
+      -- activated any number of times before that; afterwards it resolves at
+      -- most once more, for the activation already open when its source left (CR
+      -- 601.2g, 605.3a), since CR 605.3c bars opening it twice. Ashnod's Altar
+      -- sacrificing a lone Skyshroud Elf pays for one {R} and not for {R}{W}.
+      -- One whose cost needs the source there (Activations.rooted) resolves no
+      -- more, that cost being paid after the window (CR 601.2h, 118.3).
       atRisk =
         let repeated =
               Set.unions
                 ( do
                     (oid, supplies) <- zip sources (sourceSupplies swept)
                     (activations, yield, _, _) <- supplies
-                    Monad.guard (Activations.times activations > 1 && eatsMana activations)
-                    pure (ownersOf (oid, yieldLender yield))
+                    let repeatable = Activations.times activations > 1
+                    Monad.guard ((repeatable || Activations.rooted activations) && eatsMana activations)
+                    pure (if repeatable then ownersOf (oid, yieldLender yield) else Set.singleton oid)
                 )
             taking = Foldable.concatMap (\(_, _, _, own) -> filter removes (Activations.claims own)) (Foldable.concat suppliesPer)
          in if Set.null repeated then Set.empty else Set.intersection repeated (Set.unions (fmap Claim.Type.pool taking))
@@ -5098,6 +5106,10 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
       orderings extends likeness =
         let onward_ (latest, held) entry left = do
               let latest' = entry : latest
+              -- One left that could only have come before this ends the order,
+              -- which is all that keeps an activation needing its source
+              -- (`rootOf`) ahead of whatever takes it.
+              Monad.guard (not (Foldable.any (behind (Just entry) . Just) left) && not (stranded entry left))
               Monad.guard (prompt latest' && opens likeness latest')
               fmap ((,) latest') (extends latest' held left)
          in \start entries -> spacedOrderings entryClass (branching . snd . entryOption) onward_ ([], start) (fmap (\entry -> ((entryClass entry, placed (entryOption entry), entryAlike entry), entry)) entries)
@@ -5166,7 +5178,7 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
               let eating = filter (\(_, (activations, _, _, _)) -> eatsMana activations) (zip printed supplies)
               Monad.guard (not (Foldable.null eating))
               -- Counters limit a source whatever its count was cut to.
-              Monad.guard (Foldable.all (\(_, (_, _, _, own)) -> Activations.counters own == 0 && Foldable.null (Activations.takes own)) eating)
+              Monad.guard (Foldable.all (\(_, (_, _, _, own)) -> Activations.counters own == 0 && Foldable.null (Activations.takes own) && not (Activations.rooted own)) eating)
               Monad.guard (Foldable.all (\((before, _, _, _), (after, _, _, _)) -> Activations.times after < Activations.times before) eating)
               pure oid
           )
@@ -5217,7 +5229,7 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
         ( do
             (key, demand, supply) <- conversions
             Monad.guard (Set.member oid (ownersOf key))
-            pure (key, MkSourceOption {optionSupplies = [supply], optionDemands = [demand], optionClaims = [], optionLife = 0, optionEnergy = 0, optionCounters = [], optionTimes = 1, optionDoublings = [], optionEach = []})
+            pure (key, MkSourceOption {optionSupplies = [supply], optionDemands = [demand], optionClaims = [], optionLife = 0, optionEnergy = 0, optionCounters = [], optionTimes = 1, optionDoublings = [], optionEach = [], optionRooted = False})
         )
           <> ( do
                  (key, makes@(_, ways)) <- Map.toList making
@@ -5231,7 +5243,7 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
         let plainly = fmap (\(class_, each) -> MkEntry {entryClass = class_, entryOption = each, entryGone = Set.empty, entryAlike = [], entryLate = Nothing, entryMakers = Set.empty}) eating
             (perils, rest) = List.partition (perilous . snd . entryOption) plainly
             taking = filter removes (Foldable.concatMap (optionClaims . snd . entryOption) perils)
-            users = Set.intersection atRisk (Set.unions (fmap (\entry -> if Foldable.null (optionDemands (snd (entryOption entry))) || Map.member (fst (entryOption entry)) making then Set.empty else ownersOf (fst (entryOption entry))) rest))
+            users = Set.intersection atRisk (Set.unions (fmap (\entry -> if Foldable.null (optionDemands (snd (entryOption entry))) || Map.member (fst (entryOption entry)) making then Set.empty else ownersOf (fst (entryOption entry))) rest <> fmap rootOf perils))
             -- What is made here, by sources that could all be taken.
             reach_ = Set.intersection atRisk (Set.unions (fmap Claim.Type.pool taking))
             made_ = Map.filter (\among -> Set.isSubsetOf among reach_) (Map.restrictKeys makers (Set.fromList (Maybe.mapMaybe (\entry -> Map.lookup (fst (entryOption entry)) making) rest)))
@@ -5278,14 +5290,14 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
               entry
                 { entryOption = (fst (entryOption entry), activation {optionClaims = sparingAll (Set.difference relevant gone) (optionClaims activation)}),
                   entryGone = gone,
-                  entryAlike = likenessOf gone
+                  entryAlike = likenessOf (Set.union gone (rootOf entry))
                 }
             likenessOf = List.sort . Maybe.mapMaybe (\oid -> Map.lookup oid likeness) . Set.toList
             splits xs = zip3 (List.inits xs) xs (drop 1 (List.tails xs))
             remaining (entry, each) = do
               Monad.guard (not (Foldable.null each))
               let option = together each
-              pure entry {entryOption = (fst (entryOption entry), option {optionClaims = sparingAll relevant (optionClaims option)})}
+              pure entry {entryOption = (fst (entryOption entry), option {optionClaims = sparingAll relevant (optionClaims option)}), entryAlike = likenessOf (rootOf entry)}
             -- One or more of an object's abilities, each open once (CR 605.3c).
             openAs late = filter (not . Foldable.null) (fmap Maybe.catMaybes (traverse (\ways -> Nothing : fmap Just ways) (Map.elems (Map.fromListWith (flip (<>)) (fmap (\each -> (fst each, [each])) late)))))
             -- Of objects alike, the first to leave are the ones worth catching open.
@@ -5330,15 +5342,21 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
       heldBy entry
         | Maybe.isNothing (entryLate entry) && Map.member (fst (entryOption entry)) making = Set.empty
         | otherwise = ownersOf (fst (entryOption entry))
-      -- Whether the first of two entries can only come after the second, by
-      -- `opens`: an object's leaving after more than one activation of an
-      -- ability of its own, and before one open for it; and where all makers of
-      -- one thing leave (`entryMakers`), the last of them after what they make
-      -- while there and before what they make late.
+      -- The object an entry's activations can't resolve without, once it has
+      -- left: the source of a mana-eating one needing it (`optionRooted`).
+      rootOf entry =
+        let ((oid, _), option) = entryOption entry
+         in if optionRooted option && not (Foldable.null (optionDemands option)) then Set.singleton oid else Set.empty
+      -- Whether the first of two entries can only come after the second: an
+      -- object's leaving after any activation needing it there (`rootOf`); and,
+      -- by `opens`, after more than one activation of an ability of its own, and
+      -- before one open for it; and where all makers of one thing leave
+      -- (`entryMakers`), the last of them after what they make while there and
+      -- before what they make late.
       behind later sooner = Maybe.fromMaybe False $ do
         after <- later
         before <- sooner
-        let used oid = optionTimes (snd (entryOption before)) > 1 && Set.member oid (heldBy before)
+        let used oid = optionTimes (snd (entryOption before)) > 1 && Set.member oid (heldBy before) || Set.member oid (rootOf before)
         pure
           ( Foldable.any used (entryGone after)
               || Foldable.any (\oid -> Set.member oid (entryGone before) || used oid) (entryLate after)
@@ -5353,8 +5371,18 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
       prompt latest = case latest of
         entry : previous : _
           | idle entry && idle previous -> entryGone previous < entryGone entry
-          | idle entry -> Maybe.isJust (entryLate previous) || not (Set.null (entryGone previous)) || not (Set.disjoint (entryGone entry) (heldBy previous))
+          | idle entry -> awaits entry previous
         _ -> True
+      -- Whether an idle entry could only come here because of the one before.
+      awaits entry previous = Maybe.isJust (entryLate previous) || not (Set.null (entryGone previous)) || not (Set.disjoint (entryGone entry) (heldBy previous))
+      -- Whether `prompt` will refuse some entry left wherever it comes: the
+      -- idle one taking the least has nothing left to wait for. A prune alone:
+      -- data/scenarios/mana's
+      -- cr-605-3a-seven-viridian-acolytes-beside-ashnod-s-altar-offer-grizzly-bears
+      -- takes most of a minute without it.
+      stranded latest left = case List.sortOn entryGone (filter idle left) of
+        [] -> False
+        first : _ -> not (Foldable.any (\each -> if idle each then entryGone each < entryGone first else awaits first each) (latest : left))
       idle entry =
         not (Set.null (entryGone entry))
           && Foldable.null (optionDemands (snd (entryOption entry)))
