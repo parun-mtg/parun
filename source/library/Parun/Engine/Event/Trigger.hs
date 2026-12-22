@@ -318,7 +318,8 @@ onBattlefieldOf =
 -- The trigger sources an event scan reads off the game as it stands rather
 -- than off an event: the zones CR 113.6 lets a non-permanent's abilities
 -- function in. Each is a function of the board alone, so many scans of one
--- board share one (Mana.triggeredYields).
+-- board share one (Mana.triggeredYields), and eventTriggersGiven's `commandAt`
+-- takes `standingCommand` alone of each filed board: the fields stay lazy.
 data Standing = MkStanding
   { standingGraveyards :: Map.Map ObjectId.ObjectId (PlayerId.PlayerId, [(TriggerCondition.TriggerCondition, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))]),
     standingExile :: Map.Map ObjectId.ObjectId (PlayerId.PlayerId, [(TriggerCondition.TriggerCondition, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))]),
@@ -465,10 +466,11 @@ standingOf gs =
       exileGrantInForce = Projection.mintingOrTriggeredGrantInForce (Keyword.exileTriggeredAbilitiesOf . Map.fromSet (const 1)) gs
       inExile = Map.fromList (Maybe.mapMaybe exileCandidate (Set.toAscList (GameState.exile gs)))
       -- CR 113.6b's zones that no source above stands in: a card in a hand, a
-      -- library, the ante zone or the command zone, or a spell on the stack,
-      -- whose triggered ability STATES that it functions there (Summitfest
-      -- Closing Ceremony's covercast). The battlefield, graveyard and exile
-      -- sources need nothing new, since `functionsIn` answers the stated set.
+      -- library or the ante zone, or a spell on the stack, whose triggered
+      -- ability STATES that it functions there (Summitfest Closing Ceremony's
+      -- covercast); `inCommand` below asks the same of the command zone. The
+      -- battlefield, graveyard and exile sources need nothing new, since
+      -- `functionsIn` answers the stated set.
       --
       -- ONE STANDING SCAN, `inExile`'s shape and for its reason: the card sits
       -- in its zone indefinitely and the event it watches names somebody else.
@@ -481,9 +483,7 @@ standingOf gs =
       -- grants a triggered ability that states its zones, so dropping it leaves
       -- the suite green.
       --
-      -- The command zone's emblems, vanguards and planes are `inCommand`'s
-      -- (CR 113.6p), so they are left out here and the two stay disjoint. A
-      -- spell the event cast is `spellCast`'s too, and a revealed miracle
+      -- A spell the event cast is `spellCast`'s too, and a revealed miracle
       -- `revealedInHand`'s; eventTriggersGiven's `candidates` lists both ahead
       -- of this, so the left bias hands that id their keyword-minted superset.
       --
@@ -499,8 +499,7 @@ standingOf gs =
         Just obj
           | statedGrantInForce || Projection.mayStateZone stating obj,
             Just face <- Projection.abilityFaceOf oid obj gs,
-            statedGrantInForce || statesHere zone face,
-            not (zone == Zone.Command && Vanguard.functionsFromCommandZone oid gs) ->
+            statedGrantInForce || statesHere zone face ->
               let pc = Projection.project oid gs
                   controller = if zone == Zone.Stack then Maybe.fromMaybe (Object.owner obj) (Projection.controllerOf oid gs) else Object.owner obj
                in case Maybe.mapMaybe (functionsIn (PC.subtypes pc) (PC.delayedAbilities pc) zone) (PC.triggeredAbilities pc) of
@@ -519,7 +518,6 @@ standingOf gs =
           ( Projection.foldZoneCards GameState.hand (Maybe.maybeToList . statedCandidate Zone.Hand (statingIn Zone.Hand)) gs
               <> Projection.foldZoneCards GameState.library (Maybe.maybeToList . statedCandidate Zone.Library (statingIn Zone.Library)) gs
               <> Maybe.mapMaybe (statedCandidate Zone.Stack (statingIn Zone.Stack)) (Game.allStacks gs)
-              <> Maybe.mapMaybe (statedCandidate Zone.Command (statingIn Zone.Command)) (Set.toAscList (GameState.command gs))
               <> Maybe.mapMaybe (statedCandidate Zone.Ante (statingIn Zone.Ante)) (Set.toAscList (GameState.ante gs))
           )
       -- CR 114.4 / CR 113.6p: "abilities of emblems function in the command zone".
@@ -537,13 +535,14 @@ standingOf gs =
       -- EMBLEMS AND VANGUARDS, where a graveyard walk takes the whole zone, for
       -- the reason Parun.Engine.CombatRestriction.inForce narrows the same walk:
       -- the command zone also holds a commander and a dungeon card, whose
-      -- abilities CR 113.6 leaves functioning on the battlefield and CR 309.4c
-      -- mints rather than prints. Vanguard.functionsFromCommandZone is that list
-      -- (CR 113.6p), read the same way by all four walks over this zone, and
-      -- reading the rulebook's own list is not casing on an effect's identity. CR
-      -- 313.4 / CR 902.7 put the vanguard card on it in the same words -- "its
-      -- triggered abilities may trigger" -- so it takes the same unfiltered walk
-      -- and for the same reason.
+      -- abilities CR 113.6 leaves functioning on the battlefield, but for one
+      -- stating this zone (CR 113.6b, `statedCandidate`: Edgar Markov's), and
+      -- CR 309.4c mints rather than prints. Vanguard.functionsFromCommandZone
+      -- is that list (CR 113.6p), read the same way by all four walks over this
+      -- zone, and reading the rulebook's own list is not casing on an effect's
+      -- identity. CR 313.4 / CR 902.7 put the vanguard card on it in the same
+      -- words -- "its triggered abilities may trigger" -- so it takes the same
+      -- unfiltered walk and for the same reason.
       --
       -- The controller is the OWNER: CR 114.2 makes an emblem both owned and
       -- controlled by the player it was created for, and createEmblem leaves
@@ -565,7 +564,7 @@ standingOf gs =
         Nothing -> Nothing
         Just obj ->
           if not (Vanguard.functionsFromCommandZone oid gs)
-            then Nothing
+            then statedCandidate Zone.Command (statingIn Zone.Command) oid
             else case Projection.abilityFaceOf oid obj gs of
               Nothing -> Nothing
               Just face -> case Face.triggeredAbilities face of
@@ -1656,7 +1655,34 @@ eventTriggersGiven scope standing events gs =
       inGraveyards = restrict (standingGraveyards standing)
       inExile = restrict (standingExile standing)
       inStatedZones = restrict (standingStated standing)
-      inCommand = restrict (standingCommand standing)
+      -- CR 603.10 in the command zone: the objects there immediately after the
+      -- group's events, offered every ability, and those there immediately
+      -- before, offered what looks back (CR 603.10a) -- each read off the game
+      -- filed at that moment, or the live one (`standing`) for a group none is
+      -- filed for. So a plane turned up later saw nothing of what came before
+      -- it, and one since turned down (CR 311.6) is offered what it saw. An
+      -- object new to the zone in this very group loses its look-back abilities,
+      -- `notYetThere`'s narrowing. That half is a regression fence: no board in
+      -- the suite turns a plane up beside a permanent leaving.
+      --
+      -- A plane that left in the group is controlled by the planar controller
+      -- after it: CR 901.6 names the new one before the old one leaves.
+      --
+      -- data/scenarios/planechase's cr-603-10-* and cr-603-10a-* scenarios prove it.
+      commandAt group =
+        let snapshots = GameState.snapshots gs
+            held = restrict . standingCommand . standingOf
+            after = maybe (restrict (standingCommand standing)) held (Map.lookup group (Snapshots.boardAfterEvent snapshots))
+            keeping p = Map.filter (not . Foldable.null . snd) . Map.map (fmap (filter (p . looksBack . fst)))
+         in case Map.lookup group (Snapshots.boardBeforeEvent snapshots) of
+              Nothing -> after
+              Just board ->
+                let before = held board
+                    heir oid (controller, abilities) = (if Plane.isPlanarCard oid board then Maybe.fromMaybe controller (Game.lookupObject oid board >>= \obj -> Plane.planarControllerOf obj (Match.gameAfter group gs)) else controller, abilities)
+                 in Map.unions [Map.intersection after before, keeping not (Map.difference after before), Map.mapWithKey heir (keeping id (Map.difference before after))]
+      -- The command zone immediately after the event, whose objects `commandAt`
+      -- offers.
+      commandAfter = GameState.command . flip Match.gameAfter gs . LoggedEvent.group
       -- The permanent this event took OFF the battlefield, read from
       -- CR 608.2h last known information -- both the abilities and the objects'
       -- appearance immediately prior to the event, which is what CR 603.10 says
@@ -2280,7 +2306,7 @@ eventTriggersGiven scope standing events gs =
       -- new object (CR 901.7a) or out of the game with its owner (CR 901.10) --
       -- has its printed face read from CR 608.2h last known information, keyed
       -- by the id it had face up. One still face up (CR 901.11c on the CR
-      -- 901.10 road) is `inCommand`'s, which offers it live. That gate is
+      -- 901.10 road) is `commandAt`'s. That gate is
       -- unobserved: without it the union's bias hands the id to this source
       -- instead, which offers the same trigger under the same controller. A plane that left with its owner is walked away
       -- from (CR 701.31d) and still triggers, as Sanctum of Serra's ruling
@@ -2288,12 +2314,12 @@ eventTriggersGiven scope standing events gs =
       -- 901.6's controller is the planar controller, which is the player who
       -- planeswalked (CR 701.31a): the record would name the departing owner
       -- for a plane that left with them (CR 800.4p).
-      walkedAwayFrom event = case event of
+      walkedAwayFrom logged = case LoggedEvent.event logged of
         GameEvent.TurnedUpOffDeck e ->
           Map.fromList
             ( do
                 oid <- Set.toAscList (TurnedUpOffDeck.awayFrom e)
-                Monad.guard (Set.notMember oid (GameState.command gs))
+                Monad.guard (Set.notMember oid (commandAfter logged))
                 Just face <- [Game.faceOfWithLastKnown oid gs]
                 let abilities = filter (looksBack . fst) (fmap whole (Face.triggeredAbilities face))
                 Monad.guard (not (Foldable.null abilities))
@@ -2304,7 +2330,7 @@ eventTriggersGiven scope standing events gs =
       -- planar deck, revealed, triggers that card's chaos ability, controlled
       -- by the current planar controller. Read through last known information
       -- (CR 608.2h), so a card the resolving effect has moved on since still
-      -- triggers. One face up is `inCommand`'s. The abilities are those that
+      -- triggers. One face up is `commandAt`'s. The abilities are those that
       -- trigger from the command zone, where a planar card lies.
       -- Parun.PlanechaseSpec's "CR 311.7 Pools of Becoming triggers each
       -- revealed plane's chaos ability" proves it.
@@ -2312,9 +2338,9 @@ eventTriggersGiven scope standing events gs =
       -- Implementation-defined: in Grand Melee, the worked turn's planar
       -- controller, CR 311.7 naming one "current planar controller" of
       -- several.
-      chaosEnsuedOn event = case event of
+      chaosEnsuedOn logged = case LoggedEvent.event logged of
         GameEvent.ChaosEnsued (Just oid)
-          | Set.notMember oid (GameState.command gs),
+          | Set.notMember oid (commandAfter logged),
             Just face <- Game.faceOfWithLastKnown oid gs,
             Plane.isPlanarFace face,
             abilities@(_ : _) <- filter (Set.member Zone.Command . zonesTriggeredFrom . fst) (fmap whole (Face.triggeredAbilities face)) ->
@@ -2728,21 +2754,19 @@ eventTriggersGiven scope standing events gs =
       -- makes the other's projected, `functionsIn`-filtered read without its
       -- keyword-minted abilities: recover and haunt, neither of which any discard
       -- can match.
-      -- `walkedAwayFrom` overlaps nothing: its ids no longer exist, and none
-      -- of them stood on the battlefield or is in the command zone `inCommand`
-      -- walks.
+      -- `walkedAwayFrom` overlaps `commandAt` alone, for a plane that left in
+      -- the group of its planeswalk, and offers the same look-back abilities.
       -- `chaosEnsuedOn` overlaps nothing either: its card is in a planar deck,
       -- which no other source walks.
       -- `spellCast` overlaps nothing: CR 601.2a keeps its object on the stack,
-      -- which no other source reads. Neither does `inCommand`: CR 114.1 puts an
-      -- emblem into the command zone, and no rule or effect in parun moves one
-      -- anywhere else -- Event.createEmblem is its only writer. Nor does
+      -- which no other source reads. Neither does `commandAt`: an object that
+      -- changed zones is a new one (CR 400.7). Nor does
       -- `inExile`: CR 400.1 makes exile a zone of its own, and an id in it is in
       -- no other. `revealedInHand` and `spellCast` overlap `inStatedZones`, which
       -- comes last so the bias hands them the id: each offers the stated
       -- abilities the scan would, plus its keyword-minted ones.
-      candidates onBattlefield logged later same graveyard = let event = LoggedEvent.event logged in Map.toAscList (restrict (Map.unions [lookedBackAt onBattlefield logged, onBattlefield, leftBattlefield event, later, same, walkedAwayFrom event, chaosEnsuedOn event, cycledCard event, spellCast event, revealedInHand event, graveyard, inCommand, Map.unionWith (\(c, a) (_, b) -> (c, a <> b)) inExile (exiledForMadness event), inStatedZones]))
-      scanOne board later same graveyard logged = Foldable.concatMap (forOne board logged) (candidates (onBattlefieldOf (restrict board)) logged later same graveyard)
+      candidates onBattlefield inCommand logged later same graveyard = let event = LoggedEvent.event logged in Map.toAscList (restrict (Map.unions [lookedBackAt onBattlefield logged, onBattlefield, leftBattlefield event, later, same, walkedAwayFrom logged, chaosEnsuedOn logged, cycledCard event, spellCast event, revealedInHand event, graveyard, inCommand, Map.unionWith (\(c, a) (_, b) -> (c, a <> b)) inExile (exiledForMadness event), inStatedZones]))
+      scanOne board inCommand later same graveyard logged = Foldable.concatMap (forOne board logged) (candidates (onBattlefieldOf (restrict board)) inCommand logged later same graveyard)
       -- The battlefield reading is per GROUP and so is hoisted out of the block:
       -- every event in one group happened at the same time, so they share it. A
       -- group with no events cannot occur, which `eventGroups` states in the type.
@@ -2751,7 +2775,7 @@ eventTriggersGiven scope standing events gs =
       -- the candidates force its whole-board sample; see #11568.
       scanBlock block later same graveyard =
         if Foldable.any (Match.anyTriggerReads . LoggedEvent.event) block
-          then oncePerBatch fst (Foldable.concatMap (scanOne (battlefieldAt (LoggedEvent.group (NonEmpty.head block)) gs) later same graveyard) block)
+          then let group = LoggedEvent.group (NonEmpty.head block) in oncePerBatch fst (Foldable.concatMap (scanOne (battlefieldAt group gs) (commandAt group) later same graveyard) block)
           else []
    in Foldable.concat (List.zipWith4 scanBlock groups laterGroups sameGroup graveyardAt)
 
@@ -2847,13 +2871,22 @@ oncePerBatch joinOn entries =
 -- ability "doesn't see objects or events outside its controller's range of
 -- influence".
 --
--- Ability outer, then groups, then events: each controller's own triggers come
--- out in the order of the abilities' list, which the CR 603.3b ordering prompt
--- indexes into.
-inherentTriggers :: [(TriggerSource.TriggerSource, PlayerId.PlayerId, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))] -> [LoggedEvent.LoggedEvent] -> GameState.GameState -> [PendingTrigger.PendingTrigger]
+-- `held` answers who holds which on a game, and is asked the one filed after
+-- each group's events (CR 603.10): a player with no speed when an opponent lost
+-- life had no such ability (CR 702.179d), whatever they have by the scan.
+-- data/scenarios/speed/cr-702-179d-life-lost-before-you-had-speed-raises-nothing.json
+-- proves it.
+--
+-- Groups outer, then abilities, then events, which the CR 603.3b ordering
+-- prompt indexes into. A group no condition can read is skipped, as
+-- eventTriggersGiven skips it.
+inherentTriggers :: (GameState.GameState -> [(TriggerSource.TriggerSource, PlayerId.PlayerId, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))]) -> [LoggedEvent.LoggedEvent] -> GameState.GameState -> [PendingTrigger.PendingTrigger]
 inherentTriggers held events gs =
-  let forHeld (source, you, ability) = Foldable.concatMap (scanBlock source you ability) (eventGroups events)
-      scanBlock source you ability block =
+  let forBlock block =
+        if Foldable.any (Match.anyTriggerReads . LoggedEvent.event) block
+          then Foldable.concatMap (scanBlock block) (held (Match.gameAfter (LoggedEvent.group (NonEmpty.head block)) gs))
+          else []
+      scanBlock block (source, you, ability) =
         let board = battlefieldAt (LoggedEvent.group (NonEmpty.head block)) gs
             bearer = case source of
               TriggerSource.OfObject oid -> oid
@@ -2890,7 +2923,7 @@ inherentTriggers held events gs =
                   trigger <- stepCopies gs bearer you cond event ability (pend logged)
                   pure (key event extra trigger, trigger)
               )
-   in Foldable.concatMap (Maybe.mapMaybe (asTriggered gs) . forHeld) held
+   in Maybe.mapMaybe (asTriggered gs) (Foldable.concatMap forBlock (eventGroups events))
 
 -- CR 113.6m, read off a TRIGGERED ability: "an ability whose cost or effect
 -- specifies that it moves the object it's on out of a particular zone functions

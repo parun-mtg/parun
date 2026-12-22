@@ -6634,10 +6634,7 @@ drawCardSpentReturning kind settle spent pid = do
         -- already done its own work; nothing is left to do here and nothing is
         -- recorded.
         Nothing -> pure Nothing
-        -- The drawer half: a draw step's draw Plagiarize hands to another player
-        -- is no draw of that player's draw step (CR 504.1), proved by
-        -- data/scenarios/cr-504-1-orcish-bowmasters-shoots-on-bob-s-draw-step-draw-carol-s-plagiarize-takes.json.
-        Just (drawer, drawn) -> performDraw settle (drawn == DrawKind.TurnBased drawer) drawer
+        Just (drawer, drawn) -> performDraw settle drawn drawer
 
 -- The CARD a draw by this player would take: their library's top one (CR 121.1),
 -- or its bottom one where an effect says so (River Song). A token shuffled in
@@ -6654,8 +6651,8 @@ nextDraw pid gs =
 -- rule 614.11's ordering is visible: the proposal above runs BEFORE the library
 -- is looked at, which is what makes a row apply "even if no cards could be drawn
 -- because there are no cards in the affected player's library".
-performDraw :: Settle.Settle -> Bool -> PlayerId.PlayerId -> Game.Type.Game (Maybe ObjectId.ObjectId)
-performDraw settle turnBased pid = do
+performDraw :: Settle.Settle -> DrawKind.DrawKind -> PlayerId.PlayerId -> Game.Type.Game (Maybe ObjectId.ObjectId)
+performDraw settle kind pid = do
   gs <- State.get
   case nextDraw pid gs of
     Nothing -> do
@@ -6676,7 +6673,11 @@ performDraw settle turnBased pid = do
                 tallied = g {GameState.turn = (GameState.turn g) {TurnRegisters.drawsThisTurn = tally}}
              in -- The ordinal counts every running turn's draws (Turn.drawsThisTurn).
                 (Natural.length (Map.findWithDefault Seq.empty pid (Turn.drawsThisTurn tallied)), tallied)
-          State.modify' (Record.recordEvent (GameEvent.Drew (Drew.MkDrew pid nth turnBased)))
+          -- The drawer is asked of the kind: a draw step's draw Plagiarize hands
+          -- to another player is no draw of that player's draw step (CR 504.1),
+          -- proved by
+          -- data/scenarios/cr-504-1-orcish-bowmasters-shoots-on-bob-s-draw-step-draw-carol-s-plagiarize-takes.json.
+          State.modify' (Record.recordEvent (GameEvent.Drew (Drew.MkDrew pid nth (kind == DrawKind.TurnBased pid))))
           -- CR 121.8: drawn while a spell is being cast or an ability
           -- activated, the card is kept face down and any reveal waits for
           -- `turnUpKeptDraws`, which is handed the ordinal for the gate below.
@@ -6686,8 +6687,11 @@ performDraw settle turnBased pid = do
             -- CR 702.94a's "if it's the FIRST card you've drawn this turn",
             -- and Rowen's "the first card you draw each turn", asked off the
             -- ordinal this draw was just stamped with rather than off a second
-            -- reading of the tally.
-            Nothing -> Reveal.offerDrawReveals pid drawn nth RevealTiming.AsDrawn
+            -- reading of the tally. An opening hand is drawn before any turn
+            -- (CR 103.5, 103.8), so its first card is no turn's:
+            -- data/scenarios/mulligan/cr-702-94a-a-miracle-card-in-an-opening-hand-is-not-offered-for-reveal.json
+            -- proves it.
+            Nothing -> Monad.unless (kind == DrawKind.OpeningHand) (Reveal.offerDrawReveals pid drawn nth RevealTiming.AsDrawn)
           pure (Just drawn)
 
 -- A second door rather than a return type on `discard`, the changeZoneReturning
