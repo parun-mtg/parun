@@ -163,7 +163,7 @@ recurring =
           befalling $ own "deals damage to a player" (deals Nothing [PlayerRelation.AnyPlayer]),
           befalling $ own "deals damage to an opponent" (deals Nothing [PlayerRelation.Opponent]),
           own "deals damage" (deals Nothing []),
-          own "is dealt damage" (TriggerCondition.IsDealtDamage (PermanentIsDealtDamage.MkPermanentIsDealtDamage (DealtDamage.MkDealtDamage ActingPermanent.Self Nothing Nothing) Batching.OneOrMore False False 0)),
+          own "is dealt damage" (TriggerCondition.IsDealtDamage (PermanentIsDealtDamage.MkPermanentIsDealtDamage (DealtDamage.MkDealtDamage ActingPermanent.Self Nothing Nothing) Batching.OneOrMore False False 0 TriggerFrequency.EveryTime)),
           Grammar.exactly "you gain life" (life LifeDirection.Gained),
           Grammar.exactly "you lose life" (life LifeDirection.Lost),
           Grammar.exactly "you attack" (TriggerCondition.Attacks (AttackTrigger.Declaration (DeclarationTrigger.MkDeclarationTrigger PlayerRelation.You Nothing TriggerFrequency.EveryTime Nothing))),
