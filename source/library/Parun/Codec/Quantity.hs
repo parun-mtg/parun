@@ -2,13 +2,16 @@
 
 module Parun.Codec.Quantity where
 
+import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Parun.Codec.ActivationsThisTurn as ActivationsThisTurn
 import qualified Parun.Codec.AgainstExiledPile as AgainstExiledPile
 import qualified Parun.Codec.AgainstLastCardExiledWith as AgainstLastCardExiledWith
 import qualified Parun.Codec.AgainstSlot as AgainstSlot
+import qualified Parun.Codec.AloneAmong as AloneAmong
 import qualified Parun.Codec.AtMost as AtMost
 import qualified Parun.Codec.AttackedDuring as AttackedDuring
+import qualified Parun.Codec.BlockCompany as BlockCompany
 import qualified Parun.Codec.CastFrom as CastFrom
 import qualified Parun.Codec.CombatPart as CombatPart
 import qualified Parun.Codec.CommanderColors as CommanderColors
@@ -61,12 +64,14 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.AttackedDuring as AttackedDuringType
+import qualified Parun.Types.BlockCompany as BlockCompanyType
 import qualified Parun.Types.CombatPart as CombatPartType
 import qualified Parun.Types.ControlWindow as ControlWindow
 import qualified Parun.Types.DiscardTally as DiscardTally
 import qualified Parun.Types.DiscardWay as DiscardWayType
 import qualified Parun.Types.Filter as FilterType
 import qualified Parun.Types.PlayerAction as PlayerActionType
+import qualified Parun.Types.PlayerCounterTally as PlayerCounterTallyType
 import qualified Parun.Types.PlayerRecord as PlayerRecord
 import qualified Parun.Types.PlayerRef as PlayerRefType
 import qualified Parun.Types.Quantity as Quantity
@@ -196,8 +201,8 @@ codec =
       -- nothing on the wire for WasForetold's reason: the object is whichever one the
       -- quantity is evaluated against.
       Arm.nullary "WasToken" Quantity.WasToken,
-      Arm.nullary "WasAttacking" Quantity.WasAttacking,
-      Arm.nullary "WasBlocking" Quantity.WasBlocking,
+      Arm.optionalPayload "WasAttacking" AloneAmong.codec Quantity.WasAttacking (\x -> case x of Quantity.WasAttacking y -> Just y; _ -> Nothing),
+      Arm.optionalPayload "WasBlocking" BlockCompany.codec (Quantity.WasBlocking . Maybe.fromMaybe BlockCompanyType.AnyCompany) projectWasBlocking,
       -- CR 509.1h's status read as a look-back, nullary for the same reason and
       -- one zone wider: the object is the one the quantity is evaluated against,
       -- and the answer comes off the log rather than off that object.
@@ -235,6 +240,7 @@ codec =
       Arm.payload "DilemmasFacedThisTurn" PlayerRef.codec (Quantity.Tallied TurnTally.DilemmasFaced) (\x -> case x of Quantity.Tallied TurnTally.DilemmasFaced y -> Just y; _ -> Nothing),
       Arm.payload "CrimesCommittedThisTurn" PlayerRef.codec (Quantity.Tallied TurnTally.CrimesCommitted) (\x -> case x of Quantity.Tallied TurnTally.CrimesCommitted y -> Just y; _ -> Nothing),
       Arm.payload "LandsPlayedThisTurn" landsPlayedCodec (\(excluding, ref) -> Quantity.Tallied (TurnTally.LandsPlayed excluding) ref) (\x -> case x of Quantity.Tallied (TurnTally.LandsPlayed excluding) ref -> Just (excluding, ref); _ -> Nothing),
+      Arm.payload "CountersLostThisTurn" PlayerCounterTally.codec (\(PlayerCounterTallyType.MkPlayerCounterTally ref kind) -> Quantity.Tallied (TurnTally.CountersLost kind) ref) (\x -> case x of Quantity.Tallied (TurnTally.CountersLost kind) ref -> Just (PlayerCounterTallyType.MkPlayerCounterTally ref kind); _ -> Nothing),
       -- CR 119.3's life gained, with only a PlayerRef on the wire for
       -- DilemmasFacedThisTurn's reason above. What is SUMMED is the amounts and
       -- not the events, which is the arm's own reading rather than anything on
@@ -446,6 +452,7 @@ tagOf x = case x of
   Quantity.Tallied TurnTally.DilemmasFaced _ -> "DilemmasFacedThisTurn"
   Quantity.Tallied TurnTally.CrimesCommitted _ -> "CrimesCommittedThisTurn"
   Quantity.Tallied TurnTally.LandsPlayed {} _ -> "LandsPlayedThisTurn"
+  Quantity.Tallied TurnTally.CountersLost {} _ -> "CountersLostThisTurn"
   Quantity.LifeChanged {} -> "LifeChanged"
   Quantity.PlayersDealtDamage {} -> "PlayersDealtDamage"
   Quantity.DamageDealtToPlayersThisTurn {} -> "DamageDealtToPlayersThisTurn"
@@ -476,3 +483,11 @@ tagOf x = case x of
   Quantity.StationMeasure {} -> "StationMeasure"
   Quantity.ControllerGranted {} -> "ControllerGranted"
   Quantity.AsCast {} -> "AsCast"
+
+-- | CR 509.1g's bare "was blocking" is the bare tag; CR 506.5's "alone" carries
+-- its value.
+projectWasBlocking :: Quantity.Quantity -> Maybe (Maybe BlockCompanyType.BlockCompany)
+projectWasBlocking x = case x of
+  Quantity.WasBlocking BlockCompanyType.AnyCompany -> Just Nothing
+  Quantity.WasBlocking company -> Just (Just company)
+  _ -> Nothing

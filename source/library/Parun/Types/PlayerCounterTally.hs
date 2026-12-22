@@ -6,7 +6,8 @@ import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerRef as PlayerRef
 
 -- | The payload of Parun.Types.Quantity's PlayerCounters arm (#1305): how many
--- counters of a kind a player has (CR 122).
+-- counters of a kind a player has (CR 122). Parun.Codec.Quantity also writes
+-- TurnTally.CountersLost as one, for how many a player lost.
 --
 -- NOT parametric, unlike Parun.Types.Plus and its two siblings: this arm is a
 -- LEAF, holding no Quantity, so nothing here can close a cycle with Quantity.

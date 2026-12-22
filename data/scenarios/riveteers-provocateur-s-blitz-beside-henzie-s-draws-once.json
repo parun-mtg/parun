@@ -215,26 +215,6 @@
     {
       "do": {
         "Cast": {
-          "cost": [
-            {
-              "type": "Generic",
-              "value": 3
-            },
-            {
-              "type": "OfType",
-              "value": {
-                "type": "Colored",
-                "value": "Red"
-              }
-            }
-          ],
-          "costOffer": {
-            "type": "ByKeyword",
-            "value": {
-              "type": "OfFamily",
-              "value": "Blitz"
-            }
-          },
           "mana": [
             "$m2",
             "$m3",
@@ -242,6 +222,17 @@
             "$m5"
           ],
           "object": "$giant"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCost",
+          "with": 2
         }
       },
       "player": "alice",

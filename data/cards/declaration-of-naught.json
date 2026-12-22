@@ -75,10 +75,15 @@
                 "type": "IsSource"
               },
               "rewrite": {
-                "type": "ChooseCardName",
+                "type": "ChooseQuality",
                 "value": {
-                  "type": "And",
-                  "value": []
+                  "quality": {
+                    "type": "CardName",
+                    "value": {
+                      "type": "And",
+                      "value": []
+                    }
+                  }
                 }
               }
             }

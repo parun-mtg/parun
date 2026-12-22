@@ -46,6 +46,7 @@ import qualified Parun.Types.ExileMark as ExileMark
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Expansion as Expansion
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.FilterPerspective as FilterPerspective
 import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
@@ -301,12 +302,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.HasLife (ControlMargin.MoreThanYou 1))
       " {\"type\":\"HasLife\",\"value\":{\"type\":\"MoreThanYou\",\"value\":1}} "
-  Spec.it s "FromBoundPerspective" $
+  Spec.it s "FromPerspective" $
     Common.assertCodec
       s
       codec
-      (Filter.FromBoundPerspective (SlotName.MkSlotName (Text.pack "thatPlayer")) (Filter.HasLife (ControlMargin.MoreThanYou 1)))
-      " {\"type\":\"FromBoundPerspective\",\"value\":{\"filter\":{\"type\":\"HasLife\",\"value\":{\"type\":\"MoreThanYou\",\"value\":1}},\"slot\":\"thatPlayer\"}} "
+      (Filter.FromPerspective (FilterPerspective.OfBound (SlotName.MkSlotName (Text.pack "thatPlayer"))) (Filter.HasLife (ControlMargin.MoreThanYou 1)))
+      " {\"type\":\"FromPerspective\",\"value\":{\"filter\":{\"type\":\"HasLife\",\"value\":{\"type\":\"MoreThanYou\",\"value\":1}},\"perspective\":{\"type\":\"OfBound\",\"value\":\"thatPlayer\"}}} "
   Spec.it s "HoldsBoundAtLeast" $
     Common.assertCodec
       s
@@ -553,8 +554,8 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
     Common.assertCodec
       s
       codec
-      (Filter.IsAttackingBattle PlayerRelation.You)
-      " {\"type\":\"IsAttackingBattle\",\"value\":\"You\"} "
+      (Filter.IsAttackingBattle Holder.Protector PlayerRelation.You)
+      " {\"type\":\"IsAttackingBattle\",\"value\":{\"holder\":\"Protector\",\"relation\":\"You\"}} "
   Spec.it s "IsBlocking" $
     Common.assertCodec
       s
@@ -1217,7 +1218,7 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
         soulSnare = Filter.Or [Filter.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.You), Filter.IsAttackingPlaneswalker PlayerRelation.You]
         -- Synthetic Bulwark Snare's whole target filter, the composite this atom
         -- ships in.
-        bulwarkSnare = Filter.Or [Filter.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.You), Filter.IsAttackingBattle PlayerRelation.You]
+        bulwarkSnare = Filter.Or [Filter.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.You), Filter.IsAttackingBattle Holder.Protector PlayerRelation.You]
         relentlessAssault = Filter.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Attacked Nothing Nothing)
         -- Break Open's whole target filter, the composite the new atom actually
         -- ships in.

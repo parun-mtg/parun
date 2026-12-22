@@ -37,6 +37,7 @@ codec =
       <*> Fields.defaulted "phase" Nothing (Common.maybe PhaseSelector.codec) SpellCast.phase
       <*> Fields.defaulted "copies" Copies.NoCopies Copies.codec SpellCast.copies
       <*> Fields.defaulted "while" Nothing (Common.maybe Condition.codec) SpellCast.while
+      <*> Fields.defaulted "thisWay" False Common.boolean SpellCast.thisWay
 
 -- A comparison other than Exactly compares the cast's place with an ordinal, so
 -- one beside no ordinal is a card-data mistake.

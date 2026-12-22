@@ -22,3 +22,4 @@ codec =
       <$> Fields.required "player" PlayerRelation.codec PlaysLand.player
       <*> Fields.defaulted "from" Nothing (Common.maybe Zone.codec) PlaysLand.from
       <*> Fields.required "filter" (Filter.codec Keyword.codec) PlaysLand.filter
+      <*> Fields.defaulted "thisWay" False Common.boolean PlaysLand.thisWay

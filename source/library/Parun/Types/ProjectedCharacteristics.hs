@@ -80,7 +80,8 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     -- has NONE (CR 708.2a) -- an empty set rather than an empty name.
     --
     -- Layer 3 changes it: CR 612.7's Spy Kit unions in every name of the game's
-    -- reference that its filter matches (Modification.AddNamesMatching), and
+    -- reference that its filter matches (Modification.AddNamesMatching), CR
+    -- 612.8 sets one name (Modification.SetName), and
     -- CR 123.6's name stickers insert into it (Modification.InsertNameWords).
     names :: Set.Set CardName.CardName,
     -- | CR 205.4a: the object's supertypes after the layer fold -- the third part

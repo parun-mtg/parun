@@ -9,6 +9,7 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
@@ -53,4 +54,11 @@ spec s = Spec.describe s "Parun.Codec.KeywordCount" $ do
       codec
       (KeywordCount.PlayerCounters PlayerCounterTally.MkPlayerCounterTally {PlayerCounterTally.player = PlayerRef.Relative PlayerRelation.You, PlayerCounterTally.kind = PlayerCounterKind.Experience})
       " {\"type\":\"PlayerCounters\",\"value\":{\"kind\":\"Experience\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
+  -- Ulamog, the Defiler's "the number of +1/+1 counters on it".
+  Spec.it s "ObjectCounters carries a kind" $
+    Common.assertCodec
+      s
+      codec
+      (KeywordCount.ObjectCounters CounterKind.PlusOnePlusOne)
+      " {\"type\":\"ObjectCounters\",\"value\":{\"type\":\"PlusOnePlusOne\"}} "
   Spec.it s "has a schema" $ Common.assertHasSchema s codec

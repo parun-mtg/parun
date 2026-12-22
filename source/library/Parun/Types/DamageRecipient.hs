@@ -10,7 +10,8 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 -- in the keyword for Parun.Types.Devour's reason: a Scope holds one.
 data DamageRecipient keyword
   = -- | A player the reference names: a relation read against CR 109.5's
-    -- "you", or a slot of the creating effect (CR 603.7).
+    -- "you", a slot of the creating effect (CR 603.7), or, in a trigger, the
+    -- event's own @thatDamager@ (CR 108.3's "its owner").
     Player PlayerRef.PlayerRef
   | -- | A permanent of the card type (CR 120.1a), its recipient tag unioned
     -- with its types (Parun.Engine.Projection.damagedCardTypes), that the

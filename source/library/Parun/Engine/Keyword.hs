@@ -2697,7 +2697,8 @@ numberOf keyword = case keyword of
   Keyword.Graft n -> Just n
   Keyword.Absorb n -> Just n
   Keyword.Poisonous n -> Just n
-  Keyword.Annihilator n -> Just n
+  Keyword.Annihilator (KeywordCount.Fixed n) -> Just n
+  Keyword.Annihilator _ -> Nothing
   Keyword.Saddle n -> Just n
   Keyword.Fabricate n -> Just n
   Keyword.Rampage n -> Just n
@@ -5668,8 +5669,8 @@ designates designator keyword = case designator of
 -- | CR 118.9 / 607.5: does a designator name the ability whose alternative cost
 -- a spell was cast for (Object.castUsing)? `designates`, except that of an
 -- object's identical instances only the first is the one paid for: one
--- alternative cost is chosen (CR 601.2b), and which of two alike it came from
--- is indistinguishable.
+-- alternative cost is chosen (CR 601.2b). Which of two alike it came from, where
+-- the permanent has lost one, is not implemented (#14084).
 designatesCast :: KeywordDesignator.KeywordDesignator Keyword.Keyword -> Keyword.Keyword -> Bool
 designatesCast designator keyword =
   designates designator keyword && case designator of
@@ -5677,6 +5678,15 @@ designatesCast designator keyword =
     KeywordDesignator.OfFamily _ -> True
     KeywordDesignator.OfKeyword _ -> True
     KeywordDesignator.Printed _ -> True
+
+-- | CR 702.152b: does a spell cast for this keyword's alternative cost record
+-- which instance offered it (Object.castInstance), so that of two alike the
+-- caster says which is paid? A wildcard, optionalCost's reason. Warp's
+-- instances need no telling apart: CR 400.7g keeps a granted one on the spell.
+castPerInstance :: Keyword.Keyword -> Bool
+castPerInstance keyword = case keyword of
+  Keyword.Blitz _ -> True
+  _ -> False
 
 -- | Is this keyword's payment (Object.castUsing) recorded, and asked about by
 -- the ability it mints, in the words it was printed with? A text change leaves
@@ -6229,11 +6239,13 @@ definedCountOf keyword =
         Keyword.Soulshift n -> defined n
         Keyword.Mobilize n -> defined n
         Keyword.Firebending n -> defined n
+        Keyword.Annihilator n -> defined n
         _ -> Nothing
 
--- The quantity mobilize's, firebending's, bushido's and ward's N reads as the
--- ability resolves (CR 608.2h), and soulshift's as it triggers. Power reads the
--- triggered ability's source, the object carrying the keyword (CR 113.7); a
+-- The quantity mobilize's, firebending's, bushido's, annihilator's and ward's N
+-- reads as the ability resolves (CR 608.2h), and soulshift's as it triggers.
+-- Power and ObjectCounters read the triggered ability's source, the object
+-- carrying the keyword (CR 113.7), as it last existed if it is gone; a
 -- tally's or a counter count's "you" is the ability's controller (CR 109.5).
 keywordCount :: KeywordCount.KeywordCount Keyword.Keyword -> Quantity.Quantity
 keywordCount n = case n of
@@ -6242,6 +6254,7 @@ keywordCount n = case n of
   KeywordCount.Tally tally -> Quantity.Count Count.MkCount {Count.scope = KeywordTally.scope tally, Count.filter = KeywordTally.filter tally, Count.aggregation = Aggregation.Members}
   KeywordCount.PlayerCounters tally -> Quantity.PlayerCounters tally
   KeywordCount.LifeTotal whose -> Quantity.LifeTotal whose
+  KeywordCount.ObjectCounters kind -> Quantity.ObjectCounters kind
 
 -- | CR 702.181a's token: 1\/1 red Warrior creature. Rule 702.181a names no name,
 -- so CR 111.4 supplies one -- rebelToken's shape one rule over.
@@ -6292,7 +6305,7 @@ firebending n =
 -- The sacrifice is CR 701.21a's edict, so the SACRIFICING PLAYER chooses which
 -- permanents go. The Filter is the empty conjunction: rule 702.86a says "N
 -- permanents" with no qualification.
-annihilator :: Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+annihilator :: KeywordCount.KeywordCount Keyword.Keyword -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 annihilator n =
   let effect =
         Effect.PlayerSacrifices
@@ -6300,7 +6313,7 @@ annihilator n =
               (PlayerRef.EachInSlot Binding.triggerPlayer)
               Nothing
               (Filter.And [])
-              (Quantity.Literal (toInteger n))
+              (keywordCount n)
               Nothing
               CardSelection.ByChoice
           )
@@ -8276,7 +8289,7 @@ miracle cost =
               -- trigger's controller, and a "may".
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
-              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = False, CastOffer.payingInstead = Just cost, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0},
+              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = False, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Just cost, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0},
               -- rule 702.94a's "cast it": one card, the one the slot names.
               OfferCast.repetition = CastRepetition.Once,
               OfferCast.copied = False,
@@ -8717,6 +8730,7 @@ cascade =
                 CastOffer.MkCastOffer
                   { CastOffer.transformed = False,
                     CastOffer.withoutPayingManaCost = True,
+                    CastOffer.payingManaValue = Nothing,
                     CastOffer.payingInstead = Nothing,
                     CastOffer.spending = ManaSpending.AsProduced,
                     CastOffer.restriction = Just (Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.LessThan (Operand.OfSource Measure.ManaValue))),
@@ -8819,6 +8833,7 @@ ripple n =
                 CastOffer.MkCastOffer
                   { CastOffer.transformed = False,
                     CastOffer.withoutPayingManaCost = True,
+                    CastOffer.payingManaValue = Nothing,
                     CastOffer.payingInstead = Nothing,
                     CastOffer.spending = ManaSpending.AsProduced,
                     CastOffer.restriction = Nothing,
@@ -8925,7 +8940,7 @@ suspendLastCounter keyword =
               -- trigger's controller, and a "may".
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
-              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Just keyword, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0},
+              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Just keyword, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0},
               -- rule 702.62a's "play it": one card, the one the slot names.
               OfferCast.repetition = CastRepetition.Once,
               OfferCast.copied = False,
@@ -9004,7 +9019,7 @@ reboundUpkeep =
               -- and a "may".
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
-              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Just Keyword.Rebound, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0},
+              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Just Keyword.Rebound, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0},
               -- rule 702.88a's "cast it": one card, the one the slot names.
               OfferCast.repetition = CastRepetition.Once,
               OfferCast.copied = False,
@@ -9055,7 +9070,7 @@ cipherTrigger card =
               OfferCast.outsideTheGame = False,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
-              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0},
+              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0},
               OfferCast.repetition = CastRepetition.Once,
               OfferCast.copied = True,
               OfferCast.verb = PermissionVerb.Cast,
@@ -9163,7 +9178,7 @@ paradigmCopy =
               OfferCast.outsideTheGame = False,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
-              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0},
+              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0},
               OfferCast.repetition = CastRepetition.Once,
               OfferCast.copied = True,
               OfferCast.verb = PermissionVerb.Cast,
@@ -9216,7 +9231,7 @@ madnessCast manaCost payload =
               -- trigger's controller and the two seats coincide.
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
-              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = False, CastOffer.payingInstead = Just cost, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Just (Keyword.Madness payload), CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0},
+              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = False, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Just cost, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Just (Keyword.Madness payload), CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0},
               -- rule 702.35a's "cast it": one card, the one the slot names.
               OfferCast.repetition = CastRepetition.Once,
               OfferCast.copied = False,

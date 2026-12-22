@@ -15,6 +15,9 @@ data PlaysLand = MkPlaysLand
     -- | Nothing for a play from any zone -- Fastbond's "whenever you play a land".
     from :: Maybe Zone.Zone,
     -- | Read against the land as it arrived (CR 400.7i).
-    filter :: Filter.Filter Keyword.Keyword
+    filter :: Filter.Filter Keyword.Keyword,
+    -- | CR 607.2h: whether the land must have been played under the bearer's own
+    -- permission, as Parun.Types.SpellCast.thisWay is.
+    thisWay :: Bool
   }
   deriving (Eq, Ord, Show)

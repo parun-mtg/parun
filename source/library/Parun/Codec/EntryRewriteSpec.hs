@@ -151,12 +151,12 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
       " {\"type\":\"ChooseCardNames\",\"value\":{\"type\":\"Not\",\"value\":{\"type\":\"And\",\"value\":[{\"type\":\"HasSupertype\",\"value\":\"Basic\"},{\"type\":\"HasCardType\",\"value\":\"Land\"}]}}} "
   -- CR 614.1c / 201.4a: the one-chooser twin, whose restriction Runed Halo
   -- leaves empty.
-  Spec.it s "ChooseCardName (Runed Halo)" $
+  Spec.it s "ChooseQuality of a card name (Runed Halo)" $
     Common.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
-      (EntryRewrite.ChooseCardName (Filter.And []))
-      " {\"type\":\"ChooseCardName\",\"value\":{\"type\":\"And\",\"value\":[]}} "
+      (EntryRewrite.ChooseQuality PlayerRelation.You (ChosenQuality.CardName (Filter.And [])))
+      " {\"type\":\"ChooseQuality\",\"value\":{\"quality\":{\"type\":\"CardName\",\"value\":{\"type\":\"And\",\"value\":[]}}}} "
   -- CR 614.1c / 306.5b: a planeswalker's intrinsic entry-with-counters rewrite.
   Spec.it s "WithCounters (planeswalker loyalty)" $
     Common.assertCodec

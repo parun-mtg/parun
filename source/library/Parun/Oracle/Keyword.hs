@@ -129,6 +129,8 @@ printed self keyword = case keyword of
   Keyword.Flying -> [Text.pack "Flying"]
   Keyword.Haste -> [Text.pack "Haste"]
   Keyword.Hexproof Nothing -> [Text.pack "Hexproof"]
+  -- CR 113.3's two kinds that go on the stack (Volatile Stormdrake).
+  Keyword.Hexproof (Just Filter.Type.IsAbility) -> [Text.pack "Hexproof from activated and triggered abilities"]
   Keyword.Hexproof (Just f) -> fmap (Text.pack "Hexproof from " <>) (quality self f)
   Keyword.Indestructible -> [Text.pack "Indestructible"]
   Keyword.Intimidate -> [Text.pack "Intimidate"]
@@ -237,7 +239,7 @@ printed self keyword = case keyword of
   Keyword.Exalted -> [Text.pack "Exalted"]
   Keyword.Unearth c -> Cost.keyworded self (keywordWord self) (Text.pack "Unearth") c
   Keyword.Cascade -> [Text.pack "Cascade"]
-  Keyword.Annihilator n -> [numbered "Annihilator" n]
+  Keyword.Annihilator n -> counted "Annihilator" n
   Keyword.LevelUp c -> Cost.keyworded self (keywordWord self) (Text.pack "Level up") c
   Keyword.Infect -> [Text.pack "Infect"]
   Keyword.BattleCry -> [Text.pack "Battle cry"]
@@ -576,7 +578,7 @@ numberedKeywords =
     Keyword.Poisonous,
     Keyword.Hideaway,
     \n -> Keyword.Devour Devour.MkDevour {Devour.quality = Nothing, Devour.count = DevourCount.Fixed n},
-    Keyword.Annihilator,
+    Keyword.Annihilator . KeywordCount.Fixed,
     Keyword.Tribute,
     Keyword.Renown,
     \n -> Keyword.Crew Crew.MkCrew {Crew.power = n, Crew.timesEachTurn = Nothing},

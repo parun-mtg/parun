@@ -107,11 +107,11 @@ triggeredSources boards gs =
             pure oid
         )
 
--- The printed riders "This ability triggers only once each turn" and "This
--- ability triggers only once" (Parun.Types.TriggerLimit), applied to one gathered
+-- The printed riders "This ability triggers only once each turn" (or "twice")
+-- and "This ability triggers only once" (Parun.Types.TriggerLimit), applied to one gathered
 -- batch: drop every entry whose ability carries a rider and has already triggered
--- inside that rider's window as often as its source bears it. The per-TURN
--- window needs no stored flag -- the record is CR 603.3b's own log, and
+-- inside that rider's window its `allowance` for each instance its source bears.
+-- The per-TURN window needs no stored flag -- the record is CR 603.3b's own log, and
 -- TurnRegisters.events is cleared at the turn handoff, which makes "in the log" mean
 -- "this turn". The per-GAME window reads History.triggeredThisGame, which
 -- survives that handoff and which Engine.reactions writes. The log records a
@@ -135,7 +135,11 @@ triggeredSources boards gs =
 withinTriggerLimit :: GameState.GameState -> [PendingTrigger.PendingTrigger] -> [PendingTrigger.PendingTrigger]
 withinTriggerLimit gs =
   let spentKey record = limitKey (AbilityTriggered.source record) (AbilityTriggered.controller record) (AbilityTriggered.ability record)
-      perTurn record = TriggeredAbility.limit (AbilityTriggered.ability record) == TriggerLimit.OncePerTurn SpentOn.Triggering
+      perTurn record = case TriggeredAbility.limit (AbilityTriggered.ability record) of
+        TriggerLimit.PerTurn (SpentOn.Triggering _) -> True
+        TriggerLimit.PerTurn (SpentOn.TakingInstruction _) -> False
+        TriggerLimit.Unlimited -> False
+        TriggerLimit.OncePerGame -> False
       tally :: [LimitKey] -> Map.Map LimitKey Natural.Type.Natural
       tally = Foldable.foldl' (\m key -> Map.insertWith (+) key 1 m) Map.empty
       go spent pendings = case pendings of
@@ -143,7 +147,7 @@ withinTriggerLimit gs =
         pending : rest -> case limitedKey pending of
           Nothing -> pending : go spent rest
           Just key
-            | Map.findWithDefault 0 key spent >= PendingTrigger.copies pending -> go spent rest
+            | Map.findWithDefault 0 key spent >= PendingTrigger.copies pending * allowance (PendingTrigger.ability pending) -> go spent rest
             | otherwise -> pending : go (Map.insertWith (+) key 1 spent) rest
    in go
         ( tally
@@ -152,6 +156,16 @@ withinTriggerLimit gs =
                 <> fmap spentKey (Foldable.toList (Turn.tallyThisTurn TurnRegisters.instructionsTakenThisTurn gs))
             )
         )
+
+-- How often one instance may spend its rider inside the rider's window. An
+-- ability without a rider is never asked (limitedKey). "Twice" is proved by
+-- data/scenarios/nadu-winged-wisdom-triggers-twice-each-turn-for-each-creature-you-control.json.
+allowance :: TriggeredAbility.TriggeredAbility card ability -> Natural.Type.Natural
+allowance ability = case TriggeredAbility.limit ability of
+  TriggerLimit.PerTurn (SpentOn.Triggering times) -> times
+  TriggerLimit.PerTurn (SpentOn.TakingInstruction _) -> 1
+  TriggerLimit.OncePerGame -> 1
+  TriggerLimit.Unlimited -> 1
 
 -- What ONE INSTANCE of a triggered ability is, for the rider's purposes: what it
 -- hangs on and which ability it is -- the discriminator Parun.Types.TriggerEntry
@@ -179,8 +193,8 @@ limitKey src ctrl ability =
       TriggerSource.OfObject _ -> case TriggeredAbility.limit ability of
         -- CR 603.2h: what "its source's controller" has taken, so a new
         -- controller's instance is unspent.
-        TriggerLimit.OncePerTurn (SpentOn.TakingInstruction _) -> Just ctrl
-        TriggerLimit.OncePerTurn SpentOn.Triggering -> Nothing
+        TriggerLimit.PerTurn (SpentOn.TakingInstruction _) -> Just ctrl
+        TriggerLimit.PerTurn (SpentOn.Triggering _) -> Nothing
         TriggerLimit.Unlimited -> Nothing
         TriggerLimit.OncePerGame -> Nothing,
     ability
@@ -193,7 +207,7 @@ limitedKey pending =
   let key = limitKey (PendingTrigger.source pending) (PendingTrigger.controller pending) (PendingTrigger.ability pending)
    in case TriggeredAbility.limit (PendingTrigger.ability pending) of
         TriggerLimit.Unlimited -> Nothing
-        TriggerLimit.OncePerTurn _ -> Just key
+        TriggerLimit.PerTurn _ -> Just key
         TriggerLimit.OncePerGame -> Just key
 
 -- CR 603.2h: the clause a resolving triggered ability's "Do this only once each
@@ -206,7 +220,7 @@ instructionRecord :: PlayerId.PlayerId -> TriggeredAbilitySource.TriggeredAbilit
 instructionRecord controller src =
   let ability = TriggeredAbilitySource.ability src
    in case TriggeredAbility.limit ability of
-        TriggerLimit.OncePerTurn (SpentOn.TakingInstruction instruction) ->
+        TriggerLimit.PerTurn (SpentOn.TakingInstruction instruction) ->
           Just
             ( instruction,
               AbilityTriggered.MkAbilityTriggered
@@ -217,7 +231,7 @@ instructionRecord controller src =
                   AbilityTriggered.causers = Map.empty
                 }
             )
-        TriggerLimit.OncePerTurn SpentOn.Triggering -> Nothing
+        TriggerLimit.PerTurn (SpentOn.Triggering _) -> Nothing
         TriggerLimit.Unlimited -> Nothing
         TriggerLimit.OncePerGame -> Nothing
 
@@ -293,6 +307,7 @@ abilityTriggeredOf event = case event of
   GameEvent.LifeGained {} -> Nothing
   GameEvent.CountersPut {} -> Nothing
   GameEvent.PlayerCountersPut {} -> Nothing
+  GameEvent.PlayerCountersRemoved {} -> Nothing
   GameEvent.CountersRemoved {} -> Nothing
   GameEvent.ControlChanged {} -> Nothing
   GameEvent.VentureMarkerEntered {} -> Nothing

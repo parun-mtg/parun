@@ -60,7 +60,10 @@
               "type": "GainKeyword",
               "value": {
                 "type": "Annihilator",
-                "value": 2
+                "value": {
+                  "type": "Fixed",
+                  "value": 2
+                }
               }
             }
           ]

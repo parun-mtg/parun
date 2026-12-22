@@ -23,5 +23,11 @@ spec s = Spec.describe s "Parun.Codec.CardTally" $ do
       CardTally.codec
       (CardTally.ManaSymbolsOf Color.Black)
       " {\"type\":\"ManaSymbolsOf\",\"value\":\"Black\"} "
+  Spec.it s "CardTypes" $
+    Common.assertCodec
+      s
+      CardTally.codec
+      CardTally.CardTypes
+      " {\"type\":\"CardTypes\"} "
   Spec.it s "has a schema" $
     Common.assertHasSchema s CardTally.codec

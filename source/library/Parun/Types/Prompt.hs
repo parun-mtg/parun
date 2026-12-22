@@ -93,6 +93,7 @@ import qualified Parun.Types.StickerRef as StickerRef
 import qualified Parun.Types.StoredResult as StoredResult
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
+import qualified Parun.Types.TallyShare as TallyShare
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TargetCount as TargetCount
 import qualified Parun.Types.TextWord as TextWord
@@ -319,8 +320,9 @@ data Prompt r where
   -- interchangeability class (Parun.Engine.Interchangeable). The ManaCost is
   -- the cost being paid, before the pool is spent on it. The last ObjectId is
   -- the spell or ability a decline leaves unpaid, so CR 734.1 reverses it: its
-  -- own CR 601.2h / 602.2b payment, with no substitute or assisting player left
-  -- to pay (CR 702.51b, 702.132a); Nothing at any other.
+  -- own CR 601.2h / 602.2b payment, with no substitute, assisting player or life
+  -- (K'rrik, Son of Yawgmoth) left to pay (CR 702.51b, 702.132a); Nothing at any
+  -- other.
   ChooseManaSource :: Decider.Decider -> PlayerId.PlayerId -> ManaCost.ManaCost -> NonEmpty.NonEmpty ObjectId.ObjectId -> Maybe ObjectId.ObjectId -> Prompt (Maybe ObjectId.ObjectId)
   -- | CR 605.3a: which further source to activate once the pool already
   -- covers the cost, or Nothing to pay; never elided, floating being
@@ -898,9 +900,9 @@ data Prompt r where
   -- as a threshold, which is ChooseForTotalPower\'s relation to ChooseTaps
   -- -- and NEVER elided for its reason: whether the answer is forced is a
   -- question about subsets, so eliding it would decide for the player. Each
-  -- candidate carries its tally, so the answerer can judge a total without
+  -- candidate carries its share of it, so the answerer can judge a total without
   -- reading the board.
-  ChooseExilesTotalling :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardTally.CardTally -> [(ObjectId.ObjectId, Integer)] -> Comparison.Comparison -> Natural.Natural -> Natural.Natural -> Prompt (Set.Set ObjectId.ObjectId)
+  ChooseExilesTotalling :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardTally.CardTally -> [(ObjectId.ObjectId, TallyShare.TallyShare)] -> Comparison.Comparison -> Natural.Natural -> Natural.Natural -> Prompt (Set.Set ObjectId.ObjectId)
   -- | Any number of the candidates, the empty set included, at most the Natural
   -- where there is one; the AnyNumberOf says what they are and what is done to
   -- them. Asked at one candidate, where declining is a second answer, and
@@ -1017,7 +1019,8 @@ data Prompt r where
   -- (Parun.Engine.Event.Caused.madnessChoice). The candidates are filtered by
   -- payability at the first four, and an answer outside them is rejected.
   -- Each carries the keyword ability that offered it, so two equal costs
-  -- offered by different abilities are two answers (CR 601.2b, 702.152a).
+  -- offered by different abilities are two answers (CR 601.2b, 702.152a), and so
+  -- are two equal instances of blitz (CR 702.152b).
   -- The Seq is ChooseToPay's, empty at every moment but the first; the
   -- CostStep says whether this is CR 601.2b's moment.
   ChooseCost :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CandidateCost.CandidateCost] -> Seq.Seq (PlayerId.PlayerId, PayerAnswer.PayerAnswer) -> CostStep.CostStep -> Prompt CandidateCost.CandidateCost
@@ -1177,7 +1180,9 @@ data Prompt r where
   -- | CR 601.2b: whether 2 life or mana pays each Phyrexian symbol, one prompt
   -- per symbol in printed order at CR 118.13's moments and for a combat toll
   -- (Parun.Engine.Cost.announceToll); a hybrid Phyrexian symbol (CR 107.4f)
-  -- then asks AnnounceHybridHalf. Elided when only one route is payable.
+  -- then asks AnnounceHybridHalf. Elided when only one route is payable. Also CR
+  -- 601.2h, a plain colored symbol K'rrik, Son of Yawgmoth lets 2 life pay for,
+  -- asked once the mana window has shut.
   AnnouncePhyrexianPayment :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> ManaSymbol.ManaSymbol -> NonEmpty.NonEmpty PhyrexianPayment.PhyrexianPayment -> Prompt PhyrexianPayment.PhyrexianPayment
   -- | CR 601.2b: the nonhybrid equivalent for CR 107.4e's monocolored hybrid
   -- ({2\/R}); AnnouncePhyrexianPayment's contract and elision.

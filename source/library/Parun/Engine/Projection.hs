@@ -120,6 +120,7 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownState as FaceDownState
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
+import qualified Parun.Types.FilterPerspective as FilterPerspective
 import qualified Parun.Types.FullText as FullText
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
@@ -146,6 +147,7 @@ import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.NameInsertion as NameInsertion
+import qualified Parun.Types.NameSource as NameSource
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
@@ -538,7 +540,7 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
             let forGranter = t {TriggeredAbility.name = Just (Binding.acquiredFrom src (TriggeredAbility.name t))}
                 named = case TriggeredAbility.limit t of
                   TriggerLimit.Unlimited -> if src /= oid || readsGranter (TriggeredAbility.modal t) then forGranter else t
-                  TriggerLimit.OncePerTurn _ -> forGranter
+                  TriggerLimit.PerTurn _ -> forGranter
                   TriggerLimit.OncePerGame -> forGranter
              in pc {PC.triggeredAbilities = PC.triggeredAbilities pc <> [named {TriggeredAbility.modal = bakeGranter src (TriggeredAbility.modal named)}]}
           GrantedAbility.Static sa -> case affected of
@@ -1042,8 +1044,14 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
           let matching = Map.keysSet (Map.filter (\face -> Filter.matches context (View.viewOfCard face) f) (Game.referenceFaces gs))
               referenced = Map.findWithDefault Set.empty f (Bookkeeping.referenceNames (GameState.bookkeeping gs))
            in pc {PC.names = Set.unions [matching, referenced, PC.names pc]}
-        -- CR 612.8: the object loses its names and has only this one.
-        Modification.SetName named -> pc {PC.names = Set.singleton named}
+        -- CR 612.8: the object loses its names and has only this one. A name
+        -- chosen for the source is read off it as ChosenSubtype's type is, an
+        -- unchosen source setting nothing.
+        Modification.SetName naming -> case naming of
+          NameSource.Printed named -> pc {PC.names = Set.singleton named}
+          NameSource.Chosen -> case fmap (Set.unions . Map.elems) (Game.currentChoice Chosen.Names src gs) of
+            Just named | not (Set.null named) -> pc {PC.names = named}
+            _ -> pc
         -- CR 123.6b-c / 612.9: the sticker's word after the first @k@ words of
         -- each name the fold has reached
         -- (docs/decisions/where-a-name-stickers-word-goes-in-an-object-with-several-names.md),
@@ -2172,8 +2180,9 @@ inCombatAt atEvent oid view
               Filter.attackingAlone = Filter.attackingAlone stood,
               Filter.attackingPlayer = Filter.attackingPlayer stood,
               Filter.attackingPlaneswalkerController = Filter.attackingPlaneswalkerController stood,
-              Filter.attackingBattleProtector = Filter.attackingBattleProtector stood,
+              Filter.attackingBattle = Filter.attackingBattle stood,
               Filter.blocking = Filter.blocking stood,
+              Filter.blockingAlone = Filter.blockingAlone stood,
               Filter.blockStatus = Filter.blockStatus stood,
               Filter.blockers = Filter.blockers stood,
               Filter.blocked = Filter.blocked stood,
@@ -2540,6 +2549,7 @@ freezeQuantities viewOf gs announcedOn source context m =
         Modification.ExchangeTextBoxes -> Just m
         -- The filter is judged against card faces, not quantities.
         Modification.AddNamesMatching _ -> Just m
+        -- Nothing frozen: no resolution stores a chosen name.
         Modification.SetName _ -> Just m
         Modification.InsertNameWords _ -> Just m
         -- The extra text's own quantities are its own, GainAbility's reason.
@@ -5446,7 +5456,9 @@ filterReads f = case f of
   -- A life total, which no Modification writes (CR 119.1).
   Filter.Type.HasLife _ -> Set.empty
   -- Whatever the reframed filter reads of the same candidate.
-  Filter.Type.FromBoundPerspective _ g -> filterReads g
+  Filter.Type.FromPerspective (FilterPerspective.OfBound _) g -> filterReads g
+  -- And the seat it is reframed to.
+  Filter.Type.FromPerspective (FilterPerspective.OfHolder holder) g -> holderReads holder <> filterReads g
   -- Over-declared for Controls' reason: each bound object's holder plus whatever
   -- the nest reads of it.
   Filter.Type.HoldsBoundAtLeast holder _ _ _ g -> holderReads holder <> filterReads g
@@ -5473,17 +5485,16 @@ filterReads f = case f of
   -- ahead of either conjunct -- so mutating either half away leaves the suite
   -- green. Kept because under-declaring is the defect this function can carry.
   Filter.Type.IsAttackingPlaneswalker _ -> Set.fromList [Controller, Types]
-  -- Reads TYPES and nothing else, where the atom directly above also reads a
-  -- Controller: CR 506.4 stops a battle being attacked when it stops being a
-  -- battle, and CR 613.1d's layer 4 writes card types, the conjunct
-  -- viewOfCharacteristics forces through `peers`. A REGRESSION FENCE for the atom
-  -- above's reason.
+  -- Reads TYPES and the battle's holder, over-declared as the candidate's own
+  -- for the atom above's reason: CR 506.4 stops a battle being attacked when it
+  -- stops being a battle, and CR 613.1d's layer 4 writes card types, the
+  -- conjunct viewOfCharacteristics forces through `peers`. A REGRESSION FENCE for
+  -- the atom above's reason.
   --
-  -- The PROTECTOR half of the same read declares nothing, for IsAttacking's
-  -- reason: CR 310.9's protector is a designation stored on the battle
+  -- A PROTECTOR holder declares nothing, for IsAttacking's reason: CR 310.9's protector is a designation stored on the battle
   -- (Object.protector), chosen as it enters (CR 310.9a) and moved only by CR
   -- 310.9f -- no layer writes it, and this type has no aspect naming it.
-  Filter.Type.IsAttackingBattle _ -> Set.singleton Types
+  Filter.Type.IsAttackingBattle holder _ -> Set.insert Types (holderReads holder)
   -- Reads nothing, for IsAttacking's reason and off the same record -- who was
   -- declared attacked is no characteristic of anything.
   Filter.Type.DeclaredAttackedThisCombat _ -> Set.empty
@@ -5698,7 +5709,7 @@ filterReads f = case f of
 -- Whether a Filter's answer can turn on ANOTHER object's projection: the seven
 -- Filter.View fields viewOfCharacteristics fills through `peers` --
 -- attachedToView, attachedViews, blockedViews, blocksThisTurn,
--- attackingPlaneswalkerController, attackingBattleProtector and
+-- attackingPlaneswalkerController, attackingBattle and
 -- activatedAbilityCosts -- and the
 -- OfEachOtherCandidate operand's Filter.Context.candidateMeasures, since
 -- Filter.matches reads no other channel into a second object and every other
@@ -5721,7 +5732,7 @@ filterReadsPeers f = case f of
   Filter.Type.TappedForManaThisTurn _ -> False
   Filter.Type.HasAttached _ -> True
   Filter.Type.IsAttackingPlaneswalker _ -> True
-  Filter.Type.IsAttackingBattle _ -> True
+  Filter.Type.IsAttackingBattle _ _ -> True
   -- CR 115.1's target view comes through `peers` too, whatever the nest asks of
   -- it -- so True outright rather than by descent.
   Filter.Type.TargetsOnlyOne _ -> True
@@ -5842,7 +5853,7 @@ filterReadsPeers f = case f of
   Filter.Type.CardsInZone _ _ g -> filterReadsPeers g
   Filter.Type.HasLife _ -> False
   -- DESCENT for Controls' reason.
-  Filter.Type.FromBoundPerspective _ g -> filterReadsPeers g
+  Filter.Type.FromPerspective _ g -> filterReadsPeers g
   -- DESCENT for Controls' reason.
   Filter.Type.HoldsBoundAtLeast _ _ _ _ g -> filterReadsPeers g
   Filter.Type.IsAttacking _ -> False
@@ -6266,8 +6277,8 @@ quantityReads q = case q of
   Quantity.Type.NotedNumber _ -> Set.empty
   Quantity.Type.ManaSpent _ -> Set.empty
   Quantity.Type.WasToken -> Set.empty
-  Quantity.Type.WasAttacking -> Set.empty
-  Quantity.Type.WasBlocking -> Set.empty
+  Quantity.Type.WasAttacking _ -> Set.empty
+  Quantity.Type.WasBlocking _ -> Set.empty
   Quantity.Type.WasBlockedThisTurn -> Set.empty
   Quantity.Type.Convokers -> Set.empty
   Quantity.Type.ControlGained _ _ -> Set.empty
@@ -7362,7 +7373,7 @@ keywordsGiven pcs oid gs = PC.keywords (projectGiven pcs oid gs)
 -- CR 612.1: what Object.castUsing records for a spell cast for `keyword`: for a
 -- Keyword.paidAsPrinted one, the words that ability was printed with. Of two
 -- the spell words alike, one whose words changed: asking which is paid is not
--- implemented (#14033).
+-- implemented (#14084).
 paidWording :: Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Keyword.Type.Keyword
 paidWording keyword oid gs
   | Keyword.paidAsPrinted keyword = maybe keyword fst (Map.lookupMin =<< Map.lookup keyword (PC.rewordedKeywords (project oid gs)))
@@ -7373,7 +7384,7 @@ paidWording keyword oid gs
 -- each named by that effect's source and timestamp, and its own for the rest.
 -- Own first, then the grants in KeywordInstance order.
 --
--- A grant's share is what the fold LOSES without that grant's GainKeyword parts,
+-- A grant's share is what the fold LOSES without that grant's keyword parts,
 -- rather than a count of the grants whose affected set holds `oid`, so CR
 -- 613.7's order with a later "loses" effect and CR 613.8's dependencies answer
 -- as the fold does: a grant a removal swept away gives nothing.
@@ -7387,6 +7398,8 @@ keywordInstances keyword oid gs =
       total = held cands
       grants keyed c = case gModification c of
         Modification.GainKeyword k -> k == keyword && keyed (gSource c, gTimestamp c)
+        -- One pricing the keyword otherwise loses the fold no `keyword`.
+        Modification.GainKeywordAtManaCost k -> Keyword.familyOf (Keyword.withCost k (Cost.MkCost Nothing [])) == Keyword.familyOf keyword && keyed (gSource c, gTimestamp c)
         _ -> False
       origins =
         Set.toAscList

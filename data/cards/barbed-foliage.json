@@ -32,11 +32,18 @@
               "value": {
                 "creature": {
                   "type": "And",
-                  "value": []
-                },
-                "target": {
-                  "type": "Defending",
-                  "value": "You"
+                  "value": [
+                    {
+                      "type": "HasCardType",
+                      "value": "Creature"
+                    },
+                    {
+                      "type": "IsAttackingPlayer",
+                      "value": {
+                        "type": "You"
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -79,17 +86,28 @@
               "type": "Attacker",
               "value": {
                 "creature": {
-                  "type": "Not",
-                  "value": {
-                    "type": "HasKeyword",
-                    "value": {
-                      "type": "Flying"
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "HasCardType",
+                      "value": "Creature"
+                    },
+                    {
+                      "type": "Not",
+                      "value": {
+                        "type": "HasKeyword",
+                        "value": {
+                          "type": "Flying"
+                        }
+                      }
+                    },
+                    {
+                      "type": "IsAttackingPlayer",
+                      "value": {
+                        "type": "You"
+                      }
                     }
-                  }
-                },
-                "target": {
-                  "type": "Defending",
-                  "value": "You"
+                  ]
                 }
               }
             }

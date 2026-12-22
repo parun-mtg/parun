@@ -6,6 +6,7 @@ import qualified Parun.Codec.Cost as Cost
 import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.ManaSpending as ManaSpending
+import qualified Parun.Codec.ManaValuePayment as ManaValuePayment
 import qualified Parun.Codec.TurnUpEvent as TurnUpEvent
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -20,6 +21,7 @@ codec =
       <$> Fields.defaulted "transformed" False Common.boolean CastOffer.transformed
       <*> Fields.defaulted "withoutPayingManaCost" False Common.boolean CastOffer.withoutPayingManaCost
       <*> Fields.defaulted "payingInstead" Nothing (Common.maybe (Cost.codec Keyword.codec)) CastOffer.payingInstead
+      <*> Fields.defaulted "payingManaValue" Nothing (Common.maybe ManaValuePayment.codec) CastOffer.payingManaValue
       <*> Fields.defaulted "spending" ManaSpending.Type.AsProduced ManaSpending.codec CastOffer.spending
       <*> Fields.defaulted "restriction" Nothing (Common.maybe (Filter.codec Keyword.codec)) CastOffer.restriction
       <*> Fields.defaulted "offeredBy" Nothing (Common.maybe Keyword.codec) CastOffer.offeredBy
@@ -38,6 +40,7 @@ defaultValue =
     { CastOffer.transformed = False,
       CastOffer.withoutPayingManaCost = False,
       CastOffer.payingInstead = Nothing,
+      CastOffer.payingManaValue = Nothing,
       CastOffer.spending = ManaSpending.Type.AsProduced,
       CastOffer.restriction = Nothing,
       CastOffer.offeredBy = Nothing,
