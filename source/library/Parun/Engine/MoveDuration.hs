@@ -187,11 +187,12 @@ dueIn ending gs = case ending of
 -- object a move watches (a GameEvent.Moved, or the GameEvent.LeftTheGame of CR
 -- 800.4a) -- and each group moves as one (Event.changeZonesTogether), earlier
 -- events first. Watched objects with no logged departure return theirs
--- together, after the rest. data/scenarios/simultaneous-moves' Banisher Priest and Palace
--- Jailer boards prove one register's group, and its concession board a
--- Jailer's and a Priest's prisoner returning as one, and its Heart-Shaped Herb
--- board the order across groups: a Priest leaving, then a crowning, with no
--- settle between.
+-- together, after the rest. data/scenarios/simultaneous-moves' Banisher Priest
+-- and Palace Jailer boards prove one register's group, and its concession board
+-- a Jailer's and a Priest's prisoner returning as one, and
+-- monarch-losing-frees-jailer-prisoner-before-priest-prisoner the order across
+-- groups. Its Heart-Shaped Herb board proves a payment's returns precede the
+-- effect paid for.
 --
 -- The entry goes whether or not the move happened. A cancelled move (CR 614.6) or
 -- an id that is no longer in the zone it was moved to has had its duration end all
