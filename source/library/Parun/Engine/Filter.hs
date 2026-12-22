@@ -3885,7 +3885,7 @@ matches context view predicate = case predicate of
   -- CR 601.2b either way: an optional additional cost declared, or the
   -- alternative cost the candidate was cast for (Henzie "Toolbox" Torre's
   -- "blitz costs you pay").
-  Filter.Paid designator -> Keyword.timesPaid designator (paidCosts view) > 0 || any (Keyword.designatesCast (Map.keysSet (keywords view)) designator) (castUsing view)
+  Filter.Paid designator -> Keyword.timesPaid designator (paidCosts view) > 0 || any (Keyword.designatesCast designator) (castUsing view)
   -- CR 400.7: a stamp written as the object arrived, so it answers the same way
   -- for as long as the object lasts, and off LastKnown once it has left.
   Filter.EnteredUsing designator -> any (Keyword.designates designator) (enteredUsing view)
