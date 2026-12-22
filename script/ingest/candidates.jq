@@ -3,7 +3,7 @@
 # (CR 311, CR 312) included, as a record it may build, and every preparation
 # card (CR 723) as a record of its faces' records, which it leaves out, and
 # every vanguard card (CR 313) with its hand and life modifiers; each with the sets
-# it was printed in for `parun translate --set`; every face's Oracle
+# it was printed in for `parun read --set`; every face's Oracle
 # text by card and face name, which both stamp on the cards they write; and
 # every card's legalities by its faces' names, as Parun.Ingest.cardKey joins
 # them, which `parun ingest` writes to data/legalities.json for the pool. The

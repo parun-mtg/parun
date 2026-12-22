@@ -1,6 +1,6 @@
 # Card data tools
 
-Verifying, finding, ingesting and translating cards. `CLAUDE.md` applies
+Verifying, finding, ingesting and reading cards. `CLAUDE.md` applies
 throughout. Rules only: the incidents behind them are in git history.
 
 - Verify Oracle text with `curl -s
@@ -15,7 +15,7 @@ throughout. Rules only: the incidents behind them are in git history.
 - `_scratch/` (gitignored; a missing input is a fetch,
   `docs/agents/orchestrating.md`'s "Session setup", and missing prior art a
   skipped step, not a blocker) holds
-  prior art --- `phase`, `mtgish`, `argentum-engine`; see
+  prior art --- `phase`, `argentum-engine`; see
   `docs/agents/set-by-set.md`, "Prior art". Consult it AFTER deriving the rule
   from `data/comprehensive-rules.txt`; the CR wins every disagreement.
 
@@ -27,16 +27,15 @@ throughout. Rules only: the incidents behind them are in git history.
   `AllPrintings.json` likewise regenerates `data/printings.json`, which a deck
   list's `(SET) NUMBER` suffix reads; its header has the command.
 
-- A card the DSL already expresses is translated before it is hand-written:
-  `parun translate _scratch/mtgish/data/mtgish.lines.json CANDIDATES (NAME |
-  @FILE | --set CODE)...`, CANDIDATES being the `candidates.jq` output. It
-  writes only cards that render back to their Oracle text, naming every other
-  on stderr with the node it stopped at; `--out DIR` writes the pool's own
-  cards too, for comparison. An accepted ability marked `new` owes a
-  scenario; a shared one does too unless a test of the card it names
-  exercises it. Rendering back proves the words, not the binding: read an
-  accepted filter's `And`/`Or` where a type list takes a trailing qualifier
-  ("artifact, enchantment, or creature with flying" qualifies the last only).
+- A card is read from its Oracle text before it is hand-written: `parun read
+  CANDIDATES (NAME | @FILE | --set CODE)...`, CANDIDATES being the
+  `candidates.jq` output. It writes only cards whose every passage is read,
+  and one way, naming every other on stderr with the passage it stopped at;
+  `--out DIR` writes the pool's own cards too, for comparison. An accepted
+  ability marked `new` owes a scenario; a shared one does too unless a test of
+  the card it names exercises it. A passage it stops at that the DSL expresses
+  is a missing wording: add it to `Parun.Oracle.Syntax` rather than hand-write
+  the card, unless only that card says it.
 
 - `Parun.Oracle.Syntax` reads Oracle text into abilities, by a grammar that
   words them too. `Parun.OracleReadingSpec` holds each card to it: text it
