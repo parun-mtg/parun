@@ -1562,7 +1562,6 @@ admitsEntry gs oid rewrite = case rewrite of
   EntryRewrite.ChooseQuality {} -> True
   EntryRewrite.ChoosePlayer _ -> True
   EntryRewrite.ChooseCardNames _ -> True
-  EntryRewrite.ChooseCardName _ -> True
   EntryRewrite.WithCounters {} -> True
   EntryRewrite.ChoiceOfCounters _ -> True
   -- CR 614.1c states no condition of its own: "it enters with flying" is
@@ -1751,7 +1750,6 @@ entryCostOf rewrite = case rewrite of
   EntryRewrite.ChooseQuality {} -> Nothing
   EntryRewrite.ChoosePlayer _ -> Nothing
   EntryRewrite.ChooseCardNames _ -> Nothing
-  EntryRewrite.ChooseCardName _ -> Nothing
   EntryRewrite.WithCounters _ -> Nothing
   EntryRewrite.ChoiceOfCounters _ -> Nothing
   EntryRewrite.EntersWith _ -> Nothing
@@ -2477,7 +2475,6 @@ bucketOfEffect re = case re of
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChooseQuality {})) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoosePlayer _)) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChooseCardNames _)) -> ReplacementBucket.Other
-  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChooseCardName _)) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.WithCounters {})) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoiceOfCounters _)) -> ReplacementBucket.Other
   -- CR 616.1e for the arm above's reason, one payload over: what the permanent
@@ -2648,8 +2645,8 @@ readsApplier re = case re of
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoiceByCoinFlip _)) -> False
   -- Same chooser again, or one derived from the entering object's controller
   -- as ChooseCardNames' opponent is (Callous Oppressor), and the offer is the
-  -- quality's, which rides the effect: CR 105.1's colours or CR 305.6's or
-  -- 205.3m's types (Painter's Servant).
+  -- quality's, which rides the effect: CR 105.1's colours, CR 305.6's or
+  -- 205.3m's types (Painter's Servant) or CR 201.4a's restriction (Runed Halo).
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChooseQuality {})) -> False
   -- Same chooser again, and the CANDIDATES are the board's rather than the
   -- applier's: the players in the game standing in the relation to the
@@ -2661,9 +2658,6 @@ readsApplier re = case re of
   -- CR 102.2's opponent is derived from that same player. The restriction rides
   -- the effect (CR 201.4a).
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChooseCardNames _)) -> False
-  -- ONE chooser, and still not the applier's: the entering object's controller
-  -- is read live off the board for ChooseQuality's reason.
-  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChooseCardName _)) -> False
   -- CR 614.1c's "enters with": the counter kind and count are the effect's own
   -- fields, and they land on the entering object (CR 306.5b's loyalty included).
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.WithCounters {})) -> False
@@ -3359,8 +3353,10 @@ observedSource gs c =
         || Foldable.any stackedReader (Game.allStacks gs)
 
 -- CR 614.1c: Booby Trap's "as this artifact enters, choose an opponent and a
--- card name" is ONE replacement effect, written as one row per choice. Rows
--- that each record a choice of the entering object's controller alone, from one
+-- card name" is ONE replacement effect, written as one row per choice, as is
+-- Psychic Paper's "as this Equipment becomes attached to a creature, choose a
+-- creature card name and a creature type". Rows
+-- that each record a choice of the object's controller alone, from one
 -- source, commute -- every order leaves the same answers open -- so CR 616.1 has
 -- no order to ask. The rows of two separate "as this enters, choose" sentences
 -- would be elided too; MTGJSON AtomicCards, regex for two such sentences on one
@@ -3477,7 +3473,6 @@ entryAccess gs seat oid =
         EntryRewrite.ChooseQuality PlayerRelation.You _ -> mempty
         EntryRewrite.ChooseQuality {} -> seeingEverything
         EntryRewrite.ChoosePlayer _ -> mempty
-        EntryRewrite.ChooseCardName _ -> mempty
         EntryRewrite.ChooseCardNames _ -> seeingEverything
         EntryRewrite.WithCounters counters -> countsFrom (Just counters)
         EntryRewrite.ChoiceOfCounters choice -> countsFrom (Just (ChoiceOfCounters.from choice))
@@ -3665,7 +3660,7 @@ entryMemberAccess gs seat oid =
         ([], []) -> Nothing
         _ -> Just (foldMap (entryAccess gs seat oid) live <> foldMap (\(effect, condition) -> entryAccess gs seat oid effect <> conditionAccess condition) conditioned)
 
--- Whether a row's whole work is a choice its entering object's controller alone
+-- Whether a row's whole work is a choice its entering or attaching object's controller alone
 -- makes and the object records (Object.chosenColors, chosenSubtype,
 -- chosenCardType, chosenPlayers, chosenNames, chosenNumber) -- `oneSentenceOfChoices`' question.
 recordsAChoice :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
@@ -3673,7 +3668,6 @@ recordsAChoice effect = case effect of
   ReplacementEffect.EntryR (EntryR.MkEntryR matching rewrite) -> case rewrite of
     EntryRewrite.ChooseQuality {} -> True
     EntryRewrite.ChoosePlayer _ -> True
-    EntryRewrite.ChooseCardName _ -> True
     -- An opponent chooses too (Null Chamber).
     EntryRewrite.ChooseCardNames _ -> False
     -- Writes the copiable values rather than a record (CR 707.2).
@@ -3713,7 +3707,9 @@ recordsAChoice effect = case effect of
   ReplacementEffect.CounterLossR {} -> False
   ReplacementEffect.TokenR {} -> False
   ReplacementEffect.TurnUpR {} -> False
-  ReplacementEffect.AttachR {} -> False
+  ReplacementEffect.AttachR (AttachR.MkAttachR _ rewrite) -> case rewrite of
+    AttachRewrite.ChooseQuality _ -> True
+    AttachRewrite.AsCopy _ -> False
   ReplacementEffect.TransformR {} -> False
   ReplacementEffect.SetInMotionR {} -> False
   ReplacementEffect.UntapR {} -> False

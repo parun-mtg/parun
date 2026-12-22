@@ -107,7 +107,10 @@
                       },
                       "modification": {
                         "type": "SetName",
-                        "value": "Vitu-Ghazi"
+                        "value": {
+                          "type": "Printed",
+                          "value": "Vitu-Ghazi"
+                        }
                       },
                       "ref": {
                         "type": "InSlot",

@@ -1618,6 +1618,7 @@ writesColors quality = case quality of
   ChosenQuality.Word _ -> False
   ChosenQuality.Letter -> False
   ChosenQuality.ExiledCard _ _ -> False
+  ChosenQuality.CardName _ -> False
 
 -- Whether a choice of this quality answers HasChosenSubtype, writesColors' twin.
 writesSubtype :: ChosenQuality.ChosenQuality Keyword.Keyword -> Bool
@@ -1630,6 +1631,7 @@ writesSubtype quality = case quality of
   ChosenQuality.Word _ -> False
   ChosenQuality.Letter -> False
   ChosenQuality.ExiledCard _ _ -> False
+  ChosenQuality.CardName _ -> False
 
 -- Whether a choice of this quality answers HasChosenCardType, writesColors' twin.
 writesCardType :: ChosenQuality.ChosenQuality Keyword.Keyword -> Bool
@@ -1642,6 +1644,7 @@ writesCardType quality = case quality of
   ChosenQuality.Word _ -> False
   ChosenQuality.Letter -> False
   ChosenQuality.ExiledCard _ _ -> False
+  ChosenQuality.CardName _ -> False
 
 -- CR 105.2's chosen colour is answerable only where Filter.Context.sourceChosenColors
 -- is filled: every source-framed position (sourceFramed), plus a static grant's

@@ -2806,7 +2806,6 @@ entryRewriteChildren c rewrite = case rewrite of
   EntryRewrite.ChooseQuality chooser quality -> EntryRewrite.ChooseQuality chooser <$> chosenQualityChildren (replacementSubtype c) (replacementColor c) (replacementFilter c) quality
   EntryRewrite.ChoosePlayer _ -> pure rewrite
   EntryRewrite.ChooseCardNames names -> EntryRewrite.ChooseCardNames <$> replacementFilter c names
-  EntryRewrite.ChooseCardName names -> EntryRewrite.ChooseCardName <$> replacementFilter c names
   EntryRewrite.WithCounters counters -> EntryRewrite.WithCounters <$> replacementCounters c counters
   EntryRewrite.ChoiceOfCounters (ChoiceOfCounters.MkChoiceOfCounters pool count) -> EntryRewrite.ChoiceOfCounters <$> (ChoiceOfCounters.MkChoiceOfCounters <$> replacementCounters c pool <*> pure count)
   EntryRewrite.EntersWith (EntersWith.MkEntersWith counters keywords abilities creatureTypes) ->
@@ -2844,7 +2843,7 @@ qualityChooserChildren onSeat chooser = case chooser of
   QualityChooser.EachPlayer distinct -> pure (QualityChooser.EachPlayer distinct)
 
 -- | The subtypes a choice of a quality lists or excludes (CR 205.3), the colours
--- it lists (CR 105.1) and the Filter a choice of an exiled card states: its
+-- it lists (CR 105.1) and the Filter a choice of an exiled card or a card name states: its
 -- children, as a card type, a number and a CR 614.12c anchor word hold none.
 chosenQualityChildren :: (Applicative f) => (Subtype.Subtype -> f Subtype.Subtype) -> (Color.Color -> f Color.Color) -> (Filter.Filter keyword -> f (Filter.Filter keyword)) -> ChosenQuality.ChosenQuality keyword -> f (ChosenQuality.ChosenQuality keyword)
 chosenQualityChildren onListed onListedColor onCards quality = case quality of
@@ -2856,6 +2855,7 @@ chosenQualityChildren onListed onListedColor onCards quality = case quality of
   ChosenQuality.Word _ -> pure quality
   ChosenQuality.Letter -> pure quality
   ChosenQuality.ExiledCard pile cards -> ChosenQuality.ExiledCard pile <$> onCards cards
+  ChosenQuality.CardName names -> ChosenQuality.CardName <$> onCards names
 
 -- | One option an entering permanent may be (CR 208.2b).
 entryOptionChildren :: (Applicative f) => ReplacementChildren card ability effect f -> EntryOption.EntryOption -> f EntryOption.EntryOption
