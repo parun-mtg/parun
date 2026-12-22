@@ -1802,9 +1802,13 @@ jointlyPayable demands = case demands of
 
 matchesPutter :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> CounterSubject.CounterSubject -> CounterCause.CounterCause -> Bool
 matchesPutter gs candidate subject cause = case (subject, cause) of
-  (CounterSubject.ByEffect, CounterCause.ByEffect _) -> True
-  (CounterSubject.ByEffect, CounterCause.ByPayment _) -> False
-  (CounterSubject.ByEffect, CounterCause.ByRule _) -> False
+  -- CR 609.1: which keyword represents the ability whose effect this is, read
+  -- live (Scratch.causing) as DrawR.sourceKeyword is. The scenario
+  -- zabaz-adds-a-counter-only-to-what-a-modular-triggered-ability-puts proves it.
+  (CounterSubject.ByEffect mFamily, CounterCause.ByEffect _) ->
+    Foldable.all (\family -> Foldable.any ((== Just family) . Cause.keyword) (Scratch.causing (GameState.scratch gs))) mFamily
+  (CounterSubject.ByEffect _, CounterCause.ByPayment _) -> False
+  (CounterSubject.ByEffect _, CounterCause.ByRule _) -> False
   -- The three causes coincide here on purpose, and the rows are written out
   -- rather than collapsed through CounterCause.putter: a player clause asks WHO,
   -- and every cause names a player, but a fourth cause must be read against rule

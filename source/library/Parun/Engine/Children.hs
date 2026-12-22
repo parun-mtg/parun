@@ -3057,7 +3057,7 @@ scalingChildren c scaling = case scaling of
 -- | Who puts the counters a counter replacement watches: only a player relation is a child.
 counterSubjectChildren :: (Applicative f) => ReplacementChildren card ability effect f -> CounterSubject.CounterSubject -> f CounterSubject.CounterSubject
 counterSubjectChildren c subject = case subject of
-  CounterSubject.ByEffect -> pure subject
+  CounterSubject.ByEffect _ -> pure subject
   CounterSubject.ByPlayer whose -> CounterSubject.ByPlayer <$> replacementWhose c whose
   CounterSubject.ByAnything -> pure subject
 
