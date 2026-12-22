@@ -23,3 +23,4 @@ codec =
       <*> Fields.defaulted "rest" Nothing (Common.maybe SlotName.codec) ChoosePermanents.rest
       <*> Fields.defaulted "linked" False Common.boolean ChoosePermanents.linked
       <*> Fields.defaulted "act" Nothing (Common.maybe CausedAct.codec) ChoosePermanents.act
+      <*> Fields.defaulted "secret" False Common.boolean ChoosePermanents.secret

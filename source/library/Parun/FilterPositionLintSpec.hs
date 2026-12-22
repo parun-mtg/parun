@@ -2084,7 +2084,7 @@ offerRestrictionCriteria card =
 choiceCriteria :: Face.Face Card.Type.Card -> [Filter.Type.Filter Keyword.Keyword]
 choiceCriteria card =
   do
-    Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _ _) <- CardSpec.cardAuthoredEffects card
+    Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _ _ _) <- CardSpec.cardAuthoredEffects card
     pure (ChosenPermanents.filter choice)
 
 -- The criteria of this face's activated abilities' CR 701.9a discard costs,

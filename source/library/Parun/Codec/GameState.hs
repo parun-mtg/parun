@@ -51,6 +51,7 @@ import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.LastKnown as LastKnown
 import qualified Parun.Codec.Limits as Limits
 import qualified Parun.Codec.LoggedEvent as LoggedEvent
+import qualified Parun.Codec.LoopPick as LoopPick
 import qualified Parun.Codec.Mana as Mana
 import qualified Parun.Codec.Noted as Noted
 import qualified Parun.Codec.Object as Object
@@ -402,7 +403,7 @@ codec resolve =
       <*> Fields.defaulted "keptFaceDown" Nothing (Common.maybe (Common.naturalMap ObjectId.codec Common.natural)) (Scratch.keptFaceDown . GameState.scratch)
       <*> Fields.defaulted "announcedTops" Nothing (Common.maybe (Common.naturalMap PlayerId.codec ObjectId.codec)) (Scratch.announcedTops . GameState.scratch)
       <*> Fields.defaulted "actionTops" Nothing (Common.maybe (Common.naturalMap PlayerId.codec ObjectId.codec)) (Scratch.actionTops . GameState.scratch)
-      <*> Fields.defaulted "loopPicks" Nothing (Common.maybe (Common.seq (Common.tuple PlayerId.codec (Common.set ObjectId.codec)))) (Scratch.loopPicks . GameState.scratch)
+      <*> Fields.defaulted "loopPicks" Nothing (Common.maybe (Common.seq LoopPick.codec)) (Scratch.loopPicks . GameState.scratch)
       <*> Fields.defaulted "choosingLoops" Set.empty (Common.set SlotName.codec) (Scratch.choosingLoops . GameState.scratch)
       <*> Fields.defaulted "repeatPicks" Nothing (Common.maybe RepeatPicks.codec) (Bookkeeping.repeatPicks . GameState.bookkeeping)
       <*> Fields.defaulted "revealedTops" Map.empty (Common.naturalMap PlayerId.codec ObjectId.codec) GameState.revealedTops

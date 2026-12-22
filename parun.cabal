@@ -1334,6 +1334,8 @@ library
     Parun.Codec.LookedSpec
     Parun.Codec.LoopMembers
     Parun.Codec.LoopMembersSpec
+    Parun.Codec.LoopPick
+    Parun.Codec.LoopPickSpec
     Parun.Codec.Loyalty
     Parun.Codec.LoyaltyClause
     Parun.Codec.LoyaltyClauseSpec
@@ -3523,6 +3525,7 @@ library
     Parun.Types.Lookback
     Parun.Types.Looked
     Parun.Types.LoopMembers
+    Parun.Types.LoopPick
     Parun.Types.LoopTrail
     Parun.Types.LossCause
     Parun.Types.Loyalty

@@ -33,7 +33,8 @@ spec s = Spec.describe s "Parun.Codec.ChoosePermanents" $ do
             ChoosePermanents.pileChooser = Nothing,
             ChoosePermanents.rest = Nothing,
             ChoosePermanents.linked = False,
-            ChoosePermanents.act = Nothing
+            ChoosePermanents.act = Nothing,
+            ChoosePermanents.secret = False
           }
       )
       " {\"permanents\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"count\":{\"type\":\"UpTo\"}},\"slot\":\"chosen\"} "
@@ -47,7 +48,8 @@ spec s = Spec.describe s "Parun.Codec.ChoosePermanents" $ do
             ChoosePermanents.pileChooser = Nothing,
             ChoosePermanents.rest = Nothing,
             ChoosePermanents.linked = False,
-            ChoosePermanents.act = Nothing
+            ChoosePermanents.act = Nothing,
+            ChoosePermanents.secret = False
           }
       )
       " {\"permanents\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"chooser\":{\"type\":\"InSlot\",\"value\":\"thatPlayer\"},\"count\":{\"type\":\"UpTo\",\"value\":{\"type\":\"Literal\",\"value\":2}}},\"slot\":\"chosen\"} "
@@ -61,7 +63,8 @@ spec s = Spec.describe s "Parun.Codec.ChoosePermanents" $ do
             ChoosePermanents.pileChooser = Just (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "defender"))),
             ChoosePermanents.rest = Nothing,
             ChoosePermanents.linked = False,
-            ChoosePermanents.act = Nothing
+            ChoosePermanents.act = Nothing,
+            ChoosePermanents.secret = False
           }
       )
       " {\"permanents\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"count\":{\"type\":\"UpTo\"}},\"slot\":\"chosen\",\"pileChooser\":{\"type\":\"InSlot\",\"value\":\"defender\"}} "
@@ -75,7 +78,8 @@ spec s = Spec.describe s "Parun.Codec.ChoosePermanents" $ do
             ChoosePermanents.pileChooser = Nothing,
             ChoosePermanents.rest = Just (SlotName.MkSlotName (Text.pack "right")),
             ChoosePermanents.linked = False,
-            ChoosePermanents.act = Nothing
+            ChoosePermanents.act = Nothing,
+            ChoosePermanents.secret = False
           }
       )
       " {\"permanents\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"chooser\":{\"type\":\"InSlot\",\"value\":\"defender\"},\"count\":{\"type\":\"UpTo\"}},\"slot\":\"left\",\"rest\":\"right\"} "
@@ -89,7 +93,8 @@ spec s = Spec.describe s "Parun.Codec.ChoosePermanents" $ do
             ChoosePermanents.pileChooser = Nothing,
             ChoosePermanents.rest = Nothing,
             ChoosePermanents.linked = True,
-            ChoosePermanents.act = Nothing
+            ChoosePermanents.act = Nothing,
+            ChoosePermanents.secret = False
           }
       )
       " {\"permanents\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"slot\":\"chosen\",\"linked\":true} "
@@ -103,7 +108,8 @@ spec s = Spec.describe s "Parun.Codec.ChoosePermanents" $ do
             ChoosePermanents.pileChooser = Nothing,
             ChoosePermanents.rest = Nothing,
             ChoosePermanents.linked = False,
-            ChoosePermanents.act = Nothing
+            ChoosePermanents.act = Nothing,
+            ChoosePermanents.secret = False
           }
       )
       " {\"permanents\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"selection\":\"AtRandom\"},\"slot\":\"chosen\"} "
@@ -117,8 +123,24 @@ spec s = Spec.describe s "Parun.Codec.ChoosePermanents" $ do
             ChoosePermanents.pileChooser = Nothing,
             ChoosePermanents.rest = Nothing,
             ChoosePermanents.linked = False,
-            ChoosePermanents.act = Just CausedAct.Exile
+            ChoosePermanents.act = Just CausedAct.Exile,
+            ChoosePermanents.secret = False
           }
       )
       " {\"permanents\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"slot\":\"chosen\",\"act\":\"Exile\"} "
+  Spec.it s "MkChoosePermanents, a secret pick" $
+    Common.assertCodec
+      s
+      ChoosePermanents.codec
+      ( ChoosePermanents.MkChoosePermanents
+          { ChoosePermanents.permanents = ChosenPermanents.MkChosenPermanents (Filter.HasCardType CardType.Creature) (PlayerRef.Relative PlayerRelation.You) HowMany.one Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty,
+            ChoosePermanents.slot = SlotName.MkSlotName (Text.pack "chosen"),
+            ChoosePermanents.pileChooser = Nothing,
+            ChoosePermanents.rest = Nothing,
+            ChoosePermanents.linked = False,
+            ChoosePermanents.act = Nothing,
+            ChoosePermanents.secret = True
+          }
+      )
+      " {\"permanents\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"slot\":\"chosen\",\"secret\":true} "
   Spec.it s "has a schema" $ Common.assertHasSchema s ChoosePermanents.codec
