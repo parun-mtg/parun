@@ -36,6 +36,7 @@ import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Quantity as Quantity
+import qualified Parun.Engine.QuantitySlot as QuantitySlot
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.SourceContext as SourceContext
 import qualified Parun.Engine.Subtype as Subtype.Engine
@@ -418,7 +419,16 @@ colorRuns perColor howMany
 -- carries it onward for the same reason. Nothing for CR 305.6's intrinsic route,
 -- which is printed on no card and whose one clause is minted here.
 manaRoutesOfGiven :: PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [(Cost.Cost Keyword.Keyword, [ActivationRestriction.ActivationRestriction], Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)), [(Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card), [ManaAddition.ManaAddition])])]
-manaRoutesOfGiven pc oid gs =
+manaRoutesOfGiven = producingRoutesOfGiven False
+
+-- The same routes, or, for CR 106.7's "an ability of that permanent"
+-- (`everyAbility`), those of every ability that would add mana as it resolves:
+-- an activated ability that is no mana ability and a triggered one beside them
+-- (Obsidian Charmaw's ruling, 2021-06-18: "if one of that land's abilities
+-- resolved"). A triggered ability's route costs nothing and names no activated
+-- ability, and one whose intervening "if" fails now would do nothing (CR 603.4).
+producingRoutesOfGiven :: Bool -> PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [(Cost.Cost Keyword.Keyword, [ActivationRestriction.ActivationRestriction], Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)), [(Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card), [ManaAddition.ManaAddition])])]
+producingRoutesOfGiven everyAbility pc oid gs =
   let -- CR 113.6 / 113.6m: only the routes functioning in the object's zone,
       -- as Parun.Engine.Activatable.abilitiesForGiven reads it: Jack-o'-Lantern
       -- in a graveyard offers its "Exile this card from your graveyard" and an
@@ -434,16 +444,21 @@ manaRoutesOfGiven pc oid gs =
           (\manaType -> (Mint.intrinsicManaCost, [], Nothing, [(Mint.intrinsicManaClause manaType, [Mint.intrinsicManaAddition manaType])]))
           (if maybe True (== home) zoneNow then Subtype.Engine.intrinsicManaOf pc else [])
       context = Projection.sourceContext gs (Projection.controllerOf oid gs) oid
-      applies = maybe True (Condition.holds (Projection.fullView gs) context gs oid) . Clause.condition
+      holds = maybe True (Condition.holds (Projection.fullView gs) context gs oid)
+      offered clause = (clause, if holds (Clause.condition clause) then Maybe.mapMaybe ManaAbility.manaProduced (Foldable.toList (Clause.effects clause)) else [])
       selectionRoutes ability =
         fmap
-          ( \clauses ->
-              let offered clause = if applies clause then Maybe.mapMaybe ManaAbility.manaProduced (Foldable.toList (Clause.effects clause)) else []
-               in (ActivatedAbility.cost ability, Keyword.Engine.restrictionsOf ability, Just ability, fmap (\clause -> (clause, offered clause)) clauses)
-          )
+          (\clauses -> (ActivatedAbility.cost ability, Keyword.Engine.restrictionsOf ability, Just ability, fmap offered clauses))
           (Modal.selectionClauses (ActivatedAbility.modal ability))
-      fromAbilities = Foldable.concatMap selectionRoutes (filter (\ability -> ManaAbility.isManaAbility ability && functionsHere ability) (Projection.abilitiesFromCharacteristics (Projection.fullView gs) pc oid gs))
-   in fromSubtypes <> fromAbilities
+      addsMana = Foldable.any (Maybe.isJust . ManaAbility.manaProduced) . Modal.allEffects
+      asked ability = if everyAbility then addsMana (ActivatedAbility.modal ability) else ManaAbility.isManaAbility ability
+      fromAbilities = Foldable.concatMap selectionRoutes (filter (\ability -> asked ability && functionsHere ability) (Projection.abilitiesFromCharacteristics (Projection.fullView gs) pc oid gs))
+      triggerRoutes ability = fmap (\clauses -> (Cost.MkCost Nothing [], [], Nothing, fmap offered clauses)) (Modal.selectionClauses (TriggeredAbility.modal ability))
+      fromTriggers =
+        if everyAbility
+          then Foldable.concatMap triggerRoutes (filter (\ability -> addsMana (TriggeredAbility.modal ability) && holds (TriggeredAbility.intervening ability)) (PC.triggeredAbilities pc <> Projection.mintedTriggeredAbilitiesOf pc))
+          else []
+   in fromSubtypes <> fromAbilities <> fromTriggers
 
 -- `oid`'s projection on `gs`, out of `pcs` where it holds the id: a board of
 -- `gs` (Projection.projectBoard's two maps, either or both, or Map.empty).
@@ -487,16 +502,18 @@ spendTriggerOf reader controller source gs whenSpent = do
 -- between them is choosing. What survives here is what
 -- Parun.Engine.Cost.chooseManaYield offers whole.
 manaOptionsOf :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [ManaOption.ManaOption]
-manaOptionsOf activator oid gs = manaOptionsVisiting Set.empty (Replacement.manaRewrites gs activator) Map.empty oid gs
+manaOptionsOf activator oid gs = manaOptionsVisiting Nothing (Replacement.manaRewrites gs activator) Map.empty oid gs
 
 -- The same options against a pre-projected board (#200).
 manaOptionsOfGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [ManaOption.ManaOption]
-manaOptionsOfGiven pcs oid gs = manaOptionsVisiting Set.empty (Replacement.manaRewrites gs Nothing) pcs oid gs
+manaOptionsOfGiven pcs oid gs = manaOptionsVisiting Nothing (Replacement.manaRewrites gs Nothing) pcs oid gs
 
--- The same options, worked out while the sources in `visited` are being asked
--- what they could produce (`produced`). `rewritesOf` is
+-- The same options. `visited` is Nothing for an activation, and for CR 106.7's
+-- question the sources already being asked what they could produce
+-- (`produced`): then every ability counts (producingRoutesOfGiven) and no cost
+-- limits an amount (additionRuns). `rewritesOf` is
 -- Replacement.manaRewrites of `gs`, which a sweep gathers once.
-manaOptionsVisiting :: Set.Set ObjectId.ObjectId -> (ObjectId.ObjectId -> Bool -> [ManaUnit.ManaUnit] -> [([(ManaFilter.Type.ManaFilter, ManaType.ManaType)], Maybe Natural.Type.Natural, Natural.Type.Natural)]) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [ManaOption.ManaOption]
+manaOptionsVisiting :: Maybe (Set.Set ObjectId.ObjectId) -> (ObjectId.ObjectId -> Bool -> [ManaUnit.ManaUnit] -> [([(ManaFilter.Type.ManaFilter, ManaType.ManaType)], Maybe Natural.Type.Natural, Natural.Type.Natural)]) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [ManaOption.ManaOption]
 manaOptionsVisiting visited rewritesOf pcs oid gs = ListUtils.nubOrd (fmap fst (pricedOptionsVisiting visited rewritesOf Map.empty gs pcs oid gs))
 
 -- CR 601.2h / 608.2h: each option as OFFERED beside the same option priced with
@@ -513,16 +530,17 @@ manaOptionsVisiting visited rewritesOf pcs oid gs = ListUtils.nubOrd (fmap fst (
 -- a doubling adds to, which this scenario proves:
 -- data/scenarios/doubling-cube-doubles-what-its-own-cost-leaves.json.
 manaRepricingsGiven :: Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Type.Binding -> GameState.GameState -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [(ManaOption.ManaOption, ManaOption.ManaOption)]
-manaRepricingsGiven activator paid poolBoard pcs oid gs = ListUtils.nubOrd (pricedOptionsVisiting Set.empty (Replacement.manaRewrites gs activator) paid poolBoard pcs oid gs)
+manaRepricingsGiven activator paid poolBoard pcs oid gs = ListUtils.nubOrd (pricedOptionsVisiting Nothing (Replacement.manaRewrites gs activator) paid poolBoard pcs oid gs)
 
 -- Both prices off ONE traversal of the colour choices, so a pair's halves are
 -- the same choice. Unshared: manaOptionsOfGiven forces the offered half alone.
-pricedOptionsVisiting :: Set.Set ObjectId.ObjectId -> (ObjectId.ObjectId -> Bool -> [ManaUnit.ManaUnit] -> [([(ManaFilter.Type.ManaFilter, ManaType.ManaType)], Maybe Natural.Type.Natural, Natural.Type.Natural)]) -> Map.Map SlotName.SlotName Binding.Type.Binding -> GameState.GameState -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [(ManaOption.ManaOption, ManaOption.ManaOption)]
+pricedOptionsVisiting :: Maybe (Set.Set ObjectId.ObjectId) -> (ObjectId.ObjectId -> Bool -> [ManaUnit.ManaUnit] -> [([(ManaFilter.Type.ManaFilter, ManaType.ManaType)], Maybe Natural.Type.Natural, Natural.Type.Natural)]) -> Map.Map SlotName.SlotName Binding.Type.Binding -> GameState.GameState -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [(ManaOption.ManaOption, ManaOption.ManaOption)]
 pricedOptionsVisiting visited rewritesOf paid poolBoard pcs oid gs =
   let -- The source's projection, read by its routes and stamped on every unit.
       here = sourceProjection pcs oid gs
       tags = productionTagsGiven here oid gs
       choices = sourceChoicesOf oid gs
+      hypothetical = Maybe.isJust visited
       -- CR 106.6, stamped from the instruction that adds the unit: the
       -- restriction is the addition's (CR 106.6a), so every unit one AddMana
       -- produces carries it and a route mixing a restricted addition with an
@@ -581,6 +599,9 @@ pricedOptionsVisiting visited rewritesOf paid poolBoard pcs oid gs =
       -- The PRICED half reads the same quantity with the payment's slots bound,
       -- and an offer reading one of them reads 0.
       countContext = Projection.sourceContext gs (Projection.controllerOf oid gs) oid
+      -- With the source at the slot its ability on the stack binds (CR 113.7):
+      -- Jadzia Dax, Living Legacy counts the counters on her there.
+      hypotheticalContext = Projection.framedBySlots gs (Map.singleton Binding.triggerSource (Set.singleton (Recipient.ToObject oid))) countContext
       pricedContext = (Projection.framedBySlots gs pricedSlots countContext) {Filter.boundAmounts = Map.mapMaybe Binding.Type.amount paid}
       pricedSlots = Binding.recipientsBySlot (Binding.targetsOf paid) paid
       howManyIn context addition = max 0 (Integer.toIntSaturating (Maybe.fromMaybe 0 (Quantity.evaluate (Projection.fullView gs) context gs oid (ManaAddition.count addition))))
@@ -628,7 +649,7 @@ pricedOptionsVisiting visited rewritesOf paid poolBoard pcs oid gs =
          in Foldable.concatMap
               (\picks -> retyped cost (build fst picks, build snd picks))
               ( traverse
-                  (\(i, addition) -> fmap ((,) i . (,) addition) (additionRuns (ActivatedAbility.name =<< ability) addition))
+                  (\(i, addition) -> fmap ((,) i . (,) addition) (additionRuns ability addition))
                   ( do
                       (i, (_, additions)) <- indexed
                       addition <- additions
@@ -685,10 +706,33 @@ pricedOptionsVisiting visited rewritesOf paid poolBoard pcs oid gs =
       -- among them once the cost is paid. So is a production whose choices the
       -- slots change: Squandered Resources offers no mana and is priced at
       -- every type the sacrificed land could produce (CR 106.7).
-      additionRuns reader addition =
-        let offeredCount = howManyIn countContext addition
+      --
+      -- CR 106.7 ignores whether a cost could be paid, so its question reads a
+      -- count the cost settles at amounts some payment settles it at: Fountain
+      -- of Cho could produce {W} with no counter on it (Exotic Orchard's ruling
+      -- on Vivid Crag, 2009-02-01). An object the cost would choose measures the
+      -- same amounts (Priest of Yawgmoth), and so does what a triggered
+      -- ability's event was (Raphael, Ninja Destroyer), which has happened if
+      -- the ability resolves. One and two, since a ManaR row can ask for two
+      -- (Damping Sphere). Any other count of 0 stays 0 (Gaea's Cradle).
+      --
+      -- Not implemented: what the ability's own earlier instructions would
+      -- settle as it resolves, Fire Lord Ozai's sacrificed creature or
+      -- Metalworker's revealed cards, reads as nothing (#14533).
+      --
+      -- Unprinted: a ManaR row asking for more than two mana.
+      -- Parun.CardSpec's "CR 106.12b no card's mana replacement asks for more
+      -- than two mana" keeps one out of card data.
+      possibleCounts ability addition =
+        let count = ManaAddition.count addition
+            unsettled = (if Maybe.isJust ability then id else Set.intersection (Set.singleton Binding.eventAmount)) (QuantitySlot.slots count)
+            assuming n = maybe n Integer.toNaturalSaturating (Quantity.evaluate (Projection.fullView gs) (hypotheticalContext {Filter.boundAmounts = Map.fromSet (const n) unsettled}) gs oid count)
+         in if Set.null unsettled then [howManyIn hypotheticalContext addition] else ListUtils.nubOrd (fmap (Natural.toIntSaturating . assuming) [1, 2])
+      additionRuns ability addition =
+        let reader = ActivatedAbility.name =<< ability
+            offeredCount = howManyIn countContext addition
             pricedCount = howManyIn pricedContext addition
-            producedWith slots board = producedVisiting slots visited (Game.acquisitionOf oid gs) oid gs board (ManaAddition.production addition)
+            producedWith slots board = producedVisiting slots (Maybe.fromMaybe Set.empty visited) (Game.acquisitionOf oid gs) oid gs board (ManaAddition.production addition)
             offeredProduced = producedWith Map.empty gs
             pricedProduced = producedWith pricedSlots poolBoard
             runsOf answer howMany = case answer of
@@ -698,6 +742,7 @@ pricedOptionsVisiting visited rewritesOf paid poolBoard pcs oid gs =
             offered = runsOf offeredProduced offeredCount
             priced = runsOf pricedProduced pricedCount
          in case offeredProduced of
+              _ | hypothetical -> fmap (\run -> (run, run)) (Foldable.concatMap (runsOf offeredProduced) (possibleCounts ability addition))
               Offers spread _ | spread /= ColorSpread.OneColor && offeredCount /= pricedCount -> do
                 o <- offered
                 p <- priced
@@ -707,7 +752,7 @@ pricedOptionsVisiting visited rewritesOf paid poolBoard pcs oid gs =
                 p <- priced
                 pure (o, p)
               _ -> zip offered priced
-   in Foldable.concatMap expand (manaRoutesOfGiven here oid gs)
+   in Foldable.concatMap expand (producingRoutesOfGiven hypothetical here oid gs)
 
 -- Every unit one option adds, whoever gets it, in printed order within each
 -- recipient's share (Parun.Types.ManaOption.yield).
@@ -928,7 +973,7 @@ couldProduce gs oid = Set.fromList (manaTypesOf oid gs)
 manaTypesVisiting :: Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> [ManaType.ManaType]
 manaTypesVisiting visited oid gs =
   let remembered = maybe Map.empty (Map.singleton oid . LastKnown.characteristics) (Game.lastKnownOf oid gs)
-   in ListUtils.nubOrd (Foldable.concatMap (typesOf . Mana.MkMana . yieldUnits) (manaOptionsVisiting visited (Replacement.manaRewrites gs Nothing) remembered oid gs))
+   in ListUtils.nubOrd (Foldable.concatMap (typesOf . Mana.MkMana . yieldUnits) (manaOptionsVisiting (Just visited) (Replacement.manaRewrites gs Nothing) remembered oid gs))
 
 -- CR 107.4e's {2/X} half: the generic mana its OTHER way costs. The one place
 -- that number is written, and it is fixed rather than carried for the reason
