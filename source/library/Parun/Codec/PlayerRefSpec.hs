@@ -134,6 +134,12 @@ spec s = Spec.describe s "Parun.Codec.PlayerRef" $ do
       PlayerRef.codec
       (PlayerRef.AttackedByBound (Just AttackedDuring.ThisTurn) (SlotName.MkSlotName (Text.pack "self")))
       " {\"type\":\"AttackedThisTurnByBound\",\"value\":\"self\"} "
+  Spec.it s "AttackedLastCombatByBound" $
+    Common.assertCodec
+      s
+      PlayerRef.codec
+      (PlayerRef.AttackedByBound (Just AttackedDuring.TheirLastCombat) (SlotName.MkSlotName (Text.pack "self")))
+      " {\"type\":\"AttackedLastCombatByBound\",\"value\":\"self\"} "
   Spec.it s "Together" $
     Common.assertCodec
       s

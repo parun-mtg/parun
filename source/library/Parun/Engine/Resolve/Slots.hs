@@ -1096,7 +1096,8 @@ effectPlayerRefs effect = case effect of
   -- The seat that picks -- Choose Your Champion's target opponent -- and the
   -- one whose opponents are offered (Shared Fate's drawing player).
   Effect.ChoosePlayer choice -> [ChoosePlayer.chooser choice, ChoosePlayer.perspective choice]
-  Effect.ChoosePlayerAtRandom {} -> []
+  -- The players left out -- Territorial Hellkite's, by the creature it attacked with.
+  Effect.ChoosePlayerAtRandom choice -> Maybe.maybeToList (ChoosePlayerAtRandom.excluding choice)
   Effect.ChooseDamageSource {} -> []
   Effect.ChooseCastSpell {} -> []
   -- The seat that picks -- Archfiend of Depravity's "that player" -- and the
@@ -1668,6 +1669,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.ChoosePlayer choice -> maybe Map.empty (\slot -> Map.singleton slot SlotArity.Many) (ChoosePlayer.excluding choice)
   -- A DEFINITION only, for ChoosePlayer's reason.
   Effect.ChooseGroup _ -> Map.empty
+  -- The slot is a DEFINITION; the excluded players are effectPlayerRefs' half.
   Effect.ChoosePlayerAtRandom _ -> Map.empty
   -- The slot is a DEFINITION; the reads are the Filter's.
   Effect.ChooseDamageSource choice -> filterSlotsOf (ChooseDamageSource.filter choice)

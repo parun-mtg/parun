@@ -185,6 +185,7 @@ import qualified Parun.Types.ChooseInstead as ChooseInstead
 import qualified Parun.Types.ChooseNewTargets as ChooseNewTargets
 import qualified Parun.Types.ChooseNumber as ChooseNumber
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
+import qualified Parun.Types.ChoosePlayerAtRandom as ChoosePlayerAtRandom
 import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
 import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
@@ -1056,6 +1057,7 @@ playerRefPositions =
         ("discover", Effect.Discover (Discover.MkDiscover (plantedPlayer "di") one Nothing), [plantedPlayer "di"]),
         ("reveal", Effect.Reveal (Reveal.MkReveal (plantedRef "rv") Nothing (Just (plantedPlayer "rv"))), [plantedPlayer "rv"]),
         ("look-at", Effect.LookAt (LookAt.MkLookAt (plantedRef "la") (SlotName.MkSlotName (Text.pack "seen")) (plantedPlayer "lk")), [plantedPlayer "lk"]),
+        ("choose-player-at-random", Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom (PlayerScope.Related PlayerRelation.Opponent) (SlotName.MkSlotName (Text.pack "chosen")) (Just (plantedPlayer "cr"))), [plantedPlayer "cr"]),
         ("guess", Effect.Guess Guess.MkGuess {Guess.subject = GuessSubject.Cards CardGuess.MkCardGuess {CardGuess.cards = plantedRef "gu", CardGuess.over = GuessOver.TheCard, CardGuess.slot = SlotName.MkSlotName (Text.pack "gs"), CardGuess.proposition = Filter.Type.And []}, Guess.guesser = plantedPlayer "gu", Guess.right = SlotName.MkSlotName (Text.pack "gr")}, [plantedPlayer "gu"]),
         ("arrange-in-library", Effect.Arrange (Arrange.MkArrange (plantedRef "al") (plantedPlayer "ac") (Just LibraryPosition.Top) Nothing CardSelection.ByChoice (Just (plantedPlayer "ah"))), [plantedPlayer "ac", plantedPlayer "ah"]),
         ("move-to-zone-arranged", Effect.MoveToZone (MoveToZone.MkMoveToZone (plantedRef "ma") Zone.Library EntryRiders.defaultValue {EntryRiders.under = EntryController.Instructed (plantedPlayer "mu")} Nothing Nothing (LibraryPlacement.ArrangedBy (ArrangedArrival.MkArrangedArrival LibraryPosition.Top (plantedPlayer "mc"))) Nothing False), [plantedPlayer "mu", plantedPlayer "mc"]),

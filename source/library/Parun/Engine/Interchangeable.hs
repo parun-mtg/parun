@@ -782,7 +782,8 @@ affectedNames oid source gs affected = case affected of
 --     player's own last turn's attacks
 --     (Game.attacksInOwnLastTurn, CR 508.1a) and the earlier turns' attacks,
 --     blocks and blocked attackers since each player's last upkeep
---     (declaredBeforeThisTurn, CR 503.1), by the object each entry names.
+--     (declaredBeforeThisTurn, CR 503.1) and each player's last combat's
+--     attacks (CR 506.1), by the object each entry names.
 --
 -- phasedOut and a crowning or planeswalk watch can never name a CANDIDATE
 -- through their keys in the one caller (Parun.Engine.Cost's mana-source window):
@@ -884,6 +885,10 @@ namedByRelation oid gs =
         || Foldable.any (Foldable.any (rollNames oid) . TurnRegisters.rollsThisTurn) parked
         || Foldable.any (Foldable.any (attackedLastTurnNames oid) . Game.attacksInOwnLastTurn gs) (GameState.seating gs)
         || Foldable.any (Foldable.any (declaredEarlierNames oid . LoggedEvent.event) . declaredBeforeThisTurn gs) (GameState.seating gs)
+        -- CR 500.11: with combats skipped, a player's last combat may lie before
+        -- both windows above. Proved by the scenario
+        -- cr-500-11-a-combat-before-a-skipped-one-makes-a-distinct-mana-source.
+        || Foldable.any (Foldable.any (attackedLastTurnNames oid) . Game.attacksInLog . Game.declarationWindow gs AttackedDuring.TheirLastCombat) (GameState.seating gs)
         -- CR 106.3: a unit naming its producer (ManaUnit.producer), in a pool
         -- or among what paid for an object (CR 601.2h).
         || Foldable.any (producedBy oid) (Map.elems (GameState.manaPool gs))

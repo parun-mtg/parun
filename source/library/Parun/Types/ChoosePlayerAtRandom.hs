@@ -2,6 +2,7 @@
 
 module Parun.Types.ChoosePlayerAtRandom where
 
+import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.SlotName as SlotName
 
@@ -17,6 +18,10 @@ import qualified Parun.Types.SlotName as SlotName
 -- shares, against CR 109.5's "you" -- the resolving controller.
 data ChoosePlayerAtRandom = MkChoosePlayerAtRandom
   { scope :: PlayerScope.PlayerScope,
-    slot :: SlotName.SlotName
+    slot :: SlotName.SlotName,
+    -- | Players left out of the pick, Parun.Types.ChoosePlayer's field over a
+    -- reference -- Territorial Hellkite's "that this creature didn't attack
+    -- during your last combat". One naming nobody excludes nobody.
+    excluding :: Maybe PlayerRef.PlayerRef
   }
   deriving (Eq, Ord, Show)

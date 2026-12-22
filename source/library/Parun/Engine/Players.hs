@@ -8,6 +8,7 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Binding as Binding
@@ -27,6 +28,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.LastKnown as LastKnown
+import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Player as Player
@@ -303,6 +305,11 @@ namedUncut given gs ref =
           fmap pure (slotObject given slot >>= (\x -> Map.lookup x (Combat.attackers (TurnRegisters.combat (GameState.turn gs)))) >>= attackedPlayer)
         -- Angel of Destiny's "each player this creature attacked this turn".
         PlayerRef.AttackedByBound (Just AttackedDuring.ThisTurn) slot -> fmap (\oid -> Set.toList (attackedThisTurnBy oid gs)) (slotObject given slot)
+        -- Territorial Hellkite's "didn't attack during your last combat".
+        PlayerRef.AttackedByBound (Just AttackedDuring.TheirLastCombat) slot -> do
+          pid <- you
+          oid <- slotObject given slot
+          Just (Set.toList (attackedAmong (Game.declarationWindow gs AttackedDuring.TheirLastCombat pid) oid))
         -- Unprinted: "attacked during its controller's last turn" or "since
         -- their last upkeep"; no tag decodes either (Parun.Codec.PlayerRef), so
         -- each names nobody.
@@ -357,17 +364,21 @@ namedUncut given gs ref =
           [] -> Nothing
           found -> Just (Foldable.concat found)
 
--- CR 508.1a / 508.1b: every player the turn's declarations sent the object at,
--- in any combat phase (CR 500.8); an attack on a planeswalker or battle names
--- nobody. Declarations only, Game.attacked's footing: CR 508.4's creature put
--- onto the battlefield attacking never attacked. The id is the object's own, so
--- one that changed zones since (CR 400.7) attacked nobody. Angel of Destiny's
--- scenarios prove each.
+-- CR 508.1a / 500.8: attackedAmong over the turn, in any of its combat phases.
 attackedThisTurnBy :: ObjectId.ObjectId -> GameState.GameState -> Set.Set PlayerId.PlayerId
-attackedThisTurnBy oid gs =
+attackedThisTurnBy oid gs = attackedAmong (Turn.eventsThisTurn gs) oid
+
+-- CR 508.1b / 508.6: every player this log's declarations sent the object at; an
+-- attack on a planeswalker or battle names nobody. Declarations only,
+-- Game.attacked's footing: CR 508.4's creature put onto the battlefield
+-- attacking never attacked. The id is the object's own, so one that changed
+-- zones since (CR 400.7) attacked nobody. Angel of Destiny's scenarios prove
+-- each.
+attackedAmong :: Seq.Seq LoggedEvent.LoggedEvent -> ObjectId.ObjectId -> Set.Set PlayerId.PlayerId
+attackedAmong events oid =
   Set.fromList
     ( do
-        row <- Foldable.toList (Game.attacksInLog (Turn.eventsThisTurn gs))
+        row <- Foldable.toList (Game.attacksInLog events)
         Monad.guard (AttackerDeclared.attacker row == oid)
         Maybe.maybeToList (attackedPlayer (AttackerDeclared.target row))
     )

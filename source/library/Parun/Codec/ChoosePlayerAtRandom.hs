@@ -2,9 +2,11 @@
 
 module Parun.Codec.ChoosePlayerAtRandom where
 
+import qualified Parun.Codec.PlayerRef as PlayerRef
 import qualified Parun.Codec.PlayerScope as PlayerScope
 import qualified Parun.Codec.SlotName as SlotName
 import qualified Parun.JsonCodec.Codec as Codec
+import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.ChoosePlayerAtRandom as ChoosePlayerAtRandom
 
@@ -19,3 +21,4 @@ codec =
     ChoosePlayerAtRandom.MkChoosePlayerAtRandom
       <$> Fields.required "scope" PlayerScope.codec ChoosePlayerAtRandom.scope
       <*> Fields.required "slot" SlotName.codec ChoosePlayerAtRandom.slot
+      <*> Fields.defaulted "excluding" Nothing (Common.maybe PlayerRef.codec) ChoosePlayerAtRandom.excluding

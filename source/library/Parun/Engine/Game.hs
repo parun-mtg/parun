@@ -61,6 +61,7 @@ import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.CombatPart as CombatPart
+import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.CommittedCrime as CommittedCrime
 import qualified Parun.Types.ComponentCard as ComponentCard
 import qualified Parun.Types.ControlChanged as ControlChanged
@@ -5254,8 +5255,8 @@ attacksInOwnLastTurn gs = attacksInLog . declarationWindow gs AttackedDuring.The
 -- CR 508.1a / 509.1a: the log a window relative to this player spans.
 -- TheirLastTurn is their own most recent turn's (lastTurnOf).
 --
--- Unprinted: PlayerScope.AttackedYou since an upkeep, and
--- Quantity.DeclaredDuring this turn or over no parts;
+-- Unprinted: PlayerScope.AttackedYou since an upkeep or during a last combat,
+-- and Quantity.DeclaredDuring during a last combat, this turn or over no parts;
 -- Parun.EffectLintSpec's "no card writes a combat-declaration window nothing
 -- prints" keeps them out of card data.
 declarationWindow :: GameState.GameState -> AttackedDuring.AttackedDuring -> PlayerId.PlayerId -> Seq.Seq LoggedEvent.LoggedEvent
@@ -5263,6 +5264,7 @@ declarationWindow gs during pid = case during of
   AttackedDuring.TheirLastTurn -> maybe Seq.empty PastTurn.events (lastTurnOf pid gs)
   AttackedDuring.ThisTurn -> Turn.eventsThisTurn gs
   AttackedDuring.SinceTheirLastUpkeep -> sinceLastUpkeep gs pid
+  AttackedDuring.TheirLastCombat -> lastCombat gs pid
 
 -- CR 503.1 / 608.2i: the game's log after the beginning of this player's most
 -- recent upkeep that has ended: the finished turns' logs (History.pastTurns),
@@ -5279,7 +5281,7 @@ declarationWindow gs during pid = case during of
 -- (docs/decisions/what-since-your-last-turn-ended-spans-before-your-first-turn.md).
 sinceLastUpkeep :: GameState.GameState -> PlayerId.PlayerId -> Seq.Seq LoggedEvent.LoggedEvent
 sinceLastUpkeep gs pid =
-  let logs = foldMap PastTurn.events (History.pastTurns (GameState.history gs)) <> Turn.eventsThisTurn gs
+  let logs = gameLog gs
       -- Newest first, so the scan stops at the upkeep it is after; `later`
       -- holds the players whose turns have begun a step since.
       scan later kept rest = case rest of
@@ -5290,6 +5292,32 @@ sinceLastUpkeep gs pid =
             | otherwise -> scan (Set.insert (StepBegan.player step) later) (entry : kept) older
           _ -> scan later (entry : kept) older
    in Seq.fromList (scan Set.empty [] (Foldable.toList (Seq.reverse logs)))
+
+-- CR 608.2i: every finished turn's log, then this turn's, oldest first.
+gameLog :: GameState.GameState -> Seq.Seq LoggedEvent.LoggedEvent
+gameLog gs = foldMap PastTurn.events (History.pastTurns (GameState.history gs)) <> Turn.eventsThisTurn gs
+
+-- CR 506.1 / 500.8 / 608.2i: the log of this player's most recent combat phase
+-- that has ended, none before their first. One in progress is not their "last",
+-- sinceLastUpkeep's reading; one with no attack declared is, Territorial
+-- Hellkite's ruling. A combat phase is theirs when its turn is (CR 805.4), and
+-- another player's between is no part of it. Proved by the
+-- territorial-hellkite scenarios.
+lastCombat :: GameState.GameState -> PlayerId.PlayerId -> Seq.Seq LoggedEvent.LoggedEvent
+lastCombat gs pid =
+  -- Newest first: `ended` once a step after the combat being read is seen,
+  -- `kept` the events since the last step read as outside it.
+  let scan ended kept rest = case rest of
+        [] -> []
+        entry : older -> case LoggedEvent.event entry of
+          GameEvent.StepBegan step -> case StepBegan.phase step of
+            Phase.Combat CombatStep.BeginningOfCombat
+              | ended && Turn.sharesTurn gs pid (StepBegan.player step) -> kept
+              | otherwise -> scan True [] older
+            Phase.Combat _ -> scan ended (entry : kept) older
+            _ -> scan True [] older
+          _ -> scan ended (entry : kept) older
+   in Seq.fromList (scan False [] (Foldable.toList (Seq.reverse (gameLog gs))))
 
 -- CR 508.1a / 509.1a / 509.1h: did this object play one of these parts in
 -- combat in this player's window? Giant Turtle's "if it attacked during your
