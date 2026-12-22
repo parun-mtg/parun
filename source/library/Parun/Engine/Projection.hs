@@ -798,8 +798,9 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
                   -- in data/scenarios proves it.
                   PC.grantedRuleAbilities = wiped (PC.grantedRuleAbilities pc),
                   -- The same for what a stored grant or a sticker gave;
+                  -- garruk-s-ultimate-costs-a-creature-ruxa-s-bonus and
                   -- whipgrass-entangler-s-target-loses-muraganda-petroglyphs-bonus
-                  -- in data/scenarios proves the rule abilities' half.
+                  -- in data/scenarios prove the two.
                   PC.storedStaticAbilities = wiped (PC.storedStaticAbilities pc),
                   PC.storedRuleAbilities = wiped (PC.storedRuleAbilities pc),
                   -- CR 305.6's intrinsic mana ability has no list here to empty, so
