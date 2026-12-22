@@ -293,6 +293,7 @@ abilityTriggeredOf event = case event of
   GameEvent.LifeGained {} -> Nothing
   GameEvent.CountersPut {} -> Nothing
   GameEvent.PlayerCountersPut {} -> Nothing
+  GameEvent.PlayerCountersRemoved {} -> Nothing
   GameEvent.CountersRemoved {} -> Nothing
   GameEvent.ControlChanged {} -> Nothing
   GameEvent.VentureMarkerEntered {} -> Nothing

@@ -9,8 +9,8 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.PlayerCounterTally as PlayerCounterTally
 
 -- | A bare object keyed by the record's field names, replacing the two-element
--- array this payload used to be (#1464). The tag that picks it is
--- Parun.Codec.Quantity's "PlayerCounters", which this module is deliberately not
+-- array this payload used to be (#1464). The tags that pick it are
+-- Parun.Codec.Quantity's "CountersLostThisTurn" and "PlayerCounters", which this module is deliberately not
 -- named after -- see Parun.Types.PlayerCounterTally.
 codec :: Codec.Codec PlayerCounterTally.PlayerCounterTally
 codec =

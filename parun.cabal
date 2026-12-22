@@ -1670,6 +1670,8 @@ library
     Parun.Codec.PlayerCountersAreSpec
     Parun.Codec.PlayerCountersPlaced
     Parun.Codec.PlayerCountersPlacedSpec
+    Parun.Codec.PlayerCountersRemoved
+    Parun.Codec.PlayerCountersRemovedSpec
     Parun.Codec.PlayerCountersSpec
     Parun.Codec.PlayerCounterTally
     Parun.Codec.PlayerCounterTallySpec
@@ -3694,6 +3696,7 @@ library
     Parun.Types.PlayerCounters
     Parun.Types.PlayerCountersAre
     Parun.Types.PlayerCountersPlaced
+    Parun.Types.PlayerCountersRemoved
     Parun.Types.PlayerCounterTally
     Parun.Types.PlayerDesignation
     Parun.Types.PlayerDesignationTally

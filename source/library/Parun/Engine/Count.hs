@@ -1288,6 +1288,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.Destroyed _ -> Nothing
   -- CR 122.1's counters on a player name no object.
   GameEvent.PlayerCountersPut {} -> Nothing
+  GameEvent.PlayerCountersRemoved {} -> Nothing
   -- CR 122 / 608.2i: the placement's arm above run backwards -- the object as
   -- the counters left, under the controller it had then (the scenario
   -- churning-reservoir-stays-inactive-after-an-opponent-s-oil-counter-is-removed-even-once-stolen).

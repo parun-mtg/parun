@@ -116,6 +116,7 @@ import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerActsTrigger as PlayerActsTrigger
 import qualified Parun.Types.PlayerCountersPlaced as PlayerCountersPlaced
+import qualified Parun.Types.PlayerCountersRemoved as PlayerCountersRemoved
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerIsDealtDamage as PlayerIsDealtDamage
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -200,11 +201,12 @@ castX gs spell = Maybe.fromMaybe 0 (Game.lookupObject spell gs >>= Binding.amoun
 -- CR 122: the object or player a counter event names and how many counters
 -- moved, on or off. Each record exists only where its count changed
 -- (GameEvent.CountersPut, GameEvent.PlayerCountersPut,
--- GameEvent.CountersRemoved), so the saturating difference is never 0.
+-- GameEvent.PlayerCountersRemoved, GameEvent.CountersRemoved), so the saturating difference is never 0.
 countersMovedOn :: GameEvent.GameEvent -> Maybe (Either PlayerId.PlayerId ObjectId.ObjectId, Numeric.Natural.Natural)
 countersMovedOn event = case event of
   GameEvent.CountersPut placed -> Just (Right (CountersPlaced.object placed), Natural.minusSaturating (CountersPlaced.after placed) (CountersPlaced.before placed))
   GameEvent.PlayerCountersPut placed -> Just (Left (PlayerCountersPlaced.player placed), Natural.minusSaturating (PlayerCountersPlaced.after placed) (PlayerCountersPlaced.before placed))
+  GameEvent.PlayerCountersRemoved removed -> Just (Left (PlayerCountersRemoved.player removed), PlayerCountersRemoved.amount removed)
   GameEvent.CountersRemoved change -> Just (Right (CounterChange.object change), Natural.minusSaturating (CounterChange.before change) (CounterChange.after change))
   _ -> Nothing
 

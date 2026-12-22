@@ -43,7 +43,9 @@ import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
+import qualified Parun.Types.PlayerCountersRemoved as PlayerCountersRemoved
 import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as PC
@@ -384,6 +386,20 @@ removeCountersPure oid kind n gs
               case Projection.objectSnapshot oid gs of
                 Just snapshot | before > 0 -> Record.recordEvent (GameEvent.CountersRemoved (CounterChange.MkCounterChange oid kind before after snapshot)) dropped
                 _ -> gs
+
+-- CR 122.1 / 810.10b: remove up to this many counters of this kind from this
+-- player, floored at what they have, off the team's shared count where every
+-- sharer holds it (Game.counterSharers), recording GameEvent.PlayerCountersRemoved
+-- for the player named, where any came off. The count removed, then the result.
+-- Every removal of a player's counters goes through here, paid (CR 107.14) or not.
+removePlayerCounters :: PlayerCounterKind.PlayerCounterKind -> PlayerId.PlayerId -> Natural.Type.Natural -> GameState.GameState -> (Natural.Type.Natural, GameState.GameState)
+removePlayerCounters kind pid n gs =
+  let held = maybe 0 (Map.findWithDefault 0 kind . Player.counters) (Map.lookup pid (GameState.players gs))
+      lost = min held n
+      lose p = p {Player.counters = Map.adjust (\had -> had - min had lost) kind (Player.counters p)}
+      dropped = gs {GameState.players = Foldable.foldl' (flip (Map.adjust lose)) (GameState.players gs) (Game.counterSharers kind pid gs)}
+      removed = PlayerCountersRemoved.MkPlayerCountersRemoved {PlayerCountersRemoved.player = pid, PlayerCountersRemoved.kind = kind, PlayerCountersRemoved.amount = lost}
+   in if lost == 0 then (0, gs) else (lost, Record.recordEvent (GameEvent.PlayerCountersRemoved removed) dropped)
 
 -- CR 101.2 / 514.2: `pid` can't get counters of `kind` until cleanup, a
 -- CounterR's barsAdditional. The row's controller controls the effect, the

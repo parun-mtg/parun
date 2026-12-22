@@ -1221,6 +1221,7 @@ quantityNames asking x =
           TurnTally.LandsPlayed excluding
             | Set.null excluding -> mempty
             | otherwise -> history asking HistoryRead.LandPlays
+          TurnTally.CountersLost _ -> history asking HistoryRead.CounterMoves
         Quantity.LifeChanged tally -> turnHistory asking (LifeTally.turn tally) (case LifeTally.direction tally of LifeDirection.Gained -> HistoryRead.LifeGains; LifeDirection.Lost -> HistoryRead.LifeLosses)
         Quantity.PlayersDealtDamage tally -> turnHistory asking (DamageTally.turn tally) HistoryRead.Damage
         Quantity.DamageDealtToPlayersThisTurn _ -> history asking HistoryRead.Damage

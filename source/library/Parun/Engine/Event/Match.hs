@@ -1280,6 +1280,7 @@ anyTriggerReads event = case event of
   GameEvent.AbilityActivated {} -> True
   GameEvent.CountersPut {} -> True
   GameEvent.PlayerCountersPut {} -> True
+  GameEvent.PlayerCountersRemoved {} -> False
   GameEvent.CountersRemoved {} -> True
   GameEvent.HalfUnlocked {} -> True
   GameEvent.TurnedFaceUp {} -> True

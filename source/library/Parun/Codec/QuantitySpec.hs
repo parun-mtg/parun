@@ -848,6 +848,13 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       (Quantity.Tallied (TurnTally.LandsPlayed (Set.singleton Zone.Hand)) (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"LandsPlayedThisTurn\",\"value\":{\"excluding\":[\"Hand\"],\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
+  -- CR 107.14 / 122.1, Izzet Generatorium's.
+  Spec.it s "CountersLostThisTurn" $
+    Common.assertCodec
+      s
+      Quantity.codec
+      (Quantity.Tallied (TurnTally.CountersLost PlayerCounterKind.Energy) (PlayerRef.Relative PlayerRelation.You))
+      " {\"type\":\"CountersLostThisTurn\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"kind\":\"Energy\"}} "
   -- CR 119.3: the tally's record, whose own spec covers its fields. Fortifying
   -- Draught's is this turn's gain; First Response's last turn's loss.
   Spec.it s "LifeChanged" $ do

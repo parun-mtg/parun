@@ -67,6 +67,7 @@ import qualified Parun.Types.DiscardTally as DiscardTally
 import qualified Parun.Types.DiscardWay as DiscardWayType
 import qualified Parun.Types.Filter as FilterType
 import qualified Parun.Types.PlayerAction as PlayerActionType
+import qualified Parun.Types.PlayerCounterTally as PlayerCounterTallyType
 import qualified Parun.Types.PlayerRecord as PlayerRecord
 import qualified Parun.Types.PlayerRef as PlayerRefType
 import qualified Parun.Types.Quantity as Quantity
@@ -235,6 +236,7 @@ codec =
       Arm.payload "DilemmasFacedThisTurn" PlayerRef.codec (Quantity.Tallied TurnTally.DilemmasFaced) (\x -> case x of Quantity.Tallied TurnTally.DilemmasFaced y -> Just y; _ -> Nothing),
       Arm.payload "CrimesCommittedThisTurn" PlayerRef.codec (Quantity.Tallied TurnTally.CrimesCommitted) (\x -> case x of Quantity.Tallied TurnTally.CrimesCommitted y -> Just y; _ -> Nothing),
       Arm.payload "LandsPlayedThisTurn" landsPlayedCodec (\(excluding, ref) -> Quantity.Tallied (TurnTally.LandsPlayed excluding) ref) (\x -> case x of Quantity.Tallied (TurnTally.LandsPlayed excluding) ref -> Just (excluding, ref); _ -> Nothing),
+      Arm.payload "CountersLostThisTurn" PlayerCounterTally.codec (\(PlayerCounterTallyType.MkPlayerCounterTally ref kind) -> Quantity.Tallied (TurnTally.CountersLost kind) ref) (\x -> case x of Quantity.Tallied (TurnTally.CountersLost kind) ref -> Just (PlayerCounterTallyType.MkPlayerCounterTally ref kind); _ -> Nothing),
       -- CR 119.3's life gained, with only a PlayerRef on the wire for
       -- DilemmasFacedThisTurn's reason above. What is SUMMED is the amounts and
       -- not the events, which is the arm's own reading rather than anything on
@@ -446,6 +448,7 @@ tagOf x = case x of
   Quantity.Tallied TurnTally.DilemmasFaced _ -> "DilemmasFacedThisTurn"
   Quantity.Tallied TurnTally.CrimesCommitted _ -> "CrimesCommittedThisTurn"
   Quantity.Tallied TurnTally.LandsPlayed {} _ -> "LandsPlayedThisTurn"
+  Quantity.Tallied TurnTally.CountersLost {} _ -> "CountersLostThisTurn"
   Quantity.LifeChanged {} -> "LifeChanged"
   Quantity.PlayersDealtDamage {} -> "PlayersDealtDamage"
   Quantity.DamageDealtToPlayersThisTurn {} -> "DamageDealtToPlayersThisTurn"

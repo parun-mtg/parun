@@ -111,6 +111,7 @@ import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCountersPlaced as PlayerCountersPlaced
+import qualified Parun.Types.PlayerCountersRemoved as PlayerCountersRemoved
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.Recipient as Recipient
@@ -423,6 +424,12 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
       GameEvent.codec
       (GameEvent.PlayerCountersPut (PlayerCountersPlaced.MkPlayerCountersPlaced (PlayerId.MkPlayerId 1) (PlayerId.MkPlayerId 2) PlayerCounterKind.Poison 0 3))
       " {\"type\":\"PlayerCountersPut\",\"value\":{\"putter\":1,\"player\":2,\"kind\":\"Poison\",\"before\":0,\"after\":3}} "
+  Spec.it s "PlayerCountersRemoved" $
+    Common.assertCodec
+      s
+      GameEvent.codec
+      (GameEvent.PlayerCountersRemoved (PlayerCountersRemoved.MkPlayerCountersRemoved (PlayerId.MkPlayerId 2) PlayerCounterKind.Energy 3))
+      " {\"type\":\"PlayerCountersRemoved\",\"value\":{\"player\":2,\"kind\":\"Energy\",\"amount\":3}} "
   -- CR 310.12b's record, and the pair runs the other way: before > after.
   Spec.it s "CountersRemoved" $
     Common.assertCodec

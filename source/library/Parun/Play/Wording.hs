@@ -123,6 +123,7 @@ import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCountersPlaced as PlayerCountersPlaced
+import qualified Parun.Types.PlayerCountersRemoved as PlayerCountersRemoved
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
@@ -840,6 +841,7 @@ event naming reader view logged =
         GameEvent.AbilityCountered c -> said [name (Countering.countered c), Text.pack "is countered"]
         GameEvent.CountersPut c -> said [acts naming reader (CountersPlaced.putter c) "puts", counters (less (CountersPlaced.after c) (CountersPlaced.before c)) (CountersPlaced.kind c), Text.pack "on", name (CountersPlaced.object c)]
         GameEvent.PlayerCountersPut c -> said [acts naming reader (PlayerCountersPlaced.putter c) "puts", count (less (PlayerCountersPlaced.after c) (PlayerCountersPlaced.before c)) (Char.toLower <$> show (PlayerCountersPlaced.kind c) <> " counter"), Text.pack "on", if PlayerCountersPlaced.player c == PlayerCountersPlaced.putter c && reader == Just (PlayerCountersPlaced.putter c) then Text.pack "yourself" else objective naming reader (PlayerCountersPlaced.player c)]
+        GameEvent.PlayerCountersRemoved c -> said [acts naming reader (PlayerCountersRemoved.player c) "loses", count (PlayerCountersRemoved.amount c) (Char.toLower <$> show (PlayerCountersRemoved.kind c) <> " counter")]
         GameEvent.CountersRemoved c ->
           let n = less (CounterChange.before c) (CounterChange.after c)
            in said [counters n (CounterChange.kind c), Text.pack (if n == 1 then "is removed from" else "are removed from"), name (CounterChange.object c)]
