@@ -19,4 +19,6 @@ data SourcePlayer
     LastChoseWord Natural.Natural
   | -- | CR 508.5: the defending player of the attacking source, or of the attack it was removed from.
     Defending
+  | -- | CR 508.1b: the players the source has attacked this turn, not a planeswalker's controller or a battle's protector (Bloodthirster).
+    AttackedThisTurn
   deriving (Eq, Ord, Show)

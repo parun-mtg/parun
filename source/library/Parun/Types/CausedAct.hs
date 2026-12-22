@@ -9,4 +9,6 @@ data CausedAct
     Discard
   | -- | CR 701.21: sacrificing a permanent.
     Sacrifice
+  | -- | CR 701.13: exiling an object.
+    Exile
   deriving (Bounded, Enum, Eq, Ord, Show)

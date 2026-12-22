@@ -97,6 +97,7 @@ import qualified Parun.Types.CantBeBlockedBy as CantBeBlockedBy
 import qualified Parun.Types.CantBlockCreatures as CantBlockCreatures
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardAbilities as CardAbilities
+import qualified Parun.Types.CardGuess as CardGuess
 import qualified Parun.Types.CardTally as CardTally
 import qualified Parun.Types.CardsFromHand as CardsFromHand
 import qualified Parun.Types.CastFrom as CastFrom
@@ -300,6 +301,7 @@ import qualified Parun.Types.ForEachNumber as ForEachNumber
 import qualified Parun.Types.ForbidAttack as ForbidAttack
 import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
 import qualified Parun.Types.ForbiddenAct as ForbiddenAct
+import qualified Parun.Types.ForbiddenCausing as ForbiddenCausing
 import qualified Parun.Types.ForbiddenPayment as ForbiddenPayment
 import qualified Parun.Types.ForetellCost as ForetellCost
 import qualified Parun.Types.FreeCast as FreeCast
@@ -317,6 +319,7 @@ import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Grouping as Grouping
 import qualified Parun.Types.Guess as Guess
+import qualified Parun.Types.GuessSubject as GuessSubject
 import qualified Parun.Types.HandAction as HandAction
 import qualified Parun.Types.HexproofExemption as HexproofExemption
 import qualified Parun.Types.HistoryRead as HistoryRead
@@ -398,6 +401,7 @@ import qualified Parun.Types.NextStepOf as NextStepOf
 import qualified Parun.Types.NextWindowOf as NextWindowOf
 import qualified Parun.Types.Ninjutsu as Ninjutsu
 import qualified Parun.Types.NoteKind as NoteKind
+import qualified Parun.Types.NumberGuess as NumberGuess
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectDamage as ObjectDamage
 import qualified Parun.Types.ObjectId as ObjectId
@@ -448,6 +452,7 @@ import qualified Parun.Types.PlayerIsDealtDamage as PlayerIsDealtDamage
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
+import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlayerSlot as PlayerSlot
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.PlayersActCost as PlayersActCost
@@ -525,6 +530,7 @@ import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SlotStep as SlotStep
 import qualified Parun.Types.SourceDealtDamage as SourceDealtDamage
+import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.SpecialAction as SpecialAction
 import qualified Parun.Types.SpeedDecrease as SpeedDecrease
 import qualified Parun.Types.SpellCast as SpellCast
@@ -1462,8 +1468,8 @@ effectChildren c effect = case effect of
   Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom pool named) -> fmap (Effect.ChoosePlayerAtRandom . ChoosePlayerAtRandom.MkChoosePlayerAtRandom pool) (onSlot c named)
   Effect.ChooseDamageSource (ChooseDamageSource.MkChooseDamageSource filter_ named) -> fmap Effect.ChooseDamageSource (ChooseDamageSource.MkChooseDamageSource <$> onFilter c filter_ <*> onSlot c named)
   Effect.ChooseCastSpell (ChooseCastSpell.MkChooseCastSpell filter_ caster cast) -> fmap Effect.ChooseCastSpell (ChooseCastSpell.MkChooseCastSpell <$> onFilter c filter_ <*> onSlot c caster <*> onSlot c cast) <* onLooksBack c HistoryRead.Casts
-  Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents permanents named pileChooser rest linked) ->
-    fmap Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents <$> onChosenPermanents c permanents <*> onSlot c named <*> traverse (onPlayer c) pileChooser <*> traverse (onSlot c) rest <*> pure linked)
+  Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents permanents named pileChooser rest linked act) ->
+    fmap Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents <$> onChosenPermanents c permanents <*> onSlot c named <*> traverse (onPlayer c) pileChooser <*> traverse (onSlot c) rest <*> pure linked <*> pure act)
   Effect.ChooseGroup (ChooseGroup.MkChooseGroup among named about chooser selection) -> fmap Effect.ChooseGroup (ChooseGroup.MkChooseGroup <$> groupingChildren c among <*> onSlot c named <*> traverse (onObjectRef c) about <*> onPlayer c chooser <*> pure selection)
   Effect.RollDie (RollDie.MkRollDie sides count ignore modifier reading named other roller extreme store) ->
     fmap
@@ -1483,8 +1489,19 @@ effectChildren c effect = case effect of
   Effect.RerollStoredResults named -> fmap Effect.RerollStoredResults (onSlot c named)
   Effect.FlipCoin (FlipCoin.MkFlipCoin count reading named misses flipper each) ->
     fmap Effect.FlipCoin (FlipCoin.MkFlipCoin <$> (case count of FlipCount.Coins coins -> FlipCount.Coins <$> onQuantity c coins; FlipCount.UntilLoss (FlipStop.AtLossOrCount coins) -> FlipCount.UntilLoss . FlipStop.AtLossOrCount <$> onQuantity c coins; FlipCount.UntilLoss stop -> pure (FlipCount.UntilLoss stop)) <*> pure reading <*> onSlot c named <*> traverse (onSlot c) misses <*> onPlayer c flipper <*> traverse (onObjectRef c) each)
-  Effect.Guess (Guess.MkGuess subject over named guesser proposition right) ->
-    fmap Effect.Guess (Guess.MkGuess <$> onObjectRef c subject <*> pure over <*> onSlot c named <*> onPlayer c guesser <*> onFilter c proposition <*> onSlot c right)
+  Effect.Guess (Guess.MkGuess subject guesser right) ->
+    fmap
+      Effect.Guess
+      ( Guess.MkGuess
+          <$> ( case subject of
+                  GuessSubject.Cards (CardGuess.MkCardGuess cards over named proposition) ->
+                    fmap GuessSubject.Cards (CardGuess.MkCardGuess <$> onObjectRef c cards <*> pure over <*> onSlot c named <*> onFilter c proposition)
+                  GuessSubject.SecretNumber (NumberGuess.MkNumberGuess least most named) ->
+                    fmap GuessSubject.SecretNumber (NumberGuess.MkNumberGuess least most <$> onSlot c named)
+              )
+          <*> onPlayer c guesser
+          <*> onSlot c right
+      )
   Effect.ExileHandThenDraw -> pure effect
   Effect.Note kind ->
     fmap
@@ -1499,8 +1516,8 @@ effectChildren c effect = case effect of
           AnotherCounter.EachKind each -> AnotherCounter.EachKind <$> onSlotStep each
           AnotherCounter.ChosenKind chosen -> AnotherCounter.ChosenKind <$> onSlotStep chosen
      in fmap Effect.Proliferate (traverse anotherCounter targeted)
-  Effect.ChooseCardName (ChooseCardName.MkChooseCardName who restriction among selection) ->
-    fmap Effect.ChooseCardName (ChooseCardName.MkChooseCardName <$> onPlayer c who <*> onFilter c restriction <*> traverse (onSlot c) among <*> pure selection)
+  Effect.ChooseCardName (ChooseCardName.MkChooseCardName who restriction among selection earlier) ->
+    fmap Effect.ChooseCardName (ChooseCardName.MkChooseCardName <$> onPlayer c who <*> onFilter c restriction <*> traverse (onSlot c) among <*> pure selection <*> pure earlier)
   Effect.ChooseQuality (ChooseQuality.MkChooseQuality quality linked secret chooser) -> fmap Effect.ChooseQuality (ChooseQuality.MkChooseQuality <$> chosenQualityChildren (onSubtype c) (onColor c) (onFilter c) quality <*> pure linked <*> pure secret <*> qualityChooserChildren (onPlayer c) chooser)
   Effect.Bolster quantity -> fmap Effect.Bolster (onQuantity c quantity)
   Effect.Adapt quantity -> fmap Effect.Adapt (onQuantity c quantity)
@@ -1817,7 +1834,7 @@ triggerConditionChildren c condition = case condition of
   TriggerCondition.Enters (EntersTrigger.MkEntersTrigger permanent batching) -> fmap TriggerCondition.Enters (EntersTrigger.MkEntersTrigger <$> actingChildren c permanent <*> pure batching)
   TriggerCondition.StepBegins step -> fmap TriggerCondition.StepBegins (stepBeginsChildren c step)
   TriggerCondition.StateIs (StateTrigger.MkStateTrigger subject state) -> fmap TriggerCondition.StateIs (StateTrigger.MkStateTrigger <$> actingChildren c subject <*> triggerState c state)
-  TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger actor kind recipients atLeast frequency batching) -> (\renamed qualified often -> TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger renamed kind qualified atLeast often batching)) <$> actingChildren c actor <*> traverseSet (damageRecipientChildren (triggerPlayer c) (triggerFilter c)) recipients <*> triggerFrequency c HistoryRead.Damage frequency
+  TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger actor kind recipients comparison amount frequency batching) -> (\renamed qualified often -> TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger renamed kind qualified comparison amount often batching)) <$> actingChildren c actor <*> traverseSet (damageRecipientChildren (triggerPlayer c) (triggerFilter c)) recipients <*> triggerFrequency c HistoryRead.Damage frequency
   TriggerCondition.IsDealtDamage (PermanentIsDealtDamage.MkPermanentIsDealtDamage (DealtDamage.MkDealtDamage recipient kind by) batching wholeBatch excess atLeast frequency) ->
     (\renamed often -> TriggerCondition.IsDealtDamage (PermanentIsDealtDamage.MkPermanentIsDealtDamage (DealtDamage.MkDealtDamage renamed kind by) batching wholeBatch excess atLeast often)) <$> actingChildren c recipient <*> triggerFrequency c HistoryRead.Damage frequency
   TriggerCondition.PlayerIsDealtDamage (PlayerIsDealtDamage.MkPlayerIsDealtDamage dealt orTheirPlaneswalkers batching turn) -> fmap (TriggerCondition.PlayerIsDealtDamage . PlayerIsDealtDamage.MkPlayerIsDealtDamage dealt orTheirPlaneswalkers batching) (triggerTurn c turn)
@@ -2631,7 +2648,8 @@ playerEffectChildren c effect = case effect of
     ForbiddenAct.LoseLife -> pure effect
     ForbiddenAct.MoreThanEachTurn {} -> pure effect
     ForbiddenAct.BecomeMonarch -> pure effect
-    ForbiddenAct.CausedTo {} -> pure effect
+    ForbiddenAct.CausedTo (ForbiddenCausing.MkForbiddenCausing act cause kind matching) ->
+      PlayerEffect.Cant . ForbiddenAct.CausedTo . ForbiddenCausing.MkForbiddenCausing act cause kind <$> playerFilter c matching
   PlayerEffect.Precluded _ -> pure effect
   PlayerEffect.Shows grant -> (\matching -> PlayerEffect.Shows grant {Shows.matching = matching}) <$> traverse (playerFilter c) (Shows.matching grant)
   PlayerEffect.RevealsDraw _ -> pure effect
@@ -2868,8 +2886,8 @@ chosenQualityChildren onListed onListedColor onCards quality = case quality of
 
 -- | One option an entering permanent may be (CR 208.2b).
 entryOptionChildren :: (Applicative f) => ReplacementChildren card ability effect f -> EntryOption.EntryOption -> f EntryOption.EntryOption
-entryOptionChildren c (EntryOption.MkEntryOption power toughness keywords subtypes) =
-  EntryOption.MkEntryOption power toughness <$> traverseSet (replacementKeyword c) keywords <*> traverseSet (replacementSubtype c) subtypes
+entryOptionChildren c (EntryOption.MkEntryOption power toughness keywords subtypes cardTypes) =
+  EntryOption.MkEntryOption power toughness <$> traverseSet (replacementKeyword c) keywords <*> traverseSet (replacementSubtype c) subtypes <*> pure cardTypes
 
 -- | The price an entering permanent's controller may pay to avoid entering tapped (CR 614.1c).
 entryPriceChildren :: (Applicative f) => ReplacementChildren card ability effect f -> EntryPrice.EntryPrice -> f EntryPrice.EntryPrice
@@ -3881,7 +3899,9 @@ data RuleChildren f = MkRuleChildren
     -- | The kind of counter a counter restriction or limit names (CR 122.1), whole.
     ruleCounterKind :: CounterKind.CounterKind Keyword.Keyword -> f (CounterKind.CounterKind Keyword.Keyword),
     -- | Which activated abilities an activation prohibition reaches, whole.
-    ruleActivations :: ActivationCriteria.ActivationCriteria Keyword.Keyword -> f (ActivationCriteria.ActivationCriteria Keyword.Keyword)
+    ruleActivations :: ActivationCriteria.ActivationCriteria Keyword.Keyword -> f (ActivationCriteria.ActivationCriteria Keyword.Keyword),
+    -- | The turn's history a rule's own player scope reads (playerScopeReads).
+    ruleLooksBack :: HistoryRead.HistoryRead -> f ()
   }
 
 -- | Every child of a rule left as it is: the base a walk overrides.
@@ -3894,8 +3914,29 @@ ruleLeaves =
       ruleQuantity = pure,
       ruleCost = pure,
       ruleCounterKind = pure,
-      ruleActivations = pure
+      ruleActivations = pure,
+      ruleLooksBack = const (pure ())
     }
+
+-- | CR 608.2i: the part of the turn's history deciding who is in this scope.
+playerScopeReads :: PlayerScope.PlayerScope -> Maybe HistoryRead.HistoryRead
+playerScopeReads players = case players of
+  PlayerScope.Related _ -> Nothing
+  PlayerScope.Superlative _ -> Nothing
+  PlayerScope.InRole _ -> Nothing
+  PlayerScope.NamedBySource which -> sourcePlayerReads which
+  PlayerScope.SourceOwner -> Nothing
+  PlayerScope.AttackedYou _ _ -> Just HistoryRead.Attacks
+
+-- | playerScopeReads for the players a source names.
+sourcePlayerReads :: SourcePlayer.SourcePlayer -> Maybe HistoryRead.HistoryRead
+sourcePlayerReads which = case which of
+  SourcePlayer.Enchanted -> Nothing
+  SourcePlayer.HostController -> Nothing
+  SourcePlayer.Chosen -> Nothing
+  SourcePlayer.LastChoseWord _ -> Nothing
+  SourcePlayer.Defending -> Nothing
+  SourcePlayer.AttackedThisTurn -> Just HistoryRead.Attacks
 
 -- | A RuleAbilities' children (CR 613.11), row by row.
 ruleAbilitiesChildren :: (Applicative f) => RuleChildren f -> RuleAbilities.RuleAbilities -> f RuleAbilities.RuleAbilities
@@ -4006,7 +4047,9 @@ data AffectedChildren f = MkAffectedChildren
     -- | How long a permission's card stays covered (CR 611.3d), whole.
     affectedDuration :: Duration.Duration -> f Duration.Duration,
     -- | A matching arm's cast ordinal, whole; it reads the turn's casts.
-    affectedOrdinal :: TurnOrdinal.TurnOrdinal -> f TurnOrdinal.TurnOrdinal
+    affectedOrdinal :: TurnOrdinal.TurnOrdinal -> f TurnOrdinal.TurnOrdinal,
+    -- | The number a matching arm's Filter compares against.
+    affectedAmount :: Quantity.Quantity -> f Quantity.Quantity
   }
 
 -- | An Affected's children.
@@ -4015,7 +4058,7 @@ affectedChildren c affected = case affected of
   Affected.TheseObjects objects -> Affected.TheseObjects <$> affectedObjects c objects
   Affected.Matching filter_ -> Affected.Matching <$> affectedFilter c filter_
   Affected.MatchingAnywhere filter_ -> Affected.MatchingAnywhere <$> affectedFilter c filter_
-  Affected.MatchingOffBattlefield filter_ onlyNth -> Affected.MatchingOffBattlefield <$> affectedFilter c filter_ <*> traverse (affectedOrdinal c) onlyNth
+  Affected.MatchingOffBattlefield filter_ onlyNth amount -> Affected.MatchingOffBattlefield <$> affectedFilter c filter_ <*> traverse (affectedOrdinal c) onlyNth <*> traverse (affectedAmount c) amount
   Affected.Attached -> pure affected
   Affected.AttachedPlayerControls filter_ -> Affected.AttachedPlayerControls <$> affectedFilter c filter_
   Affected.PlayedThisWay duration -> Affected.PlayedThisWay <$> affectedDuration c duration
@@ -4174,7 +4217,7 @@ combatRestrictionChildren c restriction =
         CombatRestriction.CantBlockCreatures (CantBlockCreatures.MkCantBlockCreatures affected attackers unless name) ->
           fmap CombatRestriction.CantBlockCreatures (CantBlockCreatures.MkCantBlockCreatures <$> ruleAffected c affected <*> ruleFilter c attackers <*> traverse (ruleCondition c) unless <*> pure name)
         CombatRestriction.CantAttackPlayer (CantAttackPlayer.MkCantAttackPlayer affected defenders kinds unless name) ->
-          fmap CombatRestriction.CantAttackPlayer (CantAttackPlayer.MkCantAttackPlayer <$> ruleAffected c affected <*> pure defenders <*> pure kinds <*> traverse (ruleCondition c) unless <*> pure name)
+          fmap CombatRestriction.CantAttackPlayer (CantAttackPlayer.MkCantAttackPlayer <$> ruleAffected c affected <*> (defenders <$ Foldable.traverse_ (ruleLooksBack c) (playerScopeReads defenders)) <*> pure kinds <*> traverse (ruleCondition c) unless <*> pure name)
         CombatRestriction.CantAttackAlone x -> CombatRestriction.CantAttackAlone <$> aloneUnlessChildren x
         CombatRestriction.CantAttackMoreThan (AttackLimitUnless.MkAttackLimitUnless limit defenders unless) ->
           fmap CombatRestriction.CantAttackMoreThan (AttackLimitUnless.MkAttackLimitUnless limit defenders <$> traverse (ruleCondition c) unless)

@@ -1,17 +1,19 @@
 {-# LANGUAGE Safe #-}
 
--- CR 702.3b / 302.6 / 514.2 / 702.9b / 702.28b / 702.14c / 509.1a / 508.1f / 613.11:
+-- CR 702.3b / 302.6 / 514.2 / 702.9b / 702.28b / 702.14c / 509.1a / 508.1f / 122.2 / 613.11:
 -- the continuous effects that let a creature attack past defender or summoning
 -- sickness, block past flying, shadow, landwalk or being tapped, have its {T}
 -- and {Q} abilities activated past summoning sickness, keep its damage
--- through cleanup, or attack without tapping. Printed rows and the rows a
+-- through cleanup, attack without tapping, or keep its counters as it changes
+-- zones. Printed rows and the rows a
 -- resolution stored (Parun.Types.ActiveRuleWaiver) alike. One of the modules on the axis CR 613.11 reaches past
 -- the layer system, alongside Parun.Engine.BlockPermission and
 -- Parun.Engine.CombatRestriction; none is a layer.
 --
 -- The only reader of Parun.Types.RulePermission. Parun.Engine.Combat,
--- Parun.Engine.Cost and Parun.Engine.Damage ask for a map of waivers, or a set
--- of block pairs, and never learn which card produced one.
+-- Parun.Engine.Cost, Parun.Engine.Damage and Parun.Engine.Event.Carry ask for a
+-- map of waivers, a set of block pairs or a yes, and never learn which card
+-- produced one.
 module Parun.Engine.RulePermission where
 
 import qualified Control.Monad as Monad
@@ -74,6 +76,17 @@ blockWaivedBy select blockers attackers gs = Map.fromListWith Set.union $ do
   Monad.guard (Maybe.maybe True (Filter.matches (Projection.pairwiseContext gs blocker) (Projection.viewOfObject attacker gs)) wanted)
   pure ((blocker, attacker), Set.singleton picked)
 
+-- CR 122.2: does an ability of `oid` keep its counters on it as it leaves the
+-- zone it is in on `gs`? Asked of the object's OWN rows alone, wherever it is:
+-- the ability works "only if it has that ability in the zone it's moving from"
+-- (Skullbriar, the Walking Grave's ruling, 2011-09-22).
+--
+-- Unprinted: a permission keeping another object's counters, which
+-- Parun.FilterPositionLintSpec's "CR 122.2 no card keeps the counters on
+-- another object" keeps out of card data.
+keepsCounters :: ObjectId.ObjectId -> GameState.GameState -> Bool
+keepsCounters oid gs = Foldable.any (\(_, waiver, _, _) -> waiver == RuleWaiver.CounterLoss) (grantedBy [oid] [oid] gs)
+
 -- Every (candidate, waiver, reach, attackers) row in force: `waivers`' walk,
 -- the attackers filter under the source's CR 612.1 word swap. A stored row
 -- names neither a reach nor an attackers filter: Parun.Types.WaiveRule carries
@@ -84,6 +97,22 @@ blockWaivedBy select blockers attackers gs = Map.fromListWith Set.union $ do
 -- but the attack tap" keeps out of card data.
 granted :: [ObjectId.ObjectId] -> GameState.GameState -> [(ObjectId.ObjectId, RuleWaiver.RuleWaiver, Maybe (Set.Set (PlayerId.PlayerId, AttackTargetKind.AttackTargetKind)), Maybe (Filter.Type.Filter Keyword.Keyword))]
 granted candidates gs =
+  let -- CR 611.2c: a stored row's class and gate re-read live, CR 109.5's "you"
+      -- the STORED controller (Parun.Types.ActiveRuleWaiver). A gate naming a
+      -- source that left reads it gone, not its last known information
+      -- (docs/decisions/johans-waiver-lapses-once-johan-leaves-the-battlefield.md).
+      fromStored row =
+        let context = Projection.sourceContext gs (Just (ActiveRuleWaiver.controller row)) (ActiveRuleWaiver.source row)
+            holds = Condition.holds (Projection.fullView gs) context gs (ActiveRuleWaiver.source row)
+         in if Foldable.all holds (ActiveRuleWaiver.while row)
+              then (\candidate -> (candidate, ActiveRuleWaiver.waives row, Nothing, Nothing)) <$> filter (\candidate -> Filter.matches context (Projection.viewOfObject candidate gs) (ActiveRuleWaiver.affected row)) candidates
+              else []
+   in grantedBy (Set.toList (GameState.battlefield gs)) candidates gs
+        <> Foldable.concatMap fromStored (StoredEffects.ruleWaivers (GameState.stored gs))
+
+-- `granted`'s rows from the abilities of `sources` alone.
+grantedBy :: [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> GameState.GameState -> [(ObjectId.ObjectId, RuleWaiver.RuleWaiver, Maybe (Set.Set (PlayerId.PlayerId, AttackTargetKind.AttackTargetKind)), Maybe (Filter.Type.Filter Keyword.Keyword))]
+grantedBy sources candidates gs =
   let setEffs = Projection.setLandSubtypeEffects gs
       removed = Projection.abilityRemoval gs
       -- One whole-board projection and one grant walk for the whole walk, both
@@ -96,7 +125,7 @@ granted candidates gs =
       grantedRules = Projection.grantedRuleAbilities gs
       fromGrant source = Foldable.concatMap (fromPermission source []) (RuleAbilities.rulePermissions (grantedRules source))
       fromPermanent source = case RuleAbilities.rulePermissions (Projection.ruleAbilitiesOf source gs) of
-        -- Every permanent in almost every game.
+        -- Every source in almost every game.
         [] -> []
         permissions ->
           if (Foldable.null setEffs || Projection.liveAfterLayers setEffs source gs)
@@ -139,15 +168,4 @@ granted candidates gs =
          in if gated source changes permission
               then (\candidate -> (candidate, waives, reach source permission, attackers)) <$> filter (named source (if Foldable.null changes then affected else Projection.rewriteAffected changes affected)) candidates
               else []
-      -- CR 611.2c: a stored row's class and gate re-read live, CR 109.5's "you"
-      -- the STORED controller (Parun.Types.ActiveRuleWaiver). A gate naming a
-      -- source that left reads it gone, not its last known information
-      -- (docs/decisions/johans-waiver-lapses-once-johan-leaves-the-battlefield.md).
-      fromStored row =
-        let context = Projection.sourceContext gs (Just (ActiveRuleWaiver.controller row)) (ActiveRuleWaiver.source row)
-            holds = Condition.holds (Projection.fullView gs) context gs (ActiveRuleWaiver.source row)
-         in if Foldable.all holds (ActiveRuleWaiver.while row)
-              then (\candidate -> (candidate, ActiveRuleWaiver.waives row, Nothing, Nothing)) <$> filter (\candidate -> Filter.matches context (Projection.viewOfObject candidate gs) (ActiveRuleWaiver.affected row)) candidates
-              else []
-   in Foldable.concatMap (\source -> fromPermanent source <> fromGrant source) (Set.toList (GameState.battlefield gs))
-        <> Foldable.concatMap fromStored (StoredEffects.ruleWaivers (GameState.stored gs))
+   in Foldable.concatMap (\source -> fromPermanent source <> fromGrant source) sources

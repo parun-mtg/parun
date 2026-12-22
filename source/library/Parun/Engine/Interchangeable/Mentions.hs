@@ -448,7 +448,8 @@ affectedNames asking =
         { Children.affectedObjects = \objects -> Const.Const (names asking (\x -> Foldable.elem x objects)),
           Children.affectedFilter = Const.Const . filterNames asking,
           Children.affectedDuration = Const.Const . durationNames asking,
-          Children.affectedOrdinal = \(TurnOrdinal.MkTurnOrdinal scope _) -> Const.Const (turnScopeNames asking scope <> history asking HistoryRead.Casts)
+          Children.affectedOrdinal = \(TurnOrdinal.MkTurnOrdinal scope _) -> Const.Const (turnScopeNames asking scope <> history asking HistoryRead.Casts),
+          Children.affectedAmount = Const.Const . quantityNames asking
         }
 
 aimedPlayersNames :: (Monoid r) => Asking r -> AimedPlayers.AimedPlayers -> r
@@ -571,8 +572,7 @@ objectRefVisitors asking =
 combatRestrictionNames :: (Monoid r) => Asking r -> CombatRestriction.CombatRestriction -> r
 combatRestrictionNames asking = Const.getConst . Children.combatRestrictionChildren (ruleVisitors asking)
 
--- Parun.Engine.Children's traversal at Const. No rule-affecting row reads the
--- history itself; those reads sit in its Conditions and Quantities.
+-- Parun.Engine.Children's traversal at Const.
 ruleVisitors :: (Monoid r) => Asking r -> Children.RuleChildren (Const.Const r)
 ruleVisitors asking =
   Children.MkRuleChildren
@@ -582,7 +582,8 @@ ruleVisitors asking =
       Children.ruleQuantity = Const.Const . quantityNames asking,
       Children.ruleCost = Const.Const . costNames asking (keywordNames asking),
       Children.ruleCounterKind = Const.Const . counterKindNames asking (keywordNames asking),
-      Children.ruleActivations = Const.Const . activationCriteriaNames asking
+      Children.ruleActivations = Const.Const . activationCriteriaNames asking,
+      Children.ruleLooksBack = Const.Const . history asking
     }
 
 -- Parun.Engine.Children's traversal at Const. No condition reads the history
@@ -600,7 +601,7 @@ conditionNames asking =
 controllerRelationNames :: (Monoid r) => Asking r -> ControllerRelation.ControllerRelation -> r
 controllerRelationNames asking x = case x of
   ControllerRelation.Related _ -> mempty
-  ControllerRelation.NamedBySource _ -> mempty
+  ControllerRelation.NamedBySource which -> foldMap (history asking) (Children.sourcePlayerReads which)
   ControllerRelation.InSlot slotName -> slotNames asking slotName
   ControllerRelation.Among _playerId -> mempty
   ControllerRelation.LeftOf anchor -> foldMap (slotNames asking) anchor
@@ -1165,7 +1166,7 @@ playerRefNames asking x = case x of
   PlayerRef.HoldersOfBound _holder _hop slotNames' -> foldMap (slotNames asking) slotNames'
   PlayerRef.OwnersOfExiledBy _exiledPile slotName -> slotNames asking slotName
   PlayerRef.PlayerHostOfBound slotName -> slotNames asking slotName
-  PlayerRef.AttackedByBound _during slotName -> slotNames asking slotName
+  PlayerRef.AttackedByBound during slotName -> slotNames asking slotName <> foldMap (const (history asking HistoryRead.Attacks)) during
   PlayerRef.HolderOfObject _holder objectId -> names asking (== objectId)
   PlayerRef.AtGrant inner -> playerRefNames asking inner
   PlayerRef.ChosenPlayerOfBound slotName choice -> slotNames asking slotName <> playerChoiceNames asking choice
@@ -1175,7 +1176,9 @@ playerRefNames asking x = case x of
   PlayerRef.Together refs -> foldMap (playerRefNames asking) refs
 
 playerStaticAbilityNames :: (Monoid r) => Asking r -> PlayerStaticAbility.PlayerStaticAbility -> r
-playerStaticAbilityNames asking = Const.getConst . Children.playerStaticAbilityChildren (abilityVisitors asking (const mempty) (const mempty) (const mempty))
+playerStaticAbilityNames asking x =
+  foldMap (history asking) (Children.playerScopeReads (PlayerStaticAbility.scope x))
+    <> Const.getConst (Children.playerStaticAbilityChildren (abilityVisitors asking (const mempty) (const mempty) (const mempty)) x)
 
 powerNames :: (Monoid r) => Asking r -> Power.Power -> r
 powerNames asking x = case x of

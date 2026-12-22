@@ -24,7 +24,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRestriction" $ do
       s
       EntryRestriction.codec
       ( EntryRestriction.MkEntryRestriction
-          (Affected.MatchingOffBattlefield (Filter.HasCardType CardType.Creature) Nothing)
+          (Affected.MatchingOffBattlefield (Filter.HasCardType CardType.Creature) Nothing Nothing)
           (Set.fromList [Zone.Library, Zone.Graveyard])
       )
       " {\"affected\":{\"type\":\"MatchingOffBattlefield\",\"value\":{\"matching\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}},\"origins\":[\"Library\",\"Graveyard\"]} "

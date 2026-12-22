@@ -14,6 +14,7 @@ import qualified Parun.Types.Activator as Activator
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Clause as Clause
+import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Copyability as Copyability
 import qualified Parun.Types.Cost as Cost
@@ -143,7 +144,8 @@ dealsCombatDamageToAPlayer =
       { DamageTrigger.actor = ActingPermanent.Self,
         DamageTrigger.kind = Just DamageKind.Combat,
         DamageTrigger.recipients = Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer)),
-        DamageTrigger.atLeast = 0,
+        DamageTrigger.comparison = Comparison.AtLeast,
+        DamageTrigger.amount = 0,
         DamageTrigger.frequency = TriggerFrequency.EveryTime,
         DamageTrigger.batching = Batching.EachOccurrence
       }

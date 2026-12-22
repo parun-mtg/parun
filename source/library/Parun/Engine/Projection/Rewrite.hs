@@ -158,7 +158,8 @@ rewriteAffected pairs =
         { Children.affectedObjects = pure,
           Children.affectedFilter = Identity.Identity . WordSwap.rewrite pairs,
           Children.affectedDuration = pure,
-          Children.affectedOrdinal = pure
+          Children.affectedOrdinal = pure,
+          Children.affectedAmount = Identity.Identity . rewriteQuantity pairs
         }
 
 -- CR 612.1's word swap over a PlayerEffect, rewriteModification's sibling
@@ -569,7 +570,8 @@ ruleRewrites pairs =
       -- A counter restriction's kind is left as it is.
       Children.ruleCounterKind = pure,
       -- An activation prohibition's criteria are left as they are.
-      Children.ruleActivations = pure
+      Children.ruleActivations = pure,
+      Children.ruleLooksBack = const (pure ())
     }
 
 -- CR 612.2a's name half, gated on both words being creature types -- CR 612.2

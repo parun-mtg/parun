@@ -415,6 +415,8 @@ library
     Parun.Codec.CardAbilitiesSpec
     Parun.Codec.CardArrivedIn
     Parun.Codec.CardArrivedInSpec
+    Parun.Codec.CardGuess
+    Parun.Codec.CardGuessSpec
     Parun.Codec.CardIdentity
     Parun.Codec.CardIdentitySpec
     Parun.Codec.CardName
@@ -937,6 +939,8 @@ library
     Parun.Codec.EachCardInGraveyardSpec
     Parun.Codec.EachCardInHiddenZone
     Parun.Codec.EachCardInHiddenZoneSpec
+    Parun.Codec.EarlierChoices
+    Parun.Codec.EarlierChoicesSpec
     Parun.Codec.Earthbend
     Parun.Codec.Echo
     Parun.Codec.EchoSpec
@@ -1102,6 +1106,8 @@ library
     Parun.Codec.ForbidBeingBlockedSpec
     Parun.Codec.ForbiddenAct
     Parun.Codec.ForbiddenActSpec
+    Parun.Codec.ForbiddenCausing
+    Parun.Codec.ForbiddenCausingSpec
     Parun.Codec.ForbiddenPayment
     Parun.Codec.ForbiddenPaymentSpec
     Parun.Codec.ForEach
@@ -1159,6 +1165,8 @@ library
     Parun.Codec.GuessOver
     Parun.Codec.GuessOverSpec
     Parun.Codec.GuessSpec
+    Parun.Codec.GuessSubject
+    Parun.Codec.GuessSubjectSpec
     Parun.Codec.HalfUnlocked
     Parun.Codec.HalfUnlockedSpec
     Parun.Codec.HandAction
@@ -1489,6 +1497,8 @@ library
     Parun.Codec.NumberClassSpec
     Parun.Codec.NumberFloor
     Parun.Codec.NumberFloorSpec
+    Parun.Codec.NumberGuess
+    Parun.Codec.NumberGuessSpec
     Parun.Codec.Object
     Parun.Codec.ObjectCount
     Parun.Codec.ObjectCountSpec
@@ -2976,6 +2986,7 @@ library
     Parun.Types.Card
     Parun.Types.CardAbilities
     Parun.Types.CardArrivedIn
+    Parun.Types.CardGuess
     Parun.Types.CardIdentity
     Parun.Types.CardName
     Parun.Types.CardSelection
@@ -3266,6 +3277,7 @@ library
     Parun.Types.EachCardInExiledPile
     Parun.Types.EachCardInGraveyard
     Parun.Types.EachCardInHiddenZone
+    Parun.Types.EarlierChoices
     Parun.Types.Earthbend
     Parun.Types.Echo
     Parun.Types.Effect
@@ -3358,6 +3370,7 @@ library
     Parun.Types.ForbidAttack
     Parun.Types.ForbidBeingBlocked
     Parun.Types.ForbiddenAct
+    Parun.Types.ForbiddenCausing
     Parun.Types.ForbiddenPayment
     Parun.Types.ForEach
     Parun.Types.ForEachNumber
@@ -3392,6 +3405,7 @@ library
     Parun.Types.Guess
     Parun.Types.GuessAnswer
     Parun.Types.GuessOver
+    Parun.Types.GuessSubject
     Parun.Types.HalfUnlocked
     Parun.Types.HandAction
     Parun.Types.HandActionIndex
@@ -3508,6 +3522,7 @@ library
     Parun.Types.ManaInstead
     Parun.Types.ManaNarrowing
     Parun.Types.ManaOption
+    Parun.Types.ManaPayment
     Parun.Types.ManaProducer
     Parun.Types.ManaProduction
     Parun.Types.ManaR
@@ -3593,6 +3608,7 @@ library
     Parun.Types.NoteKind
     Parun.Types.NumberClass
     Parun.Types.NumberFloor
+    Parun.Types.NumberGuess
     Parun.Types.Object
     Parun.Types.ObjectCount
     Parun.Types.ObjectDamage

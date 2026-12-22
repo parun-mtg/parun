@@ -91,7 +91,7 @@
               "actor": {
                 "type": "Self"
               },
-              "atLeast": 6,
+              "amount": 6,
               "recipients": [
                 {
                   "type": "Player",

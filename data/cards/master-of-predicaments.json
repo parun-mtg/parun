@@ -69,31 +69,36 @@
                             "type": "InSlot",
                             "value": "thatPlayer"
                           },
-                          "over": "TheCard",
-                          "proposition": {
-                            "type": "Measures",
-                            "value": {
-                              "comparison": "GreaterThan",
-                              "measure": "ManaValue",
-                              "operand": {
-                                "type": "Literal",
-                                "value": 4
-                              }
-                            }
-                          },
                           "right": "right",
-                          "slot": "chosen",
                           "subject": {
-                            "type": "ChosenCardInHand",
+                            "type": "Cards",
                             "value": {
-                              "filter": {
-                                "type": "And",
-                                "value": []
+                              "cards": {
+                                "type": "ChosenCardInHand",
+                                "value": {
+                                  "filter": {
+                                    "type": "And",
+                                    "value": []
+                                  },
+                                  "player": {
+                                    "type": "Relative",
+                                    "value": "You"
+                                  }
+                                }
                               },
-                              "player": {
-                                "type": "Relative",
-                                "value": "You"
-                              }
+                              "over": "TheCard",
+                              "proposition": {
+                                "type": "Measures",
+                                "value": {
+                                  "comparison": "GreaterThan",
+                                  "measure": "ManaValue",
+                                  "operand": {
+                                    "type": "Literal",
+                                    "value": 4
+                                  }
+                                }
+                              },
+                              "slot": "chosen"
                             }
                           }
                         }

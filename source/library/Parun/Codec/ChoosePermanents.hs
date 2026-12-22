@@ -2,6 +2,7 @@
 
 module Parun.Codec.ChoosePermanents where
 
+import qualified Parun.Codec.CausedAct as CausedAct
 import qualified Parun.Codec.ChosenPermanents as ChosenPermanents
 import qualified Parun.Codec.PlayerRef as PlayerRef
 import qualified Parun.Codec.SlotName as SlotName
@@ -21,3 +22,4 @@ codec =
       <*> Fields.defaulted "pileChooser" Nothing (Common.maybe PlayerRef.codec) ChoosePermanents.pileChooser
       <*> Fields.defaulted "rest" Nothing (Common.maybe SlotName.codec) ChoosePermanents.rest
       <*> Fields.defaulted "linked" False Common.boolean ChoosePermanents.linked
+      <*> Fields.defaulted "act" Nothing (Common.maybe CausedAct.codec) ChoosePermanents.act

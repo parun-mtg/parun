@@ -32,7 +32,7 @@ codec =
           | not (ChooseQuality.secret choice) -> Right choice
         (QualityChooser.Type.EachPlayer ChoiceDistinct.MayRepeat, ChosenQuality.Type.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat _ _ _)
           | not (ChooseQuality.secret choice) -> Right choice
-        (QualityChooser.Type.EachPlayer ChoiceDistinct.MayRepeat, ChosenQuality.Type.Number _ _ CardSelection.ByChoice)
+        (QualityChooser.Type.EachPlayer ChoiceDistinct.MayRepeat, ChosenQuality.Type.Number _ _ CardSelection.ByChoice ChoiceDistinct.MayRepeat)
           | ChooseQuality.secret choice -> Right choice
         (QualityChooser.Type.EachPlayer _, _) -> Left (Text.pack "ChooseQuality: each player chooses only a word or one subtype in the open, or a number in secret")
    in Fields.objectWith printed $

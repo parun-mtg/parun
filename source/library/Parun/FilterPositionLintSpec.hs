@@ -32,6 +32,8 @@ import qualified Parun.Codec.KeywordTally as KeywordTally.Codec
 import qualified Parun.Codec.Modification as Modification.Codec
 import qualified Parun.Codec.Operand as Operand.Codec
 import qualified Parun.Codec.PlayerRef as PlayerRef.Codec
+import qualified Parun.Codec.RulePermission as RulePermission.Codec
+import qualified Parun.Codec.RuleWaiver as RuleWaiver.Codec
 import qualified Parun.Codec.Subtype as Subtype.Codec
 import qualified Parun.Codec.Supertype as Supertype.Codec
 import qualified Parun.Codec.TriggerCondition as TriggerCondition.Codec
@@ -157,6 +159,7 @@ import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.DurationEvent as DurationEvent
 import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
+import qualified Parun.Types.EarlierChoices as EarlierChoices
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.EntersWith as EntersWith
@@ -785,6 +788,27 @@ filteredWaivers value = case value of
   Value.Boolean _ -> []
   Value.Number _ -> []
 
+-- Every rule permission in a card's encoding waiving CR 122.2 for anything but
+-- the object it is on, wherever that is.
+foreignCounterLoss :: Value.Value -> [Value.Value]
+foreignCounterLoss value = case value of
+  Value.Object o ->
+    let own = Codec.encode RulePermission.Codec.codec (RulePermission.MkRulePermission (Affected.MatchingAnywhere Filter.Type.IsSource) Nothing RuleWaiver.CounterLoss Nothing Nothing)
+        waivesLoss v = case v of
+          Value.Object inner -> Foldable.elem (Codec.encode RuleWaiver.Codec.codec RuleWaiver.CounterLoss) (fmap Pair.value (filter (\p -> String.unwrap (Pair.name p) == Text.pack "waives") (Object.unwrap inner)))
+          _ -> False
+        here = do
+          p <- Object.unwrap o
+          Monad.guard (String.unwrap (Pair.name p) == Text.pack "rulePermissions")
+          Value.Array a <- [Pair.value p]
+          filter (\v -> waivesLoss v && v /= own) (Array.unwrap a)
+     in here <> Foldable.concatMap (foreignCounterLoss . Pair.value) (Object.unwrap o)
+  Value.Array a -> Foldable.concatMap foreignCounterLoss (Array.unwrap a)
+  Value.String _ -> []
+  Value.Null _ -> []
+  Value.Boolean _ -> []
+  Value.Number _ -> []
+
 -- Every rule permission in a card's encoding that writes the `field` key while
 -- waiving a rule outside `readers`, the waivers whose reader asks it. An
 -- absent "waives" is the codec's default, Defender.
@@ -1097,7 +1121,8 @@ cantPayKeywordCostTag = Text.pack "CantPayKeywordCost"
 -- whose values carry the same two keys, and a combat
 -- restriction's affected set beside its "amount" (Parun.Types.AffectedUnless,
 -- Ensnaring Bridge), and an enter-as-copy offer's eligible filter beside its
--- (Parun.Types.AsCopy, Mockingbird). Only that position's own subtree is
+-- (Parun.Types.AsCopy, Mockingbird), and an off-battlefield affected set beside
+-- its (Parun.Types.Affected, Abaddon the Despoiler). Only that position's own subtree is
 -- counted, which is sound because neither holds a target slot, a reference pick
 -- or a restriction: nothing nests below it to be double-counted.
 amountedSlotAtoms :: Value.Value -> Int
@@ -1115,9 +1140,10 @@ amountedSlotAtoms value = case value of
         -- takes it for a slot and reads its absent "filter": counted here alone.
         castFromAtoms = Foldable.sum (fmap (amountedAtoms "matching") (if tagged ["CastFrom", "CantCastMatching"] then keyed "value" else []))
         asCopyAtoms = Foldable.sum (fmap (amountedAtoms "eligible") (if tagged ["AsCopy"] then keyed "value" else []))
+        affectedAtoms = Foldable.sum (fmap (amountedAtoms "matching") (if tagged ["MatchingOffBattlefield"] then keyed "value" else []))
         here =
           if Foldable.null (keyed "pool") || Foldable.null (keyed "amount")
-            then referenceAtoms + restrictionAtoms + pairwiseAtoms + freeCastAtoms + castFromAtoms + asCopyAtoms
+            then affectedAtoms + referenceAtoms + restrictionAtoms + pairwiseAtoms + freeCastAtoms + castFromAtoms + asCopyAtoms
             else Foldable.sum (fmap (jsonAtoms enclosingAmountTag) (keyed "filter"))
      in here + Foldable.sum (fmap (amountedSlotAtoms . Pair.value) pairs)
   Value.String _ -> 0
@@ -1128,8 +1154,9 @@ amountedSlotAtoms value = case value of
 -- A conjure reference pick's value, a combat restriction's
 -- (Parun.Types.AffectedUnless or Parun.Types.CantBeBlockedBy), a free-cast grant's (Parun.Types.FreeCast),
 -- a cast permission's (Parun.Types.CastFromZone), a cast ban's
--- (Parun.Types.PlayerEffect's CantCastMatching) or an enter-as-copy offer's
--- (Parun.Types.AsCopy): the atoms of its subtree at `key` where an
+-- (Parun.Types.PlayerEffect's CantCastMatching), an enter-as-copy offer's
+-- (Parun.Types.AsCopy) or an off-battlefield affected set's
+-- (Parun.Types.Affected): the atoms of its subtree at `key` where an
 -- "amount" sits beside it, and none where it does not.
 amountedAtoms :: String -> Value.Value -> Int
 amountedAtoms key value = case value of
@@ -1140,7 +1167,7 @@ amountedAtoms key value = case value of
   _ -> 0
 
 -- How many CR 202.3 computed-bound operands this card carries in a target slot,
--- reference pick, combat restriction, free-cast grant, cast permission, cast ban or enter-as-copy offer that names an amount, and how many
+-- reference pick, combat restriction, free-cast grant, cast permission, cast ban, enter-as-copy offer or off-battlefield affected set that names an amount, and how many
 -- anywhere else. The second
 -- number is the offence; the first is what Celestine, the Living Saint
 -- legitimately has one of.
@@ -1148,9 +1175,10 @@ amountedAtoms key value = case value of
 -- Parun.Engine.Target.slotContext fills Filter.Context.slotAmount off the SLOT's
 -- own Quantity (Parun.Engine.CombatRestriction.amountFrame off a restriction's,
 -- Parun.Engine.PlayerEffect.amountFramed off a free-cast grant's, a cast
--- permission's or a cast ban's, Parun.Engine.Event.Copy.becomeCopyAs off an enter-as-copy offer's),
--- so the operand in a slot that names none -- or in a Count filter, a static
--- ability's affected set, a search filter, a cost criterion -- is a silent False
+-- permission's or a cast ban's, Parun.Engine.Event.Copy.becomeCopyAs off an enter-as-copy offer's,
+-- Parun.Engine.Projection.affectsCandidate off an affected set's),
+-- so the operand in a slot that names none -- or in a Count filter, a
+-- battlefield affected set, a search filter, a cost criterion -- is a silent False
 -- rather than a rejected card. This is where that is made loud.
 enclosingAmountCounts :: CardSpec.Surveyed -> (Int, Int)
 enclosingAmountCounts card
@@ -2014,7 +2042,7 @@ offerRestrictionCriteria card =
 choiceCriteria :: Face.Face Card.Type.Card -> [Filter.Type.Filter Keyword.Keyword]
 choiceCriteria card =
   do
-    Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _) <- CardSpec.cardAuthoredEffects card
+    Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _ _) <- CardSpec.cardAuthoredEffects card
     pure (ChosenPermanents.filter choice)
 
 -- The criteria of this face's activated abilities' CR 701.9a discard costs,
@@ -2318,6 +2346,24 @@ hostOfSourceOffends :: CardSpec.Surveyed -> Bool
 hostOfSourceOffends card =
   let (framed, elsewhere) = hostOfSourceCounts card
    in elsewhere /= 0 || framed + elsewhere /= CardSpec.surveyedAtoms hostOfSourceTag card
+
+-- CR 613.6: does a static ability on this face ask its host's card type below
+-- layer 4? The affected set is asked once, at the lowest layer the effect
+-- reaches, so a host that is a creature only by a layer-4 change is missed at
+-- every layer. "Equipped creature" is whatever the source is attached to (CR
+-- 301.5f, 303.4m), which Affected.Attached says.
+earlyTypedHostOffends :: Face.Face Card.Type.Card -> Bool
+earlyTypedHostOffends card =
+  let conjuncts f = case f of
+        Filter.Type.And fs -> Foldable.concatMap conjuncts fs
+        _ -> [f]
+      hosting f = f == Filter.Type.HasAttached Filter.Type.IsSource || f == Filter.Type.IsHostOfSource
+      typed f = Foldable.any hosting (conjuncts f) && Set.member Projection.Types (Projection.filterReads f)
+      early = Foldable.any ((< Layer.Type) . Projection.layer) . StaticAbility.modifications
+      offends ability = case StaticAbility.affected ability of
+        Affected.Matching f -> typed f && early ability
+        _ -> False
+   in Foldable.any offends (Face.staticAbilities card <> CardSpec.grantedStaticAbilities card)
 
 -- The three atoms reading a ControllerRelation, by tag, and the relation each
 -- carries.
@@ -3091,6 +3137,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Divining Witch", 3), -- its reveal, its move of the named card and its move of the rest
         ("Demonic Consultation", 3), -- Divining Witch's clauses, in a spell
         ("Brain Pry", 1), -- its discard's ObjectRef
+        ("Day of the Moon", 3), -- each chapter's goad
         ("Cabal Therapy", 1), -- its discard's hand sweep
         ("Nebuchadnezzar", 1), -- its discard of the revealed cards with the name
         ("Isperia the Inscrutable", 1), -- its clause gate
@@ -3132,6 +3179,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Voidstone Gargoyle", 2), -- its printed player ability and its activation prohibition's affected set
         ("Petrified Hamlet", 2), -- its activation prohibition's and static ability's affected sets
         ("Sorcerous Spyglass", 1), -- its activation prohibition's affected set
+        ("Disruptor Flute", 2), -- its printed player ability and its activation prohibition's affected set
         ("Stain the Mind", 1), -- its own search
         ("Memoricide", 1), -- its own search
         ("Infinite Obliteration", 1), -- its own search
@@ -3282,6 +3330,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Assembly Hall", 1), -- its search's filter, against its revealed card
         ("Ringsight", 1), -- its search's filter, Color against a legendary creature you control
         ("Lobotomy", 1), -- its search's filter, against its chosen card
+        ("Canoptek Wraith", 1), -- Lobotomy's wording: its search's filter, against its chosen land
         ("Extirpate", 1), -- its search's filter, against its graveyard target
         ("Dichotomancy", 1), -- its search's filter, against its loop's member
         ("Mimeofacture", 1), -- its search's filter, against its target
@@ -3772,8 +3821,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- Filter.Context.slotAmount off the target slot's own Quantity, so an
   -- EnclosingAmount operand in a slot naming no amount -- or anywhere that is not
   -- a target slot, a conjure's or a copy's reference pick, a combat restriction's affected
-  -- set or blockers, a free-cast grant's spells, a cast permission's criterion or an
-  -- enter-as-copy offer's eligible filter at all --
+  -- set or blockers, a free-cast grant's spells, a cast permission's criterion, an
+  -- enter-as-copy offer's eligible filter or an off-battlefield affected set at all --
   -- is a silent False. See enclosingAmountCounts.
   Spec.it s "CR 202.3 no card compares against an enclosing amount outside a slot that names one" $ do
     let offenders = fmap fst (filter (Foldable.any enclosingAmountOffends . snd) pool)
@@ -3977,7 +4026,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Dimension X Pizzasaur", 1),
         ("Scrap Welder", 1),
         ("Unforgiving One", 1),
-        ("Beguiler of Wills", 1)
+        ("Beguiler of Wills", 1),
+        ("Abaddon the Despoiler", 1)
       ]
     -- The rejected side, which the sweep above cannot show while the pool has no
     -- offender: the SAME atom, buried under all three combinators, in a target
@@ -4031,6 +4081,15 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         banning = (S.combinedFace lavinia) {Face.playerAbilities = fmap unbounded (Face.playerAbilities (S.combinedFace lavinia))}
     Spec.assertEqWith s "Lavinia's cast ban is accepted" (enclosingAmountCounts (CardSpec.survey (S.combinedFace lavinia))) (1, 0)
     Spec.assertEqWith s "a cast ban naming no amount is an offence" (enclosingAmountCounts (CardSpec.survey banning)) (0, 1)
+    -- And at the sixth: an off-battlefield affected set, Abaddon's own with its
+    -- amount struck.
+    abaddon <- S.printingOf s registry "Abaddon the Despoiler"
+    let uncounted ability = case StaticAbility.affected ability of
+          Affected.MatchingOffBattlefield f onlyNth _ -> ability {StaticAbility.affected = Affected.MatchingOffBattlefield f onlyNth Nothing}
+          _ -> ability
+        granting = (S.combinedFace abaddon) {Face.staticAbilities = fmap uncounted (Face.staticAbilities (S.combinedFace abaddon))}
+    Spec.assertEqWith s "Abaddon's affected set is accepted" (enclosingAmountCounts (CardSpec.survey (S.combinedFace abaddon))) (1, 0)
+    Spec.assertEqWith s "an affected set naming no amount is an offence" (enclosingAmountCounts (CardSpec.survey granting)) (0, 1)
   -- CR 608.2d's other-candidates operand is answerable only where a choice,
   -- a bound group's matches, a leaves trigger or a static ability's set
   -- gathers a pool. See otherCandidateCounts.
@@ -4909,7 +4968,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           ]
         -- CR 208.2b's option, distinct P/T so nothing here is a numeric
         -- coincidence, and the keyword is the only thing carrying a Filter.
-        optionWith keywords = EntryOption.MkEntryOption 2 5 keywords Set.empty
+        optionWith keywords = EntryOption.MkEntryOption 2 5 keywords Set.empty Set.empty
     -- Ordered FIRST, and CR 115.10a's half of the claim: the atom whose offence
     -- is the mirror of the others' is rejected at all three sites a keyword's
     -- Filter is reached from. A site that lost the tag reddens under its own
@@ -6149,6 +6208,21 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         planted = base {Face.rulePermissions = fmap misfile (Face.rulePermissions base)}
     Spec.assertEqWith s "the Saddlebrute's own reach is accepted" (Foldable.length (found base)) 0
     Spec.assertEqWith s "a misfiled reach is seen" (Foldable.length (found planted)) 1
+  -- Parun.Engine.RulePermission.keepsCounters asks the moving object's own rows
+  -- alone, in every zone, so a card writing a CounterLoss waiver over anything
+  -- but itself everywhere would keep fewer counters than it says.
+  Spec.it s "CR 122.2 no card keeps the counters on another object" $ do
+    skullbriar <- S.printingOf s registry "Skullbriar, the Walking Grave"
+    let found = foreignCounterLoss . CardSpec.encodeFace
+        offenders = fmap fst (filter (not . Foldable.all (Foldable.null . foreignCounterLoss . CardSpec.surveyedEncoding) . snd) pool)
+    Spec.assertEqWith s "no rule permission does" (fmap (S.nameOf . Printing.card) offenders) []
+    -- Not vacuous: Skullbriar's waiver widened, or confined to the battlefield, is seen.
+    let over affected permission = permission {RulePermission.affected = affected}
+        base = S.combinedFace skullbriar
+        planted affected = base {Face.rulePermissions = fmap (over affected) (Face.rulePermissions base)}
+    Spec.assertEqWith s "Skullbriar's own is accepted" (Foldable.length (found base)) 0
+    Spec.assertEqWith s "one over creatures is seen" (Foldable.length (found (planted (Affected.MatchingAnywhere (Filter.Type.HasCardType CardType.Creature))))) 1
+    Spec.assertEqWith s "one of the battlefield alone is seen" (Foldable.length (found (planted (Affected.Matching Filter.Type.IsSource)))) 1
   -- The sweep above passes VACUOUSLY for every card but Aura Graft, and Aura
   -- Graft only exercises the ACCEPTING direction, so the rejecting direction is
   -- proven here instead -- hand-built, never a card file, because a card that
@@ -6604,7 +6678,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
               base {Face.enchant = [TargetSlot.required Pool.Permanents (Just buried)]}
             ),
             ( "CR 201.4a's own restriction on the choosing effect",
-              base {Face.spell = spellOf [Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) buried Nothing CardSelection.ByChoice)] Map.empty}
+              base {Face.spell = spellOf [Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) buried Nothing CardSelection.ByChoice EarlierChoices.Forgotten)] Map.empty}
             ),
             -- THE counter-example to the ObjectRef position accepted below, and
             -- the reason StandingHostFramed is a constructor of its own (#3320):
@@ -7033,6 +7107,22 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         doctored = (S.combinedFace throne) {Face.activatedAbilities = fmap treasureOnly (Face.activatedAbilities (S.combinedFace throne))}
     Spec.assertBool s (not (producedByOffends (S.combinedFace throne))) "Throne of Eldraine's chosen colour is accepted"
     Spec.assertBool s (producedByOffends doctored) "and the same ability spending only Treasures' mana is an offence"
+  -- CR 613.6: see earlyTypedHostOffends.
+  Spec.it s "CR 613.6 no card asks its host's card type for an effect that starts below layer 4" $ do
+    Spec.assertEqWith
+      s
+      "an effect on control, name or text affects whatever its source is attached to"
+      (fmap (S.nameOf . Printing.card . fst) (filter (CardSpec.anySurveyedOrMinted earlyTypedHostOffends . snd) pool))
+      []
+    paper <- S.printingOf s registry "Psychic Paper"
+    bonesplitter <- S.printingOf s registry "Bonesplitter"
+    -- The rejected side: Psychic Paper with Bonesplitter's typed set.
+    let typed = Affected.Matching (Filter.Type.And [Filter.Type.HasCardType CardType.Creature, Filter.Type.HasAttached Filter.Type.IsSource])
+        face = S.combinedFace paper
+        doctored = face {Face.staticAbilities = fmap (\a -> a {StaticAbility.affected = typed}) (Face.staticAbilities face)}
+    Spec.assertBool s (earlyTypedHostOffends doctored) "a typed host under a layer-3 name is an offence"
+    Spec.assertEqWith s "Bonesplitter writes that set" (fmap StaticAbility.affected (Face.staticAbilities (S.combinedFace bonesplitter))) [typed]
+    Spec.assertBool s (not (earlyTypedHostOffends (S.combinedFace bonesplitter))) "and is accepted, its bonus being layer 7c"
   -- CR 608.2h: a face-down spell or exiled card that leaves its zone is filed
   -- face up (Parun.Engine.Event.Leave.lastKnownFrom), so IsFaceDown asked of that
   -- record would be a silent False. Battlefield departures are filed right:

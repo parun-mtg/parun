@@ -345,10 +345,9 @@ createTokens settle controller shapes die n tapped entering attached marks = do
           -- THE AURA TEST is the rule's own scope and not a card-identity read: CR
           -- 303.4i refuses the token, while CR 301.5e says an Equipment in the same
           -- position "is created and enters the battlefield unattached", which
-          -- is the fallthrough below. No printing in the pool names an Equipment
-          -- token's attachment -- living weapon and For Mirrodin! create the token and
-          -- then attach the EQUIPMENT to it (Parun.Engine.Keyword.attachToOwnToken) --
-          -- so that arm is a regression fence rather than a proven road.
+          -- is the fallthrough below. The scenario
+          -- cr-301-5e-arna-copies-an-equipment-unattached-once-the-attacker-dies
+          -- proves it.
           --
           -- SEVERAL named is Dunbarrow Revivalist's "attached to one of them": CR
           -- 608.2d offers only the hosts this token could legally enchant, so the

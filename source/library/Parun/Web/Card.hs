@@ -399,7 +399,7 @@ chosen naming view o =
           <> each ObjectView.chosenCardType (\ts -> let w = joined (fmap (Text.unpack . Oracle.Filter.cardTypeWord) (NonEmpty.toList ts)) in [(w, "Chosen card type: " <> w)])
           <> each ObjectView.chosenNames named
           <> each ObjectView.chosenPlayers (fmap (uncurry picked) . Map.toList)
-          <> each ObjectView.chosenNumber (\n -> [(show n, "Chosen number: " <> show n)])
+          <> each ObjectView.chosenNumber (\ns -> let w = joined (fmap show (NonEmpty.toList ns)) in [(w, "Chosen number: " <> w)])
           <> each ObjectView.chosenNumberBy (fmap (\(p, n) -> (seat p <> ": " <> show n, seat p <> " chose number " <> show n)) . Map.toList)
           <> each
             ObjectView.chosenObjects

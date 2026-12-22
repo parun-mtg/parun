@@ -32,8 +32,17 @@
             "type": "BearersTrigger",
             "value": {
               "bearers": {
-                "type": "HasSubtype",
-                "value": "Ally"
+                "type": "And",
+                "value": [
+                  {
+                    "type": "IsInZone",
+                    "value": "Battlefield"
+                  },
+                  {
+                    "type": "HasSubtype",
+                    "value": "Ally"
+                  }
+                ]
               },
               "triggering": "AnAdditionalTime"
             }
