@@ -4,6 +4,7 @@ module Parun.Types.LifeTrigger where
 
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Batching as Batching
+import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -25,6 +26,10 @@ data LifeTrigger = MkLifeTrigger
     exactly :: Maybe Natural.Natural,
     -- | CR 119.4's "whenever you pay life" (Font of Agonies): the cause a loss
     -- must carry, Parun.Types.LifeLossPattern's whichCause convention.
-    whichCause :: Maybe LifeLossCause.LifeLossCause
+    whichCause :: Maybe LifeLossCause.LifeLossCause,
+    -- | "Whenever an opponent WHO CONTROLS ..." (Wedding Ring): a state of the
+    -- player, read as PlayerRef.Candidate, asked as the event happens and never
+    -- re-checked (CR 603.2, not CR 603.4). Nothing for any player.
+    playerWho :: Maybe Condition.Condition
   }
   deriving (Eq, Ord, Show)

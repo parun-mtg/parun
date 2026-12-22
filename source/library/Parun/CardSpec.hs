@@ -388,6 +388,7 @@ import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LifeLossR as LifeLossR
 import qualified Parun.Types.LifeLossRewrite as LifeLossRewrite
+import qualified Parun.Types.LifeTrigger as LifeTrigger
 import qualified Parun.Types.LimitUnless as LimitUnless
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.LoopMembers as LoopMembers
@@ -484,6 +485,7 @@ import qualified Parun.Types.PlayAsCopy as PlayAsCopy
 import qualified Parun.Types.PlayerActsOn as PlayerActsOn
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCounters as PlayerCounters
+import qualified Parun.Types.PlayerDrawsNthCard as PlayerDrawsNthCard
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -4785,7 +4787,7 @@ triggerConditionFilters triggerCondition =
         TriggerCondition.Discards discardTrigger -> case DiscardTrigger.subject discardTrigger of
           DiscardSubject.Self -> []
           DiscardSubject.Discarder payload -> unframed [PlayerActsOn.filter payload]
-        TriggerCondition.PlayerDrawsNthCard {} -> []
+        TriggerCondition.PlayerDrawsNthCard t -> foldMap (frame Unframed . conditionFilters) (PlayerDrawsNthCard.playerWho t)
         -- CR 726.1's crowning condition is a PlayerRelation, which holds no Filter.
         TriggerCondition.PlayerBecomesMonarch _ -> []
         -- CR 603.7's slot-named subject holds a SlotName, which is no Filter -- what
@@ -4836,7 +4838,7 @@ triggerConditionFilters triggerCondition =
         -- for PermanentActs' reason.
         TriggerCondition.SelfPreventsDamage f -> unframed [f]
         TriggerCondition.SelfRegenerates -> []
-        TriggerCondition.LifeChanges _ -> []
+        TriggerCondition.LifeChanges t -> foldMap (frame Unframed . conditionFilters) (LifeTrigger.playerWho t)
         -- A counter trigger may name a counter kind, and CR 122.1b's kind may be a
         -- whole Keyword carrying a Filter -- "whenever the second
         -- hexproof-from-Goblins counter is put on this permanent"; see #2728. A

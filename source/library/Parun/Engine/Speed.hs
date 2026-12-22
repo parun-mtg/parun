@@ -155,7 +155,8 @@ opponentsLoseLifeDuringYourTurn =
         LifeTrigger.batching = Batching.OneOrMore,
         LifeTrigger.frequency = TriggerFrequency.EveryTime,
         LifeTrigger.exactly = Nothing,
-        LifeTrigger.whichCause = Nothing
+        LifeTrigger.whichCause = Nothing,
+        LifeTrigger.playerWho = Nothing
       }
 
 -- | CR 702.179d's "if your speed is less than 4", as the Condition both checks
