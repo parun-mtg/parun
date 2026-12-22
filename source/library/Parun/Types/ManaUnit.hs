@@ -154,3 +154,18 @@ data ManaUnit = MkManaUnit
     producer :: Maybe ObjectId.ObjectId
   }
   deriving (Eq, Ord, Show)
+
+-- | One unit of a type with nothing else said of it.
+plain :: ManaType.ManaType -> ManaUnit
+plain t =
+  MkManaUnit
+    { manaType = t,
+      tags = Set.empty,
+      retention = ManaRetention.Ordinary,
+      restrictions = Set.empty,
+      rider = Nothing,
+      spendTrigger = Nothing,
+      sourceChoices = Nothing,
+      sourceLastExiled = Nothing,
+      producer = Nothing
+    }

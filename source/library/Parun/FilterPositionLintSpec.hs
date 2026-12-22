@@ -2490,6 +2490,25 @@ spentManaAnchorOffends card =
 spentManaAnchorAtoms :: Value.Value -> Int
 spentManaAnchorAtoms = decodedAtoms "Shares" (\atom -> case atom of Filter.Type.Shares _ Anchor.SpentMana -> True; _ -> False)
 
+-- How many Filter.Shares Color atoms anchored at a slot holding mana this card
+-- asks in a clause's own condition, and how many elsewhere: the one position a
+-- card is known to ask it in, read through
+-- Parun.Engine.Resolve.Slots.framedByMana.
+boundManaColorCounts :: CardSpec.Surveyed -> (Int, Int)
+boundManaColorCounts card =
+  let atoms framing = Foldable.sum (fmap (\(_, f) -> boundManaColorAtoms (atomJson f)) (filter (\(position, _) -> framing position) (CardSpec.surveyedFilters card)))
+   in (atoms (== CardSpec.ClauseGateFramed), atoms (/= CardSpec.ClauseGateFramed))
+
+-- The atom asked elsewhere, or the traversal and the codec disagreeing about
+-- how many the card holds (hostOfSourceOffends' fence).
+boundManaColorOffends :: CardSpec.Surveyed -> Bool
+boundManaColorOffends card =
+  let (framed, elsewhere) = boundManaColorCounts card
+   in elsewhere /= 0 || framed + elsewhere /= boundManaColorAtoms (CardSpec.surveyedEncoding card)
+
+boundManaColorAtoms :: Value.Value -> Int
+boundManaColorAtoms = decodedAtoms "Shares" (\atom -> case atom of Filter.Type.Shares Trait.Color (Anchor.Bound _ slot) -> Foldable.elem slot [Binding.producedMana, Binding.paidMana]; _ -> False)
+
 -- How many Filter.HeldByMatching atoms this card asks where `sourceFramed`
 -- admits them, and how many elsewhere: the positions
 -- Parun.Engine.SourceContext.framedWith fills Filter.Context's holderMatches in.
@@ -4381,6 +4400,21 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             }
     Spec.assertEqWith s "a planted anchor in a target slot is an offence" (spentManaAnchorCounts (CardSpec.survey slotted)) (0, 1)
     Spec.assertBool s (spentManaAnchorOffends (CardSpec.survey slotted)) "and the lint says so"
+  -- Unprinted: a slot's mana compared anywhere but a clause's own "if"; only a
+  -- resolution's own context fills it (Parun.Engine.Resolve.Slots.framedByMana).
+  Spec.it s "CR 106.12a no card compares colors with a slot's mana outside a clause's condition" $ do
+    let offenders = fmap fst (filter (Foldable.any boundManaColorOffends . snd) pool)
+    Spec.assertEqWith s "the atom sits only in a clause's condition" (fmap (S.nameOf . Printing.card) offenders) []
+    assertAuthors s registry pool "each author's atom is in a clause's condition" boundManaColorCounts [("C.A.M.P.", 1)]
+    -- The rejected side: the atom in a target slot.
+    piker <- S.printingOf s registry "Goblin Piker"
+    let slotted =
+          (S.combinedFace piker)
+            { Face.spell =
+                Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Creatures (Just (Filter.Type.Shares Trait.Color (Anchor.Bound Nothing Binding.producedMana))))) Seq.empty
+            }
+    Spec.assertEqWith s "a planted atom in a target slot is an offence" (boundManaColorCounts (CardSpec.survey slotted)) (0, 1)
+    Spec.assertBool s (boundManaColorOffends (CardSpec.survey slotted)) "and the lint says so"
   Spec.it s "CR 303.4b no card asks IsHostOfSource where the source's host is unknown" $ do
     let offenders = fmap fst (filter (Foldable.any hostOfSourceOffends . snd) pool)
     Spec.assertEqWith s "the atom sits only where the host is supplied" (fmap (S.nameOf . Printing.card) offenders) []

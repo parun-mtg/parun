@@ -23,6 +23,8 @@ import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Mana as Mana
+import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
@@ -1231,6 +1233,13 @@ crewers = SlotName.MkSlotName (Text.pack "thoseThatCrewedIt")
 manaSource :: SlotName.SlotName
 manaSource = SlotName.MkSlotName (Text.pack "thatManaSource")
 
+-- CR 106.12a: the reserved slot under which the mana that tap produced is bound,
+-- beside `manaSource` -- C.A.M.P.'s "if that creature shares a color with the
+-- mana that land produced". Bound as the trigger is gathered, since the land may
+-- be tapped again before the ability resolves.
+producedMana :: SlotName.SlotName
+producedMana = SlotName.MkSlotName (Text.pack "thatProducedMana")
+
 -- CR 603.6c: the reserved slot under which the permanent a leaves-the-battlefield
 -- trigger WATCHED is bound -- the printed "it" in Resourceful Defense's "whenever
 -- a permanent you control leaves the battlefield, if it had counters on it, put
@@ -1963,6 +1972,11 @@ setTapStatePermanent status oid = Map.insert (tapStatePermanent status) (toObjec
 setManaSource :: ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setManaSource oid = Map.insert manaSource (toObject oid)
 
+-- Bind the types of mana a tap produced under the reserved producedMana slot (CR
+-- 106.12a), one unit a type: TappedForMana.mana says no amount.
+setProducedMana :: Set.Set ManaType.ManaType -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
+setProducedMana types = Map.insert producedMana (Binding.empty {Binding.mana = Just (Mana.MkMana (fmap ManaUnit.plain (Set.toList types)))})
+
 -- Bind an object under the reserved departedPermanent slot (CR 603.10a).
 setDepartedPermanent :: ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setDepartedPermanent oid = Map.insert departedPermanent (toObject oid)
@@ -2236,7 +2250,7 @@ onlyOne rs = case Set.toList rs of
 amountOf :: SlotName.SlotName -> Map.Map SlotName.SlotName Binding.Binding -> Maybe Natural.Natural
 amountOf slot m = Binding.amount =<< Map.lookup slot m
 
--- The mana bound at a slot (Binding.paidMana's), if any.
+-- The mana bound at a slot (Binding.paidMana's or Binding.producedMana's), if any.
 manaOf :: SlotName.SlotName -> Map.Map SlotName.SlotName Binding.Binding -> Maybe Mana.Mana
 manaOf slot m = Binding.mana =<< Map.lookup slot m
 
