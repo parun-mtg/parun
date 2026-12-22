@@ -5663,9 +5663,9 @@ halfLeft rounding (earlier, passed) candidate de =
    in min (DamageEvent.amount de) (half - min half stopped)
 
 -- CR 615.10 / 615.1a / 614.9: what a floor, half, optional row or one taking
--- damage whole (`takesWhole`) just let through of `before` to its recipient, read off the event before and after as
--- `preventionBy` reads a prevention; Nothing for any other row (`floorLeft`,
--- `halfLeft`, `earlierAnswer`, `tookEarlier`). Damage a redirection moved
+-- damage whole (`takesWhole`) just let through of `before` to its recipient,
+-- read off the event before and after as `preventionBy` reads a prevention;
+-- Nothing for any other row (`floorLeft`, `halfLeft`, `earlierAnswer`, `tookEarlier`). Damage a redirection moved
 -- elsewhere (Blood of the Martyr) was not let through, so it counts 0.
 passageBy :: ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe ProposedEvent.ProposedEvent -> Maybe Passage
 passageBy candidate before after = case (ReplacementCandidate.effect candidate, before) of
@@ -5720,11 +5720,10 @@ tookEarlier :: Tally -> ReplacementCandidate.ReplacementCandidate -> Bool
 tookEarlier (_, passed) candidate = Foldable.any (\(by, left) -> by == ReplacementCandidate.identity candidate && DamageEvent.amount left == 0) passed
 
 -- CR 616.1: the rows offered for this event, without each one-use row passed
--- over for another earlier in the batch. A one-use row that took one hit on a
--- recipient takes every simultaneous hit there that it reaches, so a second
--- row that reached the hit taken is left nothing of this one, and keeps its
--- use. The choice is per recipient, as the rule's "affects an object or
--- player" is:
+-- over for another earlier in the batch. A one-use row that took one hit takes
+-- every simultaneous hit it reaches, so a second row that reached the hit taken
+-- is left nothing of this one, and keeps its use. One answer covers one
+-- chooser's hits, and another player's are theirs to choose for:
 -- docs/decisions/which-simultaneous-hits-the-chosen-of-two-one-use-replacements-covers.md.
 --
 -- The earlier hit is asked about at this event's amount, its own being recorded
@@ -5733,7 +5732,8 @@ withoutPassedOver :: GameState.GameState -> Tally -> ProposedEvent.ProposedEvent
 withoutPassedOver gs (_, passed) event rows = case event of
   ProposedEvent.WouldDealDamage de ->
     let offered = Set.fromList (fmap ReplacementCandidate.identity (filter isOneUse rows))
-        taken = filter (\(by, left) -> Set.member by offered && DamageEvent.amount left == 0 && DamageEvent.target left == DamageEvent.target de) passed
+        taken = filter (\(by, left) -> Set.member by offered && DamageEvent.amount left == 0 && chooser left == chooser de) passed
+        chooser = chooserOf gs . ProposedEvent.WouldDealDamage
         viewOf = Projection.viewsOf gs
         grants = Projection.controlGrants gs
         reached row (_, left) = applies viewOf grants gs (ProposedEvent.WouldDealDamage left {DamageEvent.amount = DamageEvent.amount de}) row

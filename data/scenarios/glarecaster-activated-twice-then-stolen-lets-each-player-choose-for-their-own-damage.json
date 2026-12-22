@@ -7,6 +7,10 @@
           {
             "card": "Glarecaster",
             "label": "gc"
+          },
+          {
+            "card": "Giant Spider",
+            "label": "spider"
           }
         ],
         "library": [
@@ -37,19 +41,22 @@
             "ready": true
           },
           {
-            "card": "Grizzly Bears",
-            "label": "bears",
-            "ready": true
+            "card": "Mountain",
+            "label": "m1"
           },
           {
             "card": "Mountain",
-            "label": "m"
+            "label": "m2"
+          },
+          {
+            "card": "Mountain",
+            "label": "m3"
           }
         ],
         "hand": [
           {
-            "card": "Shock",
-            "label": "shock"
+            "card": "Act of Treason",
+            "label": "act"
           }
         ],
         "library": [
@@ -92,19 +99,138 @@
         "name": "carol"
       }
     ],
-    "step": "DeclareAttackers"
+    "step": "PrecombatMain"
   },
-  "description": "CR 616.1: two one-use redirects are chosen between once for each object or player the simultaneous damage affects",
-  "note": "Glarecaster blocks Hill Giant and Grizzly Bears go unblocked. Alice names a different redirect for each recipient, so one of bob and carol takes the 3 and the other the 2, and the later Shock meets no redirect.",
+  "description": "CR 616.1 / 101.4: one player's choice between two one-use redirects leaves another player's damage theirs to choose for",
+  "note": "Alice activates Glarecaster twice, naming bob and carol, and bob takes it with Act of Treason. It attacks with Hill Giant and Giant Spider blocks it: bob, choosing for the Spider's 2 on Glarecaster, names carol, and alice, choosing for the Giant's 3 on her, names bob.",
   "timeline": [
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Activate": {
+          "object": "$gc",
+          "targets": [
+            "$bob"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Activate": {
+          "object": "$gc",
+          "targets": [
+            "$carol"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$m1",
+            "$m2",
+            "$m3"
+          ],
+          "object": "$act",
+          "targets": [
+            "$gc"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
     {
       "do": {
         "Attack": [
-          "$giant",
-          "$bears"
+          "$gc",
+          "$giant"
         ]
       },
       "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseAttackTarget": "$alice"
+      },
+      "player": "bob",
+      "source": "$gc",
       "step": "DeclareAttackers",
       "turn": 1
     },
@@ -119,91 +245,25 @@
     },
     {
       "do": {
-        "ChooseAttackTarget": "$alice"
-      },
-      "player": "bob",
-      "source": "$bears",
-      "step": "DeclareAttackers",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
-      "player": "bob",
-      "step": "DeclareAttackers",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Activate": {
-          "object": "$gc",
-          "targets": [
-            "$bob"
-          ]
-        }
-      },
-      "player": "alice",
-      "step": "DeclareAttackers",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Activate": {
-          "object": "$gc",
-          "targets": [
-            "$carol"
-          ]
-        }
-      },
-      "player": "alice",
-      "step": "DeclareAttackers",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
-      "player": "alice",
-      "step": "DeclareAttackers",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
-      "player": "carol",
-      "step": "DeclareAttackers",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
-      "player": "bob",
-      "step": "DeclareAttackers",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
-      "player": "alice",
-      "step": "DeclareAttackers",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
-      "player": "carol",
-      "step": "DeclareAttackers",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
-      "player": "bob",
-      "step": "DeclareAttackers",
-      "turn": 1
-    },
-    {
-      "do": {
         "Block": {
-          "$gc": [
-            "$giant"
+          "$spider": [
+            "$gc"
           ]
         }
       },
       "player": "alice",
       "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseReplacement",
+          "with": 1
+        }
+      },
+      "player": "bob",
+      "step": "CombatDamage",
       "turn": 1
     },
     {
@@ -218,17 +278,6 @@
       "turn": 1
     },
     {
-      "do": {
-        "Answer": {
-          "prompt": "ChooseReplacement",
-          "with": 1
-        }
-      },
-      "player": "alice",
-      "step": "CombatDamage",
-      "turn": 1
-    },
-    {
       "check": {
         "Life": {
           "life": 17,
@@ -236,7 +285,7 @@
         }
       },
       "player": "bob",
-      "step": "PostcombatMain",
+      "step": "EndOfCombat",
       "turn": 1
     },
     {
@@ -247,18 +296,7 @@
         }
       },
       "player": "bob",
-      "step": "PostcombatMain",
-      "turn": 1
-    },
-    {
-      "check": {
-        "Damage": {
-          "damage": 0,
-          "object": "$gc"
-        }
-      },
-      "player": "bob",
-      "step": "PostcombatMain",
+      "step": "EndOfCombat",
       "turn": 1
     },
     {
@@ -269,52 +307,18 @@
         }
       },
       "player": "bob",
-      "step": "PostcombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Cast": {
-          "mana": [
-            "$m"
-          ],
-          "object": "$shock",
-          "targets": [
-            "$alice"
-          ]
-        }
-      },
-      "player": "bob",
-      "step": "PostcombatMain",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
-      "player": "bob",
-      "step": "PostcombatMain",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
-      "player": "alice",
-      "step": "PostcombatMain",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
-      "player": "carol",
-      "step": "PostcombatMain",
+      "step": "EndOfCombat",
       "turn": 1
     },
     {
       "check": {
-        "Life": {
-          "life": 18,
-          "player": "alice"
+        "Damage": {
+          "damage": 0,
+          "object": "$gc"
         }
       },
       "player": "bob",
-      "step": "PostcombatMain",
+      "step": "EndOfCombat",
       "turn": 1
     }
   ]
