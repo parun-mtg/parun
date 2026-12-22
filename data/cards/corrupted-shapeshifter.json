@@ -1,0 +1,85 @@
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "Devoid"
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        }
+      ],
+      "name": "Corrupted Shapeshifter",
+      "oracleText": "Devoid (This card has no color.)\nAs this creature enters, it becomes your choice of a 3/3 creature with flying, a 2/5 creature with vigilance, or a 0/12 creature with defender.",
+      "power": {
+        "type": "Star"
+      },
+      "replacementEffects": [
+        {
+          "effect": {
+            "type": "EntryR",
+            "value": {
+              "matching": {
+                "type": "IsSource"
+              },
+              "rewrite": {
+                "type": "ChoiceOf",
+                "value": [
+                  {
+                    "keywords": [
+                      {
+                        "type": "Flying"
+                      }
+                    ],
+                    "power": 3,
+                    "toughness": 3
+                  },
+                  {
+                    "keywords": [
+                      {
+                        "type": "Vigilance"
+                      }
+                    ],
+                    "power": 2,
+                    "toughness": 5
+                  },
+                  {
+                    "keywords": [
+                      {
+                        "type": "Defender"
+                      }
+                    ],
+                    "power": 0,
+                    "toughness": 12
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "toughness": {
+        "type": "Star"
+      },
+      "typeLine": {
+        "subtypes": [
+          "Eldrazi",
+          "Shapeshifter"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}
