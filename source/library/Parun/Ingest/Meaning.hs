@@ -19,6 +19,7 @@ import qualified Parun.Codec.CombatRestriction as Codec.CombatRestriction
 import qualified Parun.Codec.Counterability as Codec.Counterability
 import qualified Parun.Codec.Effect as Codec.Effect
 import qualified Parun.Codec.GrantedAbility as Codec.GrantedAbility
+import qualified Parun.Codec.Keyword as Codec.Keyword
 import qualified Parun.Codec.Modal as Codec.Modal
 import qualified Parun.Codec.PlayerStaticAbility as Codec.PlayerStaticAbility
 import qualified Parun.Codec.PrintedReplacement as Codec.PrintedReplacement
@@ -36,6 +37,7 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Oracle.Syntax.Ability as Ability
 import qualified Parun.Oracle.Syntax.Static as Static
 import qualified Parun.Types.Counterability as Counterability
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.StaticAbility as StaticAbility
 
 -- | Static abilities and rules, each change of each apart.
@@ -57,13 +59,17 @@ partsOf statics =
 written :: Value.Value -> String
 written = show
 
+-- | One keyword, whatever order its payload's filters are written in.
+keyword :: Keyword.Keyword -> String
+keyword = written . canonical . Codec.encode Codec.Keyword.codec
+
 -- | An ability as JSON, with what card data may write in more than one way
 -- written in one.
 said :: Ability.Ability -> Value.Value
 said a =
   let granted = Codec.GrantedAbility.codec Codec.Card.codec
    in canonical $ case a of
-        Ability.Keywords ks -> Value.string (show (List.sort ks))
+        Ability.Keywords ks -> Value.array (List.sortOn written (fmap (Codec.encode Codec.Keyword.codec) ks))
         Ability.Enchant slot -> Codec.encode Codec.TargetSlot.codec slot
         Ability.Spell m -> Codec.encode (Codec.Modal.codec Codec.Card.codec granted) m
         Ability.Activated x -> Codec.encode (Codec.ActivatedAbility.codec Codec.Card.codec granted) x
