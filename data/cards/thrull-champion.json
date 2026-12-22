@@ -115,8 +115,17 @@
           "affected": {
             "type": "Matching",
             "value": {
-              "type": "HasSubtype",
-              "value": "Thrull"
+              "type": "And",
+              "value": [
+                {
+                  "type": "HasSubtype",
+                  "value": "Thrull"
+                },
+                {
+                  "type": "HasCardType",
+                  "value": "Creature"
+                }
+              ]
             }
           },
           "modifications": [

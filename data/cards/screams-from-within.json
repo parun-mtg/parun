@@ -55,18 +55,12 @@
               "type": "ModifyPowerToughness",
               "value": {
                 "power": {
-                  "type": "Negate",
-                  "value": {
-                    "type": "Literal",
-                    "value": 1
-                  }
+                  "type": "Literal",
+                  "value": -1
                 },
                 "toughness": {
-                  "type": "Negate",
-                  "value": {
-                    "type": "Literal",
-                    "value": 1
-                  }
+                  "type": "Literal",
+                  "value": -1
                 }
               }
             }

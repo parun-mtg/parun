@@ -92,14 +92,7 @@
               }
             ]
           }
-        ],
-        "selection": {
-          "type": "ChooseBetween",
-          "value": {
-            "least": 1,
-            "most": 1
-          }
-        }
+        ]
       },
       "typeLine": {
         "types": [

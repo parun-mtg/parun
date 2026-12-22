@@ -116,16 +116,8 @@
           "condition": {
             "type": "Attacks",
             "value": {
-              "type": "Declaration",
-              "value": {
-                "attackers": {
-                  "filter": {
-                    "type": "IsSource"
-                  },
-                  "floor": 1
-                },
-                "player": "You"
-              }
+              "type": "Attacker",
+              "value": {}
             }
           },
           "modal": {
@@ -148,7 +140,16 @@
                                 "type": "Members"
                               },
                               "filter": {
-                                "type": "IsAttacking"
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  },
+                                  {
+                                    "type": "IsAttacking"
+                                  }
+                                ]
                               },
                               "scope": {
                                 "type": "InZone",

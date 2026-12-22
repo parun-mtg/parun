@@ -27,8 +27,17 @@
                             "type": "ModifyPowerToughness",
                             "value": {
                               "power": {
-                                "type": "Measure",
-                                "value": "Power"
+                                "type": "NonNegative",
+                                "value": {
+                                  "type": "AgainstSlot",
+                                  "value": {
+                                    "quantity": {
+                                      "type": "Measure",
+                                      "value": "Power"
+                                    },
+                                    "slot": "self"
+                                  }
+                                }
                               },
                               "toughness": {
                                 "type": "Literal",

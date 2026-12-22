@@ -41,54 +41,45 @@ import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Devour as Devour
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Keyword as Keyword.Type
-import qualified Parun.Types.Power as Power
-import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.TypeLine as TypeLine
 
 spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> [(FilePath, Either Text.Text Card.Card)] -> n ()
 spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
   -- The cards the suite already loaded, so no test reads the root again.
   let registry = Registry.registryOver (Registry.rootIn dataRoot) corpus :: Registry.Registry IO
-  -- The invariant the renderer exists for: each face of a card it renders
-  -- says what the face's Oracle text says, in one of the wordings Oracle uses
-  -- for it.
-  Spec.it s "each card that renders says what its Oracle text says" $ do
-    let rendered = do
-          entry@(_, Right card) <- corpus
-          Monad.guard (Maybe.isJust (Registry.referenceCard entry))
-          Monad.guard (Maybe.isJust (Oracle.render card))
-          pure card
-        disagreements =
-          do
-            card <- rendered
-            face <- NonEmpty.toList (Card.faces card)
-            let name = Face.name face
-                text = Face.oracleText face
-            Monad.guard (maybe True (not . Oracle.says card name) text)
-            pure (Text.unpack (Slug.unwrap (Registry.filedAs card)), fmap (Normalise.normalise name) text, fmap (Normalise.normalise name) (Oracle.renderFace face))
-    Spec.assertBool s (not (Foldable.null rendered)) "no card renders"
-    Spec.assertEq s disagreements []
 
-  -- The check above passes over a card that does not render, so each card
-  -- that does not has an empty marker, data/oracle-unrendered/SLUG.txt, one
-  -- path per card so that parallel branches cannot conflict: a card that
-  -- stops rendering fails here, and one that starts loses its marker;
-  -- `parun oracle` syncs them. A listed card's rendered abilities go
-  -- unchecked until parsing and rendering are revisited; see #5488.
-  Spec.it s "the cards that do not render are exactly those listed" $ do
-    let root = Registry.rootIn dataRoot
-    markers <- Directory.listDirectory (root <> "/../oracle-unrendered")
-    let listed = Set.fromList (fmap ((\name -> Text.unpack (Maybe.fromMaybe name (Text.stripSuffix (Text.pack ".txt") name))) . Text.pack) markers)
-    let unrendered =
-          Set.fromList
-            ( do
-                entry@(_, Right card) <- corpus
-                Monad.guard (Maybe.isJust (Registry.referenceCard entry))
-                Monad.guard (Maybe.isNothing (Oracle.render card))
-                pure (Text.unpack (Slug.unwrap (Registry.filedAs card)))
-            )
-    Spec.assertEqWith s "listed, but renders or is no pool card (run `parun oracle`)" (Set.toList (Set.difference listed unrendered)) []
-    Spec.assertEqWith s "does not render, but unlisted (run `parun oracle`)" (Set.toList (Set.difference unrendered listed)) []
+  Foldable.for_ Spec.parts $ \(part, within) -> Spec.describe s part $ do
+    let -- Two cases read these, so each card is rendered once.
+        (rendered, others) = List.partition (Maybe.isJust . snd) (fmap (\card -> (card, Oracle.rendering card)) (filter (within . slug) (Maybe.mapMaybe Registry.referenceCard corpus)))
+        slug = Text.unpack . Slug.unwrap . Registry.filedAs
+
+    -- The invariant the renderer exists for: each face of a card it renders
+    -- says what the face's Oracle text says, in one of the wordings Oracle uses
+    -- for it.
+    Spec.it s "each card that renders says what its Oracle text says" $ do
+      let disagreements =
+            do
+              (card, Just worded) <- rendered
+              (face, (name, each)) <- zip (NonEmpty.toList (Card.faces card)) (NonEmpty.toList worded)
+              let text = Face.oracleText face
+              Monad.guard (maybe True (\t -> not (Oracle.wordedAs name t each)) text)
+              pure (slug card, fmap (Normalise.normalise name) text, fmap (Normalise.normalise name) (Oracle.renderFace face))
+      Spec.assertBool s (not (Foldable.null rendered)) "no card renders"
+      Spec.assertEq s disagreements []
+
+    -- The check above passes over a card that does not render, so each card
+    -- that does not has an empty marker, data/oracle-unrendered/SLUG.txt, one
+    -- path per card so that parallel branches cannot conflict: a card that
+    -- stops rendering fails here, and one that starts loses its marker;
+    -- `parun oracle` syncs them. A listed card's rendered abilities go
+    -- unchecked until parsing and rendering are revisited; see #5488.
+    Spec.it s "the cards that do not render are exactly those listed" $ do
+      let root = Registry.rootIn dataRoot
+      markers <- Directory.listDirectory (root <> "/../oracle-unrendered")
+      let listed = Set.fromList (filter within (fmap ((\name -> Text.unpack (Maybe.fromMaybe name (Text.stripSuffix (Text.pack ".txt") name))) . Text.pack) markers))
+      let unrendered = Set.fromList (fmap (slug . fst) others)
+      Spec.assertEqWith s "listed, but renders or is no pool card (run `parun oracle`)" (Set.toList (Set.difference listed unrendered)) []
+      Spec.assertEqWith s "does not render, but unlisted (run `parun oracle`)" (Set.toList (Set.difference unrendered listed)) []
 
   -- `parun ingest` stamps the text on every card MTGJSON has; a dungeon (CR
   -- 309) is not among them, since MTGJSON files dungeons with the tokens.
@@ -224,35 +215,6 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
     case (Common.parse (Text.pack json) >>= Ingest.texts, cane) of
       (Right known, Right (Just card)) -> Spec.assertEq s (Ingest.stamp known card) (Right card)
       _ -> Spec.assertFailure s "Blue Mage's Cane: no texts or no card"
-
-  -- mtgish's AST for Dragon Engine predates its Dragon subtype; Maro's star
-  -- is the translation's to keep. Mishra's and Selenia's modifiers (CR
-  -- 313.6, CR 313.7) are signed as MTGJSON prints them.
-  Spec.it s "reprint takes the printed characteristics from the record" $ do
-    Foldable.for_
-      [ ("Dragon Engine", "{\"name\":\"Dragon Engine\",\"manaCost\":\"{3}\",\"supertypes\":[],\"types\":[\"Artifact\",\"Creature\"],\"subtypes\":[\"Dragon\",\"Construct\"],\"power\":\"1\",\"toughness\":\"3\",\"text\":null}"),
-        ("Maro", "{\"name\":\"Maro\",\"manaCost\":\"{2}{G}{G}\",\"supertypes\":[],\"types\":[\"Creature\"],\"subtypes\":[\"Elemental\"],\"power\":\"*\",\"toughness\":\"*\",\"text\":null}"),
-        ("Mishra", "{\"name\":\"Mishra\",\"manaCost\":null,\"supertypes\":[],\"types\":[\"Vanguard\"],\"subtypes\":[],\"power\":null,\"toughness\":null,\"text\":null,\"hand\":\"+0\",\"life\":\"-3\"}"),
-        ("Selenia", "{\"name\":\"Selenia\",\"manaCost\":null,\"supertypes\":[],\"types\":[\"Vanguard\"],\"subtypes\":[],\"power\":null,\"toughness\":null,\"text\":null,\"hand\":\"+1\",\"life\":\"+7\"}")
-      ]
-      $ \(name, json) -> do
-        card <- Registry.named registry name
-        -- A star stays as the translation has it, so only a number is staled.
-        let staleNumber p = if p == Just (Power.MkPower Quantity.Star) then p else Just (Power.MkPower (Quantity.Literal 9))
-            stale c = c {Card.faces = fmap (\f -> f {Face.manaCost = Nothing, Face.typeLine = (Face.typeLine f) {TypeLine.subtypes = []}, Face.vanguard = Nothing, Face.power = staleNumber (Face.power f)}) (Card.faces c)}
-        case (Common.parse (Text.pack json) >>= Ingest.printed, card) of
-          (Right record, Right (Just expected)) -> Spec.assertEqWith s name expected (Ingest.reprint [record] (stale expected))
-          _ -> Spec.assertFailure s (name <> ": no record or no card")
-
-  -- CR 723: a preparation card's record holds a record for each face, which
-  -- reprint matches to the card's faces by name.
-  Spec.it s "reprint takes each face's printed characteristics from its own record" $ do
-    card <- Registry.named registry "Encouraging Aviator"
-    let json = "{\"name\":\"Encouraging Aviator // Jump\",\"faces\":[{\"name\":\"Encouraging Aviator\",\"manaCost\":\"{2}{U}\",\"supertypes\":[],\"types\":[\"Creature\"],\"subtypes\":[\"Bird\",\"Wizard\"],\"power\":\"2\",\"toughness\":\"3\",\"text\":null},{\"name\":\"Jump\",\"manaCost\":\"{U}\",\"supertypes\":[],\"types\":[\"Instant\"],\"subtypes\":[],\"power\":null,\"toughness\":null,\"text\":null}]}"
-        stale c = c {Card.faces = fmap (\f -> f {Face.manaCost = Nothing, Face.typeLine = TypeLine.MkTypeLine Set.empty Set.empty []}) (Card.faces c)}
-    case (Common.parse (Text.pack json) >>= Ingest.printedFaces, card) of
-      (Right records, Right (Just expected)) -> Spec.assertEq s expected (Ingest.reprint records (stale expected))
-      _ -> Spec.assertFailure s "Encouraging Aviator // Jump: no record or no card"
 
   Spec.it s "candidate leaves out a card it would have to guess at" $ do
     let reason json = Common.parse (Text.pack json) >>= Monad.void . Ingest.candidate

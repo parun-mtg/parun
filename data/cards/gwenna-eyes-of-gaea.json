@@ -89,13 +89,6 @@
                   "type": "And",
                   "value": [
                     {
-                      "type": "HeldBy",
-                      "value": {
-                        "holder": "Controller",
-                        "relation": "You"
-                      }
-                    },
-                    {
                       "type": "HasCardType",
                       "value": "Creature"
                     },
@@ -108,6 +101,13 @@
                           "type": "Literal",
                           "value": 5
                         }
+                      }
+                    },
+                    {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "You"
                       }
                     }
                   ]

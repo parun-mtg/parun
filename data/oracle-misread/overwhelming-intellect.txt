@@ -1,0 +1,1 @@
+Works out the spell's mana value before countering it, where the reading asks for it afterwards.

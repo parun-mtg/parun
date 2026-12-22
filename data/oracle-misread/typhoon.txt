@@ -1,0 +1,1 @@
+Deals its damage in a loop over the opponents, each by their own Islands, where the reading counts for whichever player is dealt it.

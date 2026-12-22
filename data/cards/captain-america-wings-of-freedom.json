@@ -61,22 +61,6 @@
                   {
                     "effects": [
                       {
-                        "type": "BindAmount",
-                        "value": {
-                          "quantity": {
-                            "type": "AgainstSlot",
-                            "value": {
-                              "quantity": {
-                                "type": "Measure",
-                                "value": "Toughness"
-                              },
-                              "slot": "self"
-                            }
-                          },
-                          "slot": "toughness"
-                        }
-                      },
-                      {
                         "type": "ModifyTarget",
                         "value": {
                           "duration": {
@@ -86,12 +70,30 @@
                             "type": "ModifyPowerToughness",
                             "value": {
                               "power": {
-                                "type": "InSlot",
-                                "value": "toughness"
+                                "type": "NonNegative",
+                                "value": {
+                                  "type": "AgainstSlot",
+                                  "value": {
+                                    "quantity": {
+                                      "type": "Measure",
+                                      "value": "Toughness"
+                                    },
+                                    "slot": "self"
+                                  }
+                                }
                               },
                               "toughness": {
-                                "type": "InSlot",
-                                "value": "toughness"
+                                "type": "NonNegative",
+                                "value": {
+                                  "type": "AgainstSlot",
+                                  "value": {
+                                    "quantity": {
+                                      "type": "Measure",
+                                      "value": "Toughness"
+                                    },
+                                    "slot": "self"
+                                  }
+                                }
                               }
                             }
                           },

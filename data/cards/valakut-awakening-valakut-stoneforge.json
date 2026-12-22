@@ -118,6 +118,21 @@
       ],
       "name": "Valakut Stoneforge",
       "oracleText": "This land enters tapped.\n{T}: Add {R}.",
+      "replacementEffects": [
+        {
+          "effect": {
+            "type": "EntryR",
+            "value": {
+              "matching": {
+                "type": "IsSource"
+              },
+              "rewrite": {
+                "type": "Tapped"
+              }
+            }
+          }
+        }
+      ],
       "typeLine": {
         "types": [
           "Land"

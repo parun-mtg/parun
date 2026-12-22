@@ -7,6 +7,8 @@ module Parun.Oracle.Syntax.Keyword where
 
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
+import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Extra.Integer as Integer
@@ -16,6 +18,8 @@ import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Cost as Cost.Type
+import qualified Parun.Types.Equip as Equip
+import qualified Parun.Types.EquipTarget as EquipTarget
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.ManaCost as ManaCost
@@ -26,14 +30,39 @@ type Grammar = Reference.Grammar
 
 -- | One line's keywords, in the order printed, which means nothing.
 line :: Grammar [Keyword.Type.Keyword]
-line = Grammar.separated (Grammar.choice [Grammar.word ", ", Grammar.word "; "]) keyword
+line = Grammar.chunked (Grammar.choice [Grammar.word ", ", Grammar.word "; "]) (Grammar.choice [protections, alone])
+
+-- | A list of one.
+alone :: Grammar [Keyword.Type.Keyword]
+alone = Grammar.embed pure (\ks -> case ks of [k] -> Just k; _ -> Nothing) keyword
+
+-- | Keywords as a sentence grants them: "flying and first strike", "haste and
+-- protection from black and from red".
+several :: String -> Grammar [Keyword.Type.Keyword]
+several conjunction =
+  let front = Grammar.after (Grammar.separated (Grammar.word ", ") keyword) (" " <> conjunction <> " ")
+   in Grammar.choice
+        [ Grammar.listed conjunction keyword,
+          protections,
+          Grammar.partial (Just . uncurry (<>)) (\ks -> let (others, ps) = List.break Keyword.isProtection ks in Just (others, ps)) (Grammar.both front protections)
+        ]
+
+-- | "Protection from black and from red", two keywords or more (CR 702.16g).
+protections :: Grammar [Keyword.Type.Keyword]
+protections =
+  let quality = Grammar.partial protecting protected keyword
+      protecting k = case k of
+        Keyword.Type.Protection _ -> Just k
+        _ -> Nothing
+      protected = protecting
+      -- What follows the first says "from" and not "protection".
+      again = Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Grammar.parse quality s (Text.pack "protection " <> t), Grammar.render = \s k -> foldMap (\(t, after) -> foldMap (\rest -> [(rest, after)]) (Text.stripPrefix (Text.pack "protection ") t)) (Grammar.render quality s k)}
+   in Grammar.before "protection " (Grammar.partial (Monad.mfilter ((> 1) . Foldable.length) . Just) (Monad.mfilter ((> 1) . Foldable.length) . Just) (Grammar.listed "and" again))
 
 keyword :: Grammar Keyword.Type.Keyword
 keyword =
-  Grammar.MkGrammar
-    { Grammar.parse = Grammar.parse (Grammar.choice ([bare] <> fmap numbered Keyword.numberedKeywords <> fmap costed Keyword.costedKeywords)),
-      Grammar.render = \s k -> fmap (\t -> (Text.toLower t, s)) (Keyword.printed (Text.pack Reference.self) k)
-    }
+  let every = Grammar.choice ([bare, equipping] <> fmap numbered Keyword.numberedKeywords <> fmap costed Keyword.costedKeywords)
+   in every {Grammar.render = \s k -> fmap (\t -> (Text.toLower t, s)) (Keyword.printed (Text.pack Reference.self) k)}
 
 -- | A keyword with nothing after its name, or with a colour: "protection from
 -- red" (CR 702.16b), or "hexproof from activated and triggered abilities".
@@ -47,6 +76,23 @@ bare =
             t <- Keyword.printed Text.empty k
             pure (t, k)
         )
+
+-- | "Equip--Pay {3} or discard a card." (CR 602.2b).
+equipping :: Grammar Keyword.Type.Keyword
+equipping =
+  let make options = case options of
+        _ :| _ : _ -> Just (Keyword.Type.Equip Equip.MkEquip {Equip.cost = free, Equip.costChoices = [options], Equip.definedX = Nothing, Equip.quality = Nothing, Equip.target = EquipTarget.Creature, Equip.timesEachTurn = Nothing})
+        _ -> Nothing
+      free = Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost []), Cost.Type.components = []}
+   in Grammar.partial make (const Nothing) (Grammar.before "equip\8212" (Grammar.after (Cost.options Cost.Base) "."))
+
+-- | A keyword quoted as an ability: "\"cumulative upkeep {1}.\"".
+quoted :: Grammar [Keyword.Type.Keyword]
+quoted =
+  let upkeep k = case k of
+        Keyword.Type.CumulativeUpkeep _ -> True
+        _ -> False
+   in Grammar.before "\"" (Grammar.after (Grammar.admitting (const (Foldable.all upkeep)) alone) ".\"")
 
 -- | A keyword's name as its spelling of a sample has it, before what follows.
 name :: String -> Keyword.Type.Keyword -> [String]

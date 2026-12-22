@@ -150,7 +150,7 @@ to agents as written. What it doesn't say:
 
 - Card data tools --- Scryfall for Oracle text, MTGJSON dumps, `_scratch/`
   prior art (consulted AFTER the CR, which wins every disagreement), `parun
-  ingest` for keyword-only cards, `parun translate` before hand-writing:
+  ingest` for keyword-only cards, `parun read` before hand-writing:
   `docs/agents/card-data-tools.md`. Read it before adding a card.
 
 - `Filter.HasCardType` matches in every zone, but "a creature" with no zone,

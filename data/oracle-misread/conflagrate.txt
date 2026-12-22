@@ -1,0 +1,1 @@
+Names the slot of what was dealt damage, which nothing the text says does.

@@ -4,6 +4,7 @@
 module Parun.Spec where
 
 import qualified Control.Monad as Monad
+import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
 import qualified GHC.Stack as Stack
 
@@ -79,3 +80,11 @@ assertGe s = Stack.withFrozenCallStack (assertGeWith s "")
 -- | 'assertGe' with a message.
 assertGeWith :: (Stack.HasCallStack, Applicative m, Ord a, Show a) => Spec m n -> String -> a -> a -> m ()
 assertGeWith s m = Stack.withFrozenCallStack (assertOp s m ">=" (>=))
+
+-- | A pool too long for one case to walk, in parts, each a name and the slugs in
+-- it: every slug, a card's or not, is in just one.
+parts :: [(String, String -> Bool)]
+parts =
+  let count = 4 :: Int
+      within part slug = mod (Foldable.sum (fmap Char.ord slug)) count == part
+   in fmap (\part -> ("part " <> show (part + 1) <> " of " <> show count, within part)) [0 .. count - 1]

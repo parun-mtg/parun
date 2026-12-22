@@ -64,10 +64,6 @@
                   }
                 },
                 {
-                  "type": "HasCardType",
-                  "value": "Creature"
-                },
-                {
                   "type": "HasSubtype",
                   "value": "Demon"
                 },

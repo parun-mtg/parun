@@ -43,9 +43,8 @@ program-options
   ghc-options: -j4 +RTS -A64m -RTS
 EOF
 
-# 3. Fetch MTGJSON and mtgish into _scratch/ beside the build, which they
-# must not push past the snapshot's time limit. mtgish comes as a tarball,
-# like the flake inputs. A failure here must not stop sessions starting.
+# 3. Fetch MTGJSON into _scratch/ beside the build, which it must not push past
+# the snapshot's time limit. A failure here must not stop sessions starting.
 mkdir -p _scratch
 mtgjson() {
   curl -fsSL "https://mtgjson.com/api/v5/$1.json.gz" | gunzip > "_scratch/$1.json.part" &&
@@ -54,9 +53,6 @@ mtgjson() {
 (mtgjson AllPrintings) || true &
 (mtgjson AtomicCards &&
   jq -f script/ingest/candidates.jq _scratch/AtomicCards.json > _scratch/candidates.json) || true &
-(rm -rf _scratch/mtgish && mkdir _scratch/mtgish &&
-  curl -fsSL https://github.com/i5jb/mtgish/archive/HEAD.tar.gz |
-  tar -xz --strip-components=1 -C _scratch/mtgish) || true &
 
 # 4. Build dependencies. A failure here must not stop sessions starting.
 shell 'cabal update && cabal build all --only-dependencies' || true

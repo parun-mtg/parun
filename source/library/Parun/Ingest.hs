@@ -2,8 +2,8 @@
 
 -- Building a card from one record of script/ingest/candidates.jq's reduction
 -- of MTGJSON (#9), for a card of a single face whose text is keywords alone;
--- and reading any card's printed characteristics, which `parun translate`
--- takes over mtgish's (#5478).
+-- and reading any card's printed characteristics, which `parun read` takes with
+-- what its text says (Parun.Ingest.Reading).
 -- Everything here reads a field MTGJSON carries as structured data (CR 202.1,
 -- CR 205) or a keyword 'Parun.Oracle.Keyword' lists, bare or with a number or
 -- a mana cost; a word it does not know disqualifies the card rather than
@@ -109,28 +109,6 @@ printedFaces value = do
   case Common.optionalField "faces" fields of
     Nothing -> fmap pure (printed value)
     Just faces -> Common.asArray faces >>= traverse printed
-
--- | The card with each face's printed characteristics taken from the record
--- of the same name ('printedFaces'): mana cost, colour indicator, type line,
--- vanguard modifiers, and a power or toughness printed as a plain number, a
--- star's left as the card has it. mtgish's ASTs are a snapshot that drifts
--- from MTGJSON's current Oracle (#5478). A face no record names is left as it is.
-reprint :: [(Face.Face Card.Card, Maybe Text.Text, Maybe Text.Text)] -> Card.Card -> Card.Card
-reprint records card =
-  let byName = do
-        entry@(record, _, _) <- records
-        pure (Face.name record, entry)
-      number wrap kept = maybe Nothing (either (const kept) (Just . wrap) . literal)
-      set face (record, printedPower, printedToughness) =
-        face
-          { Face.manaCost = Face.manaCost record,
-            Face.colorIndicator = Face.colorIndicator record,
-            Face.typeLine = Face.typeLine record,
-            Face.vanguard = Face.vanguard record,
-            Face.power = number Power.MkPower (Face.power face) printedPower,
-            Face.toughness = number Toughness.MkToughness (Face.toughness face) printedToughness
-          }
-   in card {Card.faces = fmap (\face -> maybe face (set face) (lookup (Face.name face) byName)) (Card.faces card)}
 
 -- | Every face's Oracle text from the reduction's @texts@, keyed by card name
 -- (faces joined by " // ", as MTGJSON names a card) and face name; and, for a

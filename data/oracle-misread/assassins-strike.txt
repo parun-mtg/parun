@@ -1,0 +1,1 @@
+Discards in a loop over the one player who controlled the creature.

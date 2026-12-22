@@ -17,7 +17,7 @@ unit". An **auditor** is the orchestrator's read-only subagent; it reads
 - Card-pool negatives ("no card does X") need the enumeration behind them.
 - `parun ingest` may restamp out-of-set cards from a newer dump; say whether
   to keep or revert them, and have the agent list them.
-- `parun translate` without `--out DIR` writes into `data/cards/`; every dry
+- `parun read` without `--out DIR` writes into `data/cards/`; every dry
   run passes `--out`.
 - `parun ingest` also rewrites `data/legalities.json`, one sorted file every
   card PR would edit: restore it (`git checkout origin/main --
@@ -274,10 +274,6 @@ Consult after the CR (`CLAUDE.md`). Each is one grep:
 
 - **`_scratch/phase`** finds the CARD: `crates/engine/tests/integration/`
   holds test files named for card and rule. Not a design reference.
-- **`_scratch/mtgish`** gives the effect's SHAPE: `data/mtgish.lines.json`,
-  vocabulary in `rust_syntax/src/mtg_types.rs`. Its grammar matches a whole
-  card, so an unparsed card is absent, not partial (`grammars/ignore.json5`);
-  a rule can still map text to a coarser constructor than the card needs.
 - **`_scratch/argentum-engine`** answers MODELING questions.
 
 A green test elsewhere means someone considered the case, not that their

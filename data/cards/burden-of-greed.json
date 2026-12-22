@@ -46,11 +46,8 @@
                                 "type": "IsTapped"
                               },
                               {
-                                "type": "HeldByBound",
-                                "value": {
-                                  "holder": "Controller",
-                                  "slot": "target"
-                                }
+                                "type": "HeldByRecipient",
+                                "value": "Controller"
                               }
                             ]
                           },

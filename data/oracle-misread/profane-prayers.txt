@@ -1,0 +1,1 @@
+Works out X once for both instructions (CR 608.2h); the reading counts for each.

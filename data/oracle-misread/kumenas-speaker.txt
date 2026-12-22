@@ -1,0 +1,1 @@
+Writes "another Merfolk or an Island" as two conditions, either sufficing, where the reading counts permanents of either kind.

@@ -42,7 +42,7 @@ The units, as sub-issues of the tracker:
 
 A **product line** spread over mixed sets, such as schemes or planes, can be
 one tracker scoped by card type instead of a set code. Its census takes every
-name the type's printings carry in AllPrintings and gives `parun translate`
+name the type's printings carry in AllPrintings and gives `parun read`
 the list as `@FILE` in place of `--set`. Its finish commits the set list only
 of each set the tracker completes, and ticks those; a mixed set keeps its own
 run, whose census finds the type's cards already in the pool. Its doc is
@@ -55,7 +55,7 @@ by the cards it unlocks across every censused set, not the run's alone.
 ## Session setup
 
 A cloud session's machine is set up by `script/cloud-setup.sh`, which
-fetches MTGJSON and mtgish into `_scratch/` (gitignored) up to a week
+fetches MTGJSON into `_scratch/` (gitignored) up to a week
 before the session. Fetch any other input when a step needs it, and re-fetch
 one that is missing or too old; a missing file is a fetch, not a blocker.
 
@@ -64,9 +64,6 @@ one that is missing or too old; a missing file is a fetch, not a blocker.
   in `AllPrintings` (set lists) and `AtomicCards`, then `jq -f
   script/ingest/candidates.jq _scratch/AtomicCards.json >
   _scratch/candidates.json`, the CANDIDATES file.
-- mtgish: `git clone https://github.com/i5jb/mtgish _scratch/mtgish`; it
-  commits `data/mtgish.lines.json` pre-built. The environment's copy is a
-  tarball, not a clone: re-fetch it the way the script does.
 - Prior art, optional: clone `https://github.com/phase-rs/phase` and
   `https://github.com/wingedsheep/argentum-engine` into `_scratch/`.
 - Every command reads `data` in the working directory; run from elsewhere,
@@ -95,10 +92,9 @@ one that is missing or too old; a missing file is a fetch, not a blocker.
    .layout=="meld" then (if .side=="a" then .faceName else empty end) else
    .name end'`); the set list spells them the same way. Put each missing
    card in exactly one place:
-   - added in the census PR: what `parun translate` accepts;
-   - a batch issue: what the DSL expresses but translate rejects, in name
-     order, about 20 a batch, each card with the mtgish node translate stops
-     at, or "renders differently";
+   - added in the census PR: what `parun read` accepts;
+   - a batch issue: what the DSL expresses but `parun read` rejects, in name
+     order, about 20 a batch, each card with the passage it stops at;
    - a capability issue: what needs a capability (`gap`, an `area:*`,
      `expires:card-driven`, no priority), hardest first. An open issue
      already covering it gets a comment naming the card instead; if it has a
@@ -110,8 +106,8 @@ one that is missing or too old; a missing file is a fetch, not a blocker.
    behind an open issue elsewhere.
 
    Every issue it files is a sub-issue of the tracker, written per "Writing
-   an issue". Classify cheaply: start from `parun translate --set SET --out
-   DIR`'s rejections, judge whether the DSL expresses the blocking node (a
+   an issue". Classify cheaply: start from `parun read --set SET --out
+   DIR`'s rejections, judge whether the DSL expresses the blocking passage (a
    pool card using it is the evidence), and Scryfall-verify only the
    capability cards. Batch 1 takes every card using a shape no pool card
    has yet (an ability word, a token, a keyword's wording) that another of
@@ -122,7 +118,7 @@ one that is missing or too old; a missing file is a fetch, not a blocker.
    run needing a batch-1 shape names it in its body and is linked as blocked by batch 1, and no run blocks another,
    so every run is labellable once batch 1 merges. Then append the census snapshot to the tracker's body:
    the date, the count per place, and the two trend numbers (the first dry
-   run's translations, and the cards needing a capability).
+   run's cards read, and the cards needing a capability).
 3. **Fan out** ("Mechanics"). Capabilities don't wait for the batches: label
    the census's as soon as the census merges, hardest first, and a
    batch-filed one as soon as it is filed and its body meets the template. A
@@ -163,11 +159,11 @@ one that is missing or too old; a missing file is a fetch, not a blocker.
 
    | Route | Cards | PRs |
    | --- | --- | --- |
-   | Translated (census) | N | #census |
+   | Read (census) | N | #census |
    | Batches | N | #batch1, #batch2 |
    | Behind a capability | N, plus M from other sets | below |
 
-   - Census trend: the first dry run translated T of the N missing; C
+   - Census trend: the first dry run read T of the N missing; C
      needed a capability.
    - Capability issues, hardest first: #issue Card (#PR), ...
    - Filed along the way: #N (one phrase), ...
@@ -181,7 +177,7 @@ one that is missing or too old; a missing file is a fetch, not a blocker.
    ```
 
 Preconstructed and theme decks are optional, never a unit's goal. Add no cards
-from other sets unless a scenario needs one. Widen the translator only when
+from other sets unless a scenario needs one. Widen the grammar only when
 the census's top blocking construct unlocks enough remaining-ladder cards to
 beat hand-writing them. A filed issue opens with a dated plain-language
 summary, and its title carries no CR numbers.
@@ -287,7 +283,7 @@ Every unit issue but the finish ends with **Footer**.
 > **Summary (DATE).** Census SETNAME (SET): find the hard cards early, and
 > cut the rest into issues. Follow `docs/agents/orchestrating.md`, "The
 > procedure", step 2. Deliverables: one PR adding the cards `parun
-> translate` accepts, each `new` ability (and each shared one no test
+> read` accepts, each `new` ability (and each shared one no test
 > exercises) with a gameplay-level scenario, ten spot-checked on Scryfall,
 > keyword-only cards ingested; the batch and capability issues, each a
 > sub-issue of #T written per "Writing an issue"; the census snapshot on
@@ -300,12 +296,12 @@ Every unit issue but the finish ends with **Footer**.
 **Batch.**
 
 > **Summary (DATE).** Add N SETNAME cards, FIRST through LAST. The census
-> found the DSL expresses each; translate stopped at the node named
+> found the DSL expresses each; `parun read` stopped at the passage named
 > ("verify" marks a clause it did not settle):
 >
-> - CARD: `NODE`
+> - CARD: "PASSAGE"
 >
-> Translate first, hand-write on rejection. Verify each card's Oracle text,
+> `parun read` first, hand-write on rejection. Verify each card's Oracle text,
 > cost, type line and P/T on Scryfall; stamp `oracleText` via `parun ingest`,
 > restoring the `data/legalities.json` it rewrites (the finish's alone);
 > one scenario per new ability wording, the PR body naming each card left

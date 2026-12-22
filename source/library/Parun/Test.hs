@@ -47,10 +47,10 @@ import qualified Parun.CommandLine.Bare.FlagSpec
 import qualified Parun.CommandLine.CompletionSpec
 import qualified Parun.CommandLine.Deck.ConfigSpec
 import qualified Parun.CommandLine.Deck.FlagSpec
+import qualified Parun.CommandLine.Read.ConfigSpec
+import qualified Parun.CommandLine.Read.FlagSpec
 import qualified Parun.CommandLine.Scenario.ConfigSpec
 import qualified Parun.CommandLine.Scenario.FlagSpec
-import qualified Parun.CommandLine.Translate.ConfigSpec
-import qualified Parun.CommandLine.Translate.FlagSpec
 import qualified Parun.CommandLineSpec
 import qualified Parun.CommanderSpec
 import qualified Parun.CompanionSpec
@@ -146,7 +146,6 @@ import qualified Parun.MeldSpec
 import qualified Parun.MetaSpec
 import qualified Parun.ModalSpec
 import qualified Parun.MoveCounterSpec
-import qualified Parun.MtgishSpec
 import qualified Parun.MulliganSpec
 import qualified Parun.MutateSpec
 import qualified Parun.ObjectRestrictionSpec
@@ -322,8 +321,8 @@ spec s dataRoot reference corpus = do
   Parun.CommandLine.Deck.FlagSpec.spec s
   Parun.CommandLine.Scenario.ConfigSpec.spec s
   Parun.CommandLine.Scenario.FlagSpec.spec s
-  Parun.CommandLine.Translate.ConfigSpec.spec s
-  Parun.CommandLine.Translate.FlagSpec.spec s
+  Parun.CommandLine.Read.ConfigSpec.spec s
+  Parun.CommandLine.Read.FlagSpec.spec s
   Parun.CommandLineSpec.spec s
   Parun.CommanderSpec.spec s registry
   Parun.CompanionSpec.spec s registry
@@ -428,7 +427,6 @@ spec s dataRoot reference corpus = do
   Parun.MoveCounterSpec.spec s registry
   Parun.MulliganSpec.spec s registry
   Parun.MutateSpec.spec s registry
-  Parun.MtgishSpec.spec s
   Parun.OracleReadingSpec.spec s dataRoot corpus
   Parun.OracleSpec.spec s
   Parun.OutsideTheGameSpec.spec s registry

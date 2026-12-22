@@ -237,23 +237,29 @@
                             "type": "ModifyPowerToughness",
                             "value": {
                               "power": {
-                                "type": "AgainstSlot",
+                                "type": "NonNegative",
                                 "value": {
-                                  "quantity": {
-                                    "type": "Measure",
-                                    "value": "Power"
-                                  },
-                                  "slot": "target"
+                                  "type": "AgainstSlot",
+                                  "value": {
+                                    "quantity": {
+                                      "type": "Measure",
+                                      "value": "Power"
+                                    },
+                                    "slot": "target"
+                                  }
                                 }
                               },
                               "toughness": {
-                                "type": "AgainstSlot",
+                                "type": "NonNegative",
                                 "value": {
-                                  "quantity": {
-                                    "type": "Measure",
-                                    "value": "Power"
-                                  },
-                                  "slot": "target"
+                                  "type": "AgainstSlot",
+                                  "value": {
+                                    "quantity": {
+                                      "type": "Measure",
+                                      "value": "Power"
+                                    },
+                                    "slot": "target"
+                                  }
                                 }
                               }
                             }

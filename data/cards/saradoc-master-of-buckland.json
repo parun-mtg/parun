@@ -137,35 +137,43 @@
               "permanent": {
                 "type": "Matching",
                 "value": {
-                  "type": "And",
+                  "type": "Or",
                   "value": [
                     {
-                      "type": "HasCardType",
-                      "value": "Creature"
+                      "type": "IsSource"
                     },
                     {
-                      "type": "Not",
-                      "value": {
-                        "type": "IsToken"
-                      }
-                    },
-                    {
-                      "type": "HeldBy",
-                      "value": {
-                        "holder": "Controller",
-                        "relation": "You"
-                      }
-                    },
-                    {
-                      "type": "Measures",
-                      "value": {
-                        "comparison": "AtMost",
-                        "measure": "Power",
-                        "operand": {
-                          "type": "Literal",
-                          "value": 2
+                      "type": "And",
+                      "value": [
+                        {
+                          "type": "HasCardType",
+                          "value": "Creature"
+                        },
+                        {
+                          "type": "Not",
+                          "value": {
+                            "type": "IsToken"
+                          }
+                        },
+                        {
+                          "type": "HeldBy",
+                          "value": {
+                            "holder": "Controller",
+                            "relation": "You"
+                          }
+                        },
+                        {
+                          "type": "Measures",
+                          "value": {
+                            "comparison": "AtMost",
+                            "measure": "Power",
+                            "operand": {
+                              "type": "Literal",
+                              "value": 2
+                            }
+                          }
                         }
-                      }
+                      ]
                     }
                   ]
                 }
