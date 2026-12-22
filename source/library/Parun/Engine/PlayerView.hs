@@ -174,7 +174,8 @@ seatView pid gs seat = do
 -- toughness (CR 208.3); what a permanent a copy effect changed is beneath it,
 -- for a seat that sees it face up (CR 707.2); the foretell cost it was given
 -- with it (CR 702.143e); what an ability came from; what a stack
--- object targets, which CR 601.2c / 602.2b / 603.3d announce to every seat;
+-- object targets and the modes chosen for it, which CR 601.2b-c / 602.2b /
+-- 603.3c-d announce to every seat;
 -- and what the object has chosen (CR 607.2d), for a seat that sees it, less a
 -- secret choice to all but its chooser and whoever controls them (CR 724.4);
 -- its links to other objects (objectLinks); and a commander's tax, for every
@@ -262,6 +263,7 @@ objectView pid gs oid = do
             else Nothing,
         ObjectView.ability = abilityView pid gs oid,
         ObjectView.targets = Set.toList (Projection.View.targetsOfStackObject gs oid),
+        ObjectView.modes = Projection.View.modesOfStackObject gs oid,
         ObjectView.summoningSick =
           Game.zoneOf oid gs == Just Zone.Battlefield
             && Set.member CardType.Creature (Projection.cardTypesOf oid gs)

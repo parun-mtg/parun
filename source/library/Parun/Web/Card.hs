@@ -6,6 +6,7 @@
 -- with it.
 module Parun.Web.Card where
 
+import qualified Control.Applicative as Applicative
 import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
@@ -68,6 +69,7 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Toughness as Toughness
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
@@ -1050,8 +1052,9 @@ heldBack source = do
   [Element.el "details" ["held-types"] [] [Element.el "summary" [] [] [Element.text (Text.unwords (heldCount held))], Element.text (Text.unwords held)]]
 
 -- | What the tile cannot fit: tapped, its designations and choices spelled
--- out, what it is attached to, its links (linked), what an ability says and what it targets, and
--- the card behind a face-down one.
+-- out, what it is attached to, its links (linked), what an ability says,
+-- the modes chosen for a spell or ability and what it targets, and the card
+-- behind a face-down one.
 status :: Naming.Naming -> Map.Map ObjectId.ObjectId [Text.Text] -> PlayerView.PlayerView -> ObjectView.ObjectView -> [Text.Text]
 status naming texts view o =
   (Monad.guard (ObjectView.tapped o == TapState.Tapped) *> [Text.pack "Tapped"])
@@ -1075,13 +1078,14 @@ status naming texts view o =
     <> fmap (\r -> Text.pack "Attached to " <> Wording.recipientName naming view r) (Maybe.maybeToList (ObjectView.attachedTo o))
     <> fmap snd (linked view o)
     <> quoted texts view o
+    <> moded texts view o
     <> targeting naming view o
     <> faceDown o
 
 -- | A stack entry's detail, alike for a spell and an ability: what it says
 -- (a spell's text as `texts` holds it, else what its abilities say; an
--- ability's text), then what it targets, and the card behind a face-down
--- spell.
+-- ability's text), then the modes chosen for it, what it targets, and the card
+-- behind a face-down spell.
 stackDetail :: Naming.Naming -> Map.Map ObjectId.ObjectId [Text.Text] -> PlayerView.PlayerView -> ObjectView.ObjectView -> [Text.Text]
 stackDetail naming texts view o =
   ( case (ObjectView.ability o, Map.lookup (ObjectView.object o) texts) of
@@ -1089,6 +1093,7 @@ stackDetail naming texts view o =
       (Nothing, Just t) | not (Foldable.null t) -> t
       _ -> foldMap abilityLines (ObjectView.characteristics o)
   )
+    <> moded texts view o
     <> targeting naming view o
     <> faceDown o
 
@@ -1117,6 +1122,21 @@ quoted texts view o =
     a <- Maybe.maybeToList (ObjectView.ability o)
     t <- Maybe.maybeToList (Wording.abilityText view a)
     pure (Text.pack "\"" <> maybe t (\source -> asShown texts view source t) (AbilityView.source a) <> Text.pack "\"")
+
+-- | CR 700.2: a line for each mode chosen for a spell or ability on the
+-- stack: its text (Wording.modeText), else its bullet in the text `texts`
+-- holds of the card printing it, else its number.
+moded :: Map.Map ObjectId.ObjectId [Text.Text] -> PlayerView.PlayerView -> ObjectView.ObjectView -> [Text.Text]
+moded texts view o =
+  let printer = maybe (Just (ObjectView.object o)) AbilityView.source (ObjectView.ability o)
+      bullet idx = do
+        oid <- printer
+        c <- Map.lookup oid (Wording.objects view) >>= ObjectView.characteristics
+        text <- Map.lookup oid texts
+        modal <- Wording.modalOf o
+        PromptOffer.bulletOf (ProjectedCharacteristics.spell c : fmap ActivatedAbility.modal (ProjectedCharacteristics.activatedAbilities c) <> fmap TriggeredAbility.modal (ProjectedCharacteristics.triggeredAbilities c)) text idx modal
+      worded idx = Maybe.fromMaybe (Wording.modeNumber idx) (Applicative.asum [Wording.modeText view o idx, bullet idx])
+   in fmap (\idx -> Text.pack "Mode: " <> worded idx) (Foldable.toList (ObjectView.modes o))
 
 targeting :: Naming.Naming -> PlayerView.PlayerView -> ObjectView.ObjectView -> [Text.Text]
 targeting naming view o = Monad.guard (not (Foldable.null (ObjectView.targets o))) *> [Text.pack "Targeting " <> Wording.listing (fmap (Wording.recipientName naming view) (ObjectView.targets o))]

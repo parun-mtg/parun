@@ -22,11 +22,13 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.BotSpec as BotSpec
 import qualified Parun.CardSpec as CardSpec
 import qualified Parun.Cards as Cards
 import qualified Parun.Codec.PlayerView as Codec.PlayerView
 import qualified Parun.Engine.Activate as Activate
+import qualified Parun.Engine.Combat as Engine.Combat
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Engine as Engine
@@ -96,6 +98,7 @@ import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
+import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.Move as Move
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
@@ -328,6 +331,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
         gs = S.runPure (aimedAt ((== Just victim) . Recipient.objectOf)) staged (S.cast S.alice spell)
         view = PlayerView.viewFor S.bob gs
     Spec.assertEqWith s "bob is told the target" (fmap ObjectView.targets (PlayerView.Type.stack view)) [[Recipient.ToCreature victim]]
+    Spec.assertEqWith s "CR 700.2 a spell of one mode is not modal" (fmap ObjectView.modes (PlayerView.Type.stack view)) [Seq.empty]
     Spec.assertEqWith s "bob's wording names it" (fmap (Wording.describe Wording.unnamed view) (PlayerView.Type.stack view)) [Text.pack "Searing Spear targeting Goblin Piker"]
   -- CR 602.2b: alice's Prodigal Sorcerer's ability, aimed at bob, names bob,
   -- its source and its text as its stack entry is worded.
@@ -351,6 +355,45 @@ spec s registry = Spec.describe s "PlayerView" $ do
         view = PlayerView.viewFor S.bob gs
     Spec.assertEqWith s "bob is told the target" (fmap ObjectView.targets (PlayerView.Type.stack view)) [[Recipient.ToPlayer S.bob]]
     Spec.assertEqWith s "bob's wording names it" (fmap (Wording.describe Wording.unnamed view) (PlayerView.Type.stack view)) [Text.pack "Prodigal Sorcerer's ability \"{T}: Prodigal Sorcerer deals 1 damage to any target.\" targeting Player 2"]
+  -- CR 603.3c, and Outlaws' Merriment's ruling on a mode drawn at random:
+  -- alice attacks with Typhoid Mary having discarded nothing, and the draw picks
+  -- her third mode. Her trigger's whole text does not render, so the mode is all
+  -- its stack entry says.
+  Spec.it s "CR 603.3c a trigger on the stack shows every seat the mode drawn for it" $ do
+    mary <- S.printingOf s registry "Typhoid Mary, Fractured"
+    let (board, _, _) = S.combatBoardOf [mary] []
+        attacked = S.runPure S.aggressiveAnswer board (Engine.Combat.declareAttackers S.manaPerformer S.alice)
+        drawing :: Prompt.Prompt r -> r
+        drawing p = case p of
+          Prompt.RandomNumber _ greatest -> greatest
+          _ -> S.identityAnswer p
+        gs = S.runPure drawing attacked (Engine.placePendingTriggers [])
+    Foldable.for_ [S.alice, S.bob] $ \pid -> do
+      let view = PlayerView.viewFor pid gs
+          words' = Text.pack "Each opponent loses 2 life and you gain 2 life."
+      Spec.assertEqWith s "the mode" (fmap ObjectView.modes (PlayerView.Type.stack view)) [Seq.singleton (ModeIndex.MkModeIndex 2)]
+      Spec.assertEqWith s "the text client's line" (fmap (Wording.describe Wording.unnamed view) (PlayerView.Type.stack view)) [Text.pack "Typhoid Mary, Fractured's ability with mode \"" <> words' <> Text.pack "\""]
+      Spec.assertEqWith s "the web client's stack entry" (fmap (Web.Card.stackDetail Wording.unnamed Map.empty view) (PlayerView.Type.stack view)) [[Text.pack "Mode: " <> words']]
+  -- CR 601.2b / 700.2d: alice's Fiery Confluence, its second mode chosen twice.
+  Spec.it s "CR 700.2d a spell on the stack shows every seat its modes, one chosen twice as two" $ do
+    gs <- castModal s registry "Fiery Confluence" "Mountain" 4 [0, 1, 1]
+    let view = PlayerView.viewFor S.bob gs
+        each = "Fiery Confluence deals 1 damage to each creature."
+        opponents = "Fiery Confluence deals 2 damage to each opponent."
+    Spec.assertEqWith s "the modes" (fmap ObjectView.modes (PlayerView.Type.stack view)) [Seq.fromList (fmap ModeIndex.MkModeIndex [0, 1, 1])]
+    Spec.assertEqWith s "the text client's line" (fmap (Wording.describe Wording.unnamed view) (PlayerView.Type.stack view)) [Text.pack ("Fiery Confluence with modes \"" <> each <> "\", \"" <> opponents <> "\" and \"" <> opponents <> "\"")]
+    Spec.assertEqWith s "the web client's sheet" (Foldable.concatMap (filter (Text.isPrefixOf (Text.pack "Mode")) . Web.Card.status Wording.unnamed Map.empty view) (PlayerView.Type.stack view)) (fmap (Text.pack . ("Mode: " <>)) [each, opponents, opponents])
+  -- Archdruid's Charm's first mode does not render, so its card's bullet says
+  -- it where the card data is to hand, and its number where it is not.
+  Spec.it s "CR 700.2 a mode that does not render shows as its card's bullet, or its number" $ do
+    card <- S.cardOf s registry "Archdruid's Charm"
+    gs <- castModal s registry "Archdruid's Charm" "Forest" 3 [0]
+    let view = PlayerView.viewFor S.bob gs
+        texts = Web.Card.written (const (Right (Just card) :: Either () (Maybe Card.Card))) view
+        modesIn held = Foldable.concatMap (filter (Text.isPrefixOf (Text.pack "Mode")) . Web.Card.stackDetail Wording.unnamed held view) (PlayerView.Type.stack view)
+    Spec.assertEqWith s "its bullet" (modesIn texts) [Text.pack "Mode: Search your library for a creature or land card and reveal it. Put it onto the battlefield tapped if it's a land card. Otherwise, put it into your hand. Then shuffle."]
+    Spec.assertEqWith s "its number" (modesIn Map.empty) [Text.pack "Mode: 1"]
+    Spec.assertEqWith s "the text client's line" (fmap (Wording.describe Wording.unnamed view) (PlayerView.Type.stack view)) [Text.pack "Archdruid's Charm with mode 1"]
   Spec.it s "CR 400.2 / 407.2 a card in a player's ante shows in full to every seat" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let (oid, gs) = S.addObjectIn Zone.Ante piker S.alice (Setup.emptyGame S.bothPlayers)
@@ -1268,6 +1311,19 @@ foretelling oid p = case p of
 
 seatOf :: PlayerId.PlayerId -> PlayerView.Type.PlayerView -> Maybe SeatView.SeatView
 seatOf pid = Foldable.find ((== pid) . SeatView.player) . PlayerView.Type.seats
+
+-- Alice's cast of a modal spell off `n` of the named land, those modes chosen,
+-- on the stack.
+castModal :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> String -> Int -> [Natural.Type.Natural] -> m GameState.GameState
+castModal s registry name land n indices = do
+  lands <- S.printingOf s registry land
+  printing <- S.printingOf s registry name
+  let (spell, staged) = S.addHandCard printing S.alice (S.landsFor lands S.alice n (Setup.emptyGame S.bothPlayers))
+      choosing :: Prompt.Prompt r -> r
+      choosing p = case p of
+        Prompt.ChooseModes {} -> Seq.fromList (fmap ModeIndex.MkModeIndex indices)
+        _ -> S.identityAnswer p
+  pure (S.runPure choosing staged (S.cast S.alice spell))
 
 -- Target only the offered recipients `wanted` accepts.
 aimedAt :: (Recipient.Recipient -> Bool) -> Prompt.Prompt r -> r
