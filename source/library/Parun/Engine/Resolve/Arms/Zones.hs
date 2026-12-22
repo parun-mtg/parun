@@ -598,7 +598,7 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
                   -- CR 616.1 / 101.4c: the order the members' entries apply in.
                   ordered <-
                     if zone == Zone.Battlefield
-                      then Event.orderEntries under (fmap fst arrivals)
+                      then Event.orderEntries under (Set.fromList (fmap fst arrivals)) (fmap fst arrivals)
                       else pure (fmap fst arrivals)
                   let inOrder = Maybe.mapMaybe (\oid -> fmap ((,) oid) (lookup oid arrivals)) ordered
                   batch <- fmap (reverse . snd) (Event.simultaneously (Event.amongPending under (fmap fst arrivals) (Foldable.foldlM (moveOne mover mAttack mBlocked frozen before) (Set.empty, []) inOrder)))

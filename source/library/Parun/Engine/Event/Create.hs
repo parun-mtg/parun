@@ -430,7 +430,7 @@ enterLots settle start lots = do
       firsts = do
         lot@(first : _) <- lots
         pure (first, lot)
-  orderedFirsts <- Record.orderEntries Nothing (fmap fst firsts)
+  orderedFirsts <- Record.orderEntries Nothing (Set.fromList kept) (fmap fst firsts)
   -- CR 614.1c: each lot's as-enters effects run before the next lot's
   -- entries apply, changeZonesTogether's step, and what follows an entry
   -- waits with the last lot's. That wait is a fence: no board creates two

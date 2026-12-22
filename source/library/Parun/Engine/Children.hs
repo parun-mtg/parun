@@ -4829,3 +4829,19 @@ libraryPlacementChildren c placement = case placement of
 aimedAtChildren :: (Applicative f) => EffectChildren card ability f -> AimedAt.AimedAt -> f AimedAt.AimedAt
 aimedAtChildren c (AimedAt.MkAimedAt defenders kinds permanents) =
   AimedAt.MkAimedAt <$> onAimedPlayers c defenders <*> pure kinds <*> traverse (onFilter c) permanents
+
+-- CR 608.2d: a choice bound for the NEXT instruction to act on, which is how
+-- parun writes the choosing half of one printed instruction.
+choiceAhead :: Effect.Effect card ability -> Bool
+choiceAhead effect = case effect of
+  Effect.ChoosePermanents {} -> True
+  Effect.Divide {} -> True
+  _ -> False
+
+-- CR 608.2d: an instruction that makes a choice and takes no action: a choice
+-- bound for a later instruction (`choiceAhead`), or a loop of them. Tariff's
+-- inner loop is the second, its offer and its pick of what goes unpaid.
+choosesOnly :: Effect.Effect card ability -> Bool
+choosesOnly effect = case effect of
+  Effect.ForEach loop -> Foldable.all choosesOnly (loopBodies loop)
+  _ -> choiceAhead effect
