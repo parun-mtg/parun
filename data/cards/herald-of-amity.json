@@ -69,23 +69,18 @@
                         "type": "OfferCast",
                         "value": {
                           "offer": {
+                            "restriction": {
+                              "type": "HasSubtype",
+                              "value": "Aura"
+                            },
                             "withoutPayingManaCost": true
                           },
                           "ref": {
                             "type": "EachCardFromAmong",
                             "value": {
                               "filter": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "HasSubtype",
-                                    "value": "Aura"
-                                  },
-                                  {
-                                    "type": "IsInZone",
-                                    "value": "Exile"
-                                  }
-                                ]
+                                "type": "IsInZone",
+                                "value": "Exile"
                               },
                               "slot": "exiled"
                             }

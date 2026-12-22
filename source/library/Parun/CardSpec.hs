@@ -63,6 +63,7 @@ import qualified Parun.Engine.QuantitySlot as QuantitySlot
 import qualified Parun.Engine.Resolve as Resolve
 import qualified Parun.Engine.Resolve.Common as Resolve.Common
 import qualified Parun.Engine.Resolve.Slots as Resolve
+import qualified Parun.Engine.Saga as Saga
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Subtype as SubtypeEngine
 import qualified Parun.Extra.Text as Text.Extra
@@ -2508,12 +2509,14 @@ cardCastLimitMovable card =
    in Foldable.any offends rows
 
 -- Unprinted: a split card whose halves both print an optional cost (CR
--- 118.8b), which Parun.Engine.Card.merge2 joins into one list a fused cast
--- (CR 702.102b) binds per index, so the right half would read the left's count.
-cardSplitsOptionalCosts :: Card.Type.Card -> Bool
-cardSplitsOptionalCosts card =
-  Card.Type.layout card == Layout.Split
-    && Foldable.length (filter (not . Foldable.null . Face.optionalCosts) (Foldable.toList (Card.Type.faces card))) > 1
+-- 118.8b), or both a choice of costs, which Parun.Engine.Card.merge2 joins into
+-- one list a fused cast (CR 702.102b) binds per index, so the right half would
+-- read the left's count or option.
+cardSplitsIndexedCosts :: Card.Type.Card -> Bool
+cardSplitsIndexedCosts card =
+  let onBoth none = Foldable.length (filter (not . none) (Foldable.toList (Card.Type.faces card))) > 1
+   in Card.Type.layout card == Layout.Split
+        && (onBoth (Foldable.null . Face.optionalCosts) || onBoth (Foldable.null . Face.additionalCostChoices))
 
 -- Unprinted: a cast limit counted from now anywhere but a resolution's "this
 -- turn" (CR 611.2a), or one card data bakes itself. Only a resolution begins
@@ -2810,6 +2813,8 @@ reservedSlots =
   -- Binding.optionalCostPaid for each index a face could print; Primitive
   -- Justice prints the most, two.
   Set.fromList (fmap Binding.optionalCostPaid [0 .. 3])
+    -- Likewise Binding.additionalCostChosen.
+    <> Set.fromList (fmap Binding.additionalCostChosen [0 .. 3])
     <> Set.fromList
       [ Binding.variableX,
         Binding.chosenForOthers,
@@ -5399,7 +5404,7 @@ replacementEffectFilters replacementEffect = case replacementEffect of
       DrawRewrite.Dredge _ -> []
       DrawRewrite.YouDraw -> []
       DrawRewrite.OthersMayPayLife _ -> []
-      DrawRewrite.FromGraveyardOrLose -> []
+      DrawRewrite.FromGraveyardOrLose filter_ _ -> unframed [filter_]
       DrawRewrite.RevealUntilChosenKind _ -> []
       DrawRewrite.DrawInstead _ -> []
       DrawRewrite.DiscardThenDrawOrMill -> []
@@ -5643,9 +5648,9 @@ blockPermissionFilters permission =
 --     Resolve.Slots.objectRefObjects matches it through
 --     Resolve.Slots.effectContext, which fills the names. Not SourceHostFramed,
 --     which the arm's siblings carry, for the ObjectRef twin lint's sake.
---   * ResolvedMatchFramed -- CR 701.17's mill tally filter and a guess's
---     proposition, positions a card may write CR 201.4's Filter.HasChosenName
---     in (Predict, Liar's Pendulum): their arms read the resolution's own
+--   * ResolvedMatchFramed -- CR 701.17's mill tally filter, a guess's
+--     proposition and a cast offer's restriction, positions a card may write CR
+--     201.4's Filter.HasChosenName in (Predict, Liar's Pendulum): their arms read the resolution's own
 --     context, which fills Filter.Context.sourceChosenNames, as the search arm
 --     does. Not SearchFramed,
 --     whose other promise -- a view filling Filter.View.canAttachToSubject -- it
@@ -5797,13 +5802,11 @@ data Framing
     -- filter" to that lint, and a stored Effect.Replace's row would otherwise
     -- appear on one side of the comparison and not the other.
     ReplacementRowFramed
-  | -- | CR 400.11c's wish filter -- Effect.FromOutsideTheGame's -- CR 201.4a's
-    -- naming restriction, Effect.ChooseCardName's, and CR 702.85a's offer
-    -- restriction, CastOffer.restriction's: the card-authored positions whose
+  | -- | CR 400.11c's wish filter -- Effect.FromOutsideTheGame's -- and CR 201.4a's
+    -- naming restriction, Effect.ChooseCardName's: the card-authored positions whose
     -- candidate is a printed FACE rather than an object in the game: matched by
-    -- Parun.Engine.Event.Outside.eligible, by Parun.Interpreter.legalCardName and by
-    -- Parun.Engine.Resolve.Effect.offerCast, each against
-    -- Parun.Engine.Projection.View.viewOfCard. Marked not because their
+    -- Parun.Engine.Event.Outside.eligible and by Parun.Interpreter.legalCardName,
+    -- each against Parun.Engine.Projection.View.viewOfCard. Marked not because their
     -- evaluators FILL a field the others leave empty but because that candidate
     -- view leaves one empty which every other position fills -- `identity` -- so
     -- Filter.IsBound is a silent False in these and nowhere else.
@@ -5869,7 +5872,8 @@ data Framing
     MintedTargetSlot
   | -- | A Filter an effect matches against cards it has already named rather
     -- than candidates it is choosing among, and not as an ObjectRef's: CR
-    -- 701.17's mill TALLY (Predict) and a guess's proposition (Liar's Pendulum).
+    -- 701.17's mill TALLY (Predict), a guess's proposition (Liar's Pendulum) and
+    -- a CR 608.2g cast offer's restriction (CastOffer.restriction, Counterlash).
     -- One of the positions a CARD may write CR 201.4's chosen name in:
     -- Parun.Engine.Resolve.Arms.Zones's Effect.Mill and Effect.Guess arms build
     -- their context through Resolve.Slots.effectContext, which fills
@@ -6075,7 +6079,7 @@ searchFramed :: [Filter.Type.Filter Keyword.Keyword] -> [(Framing, Filter.Type.F
 searchFramed = fmap ((,) SearchFramed)
 
 -- Tag a Filter position as a WISH's -- matched against a printed face rather than
--- against an object (CR 400.11c), which CR 702.85a's offer restriction is too.
+-- against an object (CR 400.11c).
 -- The Filters a choice of a quality states: an exiled card's, listed beside
 -- the pile as ObjectRef.EachCardInExiledPile's are.
 chosenQualityFilters :: ChosenQuality.ChosenQuality Keyword.Keyword -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
@@ -6612,7 +6616,7 @@ effectFilters effect = case effect of
   Effect.OfferNamedCopy x ->
     namedCopyReferenceFilters (OfferNamedCopy.names x)
       <> slotlessCost (foldMap costFilters (CastOffer.payingInstead (OfferNamedCopy.offer x)))
-      <> outsideTheGameFramed (Maybe.maybeToList (CastOffer.restriction (OfferNamedCopy.offer x)))
+      <> resolvedMatchFramed (Maybe.maybeToList (CastOffer.restriction (OfferNamedCopy.offer x)))
   Effect.OfferNotedCopy {} -> []
   Effect.GrantCopyCast grant -> frame Unframed (durationFilters (GrantCopyCast.duration grant)) <> foldMap conditionFilters (GrantCopyCast.recopy grant)
   -- All THREE positions the opcode can hold a Filter in: the reference, CR 118.9's
@@ -6629,17 +6633,13 @@ effectFilters effect = case effect of
   -- all three pass, so neutralising it shrinks the suite without reddening it. It
   -- is here so the card that writes a filter this lint would reject cannot escape
   -- through the one Filter position the opcode's own arm did not report.
-  -- The restriction is OutsideTheGameFramed, the WISH's framing, for that
-  -- constructor's own reason rather than by analogy: offerCast matches it against
-  -- Projection.View.viewOfCard of the half being offered (CR 709.3a), so the
-  -- candidate is a printed face and Filter.IsBound is a silent False here as it is
-  -- in a wish. The resolution's slots ARE supplied -- the context is
-  -- Resolve.Slots.effectContext's -- so the singular-slot sweep that framing
-  -- carries can only reject more.
+  -- The restriction is ResolvedMatchFramed: offerCastOnce matches it in
+  -- Resolve.Slots.effectContext against the spell each named card's half would be
+  -- (Projection.viewOfSpell), which keeps the card's identity.
   Effect.OfferCast offer ->
     frame SourceHostFramed (foldMap objectRefFilters (OfferCast.ref offer))
       <> slotlessCost (foldMap costFilters (CastOffer.payingInstead (OfferCast.offer offer)))
-      <> outsideTheGameFramed (Maybe.maybeToList (CastOffer.restriction (OfferCast.offer offer)))
+      <> resolvedMatchFramed (Maybe.maybeToList (CastOffer.restriction (OfferCast.offer offer)))
       <> Foldable.concatMap quantityFilters (Resolve.repetitionQuantities (OfferCast.repetition offer))
   -- Both, as GainControl's arm does: the Duration's Condition carries Victor
   -- Mancha, Runaway's IsSource and HeldBy Controller, and an empty list here would
@@ -7119,8 +7119,9 @@ oneFaced face = Card.Type.MkCard {Card.Type.synthetic = False, Card.Type.layout 
 -- and it is what keeps the second half of a card going unlinted from being
 -- possible at all.
 -- CR 701.16a: do a face's Oracle text and its Create.investigate flags
--- disagree, ability by ability? As many lines outside reminder text say
--- "investigate" as abilities or modes (investigateUnits) hold a flagged Create,
+-- disagree, ability by ability? As many abilities outside reminder text say
+-- "investigate", a line being one ability but a chapter line one per numeral
+-- (CR 715.2c), as abilities or modes (investigateUnits) hold a flagged Create,
 -- each making a Clue (CR 111.10f). So a face with two investigating abilities,
 -- one written as a bare Clue Create, offends, and so does a bare "create a Clue
 -- token" (Air Nomad Legacy) written flagged beside an investigate.
@@ -7128,15 +7129,21 @@ investigateMisflagged :: Face.Face Card.Type.Card -> Bool
 investigateMisflagged face =
   let paragraphs = Text.lines (maybe Text.empty Normalise.withoutReminders (Face.oracleText face))
       says line = Foldable.any (\x -> Foldable.elem x (fmap Text.pack ["investigate", "investigates"])) (Text.split (not . Char.isAlpha) (Text.toLower line))
+      -- "I, III -- ..." is two abilities, and a line no chapter symbol heads is one.
+      abilities line =
+        let (heading, rest) = Text.Extra.breakOn (Text.pack " \8212 ") line
+            numerals = Text.Extra.splitOn (',' :| " ") heading
+            isNumeral x = not (Text.null x) && Text.all (\c -> Foldable.elem c ("IVX" :: String)) x
+         in if not (Text.null rest) && Foldable.all isNumeral numerals then Foldable.length numerals else 1
       flagged = fmap (Foldable.concatMap (Maybe.mapMaybe flaggedClue . effectWithNested)) (investigateUnits face)
       flaggedClue effect = case effect of
         Effect.Create c | Create.investigate c -> Just (Create.card c)
         _ -> Nothing
       makesClue token = Foldable.any (Foldable.elem Subtype.Clue . TypeLine.subtypes . Face.typeLine) (Card.Type.faces token)
-   in Foldable.length (filter says paragraphs) /= Foldable.length (filter (not . Foldable.null) flagged) || not (Foldable.all (Foldable.all makesClue) flagged)
+   in Foldable.sum (fmap abilities (filter says paragraphs)) /= Foldable.length (filter (not . Foldable.null) flagged) || not (Foldable.all (Foldable.all makesClue) flagged)
 
 -- The effects of each ability or mode a face prints, one list per Oracle
--- paragraph it is written in: each mode of its spell, rooms and printed and
+-- paragraph it is written in, or per numeral of a chapter line: each mode of its spell, rooms and printed and
 -- granted abilities, its shared clauses, and each pregame action. Nested
 -- effects are left to the reader to close over.
 investigateUnits :: Face.Face Card.Type.Card -> [[Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]]
@@ -7383,6 +7390,9 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         --   * Binding.optionalCostPaid at each index into Face.optionalCosts:
         --     Parun.Engine.Cast binds every one, so Taste of Paradise's "for
         --     each additional {1}{G} you paid" is an ordinary slot read.
+        --   * Binding.additionalCostChosen at each index into
+        --     Face.additionalCostChoices, for the same reason: Lethal
+        --     Throwdown's "if the modified creature was sacrificed".
         --   * Binding.modeChooser, and only when the face names a chooser other
         --     than its caster (Face.modeChooser): Parun.Engine.Cast stamps CR
         --     700.2e's chooser for exactly those, so Fatal Lore's "that player"
@@ -7423,7 +7433,8 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
                   then Set.empty
                   else Set.singleton Binding.printedAlternativeCost
               optional = Set.fromList (zipWith const (fmap Binding.optionalCostPaid [0 ..]) (Face.optionalCosts card))
-           in modalSlotsOffend (armedReads card) (Set.unions [Set.fromList [Binding.you, Binding.triggerSource], announcedX, revealed, sacrificed, discarded, exiled, exiledPermanents, tapped, recorded, chooser, alternative, optional, payGateBound (Face.spell card)]) (Face.spell card)
+              choices = Set.fromList (zipWith const (fmap Binding.additionalCostChosen [0 ..]) (Face.additionalCostChoices card))
+           in modalSlotsOffend (armedReads card) (Set.unions [Set.fromList [Binding.you, Binding.triggerSource], announcedX, revealed, sacrificed, discarded, exiled, exiledPermanents, tapped, recorded, chooser, alternative, optional, choices, payGateBound (Face.spell card)]) (Face.spell card)
         sweeps = anyFaceOrMinted cardOffends
         offenders = fmap fst (filter (anySurveyedOrMinted cardOffends . snd) pool)
         slot = SlotName.MkSlotName (Text.pack "creature")
@@ -8510,22 +8521,27 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         doctored = face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.effect = costly (PlayerStaticAbility.effect ability)}) (Face.playerAbilities face)}
     Spec.assertBool s (not (cardCastLimitMovable face)) "Phyrexian Censor's non-Phyrexian spells are accepted"
     Spec.assertBool s (cardCastLimitMovable doctored) "a limit on spells with mana value 4 or greater is rejected"
-  -- Unprinted: a split card whose halves both print an optional cost: the
-  -- corpus half.
-  Spec.it s "CR 702.102b no split card prints an optional cost on both halves" $ do
-    Spec.assertEqWith s "no optional cost on both halves" (fmap (S.nameOf . Printing.card) (filter (cardSplitsOptionalCosts . Printing.card) (fmap fst pool))) []
+  -- Unprinted: a split card whose halves both print an optional cost or a
+  -- choice of costs: the corpus half.
+  Spec.it s "CR 702.102b no split card prints an optional cost or a cost choice on both halves" $ do
+    Spec.assertEqWith s "no optional cost or cost choice on both halves" (fmap (S.nameOf . Printing.card) (filter (cardSplitsIndexedCosts . Printing.card) (fmap fst pool))) []
   -- And the rejecting direction, against Alive // Well misauthored on purpose
   -- with Taste of Paradise's {1}{G}.
-  Spec.it s "the lint itself catches an optional cost on both halves of a split card" $ do
+  Spec.it s "the lint itself catches an optional cost or a cost choice on both halves of a split card" $ do
     card <- S.cardOf s registry "Alive"
     taste <- S.printingOf s registry "Taste of Paradise"
     let optional = Face.optionalCosts (S.combinedFace taste)
         costing face = face {Face.optionalCosts = optional}
         oneHalf = card {Card.Type.faces = NonEmpty.zipWith ($) (costing :| [id]) (Card.Type.faces card)}
         bothHalves = card {Card.Type.faces = fmap costing (Card.Type.faces card)}
-    Spec.assertBool s (not (cardSplitsOptionalCosts card)) "Alive // Well, printing none, is accepted"
-    Spec.assertBool s (not (cardSplitsOptionalCosts oneHalf)) "the {1}{G} on Alive alone is accepted"
-    Spec.assertBool s (cardSplitsOptionalCosts bothHalves) "the {1}{G} on both halves is rejected"
+    Spec.assertBool s (not (cardSplitsIndexedCosts card)) "Alive // Well, printing none, is accepted"
+    Spec.assertBool s (not (cardSplitsIndexedCosts oneHalf)) "the {1}{G} on Alive alone is accepted"
+    Spec.assertBool s (cardSplitsIndexedCosts bothHalves) "the {1}{G} on both halves is rejected"
+    -- And a choice of additional costs, Lethal Throwdown's.
+    throwdown <- S.printingOf s registry "Lethal Throwdown"
+    let choosing face = face {Face.additionalCostChoices = Face.additionalCostChoices (S.combinedFace throwdown)}
+    Spec.assertBool s (not (cardSplitsIndexedCosts card {Card.Type.faces = NonEmpty.zipWith ($) (choosing :| [id]) (Card.Type.faces card)})) "the choice on Alive alone is accepted"
+    Spec.assertBool s (cardSplitsIndexedCosts card {Card.Type.faces = fmap choosing (Card.Type.faces card)}) "the choice on both halves is rejected"
   -- CR 701.13a: the engine takes an effect's controller for who exiles.
   Spec.it s "no card forbids an exile another player's spell or ability causes" $ do
     Spec.assertEqWith s "no exile forbidden of another's cause" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardForbidsAnothersExile . snd) pool)) []
@@ -8698,12 +8714,14 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- CR 701.16a: an ability flags Create.investigate exactly when its Oracle
   -- text investigates, so a card written as a bare Clue Create is caught.
   -- Thraben Inspector unflagged, Air Nomad Legacy flagged, a flagged non-Clue,
-  -- and Thraben Inspector's ability doubled with one copy unflagged or its
-  -- second line a bare Clue prove the lint is not vacuous.
+  -- Thraben Inspector's ability doubled with one copy unflagged or its second
+  -- line a bare Clue, and Blink with only chapter I flagged prove the lint is
+  -- not vacuous.
   Spec.it s "CR 701.16a each ability flags Create.investigate exactly when it investigates" $ do
     ps <- S.allPrintings s corpus
     inspector <- S.printingOf s registry "Thraben Inspector"
     legacy <- S.printingOf s registry "Air Nomad Legacy"
+    blink <- S.printingOf s registry "Blink"
     let reshape f effect = case effect of
           Effect.Create c -> Effect.Create (f c)
           other -> other
@@ -8721,6 +8739,9 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (investigateMisflagged (doubled id inspectorText (S.combinedFace inspector)))) "two flagged investigates are accepted"
     Spec.assertBool s (investigateMisflagged (doubled (doctor (flag False)) inspectorText (S.combinedFace inspector))) "an unflagged investigate beside a flagged one is rejected"
     Spec.assertBool s (investigateMisflagged (doubled id "Create a Clue token." (S.combinedFace inspector))) "a flagged bare Clue beside an investigate is rejected"
+    let onlyChapterOne face = face {Face.triggeredAbilities = fmap (\ability -> if Saga.chapterOf ability == Just 1 then ability else reflag (flag False) ability) (Face.triggeredAbilities face)}
+    Spec.assertBool s (not (investigateMisflagged (S.combinedFace blink))) "Blink's chapters I and III, one line, are accepted"
+    Spec.assertBool s (investigateMisflagged (onlyChapterOne (S.combinedFace blink))) "Blink with only chapter I flagged is rejected"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace investigateMisflagged . Printing.card) ps)) []
   -- CR 407.3: only an ante card adds a card to the ante or changes a card's
   -- owner, and CR 407.4 makes Effect.Ante the only road into the ante: a

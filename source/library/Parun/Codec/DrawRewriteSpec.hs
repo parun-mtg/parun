@@ -17,6 +17,7 @@ import qualified Parun.Types.KeepOneOfTop as KeepOneOfTop
 import qualified Parun.Types.OutsideDestination as OutsideDestination
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.Zone as Zone
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DrawRewrite" $ do
@@ -71,8 +72,8 @@ spec s = Spec.describe s "Parun.Codec.DrawRewrite" $ do
     Common.assertCodec
       s
       (DrawRewrite.codec Common.natural)
-      DrawRewrite.FromGraveyardOrLose
-      " {\"type\":\"FromGraveyardOrLose\"} "
+      (DrawRewrite.FromGraveyardOrLose (Filter.And []) Zone.Hand)
+      " {\"type\":\"FromGraveyardOrLose\",\"value\":{\"filter\":{\"type\":\"And\",\"value\":[]},\"destination\":\"Hand\"}} "
   -- CR 614.1a / 701.20a: Abundance.
   Spec.it s "RevealUntilChosenKind" $
     Common.assertCodec

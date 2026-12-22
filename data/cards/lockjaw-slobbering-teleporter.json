@@ -185,13 +185,26 @@
                           "ref": {
                             "type": "InSlot",
                             "value": "self"
-                          }
+                          },
+                          "slot": "placed"
                         }
                       },
                       {
-                        "type": "ArmDelayedTrigger",
+                        "type": "ForEachNumber",
                         "value": {
-                          "name": "cannot be blocked"
+                          "body": [
+                            {
+                              "type": "ArmDelayedTrigger",
+                              "value": {
+                                "name": "cannot be blocked"
+                              }
+                            }
+                          ],
+                          "slot": "occurrence",
+                          "upTo": {
+                            "type": "InSlot",
+                            "value": "placed"
+                          }
                         }
                       }
                     ]

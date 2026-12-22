@@ -34,6 +34,9 @@
 -- this way" is a dynamic quantity parun cannot express. Shimatsu reaches rule 903
 -- without reaching for it.
 --
+-- The Subgame group's counters case takes Skullbriar, the Walking Grave, whose
+-- counters outlast every other public zone change.
+--
 -- Its printed cost is {3}{R}, so the tax is directly readable in the mana spent:
 -- four the first time, six the second (CR 903.8's {2}), eight the third.
 --
@@ -86,6 +89,7 @@ import qualified Parun.Types.Action as A
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.CommandZoneDecision as CommandZoneDecision
+import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Departure as Departure.Type
@@ -564,6 +568,21 @@ subgameSpec s registry = Spec.describe s "Subgame" $ do
       (Foldable.length (Game.zoneMembers Zone.Library S.alice parent))
     Spec.assertEqWith s "the parent's two battlefield lands survived (CR 730.5's untouched main game)" (Set.size (GameState.battlefield after)) 2
     Spec.assertEqWith s "and no object id collides: the card is in exactly one zone" (Map.size (GameState.objects after)) (2 + 5 + 1)
+  -- Tug of War's rulings (2022-10-07) on both moves: nothing but cards enters the
+  -- subgame unless said to, and "no counters" move back. The counts differ, so
+  -- each move answers for its own.
+  Spec.it s "CR 730.2c/730.5c Skullbriar takes no counters into a subgame and brings none back" $ do
+    mountain <- S.printingOf s registry "Mountain"
+    skullbriar <- S.printingOf s registry "Skullbriar, the Walking Grave"
+    let countersOn gs = fmap (\oid -> S.counterOf CounterKind.PlusOnePlusOne oid gs) (inCommandZone gs)
+        withCounters n gs = Foldable.foldr (S.addCounter CounterKind.PlusOnePlusOne n) gs (inCommandZone gs)
+        parent = withCounters 2 (subgameParent mountain skullbriar)
+        sub = playedSubgame parent
+        grown = withCounters 3 sub
+    Spec.assertEqWith s "two counters in the main game's command zone" (countersOn parent) [2]
+    Spec.assertEqWith s "none in the subgame's" (countersOn sub) [0]
+    Spec.assertEqWith s "three put on it there" (countersOn grown) [3]
+    Spec.assertEqWith s "none back in the main game's" (countersOn (Setup.funnelBack grown parent)) [0]
   -- CR 730.5c's "(if it's there)" is a real condition, not a licence to spare
   -- every commander: one that ended the subgame anywhere else is an ordinary
   -- traditional card and CR 730.5's first sentence puts it in the main-game

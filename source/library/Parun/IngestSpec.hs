@@ -47,35 +47,39 @@ spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> 
 spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
   -- The cards the suite already loaded, so no test reads the root again.
   let registry = Registry.registryOver (Registry.rootIn dataRoot) corpus :: Registry.Registry IO
-      -- Two cases read these, so each card is rendered once.
-      (rendered, others) = List.partition (Maybe.isJust . snd) (fmap (\card -> (card, Oracle.rendering card)) (Maybe.mapMaybe Registry.referenceCard corpus))
-  -- The invariant the renderer exists for: each face of a card it renders
-  -- says what the face's Oracle text says, in one of the wordings Oracle uses
-  -- for it.
-  Spec.it s "each card that renders says what its Oracle text says" $ do
-    let disagreements =
-          do
-            (card, Just worded) <- rendered
-            (face, (name, each)) <- zip (NonEmpty.toList (Card.faces card)) (NonEmpty.toList worded)
-            let text = Face.oracleText face
-            Monad.guard (maybe True (\t -> not (Oracle.wordedAs name t each)) text)
-            pure (Text.unpack (Slug.unwrap (Registry.filedAs card)), fmap (Normalise.normalise name) text, fmap (Normalise.normalise name) (Oracle.renderFace face))
-    Spec.assertBool s (not (Foldable.null rendered)) "no card renders"
-    Spec.assertEq s disagreements []
 
-  -- The check above passes over a card that does not render, so each card
-  -- that does not has an empty marker, data/oracle-unrendered/SLUG.txt, one
-  -- path per card so that parallel branches cannot conflict: a card that
-  -- stops rendering fails here, and one that starts loses its marker;
-  -- `parun oracle` syncs them. A listed card's rendered abilities go
-  -- unchecked until parsing and rendering are revisited; see #5488.
-  Spec.it s "the cards that do not render are exactly those listed" $ do
-    let root = Registry.rootIn dataRoot
-    markers <- Directory.listDirectory (root <> "/../oracle-unrendered")
-    let listed = Set.fromList (fmap ((\name -> Text.unpack (Maybe.fromMaybe name (Text.stripSuffix (Text.pack ".txt") name))) . Text.pack) markers)
-    let unrendered = Set.fromList (fmap (Text.unpack . Slug.unwrap . Registry.filedAs . fst) others)
-    Spec.assertEqWith s "listed, but renders or is no pool card (run `parun oracle`)" (Set.toList (Set.difference listed unrendered)) []
-    Spec.assertEqWith s "does not render, but unlisted (run `parun oracle`)" (Set.toList (Set.difference unrendered listed)) []
+  Foldable.for_ Spec.parts $ \(part, within) -> Spec.describe s part $ do
+    let -- Two cases read these, so each card is rendered once.
+        (rendered, others) = List.partition (Maybe.isJust . snd) (fmap (\card -> (card, Oracle.rendering card)) (filter (within . slug) (Maybe.mapMaybe Registry.referenceCard corpus)))
+        slug = Text.unpack . Slug.unwrap . Registry.filedAs
+
+    -- The invariant the renderer exists for: each face of a card it renders
+    -- says what the face's Oracle text says, in one of the wordings Oracle uses
+    -- for it.
+    Spec.it s "each card that renders says what its Oracle text says" $ do
+      let disagreements =
+            do
+              (card, Just worded) <- rendered
+              (face, (name, each)) <- zip (NonEmpty.toList (Card.faces card)) (NonEmpty.toList worded)
+              let text = Face.oracleText face
+              Monad.guard (maybe True (\t -> not (Oracle.wordedAs name t each)) text)
+              pure (slug card, fmap (Normalise.normalise name) text, fmap (Normalise.normalise name) (Oracle.renderFace face))
+      Spec.assertBool s (not (Foldable.null rendered)) "no card renders"
+      Spec.assertEq s disagreements []
+
+    -- The check above passes over a card that does not render, so each card
+    -- that does not has an empty marker, data/oracle-unrendered/SLUG.txt, one
+    -- path per card so that parallel branches cannot conflict: a card that
+    -- stops rendering fails here, and one that starts loses its marker;
+    -- `parun oracle` syncs them. A listed card's rendered abilities go
+    -- unchecked until parsing and rendering are revisited; see #5488.
+    Spec.it s "the cards that do not render are exactly those listed" $ do
+      let root = Registry.rootIn dataRoot
+      markers <- Directory.listDirectory (root <> "/../oracle-unrendered")
+      let listed = Set.fromList (filter within (fmap ((\name -> Text.unpack (Maybe.fromMaybe name (Text.stripSuffix (Text.pack ".txt") name))) . Text.pack) markers))
+      let unrendered = Set.fromList (fmap (slug . fst) others)
+      Spec.assertEqWith s "listed, but renders or is no pool card (run `parun oracle`)" (Set.toList (Set.difference listed unrendered)) []
+      Spec.assertEqWith s "does not render, but unlisted (run `parun oracle`)" (Set.toList (Set.difference unrendered listed)) []
 
   -- `parun ingest` stamps the text on every card MTGJSON has; a dungeon (CR
   -- 309) is not among them, since MTGJSON files dungeons with the tokens.

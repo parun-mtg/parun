@@ -2630,8 +2630,8 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.PlayLandsFrom from -> PlayerEffect.PlayLandsFrom <$> playerZone c from
   PlayerEffect.PlotFrom (PlotFromZone.MkPlotFromZone from matching) ->
     fmap PlayerEffect.PlotFrom (PlotFromZone.MkPlotFromZone <$> playerZone c from <*> playerFilter c matching)
-  PlayerEffect.PayRatherThanManaCost (FreeCast.MkFreeCast spells price instead amount from onlyNth limit) ->
-    fmap PlayerEffect.PayRatherThanManaCost (FreeCast.MkFreeCast <$> playerFilter c spells <*> pure price <*> traverse (playerCostComponent c) instead <*> traverse (playerQuantity c) amount <*> pure from <*> traverse (onlyNthChildren c HistoryRead.Casts) onlyNth <*> pure limit)
+  PlayerEffect.PayRatherThanManaCost (FreeCast.MkFreeCast spells price instead amount from onlyNth limit asThoughFlash) ->
+    fmap PlayerEffect.PayRatherThanManaCost (FreeCast.MkFreeCast <$> playerFilter c spells <*> pure price <*> traverse (playerCostComponent c) instead <*> traverse (playerQuantity c) amount <*> pure from <*> traverse (onlyNthChildren c HistoryRead.Casts) onlyNth <*> pure limit <*> pure asThoughFlash)
   PlayerEffect.CantGetCounters _ -> pure effect
   -- CR 705.3: "the first coin you flip each turn" counts the turn's flips.
   PlayerEffect.StateCoinFlip (StatedFlip.MkStatedFlip _ _ firstEachTurn) -> effect <$ Monad.when firstEachTurn (playerLooksBack c HistoryRead.CoinFlips)
@@ -2926,7 +2926,7 @@ drawRewriteChildren c rewrite = case rewrite of
   DrawRewrite.Dredge _ -> pure rewrite
   DrawRewrite.YouDraw -> pure rewrite
   DrawRewrite.OthersMayPayLife _ -> pure rewrite
-  DrawRewrite.FromGraveyardOrLose -> pure rewrite
+  DrawRewrite.FromGraveyardOrLose filter_ destination -> fmap (\rewritten -> DrawRewrite.FromGraveyardOrLose rewritten destination) (replacementFilter c filter_)
   DrawRewrite.RevealUntilChosenKind _ -> pure rewrite
   DrawRewrite.DrawInstead _ -> pure rewrite
   DrawRewrite.DiscardThenDrawOrMill -> pure rewrite

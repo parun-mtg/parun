@@ -123,22 +123,24 @@
                       {
                         "type": "OfferCast",
                         "value": {
+                          "offer": {
+                            "restriction": {
+                              "type": "Or",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Instant"
+                                },
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Sorcery"
+                                }
+                              ]
+                            }
+                          },
                           "ref": {
                             "type": "EachCardInExiledPile",
                             "value": {
-                              "filter": {
-                                "type": "Or",
-                                "value": [
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Instant"
-                                  },
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Sorcery"
-                                  }
-                                ]
-                              },
                               "pile": {
                                 "type": "OwnAbilities"
                               }

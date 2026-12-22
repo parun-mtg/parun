@@ -188,13 +188,36 @@
                           "ref": {
                             "type": "InSlot",
                             "value": "target"
-                          }
+                          },
+                          "slot": "placed"
                         }
                       },
                       {
-                        "type": "ArmDelayedTrigger",
+                        "type": "ForEachNumber",
                         "value": {
-                          "name": "destroy up to one"
+                          "body": [
+                            {
+                              "type": "ArmDelayedTrigger",
+                              "value": {
+                                "name": "destroy up to one"
+                              }
+                            }
+                          ],
+                          "slot": "occurrence",
+                          "upTo": {
+                            "type": "Quotient",
+                            "value": {
+                              "divisor": {
+                                "type": "Literal",
+                                "value": 2
+                              },
+                              "quantity": {
+                                "type": "InSlot",
+                                "value": "placed"
+                              },
+                              "rounding": "Down"
+                            }
+                          }
                         }
                       }
                     ]

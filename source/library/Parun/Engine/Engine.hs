@@ -1357,8 +1357,11 @@ placeBorne srcId pending = do
         -- CR 603.3d: a required choice with no legal answer forthcoming.
         Nothing -> State.modify' (Game.cease abilId)
         Just (chosen, seats) -> do
-          -- CR 603.3d / 601.2d: the division among the targets just fixed.
-          announcedDivisions <- Target.announceDivision (TriggeredAbility.name ability) controller abilId srcId bound slots seats chosen
+          -- CR 603.3d / 601.2d: the division among the targets just fixed, of a
+          -- total that may be the X CR 107.3m inherits (Broodlord), which
+          -- data/scenarios/broodlord-distributes-the-x-its-spell-announced-among-other-creatures.json
+          -- proves.
+          announcedDivisions <- Target.announceDivision (TriggeredAbility.name ability) controller abilId srcId seed slots seats chosen
           case announcedDivisions of
             Nothing -> State.modify' (Game.cease abilId)
             Just divisions -> do

@@ -29,7 +29,14 @@
             "type": "DrawR",
             "value": {
               "rewrite": {
-                "type": "FromGraveyardOrLose"
+                "type": "FromGraveyardOrLose",
+                "value": {
+                  "destination": "Hand",
+                  "filter": {
+                    "type": "And",
+                    "value": []
+                  }
+                }
               },
               "whose": {
                 "type": "You"

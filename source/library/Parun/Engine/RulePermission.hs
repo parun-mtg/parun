@@ -23,6 +23,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Filter as Filter
+import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Projection
@@ -35,6 +36,7 @@ import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.RuleAbilities as RuleAbilities
@@ -79,13 +81,16 @@ blockWaivedBy select blockers attackers gs = Map.fromListWith Set.union $ do
 -- CR 122.2: does an ability of `oid` keep its counters on it as it leaves the
 -- zone it is in on `gs`? Asked of the object's OWN rows alone, wherever it is:
 -- the ability works "only if it has that ability in the zone it's moving from"
--- (Skullbriar, the Walking Grave's ruling, 2011-09-22).
+-- (Skullbriar, the Walking Grave's ruling, 2011-09-22). A card exiled face down
+-- has no characteristics (CR 406.3a), so no ability to keep them with.
 --
 -- Unprinted: a permission keeping another object's counters, which
 -- Parun.FilterPositionLintSpec's "CR 122.2 no card keeps the counters on
 -- another object" keeps out of card data.
 keepsCounters :: ObjectId.ObjectId -> GameState.GameState -> Bool
-keepsCounters oid gs = Foldable.any (\(_, waiver, _, _) -> waiver == RuleWaiver.CounterLoss) (grantedBy [oid] [oid] gs)
+keepsCounters oid gs =
+  not (maybe False Object.exiledFaceDown (Game.lookupObject oid gs))
+    && Foldable.any (\(_, waiver, _, _) -> waiver == RuleWaiver.CounterLoss) (grantedBy [oid] [oid] gs)
 
 -- Every (candidate, waiver, reach, attackers) row in force: `waivers`' walk,
 -- the attackers filter under the source's CR 612.1 word swap. A stored row

@@ -138,15 +138,33 @@
                         "value": {
                           "offer": {
                             "restriction": {
-                              "type": "Measures",
-                              "value": {
-                                "comparison": "AtMost",
-                                "measure": "ManaValue",
-                                "operand": {
-                                  "type": "Literal",
-                                  "value": 2
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "Or",
+                                  "value": [
+                                    {
+                                      "type": "HasCardType",
+                                      "value": "Instant"
+                                    },
+                                    {
+                                      "type": "HasCardType",
+                                      "value": "Sorcery"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "Measures",
+                                  "value": {
+                                    "comparison": "AtMost",
+                                    "measure": "ManaValue",
+                                    "operand": {
+                                      "type": "Literal",
+                                      "value": 2
+                                    }
+                                  }
                                 }
-                              }
+                              ]
                             },
                             "withoutPayingManaCost": true
                           },
@@ -154,17 +172,8 @@
                             "type": "EachCardInGraveyard",
                             "value": {
                               "filter": {
-                                "type": "Or",
-                                "value": [
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Instant"
-                                  },
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Sorcery"
-                                  }
-                                ]
+                                "type": "And",
+                                "value": []
                               },
                               "graveyards": {
                                 "type": "Scoped",

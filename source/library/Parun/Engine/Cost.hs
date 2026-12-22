@@ -574,24 +574,30 @@ withSpendRules face candidate =
 -- ability that offered a cost (CR 702.34a), and a choice printed inside an
 -- additional cost is not one.
 --
--- Nor is the branch recorded as a branch: what CR 701.4b's "if a [quality] was
--- beheld" reads is the SLOT the chosen option's own payment bound
--- (Binding.beheldObject), so no clause has to ask which candidate carried it.
+-- The branch is recorded by its index (CandidateCost.printedChoices), which CR
+-- 607.2i's "whether that cost was paid" reads where two options bind the same
+-- slot (Lethal Throwdown). CR 701.4b's "if a [quality] was beheld" reads the
+-- slot the option's own payment bound instead (Binding.beheldObject).
 choiceVariants :: Face.Face card -> CandidateCost.CandidateCost -> [CandidateCost.CandidateCost]
 choiceVariants face candidate =
-  fmap (\cost -> candidate {CandidateCost.cost = cost}) (withChoices (Face.additionalCostChoices face) (CandidateCost.cost candidate))
+  fmap (\(chosen, cost) -> candidate {CandidateCost.cost = cost, CandidateCost.printedChoices = chosen}) (indexedChoices (Face.additionalCostChoices face) (CandidateCost.cost candidate))
 
 -- | One cost per way of paying these choices beside `cost`, the product over
 -- them in printed order. A spell's (`choiceVariants`) and an activated
 -- ability's (Parun.Engine.Activatable.costsFor, CR 602.2b) are the same
 -- expansion.
 withChoices :: [CostChoice.CostChoice] -> Cost.Cost Keyword.Type.Keyword -> [Cost.Cost Keyword.Type.Keyword]
-withChoices choices cost =
+withChoices choices = fmap snd . indexedChoices choices
+
+-- | `withChoices` with the index of the option each choice took, in printed
+-- order.
+indexedChoices :: [CostChoice.CostChoice] -> Cost.Cost Keyword.Type.Keyword -> [([Natural.Type.Natural], Cost.Cost Keyword.Type.Keyword)]
+indexedChoices choices cost =
   let variants costs choice = do
-        sofar <- costs
-        option <- NonEmpty.toList (CostChoice.unwrap choice)
-        pure (plus sofar option)
-   in Foldable.foldl' variants [cost] choices
+        (chosen, sofar) <- costs
+        (index, option) <- zip [0 ..] (NonEmpty.toList (CostChoice.unwrap choice))
+        pure (chosen <> [index], plus sofar option)
+   in Foldable.foldl' variants [([], cost)] choices
 
 -- | CR 702.48a: offering, an optional ADDITIONAL cost, so a candidate is offered
 -- as it stands and once more per sacrificeable [quality] permanent, which
@@ -1000,6 +1006,9 @@ candidateCostsGiven permitted projected spell pid name oid gs =
               -- of their rules saying it functions while the spell is on the
               -- stack.
               --
+              -- A blitz granted by mana value (Henzie "Toolbox" Torre) that
+              -- only the announced X reaches is not implemented (#14206).
+              --
               -- Evoke is read off BOTH: rule 702.74a's ability functions in
               -- the zone the card is cast from, which the scenario
               -- cr-702-74a-an-evoke-aquatic-subtlety-perpetually-grants-in-a-hand-is-offered
@@ -1088,6 +1097,7 @@ candidateCostsGiven permitted projected spell pid name oid gs =
                         []
                         []
                         Nothing
+                        []
                  in Foldable.concatMap
                       (\emerge -> fmap (offer emerge) (victims (Maybe.fromMaybe (Filter.Type.HasCardType CardType.Creature) (Emerge.quality emerge))))
                       (Keyword.emergeCosts onStack)
@@ -1249,12 +1259,13 @@ candidateCostsGiven permitted projected spell pid name oid gs =
               --
               -- A grant stating a payment (Dream Halls' discard) lays it beside
               -- the face's additional costs, CR 118.9d; its filter reads the
-              -- spell, discardCandidates' Source.
+              -- spell, discardCandidates' Source. One lending flash (CR 601.3c,
+              -- Primal Prayers) opens the window to this candidate alone.
               freeCast =
                 do
-                  offer@(price, instead, _) <- PlayerEffect.ratherThanManaCost (castChoice pid oid gs) pid oid gs
+                  offer@(price, instead, _, asThoughFlash) <- PlayerEffect.ratherThanManaCost (castChoice pid oid gs) pid oid gs
                   let free = permissionCost price face
-                  pure ((untagged (free {Cost.components = instead <> Cost.components free})) {CandidateCost.granted = Just offer})
+                  pure ((untagged (free {Cost.components = instead <> Cost.components free})) {CandidateCost.granted = Just offer, CandidateCost.instantSpeed = asThoughFlash})
               -- `freeCast` applied to a prototyped cast, which is not itself an
               -- alternative cost (Blitz Automaton's and Phyrexian Fleshgorger's
               -- rulings of 2022-10-14): asked on the prototyped board and priced
@@ -1267,9 +1278,9 @@ candidateCostsGiven permitted projected spell pid name oid gs =
                 do
                   prototype <- Keyword.prototypes keywords
                   board <- PlayerEffect.prototypedReading projected oid gs
-                  offer@(price, instead, _) <- PlayerEffect.ratherThanManaCost (castChoice pid oid board) pid oid board
+                  offer@(price, instead, _, asThoughFlash) <- PlayerEffect.ratherThanManaCost (castChoice pid oid board) pid oid board
                   let free = permissionCost price face {Face.manaCost = Just (Prototype.cost prototype)}
-                  pure ((CandidateCost.plain (Just (Keyword.Type.Prototype prototype)) (free {Cost.components = instead <> Cost.components free})) {CandidateCost.granted = Just offer})
+                  pure ((CandidateCost.plain (Just (Keyword.Type.Prototype prototype)) (free {Cost.components = instead <> Cost.components free})) {CandidateCost.granted = Just offer, CandidateCost.instantSpeed = asThoughFlash})
               ordinary = untagged printed : alternatives <> bestowed <> prototyped <> mutated <> evoked <> emerged <> surged <> spectacled <> prowled <> freerun <> freeCast <> prototypedFree
            in -- CR 118.8 / 601.2b: every candidate below owes this face's choice
               -- costs, whichever of them the caster announces, so the expansion
@@ -1407,6 +1418,7 @@ candidateCostsGiven permitted projected spell pid name oid gs =
                                 []
                                 []
                                 Nothing
+                                []
                             tappingNone cost = CandidateCost.plain (Just (Keyword.Type.Harmonize cost)) (withAdditional cost)
                          in Foldable.concatMap
                               (\cost -> tappingNone cost : fmap (tappingOne cost) tappable)
@@ -4292,8 +4304,8 @@ claimOfGiven board slots pid oid component gs =
         -- hand is as gone from the battlefield as one sacrificed.
         --
         -- A FENCE and not proven behaviour: Grinning Ignus is the one card printing
-        -- this component, its cost states one component and a non-empty mana part, so
-        -- `repeatsOf` settles at 1 before any axis matters. Keying it ClaimAxis.Tapping
+        -- this component, its cost states one component, so `repeatsOf` answers 1 off a
+        -- pool of itself on any axis. Keying it ClaimAxis.Tapping
         -- instead leaves the suite green.
         CostComponent.ReturnThis -> claim (ClaimAxis.Removal Zone.Battlefield) itself 1
         -- One selection of `n` holding a value in common where the cards must share
@@ -4499,8 +4511,7 @@ claimOfGiven board slots pid oid component gs =
         CostComponent.RemoveLoyaltyFromThis _ -> Nothing
         -- Nothing: CR 122.1's counter is a marker rather than an object, so no object
         -- leaves any pool -- the two arms either side of this one, for their reason. A
-        -- FENCE, `repeatsOf` settling before any axis matters for a cost with one
-        -- component and a mana part.
+        -- FENCE: `repeatsOf` counts them through `countersOwedBy`.
         CostComponent.RemoveCountersFromThis _ -> Nothing
         -- Nothing, the arm above's rule 122.1 reason, though this one DOES pick
         -- an object out of a pool: what it spends is the counters on that
@@ -4833,10 +4844,9 @@ manaActivationsOn grants rows effects sources measure pcs pid oid printedCost re
         && ActivationRestriction.riderOk pid oid ability restrictions riderGrants gs
         then
           Activations.MkActivations
-            { -- The PRINTED mana part, which is what `repeatsOf` reads: a
-              -- reduction that emptied it would make the route repeatable where
-              -- every activation still has to find that mana again. Both readers
-              -- hand this function the same cost, so both get the same count.
+            { -- The PRINTED mana part, which is what `repeatsOf` reads and what
+              -- the supply walk charges each activation. Both readers hand this
+              -- function the same cost, so both get the same count.
               -- CR 602.5b: no more than a counted rider leaves (Ronin, Shadow
               -- Stalker's once each turn, whatever its life cost allows).
               Activations.times = maybe id min (ActivationRestriction.activationsLeft oid ability restrictions riderGrants gs) (repeatsOf pid oid cost gs),
@@ -4954,13 +4964,13 @@ manaPartPayable sources pcs adjustments pid oid named narrowing cost gs = case C
 -- of the rest cap the answer at 1. A cost imposing no ceiling at all -- a CR
 -- 701.68a blight alone, which a player controlling a creature can pay any
 -- number of times -- answers 1 too, an understatement and the safe direction
--- below. So does a MANA
--- part, repeating which would spend mana this function has not measured. The
--- offer paths (Mana.manaSourcesGiven, tapForMana) read only whether the count
--- exceeds 0, so that arm decides nothing for them; the SUPPLY walk reads the
--- count itself, and a mana-eating route counted twice would owe its own cost
--- twice over while Mana.payableResolutionsGiven charged it once -- which is where
--- the sentence is load-bearing.
+-- below. A cost of mana ALONE (Orochi Leafcaller's {G}) is limited by nothing
+-- here and answers Mana.unlimitedRepeats: a mana part is a demand the supply walk
+-- charges once per activation, and Mana.repeatsWithin holds the count to what
+-- that walk could use. An announced {X} in it answers 1, each activation
+-- announcing its own. The offer paths (Mana.manaSourcesGiven, tapForMana) read
+-- only whether the count exceeds 0.
+--
 -- Understating is the safe direction, and why the uncounted components cap
 -- rather than divide: a supply too large offers a cast that then cannot be paid,
 -- and an offer that changes nothing is offered again forever.
@@ -4982,10 +4992,12 @@ repeatsOf pid oid cost gs =
       counterCeiling = fmap (\(kind, owed) -> div (Replacement.countersOn kind oid gs) owed) (filter (\(_, owed) -> owed > 0) (Map.toList (countersOwedBy components)))
       ceilings = objectCeiling <> lifeCeiling <> energyCeiling <> counterCeiling <> Maybe.mapMaybe (uncountedCeiling pid oid claims gs) components
    in case Cost.mana cost of
-        Just (ManaCost.MkManaCost []) -> case ceilings of
-          [] -> 1
-          limits -> Foldable.minimum limits
-        _ -> 1
+        Nothing -> 1
+        Just (ManaCost.MkManaCost symbols)
+          | Foldable.elem ManaSymbol.Variable symbols -> 1
+          | otherwise -> case ceilings of
+              [] -> if Foldable.null components && not (Foldable.null symbols) then Mana.unlimitedRepeats else 1
+              limits -> Foldable.minimum limits
 
 -- The ceiling ONE component imposes that `repeatsOf`'s four totals do not
 -- already carry, or Nothing where one of them does or where it spends nothing
@@ -5148,9 +5160,8 @@ uncountedCeiling pid oid claims gs component =
         -- 1: `claimOf` states no claim, and each card printing it prints the cost once.
         CostComponent.ChooseQuality _ -> Just 1
         -- 1, and counted by none of the four totals: rule 701.67a's licence spends
-        -- nothing, so `objectCeiling` has no pool to divide. Unreachable -- a
-        -- waterbend cost carries the mana it licenses, so `repeatsOf` answers 1
-        -- before it reads this.
+        -- nothing, so `objectCeiling` has no pool to divide. An
+        -- UNDERSTATEMENT and the header's safe direction.
         CostComponent.Waterbend _ -> Just 1
         CostComponent.WaterbendInstead _ -> Just 1
         CostComponent.TapInsteadOfMana _ -> Just 1

@@ -80,8 +80,10 @@ data CandidateCost = MkCandidateCost
     -- of Mutation), as Parun.Engine.PlayerEffect.ratherThanManaCost offered it,
     -- re-asked at the announced X (CR 601.2e); its budget is Nothing for an
     -- unlimited grant, its key under the granting object for a budgeted one
-    -- (Warped Space's "Once each turn"). Nothing for every other candidate.
-    granted :: Maybe (PermissionCost.PermissionCost, [CostComponent.CostComponent Keyword.Keyword], Maybe (ObjectId.ObjectId, FreeCast.FreeCast)),
+    -- (Warped Space's "Once each turn"), and last whether the grant opens
+    -- `instantSpeed`'s window (Primal Prayers). Nothing for every other
+    -- candidate.
+    granted :: Maybe (PermissionCost.PermissionCost, [CostComponent.CostComponent Keyword.Keyword], Maybe (ObjectId.ObjectId, FreeCast.FreeCast), Bool),
     -- | CR 601.3d / 601.2e: the condition `instantSpeed`'s window holds under,
     -- re-asked once X is announced; Nothing where it holds under none.
     windowIf :: Maybe Condition.Condition,
@@ -96,15 +98,19 @@ data CandidateCost = MkCandidateCost
     -- | CR 702.152b: which of the spell's instances of `keyword` offers this
     -- candidate, for a Parun.Engine.Keyword.castPerInstance one once the spell
     -- is on the stack; Nothing otherwise.
-    instanced :: Maybe KeywordInstance.KeywordInstance
+    instanced :: Maybe KeywordInstance.KeywordInstance,
+    -- | CR 118.8 / 601.2b: which option of each of the face's printed cost
+    -- choices this candidate pays, by index, in Face.additionalCostChoices'
+    -- order. Parun.Engine.Cast binds each under Binding.additionalCostChosen.
+    printedChoices :: [Natural.Natural]
   }
   deriving (Eq, Ord, Show)
 
 -- | A candidate bringing no reduction, no window of its own, no delayed ability,
--- no printed alternative, no grant, no spend rule, no entry counters and no
--- instance.
+-- no printed alternative, no grant, no spend rule, no entry counters, no
+-- instance and no printed choice.
 plain :: Maybe Keyword.Keyword -> Cost.Cost Keyword.Keyword -> CandidateCost
-plain k c = MkCandidateCost k c [] False Nothing Nothing Nothing Nothing [] [] Nothing
+plain k c = MkCandidateCost k c [] False Nothing Nothing Nothing Nothing [] [] Nothing []
 
 -- | CR 118.6: the unpayable cost, untagged. No gate offers it, so it is also
 -- the answer a cast's or activation's own gate refuses at Prompt.ChooseCost:
@@ -123,5 +129,5 @@ widened condition candidate
 -- Parun.Types.TurnRegisters.freeCastsUsedThisTurn once the spell becomes cast.
 spends :: CandidateCost -> Maybe (ObjectId.ObjectId, FreeCast.FreeCast)
 spends candidate = do
-  (_, _, budget) <- granted candidate
+  (_, _, budget, _) <- granted candidate
   budget

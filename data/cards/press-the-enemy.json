@@ -48,37 +48,42 @@
                     "value": {
                       "offer": {
                         "restriction": {
-                          "type": "Measures",
-                          "value": {
-                            "comparison": "AtMost",
-                            "measure": "ManaValue",
-                            "operand": {
-                              "type": "OfBound",
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "Or",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Instant"
+                                },
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Sorcery"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "Measures",
                               "value": {
+                                "comparison": "AtMost",
                                 "measure": "ManaValue",
-                                "slot": "target"
+                                "operand": {
+                                  "type": "OfBound",
+                                  "value": {
+                                    "measure": "ManaValue",
+                                    "slot": "target"
+                                  }
+                                }
                               }
                             }
-                          }
+                          ]
                         },
                         "withoutPayingManaCost": true
                       },
                       "ref": {
                         "type": "EachCardInHiddenZone",
                         "value": {
-                          "filter": {
-                            "type": "Or",
-                            "value": [
-                              {
-                                "type": "HasCardType",
-                                "value": "Instant"
-                              },
-                              {
-                                "type": "HasCardType",
-                                "value": "Sorcery"
-                              }
-                            ]
-                          },
                           "scope": {
                             "type": "Scoped",
                             "value": {

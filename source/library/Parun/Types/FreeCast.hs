@@ -14,8 +14,8 @@ import qualified Parun.Types.Zone as Zone
 -- | The payload of Parun.Types.PlayerEffect's PayRatherThanManaCost arm:
 -- which spells CR 118.9's grant covers, what it has their caster pay instead,
 -- the number their filter's EnclosingAmount operand compares against, the zone
--- it is confined to, which cast of a turn it reaches, and how often it may be
--- used.
+-- it is confined to, which cast of a turn it reaches, how often it may be
+-- used, and whether paying it lends flash.
 data FreeCast = MkFreeCast
   { -- | Read off the card's CR 613.1 view where it is cast from, as
     -- Parun.Types.CastFromZone's `matching` is.
@@ -44,6 +44,9 @@ data FreeCast = MkFreeCast
     -- | Warped Space's "Once each turn", spent only by a cast that pays this
     -- grant's cost, where `onlyNth` counts every matching cast; the budget
     -- Parun.Types.CastFromZone's `limit` is.
-    limit :: PermissionLimit.PermissionLimit
+    limit :: PermissionLimit.PermissionLimit,
+    -- | CR 601.3c: whether a cast paying this grant's cost may be made as though
+    -- the spell had flash (Primal Prayers).
+    asThoughFlash :: Bool
   }
   deriving (Eq, Ord, Show)

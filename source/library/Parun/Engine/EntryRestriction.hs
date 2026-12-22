@@ -26,14 +26,19 @@
 module Parun.Engine.EntryRestriction where
 
 import qualified Data.Foldable as Foldable
+import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.EntryRestriction as EntryRestriction
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.Zone as Zone
@@ -109,3 +114,18 @@ prohibited oid origin gs =
       -- data/scenarios/planechase's Bad Wolf Bay scenario.
       stored = Set.member oid (RestrictedCreatures.prohibited (Prohibition.EnterFrom origin) [oid] gs)
    in stored || Foldable.any (\source -> fromPermanent source || fromGrant source) (Set.toList (GameState.battlefield gs))
+
+-- CR 608.2d with CR 614.17d: would `oid`, put onto the battlefield under `under`
+-- as it now is, be refused there before any replacement applied (CR 614.17c)? The
+-- first ask of Event.runEntry's `barred`, made ahead of the move for a pick of
+-- what moves; `prohibited` on the card where it is stays the caller's own ask.
+-- Proved by the scenarios out-of-the-tombs/cr-608-2d-out-of-the-tombs-offers-no-creature-card-that-can-t-enter
+-- and entry-restriction/cr-608-2d-aurora-awakener-under-worms-offers-no-land-card.
+prohibitedArrival :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
+prohibitedArrival under oid gs = case Game.lookupObject oid gs of
+  Nothing -> False
+  Just obj ->
+    let left = Game.removeFromZones oid gs
+        arrived = obj {Object.zone = Zone.Battlefield, Object.enteredUnder = under}
+        entered = left {GameState.objects = Map.insert oid arrived (GameState.objects left)}
+     in prohibited oid (Object.zone obj) (Game.insertIntoZone Zone.Battlefield LibraryPosition.defaultValue (Object.owner obj) oid entered)

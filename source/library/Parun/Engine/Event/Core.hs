@@ -3302,13 +3302,21 @@ apply settle batch applied batchPrevented candidate event =
               Monad.when (Foldable.elem oid (Game.zoneMembers Zone.Library pid after)) (changeZone settle oid Zone.Graveyard)
             pure Nothing
       -- CR 614.6 / 104.3e: Forbidden Crypt's "return a card from your graveyard
-      -- to your hand instead. If you can't, you lose the game." The draw never
-      -- happens, so an empty library loses nothing by CR 704.5b (CR 614.11).
+      -- to your hand instead. If you can't, you lose the game", and Out of the
+      -- Tombs' creature card to the battlefield. The draw never happens, so an
+      -- empty library loses nothing by CR 704.5b (CR 614.11).
       --
-      -- The drawer picks among the cards (not tokens) in their own graveyard;
-      -- with one there is nothing to ask. The card's ruling makes "can't" cover
-      -- a return that does not reach the hand as well as an empty graveyard; that
-      -- half is a regression fence, since no test replaces the return.
+      -- The drawer picks among the admitted cards (not tokens) in their own
+      -- graveyard; with one there is nothing to ask. CR 608.2d: a card that
+      -- can't enter the battlefield is not offered.
+      --
+      -- Forbidden Crypt's ruling makes "can't" cover a return that does not
+      -- arrive as well as an empty offer. A card that arrived and has already
+      -- left again (Land Equilibrium's sacrifice) was returned, and its id names
+      -- nothing (CR 400.7). data/scenarios/out-of-the-tombs proves each.
+      --
+      -- Moved through changeZonesTogether, so what the entry runs is done
+      -- before the next draw (CR 614.11a).
       --
       -- The loss is QUEUED, GameLossR's reason: this module is below the one
       -- that takes a player out of the game. It runs before the next draw of
@@ -3316,12 +3324,15 @@ apply settle batch applied batchPrevented candidate event =
       -- replacement makes in a draw's place, and otherwise before the next
       -- instruction or state-based action check. data/scenarios/replacement's
       -- cr-614-11a-forbidden-crypt-s-loss-meets-lich-s-mirror-* prove it.
-      DrawRewrite.FromGraveyardOrLose -> do
+      DrawRewrite.FromGraveyardOrLose filter_ destination -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         gs <- State.get
-        let cards = Game.cardsIn Zone.Graveyard pid gs
+        let context = Replacement.candidateContext gs candidate
+            viewOf = Projection.viewsOf gs
+            enterable oid = destination /= Zone.Battlefield || not (EntryRestriction.prohibited oid Zone.Graveyard gs || EntryRestriction.prohibitedArrival (Just pid) oid gs)
+            cards = filter (\oid -> Filter.matches context (viewOf oid) filter_ && enterable oid) (Game.cardsIn Zone.Graveyard pid gs)
         picked <- Game.chooseAmong (\decider who pool -> Prompt.ChooseCardInGraveyard decider who (ReplacementCandidate.source candidate) pool Seq.empty) pid cards
-        arrived <- maybe (pure Seq.empty) (\oid -> changeZoneReturning settle oid Zone.Hand) picked
+        arrived <- fmap Foldable.fold (changeZonesTogether settle (fmap (\oid -> (oid, destination)) (Foldable.toList picked)))
         after <- State.get
         let loss =
               PendingReplacementEffect.MkPendingReplacementEffect
@@ -3336,7 +3347,7 @@ apply settle batch applied batchPrevented candidate event =
                   PendingReplacementEffect.spent = Step.spentWith candidate applied
                 }
             queue g = g {GameState.stored = (GameState.stored g) {StoredEffects.pendingReplacementEffects = StoredEffects.pendingReplacementEffects (GameState.stored g) |> loss}}
-        Monad.unless (Foldable.any (\x -> Foldable.elem x (Game.zoneMembers Zone.Hand pid after)) arrived) (State.modify' queue)
+        Monad.unless (Foldable.any (\x -> maybe True (== destination) (Game.zoneOf x after)) arrived) (State.modify' queue)
         pure Nothing
       -- CR 614.1a / 701.20a: Abundance's "you may instead choose land or
       -- nonland and reveal cards from the top of your library until you reveal

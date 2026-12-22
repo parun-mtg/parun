@@ -53,34 +53,47 @@ spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> 
 spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
   let cards = Maybe.mapMaybe Registry.referenceCard corpus
       slug = Text.unpack . Slug.unwrap . Registry.filedAs
-      -- Both cases read this, so it is read once.
-      faces = do
-        card <- cards
-        face <- Foldable.toList (Card.faces card)
-        pure (slug card, face, Oracle.readings face)
-      findings = fmap (\(name, face, passages) -> (name, misread face passages <> unsaid face passages)) faces
-      misreadings = Map.fromListWith (flip (<>)) (filter (not . Foldable.null . snd) findings)
-      directory = Registry.rootIn dataRoot <> "/../oracle-misread"
 
-  -- Each exception is a file of its own, data/oracle-misread/SLUG.txt, holding
-  -- the reason, so that parallel branches cannot conflict.
-  Spec.it s "what the text of each card says is what the card does, but for those listed" $ do
-    files <- Directory.listDirectory directory
-    listed <- fmap Map.fromList . Traversable.for files $ \file -> do
-      reason <- Text.IO.readFile (directory <> "/" <> file)
-      pure (Maybe.maybe file Text.unpack (Text.stripSuffix (Text.pack ".txt") (Text.pack file)), Text.strip reason)
-    Spec.assertEqWith s "misread, but unlisted" (Map.toList (Map.difference misreadings listed)) []
-    Spec.assertEqWith s "listed, but read rightly or no pool card" (Map.keys (Map.difference listed misreadings)) []
-    Spec.assertEqWith s "listed with no reason" (Map.keys (Map.filter Text.null listed)) []
+  Foldable.for_ Spec.parts $ \(part, within) -> Spec.describe s part $ do
+    let -- Each case reads this, so it is read once.
+        faces = do
+          card <- filter (within . slug) cards
+          face <- Foldable.toList (Card.faces card)
+          pure (slug card, face, Oracle.readings face)
+        findings = fmap (\(name, face, passages) -> (name, misread face passages <> unsaid face passages)) faces
+        misreadings = Map.fromListWith (flip (<>)) (filter (not . Foldable.null . snd) findings)
+        directory = Registry.rootIn dataRoot <> "/../oracle-misread"
 
-  -- 'Reading.card' writes no card whose text could mean two things.
-  Spec.it s "no text is read two ways" $ do
-    let twofold = do
-          (name, _, passages) <- faces
-          (passage, readings) <- passages
-          Monad.guard (Foldable.length (ListUtils.nubOrdOn (Meaning.written . Meaning.said) readings) > 1)
-          pure (name, passage)
-    Spec.assertEq s twofold []
+    -- Each exception is a file of its own, data/oracle-misread/SLUG.txt, holding
+    -- the reason, so that parallel branches cannot conflict.
+    Spec.it s "what the text of each card says is what the card does, but for those listed" $ do
+      files <- Directory.listDirectory directory
+      listed <- fmap (Map.filterWithKey (\name _ -> within name) . Map.fromList) . Traversable.for files $ \file -> do
+        reason <- Text.IO.readFile (directory <> "/" <> file)
+        pure (Maybe.maybe file Text.unpack (Text.stripSuffix (Text.pack ".txt") (Text.pack file)), Text.strip reason)
+      Spec.assertEqWith s "misread, but unlisted" (Map.toList (Map.difference misreadings listed)) []
+      Spec.assertEqWith s "listed, but read rightly or no pool card" (Map.keys (Map.difference listed misreadings)) []
+      Spec.assertEqWith s "listed with no reason" (Map.keys (Map.filter Text.null listed)) []
+
+    -- 'Reading.card' writes no card whose text could mean two things.
+    Spec.it s "no text is read two ways" $ do
+      let twofold = do
+            (name, _, passages) <- faces
+            (passage, readings) <- passages
+            Monad.guard (Foldable.length (ListUtils.nubOrdOn (Meaning.written . Meaning.said) readings) > 1)
+            pure (name, passage)
+      Spec.assertEq s twofold []
+
+    -- parse (render (parse text)) = parse text. Weaker than the case above, which
+    -- it covers what that one cannot: what no card's data says.
+    Spec.it s "each text read is worded so as to be read the same again" $ do
+      let unstable = do
+            (name, face, passages) <- faces
+            (passage, reading : _) <- passages
+            let wordings = fmap Text.toLower (Ability.render (Text.pack Reference.self) (Oracle.scopeOf face) reading)
+            Monad.guard (Foldable.notElem (Just reading) (fmap (Maybe.listToMaybe . Ability.parse (Oracle.scopeOf face) []) wordings))
+            pure (name, passage)
+      Spec.assertEq s unstable []
 
   -- A card built from its printed face alone (Parun.Ingest.Reading): one mode per
   -- kind of mana, a star, a static ability, tokens, an Aura, a land that may enter
@@ -104,17 +117,6 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         haste = Ability.Keywords [Keyword.Haste]
     Spec.assertEqWith s "a passage read two ways" (Reading.one (Text.pack "x", [flying, haste])) (Left (Text.pack "read two ways: x"))
     Spec.assertEqWith s "one meaning read twice" (Reading.one (Text.pack "x", [flying, flying])) (Right flying)
-
-  -- parse (render (parse text)) = parse text. Weaker than the case above, which
-  -- it covers what that one cannot: what no card's data says.
-  Spec.it s "each text read is worded so as to be read the same again" $ do
-    let unstable = do
-          (name, face, passages) <- faces
-          (passage, reading : _) <- passages
-          let wordings = fmap Text.toLower (Ability.render (Text.pack Reference.self) (Oracle.scopeOf face) reading)
-          Monad.guard (Foldable.notElem (Just reading) (fmap (Maybe.listToMaybe . Ability.parse (Oracle.scopeOf face) []) wordings))
-          pure (name, passage)
-    Spec.assertEq s unstable []
 
 -- | What is printed on a face, as 'Ingest.printed' gives it.
 printed :: Face.Face Card.Card -> (Face.Face Card.Card, Maybe Text.Text, Maybe Text.Text)
