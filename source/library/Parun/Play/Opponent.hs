@@ -19,7 +19,7 @@ import qualified Parun.Types.Weights as Weights
 -- `base` making none.
 budgetAt :: Difficulty.Difficulty -> SearchBudget.SearchBudget -> SearchBudget.SearchBudget
 budgetAt difficulty base = case difficulty of
-  Difficulty.MkEasy -> base {SearchBudget.samples = 1, SearchBudget.mistakes = 40}
+  Difficulty.MkEasy -> base {SearchBudget.samples = 1, SearchBudget.finals = 0, SearchBudget.mistakes = 40}
   Difficulty.MkMedium -> base {SearchBudget.mistakes = 15}
   Difficulty.MkHard -> base {SearchBudget.mistakes = 0}
 

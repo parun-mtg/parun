@@ -36,7 +36,7 @@ data AbilityTriggered = MkAbilityTriggered
     -- record that is only a "triggers only once" key.
     stackObject :: Maybe ObjectId.ObjectId,
     -- | The objects whose move caused the ability to trigger, by move: CR
-    -- 508.3's attackers and CR 603.6a's entrant; no other move is recorded,
+    -- 508.3's attackers and CR 603.6a's entrants; no other move is recorded,
     -- and a move that caused nothing has no key.
     causers :: Map.Map TriggeringMove.TriggeringMove (Set.Set ObjectId.ObjectId)
   }

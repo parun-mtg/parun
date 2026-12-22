@@ -260,6 +260,7 @@ import qualified Parun.Types.MoveCounters as MoveCounters
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MovedKinds as MovedKinds
 import qualified Parun.Types.NamedCopySource as NamedCopySource
+import qualified Parun.Types.Neighbor as Neighbor
 import qualified Parun.Types.NextDamageInstance as NextDamageInstance
 import qualified Parun.Types.NextDamageOutcome as NextDamageOutcome
 import qualified Parun.Types.NextStepOf as NextStepOf
@@ -352,6 +353,7 @@ import qualified Parun.Types.Scaling as Scaling
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SearchDestination as SearchDestination
+import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.SetClassLevel as SetClassLevel
 import qualified Parun.Types.SetHalfLocked as SetHalfLocked
 import qualified Parun.Types.SetOwner as SetOwner
@@ -705,7 +707,7 @@ phasePatternOffends replacement = case replacement of
     (ControllerRelation.NamedBySource (SourcePlayer.LastChoseWord _)) -> False
     (ControllerRelation.NamedBySource SourcePlayer.Defending) -> False
     (ControllerRelation.NamedBySource SourcePlayer.AttackedThisTurn) -> False
-    ControllerRelation.LeftOf _ -> False
+    ControllerRelation.Neighbor _ _ -> False
   ReplacementEffect.CounterR {} -> False
   ReplacementEffect.CounterLossR {} -> False
   ReplacementEffect.ZoneChangeR {} -> False
@@ -841,7 +843,7 @@ isInstructionR replacement = case replacement of
 -- printing either half would be claiming an ability no rule gives it.
 --
 -- ControllerRelation.Among is the same prohibition on every arm's pattern at once:
--- the players a resolution named, which only an install bakes. So is LeftOf,
+-- the players a resolution named, which only an install bakes. So is Neighbor,
 -- which no printed pattern watches (Replacement.relationHolds).
 --
 -- Exhaustive rather than a wildcard, this file's discipline for a sum.
@@ -852,7 +854,7 @@ engineOnlyOffends replacement =
         ControllerRelation.Related _ -> False
         ControllerRelation.NamedBySource _ -> False
         ControllerRelation.InSlot _ -> False
-        ControllerRelation.LeftOf _ -> True
+        ControllerRelation.Neighbor _ _ -> True
    in Foldable.any isAmong (Resolve.relationsOf replacement) || engineOnlyArmOffends replacement
 
 -- Unprinted: a replacement row watching the SOURCE's chosen player anywhere but
@@ -1600,7 +1602,7 @@ engineOnlyPatternOffends pattern_ =
         ControllerRelation.InSlot _ -> True
         ControllerRelation.Related _ -> False
         ControllerRelation.NamedBySource _ -> False
-        ControllerRelation.LeftOf _ -> False
+        ControllerRelation.Neighbor _ _ -> False
    in Maybe.isJust (DamagePattern.whichRecipient pattern_)
         || Maybe.isJust (DamagePattern.whichSource pattern_)
         || maybe False bakedOnly (DamagePattern.whoRecipient pattern_)
@@ -2191,10 +2193,9 @@ effectObjectRefs effect =
         Effect.Heal ref -> read_ [ref]
         Effect.ChooseNewTargets x -> read_ [ChooseNewTargets.objects x]
         Effect.ChangeTargets x ->
-          read_ . (ChangeTargets.objects x :) $ case ChangeTargets.onto x of
-            Just (RecipientRef.Permanents ref) -> [ref]
-            Just (RecipientRef.Players _) -> []
-            Nothing -> []
+          read_ . (ChangeTargets.objects x :) . flip foldMap (ChangeTargets.newTargetRefs x) $ \recipients -> case recipients of
+            RecipientRef.Permanents ref -> [ref]
+            RecipientRef.Players _ -> []
 
 -- The chooser-shaped refs one effect writes where its position does not allow
 -- them: the lint's offenders. At a read position the CR 608.2d choice is made by
@@ -2210,7 +2211,8 @@ inertChoosers effect =
 
 -- An ObjectRef.AllOf written anywhere but a move's ref, a play grant's, a
 -- loop's, a damage instruction's, a destruction's, a shuffle-in's, a
--- modification's, a reveal's or a copy's candidates'. MoveToZone gathers it
+-- modification's, a reveal's, a copy's candidates' or a change of targets'
+-- spells'. MoveToZone gathers it
 -- member by member (Parun.Engine.Resolve.Arms.Zones's gather), and
 -- GrantPlayFromExile reads its ref
 -- through
@@ -2246,6 +2248,9 @@ inertChoosers effect =
 -- Reveal reads its ref through askingObjects too -- Psychotic Episode's "their
 -- hand and the top card of their library", proved by the scenarios
 -- psychotic-episode-puts-the-chosen-*.
+-- ChangeTargets reads the spells it changes through objectRefObjects too --
+-- Chef's Kiss's "the spell and the copy", proved by data/scenarios/chefs-kiss
+-- -- so they alone are exempt: a ref bounding the new targets stays refused.
 -- The other opcodes' one-ref reads (a sticker's candidates, a copy's archived
 -- source) would read the union as a single arm.
 strayAllOf :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
@@ -2283,6 +2288,9 @@ strayAllOf effect =
         Effect.CopyStackObject x -> case CopyStackObject.targets x of
           CopyTargets.ForEach _ -> holdsAllOf (CopyStackObject.ref x)
           _ -> Foldable.any (holdsAllOf . snd) (effectObjectRefs effect)
+        Effect.ChangeTargets x -> flip Foldable.any (ChangeTargets.newTargetRefs x) $ \recipients -> case recipients of
+          RecipientRef.Permanents ref -> holdsAllOf ref
+          RecipientRef.Players _ -> False
         _ -> Foldable.any (holdsAllOf . snd) (effectObjectRefs effect)
 
 -- CR 709.4a: a card's faces are referred to BY NAME (Card.faceNamed), so two
@@ -2534,7 +2542,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         offends = Foldable.any (Foldable.any oneAtRandom . CardSpec.cardAuthoredEffects) . Card.Type.faces . Printing.card
     Spec.assertEqWith s "a random change of targets changes every target" (fmap (S.nameOf . Printing.card) (filter offends ps)) []
     -- Not vacuous: a doctored one-target Grip of Chaos offends.
-    Spec.assertBool s (oneAtRandom (Effect.ChangeTargets (ChangeTargets.MkChangeTargets (ObjectRef.InSlot Binding.castSpell) ChangeCount.One Nothing CardSelection.AtRandom))) "a random one-target change offends"
+    Spec.assertBool s (oneAtRandom (Effect.ChangeTargets (ChangeTargets.MkChangeTargets (ObjectRef.InSlot Binding.castSpell) ChangeCount.One Nothing [] CardSelection.AtRandom))) "a random one-target change offends"
   -- Unprinted: several copies of names chosen from a list (NamedCopySource.Unchosen
   -- with a count other than one); Garth One-Eye copies one.
   Spec.it s "no card copies more than one unchosen name" $ do
@@ -3337,7 +3345,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- Exhume, Elvish Piper, Commune with the Gods and Merfolk Spy print them.
     Spec.assertBool s asks "the pool has a card asking a player to pick a card"
     Spec.assertEqWith s "a chosen card under an opcode that cannot ask (CR 608.2d)" (fmap (S.nameOf . Printing.card) offenders) []
-  Spec.it s "no AllOf outside a move, a play grant, a loop, a damage instruction, a destruction, a shuffle-in, a modification, a cast offer, a tap, an untap, a binding, a reveal, a token's lenders or a copy's candidates" $ do
+  Spec.it s "no AllOf outside a move, a play grant, a loop, a damage instruction, a destruction, a shuffle-in, a modification, a cast offer, a tap, an untap, a binding, a reveal, a token's lenders, a copy's candidates or a change of targets' spells" $ do
     let offenders = fmap fst (filter (Foldable.any (Foldable.any strayAllOf . CardSpec.surveyedAuthoredEffects) . snd) pool)
         moved = Foldable.any (Foldable.any (Foldable.any (Foldable.any (isAllOf . snd) . effectObjectRefs) . CardSpec.surveyedAuthoredEffects) . snd) pool
         isAllOf ref = case ref of
@@ -3466,6 +3474,14 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       s
       "AllOf is allowed as a copy's candidates alone"
       (fmap strayAllOf [copies spell (CopyTargets.ForEach both), copies both (CopyTargets.ForEach spell), copies spell (CopyTargets.Stated both)])
+      [False, True, True]
+    -- The spells a change of targets reads may be an AllOf (Chef's Kiss); a ref
+    -- bounding the new targets may not.
+    let changes ref onto barred = Effect.ChangeTargets (ChangeTargets.MkChangeTargets ref ChangeCount.Every onto barred CardSelection.AtRandom)
+    Spec.assertEqWith
+      s
+      "AllOf is allowed as a change of targets' spells alone"
+      (fmap strayAllOf [changes both Nothing [], changes spell (Just (RecipientRef.Permanents both)) [], changes spell Nothing [RecipientRef.Permanents both]])
       [False, True, True]
     -- The at-random arm one zone over, allowed by a move -- Ghoulraiser's
     -- "return a Zombie card at random from your graveyard to your hand" -- and
@@ -4423,7 +4439,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (Foldable.any engineOnlyOffends (CardSpec.cardReplacementEffects baked)) "and whosePhase is among the relations Resolve.overRelations reaches"
     let toTheLeft replacement = case replacement of
           ReplacementEffect.PhaseR phasePattern ->
-            ReplacementEffect.PhaseR phasePattern {PhaseR.phases = (PhaseR.phases phasePattern) {PhasePattern.whosePhase = ControllerRelation.LeftOf Nothing}}
+            ReplacementEffect.PhaseR phasePattern {PhaseR.phases = (PhaseR.phases phasePattern) {PhasePattern.whosePhase = ControllerRelation.Neighbor (Neighbor.MkNeighbor SeatSide.Leftward PlayerRelation.AnyPlayer) Nothing}}
           other -> other
     Spec.assertBool s (Foldable.any (engineOnlyOffends . toTheLeft) (CardSpec.cardReplacementEffects card)) "and so is one watching the player to your left"
   -- CR 500.11 / 614.10a: Engine.walkToNextTurn and takeMarkedTurn look again
@@ -6308,6 +6324,8 @@ namesOneSeat player = case player of
   -- A SET -- Relative Opponent's answer: CR 802.2 names every
   -- defending player.
   PlayerRef.InRole _ -> False
+  -- One seat -- the nearest on that side.
+  PlayerRef.Neighbor _ -> True
   -- Several parts, so several seats.
   PlayerRef.Together _ -> False
 

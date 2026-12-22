@@ -595,6 +595,7 @@ playerRefSlots ref = case ref of
   PlayerRef.Attacking (AttackingPlayers.MkAttackingPlayers _ slot) -> Map.singleton slot SlotArity.One
   PlayerRef.Superlative _ -> Map.empty
   PlayerRef.InRole _ -> Map.empty
+  PlayerRef.Neighbor _ -> Map.empty
   -- Each part's reads, joined.
   PlayerRef.Together refs -> joinSlots (fmap playerRefSlots (NonEmpty.toList refs))
 
@@ -1186,11 +1187,11 @@ effectPlayerRefs effect = case effect of
   Effect.Heal {} -> []
   -- CR 115.7d's chooser (Psychic Battle's revealer of the greatest mana value).
   Effect.ChooseNewTargets x -> [ChooseNewTargets.chooser x]
-  -- CR 115.7's player the targets change to (Ricochet).
-  Effect.ChangeTargets (ChangeTargets.MkChangeTargets _ _ onto _) -> case onto of
-    Just (RecipientRef.Players ref) -> [ref]
-    Just (RecipientRef.Permanents _) -> []
-    Nothing -> []
+  -- CR 115.7's players the targets change to (Ricochet) or may not (Chef's
+  -- Kiss).
+  Effect.ChangeTargets change -> flip foldMap (ChangeTargets.newTargetRefs change) $ \recipients -> case recipients of
+    RecipientRef.Players ref -> [ref]
+    RecipientRef.Permanents _ -> []
 
 -- CR 701.10f: whose pool a production doubles (ManaProduction.Pooled).
 productionPlayerRefs :: ManaProduction.ManaProduction -> [PlayerRef.PlayerRef]
@@ -2109,7 +2110,7 @@ relationSlots rel = case rel of
   ControllerRelation.Related _ -> Map.empty
   ControllerRelation.NamedBySource _ -> Map.empty
   ControllerRelation.Among _ -> Map.empty
-  ControllerRelation.LeftOf _ -> Map.empty
+  ControllerRelation.Neighbor _ _ -> Map.empty
 
 -- Every ControllerRelation one row's pattern carries.
 relationsOf :: ReplacementEffect.ReplacementEffect card ability effect -> [ControllerRelation.ControllerRelation]
@@ -2125,7 +2126,7 @@ overRelations :: (Applicative f) => (ControllerRelation.ControllerRelation -> f 
 overRelations f re =
   let overSubject subject = case subject of
         CounterSubject.ByPlayer rel -> CounterSubject.ByPlayer <$> f rel
-        CounterSubject.ByEffect -> pure subject
+        CounterSubject.ByEffect _ -> pure subject
         CounterSubject.ByAnything -> pure subject
    in case re of
         ReplacementEffect.ZoneChangeR r ->

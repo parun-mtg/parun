@@ -12,6 +12,8 @@
 
 *§12 (2026-10-20) covers **ironsmith**, a Rust/WASM engine that compiles oracle text at load time, read at source level from a shallow clone.*
 
+*§13 (2026-12-22) covers **witchcraft**, a Python and Datalog engine whose bot experiments are the part worth reading.*
+
 ---
 
 ## 0. The seven findings that change what you do
@@ -183,6 +185,7 @@ Tail (rank 61→190) = 130 opcodes sharing <8% of usage — the long cheap tail 
 | **jinteki.net** | **MIT** | Permissive — safe to read freely, unlike Forge. Not MTG, so lessons are structural only. |
 | **ygopro-core** | **AGPL-3** | **Reference only** — same posture as Forge, and AGPL is stricter (network use triggers it). Read for the core/data seam; do not copy structure. |
 | **ironsmith** | **AGPL-3.0-or-later** (declared per crate; no root `LICENSE`) | **Reference only**, as with ygopro-core (§12). |
+| **witchcraft** | **UPL-1.0**; **MIT** for `packages/` | Permissive, bots included (`packages/mtg`). Read it for the bot experiments, not the engine (§13). |
 | **Magarena** | **GPL-3** | **Reference only.** The `requires_groovy_code` ratio (§8.8) is a fact, not a derivative work — safe to cite. |
 | **SabberStone / Fireplace** | **AGPL** | **Reference only.** Read the task/effect *vocabulary*; do not port. |
 | **Shandalar / Manalink** | (unclear; derived from a 1997 proprietary binary) | **Do not port anything.** Cite as an architectural specimen only. Original MicroProse source is lost. |
@@ -438,3 +441,19 @@ Unchecked, and worth checking before leaning on it hard: how it represents what 
 - **Render-and-compare as an ingestion check.** For #9, rendering a parun card back to English and diffing it against MTGJSON's oracle text would catch what a hand-written card silently dropped. It is a lint, not a correctness claim, for the reason above.
 
 **What is not.** Its architecture, which is the fusion `design.md` exists to prevent, and its code, which is AGPL.
+
+## 13. Sixth wave — witchcraft, for its bot experiments
+
+*(2026-12-22. [witchcraft](https://github.com/yevbar/witchcraft), read from a shallow clone of `master` at `e35821ce`. Its docs and key source were read; nothing was run, so every result below is its own report.)*
+
+**What it is.** A Python engine by one principal author. It parses the comprehensive rules and oracle text into Datalog facts, evaluated by a fork of Soufflé. It reports parsing every unit of 88.2% of 35,033 cards, and says itself that this is not runtime support (`RULES_COVERAGE_AUDIT.md`). Its layers are simplified, without general dependency handling. It is not a design reference.
+
+**Its bots are the reason to come back.** `packages/mtg` holds random, greedy, aggro and heuristic players, a learned value net, determinized search and a benchmark harness; `markdowns/` records what worked and what did not. For the bot tracker (#9340):
+
+- **A one-ply value misses combat.** Its lookahead stops at declare blockers, before damage, so a profitable attack scores as no gain. It names this as the main reason its value bots lost to the hand-written heuristic (`MODELING_DIRECTION_HANDOFF_3.md`).
+- **Measure against several opponents.** A net that looked strong on an older rating won 0.225 of its games against the heuristic. The aggro bot was the opponent none of the four candidates beat (`STEER_AND_SOLVE_FINDINGS.md`).
+- **Pin and report the settings.** Its benchmark let the opponent decide which actions a bot was offered, so results against different opponents were not comparable (same file).
+- **Pair the games.** Both seat orders share a seed, which cancels some deck luck (`packages/mtg/benchmark.py`).
+- **Split training data by game.** Positions from one game in both halves scored 0.996 on held-out sign accuracy; split by game, 0.553 (`MODELING_DIRECTION_HANDOFF.md`).
+
+**Caveats.** The game its bots play is simplified and mostly sorcery-speed, and many runs are small. Its finding that search did not beat one-ply greedy is disputed in its own notes, so it is no evidence against parun's search bot.

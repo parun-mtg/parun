@@ -67,13 +67,29 @@ spec s registry = Spec.describe s "Search mulligan" $ do
     (_, bottomed) <- decided s registry 1 ["Mountain", "Mountain", "Mountain", "Mountain", "Mountain", "Shock", "Lightning Bolt"]
     Spec.assertEqWith s "bottomed" bottomed ["Mountain"]
 
+  Spec.it s "CR 103.5 the search bot keeps two lands of six from a deck of one land in four, three from one of two in five" $ do
+    Spec.assertEqWith s "one in four" (Mulligan.keptLands (1, 4) 6 4 4) 2
+    Spec.assertEqWith s "two in five" (Mulligan.keptLands (2, 5) 6 4 4) 3
+    printings <- traverse (S.printingOf s registry) (replicate 1 "Mountain" <> replicate 2 "Shock")
+    let deal add (acc, board) printing = let (oid, board') = add printing S.alice board in (oid : acc, board')
+        (held, gs) = Foldable.foldl' (deal S.addHandCard) ([], Setup.emptyGame S.bothPlayers) printings
+        (_, stocked) = Foldable.foldl' (deal S.addLibraryCard) ([], gs) (drop 1 printings)
+    Spec.assertEqWith s "a hand alone" (Mulligan.landShare gs held) (2, 5)
+    Spec.assertEqWith s "with a library" (Mulligan.landShare stocked held) (1, 5)
+    mountain <- S.printingOf s registry "Mountain"
+    shock <- S.printingOf s registry "Shock"
+    let (seven, dealt) = Foldable.foldl' (deal S.addHandCard) ([], Setup.emptyGame S.bothPlayers) (replicate 4 shock <> replicate 3 mountain)
+        (_, burn) = Foldable.foldl' (deal S.addLibraryCard) ([], dealt) (replicate 9 shock)
+    Spec.assertEqWith s "a Shock bottomed of seven, no library known" (snd (Mulligan.policy dealt 1 seven)) (drop 6 seven)
+    Spec.assertEqWith s "a Mountain bottomed of seven, from a deck of three lands in sixteen" (snd (Mulligan.policy burn 1 seven)) (take 1 (drop 2 seven))
+
   Spec.it s "CR 103.5 the search bot bottoms the spell of highest mana value of five beside two lands" $ do
     (_, bottomed) <- decided s registry 1 ["Craw Wurm", "Mountain", "Forest", "Shock", "Grizzly Bears", "Giant Growth", "Lightning Bolt"]
     Spec.assertEqWith s "bottomed" bottomed ["Craw Wurm"]
 
   Spec.it s "CR 103.5 the search bot keeps an opening seven of three Forests and four Grizzly Bears, in every seed" $ do
     matchup <- BotSpec.sevens s registry
-    let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = SearchMethod.Flat}
+    let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = SearchMethod.Flat}
         seats :: Map.Map PlayerId.PlayerId (Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play Identity.Identity))
         seats = Map.fromList [(S.alice, Search.search (S.fixtureRegistry []) budget Weights.neutral Search.known (pure []) (pure Search.blank) Search.unkept (pure ()) Search.unhurried), (S.bob, Game.goldfish (S.fixtureRegistry []))]
         declared seed = case Identity.runIdentity (Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [] seats (S.seeded seed) Map.empty Nothing matchup) of

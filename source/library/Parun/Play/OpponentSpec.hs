@@ -43,10 +43,10 @@ spec s = Spec.describe s "Parun.Play.Opponent" $ do
       Spec.assertEq s (Opponent.budgetAt Difficulty.MkHard PlayOptions.budget) PlayOptions.budget
       Spec.assertEq s (Opponent.budgetAt Difficulty.MkHard MatchOptions.budget) MatchOptions.budget
 
-    Spec.it s "plays out every level by the polar policy unless told otherwise" $ do
+    Spec.it s "plays out every level by the tactical policy unless told otherwise" $ do
       let levels = [minBound .. maxBound] :: [Difficulty.Difficulty]
-      Spec.assertEq s (fmap (SearchBudget.playout . (\z -> Opponent.budgetAt z PlayOptions.budget)) levels) (Playout.Polar <$ levels)
-      Spec.assertEq s (fmap (SearchBudget.playout . (\z -> Opponent.budgetAt z MatchOptions.budget)) levels) (Playout.Polar <$ levels)
+      Spec.assertEq s (fmap (SearchBudget.playout . (\z -> Opponent.budgetAt z PlayOptions.budget)) levels) (Playout.Tactical <$ levels)
+      Spec.assertEq s (fmap (SearchBudget.playout . (\z -> Opponent.budgetAt z MatchOptions.budget)) levels) (Playout.Tactical <$ levels)
 
     Spec.it s "sets every mistake rate a percent" $ do
       Spec.assertBool s (Foldable.all ((<= (100 :: Natural.Natural)) . SearchBudget.mistakes . (\z -> Opponent.budgetAt z MatchOptions.budget)) [minBound .. maxBound :: Difficulty.Difficulty]) "every rate a percent"

@@ -3,20 +3,28 @@
 module Parun.Types.CounterSubject where
 
 import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.KeywordFamily as KeywordFamily
 
 -- | CR 614.1 / 614.16: the SUBJECT of a counter-scaling replacement's clause --
 -- what its "would put" is said of. Printed wordings take three shapes and they
 -- reach different placements, so the subject is data rather than a default.
 --
 -- Read by Parun.Engine.Replacement.matchesPutter against the
--- Parun.Types.CounterCause riding the event, and by nothing else.
+-- Parun.Types.CounterCause riding the event, and by nothing else. Which keyword's
+-- ability an effect is of is the one part that cause does not say: it is read live
+-- off Scratch.causing.
 data CounterSubject
   = -- | "If an EFFECT would put one or more counters on a permanent you control"
     -- -- Doubling Season. CR 614.16 admits exactly two causes for this subject,
     -- a resolving spell or ability's effect and another replacement or prevention
     -- effect, and CR 609.1 makes a turn-based action neither. So this subject
     -- misses CR 715.3c's lore counter and CR 120.3's damage results.
-    ByEffect
+    --
+    -- Just narrows to the effect of a resolving ability a keyword of this family
+    -- represents (CR 702.43a) -- Zabaz, the Glimmerwasp's "if a modular triggered
+    -- ability would put", Parun.Types.DrawR.sourceKeyword's reading. Nothing
+    -- admits any effect.
+    ByEffect (Maybe KeywordFamily.KeywordFamily)
   | -- | "If YOU would put", "if an OPPONENT would put" -- Vorinclex, Monstrous
     -- Raider. CR 109.5 reads the relation against the candidate's "you". Every
     -- cause names a player, so this subject reaches all of them,

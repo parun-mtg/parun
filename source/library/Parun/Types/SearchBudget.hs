@@ -27,6 +27,11 @@ data SearchBudget = MkSearchBudget
     -- among those scored below the best and no lower than a pass is taken, a
     -- mistake.
     mistakes :: Natural.Natural,
+    -- | The standard errors a priority action's lead over passing must reach
+    -- to be taken; 0, any lead.
+    margin :: Natural.Natural,
+    -- | The further playouts of each of the options leading after `samples`.
+    finals :: Natural.Natural,
     -- | How the playouts are spent across the options.
     method :: SearchMethod.SearchMethod
   }

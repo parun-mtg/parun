@@ -1802,9 +1802,13 @@ jointlyPayable demands = case demands of
 
 matchesPutter :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> CounterSubject.CounterSubject -> CounterCause.CounterCause -> Bool
 matchesPutter gs candidate subject cause = case (subject, cause) of
-  (CounterSubject.ByEffect, CounterCause.ByEffect _) -> True
-  (CounterSubject.ByEffect, CounterCause.ByPayment _) -> False
-  (CounterSubject.ByEffect, CounterCause.ByRule _) -> False
+  -- CR 609.1: which keyword represents the ability whose effect this is, read
+  -- live (Scratch.causing) as DrawR.sourceKeyword is. The scenario
+  -- zabaz-adds-a-counter-only-to-what-a-modular-triggered-ability-puts proves it.
+  (CounterSubject.ByEffect mFamily, CounterCause.ByEffect _) ->
+    Foldable.all (\family -> Foldable.any ((== Just family) . Cause.keyword) (Scratch.causing (GameState.scratch gs))) mFamily
+  (CounterSubject.ByEffect _, CounterCause.ByPayment _) -> False
+  (CounterSubject.ByEffect _, CounterCause.ByRule _) -> False
   -- The three causes coincide here on purpose, and the rows are written out
   -- rather than collapsed through CounterCause.putter: a player clause asks WHO,
   -- and every cause names a player, but a fourth cause must be read against rule
@@ -1855,9 +1859,9 @@ relationHolds gs candidate rel theirs = case rel of
   -- resolution whose slots it could read.
   ControllerRelation.InSlot _ -> False
   ControllerRelation.Among players -> maybe False (\x -> Set.member x players) theirs
-  -- Unprinted: a pattern watching the player to someone's left, which
+  -- Unprinted: a pattern watching someone's neighbor, which
   -- Parun.EffectLintSpec's engineOnlyOffends rejects.
-  ControllerRelation.LeftOf _ -> False
+  ControllerRelation.Neighbor _ _ -> False
 
 -- CR 109.5 / 614.1: does this PLAYER satisfy a pattern's relation? The players a
 -- pattern names outright rather than through an object -- the token's
@@ -2025,7 +2029,7 @@ matchesRecipientPlayer gs context de rel = case Recipient.playerOf (DamageEvent.
     ControllerRelation.NamedBySource which -> Foldable.any (\oid -> Set.member pid (SourceContext.sourcePlayersOf Projection.viewWithLastKnownAnywhere which oid gs)) (Filter.source context)
     ControllerRelation.InSlot _ -> False
     ControllerRelation.Among players -> Set.member pid players
-    ControllerRelation.LeftOf _ -> False
+    ControllerRelation.Neighbor _ _ -> False
 
 -- CR 615.1: does the damage's RECIPIENT have the qualities the pattern's PRINTED
 -- clause names -- Stormwild Capridor's "if noncombat damage would be dealt to

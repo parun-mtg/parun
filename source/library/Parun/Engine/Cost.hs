@@ -9231,7 +9231,7 @@ applyManaTriggers perform events = do
   Foldable.traverse_ (State.modify' . Event.recordEvent) events
   gs <- State.get
   let recorded = Foldable.toList (Seq.drop (Seq.length (TurnRegisters.events (GameState.turn gs)) - Foldable.length events) (TurnRegisters.events (GameState.turn gs)))
-      isMana p = ManaAbility.isTriggeredManaAbility (fmap LoggedEvent.event (PendingTrigger.firedBy p)) (PendingTrigger.ability p)
+      isMana p = ManaAbility.isTriggeredManaAbility (fmap (LoggedEvent.event . NonEmpty.head) (PendingTrigger.firedBy p)) (PendingTrigger.ability p)
       watches = ManaAbility.mayBeTriggeredManaAbility . DelayedTrigger.ability
       store = StoredEffects.delayedTriggers (GameState.stored gs)
   -- CR 605.1b holds of a delayed ability too (Molten Tide), so CR 603.7's store

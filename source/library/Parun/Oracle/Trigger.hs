@@ -388,14 +388,13 @@ topConjuncts g = case g of
 -- names the objects and players it binds with. A creature "dies"; any other
 -- permanent "is put into a graveyard from the battlefield", the same event
 -- (CR 700.4) in the words Oracle text keeps for it (Chromatic Star). A plural
--- name takes "die" (The Duras Sisters) and "enter" (Culber and Stamets, and,
--- ending in "s", The Immortal Weapons).
+-- name takes "die" (The Duras Sisters), "enter" (Culber and Stamets, and,
+-- ending in "s", The Immortal Weapons) and "attack" (Aang and Katara).
 selfEvent :: Target.Context -> Bool -> TriggerCondition.TriggerCondition -> [([String], String, [(SlotName.SlotName, String)])]
 selfEvent context creature c = case c of
   TriggerCondition.Enters t
     | t == EntersTrigger.defaultValue ->
-        let plural = Text.isInfixOf (Text.pack " and ") (Target.self context) || Text.isSuffixOf (Text.pack "s") (Target.self context)
-         in fmap (\verb -> (["When"], verb, [])) ("enters" : (if plural then ["enter"] else []))
+        fmap (\verb -> (["When"], verb, [])) (agreeing context "enters" "enter")
   TriggerCondition.Leaves t
     | t == LeavesTrigger.dies LeavingPermanent.Self,
       creature -> do
@@ -410,7 +409,7 @@ selfEvent context creature c = case c of
     | t == putFromBattlefieldInto Zone.Exile PlayerRelation.AnyPlayer -> [(["When"], "is put into exile from the battlefield", [(becameSlot, "it")])]
     | t == (putFromBattlefieldInto Zone.Exile PlayerRelation.AnyPlayer) {LeavesTrigger.whileActivating = Just (KeywordDesignator.OfFamily KeywordFamily.Craft)} -> [(["When"], "is exiled from the battlefield while you're activating a craft ability", [(becameSlot, "it")])]
   TriggerCondition.Attacks (AttackTrigger.Attacker (AttackerTrigger.MkAttackerTrigger creature' AttackerTarget.AnyTarget company frequency Nothing))
-    | Filter.Type.IsSource <- creature', AttackCompany.AnyCompany <- company, TriggerFrequency.EveryTime <- frequency -> [(recurring, "attacks", [(thatPlayer, "defending player")])]
+    | Filter.Type.IsSource <- creature', AttackCompany.AnyCompany <- company, TriggerFrequency.EveryTime <- frequency -> fmap (\verb -> (recurring, verb, [(thatPlayer, "defending player")])) (agreeing context "attacks" "attack")
     | Filter.Type.IsSource <- creature', AttackCompany.AnyCompany <- company, TriggerFrequency.FirstTimeEachTurn <- frequency -> [(recurring, "attacks for the first time each turn", [(thatPlayer, "defending player")])]
     | Filter.Type.And [Filter.Type.IsSource, Filter.Type.HasDesignation Designation.Saddled] <- creature', AttackCompany.AnyCompany <- company, TriggerFrequency.EveryTime <- frequency -> [(recurring, "attacks while saddled", [])]
     | Filter.Type.IsSource <- creature', AttackCompany.Alone AloneAmong.EveryAttacker <- company, TriggerFrequency.EveryTime <- frequency -> [(recurring, "attacks alone", [(attackingCreature, "it")])]
@@ -451,6 +450,13 @@ selfEvent context creature c = case c of
     | action == PermanentAction.PhaseIn -> [(recurring, "phases in", [])]
     | action == PermanentAction.PhaseOut -> [(recurring, "phases out", [])]
   _ -> []
+
+-- | A verb for the source's name: the singular, or the plural too where the
+-- name may be one.
+agreeing :: Target.Context -> String -> String -> [String]
+agreeing context one many =
+  let plural = Text.isInfixOf (Text.pack " and ") (Target.self context) || Text.isSuffixOf (Text.pack "s") (Target.self context)
+   in one : (if plural then [many] else [])
 
 -- | The slots of the source's own event naming a card its controller is
 -- known to own: what it became in "your graveyard" (CR 404.1).

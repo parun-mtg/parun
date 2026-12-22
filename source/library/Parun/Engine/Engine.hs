@@ -844,7 +844,7 @@ placePendingTriggersGiven given boards = do
   -- CR 605.5a: the EVENT that fired it decides too, so a trigger watching mana
   -- added by an ability that resolved (Caged Sun off Crumbling Vestige) is no
   -- mana ability and is placed here like any other.
-  gathered <- reactions (Snapshots.battlefieldWhenTriggered (GameState.snapshots gs)) (Snapshots.boardAfterEvent (GameState.snapshots gs)) (filter (\p -> not (ManaAbility.isTriggeredManaAbility (fmap LoggedEvent.event (PendingTrigger.firedBy p)) (PendingTrigger.ability p))) pending <> inherent)
+  gathered <- reactions (Snapshots.battlefieldWhenTriggered (GameState.snapshots gs)) (Snapshots.boardAfterEvent (GameState.snapshots gs)) (filter (\p -> not (ManaAbility.isTriggeredManaAbility (fmap (LoggedEvent.event . NonEmpty.head) (PendingTrigger.firedBy p)) (PendingTrigger.ability p))) pending <> inherent)
   -- CR 603.3b's two sentences, run one after the other rather than ordered
   -- together and placed at the end: the rule's first sentence PUTS its abilities
   -- on the stack before its second is reached, which is observable both in the
@@ -863,7 +863,7 @@ placePendingTriggersGiven given boards = do
 -- trigger with no event (a state trigger, a reflexive one, a batch-wide
 -- inherent gather) fired off no ability triggering, so belongs to the first pass.
 reacts :: PendingTrigger.PendingTrigger -> Bool
-reacts = Maybe.isJust . (Event.abilityTriggeredOf . LoggedEvent.event <=< PendingTrigger.firedBy)
+reacts = Maybe.isJust . (Event.abilityTriggeredOf . LoggedEvent.event . NonEmpty.head <=< PendingTrigger.firedBy)
 
 -- CR 603.3b: "if MULTIPLE ABILITIES HAVE TRIGGERED since the last time a player
 -- received priority" -- so an ability that triggers off another ability
@@ -946,14 +946,16 @@ reactions samples boards incoming = do
 -- trigger gets one, a SOURCELESS inherent ability included -- the record names a
 -- Parun.Types.TriggerSource, so there is no id it lacks. Its attackers are read
 -- off the firing event's CR 603.10 sample, as the trigger matched them, and its
--- entrant off the firing event.
+-- entrants off the firing event, every member of it for a batch-scoped
+-- condition (CR 603.2c).
 triggeredEvent :: Map.Map EventGroup.EventGroup (Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)) -> Map.Map EventGroup.EventGroup GameState.GameState -> GameState.GameState -> PendingTrigger.PendingTrigger -> GameEvent.GameEvent
 triggeredEvent samples boards gs pending =
-  let -- CR 603.6a: the permanent whose entering the firing event was, by
-      -- Parun.Engine.Event.Trigger's reading for Yarok, the Desecrated
+  let -- CR 603.6a: the permanent whose entering one member of the firing event
+      -- was, by Parun.Engine.Event.Trigger's reading for Yarok, the Desecrated
       -- (docs/decisions/a-silenced-entry-silences-its-departure.md and
       -- docs/decisions/an-entrys-own-triggers-are-the-zone-changes.md).
       entrantOf logged = foldMap (Set.singleton . ZoneChange.object) (Game.enteredBattlefieldChange (LoggedEvent.event logged))
+      attackersOf bearer logged = EventBinding.attackCausers (Map.findWithDefault Map.empty (LoggedEvent.group logged) samples) (Map.findWithDefault gs (LoggedEvent.group logged) boards) gs bearer (PendingTrigger.controller pending) (TriggeredAbility.condition (PendingTrigger.ability pending)) (LoggedEvent.event logged)
    in GameEvent.AbilityTriggered
         AbilityTriggered.MkAbilityTriggered
           { AbilityTriggered.source = PendingTrigger.source pending,
@@ -961,12 +963,12 @@ triggeredEvent samples boards gs pending =
             AbilityTriggered.ability = PendingTrigger.ability pending,
             AbilityTriggered.stackObject = PendingTrigger.stackId pending,
             AbilityTriggered.causers = Map.filter (not . Set.null) $ case (PendingTrigger.source pending, PendingTrigger.firedBy pending) of
-              (TriggerSource.OfObject bearer, Just logged) ->
+              (TriggerSource.OfObject bearer, Just fired) ->
                 Map.fromList
-                  [ (TriggeringMove.Attacking, EventBinding.attackCausers (Map.findWithDefault Map.empty (LoggedEvent.group logged) samples) (Map.findWithDefault gs (LoggedEvent.group logged) boards) gs bearer (PendingTrigger.controller pending) (TriggeredAbility.condition (PendingTrigger.ability pending)) (LoggedEvent.event logged)),
-                    (TriggeringMove.Entering, entrantOf logged)
+                  [ (TriggeringMove.Attacking, foldMap (attackersOf bearer) fired),
+                    (TriggeringMove.Entering, foldMap entrantOf fired)
                   ]
-              (TriggerSource.Sourceless, Just logged) -> Map.singleton TriggeringMove.Entering (entrantOf logged)
+              (TriggerSource.Sourceless, Just fired) -> Map.singleton TriggeringMove.Entering (foldMap entrantOf fired)
               _ -> Map.empty
           }
 
@@ -1014,7 +1016,7 @@ placeChosen pending = do
   let controller = PendingTrigger.controller pending
       holding r = TurnRegisters.turnResume r == TurnResume.InWindow && TurnRegisters.priority r == Just controller
       held = Map.keys (Map.filter holding (GameState.parkedTurns gs))
-      caused = Foldable.any ((\x -> Set.member x (TurnRegisters.stackCaused (GameState.turn gs))) . LoggedEvent.group) (PendingTrigger.firedBy pending)
+      caused = Foldable.any ((\x -> Set.member x (TurnRegisters.stackCaused (GameState.turn gs))) . LoggedEvent.group . NonEmpty.head) (PendingTrigger.firedBy pending)
   case Turn.workedMarker gs of
     Just n
       | not (Foldable.null held) && not caused && Foldable.elem controller (Game.stillPlaying gs) -> do
@@ -1225,8 +1227,8 @@ placeBorne srcId pending = do
   -- CR 701.20a: a card whose reveal caused this ability to trigger stays revealed
   -- until the ability leaves the stack. Proven by the scenario
   -- cr-702-94b-lasting-reveal-the-miracle-card-stays-revealed-while-its-trigger-is-on-the-stack.
-  case fmap LoggedEvent.event (PendingTrigger.firedBy pending) of
-    Just (GameEvent.Revealed revealed) -> Foldable.traverse_ (Event.stampReveal (RevealWindow.WhileOnStack abilId)) (Event.revealedObjects revealed gs2)
+  Foldable.for_ (foldMap (fmap LoggedEvent.event . NonEmpty.toList) (PendingTrigger.firedBy pending)) $ \event -> case event of
+    GameEvent.Revealed revealed -> Foldable.traverse_ (Event.stampReveal (RevealWindow.WhileOnStack abilId)) (Event.revealedObjects revealed gs2)
     _ -> pure ()
   -- CR 700.2b: forced when there is nothing to choose, prompted otherwise.
   -- Sorted on the way in, for Cast.castProposed's reason (CR 608.2c, 700.2d).

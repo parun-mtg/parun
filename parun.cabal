@@ -1495,6 +1495,8 @@ library
     Parun.Codec.NameSource
     Parun.Codec.NameSourceSpec
     Parun.Codec.NameStickerTest
+    Parun.Codec.Neighbor
+    Parun.Codec.NeighborSpec
     Parun.Codec.NewX
     Parun.Codec.NextDamageInstance
     Parun.Codec.NextDamageOutcome
@@ -1984,6 +1986,8 @@ library
     Parun.Codec.SearchPortionSpec
     Parun.Codec.SearchSpec
     Parun.Codec.Seat
+    Parun.Codec.SeatSide
+    Parun.Codec.SeatSideSpec
     Parun.Codec.SeatSpec
     Parun.Codec.SeatView
     Parun.Codec.SeatViewSpec
@@ -2779,6 +2783,7 @@ library
     Parun.Play.Protocol
     Parun.Play.Record
     Parun.Play.Search
+    Parun.Play.Tactics
     Parun.Play.Wording
     Parun.PlayerEffectSpec
     Parun.PlayerViewSpec
@@ -2831,6 +2836,7 @@ library
     Parun.StickerSpec
     Parun.SubtypeSpec
     Parun.Support
+    Parun.TacticsSpec
     Parun.TargetPerPlayerSpec
     Parun.TargetSpec
     Parun.TeamSpec
@@ -3639,6 +3645,7 @@ library
     Parun.Types.NameSource
     Parun.Types.NameStickerTest
     Parun.Types.Naming
+    Parun.Types.Neighbor
     Parun.Types.NewX
     Parun.Types.NextDamageInstance
     Parun.Types.NextDamageOutcome
@@ -3930,6 +3937,7 @@ library
     Parun.Types.SearchPlace
     Parun.Types.SearchPortion
     Parun.Types.Seat
+    Parun.Types.SeatSide
     Parun.Types.SeatView
     Parun.Types.SecretChoice
     Parun.Types.Selection
