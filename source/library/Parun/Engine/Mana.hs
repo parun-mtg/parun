@@ -263,10 +263,8 @@ data Measure
 -- Nothing is CR 118.6's unpayable cost and gets 0, which is the answer the offer
 -- capacity would have given anyway.
 --
--- ONE activation, and the cost it hands down is the PRINTED one, which is what
--- keeps that true: Parun.Engine.Cost.repeatsOf reads a non-empty mana part and
--- answers 1, repeating a mana part being a way to spend mana that function has
--- not measured.
+-- The cost it hands down is the PRINTED one, whose mana part limits no count
+-- here: payableResolutionsGiven charges it once per activation taken.
 --
 -- APPLIED BY THE WALK, not by its callers: manaSuppliesGiven wraps whatever
 -- capacity it is handed, and canPayCommitting and payableResolutions wrap theirs
@@ -873,7 +871,9 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
                             ListUtils.nubOrd
                               (fmap (\(_, priced) -> shareOf priced) (filter (\(offered, _) -> offered == option) (manaRepricingsGiven (Just pid) (Map.singleton Binding.variableX (Binding.toAmount x)) gs pcs oid gs)))
                           Monad.guard (not (Foldable.null (unitsOf yield)))
-                          pure (activations, plainYield yield, manaCost, fixed)
+                          -- Not implemented: a second activation in the same
+                          -- payment, at an X of its own (#14211).
+                          pure (activations, plainYield yield, manaCost, fixed {Activations.times = min (Activations.times activations) (Activations.times fixed)})
                       )
                   | announcing option ->
                       ( do
@@ -3975,13 +3975,13 @@ sourceOptions clauses admitting contends board demanded needs supplies =
             -- OWN cost, resolved the way the cost being paid is: one option per
             -- resolution, so the board picks. ManaSpending.AsProduced because this
             -- is a mana ability's activation, which no printed CR 118.14 clause reaches.
-            -- Every activation takes the same resolution, save where each
-            -- announces its own X.
+            -- Each activation takes a resolution of its own: one Blood Celebrant
+            -- {B} is a Swamp's and the next is K'rrik's life.
             resolvedAt eaten = if Foldable.null (ManaCost.unwrap eaten) then [([], 0, 0)] else resolutions ManaSpending.AsProduced eaten
             resolved k taken =
               if announcing
                 then traverse (\(_, _, eaten) -> resolvedAt eaten) taken
-                else fmap (List.genericReplicate k) (resolvedAt manaCost)
+                else boundedMultisets k (fmap (\way -> (way, k)) (ListUtils.nubOrd (resolvedAt manaCost)))
          in case (exclusive && not eats && life == 0 && energy == 0, coverOptions (not (Foldable.null claims) && contended) rivals ceiling_ entries) of
               (True, Just covered) -> covered
               _ -> do
@@ -4231,6 +4231,66 @@ sourceOptions clauses admitting contends board demanded needs supplies =
       -- FENCE: `resolutions` answers at least one way to pay every cost.
       none = MkSourceOption {optionSupplies = [], optionDemands = [], optionClaims = [], optionLife = 0, optionEnergy = 0, optionDoublings = []}
    in fmap (\group@((_, _, _, _, lender), _) -> (lender, case ListUtils.nubOrd (optionsFor group) of [] -> [none]; some -> some)) groups
+
+-- The count of an ability whose cost only its mana limits (Orochi Leafcaller's
+-- {G}), which repeatsWithin cuts to what a payment could use.
+--
+-- No payment reaches it: the walk lists a cost's demands one by one.
+unlimitedRepeats :: Natural.Type.Natural
+unlimitedRepeats = 2 ^ (32 :: Natural.Type.Natural)
+
+-- The mana one resolution of a cost asks for.
+demandSize :: ([Demand], Natural.Type.Natural, Natural.Type.Natural) -> Natural.Type.Natural
+demandSize (demands, generic, _) = Natural.length demands + generic
+
+-- Every source's supplies, with the count of each REPEATABLE route -- one
+-- eating mana that can be activated more than once -- held to the most
+-- activations a payment could use, which is what keeps the walk finite.
+-- `pool` is the mana already in the pool, or Nothing where life makes mana
+-- without a count; `wanted` is the most mana the cost being paid demands.
+--
+-- Exact where one activation adds one mana, as every printed repeatable route
+-- does. Say each such mana hangs under the demand it pays. A payment with an
+-- ability above itself pays for less by putting the lower activation where the
+-- upper was, so in the least payment every line from the cost down holds an
+-- ability once. Its activations are then at most the demands no repeatable
+-- route makes, times what every other repeatable route eats; and, each
+-- standing on mana of its own, at most the mana no repeatable route makes over
+-- what one of them eats. The same exchange orders the abilities, so a group
+-- taking all its activations at one position (payableResolutionsGiven) loses
+-- no payment.
+repeatsWithin :: Maybe Natural.Type.Natural -> Natural.Type.Natural -> [[(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]] -> [[(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]]
+repeatsWithin pool wanted per =
+  let repeatable (activations, manaCost) = Activations.times activations > 1 && not (Foldable.null (ManaCost.unwrap manaCost))
+      groups = Foldable.concatMap groupsOf per
+      sizesOf x manaCost = fmap demandSize (resolutions ManaSpending.AsProduced (substituteX x manaCost))
+      most :: [Natural.Type.Natural] -> Natural.Type.Natural
+      most = Foldable.foldl' max 0
+      eats ((_, manaCost, _, _, _), entries) = most (Foldable.concatMap (\(_, _, x) -> sizesOf (Maybe.fromMaybe 0 x) manaCost) entries)
+      (repeating, once) = List.partition (\((activations, manaCost, _, _, _), _) -> repeatable (activations, manaCost)) groups
+      demanded = wanted + Foldable.sum (fmap eats once)
+      -- Two groups of one shape are one ability to the exchange above. A FENCE:
+      -- no printed repeatable route eating two mana is worth feeding from
+      -- another, so a factor of 1 pays for the same casts.
+      branching = Foldable.product (fmap (max 1 . eats) (ListUtils.nubOrd (fmap shapeOf repeating)))
+      yields (_, entries) = most (fmap (\(units, _, _) -> Natural.length units) entries)
+      adds group@((activations, _, _, _, _), _) = Activations.times activations * yields group
+      -- Nothing where mana is made without a count: CR 701.10f's doubling, or
+      -- life paid for a repeatable route's own symbols.
+      made = do
+        floating <- pool
+        Monad.guard (Foldable.all (\((_, _, doubling, _, _), _) -> Map.null doubling) groups)
+        Monad.guard (Foldable.all (\((_, manaCost, _, _, _), _) -> Foldable.all (> 0) (sizesOf 0 manaCost)) repeating)
+        pure (floating + Foldable.sum (fmap adds (once <> filter ((> 1) . yields) repeating)))
+      hold route@(activations, yield, manaCost, own)
+        | repeatable (activations, manaCost) =
+            let sizes = sizesOf 0 manaCost
+                useful = demanded * div branching (max 1 (most sizes))
+                limit = maybe useful (\total -> min useful (div total (max 1 (Foldable.minimum sizes)))) made
+                holding each = each {Activations.times = min limit (Activations.times each)}
+             in (holding activations, yield, manaCost, holding own)
+        | otherwise = route
+   in if Foldable.null repeating then per else fmap (fmap hold) per
 
 -- A source's routes in sourceOptions' GROUPS: grouped by what ONE activation
 -- costs, which is what lets k activations of the group take k alternatives
@@ -4615,7 +4675,7 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
       -- least X every unit serves a demand placed after it, and the last
       -- such activation has at most D to serve, the one before it D plus the
       -- last's X, and so on.
-      fixedPer = sourceSupplies swept
+      fixedPer = bounding (sourceSupplies swept)
       announced (_, yield, _, _) = Maybe.isJust (yieldX yield)
       xActivations =
         Foldable.sum
@@ -4631,7 +4691,13 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
               pure (Activations.times activations)
           )
       xCeiling = demandBoundOf fixedPer * 2 ^ (max 1 xActivations - 1)
-      suppliesPer = if xActivations == 0 then fixedPer else zipWith (\oid fixed -> if Foldable.any announced fixed then suppliesAt xCeiling oid else fixed) sources fixedPer
+      suppliesPer = if xActivations == 0 then fixedPer else bounding (zipWith (\oid fixed -> if Foldable.any announced fixed then suppliesAt xCeiling oid else fixed) sources fixedPer)
+      -- CR 605.3a: a mana-eating ability may be activated again and again, so
+      -- its count is held to what this payment could use.
+      bounding =
+        repeatsWithin
+          (if Foldable.null (sourceLifeForMana swept) then Just (Natural.length pooled) else Nothing)
+          (Foldable.foldl' max 0 (fmap demandSize costResolutions))
       -- WHICH groups are worth taking fewer times: the ones whose claims meet
       -- another group's, this source's included, or the cost's own. Asked
       -- GROUPWISE, one entry per sourceOptions group plus `claimed`, so one
@@ -4655,7 +4721,6 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
       -- can be. With the types its typed demands name, this is what bounds an
       -- exclusive group (sourceOptions).
       costResolutions = resolutions spending cost
-      demandSize (demands, generic, _) = Natural.length demands + generic
       -- A route announcing an X eats its printed cost at the largest X it is
       -- priced at.
       eatingOf per =
@@ -4742,6 +4807,27 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
             shown option = if isolated then (option {optionClaims = []}, Claim.satisfiable (optionClaims option)) else (option, True)
          in (fmap (standing . fst) (take 1 group), fmap (shown . snd) group)
       classes = fmap snd (List.sortOn fst (Map.elems (Map.fromListWith (\(_, new) (first, old) -> (first, old <> new)) (fmap (\(index, group) -> (classKey group, (index, [group]))) (zip [0 :: Int ..] options)))))
+      -- One member stands for a class whose every ability repeats as often as
+      -- the payment could use (repeatsWithin) and claims nothing: whatever two
+      -- of them make, one makes.
+      sparing members
+        | Foldable.all (\group -> Foldable.all (Foldable.null . optionClaims . snd) group && Foldable.any (ordered . snd) group && Foldable.all (\((oid, _), _) -> Set.member oid ample) group) members = take 1 members
+        | otherwise = members
+      -- The sources whose every mana-eating route repeatsWithin cut.
+      ample =
+        Set.fromList
+          ( do
+              (oid, printed, supplies) <- List.zip3 sources (sourceSupplies swept) suppliesPer
+              let eating = filter (\(_, (_, _, manaCost, _)) -> not (Foldable.null (ManaCost.unwrap manaCost))) (zip printed supplies)
+              Monad.guard (not (Foldable.null eating))
+              Monad.guard (Foldable.all (\((before, _, _, _), (after, _, _, _)) -> Activations.times after < Activations.times before) eating)
+              pure oid
+          )
+      leastLife = least (fmap (\(_, _, life) -> life) costResolutions)
+      leastSize = least (fmap demandSize costResolutions)
+      least amounts = case amounts of
+        [] -> 0
+        some -> Foldable.minimum some
       -- A class's members' options are aligned, so a multiset of indices is
       -- one option for each member, the most of the first index first as
       -- sourceOptions orders them.
@@ -4758,7 +4844,12 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
       -- asking whether the mana admits it. Each payment carries the card that
       -- lent its ability (CR 613.1f), which `servesAt` reads.
       boards = do
-        taken <- Foldable.concat <$> traverse choose classes
+        taken <- Foldable.concat <$> traverse (choose . sparing) classes
+        -- CR 119.4 and the count `matched` holds a board to, asked of the least
+        -- any resolution of the cost needs before the board is ordered: most
+        -- boards of a repeated ability fail one or the other.
+        Monad.guard (affordable (committed + leastLife + Foldable.sum (fmap (optionLife . snd) taken)))
+        Monad.guard (doubles || Natural.length pooled + Foldable.sum (fmap (Natural.length . optionSupplies . snd) taken) >= leastSize + Foldable.sum (fmap (Natural.length . optionDemands . snd) taken))
         Monad.guard (Claim.satisfiable (claimed <> Foldable.concatMap (optionClaims . snd) taken))
         -- CR 107.14's one count of energy counters, held across the board's
         -- activations and the cost's own components exactly as the claims are:
