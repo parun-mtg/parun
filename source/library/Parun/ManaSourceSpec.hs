@@ -35,6 +35,7 @@ import qualified Parun.Engine.FaceDown as FaceDown
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Interchangeable as Interchangeable
 import qualified Parun.Engine.Mana as Mana
+import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Resolve.Common as Common
 import qualified Parun.Engine.Room as Room
@@ -518,8 +519,8 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
     Spec.assertEqWith
       s
       "one unit either way"
-      (Mana.sourceChoicesOf oid (chose (Acquisition.Copied (Timestamp.MkTimestamp 3))))
-      (Mana.sourceChoicesOf oid (chose Acquisition.Own))
+      (Production.sourceChoicesOf oid (chose (Acquisition.Copied (Timestamp.MkTimestamp 3))))
+      (Production.sourceChoicesOf oid (chose Acquisition.Own))
 
   Spec.it s "CR 601.2g three indistinguishable Elves are offered as one candidate" $ do
     elf <- S.printingOf s registry "Llanowar Elves"
@@ -1147,7 +1148,7 @@ freeze oid gs =
 
 -- One mana of one type carrying no production tag: what a basic land really puts
 -- in a pool, and the unit other cases seat directly.
--- A unit as a creature source stamps it (Parun.Engine.Mana.taggedCardTypes).
+-- A unit as a creature source stamps it (Parun.Engine.Production.taggedCardTypes).
 fromCreature :: ManaUnit.ManaUnit -> ManaUnit.ManaUnit
 fromCreature unit = unit {ManaUnit.tags = Set.singleton (ProductionTag.CardType CardType.Creature)}
 

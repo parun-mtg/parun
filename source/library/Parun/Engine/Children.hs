@@ -69,6 +69,7 @@ import qualified Parun.Types.AttackCount as AttackCount
 import qualified Parun.Types.AttackLimitUnless as AttackLimitUnless
 import qualified Parun.Types.AttackRequirement as AttackRequirement
 import qualified Parun.Types.AttackTrigger as AttackTrigger
+import qualified Parun.Types.AttackedSubject as AttackedSubject
 import qualified Parun.Types.AttackedTrigger as AttackedTrigger
 import qualified Parun.Types.AttackerTarget as AttackerTarget
 import qualified Parun.Types.AttackerTrigger as AttackerTrigger
@@ -476,6 +477,7 @@ import qualified Parun.Types.PreventNextDamage as PreventNextDamage
 import qualified Parun.Types.Prevention as Prevention
 import qualified Parun.Types.PreventionRider as PreventionRider
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
+import qualified Parun.Types.ProducedType as ProducedType
 import qualified Parun.Types.Prohibit as Prohibit
 import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
@@ -676,7 +678,8 @@ filterChildren children predicate = case predicate of
   Filter.Shares trait anchor -> fmap (Filter.Shares trait) (anchorChildren children anchor)
   Filter.HasSubtype _ -> pure predicate
   Filter.ProducesColorOf name -> fmap Filter.ProducesColorOf (slot children SlotArity.One name)
-  Filter.CouldProduceTypeOf name -> fmap Filter.CouldProduceTypeOf (slot children SlotArity.One name)
+  Filter.CouldProduceTypeOf (ProducedType.OfType _) -> pure predicate
+  Filter.CouldProduceTypeOf (ProducedType.OfSlot name) -> fmap (Filter.CouldProduceTypeOf . ProducedType.OfSlot) (slot children SlotArity.One name)
   Filter.HasName _ -> pure predicate
   Filter.HasNameOriginallyPrintedIn _ -> pure predicate
   Filter.NameWordsAtLeast _ -> pure predicate
@@ -1000,6 +1003,7 @@ quantityChildren children quantity =
         Quantity.TagWasSpent _ -> pure quantity
         Quantity.TagWasSpentOfOwnColor _ -> pure quantity
         Quantity.ChosenColorsItIs -> pure quantity
+        Quantity.ChosenSubtypes -> pure quantity
         Quantity.ChosenNumber chooser -> fmap Quantity.ChosenNumber (traverse (player children) chooser)
         Quantity.NotedNumber reader -> fmap Quantity.NotedNumber (traverse (player children) reader)
         Quantity.ManaSpent _ -> pure quantity
@@ -1479,7 +1483,7 @@ effectChildren c effect = case effect of
   Effect.ExileHaunting (ExileHaunting.MkExileHaunting card host) -> fmap Effect.ExileHaunting (ExileHaunting.MkExileHaunting <$> onSlot c card <*> onSlot c host)
   Effect.PlaySubgame named -> fmap Effect.PlaySubgame (onSlot c named)
   Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer pool named excluding attaching linked chooser perspective) -> fmap Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer pool <$> onSlot c named <*> traverse (onSlot c) excluding <*> pure attaching <*> pure linked <*> onPlayer c chooser <*> onPlayer c perspective)
-  Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom pool named) -> fmap (Effect.ChoosePlayerAtRandom . ChoosePlayerAtRandom.MkChoosePlayerAtRandom pool) (onSlot c named)
+  Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom pool named excluding) -> fmap Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom pool <$> onSlot c named <*> traverse (onPlayer c) excluding)
   Effect.ChooseDamageSource (ChooseDamageSource.MkChooseDamageSource filter_ named) -> fmap Effect.ChooseDamageSource (ChooseDamageSource.MkChooseDamageSource <$> onFilter c filter_ <*> onSlot c named)
   Effect.ChooseCastSpell (ChooseCastSpell.MkChooseCastSpell filter_ caster cast) -> fmap Effect.ChooseCastSpell (ChooseCastSpell.MkChooseCastSpell <$> onFilter c filter_ <*> onSlot c caster <*> onSlot c cast) <* onLooksBack c HistoryRead.Casts
   Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents permanents named pileChooser rest linked act secret) ->
@@ -1532,7 +1536,7 @@ effectChildren c effect = case effect of
      in fmap Effect.Proliferate (traverse anotherCounter targeted)
   Effect.ChooseCardName (ChooseCardName.MkChooseCardName who restriction among selection earlier) ->
     fmap Effect.ChooseCardName (ChooseCardName.MkChooseCardName <$> onPlayer c who <*> onFilter c restriction <*> traverse (onSlot c) among <*> pure selection <*> pure earlier)
-  Effect.ChooseQuality (ChooseQuality.MkChooseQuality quality linked secret chooser) -> fmap Effect.ChooseQuality (ChooseQuality.MkChooseQuality <$> chosenQualityChildren (onSubtype c) (onColor c) (onFilter c) quality <*> pure linked <*> pure secret <*> qualityChooserChildren (onPlayer c) chooser)
+  Effect.ChooseQuality (ChooseQuality.MkChooseQuality quality linked secret chooser among) -> fmap Effect.ChooseQuality (ChooseQuality.MkChooseQuality <$> chosenQualityChildren (onSubtype c) (onColor c) (onFilter c) quality <*> pure linked <*> pure secret <*> qualityChooserChildren (onPlayer c) chooser <*> traverse (onSlot c) among)
   Effect.Bolster quantity -> fmap Effect.Bolster (onQuantity c quantity)
   Effect.Adapt quantity -> fmap Effect.Adapt (onQuantity c quantity)
   Effect.Amass (Amass.MkAmass who quantity kind named) -> fmap Effect.Amass (Amass.MkAmass <$> onPlayer c who <*> onQuantity c quantity <*> pure kind <*> traverse (onSlot c) named)
@@ -1624,7 +1628,7 @@ effectChildren c effect = case effect of
   Effect.RepeatIf (RepeatIf.MkRepeatIf process condition ifHolds across) -> fmap Effect.RepeatIf (RepeatIf.MkRepeatIf <$> traverse (onEffect c) process <*> onCondition c condition <*> traverse (onEffect c) ifHolds <*> traverseSet (onSlot c) across)
   Effect.Heal ref -> fmap Effect.Heal (onObjectRef c ref)
   Effect.ChooseNewTargets (ChooseNewTargets.MkChooseNewTargets objects chooser) -> fmap Effect.ChooseNewTargets (ChooseNewTargets.MkChooseNewTargets <$> onObjectRef c objects <*> onPlayer c chooser)
-  Effect.ChangeTargets (ChangeTargets.MkChangeTargets objects count onto selection) -> fmap Effect.ChangeTargets (ChangeTargets.MkChangeTargets <$> onObjectRef c objects <*> pure count <*> traverse (recipientRefChildren c) onto <*> pure selection)
+  Effect.ChangeTargets (ChangeTargets.MkChangeTargets objects count onto barred selection) -> fmap Effect.ChangeTargets (ChangeTargets.MkChangeTargets <$> onObjectRef c objects <*> pure count <*> traverse (recipientRefChildren c) onto <*> traverse (recipientRefChildren c) barred <*> pure selection)
 
 -- | A damage clause's children: its recipients and its amount (CR 120.1).
 damagePartChildren :: (Applicative f) => EffectChildren card ability f -> DamagePart.DamagePart -> f DamagePart.DamagePart
@@ -2057,7 +2061,15 @@ attackTriggerChildren c trigger = case trigger of
   AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger who attacked attackers) ->
     fmap
       AttackTrigger.Attacked
-      (AttackedTrigger.MkAttackedTrigger who attacked <$> traverse (attackCountChildren c) attackers)
+      ( AttackedTrigger.MkAttackedTrigger who
+          <$> ( case attacked of
+                  AttackedSubject.Related _ _ -> pure attacked
+                  AttackedSubject.NamedBySource _ -> pure attacked
+                  AttackedSubject.Source -> pure attacked
+                  AttackedSubject.PlayerWho condition -> fmap AttackedSubject.PlayerWho (triggerState c condition)
+              )
+          <*> traverse (attackCountChildren c) attackers
+      )
   AttackTrigger.Declaration (DeclarationTrigger.MkDeclarationTrigger who attackers frequency while_) ->
     fmap
       AttackTrigger.Declaration
@@ -3041,7 +3053,7 @@ tokenPlusChildren :: (Applicative f) => ReplacementChildren card ability effect 
 tokenPlusChildren c plus = case plus of
   TokenPlus.One card -> TokenPlus.One <$> replacementCard c card
   TokenPlus.ThatMany card -> TokenPlus.ThatMany <$> replacementCard c card
-  TokenPlus.Instead cards -> TokenPlus.Instead <$> traverse (replacementCard c) cards
+  TokenPlus.Instead kinds -> TokenPlus.Instead <$> traverse (replacementCard c) kinds
   TokenPlus.InsteadCopies copied -> TokenPlus.InsteadCopies <$> replacementFilter c copied
 
 -- | How a replacement resizes an event (CR 614.1a): only a quantity holds a child.

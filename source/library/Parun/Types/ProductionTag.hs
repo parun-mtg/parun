@@ -24,7 +24,7 @@ data ProductionTag
     -- is still on the battlefield, or still snow, is no longer asked. That is why
     -- this is a tag and not a lookup -- mana outlives its source.
     --
-    -- Stamped only for the supertypes Parun.Engine.Mana.taggedSupertypes lists.
+    -- Stamped only for the supertypes Parun.Engine.Production.taggedSupertypes lists.
     Supertype Supertype.Supertype
   | -- | "Mana from a Treasure" (Forsworn Paladin), "mana from a Cave" (Bat
     -- Colony): the mana's source (CR 106.3) was a permanent with that subtype.
@@ -34,7 +34,7 @@ data ProductionTag
     -- turn" -- it is plain card text over CR 106.3's source, and this says so
     -- rather than manufacturing a citation.
     --
-    -- Stamped only for the subtypes Parun.Engine.Mana.taggedSubtypes lists, which
+    -- Stamped only for the subtypes Parun.Engine.Production.taggedSubtypes lists, which
     -- Parun.FilterPositionLintSpec holds every card to.
     Subtype Subtype.Subtype
   | -- | "Mana from an artifact" (Shadow the Hedgehog), "mana from creatures"
@@ -42,7 +42,7 @@ data ProductionTag
     -- card type (CR 205.2a).
     --
     -- Subtype's posture one axis over, and uncoined by the rules for the same
-    -- reason. Stamped only for the card types Parun.Engine.Mana.taggedCardTypes
+    -- reason. Stamped only for the card types Parun.Engine.Production.taggedCardTypes
     -- lists.
     CardType CardType.CardType
   deriving (Eq, Ord, Show)

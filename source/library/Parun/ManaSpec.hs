@@ -3,8 +3,8 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers Parun.Engine.Mana: pools, production and castability -- plus the CR
--- 601.2g mana window itself, which lives in Parun.Engine.Cost (payMana,
+-- Covers Parun.Engine.Mana and Parun.Engine.Production: pools, production and
+-- castability -- plus the CR 601.2g mana window, in Parun.Engine.Cost (payMana,
 -- chooseSource, tapForMana) because CR 602.2b makes activating a mana ability a
 -- cost payment. The window is tested here rather than in CostSpec: the subsystem
 -- is mana, and CostSpec covers what a cost IS. CR 605.3a's OTHER window -- a mana
@@ -41,6 +41,7 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.ManaAbility as ManaAbility
 import qualified Parun.Engine.Mint as Mint
+import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Replay as Replay
@@ -203,7 +204,7 @@ manaSpec s registry = Spec.describe s "Mana" $ do
     let base = Setup.emptyGame S.bothPlayers
         (pikerId, g1) = S.addPermanent piker S.alice base
         (_, gs) = S.addPermanent ashaya S.alice g1
-    Spec.assertBool s (Foldable.elem (ManaType.Colored Color.Green) (Mana.manaTypesOf pikerId gs)) "green available"
+    Spec.assertBool s (Foldable.elem (ManaType.Colored Color.Green) (Production.manaTypesOf pikerId gs)) "green available"
     Spec.assertBool s (Foldable.elem pikerId (Mana.manaSources Cost.manaActivations S.alice gs)) "and it is a mana source"
 
   -- Ashaya's reminder text: "(They're still affected by summoning sickness.)"
@@ -415,7 +416,7 @@ optionOfTypes :: [ManaType.ManaType] -> NonEmpty.NonEmpty ManaOption.ManaOption 
 optionOfTypes wanted candidates =
   Maybe.fromMaybe
     (NonEmpty.head candidates)
-    (Foldable.find ((==) wanted . fmap ManaUnit.manaType . Mana.yieldUnits) (NonEmpty.toList candidates))
+    (Foldable.find ((==) wanted . fmap ManaUnit.manaType . Production.yieldUnits) (NonEmpty.toList candidates))
 
 -- Alice holds `spell` on `board`; she casts it and resolves it, with every
 -- prompt answered by `answer`.
@@ -444,7 +445,7 @@ anyColorSpec s registry = Spec.describe s "Mana of any color" $ do
     Spec.assertEqWith
       s
       "exactly the five colors"
-      (Mana.manaTypesOf birdsId gs)
+      (Production.manaTypesOf birdsId gs)
       (fmap ManaType.Colored [Color.White, Color.Blue, Color.Black, Color.Red, Color.Green])
     Spec.assertBool s (Foldable.elem birdsId (Mana.manaSources Cost.manaActivations S.alice gs)) "it is a mana source"
 
@@ -816,8 +817,8 @@ circledSpec s registry = Spec.describe s "Mana of the circled colors (CR 207.5)"
         (blueBlackId, played) = S.addPermanent blueBlack S.alice (Setup.emptyGame S.bothPlayers)
         (redGreenId, both) = S.addPermanent redGreen S.alice played
     Spec.assertEqWith s "each card in the library carries its own pair" (circledIn dealt) (Set.fromList [Printing.circled blueBlack, Printing.circled redGreen])
-    Spec.assertEqWith s "one taps for blue or black" (Mana.manaTypesOf blueBlackId both) [ManaType.Colored Color.Blue, ManaType.Colored Color.Black]
-    Spec.assertEqWith s "the other for red or green" (Mana.manaTypesOf redGreenId both) [ManaType.Colored Color.Red, ManaType.Colored Color.Green]
+    Spec.assertEqWith s "one taps for blue or black" (Production.manaTypesOf blueBlackId both) [ManaType.Colored Color.Blue, ManaType.Colored Color.Black]
+    Spec.assertEqWith s "the other for red or green" (Production.manaTypesOf redGreenId both) [ManaType.Colored Color.Red, ManaType.Colored Color.Green]
     Spec.assertEqWith s "and the colour asked for reaches the pool" (tappedFor (prefersColor Color.Green) redGreenId both) [ManaType.Colored Color.Green]
   -- CR 207.5: a deck list records each copy's pair as an annotation, so two
   -- copies circling different pairs are two printings, each tapping for its
@@ -829,7 +830,7 @@ circledSpec s registry = Spec.describe s "Mana of the circled colors (CR 207.5)"
           _ <- [1 .. n]
           pure printing
         board = Foldable.foldl' (\gs printing -> snd (S.addPermanent printing S.alice gs)) (Setup.emptyGame S.bothPlayers) brought
-        tapsFor = List.sort (fmap (\x -> Mana.manaTypesOf x board) (Game.zoneMembers Zone.Battlefield S.alice board))
+        tapsFor = List.sort (fmap (\x -> Production.manaTypesOf x board) (Game.zoneMembers Zone.Battlefield S.alice board))
     -- THE GAMEPLAY ASSERTION: each copy taps for its own pair alone.
     Spec.assertEqWith s "white or blue, and black or red" tapsFor [[ManaType.Colored Color.White, ManaType.Colored Color.Blue], [ManaType.Colored Color.Black, ManaType.Colored Color.Red]]
     Spec.assertEqWith s "no problem" (DeckList.problems listed) []
@@ -860,10 +861,10 @@ manaConfluenceSpec s registry = Spec.describe s "Mana Confluence" $ do
         buysBlack :: Bool -> Prompt.Prompt r -> r
         buysBlack printed p = case p of
           Prompt.ChooseManaYield _ _ _ candidates ->
-            let wanted option = Mana.yieldUnits option == Mana.unitsOf black && (ManaOption.cost option /= Mint.intrinsicManaCost) == printed
+            let wanted option = Production.yieldUnits option == Production.unitsOf black && (ManaOption.cost option /= Mint.intrinsicManaCost) == printed
              in Maybe.fromMaybe (NonEmpty.head candidates) (Foldable.find wanted (NonEmpty.toList candidates))
           _ -> S.identityAnswer p
-        blacks = filter ((==) (Mana.unitsOf black) . Mana.yieldUnits) (optionsOffered confluenceId gs)
+        blacks = filter ((==) (Production.unitsOf black) . Production.yieldUnits) (optionsOffered confluenceId gs)
         free = S.runPure (buysBlack False) gs (S.tapForMana confluenceId)
         bought = S.runPure (buysBlack True) gs (S.tapForMana confluenceId)
     Spec.assertEqWith s "both ways of adding black are offered" (Foldable.length blacks) 2
@@ -933,8 +934,8 @@ foodChainSpec s registry = Spec.describe s "Food Chain" $ do
       feeding victim color p = case p of
         Prompt.ChooseExiles _ _ _ candidates _ -> pure (Set.filter (== victim) (Set.fromList candidates))
         Prompt.ChooseManaYield _ _ _ candidates -> do
-          State.modify' (<> fmap (fmap ManaUnit.manaType . Mana.yieldUnits) (NonEmpty.toList candidates))
-          pure (Maybe.fromMaybe (NonEmpty.head candidates) (Foldable.find (Foldable.all ((== ManaType.Colored color) . ManaUnit.manaType) . Mana.yieldUnits) (NonEmpty.toList candidates)))
+          State.modify' (<> fmap (fmap ManaUnit.manaType . Production.yieldUnits) (NonEmpty.toList candidates))
+          pure (Maybe.fromMaybe (NonEmpty.head candidates) (Foldable.find (Foldable.all ((== ManaType.Colored color) . ManaUnit.manaType) . Production.yieldUnits) (NonEmpty.toList candidates)))
         _ -> pure (S.identityAnswer p)
       activated victim color chainId gs = State.runState (Engine.runGame (feeding victim color) gs (S.tapForMana chainId)) []
 
@@ -989,8 +990,8 @@ squanderedResourcesSpec s registry = Spec.describe s "Squandered Resources" $ do
       squandering victim manaType p = case p of
         Prompt.ChooseSacrifices _ _ _ candidates _ _ -> pure (Set.filter (== victim) (Set.fromList candidates))
         Prompt.ChooseManaYield _ _ _ candidates -> do
-          State.modify' (<> fmap (fmap ManaUnit.manaType . Mana.yieldUnits) (NonEmpty.toList candidates))
-          pure (Maybe.fromMaybe (NonEmpty.head candidates) (Foldable.find (Foldable.all ((== manaType) . ManaUnit.manaType) . Mana.yieldUnits) (NonEmpty.toList candidates)))
+          State.modify' (<> fmap (fmap ManaUnit.manaType . Production.yieldUnits) (NonEmpty.toList candidates))
+          pure (Maybe.fromMaybe (NonEmpty.head candidates) (Foldable.find (Foldable.all ((== manaType) . ManaUnit.manaType) . Production.yieldUnits) (NonEmpty.toList candidates)))
         _ -> pure (S.identityAnswer p)
       activated victim manaType oid gs = State.runState (Engine.runGame (squandering victim manaType) gs (S.tapForMana oid)) []
       blue = ManaType.Colored Color.Blue
@@ -1987,7 +1988,7 @@ confluenceObeliskSpec s registry = Spec.describe s "Synthetic Confluence Obelisk
     Spec.assertEqWith
       s
       "CR 106.7 the Obelisk could produce only {C} without a Forest, and {C} or {G} with one"
-      (fmap (List.sort . Mana.manaTypesOf obeliskId) [bare, withForest])
+      (fmap (List.sort . Production.manaTypesOf obeliskId) [bare, withForest])
       [[ManaType.Colorless], List.sort [ManaType.Colorless, ManaType.Colored Color.Green]]
 
 -- The units of Alice's pool, so a test can look at a mana's TAGS and not only at

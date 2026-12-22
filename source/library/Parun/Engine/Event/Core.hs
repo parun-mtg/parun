@@ -244,6 +244,7 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Throw as Throw
 import qualified Parun.Types.ThrowKind as ThrowKind
 import qualified Parun.Types.TokenCopy as TokenCopy
+import qualified Parun.Types.TokenKinds as TokenKinds
 import qualified Parun.Types.TokenLot as TokenLot
 import qualified Parun.Types.TokenPattern as TokenPattern
 import qualified Parun.Types.TokenPlus as TokenPlus
@@ -3879,7 +3880,10 @@ apply settle batch applied batchPrevented candidate event =
     -- Second's "or" is one row offering two cards, its controller choosing one
     -- as it applies; two rows would let CR 614.5 swap the second's card over a
     -- later row's. The data/scenarios/jinnie-fay-* files are the proof, the
-    -- Holo-Engineer one for the single row.
+    -- Holo-Engineer one for the single row. Academy Manufactor's "one of each"
+    -- is one row too, for the same reason: a row per kind would swap the kinds
+    -- the others made. The data/scenarios/academy-manufactor-* files are the
+    -- proof.
     --
     -- CR 614.1a / 707.2: Mirrormind Crown's "you may instead create that many
     -- tokens that are copies of equipped creature" swaps every matched lot for
@@ -3924,7 +3928,7 @@ apply settle batch applied batchPrevented candidate event =
             -- CR 614.1a: Jinnie Fay's "or", asked only where it offers two
             -- kinds or more.
             kind <- case (decision, plus) of
-              (OptionalDecision.Exercises, Just (TokenPlus.Instead kinds))
+              (OptionalDecision.Exercises, Just (TokenPlus.Instead (TokenKinds.OneOf kinds)))
                 | Foldable.length kinds > 1 -> Game.choose (Prompt.ChooseTokenKind (Decide.deciderFor who asked) who (ReplacementCandidate.source candidate) (fmap (Face.name . NonEmpty.head . Card.Type.faces) kinds))
               _ -> pure 0
             let remember open = open {EnteringTogether.substitutions = Map.insert identity_ (decision, picked, kind) (EnteringTogether.substitutions open)}
@@ -3957,7 +3961,9 @@ apply settle batch applied batchPrevented candidate event =
                 Just (TokenPlus.ThatMany card) -> scaled |> lotOf card (Foldable.sum (fmap TokenLot.count scaled))
                 -- An index past the end reads as the first, the prompt's own
                 -- reading.
-                Just (TokenPlus.Instead kinds) -> fmap (swapFor (Maybe.fromMaybe (NonEmpty.head kinds) (Maybe.listToMaybe (List.genericDrop kind (NonEmpty.toList kinds)))) Nothing) scaled
+                Just (TokenPlus.Instead (TokenKinds.OneOf kinds)) -> fmap (swapFor (Maybe.fromMaybe (NonEmpty.head kinds) (Maybe.listToMaybe (List.genericDrop kind (NonEmpty.toList kinds)))) Nothing) scaled
+                -- A matched lot becomes one lot of each kind at its own count.
+                Just (TokenPlus.Instead (TokenKinds.EachOf kinds)) -> scaled >>= \lot -> if matched lot then Seq.fromList (fmap (\card -> swapFor card Nothing lot) (NonEmpty.toList kinds)) else Seq.singleton lot
                 -- The token's own card is the copied permanent's, CreateCopy's
                 -- pairing. No pick, or a pick with no card behind it, swaps
                 -- nothing. The swap drops a replaced copy effect's exceptions:

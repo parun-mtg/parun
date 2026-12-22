@@ -7,7 +7,9 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ChoosePlayerAtRandom as ChoosePlayerAtRandom
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.AttackedDuring as AttackedDuring
 import qualified Parun.Types.ChoosePlayerAtRandom as ChoosePlayerAtRandom
+import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.SlotName as SlotName
@@ -22,7 +24,8 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayerAtRandom" $ do
       ChoosePlayerAtRandom.codec
       ( ChoosePlayerAtRandom.MkChoosePlayerAtRandom
           { ChoosePlayerAtRandom.scope = PlayerScope.Related PlayerRelation.Opponent,
-            ChoosePlayerAtRandom.slot = SlotName.MkSlotName (Text.pack "opponent")
+            ChoosePlayerAtRandom.slot = SlotName.MkSlotName (Text.pack "opponent"),
+            ChoosePlayerAtRandom.excluding = Nothing
           }
       )
       " {\"scope\":{\"type\":\"Opponent\"},\"slot\":\"opponent\"} "
@@ -32,8 +35,20 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayerAtRandom" $ do
       ChoosePlayerAtRandom.codec
       ( ChoosePlayerAtRandom.MkChoosePlayerAtRandom
           { ChoosePlayerAtRandom.scope = PlayerScope.Related PlayerRelation.AnyPlayer,
-            ChoosePlayerAtRandom.slot = SlotName.MkSlotName (Text.pack "chosen")
+            ChoosePlayerAtRandom.slot = SlotName.MkSlotName (Text.pack "chosen"),
+            ChoosePlayerAtRandom.excluding = Nothing
           }
       )
       " {\"scope\":{\"type\":\"AnyPlayer\"},\"slot\":\"chosen\"} "
+  Spec.it s "MkChoosePlayerAtRandom, leaving players out (Territorial Hellkite)" $
+    Common.assertCodec
+      s
+      ChoosePlayerAtRandom.codec
+      ( ChoosePlayerAtRandom.MkChoosePlayerAtRandom
+          { ChoosePlayerAtRandom.scope = PlayerScope.Related PlayerRelation.Opponent,
+            ChoosePlayerAtRandom.slot = SlotName.MkSlotName (Text.pack "opponent"),
+            ChoosePlayerAtRandom.excluding = Just (PlayerRef.AttackedByBound (Just AttackedDuring.TheirLastCombat) (SlotName.MkSlotName (Text.pack "self")))
+          }
+      )
+      " {\"scope\":{\"type\":\"Opponent\"},\"slot\":\"opponent\",\"excluding\":{\"type\":\"AttackedLastCombatByBound\",\"value\":\"self\"}} "
   Spec.it s "has a schema" $ Common.assertHasSchema s ChoosePlayerAtRandom.codec

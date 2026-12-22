@@ -131,6 +131,7 @@ import qualified Parun.Types.AttackLimitUnless as AttackLimitUnless
 import qualified Parun.Types.AttackRequirement as AttackRequirement
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 import qualified Parun.Types.AttackTrigger as AttackTrigger
+import qualified Parun.Types.AttackedSubject as AttackedSubject
 import qualified Parun.Types.AttackedTrigger as AttackedTrigger
 import qualified Parun.Types.AttackerTarget as AttackerTarget
 import qualified Parun.Types.AttackerTrigger as AttackerTrigger
@@ -187,6 +188,7 @@ import qualified Parun.Types.ChooseInstead as ChooseInstead
 import qualified Parun.Types.ChooseNewTargets as ChooseNewTargets
 import qualified Parun.Types.ChooseNumber as ChooseNumber
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
+import qualified Parun.Types.ChoosePlayerAtRandom as ChoosePlayerAtRandom
 import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
 import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
@@ -1024,7 +1026,7 @@ objectRefPositions =
         ("for-each", Effect.ForEach (ForEach.MkForEach (plantedRef "fe") LoopMembers.Every (SlotName.MkSlotName (Text.pack "each")) Seq.empty False Nothing Map.empty Nothing), [plantedRef "fe"]),
         ("heal", Effect.Heal (plantedRef "he"), [plantedRef "he"]),
         ("choose-new-targets", Effect.ChooseNewTargets (ChooseNewTargets.MkChooseNewTargets (plantedRef "cnt") (PlayerRef.Relative PlayerRelation.You)), [plantedRef "cnt"]),
-        ("change-targets", Effect.ChangeTargets (ChangeTargets.MkChangeTargets (plantedRef "ct") ChangeCount.One (Just (RecipientRef.Permanents (plantedRef "cto"))) CardSelection.ByChoice), [plantedRef "ct", plantedRef "cto"]),
+        ("change-targets", Effect.ChangeTargets (ChangeTargets.MkChangeTargets (plantedRef "ct") ChangeCount.One (Just (RecipientRef.Permanents (plantedRef "cto"))) [RecipientRef.Permanents (plantedRef "ctb")] CardSelection.ByChoice), [plantedRef "ct", plantedRef "cto", plantedRef "ctb"]),
         ("exchange-values", Effect.ExchangeValues (ExchangeValues.MkExchangeValues (ExchangedValue.Power (plantedRef "xv-power")) (ExchangedValue.Toughness (plantedRef "xv-toughness")) Duration.Indefinite), [plantedRef "xv-power", plantedRef "xv-toughness"])
       ]
 
@@ -1059,6 +1061,7 @@ playerRefPositions =
         ("discover", Effect.Discover (Discover.MkDiscover (plantedPlayer "di") one Nothing), [plantedPlayer "di"]),
         ("reveal", Effect.Reveal (Reveal.MkReveal (plantedRef "rv") Nothing (Just (plantedPlayer "rv"))), [plantedPlayer "rv"]),
         ("look-at", Effect.LookAt (LookAt.MkLookAt (plantedRef "la") (SlotName.MkSlotName (Text.pack "seen")) (plantedPlayer "lk")), [plantedPlayer "lk"]),
+        ("choose-player-at-random", Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom (PlayerScope.Related PlayerRelation.Opponent) (SlotName.MkSlotName (Text.pack "chosen")) (Just (plantedPlayer "cr"))), [plantedPlayer "cr"]),
         ("guess", Effect.Guess Guess.MkGuess {Guess.subject = GuessSubject.Cards CardGuess.MkCardGuess {CardGuess.cards = plantedRef "gu", CardGuess.over = GuessOver.TheCard, CardGuess.slot = SlotName.MkSlotName (Text.pack "gs"), CardGuess.proposition = Filter.Type.And []}, Guess.guesser = plantedPlayer "gu", Guess.right = SlotName.MkSlotName (Text.pack "gr")}, [plantedPlayer "gu"]),
         ("arrange-in-library", Effect.Arrange (Arrange.MkArrange (plantedRef "al") (plantedPlayer "ac") (Just LibraryPosition.Top) Nothing CardSelection.ByChoice (Just (plantedPlayer "ah"))), [plantedPlayer "ac", plantedPlayer "ah"]),
         ("move-to-zone-arranged", Effect.MoveToZone (MoveToZone.MkMoveToZone (plantedRef "ma") Zone.Library EntryRiders.defaultValue {EntryRiders.under = EntryController.Instructed (plantedPlayer "mu")} Nothing Nothing (LibraryPlacement.ArrangedBy (ArrangedArrival.MkArrangedArrival LibraryPosition.Top (plantedPlayer "mc"))) Nothing False), [plantedPlayer "mu", plantedPlayer "mc"]),
@@ -1080,7 +1083,7 @@ playerRefPositions =
         ("gain-player-counters", Effect.GainPlayerCounters (PlayerCounters.MkPlayerCounters (plantedPlayer "gp") PlayerCounterKind.Rad one []), [plantedPlayer "gp"]),
         ("remove-player-counters", Effect.RemovePlayerCounters (RemovePlayerCounters.MkRemovePlayerCounters (plantedPlayer "rp") PlayerCounterKind.Rad one Nothing), [plantedPlayer "rp"]),
         ("require-attack", Effect.RequireAttack (RequireAttack.MkRequireAttack Duration.UntilEndOfTurn (RestrictedCreatures.Named (plantedRef "ra")) (Just (RecipientRef.Players (plantedPlayer "ra-defender")))), [plantedPlayer "ra-defender"]),
-        ("change-targets", Effect.ChangeTargets (ChangeTargets.MkChangeTargets (plantedRef "ct") ChangeCount.Every (Just (RecipientRef.Players (plantedPlayer "ct-onto"))) CardSelection.ByChoice), [plantedPlayer "ct-onto"]),
+        ("change-targets", Effect.ChangeTargets (ChangeTargets.MkChangeTargets (plantedRef "ct") ChangeCount.Every (Just (RecipientRef.Players (plantedPlayer "ct-onto"))) [RecipientRef.Players (plantedPlayer "ct-barred")] CardSelection.ByChoice), [plantedPlayer "ct-onto", plantedPlayer "ct-barred"]),
         ("choose-new-targets", Effect.ChooseNewTargets (ChooseNewTargets.MkChooseNewTargets (plantedRef "cnt") (plantedPlayer "cnt-chooser")), [plantedPlayer "cnt-chooser"]),
         ("gain-control", Effect.GainControl (GainControl.MkGainControl Duration.Indefinite (plantedRef "gc") Nothing (plantedPlayer "gc")), [plantedPlayer "gc"]),
         ("join-attack", Effect.JoinAttack (JoinAttack.MkJoinAttack (plantedRef "ja") (JoinedAttack.Alongside (plantedPlayer "ja"))), [plantedPlayer "ja"]),
@@ -1102,8 +1105,8 @@ playerRefPositions =
         ("player-sacrifices", Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices (plantedPlayer "ps") Nothing (Filter.Type.And []) [] one Nothing CardSelection.ByChoice), [plantedPlayer "ps"]),
         ("flip-coin", Effect.FlipCoin FlipCoin.MkFlipCoin {FlipCoin.count = FlipCount.Coins one, FlipCoin.reading = CoinReading.Heads, FlipCoin.slot = SlotName.MkSlotName (Text.pack "fc"), FlipCoin.misses = Nothing, FlipCoin.flipper = plantedPlayer "fc", FlipCoin.each = Nothing}, [plantedPlayer "fc"]),
         ("choose-card-name", Effect.ChooseCardName (ChooseCardName.MkChooseCardName (plantedPlayer "cn") (Filter.Type.And []) Nothing CardSelection.ByChoice EarlierChoices.Forgotten), [plantedPlayer "cn"]),
-        ("choose-quality", Effect.ChooseQuality (ChooseQuality.MkChooseQuality ChosenQuality.Parity False False (QualityChooser.Player (plantedPlayer "cq"))), [plantedPlayer "cq"]),
-        ("choose-quality-each", Effect.ChooseQuality (ChooseQuality.MkChooseQuality ChosenQuality.Parity False False (QualityChooser.EachPlayer (plantedPlayer "cqe") ChoiceDistinct.MayRepeat)), [plantedPlayer "cqe"]),
+        ("choose-quality", Effect.ChooseQuality (ChooseQuality.MkChooseQuality ChosenQuality.Parity False False (QualityChooser.Player (plantedPlayer "cq")) Nothing), [plantedPlayer "cq"]),
+        ("choose-quality-each", Effect.ChooseQuality (ChooseQuality.MkChooseQuality ChosenQuality.Parity False False (QualityChooser.EachPlayer (plantedPlayer "cqe") ChoiceDistinct.MayRepeat) Nothing), [plantedPlayer "cqe"]),
         ("for-each-starting-with", Effect.ForEach (ForEach.MkForEach (ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing)) LoopMembers.Every (SlotName.MkSlotName (Text.pack "each")) Seq.empty False Nothing Map.empty (Just (plantedPlayer "fe-start"))), [plantedPlayer "fe-start"]),
         ("repeat", Effect.Repeat (Repeat.MkRepeat (Again.AskPlayer (plantedPlayer "rp-chooser")) Seq.empty Nothing (Just (plantedPlayer "rp-other")) Seq.empty Nothing Set.empty), [plantedPlayer "rp-chooser", plantedPlayer "rp-other"]),
         ("pay-any", Effect.PayAny (PayAny.MkPayAny PaidResource.Life (SlotName.MkSlotName (Text.pack "pa")) False (plantedPlayer "pa-payer") Nothing), [plantedPlayer "pa-payer"]),
@@ -3354,7 +3357,7 @@ protectionFromEach = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Etch
 -- "from artifacts and from each color" is a list (CR 702.16g) whose second
 -- member is a whole domain.
 protectionListed :: Set.Set CardName.CardName
-protectionListed = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Akroma, Angel of Fury", "Akroma, Angel of Wrath", "Akroma, Angel of Wrath Avatar", "Akroma's Memorial", "Animar, Soul of Elements", "Auriok Champion", "Blood Baron of Vizkopa", "Council Guardian", "Crown of Awe", "Devoted Caretaker", "Dominaria's Judgment", "Eight-and-a-Half-Tails Avatar", "Great Sable Stag", "Grotesque Hybrid", "Mask of Law and Grace", "Masked Gorgon", "Mirran Crusader", "Mystic Crusader", "Oversoul of Dusk", "Paladin en-Vec", "Phyrexian Crusader", "Pristine Angel", "Questing Phelddagrif", "Sabertooth Nishoba", "Shield of Duty and Reason", "Sphinx of the Steel Wind", "Stillmoon Cavalier", "Sword of Body and Mind", "Sword of Feast and Famine", "Sword of Fire and Ice", "Sword of Forge and Frontier", "Sword of Hearth and Home", "Sword of Light and Shadow", "Sword of Once and Future", "Sword of War and Peace", "Sword of Wealth and Power", "Ureni, the Song Unending"])
+protectionListed = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Akroma, Angel of Fury", "Akroma, Angel of Wrath", "Akroma, Angel of Wrath Avatar", "Akroma's Memorial", "Animar, Soul of Elements", "Auriok Champion", "Blood Baron of Vizkopa", "Council Guardian", "Crown of Awe", "Devoted Caretaker", "Dominaria's Judgment", "Eight-and-a-Half-Tails Avatar", "Great Sable Stag", "Grotesque Hybrid", "Mask of Law and Grace", "Masked Gorgon", "Mirran Crusader", "Mystic Crusader", "Oversoul of Dusk", "Paladin en-Vec", "Phyrexian Crusader", "Pristine Angel", "Questing Phelddagrif", "Sabertooth Nishoba", "Sanctifier en-Vec", "Shield of Duty and Reason", "Sphinx of the Steel Wind", "Stillmoon Cavalier", "Sword of Body and Mind", "Sword of Feast and Famine", "Sword of Fire and Ice", "Sword of Forge and Frontier", "Sword of Hearth and Home", "Sword of Light and Shadow", "Sword of Once and Future", "Sword of War and Peace", "Sword of Wealth and Power", "Ureni, the Song Unending"])
 
 -- The qualities of each protection group a face prints: its own keywords, each
 -- static ability's grants, and every grant its resolution effects make.
@@ -4431,6 +4434,7 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.TagWasSpent {} -> []
   Quantity.Type.TagWasSpentOfOwnColor {} -> []
   Quantity.Type.ChosenColorsItIs -> []
+  Quantity.Type.ChosenSubtypes -> []
   Quantity.Type.ChosenNumber _ -> []
   Quantity.Type.NotedNumber _ -> []
   Quantity.Type.ManaSpent _ -> []
@@ -4832,6 +4836,12 @@ triggerConditionFilters triggerCondition =
                   Just count <- [AttackedTrigger.attackers t]
                   pure (AttackCount.filter count)
               )
+              <> foldMap
+                (frame Unframed . conditionFilters)
+                ( do
+                    AttackedSubject.PlayerWho condition <- [AttackedTrigger.attacked t]
+                    pure condition
+                )
           AttackTrigger.Declaration t ->
             unframed
               ( do
@@ -5774,6 +5784,10 @@ blockPermissionFilters permission =
 --     by Parun.Engine.Replacement.matchesDamageSource in the row's
 --     candidateContext; both fill the source's CR 607.2d choices (Story
 --     Circle).
+--   * SelfReductionFramed -- CR 601.2f's reduction a spell applies to its own
+--     cost, read by Parun.Engine.Cost.selfReductions, which fills
+--     Filter.Context.couldProduce (Obsidian Charmaw). Unframed's answer for
+--     every other atom.
 --   * Unframed -- everything else.
 --
 -- CR 303.4a's enchant slot (Face.enchant) is Unframed rather than InTargetSlot,
@@ -5973,6 +5987,9 @@ data Framing
   | -- | CR 303.4f's host filter, matched in the resolution's own context. See
     -- the overview above.
     ChosenEntryHostFramed
+  | -- | CR 601.2f's reduction a spell applies to its own cost. See the overview
+    -- above.
+    SelfReductionFramed
   -- Bounded and Enum so the framing coverage case below enumerates
   -- [minBound .. maxBound] rather than a hand-kept list: a constructor added
   -- here joins that case with no edit, which is the tripwire a hand-kept list
@@ -6075,6 +6092,8 @@ sweptForSingularSlots framing = case framing of
   ChosenSourceFramed -> True
   -- SWEPT for ResolvedMatchFramed's reason: matchingFromAmong reads effectContext.
   ChosenEntryHostFramed -> True
+  -- SWEPT, as it was while Unframed: the split is about CR 106.7, not slots.
+  SelfReductionFramed -> True
 
 -- filterSlotsReadSingly against a TAGGED position, and the one funnel every
 -- reader of that walk goes through, so two routes to the same keyword filter
@@ -6696,10 +6715,9 @@ effectFilters effect = case effect of
   Effect.Heal ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.ChooseNewTargets x -> frame SourceHostFramed (objectRefFilters (ChooseNewTargets.objects x))
   Effect.ChangeTargets x ->
-    frame SourceHostFramed . (objectRefFilters (ChangeTargets.objects x) <>) $ case ChangeTargets.onto x of
-      Just (RecipientRef.Permanents ref) -> objectRefFilters ref
-      Just (RecipientRef.Players _) -> []
-      Nothing -> []
+    frame SourceHostFramed . (objectRefFilters (ChangeTargets.objects x) <>) . flip foldMap (ChangeTargets.newTargetRefs x) $ \recipients -> case recipients of
+      RecipientRef.Permanents ref -> objectRefFilters ref
+      RecipientRef.Players _ -> []
 
 -- Per MODE rather than through Modal.allTargetSlots, which is a Map.unions and so
 -- collapses two modes declaring the same slot name (#475) -- the cross-check
@@ -6802,6 +6820,16 @@ grantedPlayerAbilities :: Face.Face Card.Type.Card -> [PlayerStaticAbility.Playe
 grantedPlayerAbilities card = do
   GrantedAbility.Player ability <- grantedAbilities card
   pure ability
+
+-- One reduction of a spell's own cost: its count, its clause and its target test.
+selfReductionFilters :: CostReduction.CostReduction -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
+selfReductionFilters reduction =
+  frame
+    SelfReductionFramed
+    ( quantityFilters (CostReduction.perEach reduction)
+        <> foldMap conditionFilters (CostReduction.condition reduction)
+        <> foldMap (unframed . pure) (CostReduction.whichTargets reduction)
+    )
 
 -- The COST-REDUCTION kind of the same grant (CR 601.2f), swept for the same
 -- reason.
@@ -7085,14 +7113,11 @@ cardFilters card =
         <> Foldable.concatMap (unframed . Foldable.concatMap costFilters . NonEmpty.toList . CostChoice.unwrap) (Face.additionalCostChoices card)
         <> Foldable.concatMap (unframed . costFilters . OptionalCost.cost) (Face.optionalCosts card)
         <> Foldable.concatMap (frame Unframed . alternativeCostFilters) (Face.alternativeCosts card)
-        <> Foldable.concatMap (quantityFilters . CostReduction.perEach) (Face.costReductions card)
-        <> Foldable.concatMap (Foldable.concatMap conditionFilters . Maybe.maybeToList . CostReduction.condition) (Face.costReductions card)
         -- CR 601.3's rider, Unframed for activatedAbilityFilters' CR 602.5 reason:
         -- the cast gate reads no announcement.
         <> Foldable.concatMap (Foldable.concatMap conditionFilters . castingRestrictionConditions) (Face.castingRestrictions card)
         <> Foldable.concatMap (Foldable.concatMap conditionFilters . castingPermissionConditions) (Face.castingPermissions card)
         <> Foldable.concatMap conditionFilters (counterabilityConditions (Face.counterability card))
-        <> unframed (Maybe.mapMaybe CostReduction.whichTargets (Face.costReductions card))
         <> Foldable.concatMap (slotlessCost . specialActionFilters) (Face.specialActions card)
         <> ruleAbilitiesFilters (Projection.ruleAbilitiesOfFace card)
         <> ( do
@@ -7133,10 +7158,8 @@ cardFilters card =
     -- permanent holding it, exactly as a printed one above is.
     <> Foldable.concatMap (frame StandingHostFramed . Foldable.concatMap conditionFilters . Maybe.maybeToList . PlayerStaticAbility.condition) (grantedPlayerAbilities card)
     <> Foldable.concatMap (fmap ((,) PlayerEffectFramed) . playerEffectFilters . PlayerStaticAbility.effect) (grantedPlayerAbilities card)
-    -- A granted reduction of its own cost, Unframed for the printed one's reason.
-    <> frame Unframed (Foldable.concatMap (quantityFilters . CostReduction.perEach) (grantedCostReductions card))
-    <> frame Unframed (Foldable.concatMap (Foldable.concatMap conditionFilters . Maybe.maybeToList . CostReduction.condition) (grantedCostReductions card))
-    <> unframed (Maybe.mapMaybe CostReduction.whichTargets (grantedCostReductions card))
+    -- A spell's reductions of its own cost, printed and granted alike.
+    <> Foldable.concatMap selfReductionFilters (Face.costReductions card <> grantedCostReductions card)
     -- A granted alternative cost, Unframed for the printed one's reason.
     <> Foldable.concatMap (frame Unframed . alternativeCostFilters) (grantedAlternativeCosts card)
     <> Foldable.concatMap triggeredAbilityFilters (Face.triggeredAbilities card)

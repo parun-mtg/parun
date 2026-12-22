@@ -1223,9 +1223,9 @@ chooseNewTargets resolving source controller legal (ChooseNewTargets.MkChooseNew
   Foldable.for_ (Slots.playerRefPlayers legal resolving source controller gs chooser) $ \who ->
     Common.retargetEach (Common.chooseNewTargetsFor False source who) True legal resolving controller source ref
 
--- CR 115.7a / 115.7b, the same walk with the stricter re-aim. `onto` is read
--- once, against the resolving effect's own bindings, as the players or the
--- objects it names.
+-- CR 115.7a / 115.7b, the same walk with the stricter re-aim. `onto` and
+-- `barred` are read once, against the resolving effect's own bindings, as the
+-- players or the objects they name.
 --
 -- A player picks the new target unless it is drawn at random (Grip of
 -- Chaos) or `onto` names it (Spellskite's "to Spellskite", Captured by the
@@ -1235,11 +1235,12 @@ chooseNewTargets resolving source controller legal (ChooseNewTargets.MkChooseNew
 -- option is still picked, as a lone legal target is chosen when casting
 -- (docs/decisions/which-targets-trigger-psychic-battle.md).
 changeTargets :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ChangeTargets.ChangeTargets -> Game.Type.Game ()
-changeTargets resolving source controller legal (ChangeTargets.MkChangeTargets ref count onto selection) = do
+changeTargets resolving source controller legal (ChangeTargets.MkChangeTargets ref count onto barred selection) = do
   gs <- State.get
-  let named = flip fmap onto $ \recipients -> case recipients of
-        RecipientRef.Players who -> Foldable.any (\x -> Foldable.elem x (Slots.playerRefPlayers legal resolving source controller gs who)) . Recipient.playerOf
-        RecipientRef.Permanents objects -> Foldable.any (\x -> Foldable.elem x (Slots.objectRefObjects legal resolving controller source gs objects)) . Recipient.objectOf
+  let names r recipients = case recipients of
+        RecipientRef.Players who -> Foldable.any (\x -> Foldable.elem x (Slots.playerRefPlayers legal resolving source controller gs who)) (Recipient.playerOf r)
+        RecipientRef.Permanents objects -> Foldable.any (\x -> Foldable.elem x (Slots.objectRefObjects legal resolving controller source gs objects)) (Recipient.objectOf r)
+      named r = Foldable.all (names r) onto && not (Foldable.any (names r) barred)
       describes recipients = case recipients of
         RecipientRef.Permanents (ObjectRef.EachMatching _) -> True
         _ -> False
@@ -2167,7 +2168,7 @@ createEmblem resolving source controller legal (CreateEmblem.MkCreateEmblem card
     Foldable.for_ minted $ \emblem ->
       State.modify' (\g -> Game.handChoices (Game.readingAcquisition resolving source g source) source emblem g {GameState.objects = Map.adjust (\o -> o {Object.creator = Just source}) emblem (GameState.objects g)})
 
-becomeMonarch :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Crowned.Crowned MonarchTarget.MonarchTarget -> Game.Type.Game ()
+becomeMonarch :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Crowned.Crowned Crown.Crown MonarchTarget.MonarchTarget -> Game.Type.Game ()
 becomeMonarch resolving source controller legal (Crowned.MkCrowned crown target) = do
   gs <- State.get
   let newMonarch = Common.oneSeat legal resolving source controller gs $ case target of

@@ -16,6 +16,7 @@ import qualified Parun.Codec.ManaValueIs as ManaValueIs
 import qualified Parun.Codec.NamesAre as NamesAre
 import qualified Parun.Codec.PlayerCountersAre as PlayerCountersAre
 import qualified Parun.Codec.PowerToughnessIs as PowerToughnessIs
+import qualified Parun.Codec.SoleDesignation as SoleDesignation
 import qualified Parun.Codec.SubtypesAre as SubtypesAre
 import qualified Parun.Codec.TappedIs as TappedIs
 import qualified Parun.Codec.TypesAre as TypesAre
@@ -24,6 +25,8 @@ import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Types.Check as Check
+import qualified Parun.Types.Crown as Crown
+import qualified Parun.Types.SoleDesignation as SoleDesignation.Type
 
 -- | Keyed, as Parun.Codec.Move is: @{"Life": {"player": "bob", "life": 18}}@.
 codec :: Codec.Codec Check.Check
@@ -39,7 +42,7 @@ codec =
       Arm.payload "Attackers" AttackersAre.codec Check.Attackers (\x -> case x of Check.Attackers y -> Just y; _ -> Nothing),
       Arm.payload "Blockers" BlockersAre.codec Check.Blockers (\x -> case x of Check.Blockers y -> Just y; _ -> Nothing),
       Arm.payload "Defenders" DefendersAre.codec Check.Defenders (\x -> case x of Check.Defenders y -> Just y; _ -> Nothing),
-      Arm.payload "Monarch" (Crowned.codec (Common.maybe Label.codec)) Check.Monarch (\x -> case x of Check.Monarch y -> Just y; _ -> Nothing),
+      Arm.payload "Monarch" (Crowned.codec (SoleDesignation.Type.Crown Crown.Monarch) SoleDesignation.codec (Common.maybe Label.codec)) Check.Monarch (\x -> case x of Check.Monarch y -> Just y; _ -> Nothing),
       Arm.payload "PowerToughness" PowerToughnessIs.codec Check.PowerToughness (\x -> case x of Check.PowerToughness y -> Just y; _ -> Nothing),
       Arm.payload "PlayerCounters" PlayerCountersAre.codec Check.PlayerCounters (\x -> case x of Check.PlayerCounters y -> Just y; _ -> Nothing),
       Arm.payload "Subtypes" SubtypesAre.codec Check.Subtypes (\x -> case x of Check.Subtypes y -> Just y; _ -> Nothing),

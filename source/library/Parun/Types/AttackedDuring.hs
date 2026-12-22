@@ -14,4 +14,7 @@ data AttackedDuring
   | -- | CR 503.1: since the beginning of the player's most recent upkeep that
     -- has ended (Shape of the Wiitigo).
     SinceTheirLastUpkeep
+  | -- | CR 506.1 / 500.8: the player's most recent combat phase that has ended,
+    -- this turn's among them (Territorial Hellkite).
+    TheirLastCombat
   deriving (Bounded, Enum, Eq, Ord, Show)

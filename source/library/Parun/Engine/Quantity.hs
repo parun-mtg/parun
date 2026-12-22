@@ -606,9 +606,10 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.Speed ref -> case playersOf ref of
           Just [pid] -> fmap (maybe 0 toInteger . Player.speed) (Map.lookup pid (GameState.players gs))
           _ -> Nothing
-        -- CR 726.1: is that player the monarch? LifeTotal's and Speed's arm in what it
-        -- reads and how the reference is resolved, but NOT in arity: CR 726.3 makes the
-        -- monarch unique, so a disjunction over the named players and a sum over them
+        -- CR 726.1 / 727.1: does that player hold the designation? LifeTotal's and
+        -- Speed's arm in what it reads and how the reference is resolved, but NOT
+        -- in arity: CR 726.3 / 727.3 make the holder unique, so a disjunction over
+        -- the named players and a sum over them
         -- agree on every board, and Queen Marchesa's "if an opponent is the monarch" is
         -- answerable at any number of seats. The siblings keep their one-player
         -- restriction, where the multi-player answer really is an aggregation choice
@@ -617,16 +618,16 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- reference that could not be resolved at all.
         --
         -- CR 726.5 is applied HERE and only here: NO MONARCH answers Just 0, not
-        -- Nothing. No GameState.crowns key means CR 726.1's "there is no monarch
+        -- Nothing. No holder means CR 726.1's "there is no monarch
         -- in a game until an effect instructs a player to become the monarch", and a
         -- 0 on the measured side of a static ability's "as long as" clause makes that
         -- ability's continuous effect do nothing -- which is exactly what CR 726.5
         -- prescribes. Nothing would instead collapse to False through
         -- Condition.holds' undeterminable path, which reaches the same answer for
         -- this comparison by accident and would be the wrong claim about the rule.
-        Quantity.IsMonarch (Crowned.MkCrowned crown ref) -> case playersOf ref of
+        Quantity.IsMonarch (Crowned.MkCrowned designation ref) -> case playersOf ref of
           Nothing -> Nothing
-          Just pids -> Just (if Foldable.any (\pid -> Map.lookup crown (GameState.crowns gs) == Just pid) pids then 1 else 0)
+          Just pids -> Just (if Foldable.any (\pid -> Game.holderOf designation gs == Just pid) pids then 1 else 0)
         -- Tenacious Pup's ruling: a one-time boon is a delayed trigger that goes
         -- away as it fires (DelayedTrigger.expiry Nothing), so every marked
         -- entry still stored is unfired. Summed over the named seats.
@@ -886,6 +887,10 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.ChosenNumber (Just ref) -> case (playersOf ref, Filter.source context) of
           (Just [pid], Just src) -> toInteger <$> (Game.choiceWithLastKnown Chosen.NumberBy (Count.readerAcquisition context src gs) src gs >>= Map.lookup pid)
           _ -> Nothing
+        -- CR 607.5: under the acquisition the object has now, so a copy counts
+        -- only the types noted for the copied ability
+        -- (docs/decisions/a-type-noted-for-an-earlier-copy-of-volos-journal-is-not-counted.md).
+        Quantity.ChosenSubtypes -> fmap (\oid -> maybe 0 (toInteger . Foldable.length) (Game.choiceWithLastKnown Chosen.Subtype (Count.readerAcquisition context oid gs) oid gs)) mOid
         -- CR 607.2e: the source's note, Nothing where none was noted (CR
         -- 607.5a), which a comparison reads as False and a life gain as none.
         Quantity.NotedNumber Nothing -> case Filter.source context >>= (\x -> Map.lookup x (GameState.notes gs)) of
@@ -2085,6 +2090,7 @@ talliesWhatHappened quantity = case quantity of
   Quantity.TagWasSpent {} -> False
   Quantity.TagWasSpentOfOwnColor {} -> False
   Quantity.ChosenColorsItIs -> False
+  Quantity.ChosenSubtypes -> False
   Quantity.ChosenNumber _ -> False
   Quantity.NotedNumber _ -> False
   Quantity.ManaSpent _ -> False

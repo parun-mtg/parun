@@ -1,8 +1,8 @@
 {-# LANGUAGE Safe #-}
 
 -- | The search bot's mulligan policy (CR 103.5): whether to keep a hand, and
--- which of its cards to put on the bottom, read off the hand's projected
--- characteristics alone.
+-- which of its cards to put on the bottom, read off the projected
+-- characteristics of the hand and the land share of the deck.
 module Parun.Play.Mulligan where
 
 import qualified Data.Foldable as Foldable
@@ -18,6 +18,7 @@ import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.ManaAbility as ManaAbility
 import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
 import qualified Parun.Engine.Modal as Modal
+import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Subtype as Subtype
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
@@ -28,13 +29,15 @@ import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.MulliganDecision as MulliganDecision
+import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ProjectedCharacteristics as PC
+import qualified Parun.Types.Zone as Zone
 
 -- | Whether to keep `hand` on `gs` once `owed` of its cards go to the bottom,
 -- and which `owed` cards go: the highest mana values among the nonland cards
 -- and the lands making fewest colours the kept ones need, leaving lands as
--- near 40% of the hand as there are ('keptLands'). Kept at five cards or fewer;
+-- near the deck's share of the hand as there are ('landShare', 'keptLands'). Kept at five cards or fewer;
 -- above that, kept when the hand left holds between 2 and its size less 2
 -- lands, and a nonland card of mana value 3 or less whose coloured symbols
 -- its lands can each pay ('castable').
@@ -43,7 +46,7 @@ policy gs owed hand =
   let cards = fmap (\oid -> (oid, Projection.project oid gs)) hand
       size = toInteger (Foldable.length hand) - toInteger owed
       (lands, spells) = List.partition (isLand . snd) cards
-      landsKept = keptLands size (List.genericLength lands) (List.genericLength spells)
+      landsKept = keptLands (landShare gs (fmap fst cards)) size (List.genericLength lands) (List.genericLength spells)
       -- Stable: of two of one mana value, the later in hand is bottomed.
       (spellsKept, spellsBottomed) = List.genericSplitAt (size - landsKept) (List.sortOn (manaValueOf . snd) spells)
       needed = foldMap (Set.fromList . Foldable.concatMap ManaSymbolText.symbolColors . symbolsOf . snd) spellsKept
@@ -62,11 +65,22 @@ policy gs owed hand =
         fmap fst spellsBottomed <> landsBottomed
       )
 
+-- | The lands among the cards of the library and `hand` of the hand's owner,
+-- and those cards, its owner knowing their own deck list; 2 in 5 with no
+-- library.
+landShare :: GameState.GameState -> [ObjectId.ObjectId] -> (Integer, Integer)
+landShare gs hand =
+  let owners = Set.fromList (Maybe.mapMaybe (\oid -> Object.owner <$> Game.lookupObject oid gs) hand)
+      library = foldMap (\pid -> Game.zoneMembers Zone.Library pid gs) owners
+      deck = fmap (\oid -> Projection.project oid gs) (hand <> library)
+   in if Foldable.null library then (2, 5) else (List.genericLength (filter isLand deck), List.genericLength deck)
+
 -- | How many of `lands` lands a hand of `size` cards keeps beside `spells`
--- nonland cards: as close to 40% of `size` as they allow, rounded up.
-keptLands :: Integer -> Integer -> Integer -> Integer
-keptLands size lands spells =
-  let target = div (2 * size + 4) 5
+-- nonland cards: as close to the share of `size` as they allow, rounded up,
+-- and to 2 at least.
+keptLands :: (Integer, Integer) -> Integer -> Integer -> Integer -> Integer
+keptLands (part, whole) size lands spells =
+  let target = max 2 (div (part * size + whole - 1) whole)
    in max (max 0 (size - spells)) (min (min lands size) target)
 
 -- | Whether a card is a land (CR 205.2a).
@@ -91,14 +105,14 @@ castable colours pc =
 
 -- | The colours the card `oid` on `gs` could add: its basic land types' (CR
 -- 305.6) and its mana abilities' (CR 605.1a), each production read as
--- Parun.Engine.Mana.produced reads it. A production that reads the board
+-- Parun.Engine.Production.produced reads it. A production that reads the board
 -- adds what the board gives it now, and nothing where that is unknown.
 producible :: GameState.GameState -> ObjectId.ObjectId -> PC.ProjectedCharacteristics -> Set.Set Color.Color
 producible gs oid pc =
   let intrinsic = Subtype.intrinsicManaOf pc
       additions = Foldable.concatMap (Maybe.mapMaybe ManaAbility.manaProduced . Modal.allEffects . ActivatedAbility.modal) (filter ManaAbility.isManaAbility (PC.activatedAbilities pc))
-      typesOf addition = case Mana.produced Map.empty (Game.acquisitionOf oid gs) oid gs (ManaAddition.production addition) of
-        Mana.Settles types -> types
-        Mana.Offers _ types -> NonEmpty.toList types
-        Mana.PerSymbol symbols -> Foldable.concatMap (Foldable.concatMap snd . NonEmpty.toList . snd) symbols
+      typesOf addition = case Production.produced Map.empty (Game.acquisitionOf oid gs) oid gs (ManaAddition.production addition) of
+        Production.Settles types -> types
+        Production.Offers _ types -> NonEmpty.toList types
+        Production.PerSymbol symbols -> Foldable.concatMap (Foldable.concatMap snd . NonEmpty.toList . snd) symbols
    in Mana.colorsAmong (intrinsic <> Foldable.concatMap typesOf additions)

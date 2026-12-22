@@ -1,0 +1,339 @@
+1 Aerith, Last Ancient
+1 Alisaie Leveilleur
+1 Alphinaud Leveilleur
+1 Altered Ego
+1 Amarant Coral
+1 An Offer You Can't Refuse
+1 Angel of the Ruins
+1 Anger
+1 Arcane Sanctum
+1 Arcane Signet
+1 Archaeomancer's Map
+1 Archfiend of Depravity
+1 Archmage Emeritus
+1 Ardbert, Warrior of Darkness
+1 Armory Automaton
+1 Ash Barrens
+1 Auron, Venerated Guardian
+1 Austere Command
+1 Authority of the Consuls
+1 Avalanche of Sector 7
+1 Baleful Strix
+1 Bane of Progress
+1 Banon, the Returners' Leader
+1 Barret, Avalanche Leader
+1 Bastion Protector
+1 Bastion of Remembrance
+1 Battlefield Forge
+1 Bedevil
+1 Behemoth Sledge
+1 Big Score
+1 Birds of Paradise
+1 Blitzball Stadium
+1 Blue Mage's Cane
+1 Bonders' Enclave
+1 Bred for the Hunt
+1 Brilliant Wings
+1 Bronze Guardian
+1 Brushland
+1 Bugenhagen, Wise Elder
+1 Cait Sith, Fortune Teller
+1 Campsite Cuisine
+1 Canopy Vista
+1 Celes, Rune Knight
+1 Champion's Helm
+1 Champions from Beyond
+1 Chaos Shrine's Black Crystal
+1 Chaos Warp
+1 Chasm Skulker
+1 Chocobo Camp
+1 Chocobo Knights
+1 Choked Estuary
+1 Cid, Freeflier Pilot
+1 Cinder Glade
+1 Cleansing Nova
+1 Clever Concealment
+1 Clifftop Retreat
+1 Cloud's Limit Break
+1 Cloud, Ex-SOLDIER
+1 Coin of Fate
+1 Collective Effort
+1 Colossus Hammer
+1 Combustible Gearhulk
+1 Command Tower
+1 Commander's Sphere
+1 Conformer Shuriken
+1 Conqueror's Flail
+1 Contaminated Aquifer
+1 Coveted Jewel
+1 Crackling Doom
+1 Crux of Fate
+1 Cultivate
+1 Cut a Deal
+1 Cyan, Vengeful Samurai
+1 Damning Verdict
+1 Dancer's Chakrams
+1 Darksteel Plate
+1 Darkwater Catacombs
+1 Decimate
+1 Demolition Field
+1 Desolate Mire
+1 Destroy Evil
+1 Dig Through Time
+1 Dispatch
+1 Dragonskull Summit
+1 Drowned Catacomb
+1 Duelist's Flame
+1 Duskshell Crawler
+1 Edea, Possessed Sorceress
+1 Edgar, Master Machinist
+1 Elena, Turk Recruit
+1 Emet-Selch of the Third Seat
+1 Endless Detour
+1 Espers to Magicite
+1 Estinien Varlineau
+1 Everflowing Chalice
+1 Evolving Wilds
+1 Exotic Orchard
+1 Explorer's Scope
+1 Exsanguinate
+1 Eye of Nidhogg
+1 Fandaniel, Telophoroi Ascian
+1 Farewell
+1 Farseek
+1 Fated Clash
+1 Fathom Mage
+1 Fetid Heath
+1 Fight Rigging
+1 Final Judgment
+1 Fire-Lit Thicket
+1 Fishing Gear
+1 Flash Photography
+1 Flayer of the Hatebound
+1 Flooded Grove
+1 Foreboding Ruins
+1 Forest
+1 Forge of Heroes
+1 Forgotten Ancient
+1 Fortified Village
+1 Furious Rise
+1 Furycalm Snarl
+1 G'raha Tia, Scion Reborn
+1 Game Trail
+1 Garland, Royal Kidnapper
+1 Gatta and Luzzu
+1 Gau, Feral Youth
+1 General Leo Cristophe
+1 Generous Patron
+1 Geothermal Bog
+1 Glacial Fortress
+1 Gogo, Mysterious Mime
+1 Grateful Apparition
+1 Graven Cairns
+1 Gyre Sage
+1 Hardened Scales
+1 Harmonize
+1 Heidegger, Shinra Executive
+1 Helitrooper
+1 Hellkite Tyrant
+1 Herald's Horn
+1 Hermes, Overseer of Elpis
+1 Hero's Blade
+1 Hero's Heirloom
+1 High Market
+1 Hildibrand Manderville // Gentleman's Rise
+1 Hinterland Harbor
+1 Hraesvelgr of the First Brood
+1 Hypnotic Sprite // Mesmeric Glare
+1 Idyllic Beachfront
+1 Incubation Druid
+1 Inexorable Tide
+1 Inspiring Call
+1 Inspiring Statuary
+1 Interceptor, Shadow's Hound
+1 Into the Story
+1 Island
+1 Isolated Chapel
+1 Judgment of Alexander
+1 Jungle Shrine
+1 Kefka, Dancing Mad
+1 Key to the City
+1 Kimahri, Valiant Guardian
+1 Krile Baldesion
+1 Legions to Ashes
+1 Lethal Scheme
+1 Lifestream's Blessing
+1 Lightning Greaves
+1 Lingering Souls
+1 Locke, Treasure Hunter
+1 Lord Jyscal Guado
+1 Lulu, Stern Guardian
+1 Luminous Broodmoth
+1 Lyse Hext
+1 Maester Seymour
+1 Mask of Memory
+1 Mega Flare
+1 Meteor Golem
+1 Millikin
+1 Mind Stone
+1 Mog, Moogle Warrior
+1 Morbid Opportunist
+1 Mortify
+1 Mossfire Valley
+1 Mountain
+1 Murderous Rider // Swift End
+1 Nature's Lore
+1 Nesting Grounds
+1 Night's Whisper
+1 Noctis, Heir Apparent
+1 Nomad Outpost
+1 O'aka, Traveling Merchant
+1 Observed Stasis
+1 Overflowing Basin
+1 Palace Jailer
+1 Papalymo Totolymo
+1 Path of Ancestry
+1 Path of Discovery
+1 Path to Exile
+1 Pitiless Plunderer
+1 Plains
+1 Port Town
+1 Prairie Stream
+1 Priest of Fell Rites
+1 Professional Face-Breaker
+1 Professor Hojo
+1 Promise of Loyalty
+1 Propaganda
+1 Protection Magic
+1 Pull from Tomorrow
+1 Puresteel Paladin
+1 Radiant Grove
+1 Rampant Growth
+1 Rampant Rejuvenator
+1 Reanimate
+1 Reaper's Scythe
+1 Red XIII, Proud Warrior
+1 Rejoin the Fight
+1 Relic of Legends
+1 Resourceful Defense
+1 Rikku, Resourceful Guardian
+1 Rinoa, Angel Wing
+1 Rise of the Dark Realms
+1 Rite of Replication
+1 Rogue's Passage
+1 Rootbound Crag
+1 Rugged Prairie
+1 Ruin Grinder
+1 Ruinous Ultimatum
+1 SOLDIER Military Program
+1 Sabin, Master Monk
+1 Sacred Peaks
+1 Scavenger Grounds
+1 Scholar of New Horizons
+1 Search for Dagger
+1 Seaside Citadel
+1 Secret Rendezvous
+1 Seifer, Balamb Rival
+1 Sephiroth, Fallen Hero
+1 Sepulchral Primordial
+1 Setzer, Wandering Gambler
+1 Shadow, Mysterious Assassin
+1 Shadowblood Ridge
+1 Shelinda, Yevon Acolyte
+1 Shineshadow Snarl
+1 Siegfried, Famed Swordsman
+1 Sin, Unending Cataclysm
+1 Skullclamp
+1 Skycloud Expanse
+1 Slayers' Stronghold
+1 Smoldering Marsh
+1 Snapcaster Mage
+1 Snort
+1 Snuff Out
+1 Sol Ring
+1 Solemn Simulacrum
+1 Sphere Grid
+1 Spire of Industry
+1 Squall, Gunblade Duelist
+1 Stitch Together
+1 Stitcher's Supplier
+1 Strago and Relm
+1 Sublime Epiphany
+1 Sulfurous Springs
+1 Summon: Esper Valigarmanda
+1 Summon: Good King Mog XII
+1 Summon: Ixion
+1 Summon: Kujata
+1 Summon: Magus Sisters
+1 Summon: Valefor
+1 Summon: Yojimbo
+1 Summoner's Sending
+1 Summoning Materia
+1 Sun Titan
+1 Sungrass Prairie
+1 Sunken Hollow
+1 Sunken Ruins
+1 Sunlit Marsh
+1 Sunpetal Grove
+1 Sunscorch Regent
+1 Sunscorched Divide
+1 Swamp
+1 Swiftfoot Boots
+1 Sword of the Animist
+1 Swords to Plowshares
+1 Syphon Mind
+1 Talisman of Conviction
+1 Talisman of Dominance
+1 Talisman of Hierarchy
+1 Talisman of Indulgence
+1 Talisman of Progress
+1 Tangled Islet
+1 Tataru Taru
+1 Temple of Enlightenment
+1 Temple of Mystery
+1 Temple of Plenty
+1 Temple of the False God
+1 Terra, Herald of Hope
+1 Thancred Waters
+1 The Destined Black Mage
+1 The Destined Thief
+1 The Destined Warrior
+1 The Destined White Mage
+1 The Falcon, Airship Restored
+1 The Warring Triad
+1 Thought Vessel
+1 Three Visits
+1 Tidus, Yuna's Guardian
+1 Tifa, Martial Artist
+1 Tireless Tracker
+1 Together Forever
+1 Tome of Legends
+1 Torrential Gearhulk
+1 Tragic Arrogance
+1 Trailblazer's Boots
+1 Transpose
+1 Tromell, Seymour's Butler
+1 Ultimate Magic: Holy
+1 Ultimate Magic: Meteor
+1 Umaro, Raging Yeti
+1 Underground River
+1 Unfinished Business
+1 Urianger Augurelt
+1 Vandalblast
+1 Vanquish the Horde
+1 Vincent, Vengeful Atoner
+1 Vindicate
+1 Vineglimmer Snarl
+1 Vivi's Persistence
+1 Void Rend
+1 Wakka, Devoted Guardian
+1 Walking Ballista
+1 Warrior's Resolve
+1 Wayfarer's Bauble
+1 Wooded Ridgeline
+1 Wrecking Ball Arm
+1 Y'shtola, Night's Blessed
+1 Yuffie, Materia Hunter
+1 Yuna's Decision
+1 Yuna's Whistle
+1 Yuna, Grand Summoner

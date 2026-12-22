@@ -17,6 +17,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.SoleDesignation as SoleDesignation
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AttackerTarget" $ do
@@ -30,6 +31,6 @@ spec s = Spec.describe s "Parun.Codec.AttackerTarget" $ do
     Common.assertCodec
       s
       AttackerTarget.codec
-      (AttackerTarget.PlayerWho (Condition.Compares (Compares.MkCompares (Quantity.IsMonarch (Crowned.MkCrowned Crown.Monarch PlayerRef.Candidate)) Comparison.AtLeast (Quantity.Literal 1))))
+      (AttackerTarget.PlayerWho (Condition.Compares (Compares.MkCompares (Quantity.IsMonarch (Crowned.MkCrowned (SoleDesignation.Crown Crown.Monarch) PlayerRef.Candidate)) Comparison.AtLeast (Quantity.Literal 1))))
       " {\"type\":\"PlayerWho\",\"value\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"IsMonarch\",\"value\":{\"player\":{\"type\":\"Candidate\"}}},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":1}}}} "
   Spec.it s "has a schema" $ Common.assertHasSchema s AttackerTarget.codec

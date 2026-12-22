@@ -45,16 +45,18 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.Zone as Zone
 
--- CR 113.6m's clauses taken together, over every zone an ability's cost or
--- effect moves its object out of: each one says the ability "functions only in
--- that zone", and every one applies. Nothing when no zone is named, leaving the
--- caller's default; that zone when all name the same one; the empty set,
--- functioning nowhere, when two name different zones.
-conjoin :: Set.Set Zone.Zone -> Maybe (Set.Set Zone.Zone)
-conjoin named
-  | Set.null named = Nothing
-  | Set.size named == 1 = Just named
-  | otherwise = Just Set.empty
+-- CR 113.6b's and CR 113.6m's clauses taken together, each the zones it says the
+-- ability functions only in: every clause applies, so their intersection.
+-- Nothing when there is no clause, leaving the caller's default; the empty set,
+-- functioning nowhere, when two clauses share no zone.
+conjoin :: [Set.Set Zone.Zone] -> Maybe (Set.Set Zone.Zone)
+conjoin clauses = case clauses of
+  [] -> Nothing
+  first : rest -> Just (Foldable.foldl' Set.intersection first rest)
+
+-- CR 113.6m's clauses, one per zone named: each says "only in that zone".
+onlyIn :: Set.Set Zone.Zone -> [Set.Set Zone.Zone]
+onlyIn = fmap Set.singleton . Set.toList
 
 -- CR 113.6m: "an ability whose cost or effect specifies that it moves the object
 -- it's on out of a particular zone". Empty for an effect that specifies no

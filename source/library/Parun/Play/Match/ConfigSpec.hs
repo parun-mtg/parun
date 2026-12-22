@@ -39,13 +39,13 @@ spec s =
               s
               (fmap (\(flag, word) -> completed ["match", flag, word]) [("--method", ""), ("--playout", "2="), ("--level", "1=m"), ("--persona", ""), ("--search", "")])
               [ Reply.MkCandidates ["flat", "tree"],
-                Reply.MkCandidates ["2=random", "2=greedy", "2=polar", "2=classified"],
+                Reply.MkCandidates ["2=random", "2=greedy", "2=polar", "2=classified", "2=tactical"],
                 Reply.MkCandidates ["1=medium"],
                 Reply.MkCandidates ["balanced", "aggro", "control"],
                 Reply.MkCandidates ["1", "2"]
               ]
           Spec.it s "reads every name it completes" $
-            Spec.assertEq s (fmap Config.methodNamed ["flat", "tree"], fmap Config.playoutNamed ["random", "greedy", "polar", "classified"]) (fmap Just [minBound .. maxBound], fmap Just [minBound .. maxBound])
+            Spec.assertEq s (fmap Config.methodNamed ["flat", "tree"], fmap Config.playoutNamed ["random", "greedy", "polar", "classified", "tactical"]) (fmap Just [minBound .. maxBound], fmap Just [minBound .. maxBound])
           Spec.it s "completes a deck, a format and a weights file" $
             Spec.assertEq s (fmap completed [["match", ""], ["match", "--pool", "p"], ["match", "--weights", "1=w"]]) [Reply.MkFiles "", Reply.MkCandidates ["pauper"], Reply.MkFiles "1="]
         Spec.describe s "fromFlags" $ do
@@ -61,8 +61,8 @@ spec s =
           Spec.it s "sets each budget flag in every seat" $
             Spec.assertEq
               s
-              (fmap (Map.lookup 1 . MatchOptions.budgets) $ options [Flag.Samples "3", Flag.Turns "1", Flag.Cutoff "9", Flag.Playout "random", Flag.Method "tree", Flag.Candidates "5", Flag.Mistakes "10"])
-              (Right (Just MatchOptions.budget {SearchBudget.samples = 3, SearchBudget.turns = 1, SearchBudget.prompts = 9, SearchBudget.playout = Playout.Random, SearchBudget.method = SearchMethod.InformationSet, SearchBudget.candidates = 5, SearchBudget.mistakes = 10}))
+              (fmap (Map.lookup 1 . MatchOptions.budgets) $ options [Flag.Samples "3", Flag.Turns "1", Flag.Cutoff "9", Flag.Playout "random", Flag.Method "tree", Flag.Candidates "5", Flag.Mistakes "10", Flag.Margin "3", Flag.Finals "7"])
+              (Right (Just MatchOptions.budget {SearchBudget.samples = 3, SearchBudget.turns = 1, SearchBudget.prompts = 9, SearchBudget.playout = Playout.Random, SearchBudget.method = SearchMethod.InformationSet, SearchBudget.candidates = 5, SearchBudget.mistakes = 10, SearchBudget.margin = 3, SearchBudget.finals = 7}))
           Spec.it s "sets a budget flag with a seat in that seat alone" $
             Spec.assertEq
               s
@@ -81,17 +81,19 @@ spec s =
           Spec.it s "refuses each flag's bad argument in its own words" $
             Spec.assertEq
               s
-              (fmap (\f -> Either.fromLeft "accepted" (configured [f] ["a.txt", "b.txt"])) [Flag.Seed "x", Flag.Games "many", Flag.Search "3", Flag.Samples "0", Flag.Turns "3=1", Flag.Cutoff "-", Flag.Playout "smart", Flag.Method "deep", Flag.Candidates "x", Flag.Mistakes "101", Flag.Level "impossible", Flag.Persona "timid"])
+              (fmap (\f -> Either.fromLeft "accepted" (configured [f] ["a.txt", "b.txt"])) [Flag.Seed "x", Flag.Games "many", Flag.Search "3", Flag.Samples "0", Flag.Turns "3=1", Flag.Cutoff "-", Flag.Playout "smart", Flag.Method "deep", Flag.Candidates "x", Flag.Mistakes "101", Flag.Margin "wide", Flag.Finals "all", Flag.Level "impossible", Flag.Persona "timid"])
               [ "not a seed: x",
                 "not a number of games: many",
                 "not a seat: 3",
                 "not a number of samples: 0",
                 "not a number of turns: 3=1",
                 "not a number of prompts: -",
-                "not a playout policy, random, greedy, polar or classified: smart",
+                "not a playout policy, random, greedy, polar, classified or tactical: smart",
                 "not a search method, flat or tree: deep",
                 "not a number of candidate worlds: x",
                 "not a percent of decisions: 101",
+                "not a number of standard errors: wide",
+                "not a number of final samples: all",
                 "not a level, easy, medium or hard: impossible",
                 "not a persona: timid"
               ]

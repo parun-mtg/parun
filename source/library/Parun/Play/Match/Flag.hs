@@ -18,6 +18,8 @@ data Flag
   | Games String
   | Help Bool
   | Level String
+  | Margin String
+  | Finals String
   | Meta FilePath
   | Method String
   | Mistakes String
@@ -46,10 +48,12 @@ flags =
     GetOpt.Option [] ["samples"] (GetOpt.ReqArg Samples "[SEAT=]N") "the search bot's playouts of each option, in every seat or in SEAT alone; 2 when absent",
     GetOpt.Option [] ["turns"] (GetOpt.ReqArg Turns "[SEAT=]N") "the turns a playout may begin after the decision's before it is cut off and its position scored, in every seat or in SEAT alone; 0 when absent, ending a playout as the next turn begins",
     GetOpt.Option [] ["cutoff"] (GetOpt.ReqArg Cutoff "[SEAT=]N") "the prompts a playout is answered before it is cut off and its position scored, in every seat or in SEAT alone; 300 when absent",
-    GetOpt.Option [] ["playout"] (GetOpt.ReqArg Playout "[SEAT=]POLICY") "who answers every seat in the search bot's playouts, random (the random bot), greedy (playing a land, else casting a permanent spell, where it can), polar (greedy, choosing targets by whether their effect harms or helps them) or classified (polar, choosing modes and payments that way too), in every seat or in SEAT alone; polar when absent",
+    GetOpt.Option [] ["playout"] (GetOpt.ReqArg Playout "[SEAT=]POLICY") "who answers every seat in the search bot's playouts, random (the random bot), greedy (playing a land, else casting a permanent spell, where it can), polar (greedy, choosing targets by whether their effect harms or helps them), classified (polar, choosing modes and payments that way too) or tactical (classified, choosing combat, discards and sacrifices by rules of thumb), and every prompt the search bot does not search, in every seat or in SEAT alone; tactical when absent",
     GetOpt.Option [] ["method"] (GetOpt.ReqArg Method "[SEAT=]METHOD") "how the search bot spends its playouts, flat (each option played out alike) or tree (one information-set tree over every seat's decisions, the playouts of every option shared by it), in every seat or in SEAT alone; flat when absent",
     GetOpt.Option [] ["candidates"] (GetOpt.ReqArg Candidates "[SEAT=]N") "the worlds the search bot deals once at a decision and weighs by how likely each made the plays its opponents made at priority, every playout's world drawn among them, in every seat or in SEAT alone; 0 when absent, each playout's world dealt fresh",
     GetOpt.Option [] ["mistakes"] (GetOpt.ReqArg Mistakes "[SEAT=]PERCENT") "the percent of the search bot's decisions at which it takes the option scored next below the best, never below a pass, in every seat or in SEAT alone; 0 when absent",
+    GetOpt.Option [] ["finals"] (GetOpt.ReqArg Finals "[SEAT=]N") "the further playouts of the options leading after the search bot's samples, in every seat or in SEAT alone; 4 when absent",
+    GetOpt.Option [] ["margin"] (GetOpt.ReqArg Margin "[SEAT=]N") "the standard errors by which the search bot must score an action above passing to take it, in every seat or in SEAT alone; 1 when absent, 0 taking any lead",
     GetOpt.Option [] ["level"] (GetOpt.ReqArg Level "[SEAT=]LEVEL") "how strongly the search bot plays, easy, medium or hard, setting its samples and mistakes (Parun.Play.Opponent), in every seat or in SEAT alone; hard when absent",
     GetOpt.Option [] ["weights"] (GetOpt.ReqArg Weights "[SEAT=]FILE") "the file of the weights the search bot scores a cut-off playout's position by (Parun.Codec.Weights), in every seat or in SEAT alone; every feature weighted 1 on each side when absent",
     GetOpt.Option [] ["persona"] (GetOpt.ReqArg Persona "[SEAT=]PERSONA") "the weights the search bot scores a cut-off playout's position by named, balanced, aggro or control (Parun.Play.Opponent), in every seat or in SEAT alone; balanced when absent",

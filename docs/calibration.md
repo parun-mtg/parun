@@ -111,6 +111,18 @@ pairings measure little until the bot plays control better; a draw over the
 ten pairings should weigh against them, or leave them out, once a full run
 confirms it.
 
+## Tactical playouts, 2026-12-22
+
+The default budget (tactical playouts, `--margin 1`, `--finals 4`) against the
+one before it (`--playout polar --margin 0 --finals 0`), each deal played twice
+with the seats swapped, over five aggro and ramp pairings of the Pauper and
+Standard decks: 29 of 46 games won. Of the 22 deals finished in both seats, it
+won 7 both ways and lost 2 both ways; the rest went to one seat. The leaning is
+its way, but 46 games do not settle it.
+
+The final samples about double a turn's thinking (3.4 seconds against 1.8, two
+games each), so `parun play` and the web client play 2 of them, not 4.
+
 ## Fitting the evaluation weights
 
 `parun fit` fits the search bot's evaluation weights (`Parun.Types.Weights`)

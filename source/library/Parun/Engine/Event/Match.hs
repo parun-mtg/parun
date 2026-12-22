@@ -86,6 +86,7 @@ import qualified Parun.Types.CoinFlipTrigger as CoinFlipTrigger
 import qualified Parun.Types.CoinFlipped as CoinFlipped
 import qualified Parun.Types.CommittedCrime as CommittedCrime
 import qualified Parun.Types.Comparison as Comparison
+import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ControlChanged as ControlChanged
 import qualified Parun.Types.ControlDirection as ControlDirection
 import qualified Parun.Types.ControlSubject as ControlSubject
@@ -279,6 +280,7 @@ attacks context board atEvent groupEvents gs bearer you trigger event = case (tr
           (AttackedSubject.NamedBySource which, AttackTarget.OfPlayer attacked) -> Set.member attacked (SourceContext.sourcePlayersOf Projection.viewWithLastKnownAnywhere which bearer gs)
           (AttackedSubject.Source, AttackTarget.OfPlaneswalker attacked) -> attacked == bearer
           (AttackedSubject.Source, AttackTarget.OfBattle attacked) -> attacked == bearer
+          (AttackedSubject.PlayerWho condition, AttackTarget.OfPlayer attacked) -> attackedPlayerHolds context atEvent bearer condition attacked
           _ -> False
         -- The count reads only the creatures attacking this target (and for
         -- CR 508.3e only the attacking player's), so each target asks it
@@ -399,12 +401,17 @@ attackerTargetHolds context atEvent gs bearer you target d = case target of
           AttackTarget.OfPlaneswalker attacked -> admits attacked
           AttackTarget.OfBattle attacked -> admits attacked
   -- CR 508.3a names the PLAYER, so an attacked planeswalker or battle does not
-  -- count. Asked of the game the event left (CR 603.2), as
-  -- AttackerTrigger.while is, never re-checked.
+  -- count.
   AttackerTarget.PlayerWho condition -> case AttackerDeclared.target d of
-    AttackTarget.OfPlayer attacked -> Condition.holds (Projection.viewWithLastKnownAnywhere atEvent) context atEvent bearer (Condition.forCandidate attacked condition)
+    AttackTarget.OfPlayer attacked -> attackedPlayerHolds context atEvent bearer condition attacked
     AttackTarget.OfPlaneswalker _ -> False
     AttackTarget.OfBattle _ -> False
+
+-- CR 508.3a / 508.3e: whether the attacked player is one the condition holds
+-- for. Asked of the game the event left (CR 603.2), as AttackerTrigger.while
+-- is, never re-checked.
+attackedPlayerHolds :: Filter.Context -> GameState.GameState -> ObjectId.ObjectId -> Condition.Type.Condition -> PlayerId.PlayerId -> Bool
+attackedPlayerHolds context atEvent bearer condition attacked = Condition.holds (Projection.viewWithLastKnownAnywhere atEvent) context atEvent bearer (Condition.forCandidate attacked condition)
 
 -- CR 506.5 / 506.6 / 702.149a: whether the rest of the declaration is what the
 -- trigger asks.
@@ -3149,7 +3156,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
 -- CR 607.2d's link is resolved by reading Object.chosenColors off the BEARER,
 -- which is the object the triggered ability is on: Gauntlet of Power's "of the
 -- chosen color" means the colour its own "As this artifact enters, choose a
--- color" settled. Parun.Engine.Mana.produced resolves ManaProduction.Chosen
+-- color" settled. Parun.Engine.Production.produced resolves ManaProduction.Chosen
 -- the same way and off the same field, and a permanent with nothing chosen
 -- narrows to nothing here for that function's reason -- a colour the engine
 -- invented would be a player's choice made for them.

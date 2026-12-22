@@ -39,42 +39,45 @@
               },
               "plus": {
                 "type": "Instead",
-                "value": [
-                  {
-                    "faces": [
-                      {
-                        "colorIndicator": [
-                          "White"
-                        ],
-                        "keywords": [
-                          {
-                            "type": "Flying"
-                          },
-                          {
-                            "type": "Vigilance"
-                          }
-                        ],
-                        "name": "Angel Token",
-                        "power": {
-                          "type": "Literal",
-                          "value": 4
-                        },
-                        "toughness": {
-                          "type": "Literal",
-                          "value": 4
-                        },
-                        "typeLine": {
-                          "subtypes": [
-                            "Angel"
+                "value": {
+                  "type": "OneOf",
+                  "value": [
+                    {
+                      "faces": [
+                        {
+                          "colorIndicator": [
+                            "White"
                           ],
-                          "types": [
-                            "Creature"
-                          ]
+                          "keywords": [
+                            {
+                              "type": "Flying"
+                            },
+                            {
+                              "type": "Vigilance"
+                            }
+                          ],
+                          "name": "Angel Token",
+                          "power": {
+                            "type": "Literal",
+                            "value": 4
+                          },
+                          "toughness": {
+                            "type": "Literal",
+                            "value": 4
+                          },
+                          "typeLine": {
+                            "subtypes": [
+                              "Angel"
+                            ],
+                            "types": [
+                              "Creature"
+                            ]
+                          }
                         }
-                      }
-                    ]
-                  }
-                ]
+                      ]
+                    }
+                  ]
+                }
               }
             }
           }

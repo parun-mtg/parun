@@ -53,7 +53,7 @@ import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Fragmented as Fragmented
 import qualified Parun.Engine.Interchangeable as Interchangeable
 import qualified Parun.Engine.Interchangeable.Mentions as Mentions
-import qualified Parun.Engine.Mana as Mana
+import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Word64 as Word64
@@ -535,7 +535,7 @@ activates oid action = case action of
 -- The way of tapping a source that yields `wanted`, or the head of the offer.
 yielding :: ManaType.ManaType -> NonEmpty.NonEmpty ManaOption.ManaOption -> ManaOption.ManaOption
 yielding wanted candidates =
-  Maybe.fromMaybe (NonEmpty.head candidates) (Foldable.find (Foldable.any ((== wanted) . ManaUnit.manaType) . Mana.yieldUnits) (NonEmpty.toList candidates))
+  Maybe.fromMaybe (NonEmpty.head candidates) (Foldable.find (Foldable.any ((== wanted) . ManaUnit.manaType) . Production.yieldUnits) (NonEmpty.toList candidates))
 
 -- alice, active in her precombat main phase with an empty pool, controls
 -- Shadowspear and Birds of Paradise; bob controls a Synthetic Rouser. alice

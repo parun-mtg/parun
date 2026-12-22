@@ -51,6 +51,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.RollTotalsThisTurn as RollTotalsThisTurn
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.SpellTally as SpellTally
 import qualified Parun.Types.TimesHappened as TimesHappened
 import qualified Parun.Types.TurnKind as TurnKind
@@ -147,9 +148,9 @@ data Quantity
     StartingDeckSize PlayerRef.PlayerRef
   | -- | CR 702.179: that player's speed; no speed reads 0 (CR 702.179f).
     Speed PlayerRef.PlayerRef
-  | -- | CR 726.1: 1 if that player holds the crown, else 0; no holder reads 0
-    -- (CR 726.5).
-    IsMonarch (Crowned.Crowned PlayerRef.PlayerRef)
+  | -- | CR 726.1 / 727.1: 1 if that player holds the designation, else 0; no
+    -- holder reads 0 (CR 726.5).
+    IsMonarch (Crowned.Crowned SoleDesignation.SoleDesignation PlayerRef.PlayerRef)
   | -- | How many unfired one-time boons that player has (Tenacious Pup's
     -- ruling): their delayed triggers marked DelayedKind.OneTimeBoon.
     Boons PlayerRef.PlayerRef
@@ -251,6 +252,8 @@ data Quantity
     ChosenColorsItIs
   | -- | CR 607.2d / 607.2g: the number last chosen for the source, or the life paid as it entered or with it, undefined (CR 607.5a) being 0 (CR 107.2). Read off Filter.Context.sourceChosenNumber (Shapeshifter, Phyrexian Processor, Maralen of the Mornsong Avatar); with a reference, CR 608.2d's number the one player it names last chose for the source (Object.chosenNumberBy; Menacing Ogre).
     ChosenNumber (Maybe PlayerRef.PlayerRef)
+  | -- | CR 607.2d / 607.2e: how many subtypes the object this quantity is evaluated against has had chosen or noted for it, none reading 0 (Volo, Itinerant Scholar).
+    ChosenSubtypes
   | -- | CR 607.2e: the number last noted for the source (Noted.NotedNumber; Sigarda's Splendor); with a reference, CR 607.1's running total for the one player it names (Noted.NotedTally; Soulgorger Orgg). Undefined (CR 607.5a) answers nothing.
     NotedNumber (Maybe PlayerRef.PlayerRef)
   | -- | CR 601.2h \/ 702.191a: how many mana were spent to pay for the object this

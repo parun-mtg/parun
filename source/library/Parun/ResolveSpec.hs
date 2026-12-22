@@ -67,9 +67,13 @@ import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastRepetition as CastRepetition
 import qualified Parun.Types.ChangeText as ChangeText
+import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChooseCardName as ChooseCardName
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
+import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
+import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorSpread as ColorSpread
@@ -147,6 +151,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.QualityChooser as QualityChooser
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Replace as Replace
@@ -166,6 +171,7 @@ import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TargetSlot as TargetSlot
@@ -475,6 +481,13 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
         named among = Resolve.slotsOf (Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.Type.And []) among CardSelection.ByChoice EarlierChoices.Forgotten))
     Spec.assertEqWith s "the among slot is a read" (named (Just slot)) (Map.singleton slot SlotArity.Many)
     Spec.assertEqWith s "and every name reads none" (named Nothing) Map.empty
+  -- The same fence for ChooseQuality's "among" slot (Volo's Journal).
+  Spec.it s "CR 205.3m slotsOf reads the slot a ChooseQuality draws subtypes from" $ do
+    let slot = SlotName.MkSlotName (Text.pack "thatSpell")
+        quality = ChosenQuality.Subtype ChoiceOrdinal.Latest ChoiceDistinct.Distinct SubtypeFamily.CreatureType [] Nothing
+        named among = Resolve.slotsOf (Effect.ChooseQuality (ChooseQuality.MkChooseQuality quality True False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You)) among))
+    Spec.assertEqWith s "the among slot is a read" (named (Just slot)) (Map.singleton slot SlotArity.Many)
+    Spec.assertEqWith s "and the whole family reads none" (named Nothing) Map.empty
   -- The same fence for CR 509.4's blocking rider, which the MoveToZone arm reads
   -- since Aetherplasm. Asserted here because the POOL cannot observe it: the
   -- dataflow lint's equality has Mode.targetSlots on its right, which is empty
@@ -517,7 +530,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     Spec.assertEqWith s "add mana of any color" (ManaAbility.manaProduced (Effect.AddMana anyColor)) (Just anyColor)
     -- The WHOLE instruction and not its ManaProduction alone, which is what CR
     -- 605.3b's inline payment needs to stamp CR 106.6's restriction onto the
-    -- units it adds (Mana.manaOptionsOfGiven). Mishra's Workshop is the
+    -- units it adds (Production.manaOptionsOfGiven). Mishra's Workshop is the
     -- printing, and Parun.ManaSpec's group of that name is where it is paid.
     let restricted = ManaAddition.MkManaAddition (PlayerRef.Relative PlayerRelation.You) (ManaProduction.AnyColor ColorSpread.OneColor) (Quantity.Literal 1) ManaRetention.Ordinary (Just (ManaRestriction.onlyCasts (Filter.Type.HasCardType CardType.Artifact))) Nothing Nothing False
     Spec.assertEqWith s "a spending restriction rides along" (ManaAbility.manaProduced (Effect.AddMana restricted)) (Just restricted)

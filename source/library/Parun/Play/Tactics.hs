@@ -1,0 +1,328 @@
+{-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+
+-- | Rules of thumb for the prompts the search bot (Parun.Play.Search) does
+-- not search, cheap enough to answer every seat's in a playout: combat, and
+-- which card or permanent is worth most. They read what every player may see
+-- (CR 400.2) and the chooser's own hand, by generic characteristics, never by
+-- an effect's identity. A heuristic, not a rule: nothing in the rules core
+-- reads it. Parun.TacticsSpec's boards are the proof.
+module Parun.Play.Tactics where
+
+import qualified Control.Monad as Monad
+import qualified Data.Bifunctor as Bifunctor
+import qualified Data.Foldable as Foldable
+import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
+import qualified Data.List.NonEmpty as NonEmpty
+import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
+import qualified Data.Ord as Ord
+import qualified Data.Set as Set
+import qualified Numeric.Natural as Natural.Type
+import qualified Parun.Engine.Combat as Combat
+import qualified Parun.Engine.Damage as Damage
+import qualified Parun.Engine.Driver as Driver
+import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Projection as Projection
+import qualified Parun.Engine.Projection.View as Projection.View
+import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Types.Asked as Asked
+import qualified Parun.Types.AttackTarget as AttackTarget
+import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.Combat as Combat.Type
+import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.OptionalDecision as OptionalDecision
+import qualified Parun.Types.Player as Player
+import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.ProjectedCharacteristics as PC
+import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.TapState as TapState
+import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.Zone as Zone
+
+-- | The answer a rule of thumb gives a prompt its player decides for
+-- themselves, Nothing where none does.
+judged :: Asked.Asked GameState.GameState r -> Maybe r
+judged asked =
+  let gs = Asked.game asked
+      prompt = Asked.prompt asked
+   in if Driver.deciderOf prompt /= Driver.subjectOf prompt
+        then Nothing
+        else case prompt of
+          Prompt.DeclareAttackers _ pid offered -> Just (attackers pid offered gs)
+          Prompt.DeclareBlockers _ pid candidates _ -> Just (blockers pid candidates gs)
+          Prompt.DeclareBands {} -> Just []
+          Prompt.AssignCombatDamage _ _ _ thresholds paid lethal power -> assignment thresholds paid lethal power gs
+          Prompt.ChooseDiscard _ pid cards count _ -> Just (List.genericTake count (leastWanted pid cards gs))
+          Prompt.Bottom _ pid cards count -> Just (List.genericTake count (leastWanted pid cards gs))
+          Prompt.ChooseScry _ pid cards -> Just (sifted pid cards gs)
+          Prompt.ChooseSurveil _ pid cards -> Just (sifted pid cards gs)
+          Prompt.ChooseFateseal _ _ owner cards -> let (unwanted, wanted) = sifted owner cards gs in Just (wanted, reverse unwanted)
+          Prompt.ChooseExplore _ pid _ card -> Just (if wants pid gs card then OptionalDecision.Declines else OptionalDecision.Exercises)
+          Prompt.ChooseClash _ pid _ card _ _ -> Just (if wants pid gs card then LibraryPosition.Top else LibraryPosition.Bottom)
+          Prompt.ChoosePayLifeOnEntry _ pid _ amount -> Just (if lifeOf pid gs - toInteger amount >= frail then OptionalDecision.Exercises else OptionalDecision.Declines)
+          Prompt.ChooseRevealOnEntry _ _ _ candidates -> Just (Just (NonEmpty.head candidates))
+          Prompt.ChooseSacrifices _ _ _ candidates count _ -> Just (cheapest count candidates gs)
+          Prompt.ChooseReturns _ _ _ candidates count -> Just (cheapest count candidates gs)
+          Prompt.ChooseTaps _ _ _ TapState.Tapped candidates count -> Just (cheapest count candidates gs)
+          Prompt.ChooseBlight _ _ _ candidates -> Just (Foldable.minimumBy (Ord.comparing (worthOf gs)) candidates)
+          Prompt.ChooseBolster _ _ _ candidates -> Just (dearest candidates gs)
+          Prompt.ChooseLegend _ _ candidates -> Just (dearest candidates gs)
+          Prompt.ChooseCopyTarget _ _ _ candidates -> Just (fmap (\some -> dearest some gs) (NonEmpty.nonEmpty candidates))
+          Prompt.ChooseCardInGraveyard _ pid _ candidates _ -> Just (prized pid candidates gs)
+          Prompt.ChooseCardFromAmong _ pid _ candidates -> Just (prized pid candidates gs)
+          Prompt.Search _ pid cards most -> Just (List.genericTake most (reverse (leastWanted pid cards gs)))
+          _ -> Nothing
+
+-- | The life total below which a player's life is guarded.
+frail :: Integer
+frail = 6
+
+-- | A player's life total (CR 119.1).
+lifeOf :: PlayerId.PlayerId -> GameState.GameState -> Integer
+lifeOf pid gs = maybe 0 Player.life (Map.lookup pid (GameState.players gs))
+
+-- | A creature as combat reads it.
+data Fighter = MkFighter
+  { -- | The creature.
+    creature :: ObjectId.ObjectId,
+    -- | CR 510.1a: the damage it deals each time it does.
+    strikes :: Integer,
+    -- | CR 120.6: the damage it takes yet to destroy it.
+    endures :: Integer,
+    -- | What it is worth ('worth').
+    price :: Integer,
+    -- | Its keywords.
+    has :: Keyword.Keyword -> Bool
+  }
+
+-- | The creature as combat reads it, from the board projected.
+fighter :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> ObjectId.ObjectId -> Fighter
+fighter board gs oid =
+  let pc = Maybe.fromMaybe (Projection.project oid gs) (Map.lookup oid board)
+      marked = maybe 0 (toInteger . Object.damage) (Game.lookupObject oid gs)
+   in MkFighter
+        { creature = oid,
+          strikes = max 0 (Maybe.fromMaybe 0 (PC.power pc)),
+          endures = Maybe.fromMaybe 0 (Projection.lethalDamageMeasure pc) - marked,
+          price = worth pc,
+          has = \keyword -> Map.member keyword (PC.keywords pc)
+        }
+
+-- | The damage a creature deals over a combat, CR 702.4b's two steps counted.
+dealt :: Fighter -> Integer
+dealt x = if has x Keyword.DoubleStrike then 2 * strikes x else strikes x
+
+-- | Which of two creatures fighting die, CR 702.7b's first strike read.
+bout :: Fighter -> Fighter -> (Bool, Bool)
+bout one two =
+  let early x = has x Keyword.FirstStrike || has x Keyword.DoubleStrike
+      -- CR 702.12b: an indestructible creature is not destroyed.
+      slays damage x y = not (has y Keyword.Indestructible) && damage > 0 && (damage >= endures y || has x Keyword.Deathtouch)
+      first x y = early x && not (early y) && slays (strikes x) x y
+   in (slays (dealt two) two one && not (first one two), slays (dealt one) one two && not (first two one))
+
+-- | Whether CR 509.1b's evasion abilities let `blocker` block `attacker`.
+blockable :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> Fighter -> Fighter -> Bool
+blockable board gs attacker blocker =
+  Foldable.all
+    (\allows -> allows board (creature blocker) (creature attacker) gs)
+    [ Combat.evasionAllowsGiven,
+      Combat.fearAllowsGiven,
+      Combat.intimidateAllowsGiven,
+      \pcs -> Combat.shadowAllowsGiven pcs Set.empty,
+      Combat.horsemanshipAllowsGiven,
+      Combat.skulkAllowsGiven
+    ]
+
+-- | The attackers declared (CR 508.1a), of those offered: every one where the
+-- damage their opponents' blockers cannot stop kills; otherwise each no single
+-- blocker beats, one trading with a creature worth as much not being beaten,
+-- less the weakest held back while the swing back would kill and holding them
+-- back averts it.
+attackers :: PlayerId.PlayerId -> [ObjectId.ObjectId] -> GameState.GameState -> [ObjectId.ObjectId]
+attackers pid offered gs =
+  let board = Projection.projectAll gs
+      grants = Projection.View.controlGrants gs
+      others = filter (/= pid) (Map.keys (GameState.players gs))
+      mine = fmap (fighter board gs) offered
+      walls = fmap (fighter board gs) (Foldable.concatMap (\x -> Combat.legalBlockers x gs) others)
+      -- Each blocker stops the strongest attacker left it can block.
+      unstopped = Foldable.foldl' (\left wall -> maybe left (\x -> List.deleteBy (\a b -> creature a == creature b) x left) (Foldable.find (\x -> blockable board gs x wall) left)) (List.sortOn (Ord.Down . dealt) mine) walls
+      lethal = Foldable.any (\x -> Foldable.sum (fmap dealt unstopped) >= lifeOf x gs) others
+      beaten x wall =
+        let (dies, slain) = bout x wall
+         in blockable board gs x wall && dies && not (slain && price wall >= price x)
+      willing = List.sortOn strikes (filter (\x -> strikes x > 0 && not (Foldable.any (beaten x) walls)) mine)
+      creatures owner = do
+        (oid, pc) <- Map.toList board
+        Monad.guard (Set.member CardType.Creature (PC.cardTypes pc))
+        Monad.guard (Projection.View.controllerOfGiven grants oid gs == Just owner)
+        pure (fighter board gs oid)
+      theirs = List.sortOn (Ord.Down . dealt) (Foldable.concatMap creatures others)
+      untapped oid = fmap Object.tapped (Game.lookupObject oid gs) == Just TapState.Untapped
+      home sent = Foldable.length (filter (\x -> untapped (creature x) && (has x Keyword.Vigilance || Foldable.notElem (creature x) (fmap creature sent))) (creatures pid))
+      safe sent = Foldable.sum (fmap dealt (drop (home sent) theirs)) < lifeOf pid gs
+   in if lethal
+        then offered
+        else fmap creature (Maybe.fromMaybe willing (Foldable.find safe (List.tails willing)))
+
+-- | The blockers declared (CR 509.1a), of those offered beside the attackers
+-- each may block: the strongest attacker first, each blocked by the creature
+-- faring best against it where that is worth its while, else by two that
+-- destroy it for less than it is worth; then, while the damage left would
+-- kill, by the creature worth least, two against menace (CR 702.111b).
+blockers :: PlayerId.PlayerId -> [(ObjectId.ObjectId, [ObjectId.ObjectId])] -> GameState.GameState -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId)
+blockers pid candidates gs =
+  let board = Projection.projectAll gs
+      declared = Combat.Type.attackers (TurnRegisters.combat (GameState.turn gs))
+      incoming = List.sortOn (Ord.Down . dealt) (fmap (fighter board gs) (Map.keys declared))
+      -- The damage an attacker deals the player unblocked.
+      threat x = if Map.lookup (creature x) declared == Just (AttackTarget.OfPlayer pid) then dealt x else 0
+      life = lifeOf pid gs
+      pressed = life - Foldable.sum (fmap threat incoming) < frail
+      saved x = if pressed then 3 * threat x else threat x
+      mine = fmap (Bifunctor.bimap (fighter board gs) Set.fromList) candidates
+      free taken x = do
+        (blocker, allowed) <- mine
+        Monad.guard (Map.notMember (creature blocker) taken)
+        Monad.guard (Set.member (creature x) allowed)
+        pure blocker
+      onto x = Foldable.foldl' (\taken blocker -> Map.insert (creature blocker) (Set.singleton (creature x)) taken)
+      gain x blocker = let (slain, dies) = bout x blocker in (if slain then price x else 0) - (if dies then price blocker else 0) + saved x
+      single x available = do
+        best <- NonEmpty.nonEmpty (List.sortOn (Ord.Down . gain x) available)
+        Monad.guard (gain x (NonEmpty.head best) > 0)
+        pure [NonEmpty.head best]
+      paired x available = Maybe.listToMaybe $ do
+        one : later <- List.tails (List.sortOn price available)
+        two <- later
+        let lost = Foldable.maximum (0 : fmap price (filter (snd . bout x) [one, two]))
+        Monad.guard (not (has x Keyword.Indestructible) && dealt one + dealt two >= endures x && price x + saved x > lost)
+        pure [one, two]
+      worthwhile taken x =
+        let available = free taken x
+            chosen = Foldable.asum ((Monad.guard (not (has x Keyword.Menace)) *> [single x available]) <> [paired x available])
+         in maybe taken (onto x taken) chosen
+      sound = Foldable.foldl' worthwhile Map.empty incoming
+      blocked taken = Set.unions (Map.elems taken)
+      left taken = Foldable.sum (fmap threat (filter (\x -> Set.notMember (creature x) (blocked taken)) incoming))
+      chump taken x
+        | left taken < life || threat x == 0 || Set.member (creature x) (blocked taken) = taken
+        | otherwise =
+            let needed = if has x Keyword.Menace then 2 else 1
+                spent = take needed (List.sortOn price (free taken x))
+             in if Foldable.length spent == needed then onto x taken spent else taken
+   in Foldable.foldl' chump sound incoming
+
+-- | A creature's combat damage divided (CR 510.1c-d): the damage left to
+-- destroy each creature it can, the one worth most first, and what remains to
+-- the player or permanent attacked where CR 702.19b's gates are cleared, else
+-- to the first; Nothing where that clears no gate.
+assignment :: Map.Map Recipient.Recipient Natural.Type.Natural -> Map.Map Recipient.Recipient Natural.Type.Natural -> Map.Map Recipient.Recipient Natural.Type.Natural -> Natural.Type.Natural -> GameState.GameState -> Maybe (Map.Map Recipient.Recipient Natural.Type.Natural)
+assignment thresholds paid lethal power gs =
+  let priced r = maybe 0 (worthOf gs) (Recipient.objectOf r)
+      (fought, past) = List.partition (\r -> Damage.tier r == 0) (Map.keys thresholds)
+      ranked = List.sortOn (Ord.Down . priced) fought
+      owed amounts r = Natural.minusSaturating (Map.findWithDefault 0 r amounts) (Map.findWithDefault 0 r paid)
+      spend amounts = Foldable.foldl' (\(remaining, given) r -> let due = owed amounts r in if due > 0 && due <= remaining then (remaining - due, Map.insertWith (+) r due given) else (remaining, given)) (power, Map.empty)
+      -- Every gate cleared and the rest past them, where the power reaches.
+      through = do
+        farthest <- NonEmpty.nonEmpty (List.sortOn Damage.tier past)
+        let (remaining, given) = spend thresholds (ranked <> NonEmpty.init farthest)
+        Monad.guard (remaining > 0)
+        pure (Map.insertWith (+) (NonEmpty.last farthest) remaining given)
+      amongst = do
+        first <- Maybe.listToMaybe (ranked <> past)
+        let (remaining, given) = spend lethal ranked
+            rest = Maybe.fromMaybe first (Foldable.find (\r -> Map.member r given) ranked)
+        pure (if remaining > 0 then Map.insertWith (+) rest remaining given else given)
+      cleared division = Damage.wellFormedAssignment thresholds power division && Damage.tiersCleared thresholds (Map.unionWith (+) paid division) Set.empty division
+   in Foldable.find cleared (Maybe.catMaybes [through, amongst])
+
+-- | What a permanent is worth, from its characteristics: its mana value, with
+-- a creature's power, toughness and combat keywords, a land's place in its
+-- controller's mana and a planeswalker's standing abilities.
+worth :: PC.ProjectedCharacteristics -> Integer
+worth pc =
+  let is cardType = Set.member cardType (PC.cardTypes pc)
+      stat x = max 0 (Maybe.fromMaybe 0 x)
+      keywords = Natural.length (filter (\keyword -> Map.member keyword (PC.keywords pc)) [Keyword.Flying, Keyword.FirstStrike, Keyword.DoubleStrike, Keyword.Deathtouch, Keyword.Lifelink, Keyword.Trample, Keyword.Vigilance, Keyword.Indestructible, Keyword.Hexproof Nothing])
+   in Maybe.fromMaybe 0 (PC.manaValue pc)
+        + (if is CardType.Creature then 2 * stat (PC.power pc) + stat (PC.toughness pc) + 2 * toInteger keywords else 0)
+        + (if is CardType.Land then 6 else 0)
+        + (if is CardType.Planeswalker then 6 else 0)
+
+-- | An object's 'worth' as it stands.
+worthOf :: GameState.GameState -> ObjectId.ObjectId -> Integer
+worthOf gs oid = worth (Projection.project oid gs)
+
+-- | So many of the permanents, those worth least.
+cheapest :: Natural.Type.Natural -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
+cheapest count candidates gs = Set.fromList (List.genericTake count (List.sortOn (worthOf gs) candidates))
+
+-- | The permanent worth most.
+dearest :: NonEmpty.NonEmpty ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId
+dearest candidates gs = Foldable.maximumBy (Ord.comparing (worthOf gs)) candidates
+
+-- | The object `pid` would rather take: their own card by 'leastWanted', any
+-- other object by 'worth', no land among cards.
+prized :: PlayerId.PlayerId -> NonEmpty.NonEmpty ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId
+prized pid candidates gs =
+  let carded oid = maybe False (\object -> Object.owner object == pid && Object.zone object /= Zone.Battlefield) (Game.lookupObject oid gs)
+   in if Foldable.all carded candidates
+        then NonEmpty.last (NonEmpty.head candidates :| leastWanted pid (NonEmpty.toList candidates) gs)
+        else dearest candidates gs
+
+-- | How many lands `pid` controls, and how many are in their hand.
+landsOf :: PlayerId.PlayerId -> GameState.GameState -> (Integer, Integer)
+landsOf pid gs =
+  let count = toInteger . Foldable.length . filter (\oid -> isLand (Projection.project oid gs))
+      controlled = filter (\oid -> Projection.View.controllerOf oid gs == Just pid) (Set.toList (GameState.battlefield gs))
+   in (count controlled, count (Foldable.toList (Map.findWithDefault mempty pid (GameState.hand gs))))
+
+-- | Whether a card is a land (CR 205.2a).
+isLand :: PC.ProjectedCharacteristics -> Bool
+isLand = Set.member CardType.Land . PC.cardTypes
+
+-- | The cards in the order `pid` would give them up: a land beyond the sixth
+-- first, a spell the lands in play and hand are far from casting early, and
+-- the first three lands last.
+leastWanted :: PlayerId.PlayerId -> [ObjectId.ObjectId] -> GameState.GameState -> [ObjectId.ObjectId]
+leastWanted pid cards gs =
+  let (out, held) = landsOf pid gs
+      projected = fmap (\oid -> (oid, Projection.project oid gs)) cards
+      (lands, spells) = List.partition (isLand . snd) projected
+      -- Of the lands offered, each counts one more in play than the last.
+      landed = zipWith (\n (oid, _) -> (land n, oid)) [out ..] lands
+      land n
+        | n < 3 = 100
+        | n < 5 = 27
+        | n < 6 = 15
+        | otherwise = 1
+      spell value
+        | value <= out + held + 1 = 20 + 2 * value
+        | otherwise = max 2 (20 - 4 * (value - out - held))
+   in fmap snd (List.sortOn fst (landed <> fmap (\(oid, pc) -> (spell (Maybe.fromMaybe 0 (PC.manaValue pc)), oid)) spells))
+
+-- | Whether `pid` would rather draw the card than the next one: a land until
+-- five are in play and hand, a spell once three are and it is within two of
+-- being cast.
+wants :: PlayerId.PlayerId -> GameState.GameState -> ObjectId.ObjectId -> Bool
+wants pid gs oid =
+  let (out, held) = landsOf pid gs
+      pc = Projection.project oid gs
+   in if isLand pc
+        then out + held < 5
+        else out + held >= 3 && Maybe.fromMaybe 0 (PC.manaValue pc) <= out + held + 2
+
+-- | The cards looked at parted (CR 701.22a, 701.25a): those not 'wants', then
+-- the rest, the one wanted most on top.
+sifted :: PlayerId.PlayerId -> [ObjectId.ObjectId] -> GameState.GameState -> ([ObjectId.ObjectId], [ObjectId.ObjectId])
+sifted pid cards gs = let (kept, unwanted) = List.partition (wants pid gs) cards in (unwanted, reverse (leastWanted pid kept gs))

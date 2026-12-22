@@ -22,6 +22,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Scope as Scope
+import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Zone as Zone
 
@@ -51,7 +52,7 @@ spec s = Spec.describe s "Parun.Codec.BlockPermission" $ do
       ( BlockPermission.MkBlockPermission
           (Affected.Matching Filter.IsSource)
           (Just (Quantity.Literal 1))
-          (Just (Condition.Compares (Compares.MkCompares (Quantity.IsMonarch (Crowned.MkCrowned Crown.Monarch (PlayerRef.Relative PlayerRelation.You))) Comparison.AtLeast (Quantity.Literal 1))))
+          (Just (Condition.Compares (Compares.MkCompares (Quantity.IsMonarch (Crowned.MkCrowned (SoleDesignation.Crown Crown.Monarch) (PlayerRef.Relative PlayerRelation.You))) Comparison.AtLeast (Quantity.Literal 1))))
       )
       " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}},\"additional\":{\"type\":\"Literal\",\"value\":1},\"while\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"IsMonarch\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":1}}}} "
   -- Kemba's Legion's: the arity itself is counted (CR 301.5a), so "additional"

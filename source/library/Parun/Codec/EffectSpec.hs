@@ -2642,7 +2642,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom (PlayerScope.Related PlayerRelation.Opponent) (SlotName.MkSlotName (Text.pack "opponent"))))
+      (Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom (PlayerScope.Related PlayerRelation.Opponent) (SlotName.MkSlotName (Text.pack "opponent")) Nothing))
       " {\"type\":\"ChoosePlayerAtRandom\",\"value\":{\"scope\":{\"type\":\"Opponent\"},\"slot\":\"opponent\"}} "
   Spec.it s "ChooseDamageSource" $
     Common.assertJsonCodec
@@ -2776,7 +2776,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing) False False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You))))
+      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing) False False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You)) Nothing))
       " {\"type\":\"ChooseQuality\",\"value\":{\"quality\":{\"type\":\"Colors\",\"value\":{\"least\":1,\"most\":1}}}} "
   -- Shapeshifter: a choice its static ability reads.
   Spec.it s "ChooseQuality linked" $
@@ -2784,7 +2784,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Number 0 (Just 7) CardSelection.ByChoice ChoiceDistinct.MayRepeat) True False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You))))
+      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Number 0 (Just 7) CardSelection.ByChoice ChoiceDistinct.MayRepeat) True False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You)) Nothing))
       " {\"type\":\"ChooseQuality\",\"value\":{\"linked\":true,\"quality\":{\"type\":\"Number\",\"value\":{\"least\":0,\"most\":7}}}} "
   -- A Killer Among Us: a secret choice.
   Spec.it s "ChooseQuality secret" $
@@ -2792,7 +2792,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Number 0 (Just 7) CardSelection.ByChoice ChoiceDistinct.MayRepeat) True True (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You))))
+      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Number 0 (Just 7) CardSelection.ByChoice ChoiceDistinct.MayRepeat) True True (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You)) Nothing))
       " {\"type\":\"ChooseQuality\",\"value\":{\"linked\":true,\"quality\":{\"type\":\"Number\",\"value\":{\"least\":0,\"most\":7}},\"secret\":true}} "
   -- Two Streams Facility: each player chooses a word.
   Spec.it s "ChooseQuality by each player" $
@@ -2800,7 +2800,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Word (Text.pack "a" :| [Text.pack "b"])) True False (QualityChooser.EachPlayer (PlayerRef.Relative PlayerRelation.AnyPlayer) ChoiceDistinct.MayRepeat)))
+      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Word (Text.pack "a" :| [Text.pack "b"])) True False (QualityChooser.EachPlayer (PlayerRef.Relative PlayerRelation.AnyPlayer) ChoiceDistinct.MayRepeat) Nothing))
       " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":{}},\"linked\":true,\"quality\":{\"type\":\"Word\",\"value\":[\"a\",\"b\"]}}} "
   -- Harsh Mercy: each player chooses a creature type.
   Spec.it s "ChooseQuality of a subtype by each player" $
@@ -2808,8 +2808,21 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.CreatureType [] Nothing) False False (QualityChooser.EachPlayer (PlayerRef.Relative PlayerRelation.AnyPlayer) ChoiceDistinct.MayRepeat)))
+      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.CreatureType [] Nothing) False False (QualityChooser.EachPlayer (PlayerRef.Relative PlayerRelation.AnyPlayer) ChoiceDistinct.MayRepeat) Nothing))
       " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":{}},\"quality\":{\"type\":\"Subtype\",\"value\":{\"family\":\"CreatureType\"}}}} "
+  -- Volo's Journal: one of the cast spell's creature types not noted yet.
+  Spec.it s "ChooseQuality of a subtype among a slot's" $
+    Common.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Subtype ChoiceOrdinal.Latest ChoiceDistinct.Distinct SubtypeFamily.CreatureType [] Nothing) True False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You)) (Just (SlotName.MkSlotName (Text.pack "thatSpell")))))
+      " {\"type\":\"ChooseQuality\",\"value\":{\"among\":\"thatSpell\",\"linked\":true,\"quality\":{\"type\":\"Subtype\",\"value\":{\"distinct\":\"Distinct\",\"family\":\"CreatureType\",\"ordinal\":\"Latest\"}}}} "
+  Spec.it s "ChooseQuality refuses a slot confining another quality" $
+    Spec.assertBool
+      s
+      (Either.isLeft (fromJson =<< Common.parse (Text.pack " {\"type\":\"ChooseQuality\",\"value\":{\"among\":\"thatSpell\",\"quality\":{\"type\":\"Parity\"}}} ")))
+      "expected a decode failure"
   Spec.it s "ChooseQuality refuses each player choosing a second subtype" $
     Spec.assertBool
       s
@@ -2826,7 +2839,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Number 0 Nothing CardSelection.ByChoice ChoiceDistinct.MayRepeat) False True (QualityChooser.EachPlayer (PlayerRef.Relative PlayerRelation.AnyPlayer) ChoiceDistinct.MayRepeat)))
+      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Number 0 Nothing CardSelection.ByChoice ChoiceDistinct.MayRepeat) False True (QualityChooser.EachPlayer (PlayerRef.Relative PlayerRelation.AnyPlayer) ChoiceDistinct.MayRepeat) Nothing))
       " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":{}},\"quality\":{\"type\":\"Number\",\"value\":{\"least\":0}},\"secret\":true}} "
   Spec.it s "ChooseQuality refuses each player choosing a number in the open" $
     Spec.assertBool
@@ -3089,33 +3102,40 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       (Effect.ChooseNewTargets (ChooseNewTargets.MkChooseNewTargets (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "winner")))))
       " {\"type\":\"ChooseNewTargets\",\"value\":{\"chooser\":{\"type\":\"InSlot\",\"value\":\"winner\"},\"objects\":{\"type\":\"InSlot\",\"value\":\"spell\"}}} "
   -- CR 115.7a / 115.7b: Deflection's "change the target of target spell",
-  -- Mizzium Meddler's "change a target ... to this creature", and Ricochet's
-  -- "to the player with the lowest result".
-  Spec.it s "ChangeTargets round-trips each count, with and without a named new target, by choice or at random" $ do
+  -- Mizzium Meddler's "change a target ... to this creature", Ricochet's
+  -- "to the player with the lowest result", and a barred player, Chef's Kiss's
+  -- "can't be you".
+  Spec.it s "ChangeTargets round-trips each count, with and without a named or a barred new target, by choice or at random" $ do
     Common.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.ChangeTargets (ChangeTargets.MkChangeTargets (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) ChangeCount.Every Nothing CardSelection.AtRandom))
+      (Effect.ChangeTargets (ChangeTargets.MkChangeTargets (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) ChangeCount.Every Nothing [] CardSelection.AtRandom))
       " {\"type\":\"ChangeTargets\",\"value\":{\"objects\":{\"type\":\"InSlot\",\"value\":\"spell\"},\"selection\":\"AtRandom\"}} "
     Common.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.ChangeTargets (ChangeTargets.MkChangeTargets (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) ChangeCount.Every Nothing CardSelection.ByChoice))
+      (Effect.ChangeTargets (ChangeTargets.MkChangeTargets (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) ChangeCount.Every Nothing [] CardSelection.ByChoice))
       " {\"type\":\"ChangeTargets\",\"value\":{\"objects\":{\"type\":\"InSlot\",\"value\":\"spell\"}}} "
     Common.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.ChangeTargets (ChangeTargets.MkChangeTargets (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) ChangeCount.One (Just (RecipientRef.Permanents (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))))) CardSelection.ByChoice))
+      (Effect.ChangeTargets (ChangeTargets.MkChangeTargets (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) ChangeCount.One (Just (RecipientRef.Permanents (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))))) [] CardSelection.ByChoice))
       " {\"type\":\"ChangeTargets\",\"value\":{\"objects\":{\"type\":\"InSlot\",\"value\":\"spell\"},\"count\":\"One\",\"onto\":{\"type\":\"Permanents\",\"value\":{\"type\":\"InSlot\",\"value\":\"self\"}}}} "
     Common.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.ChangeTargets (ChangeTargets.MkChangeTargets (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) ChangeCount.Every (Just (RecipientRef.Players (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "lowest"))))) CardSelection.ByChoice))
+      (Effect.ChangeTargets (ChangeTargets.MkChangeTargets (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) ChangeCount.Every (Just (RecipientRef.Players (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "lowest"))))) [] CardSelection.ByChoice))
       " {\"type\":\"ChangeTargets\",\"value\":{\"objects\":{\"type\":\"InSlot\",\"value\":\"spell\"},\"onto\":{\"type\":\"Players\",\"value\":{\"type\":\"InSlot\",\"value\":\"lowest\"}}}} "
+    Common.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.ChangeTargets (ChangeTargets.MkChangeTargets (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) ChangeCount.Every Nothing [RecipientRef.Players (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "lowest")))] CardSelection.AtRandom))
+      " {\"type\":\"ChangeTargets\",\"value\":{\"objects\":{\"type\":\"InSlot\",\"value\":\"spell\"},\"barred\":[{\"type\":\"Players\",\"value\":{\"type\":\"InSlot\",\"value\":\"lowest\"}}],\"selection\":\"AtRandom\"}} "
   -- CR 701.36a: rule 701.36a fixes the quality, the count and the chooser, so
   -- the only thing an author writes is the slot binding the token.
   Spec.it s "Populate" $

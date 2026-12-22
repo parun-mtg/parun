@@ -338,7 +338,7 @@ data Prompt r where
   -- no ChooseManaSource candidate.
   PayLifeForMana :: Decider.Decider -> PlayerId.PlayerId -> Natural.Natural -> ManaType.ManaType -> Prompt OptionalDecision.OptionalDecision
   -- | CR 605.3b: which mana the source produces, as the mana ability resolves;
-  -- candidates are deduplicated by the whole option (Mana.manaOptionsOf).
+  -- candidates are deduplicated by the whole option (Production.manaOptionsOf).
   ChooseManaYield :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty ManaOption.ManaOption -> Prompt ManaOption.ManaOption
   -- | CR 601.2h: which pool unit pays one symbol of a cost, once per mana
   -- spent; elided where every way of paying leaves the same pool
@@ -762,7 +762,7 @@ data Prompt r where
   -- assembled.
   ChooseDesignation :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty Designation.Designation -> Prompt Designation.Designation
   -- | CR 105.4 / 106.3: which mana a resolving object adds when the type it
-  -- names is not settled, from Parun.Engine.Mana.produced. Also CR 616.1: which
+  -- names is not settled, from Parun.Engine.Production.produced. Also CR 616.1: which
   -- type the mana a player would lose becomes, the object one whose effect it is.
   -- Also CR 105.2c: a choice of colorless or a colour for the object
   -- (ColorlessOption.OrColorless), offered as the types naming them.

@@ -44,11 +44,11 @@ import qualified Parun.Types.SpendTrigger as SpendTrigger
 -- source (CR 603.7d-e), read through last-known information as any delayed
 -- ability's is, and nothing asks it about the mana. Properties are
 -- stamped at production time, by whichever of the two producers is adding the
--- mana: Parun.Engine.Mana.manaOptionsOfGiven for a mana ability paid inline (CR
+-- mana: Parun.Engine.Production.manaOptionsOfGiven for a mana ability paid inline (CR
 -- 605.3b), and Parun.Engine.Resolve's Effect.AddMana arm for an ability that
 -- resolves in the ordinary way (CR 605.5a) or a triggered mana ability (CR
 -- 605.4a). Both read them from the same decider,
--- Parun.Engine.Mana.productionTagsGiven. CR 106.13's transfer stamps nothing:
+-- Parun.Engine.Production.productionTagsGiven. CR 106.13's transfer stamps nothing:
 -- it moves whole units between pools (Parun.Engine.Mana.moveMana), which is how
 -- that rule's second sentence keeps every field below unchanged.
 data ManaUnit = MkManaUnit
@@ -56,7 +56,7 @@ data ManaUnit = MkManaUnit
     tags :: Set.Set ProductionTag.ProductionTag,
     -- | CR 106.4: whether the player loses this mana as a step or phase ends.
     -- Read off the ADDITION (Parun.Types.ManaAddition) rather than off the
-    -- source, and by BOTH producers -- Parun.Engine.Mana.manaOptionsOfGiven for
+    -- source, and by BOTH producers -- Parun.Engine.Production.manaOptionsOfGiven for
     -- a mana ability paid inline (Synthetic Lasting Spring) and
     -- Parun.Engine.Resolve's Effect.AddMana arm for one that resolves off the
     -- stack (Shizuko, Caller of Autumn).
@@ -72,7 +72,7 @@ data ManaUnit = MkManaUnit
     -- The producer's comes off the ADDITION (Parun.Types.ManaAddition) rather
     -- than off the source, for CR 106.6a's reason: the restriction belongs to
     -- the spell or ability that produced the mana. BOTH producers stamp it --
-    -- Parun.Engine.Mana.manaOptionsOfGiven for a mana ability paid inline
+    -- Parun.Engine.Production.manaOptionsOfGiven for a mana ability paid inline
     -- (Mishra's Workshop) and Parun.Engine.Resolve's Effect.AddMana arm for one
     -- that resolves off the stack (Geosurge). A grant the mana was taken under
     -- adds its own (Piracy, Parun.Engine.Mana.restrictUnit).
@@ -89,7 +89,7 @@ data ManaUnit = MkManaUnit
     --
     -- Stamped off the ADDITION (Parun.Types.ManaAddition) exactly as the
     -- restriction beside it is, and for CR 106.6a's same sentence. BOTH
-    -- producers stamp it -- Parun.Engine.Mana.manaOptionsOfGiven for a mana
+    -- producers stamp it -- Parun.Engine.Production.manaOptionsOfGiven for a mana
     -- ability paid inline (Boseiju, Who Shelters All) and Parun.Engine.Resolve's
     -- Effect.AddMana arm for one that resolves off the stack.
     --
@@ -117,7 +117,7 @@ data ManaUnit = MkManaUnit
     --
     -- Read by Parun.Engine.Mana.admitsUnder through
     -- Parun.Engine.SourceContext.withChoices. BOTH producers stamp it --
-    -- Parun.Engine.Mana.manaOptionsOfGiven for a mana ability paid inline and
+    -- Parun.Engine.Production.manaOptionsOfGiven for a mana ability paid inline and
     -- Parun.Engine.Resolve's Effect.AddMana arm for one that resolves off the
     -- stack.
     --
@@ -130,7 +130,7 @@ data ManaUnit = MkManaUnit
     -- produced, baked in for Filter.IsLastExiledWithSource to ask -- Ice
     -- Cauldron's "only to cast the last card exiled with this artifact". Nothing
     -- for almost every mana. Stamped by both producers off
-    -- Parun.Engine.Mana.lastExiledWith, and read by Parun.Engine.Mana.admitsUnder.
+    -- Parun.Engine.Production.lastExiledWith, and read by Parun.Engine.Mana.admitsUnder.
     --
     -- The CARD's id and not the source's, so the dangling this type's haddock
     -- warns of is the rule rather than a hazard: once the card leaves exile it is
@@ -142,7 +142,7 @@ data ManaUnit = MkManaUnit
     -- | CR 106.3: the object that produced this mana, for
     -- Filter.PaidWithManaFromSource to compare against its own source --
     -- Tecutlan, the Searing Rift's "using mana produced by Tecutlan". Stamped
-    -- by both producers off Parun.Engine.Mana.producerOf.
+    -- by both producers off Parun.Engine.Production.producerOf.
     --
     -- Nothing unless, as the mana is made, the producer's projection or any
     -- object's copiable values (a later copy effect's, CR 707.2) hold an ability

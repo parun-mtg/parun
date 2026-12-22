@@ -50,7 +50,6 @@ import qualified Parun.Engine.Exile as Exile
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
-import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
@@ -666,8 +665,7 @@ applyEffectWith runSubgame resolving source controller legal chosen effect = cau
   -- object to read.
   ability <- State.gets (Slots.resolvingAbilityName resolving)
   acquisition <- State.gets (\g -> Game.readingAcquisition resolving source g source)
-  baked <- State.gets (\g -> Mana.bakeCouldProduce legal g effect)
-  applyOneEffect runSubgame resolving source controller legal chosen baked
+  applyOneEffect runSubgame resolving source controller legal chosen effect
   State.modify' (Common.recordExiledWith ExileLink.MkExileLink {ExileLink.source = source, ExileLink.ability = ability, ExileLink.acquisition = acquisition, ExileLink.chosen = False, ExileLink.controller = Just controller, ExileLink.tokens = Set.empty} before)
   State.modify' (Common.recordCounteredWith source acquisition logged)
   State.modify' (Common.recordExilePile before)
@@ -724,7 +722,7 @@ applyOneEffect runSubgame resolving source controller legal chosen effect = case
   Effect.RestartGame payload -> Damage.restartGame performHandAction runSubgame resolving source controller legal payload
   Effect.PlaySubgame payload -> Damage.playSubgame runSubgame resolving payload
   Effect.ChoosePlayer payload -> Damage.choosePlayer resolving source controller legal payload
-  Effect.ChoosePlayerAtRandom payload -> Damage.choosePlayerAtRandom resolving source controller payload
+  Effect.ChoosePlayerAtRandom payload -> Damage.choosePlayerAtRandom resolving source controller legal payload
   Effect.ChooseDamageSource payload -> Damage.chooseDamageSource resolving source controller legal payload
   Effect.ChooseCastSpell payload -> Damage.chooseCastSpell resolving source controller legal payload
   Effect.ChoosePermanents payload -> Damage.choosePermanents resolving source controller legal payload

@@ -32,6 +32,7 @@ import qualified Parun.Engine.Modal as Modal.Engine
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Players as Players
+import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Projection
 import qualified Parun.Engine.Projection.View as Projection
@@ -1099,7 +1100,8 @@ effectPlayerRefs effect = case effect of
   -- The seat that picks -- Choose Your Champion's target opponent -- and the
   -- one whose opponents are offered (Shared Fate's drawing player).
   Effect.ChoosePlayer choice -> [ChoosePlayer.chooser choice, ChoosePlayer.perspective choice]
-  Effect.ChoosePlayerAtRandom {} -> []
+  -- The players left out -- Territorial Hellkite's, by the creature it attacked with.
+  Effect.ChoosePlayerAtRandom choice -> Maybe.maybeToList (ChoosePlayerAtRandom.excluding choice)
   Effect.ChooseDamageSource {} -> []
   Effect.ChooseCastSpell {} -> []
   -- The seat that picks -- Archfiend of Depravity's "that player" -- and the
@@ -1184,11 +1186,11 @@ effectPlayerRefs effect = case effect of
   Effect.Heal {} -> []
   -- CR 115.7d's chooser (Psychic Battle's revealer of the greatest mana value).
   Effect.ChooseNewTargets x -> [ChooseNewTargets.chooser x]
-  -- CR 115.7's player the targets change to (Ricochet).
-  Effect.ChangeTargets (ChangeTargets.MkChangeTargets _ _ onto _) -> case onto of
-    Just (RecipientRef.Players ref) -> [ref]
-    Just (RecipientRef.Permanents _) -> []
-    Nothing -> []
+  -- CR 115.7's players the targets change to (Ricochet) or may not (Chef's
+  -- Kiss).
+  Effect.ChangeTargets change -> flip foldMap (ChangeTargets.newTargetRefs change) $ \recipients -> case recipients of
+    RecipientRef.Players ref -> [ref]
+    RecipientRef.Permanents _ -> []
 
 -- CR 701.10f: whose pool a production doubles (ManaProduction.Pooled).
 productionPlayerRefs :: ManaProduction.ManaProduction -> [PlayerRef.PlayerRef]
@@ -1355,7 +1357,8 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- Sphinx's "target player").
   -- The group the names are drawn from, ChosenCardFromAmong's read.
   Effect.ChooseCardName (ChooseCardName.MkChooseCardName _ _ among _ _) -> foldMap (\y -> Map.singleton y SlotArity.Many) among
-  Effect.ChooseQuality _ -> Map.empty
+  -- The objects whose subtypes are offered, the arm above's read.
+  Effect.ChooseQuality choice -> foldMap (\y -> Map.singleton y SlotArity.Many) (ChooseQuality.among choice)
   -- No slot: the card comes from outside the game, where CR 400.11c lets nothing
   -- target and so nothing was announced (CR 601.2c).
   Effect.FromOutsideTheGame _ -> Map.empty
@@ -1671,6 +1674,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.ChoosePlayer choice -> maybe Map.empty (\slot -> Map.singleton slot SlotArity.Many) (ChoosePlayer.excluding choice)
   -- A DEFINITION only, for ChoosePlayer's reason.
   Effect.ChooseGroup _ -> Map.empty
+  -- The slot is a DEFINITION; the excluded players are effectPlayerRefs' half.
   Effect.ChoosePlayerAtRandom _ -> Map.empty
   -- The slot is a DEFINITION; the reads are the Filter's.
   Effect.ChooseDamageSource choice -> filterSlotsOf (ChooseDamageSource.filter choice)
@@ -4004,7 +4008,10 @@ effectContext gs resolving controller source legal bindings =
           -- CR 601.2h / 602.2b: what paid for the resolving object itself, an
           -- activation's record being on the ability and not its source
           -- (Object.manaSpent).
-          Filter.spentColors = spentColorsOf resolving gs
+          Filter.spentColors = spentColorsOf resolving gs,
+          -- CR 106.7, read as the instruction is followed (CR 608.2c): Mana
+          -- Web's scenarios prove it.
+          Filter.couldProduce = Production.couldProduce gs
         }
 
 -- CR 106.1a / 106.12a: a slot holding mana has that mana's colours, for Shares

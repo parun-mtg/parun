@@ -10,7 +10,7 @@ import qualified Parun.Types.TokenCopy as TokenCopy
 -- | CR 111.1: some number of tokens of one shape, as one creation event would
 -- make them. A Parun.Types.ProposedEvent.WouldCreateTokens carries a sequence
 -- of these: one lot per effect until a replacement appends another
--- (Parun.Types.TokenR.plus).
+-- or puts several in its place (Parun.Types.TokenR.plus).
 data TokenLot = MkTokenLot
   { card :: Card.Card,
     -- | CR 707.1's copy token: what it copies off the copied permanent.

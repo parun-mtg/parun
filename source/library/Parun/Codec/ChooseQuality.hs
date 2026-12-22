@@ -2,10 +2,12 @@
 
 module Parun.Codec.ChooseQuality where
 
+import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified Parun.Codec.ChosenQuality as ChosenQuality
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.QualityChooser as QualityChooser
+import qualified Parun.Codec.SlotName as SlotName
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
@@ -21,12 +23,14 @@ import qualified Parun.Types.QualityChooser as QualityChooser.Type
 -- | A bare object keyed by the record's field names, @linked@ and @secret@
 -- defaulting to False and @chooser@ to the resolving controller. Refuses each
 -- player choosing anything but a word or one subtype at the first ordinal in
--- the open, or a number in secret (ChooseQuality.chooser), and a card name,
--- which Effect.ChooseCardName chooses.
+-- the open, or a number in secret (ChooseQuality.chooser), a card name,
+-- which Effect.ChooseCardName chooses, and a slot confining anything but a
+-- subtype (ChooseQuality.among).
 codec :: Codec.Codec ChooseQuality.ChooseQuality
 codec =
   let printed choice = case (ChooseQuality.chooser choice, ChooseQuality.quality choice) of
         (_, ChosenQuality.Type.CardName _) -> Left (Text.pack "ChooseQuality: a card name chosen as an effect resolves is ChooseCardName's")
+        (_, quality) | Maybe.isJust (ChooseQuality.among choice), not (isSubtype quality) -> Left (Text.pack "ChooseQuality: a slot confines only a choice of a subtype")
         (QualityChooser.Type.Player _, _) -> Right choice
         (QualityChooser.Type.EachPlayer _ _, ChosenQuality.Type.Word _)
           | not (ChooseQuality.secret choice) -> Right choice
@@ -35,9 +39,13 @@ codec =
         (QualityChooser.Type.EachPlayer _ ChoiceDistinct.MayRepeat, ChosenQuality.Type.Number _ _ CardSelection.ByChoice ChoiceDistinct.MayRepeat)
           | ChooseQuality.secret choice -> Right choice
         (QualityChooser.Type.EachPlayer _ _, _) -> Left (Text.pack "ChooseQuality: each player chooses only a word or one subtype in the open, or a number in secret")
+      isSubtype quality = case quality of
+        ChosenQuality.Type.Subtype {} -> True
+        _ -> False
    in Fields.objectWith printed $
         ChooseQuality.MkChooseQuality
           <$> Fields.required "quality" (ChosenQuality.codec Keyword.codec) ChooseQuality.quality
           <*> Fields.defaulted "linked" False Common.boolean ChooseQuality.linked
           <*> Fields.defaulted "secret" False Common.boolean ChooseQuality.secret
           <*> Fields.defaulted "chooser" (QualityChooser.Type.Player (PlayerRef.Relative PlayerRelation.You)) QualityChooser.codec ChooseQuality.chooser
+          <*> Fields.defaulted "among" Nothing (Common.maybe SlotName.codec) ChooseQuality.among

@@ -34,6 +34,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Quotient as Quotient
 import qualified Parun.Types.Rounding as Rounding
+import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.Zone as Zone
 
 type Grammar = Reference.Grammar
@@ -102,13 +103,14 @@ condition =
           )
           (Grammar.both (Grammar.after Number.several " mana was spent to cast ") (Grammar.admitting (const (== Trigger.castSpell)) (Reference.pronoun "it")))
       -- CR 726.1.
-      monarch who = compares (Quantity.IsMonarch (Crowned.MkCrowned Crown.Monarch who))
+      monarch who = compares (Quantity.IsMonarch (Crowned.MkCrowned (SoleDesignation.Crown Crown.Monarch) who))
       -- CR 107.1: a life total is an integer, so rounding the half down loses none.
       halfLife = Condition.Compares (Compares.MkCompares (Quantity.LifeTotal Reference.you) Comparison.AtMost (Quantity.Arithmetic (Arithmetic.Quotient (Quotient.MkQuotient Rounding.Down (Quantity.StartingLifeTotal Reference.you) (Quantity.Literal 2)))))
    in Grammar.choice
         [ Grammar.exactly "it's your turn" yourTurn,
           Grammar.exactly "it's not your turn" (compares (Quantity.IsActivePlayer Reference.you) Comparison.Exactly 0),
           Grammar.exactly "you're the monarch" (monarch Reference.you Comparison.AtLeast 1),
+          Grammar.exactly "you have the initiative" (compares (Quantity.IsMonarch (Crowned.MkCrowned SoleDesignation.Initiative Reference.you)) Comparison.AtLeast 1),
           Grammar.exactly "an opponent is the monarch" (monarch (PlayerRef.Relative PlayerRelation.Opponent) Comparison.AtLeast 1),
           Grammar.exactly "there is no monarch" (monarch (PlayerRef.Relative PlayerRelation.AnyPlayer) Comparison.AtMost 0),
           Grammar.exactly "your life total is less than or equal to half your starting life total" halfLife,

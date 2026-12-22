@@ -216,6 +216,7 @@ exist and on an entry the index misses.
 - [Illusionary Terrain's two basic land types differ](illusionary-terrains-two-basic-land-types-differ.md)
 - ["That player" is every player the linked ability targeted](that-player-is-every-player-the-linked-ability-targeted.md)
 - [A linked choice made again replaces the earlier one](a-linked-choice-made-again-replaces-the-earlier-one.md)
+- [A type noted for an earlier copy of Volo's Journal is not counted](a-type-noted-for-an-earlier-copy-of-volos-journal-is-not-counted.md)
 - [A Dragon chosen for two colours gets its counters in one placement](a-dragon-chosen-for-two-colours-gets-its-counters-in-one-placement.md)
 - [A reselected attacker takes its band along](a-reselected-attacker-takes-its-band-along.md)
 - [Whether two crew power offsets add](whether-two-crew-power-offsets-add.md)

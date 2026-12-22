@@ -69,7 +69,7 @@ intrinsicMana cardTypes subtypes =
 --
 -- THE ONE READER of that for every projected view there is --
 -- Parun.Engine.Projection.View's viewOfCharacteristics, Parun.Engine.Count's
--- viewOfSnapshot and Parun.Engine.Mana.manaRoutesOfGiven -- so that
+-- viewOfSnapshot and Parun.Engine.Production.manaRoutesOfGiven -- so that
 -- Filter.HasActivatedAbility and the mana route cannot disagree about one
 -- object. CR 305.7's layer-4 strip needs no clause here: it rewrites `subtypes`,
 -- which this reads.
