@@ -17,6 +17,7 @@ import qualified Parun.Types.AttachRewrite as AttachRewrite
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.ColorWording as ColorWording
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CopyDomain as CopyDomain
 import qualified Parun.Types.CopyRecipient as CopyRecipient
@@ -297,8 +298,8 @@ spec s =
           Common.assertCodec
             s
             codec
-            (ReplacementEffect.ManaR (ManaR.MkManaR (Filter.HasSubtype Subtype.Plains) (Just (ManaInstead.OfType (ManaType.Colored Color.Red))) ManaScale.Keeps Nothing ManaProducer.TappedForMana PlayerRelation.AnyPlayer ManaFilter.Any))
-            " {\"type\":\"ManaR\",\"value\":{\"matching\":{\"type\":\"HasSubtype\",\"value\":\"Plains\"},\"produces\":{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Red\"}}}} "
+            (ReplacementEffect.ManaR (ManaR.MkManaR (Filter.HasSubtype Subtype.Plains) (Just (ManaInstead.OfType (ManaType.Colored Color.Red) ColorWording.Unwritten)) ManaScale.Keeps Nothing ManaProducer.TappedForMana PlayerRelation.AnyPlayer ManaFilter.Any))
+            " {\"type\":\"ManaR\",\"value\":{\"matching\":{\"type\":\"HasSubtype\",\"value\":\"Plains\"},\"produces\":{\"type\":\"OfType\",\"value\":{\"manaType\":{\"type\":\"Colored\",\"value\":\"Red\"}}}}} "
         -- CR 701.6a / 614.1a: Guile, its effects left out.
         Spec.it s "CounteringR (Guile)" $
           Common.assertCodec

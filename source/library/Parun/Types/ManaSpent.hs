@@ -2,6 +2,7 @@
 
 module Parun.Types.ManaSpent where
 
+import qualified Parun.Types.ColorWording as ColorWording
 import qualified Parun.Types.CostPortion as CostPortion
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ProductionTag as ProductionTag
@@ -14,8 +15,8 @@ data ManaSpent
     Total
   | -- | CR 601.2h / 400.7d: the mana of that type spent on that portion of the
     -- cost -- Catharsis's "if {W}{W} was spent to cast it", Soul Burn's "the
-    -- amount of {B} spent on X".
-    OfType ManaType.ManaType CostPortion.CostPortion
+    -- amount of {B} spent on X" -- stated as the wording says.
+    OfType ManaType.ManaType CostPortion.CostPortion ColorWording.ColorWording
   | -- | CR 601.2h / 106.1a: how many of the five colors the mana spent includes --
     -- Converge's "the number of colors of mana spent to cast this spell".
     Colors

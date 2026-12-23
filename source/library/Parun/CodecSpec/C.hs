@@ -79,6 +79,7 @@ import qualified Parun.Codec.ColorAmongSpec
 import qualified Parun.Codec.ColorScopeSpec
 import qualified Parun.Codec.ColorSpec
 import qualified Parun.Codec.ColorSpreadSpec
+import qualified Parun.Codec.ColorWordingSpec
 import qualified Parun.Codec.ColorlessOptionSpec
 import qualified Parun.Codec.CombatDamageAmountSpec
 import qualified Parun.Codec.CombatDamageObligationSpec
@@ -265,6 +266,7 @@ spec s = do
   Parun.Codec.ChoiceReadingSpec.spec s
   Parun.Codec.ColorSpec.spec s
   Parun.Codec.ColorSpreadSpec.spec s
+  Parun.Codec.ColorWordingSpec.spec s
   Parun.Codec.CombatRestrictionSpec.spec s
   Parun.Codec.CombatSpec.spec s
   Parun.Codec.CombatStepSpec.spec s

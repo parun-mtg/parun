@@ -8458,7 +8458,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
           ManaR.producer row == ManaProducer.SpellOrAbility
             && ( ManaR.amount row /= ManaScale.Keeps
                    || Maybe.isJust (ManaR.atLeast row)
-                   || not (Foldable.all (\p -> case p of ManaInstead.OfType _ -> True; ManaInstead.AnyColor -> False; ManaInstead.ChosenColor -> False) (ManaR.produces row))
+                   || not (Foldable.all (\p -> case p of ManaInstead.OfType _ _ -> True; ManaInstead.AnyColor -> False; ManaInstead.ChosenColor -> False) (ManaR.produces row))
                )
         offending f = Foldable.any (\r -> case r of ReplacementEffect.ManaR row -> beyond row; _ -> False) (cardReplacementEffects f)
         doctor r = case r of

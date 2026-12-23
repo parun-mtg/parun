@@ -40,8 +40,11 @@
                           "produces": {
                             "type": "OfType",
                             "value": {
-                              "type": "Colored",
-                              "value": "White"
+                              "manaType": {
+                                "type": "Colored",
+                                "value": "White"
+                              },
+                              "wording": "Written"
                             }
                           },
                           "which": {

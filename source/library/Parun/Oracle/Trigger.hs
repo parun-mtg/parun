@@ -33,6 +33,7 @@ import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.BlockTrigger as BlockTrigger
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.ColorWording as ColorWording
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
@@ -637,9 +638,9 @@ condition context c = case c of
 spent :: Condition.Condition -> [Text.Text]
 spent c =
   let castIt = Text.pack " was spent to cast it"
-      ofColor k color = Condition.Compares (Compares.MkCompares (Quantity.ManaSpent (ManaSpent.OfType (ManaType.Colored color) CostPortion.TotalCost)) Comparison.AtLeast (Quantity.Literal k))
+      ofColor k color = Condition.Compares (Compares.MkCompares (Quantity.ManaSpent (ManaSpent.OfType (ManaType.Colored color) CostPortion.TotalCost ColorWording.Unwritten)) Comparison.AtLeast (Quantity.Literal k))
    in case c of
-        Condition.Compares (Compares.MkCompares (Quantity.ManaSpent (ManaSpent.OfType t CostPortion.TotalCost)) Comparison.AtLeast (Quantity.Literal k))
+        Condition.Compares (Compares.MkCompares (Quantity.ManaSpent (ManaSpent.OfType t CostPortion.TotalCost ColorWording.Unwritten)) Comparison.AtLeast (Quantity.Literal k))
           | Foldable.elem k [1, 2] -> [Text.replicate (Integer.toIntSaturating k) (Cost.braced (Cost.manaType t)) <> castIt]
         Condition.Any cs@(Condition.Compares (Compares.MkCompares _ _ (Quantity.Literal k)) : _)
           | k > 1,

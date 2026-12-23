@@ -40,7 +40,8 @@
                       "type": "Colored",
                       "value": "Black"
                     },
-                    "portion": "TotalCost"
+                    "portion": "TotalCost",
+                    "wording": "Written"
                   }
                 }
               },
