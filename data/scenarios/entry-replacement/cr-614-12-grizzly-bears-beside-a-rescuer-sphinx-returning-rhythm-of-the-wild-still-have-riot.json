@@ -27,6 +27,10 @@
           {
             "card": "Victimize",
             "label": "victimize"
+          },
+          {
+            "card": "Memnite",
+            "label": "memnite"
           }
         ],
         "library": [
@@ -67,7 +71,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 614.12 / 702.136a: Grizzly Bears returned beside a Rescuer Sphinx that returns Rhythm of the Wild still get the riot counter, and no order is asked",
-  "note": "Rhythm of the Wild's ruling (2019-05-03) covers any nontoken creature entering as it leaves. The Sphinx moves first.",
+  "note": "Rhythm of the Wild's ruling (2019-05-03) covers any nontoken creature entering as it leaves. The Sphinx moves first. Memnite, cast once that event is over, has none.",
   "timeline": [
     {
       "do": {
@@ -165,6 +169,55 @@
             "type": "PlusOnePlusOne"
           },
           "object": "Rescuer Sphinx"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "object": "$memnite"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Counters": {
+          "count": 0,
+          "kind": {
+            "type": "PlusOnePlusOne"
+          },
+          "object": "Memnite"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Memnite",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
         }
       },
       "player": "alice",
