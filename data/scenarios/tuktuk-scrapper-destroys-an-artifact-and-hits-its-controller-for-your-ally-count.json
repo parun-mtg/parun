@@ -130,7 +130,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 608.2c / 608.2e / 120.3: Tuktuk Scrapper, when it or another Ally you control enters, may destroy target artifact and, if the artifact was put into a graveyard that way, deals damage to its controller equal to the number of Allies you control",
-  "note": "Alice's Scrapper enters with an Envoy out (two Allies): Bob's Bonesplitter dies and Bob takes 2, Carol none. A second Ally entering targets Bob's indestructible Darksteel Relic, which survives, so no damage; the third declines.",
+  "note": "Alice's Scrapper enters with an Envoy out (two Allies): Bob's Bonesplitter dies and Bob takes 2, Carol none. A second Ally entering targets Bob's indestructible Darksteel Relic, which can't be destroyed, so nothing is offered (CR 608.2d) and no damage is dealt; the third targets Carol's Sol Ring and declines.",
   "timeline": [
     {
       "do": {
@@ -244,14 +244,6 @@
       "turn": 1
     },
     {
-      "do": {
-        "ChooseOptional": "Exercises"
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
       "check": {
         "Count": {
           "card": "Darksteel Relic",
@@ -295,7 +287,7 @@
       "do": {
         "ChooseTargets": {
           "target": [
-            "$dr"
+            "$sr"
           ]
         }
       },
@@ -312,6 +304,30 @@
     {
       "do": {
         "ChooseOptional": "Declines"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Sol Ring",
+          "count": 1,
+          "player": "carol",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 20,
+          "player": "carol"
+        }
       },
       "player": "alice",
       "step": "PrecombatMain",

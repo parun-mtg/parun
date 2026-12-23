@@ -26,8 +26,9 @@
 -- face up, likewise: CR 116.2b's special action must not be offered
 -- (Parun.Engine.FaceDown.canTurnFaceUp) and an effect must not turn the
 -- permanent over (Parun.Engine.Event.Core.turnFaceUpByEffect). Gaining a designation
--- is never offered, so its one place is the Effect.Designate arm
--- (Parun.Engine.Resolve.Arms.Objects.designate). Transforming is never
+-- has one test, Parun.Engine.Resolve.Common.mayGainDesignation, which the
+-- Effect.Designate arm, its "may" and the choice of what to mark all read.
+-- Transforming is never
 -- offered either; Parun.Engine.Event.Status.restrictsTransform gates every
 -- instruction, and Parun.Engine.Daytime.dueToTurn the CR 702.145c/f sweep.
 -- Regeneration is a replacement, not an offer, so its one place is the

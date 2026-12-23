@@ -128,6 +128,7 @@ exist and on an entry the index misses.
 - [Johan's waiver lapses once Johan leaves the battlefield](johans-waiver-lapses-once-johan-leaves-the-battlefield.md)
 - [A guess at a secret number offers only the numbers it could be](a-guess-at-a-secret-number-offers-only-the-numbers-it-could-be.md)
 - [Whether an attach to the host it is already on can be chosen](whether-an-attach-to-the-host-it-is-already-on-can-be-chosen.md)
+- [Whether destroying all of only indestructible permanents can be chosen](whether-destroying-all-of-only-indestructible-permanents-can-be-chosen.md)
 - [What a mandatory blight puts its counters on when no creature can take them](what-a-mandatory-blight-puts-its-counters-on-when-no-creature-can-take-them.md)
 - [Whose mana value Runadi's X reads](whose-mana-value-runadis-x-reads.md)
 - [How a mana of any type rider combines with an only-clause](how-a-mana-of-any-type-rider-combines-with-an-only-clause.md)
