@@ -338,8 +338,43 @@
                             "type": "EachCardFromAmong",
                             "value": {
                               "filter": {
-                                "type": "IsInZone",
-                                "value": "Exile"
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "IsInZone",
+                                    "value": "Exile"
+                                  },
+                                  {
+                                    "type": "Not",
+                                    "value": {
+                                      "type": "And",
+                                      "value": [
+                                        {
+                                          "type": "HasSupertype",
+                                          "value": "Legendary"
+                                        },
+                                        {
+                                          "type": "Not",
+                                          "value": {
+                                            "type": "HasCardType",
+                                            "value": "Land"
+                                          }
+                                        },
+                                        {
+                                          "type": "Measures",
+                                          "value": {
+                                            "comparison": "LessThan",
+                                            "measure": "ManaValue",
+                                            "operand": {
+                                              "type": "AmountInSlot",
+                                              "value": "mv"
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
                               },
                               "slot": "exiled"
                             }
