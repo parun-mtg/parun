@@ -110,10 +110,12 @@ melded card = case Card.Type.layout card of
   Layout.Meld {} -> Mentions.combinedBackFaces card
   _ -> []
 
--- CR 201.4: every name chosenFace answers to, once each, sorted: each face of
--- each card in the reference and of each combined back face.
-cardNames :: (Monad m) => Registry.Registry m -> m (Either InvalidCorpus.InvalidCorpus [CardName.CardName])
-cardNames registry = fmap (fmap (Set.toList . Set.fromList . fmap Face.name . Foldable.concatMap choosableFaces)) (Registry.cards registry)
+-- CR 201.4, 201.4a: every name the chooser may choose under the restriction,
+-- once each, sorted: each face of each card in the reference and of each
+-- combined back face that admitsName admits.
+cardNames :: (Monad m) => Registry.Registry m -> GameState.GameState -> PlayerId.PlayerId -> Filter.Type.Filter Keyword.Keyword -> m (Either InvalidCorpus.InvalidCorpus [CardName.CardName])
+cardNames registry gs chooser restriction =
+  fmap (fmap (Set.toList . Set.fromList . fmap Face.name . filter (admitsName gs chooser restriction . Just) . Foldable.concatMap choosableFaces)) (Registry.cards registry)
 
 -- CR 201.4b-f: the faces a card offers a name by, each the characteristics
 -- that name is judged by: every face, a split half, back face, flip card's or

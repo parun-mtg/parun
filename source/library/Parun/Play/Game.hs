@@ -44,12 +44,14 @@ import qualified Parun.Types.Result as Result
 type Play m = State.StateT Generator.Generator (Except.ExceptT Text.Text m)
 
 -- | The random bot, answering each prompt from its seat's view of the game
--- (Driver.seated) and naming a card from the reference's names
--- (Interpreter.cardNames); chance answers the rest.
+-- (Driver.seated) and naming a card from the reference's names the choice
+-- allows (Interpreter.cardNames), since one of a few names (CR 201.4a) drawn
+-- from them all is refused thousands of times; chance answers the rest.
+-- PlaySpec's Alhammarret case is the proof.
 bot :: (Monad m) => Registry.Registry m -> Answerer.Answerer (Asked.Asked GameState.GameState) (Play m)
 bot registry = Answerer.MkAnswerer $ \asked -> do
   names <- case Asked.prompt asked of
-    Prompt.ChooseCardName {} -> Interpreter.fetched halted (Interpreter.cardNames (reference registry))
+    Prompt.ChooseCardName _ chooser _ restriction _ -> Interpreter.fetched halted (Interpreter.cardNames (reference registry) (Asked.game asked) chooser restriction)
     _ -> pure []
   Answerer.unwrap (Driver.seated (Bot.bot names) Chance.chance) asked
 
