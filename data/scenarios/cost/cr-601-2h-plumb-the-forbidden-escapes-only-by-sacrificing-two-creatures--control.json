@@ -17,8 +17,7 @@
           },
           {
             "card": "Grizzly Bears",
-            "label": "bears",
-            "token": true
+            "label": "bears"
           }
         ],
         "graveyard": [
@@ -29,10 +28,6 @@
           {
             "card": "Forest",
             "label": "f1"
-          },
-          {
-            "card": "Plains",
-            "label": "f2"
           }
         ],
         "library": [
@@ -71,7 +66,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 111.7 / 601.2h Plumb the Forbidden can't escape with two other cards in the graveyard where the only creature is a token",
+  "description": "CR 118.3 / 601.2h Plumb the Forbidden can't escape with one other card in the graveyard and one creature to sacrifice",
   "timeline": [
     {
       "check": {

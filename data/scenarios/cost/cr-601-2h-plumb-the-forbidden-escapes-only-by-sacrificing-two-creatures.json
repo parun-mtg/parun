@@ -1,6 +1,6 @@
 {
-  "description": "CR 601.2b / 601.2h Plumb the Forbidden escapes through Underworld Breach with two other cards in the graveyard, the creature sacrificed for an X of 1 being the third",
-  "note": "At an X of 0 there is no third card. The -control's creature is a token.",
+  "description": "CR 601.2b / 601.2h Plumb the Forbidden escapes through Underworld Breach with one other card in the graveyard, the two creatures sacrificed for an X of 2 being the rest",
+  "note": "Neither an X of 0 nor of 1 leaves three cards. The -control has one creature.",
   "board": {
     "active": "alice",
     "step": "PrecombatMain",
@@ -36,6 +36,10 @@
           {
             "card": "Grizzly Bears",
             "label": "bears"
+          },
+          {
+            "card": "Hill Giant",
+            "label": "giant"
           }
         ],
         "graveyard": [
@@ -46,10 +50,6 @@
           {
             "card": "Forest",
             "label": "f1"
-          },
-          {
-            "card": "Plains",
-            "label": "f2"
           }
         ]
       },
@@ -86,7 +86,7 @@
               "source": "Plumb the Forbidden",
               "variable": "X",
               "least": 0,
-              "greatest": 1
+              "greatest": 2
             }
           }
         }
@@ -99,7 +99,7 @@
       "do": {
         "Cast": {
           "object": "$plumb",
-          "x": 1,
+          "x": 2,
           "mana": [
             "$s1",
             "$s2"
