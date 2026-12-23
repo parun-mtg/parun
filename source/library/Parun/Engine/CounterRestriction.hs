@@ -84,7 +84,7 @@ prohibited oid kind gs =
         -- Every permanent in almost every game.
         [] -> False
         restrictions ->
-          (Foldable.null setEffs || Projection.liveAfterLayers setEffs source gs)
+          Projection.liveAfterLayers setEffs source gs
             && not (removed source)
             && Foldable.any (fromRestriction source (Projection.readerTextChanges source gs)) restrictions
       -- The CR 305.7 setEffs gate and the CR 612.1 rewrite are REGRESSION FENCES

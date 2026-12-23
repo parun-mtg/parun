@@ -75,7 +75,7 @@ rows gs =
         -- Every permanent in almost every game.
         [] -> []
         restrictions ->
-          if (Foldable.null setEffs || Projection.liveAfterLayers setEffs src gs)
+          if Projection.liveAfterLayers setEffs src gs
             && not (removed src)
             then fmap (row src (Projection.readerTextChanges src gs)) restrictions
             else []

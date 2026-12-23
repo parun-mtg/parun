@@ -32,19 +32,29 @@ import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 -- data/scenarios/tetravus-copied-by-a-clone-turned-into-a-frog-in-response-still-exiles-the-tokens-it-made.json
 -- proves the stack clause.
 readsOwnLinks :: GameState.GameState -> ObjectId.ObjectId -> Bool
-readsOwnLinks gs source =
-  let projected = Monoid.getAny . Mentions.projectedCharacteristicsNames Mentions.readsSourceLinks
-   in Foldable.any (Monoid.getAny . Mentions.cardNames Mentions.readsSourceLinks) (Game.cardsOfWithLastKnown source gs)
-        || Foldable.or (Game.liveOrLastKnown (\_ -> projected (Projection.project source gs)) (\known -> projected (LastKnown.characteristics known) || projected (LastKnown.copiable known)) source gs)
-        || Foldable.any (\entry -> DelayedTrigger.source entry == source && Monoid.getAny (Mentions.delayedTriggerNames Mentions.readsSourceLinks entry)) (StoredEffects.delayedTriggers (GameState.stored gs))
-        || Foldable.any (Monoid.getAny . stackedReads source gs) (Game.allStacks gs)
+readsOwnLinks = readsOwn Mentions.readsSourceLinks
 
--- | What `oid`, if an ability on the stack whose source is `source`, reads of
--- its source's links: its own text and the delayed abilities it declared.
-stackedReads :: ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> Monoid.Any
-stackedReads source gs oid =
-  let asking = Mentions.readsSourceLinks
-      granted = Mentions.grantedAbilityNames asking (const mempty)
+-- | CR 607.2: can `source` read the cards it exiled? readsOwnLinks' search, for
+-- the pile. The scenario
+-- gisa-beside-stone-of-erech-lets-the-creatures-controller-keep-it-from-her
+-- proves it.
+readsOwnExiles :: GameState.GameState -> ObjectId.ObjectId -> Bool
+readsOwnExiles = readsOwn Mentions.readsExilePile
+
+-- | Does anything `source` is, was, made or has on the stack answer `asking`?
+readsOwn :: Mentions.Asking Monoid.Any -> GameState.GameState -> ObjectId.ObjectId -> Bool
+readsOwn asking gs source =
+  let projected = Monoid.getAny . Mentions.projectedCharacteristicsNames asking
+   in Foldable.any (Monoid.getAny . Mentions.cardNames asking) (Game.cardsOfWithLastKnown source gs)
+        || Foldable.or (Game.liveOrLastKnown (\_ -> projected (Projection.project source gs)) (\known -> projected (LastKnown.characteristics known) || projected (LastKnown.copiable known)) source gs)
+        || Foldable.any (\entry -> DelayedTrigger.source entry == source && Monoid.getAny (Mentions.delayedTriggerNames asking entry)) (StoredEffects.delayedTriggers (GameState.stored gs))
+        || Foldable.any (Monoid.getAny . stackedReads asking source gs) (Game.allStacks gs)
+
+-- | What `oid`, if an ability on the stack whose source is `source`, answers
+-- `asking`: its own text and the delayed abilities it declared.
+stackedReads :: Mentions.Asking Monoid.Any -> ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> Monoid.Any
+stackedReads asking source gs oid =
+  let granted = Mentions.grantedAbilityNames asking (const mempty)
       triggered = Mentions.triggeredAbilityNames asking (const mempty) granted
    in case fmap Object.source (Game.lookupObject oid gs) of
         Just (Source.OfAbility a) | ActivatedAbilitySource.source a == source -> Mentions.activatedAbilityNames asking (const mempty) granted (ActivatedAbilitySource.ability a) <> foldMap triggered (ActivatedAbilitySource.delayed a)

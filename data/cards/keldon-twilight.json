@@ -46,10 +46,22 @@
             "value": {
               "comparison": "Exactly",
               "measured": {
-                "type": "AttackersDeclaredThisTurn",
+                "type": "Count",
                 "value": {
-                  "type": "InSlot",
-                  "value": "thatPlayer"
+                  "aggregation": {
+                    "type": "Members"
+                  },
+                  "filter": {
+                    "type": "And",
+                    "value": []
+                  },
+                  "scope": {
+                    "type": "InHistory",
+                    "value": {
+                      "type": "AttackerDeclared",
+                      "value": "ThisTurn"
+                    }
+                  }
                 }
               },
               "threshold": {

@@ -103,6 +103,7 @@ codec =
       <*> Fields.defaulted "castingPermissions" [] (Common.list CastingPermission.codec) PC.castingPermissions
       <*> Fields.defaulted "ruleAbilities" mempty RuleAbilities.codec PC.ruleAbilities
       <*> Fields.defaulted "lostAbilities" Set.empty (Common.set AbilityKind.codec) PC.lostAbilities
+      <*> Fields.defaulted "lostRulesText" False Common.boolean PC.lostRulesText
       <*> Fields.defaulted "barredKeywords" Set.empty (Common.set (KeywordDesignator.codec Keyword.codec)) PC.barredKeywords
       <*> Fields.defaulted "lentKeywords" [] (Common.list LentKeyword.codec) PC.lentKeywords
       <*> Fields.defaulted "hasFullText" False Common.boolean PC.hasFullText

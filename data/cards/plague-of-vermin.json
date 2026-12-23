@@ -63,6 +63,13 @@
                               }
                             ],
                             "individually": true,
+                            "order": {
+                              "type": "StartingWith",
+                              "value": {
+                                "type": "Relative",
+                                "value": "You"
+                              }
+                            },
                             "ref": {
                               "type": "Players",
                               "value": {
@@ -72,11 +79,7 @@
                                 }
                               }
                             },
-                            "slot": "payer",
-                            "startingWith": {
-                              "type": "Relative",
-                              "value": "You"
-                            }
+                            "slot": "payer"
                           }
                         }
                       ]

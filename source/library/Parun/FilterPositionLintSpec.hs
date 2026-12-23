@@ -4663,6 +4663,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("So Shiny", 1), -- Claustrophobia's tap, behind a token check
         ("Frozen in Ice", 1), -- Claustrophobia's wording
         ("Starlight Snare", 1), -- Claustrophobia's wording
+        ("Winter's Rest", 1), -- Claustrophobia's wording
         ("Ringing Strike Mastery", 1), -- Claustrophobia's wording
         ("Singing Bell Strike", 1), -- Ringing Strike Mastery's wording
         ("Tractor Beam", 1), -- Claustrophobia's entering tap

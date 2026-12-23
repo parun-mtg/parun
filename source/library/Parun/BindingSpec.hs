@@ -63,6 +63,7 @@ sampleSnapshot =
       PC.castingPermissions = [],
       PC.ruleAbilities = mempty,
       PC.lostAbilities = Set.empty,
+      PC.lostRulesText = False,
       PC.barredKeywords = Set.empty,
       PC.lentKeywords = [],
       PC.hasFullText = False,

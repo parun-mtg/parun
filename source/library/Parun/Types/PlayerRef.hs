@@ -56,6 +56,9 @@ data PlayerRef
     -- A SLOT NAMING NOBODY EXCLUDES NOBODY here too, so the set is every
     -- opponent.
     EachOpponentExcept SlotName.SlotName
+  | -- | CR 102.3: every player standing in this relation to the one player a slot
+    -- names -- Standstill's "each of that player's opponents".
+    RelativeToBound PlayerRelation.PlayerRelation SlotName.SlotName
   | -- | CR 109.5 / 102.2, resolved against the evaluation context's perspective.
     -- @Relative AnyPlayer@ is CR 102.1's whole table, and every player's copy of
     -- a zone; for a SHARED zone (CR 400.1) it is the only meaningful value, which

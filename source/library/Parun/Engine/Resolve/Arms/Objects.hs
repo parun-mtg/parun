@@ -846,8 +846,6 @@ copyStackObject :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -
 copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackObject ref targets quantity copierRef exceptions mSlot carrierRef) =
   let each :: [a] -> (a -> Game.Type.Game [b]) -> Game.Type.Game [b]
       each xs f = Foldable.concat <$> traverse f xs
-      foldFrom :: b -> [a] -> (b -> a -> Game.Type.Game b) -> Game.Type.Game b
-      foldFrom z xs f = Foldable.foldlM f z xs
       -- CR 614.1a: copying a SPELL is an instruction a row can resize (Twinning
       -- Staff), proposed once its count is known: the copies every plan above
       -- yields. Each copy a row adds keeps the original's decisions (CR 707.10;
@@ -877,356 +875,377 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
         -- against the live state, since a fresh id and a fresh timestamp are both
         -- counters the previous mint moved.
         -- Parun.KeywordTriggerSpec's Storm group proves the count.
-        let copies = maybe 0 Integer.toIntSaturating (Quantity.evaluateFor (Slots.effectViewOf resolving source legal gs) (Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)) gs resolving source quantity)
-        minted <- each (Common.copyStackSubjects legal resolving controller source gs ref) $ \original ->
-          -- CR 707.10's three nouns: a spell (Game.isSpell) and an activated or
-          -- triggered ability (Game.isAbility), each classifying off the object's
-          -- ZONE and its Source and never off which card it is. Every other LIVE
-          -- object copies nothing -- a copy of a CARD is CR 707.12's act (OfferCast's
-          -- `copied`) or CR 707.13's (Effect.OfferNamedCopy), and a permanent on the
-          -- battlefield is the CreateCopy and BecomeCopy opcodes' subject rather
-          -- than this one's.
-          --
-          -- CR 707.10 over an object that has LEFT the stack, second: CR 608.2h's
-          -- last known information, which Snapshots.stackArchive keeps and the live
-          -- board cannot. An effect that ARMED a copier files its own reading there
-          -- (CR 702.50a's epic ability, at each of its controller's upkeeps for the
-          -- rest of the game), so nothing here cases on which keyword armed it.
-          --
-          -- WHICH archived object a ref can name is copyStackSubjects' question, so
-          -- the roads here are rule 702.50a's epic, whose delayed ability names a
-          -- slot bound to the archived id, a copy-this-spell trigger whose spell left
-          -- the stack (CR 702.40a's storm over a countered Grapeshot), and a trigger
-          -- whose event bound the spell it copies (Ivy, Gleeful Spellthief's "that
-          -- spell", countered while the trigger waited), or the ability it copies
-          -- (Rings of Brighthearth's "that ability", likewise; Game.cease files it),
-          -- and a slot an Effect.Counter bound (Psychic Rebuttal's "the spell
-          -- countered this way").
-          each (Foldable.toList (if Game.isSpell original gs || Game.isAbility original gs then Game.lookupObject original gs else Map.lookup original (Snapshots.stackArchive (GameState.snapshots gs)))) $ \obj ->
-            -- CR 707.10: WHO puts the copy onto the stack,
-            -- which is the copy's owner and controller and CR 707.10c's chooser --
-            -- Meletis Charlatan's "the controller of target instant or sorcery spell".
-            -- Read off the same pre-effect `gs` as the objects (CR 608.2f), and
-            -- PLURAL, one copy per seat the reference names; every producer names one,
-            -- and the elided default names the resolving controller.
-            -- CR 113.6g: a spell or ability whose own ability says it can't be copied
-            -- yields no copy, read off `gs` with the objects.
-            -- data/scenarios/choreographed-sparks and
-            -- data/scenarios/gogo-master-of-mimicry prove it.
-            each (Slots.playerRefPlayers legal resolving source controller gs copierRef) $ \copier -> each (Foldable.toList (Common.copyOnStackOf (Object.source obj))) $ \(copySource, kind) -> do
-              let -- CR 707.10's copy, built once for the real mint below and once for
-                  -- CR 707.10e's legality check (Common.copyStatedTargets), which judges
-                  -- the copy rather than the original.
-                  --
-                  -- CR 707.10's "all decisions made for it": the modes, the targets,
-                  -- the value of X and the announced costs are all fields of the
-                  -- object being copied, so the copy IS that object with the few
-                  -- things CR 707.10 names overwritten. Enumerating what to carry
-                  -- would be a list to keep in step with Parun.Types.Object; this way
-                  -- a new decision field is copied by construction.
-                  --
-                  -- Owner and controller are the seat `copier` named, both stated
-                  -- outright by CR 707.10 and neither inherited: the copy is
-                  -- "owned by the player under whose control it was put on the
-                  -- stack", which is the copying effect's controller unless the
-                  -- effect says who else (Meletis Charlatan).
-                  -- Rule 707.10 gives an OWNER only to a copy of a spell, and
-                  -- the same write is right for an ability: parun's Object.owner on an
-                  -- ability object is that ability's controller, which is what
-                  -- Parun.Engine.Activate stamps and what Parun.Engine.Stack's two
-                  -- ability arms read.
-                  --
-                  -- Zeroed: damage, counters and designations, none of which CR
-                  -- 707.2 copies. Neither a spell nor an ability on the stack carries
-                  -- any of the three today, so this is the rule written out rather
-                  -- than a difference the board can show.
-                  --
-                  -- CR 707.2's copiable values are stamped for a SPELL only, where the
-                  -- other two copy opcodes stamp them so
-                  -- Projection.copiableCharacteristics answers for all three and CR
-                  -- 707.3 holds for free. The LIVE reader, not the last-known one: the
-                  -- object was just looked up, so there is nothing to resurrect. An
-                  -- ABILITY has no card behind it at all (CR 405.1; Game.cardOf
-                  -- answers Nothing for one), so there is nothing to snapshot -- CR
-                  -- 707.10b's "the same source as the original ability" is the whole of
-                  -- what its copy carries, and it rides in `copySource` above. That
-                  -- half is a REGRESSION FENCE rather than a proven line: stamping a
-                  -- snapshot on an ability copy anyway left the suite green
-                  -- (2026-09-03), an ability having no characteristic any board can
-                  -- read it back off.
-                  -- An ARCHIVED spell brings its own snapshot -- filed as it left
-                  -- the stack, or as an arming effect wrote it, rule 702.50a's
-                  -- "except for its epic ability" included -- and there is no live
-                  -- object left to take a fresh reading off, so that snapshot is
-                  -- what the arm below re-stamps rather than a fresh reading.
-                  --
-                  -- CR 707.9's exceptions are folded into the snapshot on the way
-                  -- in, exactly as the BecomeCopy arm above folds them, so Double
-                  -- Major's "except it isn't legendary" is part of the copy's own
-                  -- copiable values (CR 707.9b) and survives CR 707.10f's token.
-                  -- `own` is Nothing for CreateCopy's reason: a copy put onto the
-                  -- stack has no previous copiable values for CR 707.9c to retain.
-                  --
-                  -- CR 707.10g: a copy of a double-faced spell has both faces, so
-                  -- the other face's values are stamped beside the shown one's,
-                  -- for Game.turnedObject to swap in. data/scenarios/ertais-meddling's
-                  -- Delver of Secrets case proves it of an archived original, and
-                  -- double-major-copies-a-delver-of-secrets-spell-as-a-token-that-transforms
-                  -- of a live one.
-                  except = Replacement.applyCopyExceptions (Common.thisAbilitySource resolving gs) Nothing exceptions
-                  stampCopiable = case kind of
-                    StackObjectKind.Spell | Maybe.isJust (Game.lookupObject original gs) -> let copied = Event.liveCopiedToken original gs in Binding.setTurnedCopy (fmap except (TokenCopy.turned copied)) . Binding.setOwnCopy (except (TokenCopy.values copied))
-                    -- An ARCHIVED spell's exceptions are re-folded over the snapshot
-                    -- Snapshots.stackArchive holds. A REGRESSION FENCE rather than a
-                    -- proved line: no effect on a road to the archive carries an exception --
-                    -- rule 702.50a's epic writes its own into the archived snapshot
-                    -- (Keyword.withoutEpic), and a copy-this-spell keyword trigger
-                    -- (Parun.Engine.Keyword.copiesOf) states none.
-                    StackObjectKind.Spell -> maybe id (\pc -> Binding.setTurnedCopy (fmap except (Binding.turnedCopyOf (Object.bindings obj))) . Binding.setOwnCopy (except pc)) (Game.copyStampOf obj)
-                    StackObjectKind.ActivatedAbility -> id
-                    StackObjectKind.TriggeredAbility -> id
-                  -- CR 201.5's slot, and the one place the two nouns CR 707.10
-                  -- copies part company. A copy of an ABILITY keeps the original's
-                  -- `self`: CR 707.10b says "if the ability refers to its source by
-                  -- name, the copy refers to that same object". A copy of a SPELL is
-                  -- "itself a spell", and the text on it is text on the COPY, so CR
-                  -- 201.5's "the object it's on" is the copy -- a copy of
-                  -- Chronomantic Escape exiles the copy, which CR 707.10a then
-                  -- ceases to exist rather than the original on the stack below it.
-                  --
-                  -- CR 602.2a's thisAbility slot goes the other way: it names the
-                  -- ability's OWN object rather than its source, and CR 707.10's
-                  -- last sentence makes the copy an ability of its own, so the
-                  -- copy's printed "this ability" is the copy. Re-stamped for the
-                  -- same reason `you` is -- Parun.Engine.Activate wrote the
-                  -- original's id there as it went on the stack -- and not a
-                  -- decision CR 707.10 copies. data/scenarios/copy's Forsworn Paladin
-                  -- case proves the aim moved, and its CR 707.10b Stifle cases that
-                  -- it answers once the original has left the stack, with
-                  -- Parun.Engine.Quantity's archive fence off. A triggered ability's copy is
-                  -- re-stamped the same way, Parun.Engine.Engine.placeBorne having
-                  -- written the original's id there.
-                  stampSelf copyId = case kind of
-                    StackObjectKind.Spell -> Binding.setTriggerSource copyId
-                    StackObjectKind.ActivatedAbility -> Binding.setThisAbility copyId
-                    StackObjectKind.TriggeredAbility -> Binding.setThisAbility copyId
-                  -- CR 607.5: the acquisition `obj` reads its choices by, a stored
-                  -- copy row's where one covers it (Game.acquisitionOf); an archived
-                  -- original's own, as it left the stack.
-                  acquired = maybe (Object.acquisition obj) (const (Game.acquisitionOf original gs)) (Game.lookupObject original gs)
-                  -- The copy minted as `copyId` at `ts`, its target slots `aimed` over
-                  -- the copied decisions.
-                  copyObject copyId ts aimed =
-                    -- CR 707.10: a copy of a spell is no card. Its choices are
-                    -- the ones `obj` made under the acquisition it reads them
-                    -- by, re-keyed for the copy's Own below. data/scenarios/copy's
-                    -- Twincast copy of a spell that became a copy of Liquid Fire
-                    -- is the proof.
-                    (Game.setSource copySource (Game.rekeyChoices acquired Acquisition.Own obj))
-                      { -- CR 707.10 puts the copy ONTO THE STACK, so the zone is the
-                        -- opcode's own rather than the copied object's -- which the
-                        -- guard above has already established was the stack.
-                        Object.zone = Zone.Stack,
-                        Object.owner = copier,
-                        Object.enteredUnder = Just copier,
-                        Object.timestamp = ts,
-                        Object.damage = 0,
-                        Object.damageBySource = Map.empty,
-                        Object.counters = Map.empty,
-                        Object.counterTimestamps = Map.empty,
-                        Object.designations = Set.empty,
-                        -- CR 701.37c's X rides the designation, so it is zeroed
-                        -- with it -- `designations` above, same sentence.
-                        Object.designationValues = Map.empty,
-                        Object.storedResults = Map.empty,
-                        -- CR 707.10: the copy is created with these values.
-                        Object.acquisition = Acquisition.Own,
-                        -- CR 707.10 copies the alternative cost, but a copy isn't
-                        -- CAST, so it keeps evoke's record and not escape's.
-                        -- Object.castInstance comes over with it: a copy lacking
-                        -- that instance (CR 707.2) arms nothing.
-                        Object.castUsing = Keyword.copiedCastUsing (Object.castUsing obj),
-                        -- CR 707.10: a copy isn't cast, so it was cast from no zone
-                        -- (Filter.WasCastFrom). data/scenarios/planechase/cr-707-10-a-double-major-copy-of-a-caldaia-blitzed-giant-gets-neither-haste-nor-sacrifice.json
-                        -- is the proof.
-                        Object.castFrom = Nothing,
-                        Object.castFromPileOf = Nothing,
-                        -- CR 702.143c's foretold spell is one that "was a foretold
-                        -- card before it was cast", and a copy was neither a card
-                        -- nor cast (CR 707.10), so it was not foretold.
-                        Object.foretold = Nothing,
-                        -- CR 707.2: "text-changing effects ... are not copied",
-                        -- and CR 702.47c makes splice one, so the copy has only
-                        -- the printed text. Parun.CastSpec's Twincast splice case
-                        -- is the proof.
-                        Object.spliced = Seq.empty,
-                        -- CR 123.1: stickers are not copiable. A regression
-                        -- fence: no unit-1 board copies a stickered spell.
-                        Object.stickers = Seq.empty,
-                        -- CR 707.2: face-down status is not copied, though the
-                        -- values it gives are, so a copy of a face-down spell is
-                        -- a face-up nameless 2/2 that cannot be turned face up
-                        -- (CR 707.2's Clone example; Ertai's Meddling's ruling).
-                        -- data/scenarios/double-major-copies-a-face-down-spell-as-a-face-up-nameless-two-two-token
-                        -- and data/scenarios/ertais-meddling's face-down case
-                        -- prove it.
-                        Object.facing = Facing.FaceUp,
-                        -- CR 400.7d's record of what PAID, which CR 707.10 does not
-                        -- carry across: the copy is neither cast nor activated, and
-                        -- the rule's objects-used-to-pay sentence stops at objects --
-                        -- its own example says a copy of Dawnglow Infusion gains no
-                        -- life "because mana isn't an object". Forsworn Paladin's "if
-                        -- mana from a Treasure was spent to activate this ability" is
-                        -- the reader, and data/scenarios/copy's Forsworn Paladin
-                        -- case the proof.
-                        Object.manaSpent = Mana.Type.MkMana [],
-                        -- CR 707.10 likewise of the share of it spent on {X}.
-                        -- data/scenarios/soul-burn's "sacrificing K'rrik" copy
-                        -- is the proof.
-                        Object.manaSpentOnX = Nothing,
-                        -- CR 601.2b's record of how many Phyrexian symbols were
-                        -- announced for life, dropped for a reason of its own rather
-                        -- than the one above: rule 702.150a's compleated asks about
-                        -- "the player who cast it", and CR 707.10's first sentence
-                        -- says a copy of a spell isn't cast -- so there is no such
-                        -- player and the clause cannot hold, whether or not CR
-                        -- 707.2's "choices made when casting" reaches the
-                        -- announcement. `announcedX` beside it is carried because CR
-                        -- 707.10 names the value of X outright, and CR 107.3m reads
-                        -- it off the spell without asking who cast it.
-                        -- Parun.CopySpec's Tamiyo, Compleated Sage case is the proof.
-                        Object.phyrexianLifePaid = 0,
-                        -- CR 109.5's "you" is RE-STAMPED: Parun.Engine.Cast and
-                        -- Parun.Engine.Activate write the caster or activator into it
-                        -- as the original goes on the stack, and CR 707.10 makes the
-                        -- copy's controller the seat `copier` named instead. The
-                        -- RESERVED slots are the ones that can need a write of their
-                        -- own, this one and `stampSelf`'s two above -- every other
-                        -- binding is a DECISION, which CR 707.10 copies verbatim,
-                        -- including an ability's self slot, so CR 707.10b's "the copy
-                        -- refers to that same object" needs no write.
-                        -- CR 707.10d's and CR 707.10e's targets, where the effect
-                        -- chose them, over the decisions CR 707.10 copied. Empty
-                        -- for the other two answers, which leave every one of them
-                        -- standing.
-                        Object.bindings = Binding.setYou copier (stampSelf copyId (stampCopiable (Map.union aimed (Object.bindings obj))))
-                      }
-                  -- CR 707.10e: the copy as it would be put onto the stack, in no
-                  -- zone's list as lastKnownOriginal puts an archived original, so
-                  -- legality is judged off the copy's own characteristics (CR 707.2).
-                  unminted board =
-                    let (copyId, board1) = Game.freshObjectId board
-                        (ts, _) = Game.freshTimestamp board1
-                     in (copyId, board {GameState.objects = Map.insert copyId (copyObject copyId ts Map.empty) (GameState.objects board)})
-              -- CR 707.10's answers, as the target maps to write: one EMPTY map
-              -- where the copy keeps the decisions rule 707.10 copied (rule 707.10c
-              -- included, its offer below being a separate act), CR 707.10d's one
-              -- map per candidate, in the order its controller chose, and CR
-              -- 707.10e's single map for the target the effect states. The list's
-              -- LENGTH is how both of the latter two say "a copy isn't created".
-              -- Each map is paired with whether a player chose its targets
-              -- (BecameTarget.chosen): rule 707.10c's controller does, and rule
-              -- 707.10e's between targets a replacement multiplied or where the
-              -- effect's own choice named the target (Common.copyStatedTargets).
-              planned <- each
-                (Monad.void (filter (\_ -> not (cantBeCopied original obj kind gs)) [1 .. copies]))
-                $ \() -> case targets of
-                  CopyTargets.Copied -> pure [(Map.empty, False)]
-                  CopyTargets.ChosenByController -> pure [(Map.empty, True)]
-                  CopyTargets.ForEach candidates -> fmap (fmap (\retarget -> (retarget, False))) (Common.copyForEachTargets controller copier resolving source legal original candidates)
-                  CopyTargets.Stated newRef -> Common.copyStatedTargets controller copier resolving source legal unminted newRef
-              arranged <- additionalCopies copier original kind planned
-              -- Ertai's Meddling's carrier, the card put onto the stack as the
-              -- copy, read off the pre-effect `gs` with the objects: one card,
-              -- taken by the first copy the effect itself makes, never by a copy
-              -- a replacement added. Putting a card onto the stack as a copy of a
-              -- spell is copying it (docs/decisions/ertais-meddling-returns-a-spell-by-copying-it.md),
-              -- so the events below are a copy's and Twinning Staff adds a
-              -- cardless one, which
-              -- data/scenarios/ertais-meddling/twinning-staff-adds-a-cardless-copy-to-ertais-meddlings-returned-spell
-              -- proves. A
-              -- carrier naming no card makes no copy: there is nothing to put
-              -- onto the stack.
-              let carried = foldMap (take 1 . Slots.objectRefObjects legal resolving controller source gs) carrierRef
-                  carriers = if Maybe.isJust carrierRef && Foldable.null carried then [] else arranged
-              (_, made) <- foldFrom (carried, []) carriers $ \(spare, done) ((retarget, chose), additional) -> do
-                let (mine, rest) = if additional then (Nothing, spare) else (Maybe.listToMaybe spare, drop 1 spare)
-                -- CR 707.10d / 707.10e with CR 115.7f: a target the effect re-aims
-                -- takes the replaced target's part of the division, reaimDivisions'
-                -- reading. An answer handing out other parts keeps the targets
-                -- alone, a regression fence: every pool copier re-aims one target,
-                -- which asks nothing. data/scenarios/divide's Precursor Golem case
-                -- proves the part carried.
-                rebound <- Common.reaimDivisions copier original Map.empty (Object.bindings obj) retarget
-                let aimed = Maybe.fromMaybe (fmap Binding.toRecipients retarget) rebound
-                placed <- case mine of
-                  Nothing -> do
-                    gsNow <- State.get
-                    let (copyId, gs1) = Game.freshObjectId gsNow
-                        (ts, gs2) = Game.freshTimestamp gs1
-                        copy = copyObject copyId ts aimed
-                    State.put (Game.insertIntoZone Zone.Stack LibraryPosition.defaultValue copier copyId gs2 {GameState.objects = Map.insert copyId copy (GameState.objects gs2)})
-                    pure (Just copyId)
-                  -- The card itself moves onto the stack under the copier (CR
-                  -- 400.7's new object, through the zone-change funnel), then takes
-                  -- the copy's characteristics and decisions. It stays a card: its
-                  -- Source, CR 108.3's owner and its identity are the arrival's.
-                  Just card -> do
-                    moved <- Event.changeZoneEntering Settle.none card Zone.Stack LibraryPosition.defaultValue EntryRiders.defaultValue (Just copier)
-                    gsMoved <- State.get
-                    case filter ((== Zone.Stack) . Object.zone . snd) (Maybe.mapMaybe (\sid -> fmap ((,) sid) (Game.lookupObject sid gsMoved)) (Foldable.toList moved)) of
-                      (sid, arrival) : _ -> do
-                        let carriedCopy = (copyObject sid (Object.timestamp arrival) aimed) {Object.source = Object.source arrival, Object.identity = Object.identity arrival, Object.owner = Object.owner arrival}
-                        let placedCopy = gsMoved {GameState.objects = Map.insert sid carriedCopy (GameState.objects gsMoved)}
-                        -- CR 702.34a's exile-as-it-leaves rides the copied cast
-                        -- record (Object.castUsing): a card returned after a
-                        -- flashback cast is exiled again (Ertai's Meddling's
-                        -- ruling). A cardless copy has no card to exile.
-                        State.put (Common.rearmStackExile sid (Event.copiedSnapshot sid placedCopy) carriedCopy placedCopy)
-                        pure (Just sid)
-                      [] -> pure Nothing
-                fmap (\copyIds -> (rest, done <> copyIds)) . Traversable.for (Foldable.toList placed) $ \copyId -> do
-                  -- CR 707.10c's chooser is the COPY's controller and not the copying
-                  -- effect's: Meletis Charlatan's "that player may choose new targets
-                  -- for the copy". Proved by Parun.CopySpec's Charlatan group. An
-                  -- additional copy is offered it whatever the effect says (Twinning
-                  -- Staff's ruling).
-                  Monad.when (additional || targets == CopyTargets.ChosenByController) (Common.chooseNewTargetsFor False source copier copier copyId)
-                  -- CR 115.1: "these targets are declared as part of the process of
-                  -- putting the spell or ability on the stack", and CR 707.10c puts the
-                  -- copy on the stack once its controller has decided what its targets
-                  -- will be -- so each of them becomes a target of the copy, and CR
-                  -- 702.21a's ward fires on it.
-                  --
-                  -- EVERY target, not only the ones CR 707.10c changed: the copy "is
-                  -- itself a spell" -- or itself an ability -- under CR 707.10, so an
-                  -- object the copy kept is a target of something it was not a target of
-                  -- before. Read back off the board AFTER the re-target above rather than
-                  -- from the copied bindings, for the same reason.
-                  --
-                  -- The KIND is the copied object's, which copyOnStackOf classified: CR
-                  -- 707.10's "a copy of a spell is itself a spell" and "a copy of an
-                  -- ability is itself an ability".
-                  --
-                  -- CHOSEN only where a player decided them (`chose`), an additional
-                  -- copy's offer included: Psychic Battle's "a player chooses" does
-                  -- not see CR 707.10d's or 707.10e's fixed targets, nor a copy
-                  -- whose effect offers no new targets, which ward still does
-                  -- (docs/decisions/which-targets-trigger-psychic-battle.md).
-                  -- data/scenarios/psychic-battle's Precursor Golem and Frontline
-                  -- Heroism cases prove it.
-                  gsCopied <- State.get
-                  Event.becameTarget gsCopied copyId kind copier Nothing (chose || additional) (Slots.targetsOnStack copyId gsCopied)
-                  -- CR 707.10: a copy of a SPELL put onto the stack, which is not a
-                  -- cast, is the event magecraft's "or copy" watches (SpellCast.copies).
-                  -- An ABILITY's copy put onto the stack is Grip of Chaos's arrival
-                  -- (TriggerCondition.PutOntoStack), proved by data/scenarios/grip-of-chaos.
-                  State.modify' . Event.recordEvent $
-                    if kind == StackObjectKind.Spell
-                      then GameEvent.SpellCopied (SpellWasCopied.MkSpellWasCopied copier copyId)
-                      else GameEvent.AbilityPutOntoStack (AbilityPutOntoStack.MkAbilityPutOntoStack copier copyId)
-                  pure copyId
-              pure made
+        --
+        -- CR 707.10: `copier` is who puts the copy onto the stack, so its owner,
+        -- controller and CR 707.10c chooser -- Meletis Charlatan's "the controller
+        -- of target instant or sorcery spell", or by default the resolving
+        -- controller. Read off this `gs` too, one copy per seat named.
+        --
+        -- CR 405.3 / 101.4: each copier in turn order from the active player, the
+        -- active team's in the order it likes (CR 805.6), puts every copy it
+        -- controls onto the stack before the next copier does (Curse of Echoes'
+        -- ruling). data/scenarios/curse-of-echoes-* and the scenario "CR 805.6 the
+        -- active team names which teammate copies first for Curse of Echoes" prove
+        -- it.
+        let copiers = let named = Slots.playerRefPlayers legal resolving source controller gs copierRef in filter (\x -> Foldable.elem x named) (Game.apnapOrder gs)
+            originals = Common.copyStackSubjects legal resolving controller source gs ref
+            copies = maybe 0 Integer.toIntSaturating (Quantity.evaluateFor (Slots.effectViewOf resolving source legal gs) (Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)) gs resolving source quantity)
+            overCopiers act = Event.inActiveTeamOrder (\_ _ -> True) copiers act []
+        minted <- overCopiers $ \copier made -> do
+          planned <- each originals $ \original ->
+            -- CR 707.10's three nouns: a spell (Game.isSpell) and an activated or
+            -- triggered ability (Game.isAbility), each classifying off the object's
+            -- ZONE and its Source and never off which card it is. Every other LIVE
+            -- object copies nothing -- a copy of a CARD is CR 707.12's act (OfferCast's
+            -- `copied`) or CR 707.13's (Effect.OfferNamedCopy), and a permanent on the
+            -- battlefield is the CreateCopy and BecomeCopy opcodes' subject rather
+            -- than this one's.
+            --
+            -- CR 707.10 over an object that has LEFT the stack, second: CR 608.2h's
+            -- last known information, which Snapshots.stackArchive keeps and the live
+            -- board cannot. An effect that ARMED a copier files its own reading there
+            -- (CR 702.50a's epic ability, at each of its controller's upkeeps for the
+            -- rest of the game), so nothing here cases on which keyword armed it.
+            --
+            -- WHICH archived object a ref can name is copyStackSubjects' question, so
+            -- the roads here are rule 702.50a's epic, whose delayed ability names a
+            -- slot bound to the archived id, a copy-this-spell trigger whose spell left
+            -- the stack (CR 702.40a's storm over a countered Grapeshot), and a trigger
+            -- whose event bound the spell it copies (Ivy, Gleeful Spellthief's "that
+            -- spell", countered while the trigger waited), or the ability it copies
+            -- (Rings of Brighthearth's "that ability", likewise; Game.cease files it),
+            -- and a slot an Effect.Counter bound (Psychic Rebuttal's "the spell
+            -- countered this way").
+            each (Foldable.toList (if Game.isSpell original gs || Game.isAbility original gs then Game.lookupObject original gs else Map.lookup original (Snapshots.stackArchive (GameState.snapshots gs)))) $ \obj ->
+              -- CR 113.6g: a spell or ability whose own ability says it can't be copied
+              -- yields no copy, read off `gs` with the objects.
+              -- data/scenarios/choreographed-sparks and
+              -- data/scenarios/gogo-master-of-mimicry prove it.
+              each (Foldable.toList (Common.copyOnStackOf (Object.source obj))) $ \(copySource, kind) -> do
+                let -- CR 707.10's copy, built once for the real mint below and once for
+                    -- CR 707.10e's legality check (Common.copyStatedTargets), which judges
+                    -- the copy rather than the original.
+                    --
+                    -- CR 707.10's "all decisions made for it": the modes, the targets,
+                    -- the value of X and the announced costs are all fields of the
+                    -- object being copied, so the copy IS that object with the few
+                    -- things CR 707.10 names overwritten. Enumerating what to carry
+                    -- would be a list to keep in step with Parun.Types.Object; this way
+                    -- a new decision field is copied by construction.
+                    --
+                    -- Owner and controller are the seat `copier` named, both stated
+                    -- outright by CR 707.10 and neither inherited: the copy is
+                    -- "owned by the player under whose control it was put on the
+                    -- stack", which is the copying effect's controller unless the
+                    -- effect says who else (Meletis Charlatan).
+                    -- Rule 707.10 gives an OWNER only to a copy of a spell, and
+                    -- the same write is right for an ability: parun's Object.owner on an
+                    -- ability object is that ability's controller, which is what
+                    -- Parun.Engine.Activate stamps and what Parun.Engine.Stack's two
+                    -- ability arms read.
+                    --
+                    -- Zeroed: damage, counters and designations, none of which CR
+                    -- 707.2 copies. Neither a spell nor an ability on the stack carries
+                    -- any of the three today, so this is the rule written out rather
+                    -- than a difference the board can show.
+                    --
+                    -- CR 707.2's copiable values are stamped for a SPELL only, where the
+                    -- other two copy opcodes stamp them so
+                    -- Projection.copiableCharacteristics answers for all three and CR
+                    -- 707.3 holds for free. The LIVE reader, not the last-known one: the
+                    -- object was just looked up, so there is nothing to resurrect. An
+                    -- ABILITY has no card behind it at all (CR 405.1; Game.cardOf
+                    -- answers Nothing for one), so there is nothing to snapshot -- CR
+                    -- 707.10b's "the same source as the original ability" is the whole of
+                    -- what its copy carries, and it rides in `copySource` above. That
+                    -- half is a REGRESSION FENCE rather than a proven line: stamping a
+                    -- snapshot on an ability copy anyway left the suite green
+                    -- (2026-09-03), an ability having no characteristic any board can
+                    -- read it back off.
+                    -- An ARCHIVED spell brings its own snapshot -- filed as it left
+                    -- the stack, or as an arming effect wrote it, rule 702.50a's
+                    -- "except for its epic ability" included -- and there is no live
+                    -- object left to take a fresh reading off, so that snapshot is
+                    -- what the arm below re-stamps rather than a fresh reading.
+                    --
+                    -- CR 707.9's exceptions are folded into the snapshot on the way
+                    -- in, exactly as the BecomeCopy arm above folds them, so Double
+                    -- Major's "except it isn't legendary" is part of the copy's own
+                    -- copiable values (CR 707.9b) and survives CR 707.10f's token.
+                    -- `own` is Nothing for CreateCopy's reason: a copy put onto the
+                    -- stack has no previous copiable values for CR 707.9c to retain.
+                    --
+                    -- CR 707.10g: a copy of a double-faced spell has both faces, so
+                    -- the other face's values are stamped beside the shown one's,
+                    -- for Game.turnedObject to swap in. data/scenarios/ertais-meddling's
+                    -- Delver of Secrets case proves it of an archived original, and
+                    -- double-major-copies-a-delver-of-secrets-spell-as-a-token-that-transforms
+                    -- of a live one.
+                    except = Replacement.applyCopyExceptions (Common.thisAbilitySource resolving gs) Nothing exceptions
+                    stampCopiable = case kind of
+                      StackObjectKind.Spell | Maybe.isJust (Game.lookupObject original gs) -> let copied = Event.liveCopiedToken original gs in Binding.setTurnedCopy (fmap except (TokenCopy.turned copied)) . Binding.setOwnCopy (except (TokenCopy.values copied))
+                      -- An ARCHIVED spell's exceptions are re-folded over the snapshot
+                      -- Snapshots.stackArchive holds. A REGRESSION FENCE rather than a
+                      -- proved line: no effect on a road to the archive carries an exception --
+                      -- rule 702.50a's epic writes its own into the archived snapshot
+                      -- (Keyword.withoutEpic), and a copy-this-spell keyword trigger
+                      -- (Parun.Engine.Keyword.copiesOf) states none.
+                      StackObjectKind.Spell -> maybe id (\pc -> Binding.setTurnedCopy (fmap except (Binding.turnedCopyOf (Object.bindings obj))) . Binding.setOwnCopy (except pc)) (Game.copyStampOf obj)
+                      StackObjectKind.ActivatedAbility -> id
+                      StackObjectKind.TriggeredAbility -> id
+                    -- CR 201.5's slot, and the one place the two nouns CR 707.10
+                    -- copies part company. A copy of an ABILITY keeps the original's
+                    -- `self`: CR 707.10b says "if the ability refers to its source by
+                    -- name, the copy refers to that same object". A copy of a SPELL is
+                    -- "itself a spell", and the text on it is text on the COPY, so CR
+                    -- 201.5's "the object it's on" is the copy -- a copy of
+                    -- Chronomantic Escape exiles the copy, which CR 707.10a then
+                    -- ceases to exist rather than the original on the stack below it.
+                    --
+                    -- CR 602.2a's thisAbility slot goes the other way: it names the
+                    -- ability's OWN object rather than its source, and CR 707.10's
+                    -- last sentence makes the copy an ability of its own, so the
+                    -- copy's printed "this ability" is the copy. Re-stamped for the
+                    -- same reason `you` is -- Parun.Engine.Activate wrote the
+                    -- original's id there as it went on the stack -- and not a
+                    -- decision CR 707.10 copies. data/scenarios/copy's Forsworn Paladin
+                    -- case proves the aim moved, and its CR 707.10b Stifle cases that
+                    -- it answers once the original has left the stack, with
+                    -- Parun.Engine.Quantity's archive fence off. A triggered ability's copy is
+                    -- re-stamped the same way, Parun.Engine.Engine.placeBorne having
+                    -- written the original's id there.
+                    stampSelf copyId = case kind of
+                      StackObjectKind.Spell -> Binding.setTriggerSource copyId
+                      StackObjectKind.ActivatedAbility -> Binding.setThisAbility copyId
+                      StackObjectKind.TriggeredAbility -> Binding.setThisAbility copyId
+                    -- CR 607.5: the acquisition `obj` reads its choices by, a stored
+                    -- copy row's where one covers it (Game.acquisitionOf); an archived
+                    -- original's own, as it left the stack.
+                    acquired = maybe (Object.acquisition obj) (const (Game.acquisitionOf original gs)) (Game.lookupObject original gs)
+                    -- The copy minted as `copyId` at `ts`, its target slots `aimed` over
+                    -- the copied decisions.
+                    copyObject copyId ts aimed =
+                      -- CR 707.10: a copy of a spell is no card. Its choices are
+                      -- the ones `obj` made under the acquisition it reads them
+                      -- by, re-keyed for the copy's Own below. data/scenarios/copy's
+                      -- Twincast copy of a spell that became a copy of Liquid Fire
+                      -- is the proof.
+                      (Game.setSource copySource (Game.rekeyChoices acquired Acquisition.Own obj))
+                        { -- CR 707.10 puts the copy ONTO THE STACK, so the zone is the
+                          -- opcode's own rather than the copied object's -- which the
+                          -- guard above has already established was the stack.
+                          Object.zone = Zone.Stack,
+                          Object.owner = copier,
+                          Object.enteredUnder = Just copier,
+                          Object.timestamp = ts,
+                          Object.damage = 0,
+                          Object.damageBySource = Map.empty,
+                          Object.counters = Map.empty,
+                          Object.counterTimestamps = Map.empty,
+                          Object.designations = Set.empty,
+                          -- CR 701.37c's X rides the designation, so it is zeroed
+                          -- with it -- `designations` above, same sentence.
+                          Object.designationValues = Map.empty,
+                          Object.storedResults = Map.empty,
+                          -- CR 707.10: the copy is created with these values.
+                          Object.acquisition = Acquisition.Own,
+                          -- CR 707.10 copies the alternative cost, but a copy isn't
+                          -- CAST, so it keeps evoke's record and not escape's.
+                          -- Object.castInstance comes over with it: a copy lacking
+                          -- that instance (CR 707.2) arms nothing.
+                          Object.castUsing = Keyword.copiedCastUsing (Object.castUsing obj),
+                          -- CR 707.10: a copy isn't cast, so it was cast from no zone
+                          -- (Filter.WasCastFrom). data/scenarios/planechase/cr-707-10-a-double-major-copy-of-a-caldaia-blitzed-giant-gets-neither-haste-nor-sacrifice.json
+                          -- is the proof.
+                          Object.castFrom = Nothing,
+                          Object.castFromPileOf = Nothing,
+                          -- CR 702.143c's foretold spell is one that "was a foretold
+                          -- card before it was cast", and a copy was neither a card
+                          -- nor cast (CR 707.10), so it was not foretold.
+                          Object.foretold = Nothing,
+                          -- CR 707.2: "text-changing effects ... are not copied",
+                          -- and CR 702.47c makes splice one, so the copy has only
+                          -- the printed text. Parun.CastSpec's Twincast splice case
+                          -- is the proof.
+                          Object.spliced = Seq.empty,
+                          -- CR 123.1: stickers are not copiable. A regression
+                          -- fence: no unit-1 board copies a stickered spell.
+                          Object.stickers = Seq.empty,
+                          -- CR 707.2: face-down status is not copied, though the
+                          -- values it gives are, so a copy of a face-down spell is
+                          -- a face-up nameless 2/2 that cannot be turned face up
+                          -- (CR 707.2's Clone example; Ertai's Meddling's ruling).
+                          -- data/scenarios/double-major-copies-a-face-down-spell-as-a-face-up-nameless-two-two-token
+                          -- and data/scenarios/ertais-meddling's face-down case
+                          -- prove it.
+                          Object.facing = Facing.FaceUp,
+                          -- CR 400.7d's record of what PAID, which CR 707.10 does not
+                          -- carry across: the copy is neither cast nor activated, and
+                          -- the rule's objects-used-to-pay sentence stops at objects --
+                          -- its own example says a copy of Dawnglow Infusion gains no
+                          -- life "because mana isn't an object". Forsworn Paladin's "if
+                          -- mana from a Treasure was spent to activate this ability" is
+                          -- the reader, and data/scenarios/copy's Forsworn Paladin
+                          -- case the proof.
+                          Object.manaSpent = Mana.Type.MkMana [],
+                          -- CR 707.10 likewise of the share of it spent on {X}.
+                          -- data/scenarios/soul-burn's "sacrificing K'rrik" copy
+                          -- is the proof.
+                          Object.manaSpentOnX = Nothing,
+                          -- CR 601.2b's record of how many Phyrexian symbols were
+                          -- announced for life, dropped for a reason of its own rather
+                          -- than the one above: rule 702.150a's compleated asks about
+                          -- "the player who cast it", and CR 707.10's first sentence
+                          -- says a copy of a spell isn't cast -- so there is no such
+                          -- player and the clause cannot hold, whether or not CR
+                          -- 707.2's "choices made when casting" reaches the
+                          -- announcement. `announcedX` beside it is carried because CR
+                          -- 707.10 names the value of X outright, and CR 107.3m reads
+                          -- it off the spell without asking who cast it.
+                          -- Parun.CopySpec's Tamiyo, Compleated Sage case is the proof.
+                          Object.phyrexianLifePaid = 0,
+                          -- CR 109.5's "you" is RE-STAMPED: Parun.Engine.Cast and
+                          -- Parun.Engine.Activate write the caster or activator into it
+                          -- as the original goes on the stack, and CR 707.10 makes the
+                          -- copy's controller the seat `copier` named instead. The
+                          -- RESERVED slots are the ones that can need a write of their
+                          -- own, this one and `stampSelf`'s two above -- every other
+                          -- binding is a DECISION, which CR 707.10 copies verbatim,
+                          -- including an ability's self slot, so CR 707.10b's "the copy
+                          -- refers to that same object" needs no write.
+                          -- CR 707.10d's and CR 707.10e's targets, where the effect
+                          -- chose them, over the decisions CR 707.10 copied. Empty
+                          -- for the other two answers, which leave every one of them
+                          -- standing.
+                          Object.bindings = Binding.setYou copier (stampSelf copyId (stampCopiable (Map.union aimed (Object.bindings obj))))
+                        }
+                    -- CR 707.10e: the copy as it would be put onto the stack, in no
+                    -- zone's list as lastKnownOriginal puts an archived original, so
+                    -- legality is judged off the copy's own characteristics (CR 707.2).
+                    unminted board =
+                      let (copyId, board1) = Game.freshObjectId board
+                          (ts, _) = Game.freshTimestamp board1
+                       in (copyId, board {GameState.objects = Map.insert copyId (copyObject copyId ts Map.empty) (GameState.objects board)})
+                -- CR 707.10's answers, as the target maps to write: one EMPTY map
+                -- where the copy keeps the decisions rule 707.10 copied (rule 707.10c
+                -- included, its offer below being a separate act), CR 707.10d's one
+                -- map per candidate, in the order its controller chose, and CR
+                -- 707.10e's single map for the target the effect states. The list's
+                -- LENGTH is how both of the latter two say "a copy isn't created".
+                -- Each map is paired with whether a player chose its targets
+                -- (BecameTarget.chosen): rule 707.10c's controller does, and rule
+                -- 707.10e's between targets a replacement multiplied or where the
+                -- effect's own choice named the target (Common.copyStatedTargets).
+                planned <- each
+                  (Monad.void (filter (\_ -> not (cantBeCopied original obj kind gs)) [1 .. copies]))
+                  $ \() -> case targets of
+                    CopyTargets.Copied -> pure [(Map.empty, False)]
+                    CopyTargets.ChosenByController -> pure [(Map.empty, True)]
+                    CopyTargets.ForEach candidates -> fmap (fmap (\retarget -> (retarget, False))) (Common.copyForEachTargets controller copier resolving source legal original candidates)
+                    CopyTargets.Stated newRef -> Common.copyStatedTargets controller copier resolving source legal unminted newRef
+                arranged <- additionalCopies copier original kind planned
+                -- Ertai's Meddling's carrier, the card put onto the stack as the
+                -- copy, read off the pre-effect `gs` with the objects: one card,
+                -- taken by the first copy the effect itself makes, never by a copy
+                -- a replacement added. Putting a card onto the stack as a copy of a
+                -- spell is copying it (docs/decisions/ertais-meddling-returns-a-spell-by-copying-it.md),
+                -- so the events below are a copy's and Twinning Staff adds a
+                -- cardless one, which
+                -- data/scenarios/ertais-meddling/twinning-staff-adds-a-cardless-copy-to-ertais-meddlings-returned-spell
+                -- proves. A
+                -- carrier naming no card makes no copy: there is nothing to put
+                -- onto the stack.
+                let carried = foldMap (take 1 . Slots.objectRefObjects legal resolving controller source gs) carrierRef
+                    carriers = if Maybe.isJust carrierRef && Foldable.null carried then [] else arranged
+                    assign spare ((retarget, chose), additional) =
+                      let (mine, rest) = if additional then (Nothing, spare) else (Maybe.listToMaybe spare, drop 1 spare)
+                       in (rest, (original, put mine retarget chose additional))
+                    put mine retarget chose additional = do
+                      -- CR 707.10d / 707.10e with CR 115.7f: a target the effect re-aims
+                      -- takes the replaced target's part of the division, reaimDivisions'
+                      -- reading. An answer handing out other parts keeps the targets
+                      -- alone, a regression fence: every pool copier re-aims one target,
+                      -- which asks nothing. data/scenarios/divide's Precursor Golem case
+                      -- proves the part carried.
+                      rebound <- Common.reaimDivisions copier original Map.empty (Object.bindings obj) retarget
+                      let aimed = Maybe.fromMaybe (fmap Binding.toRecipients retarget) rebound
+                      placed <- case mine of
+                        Nothing -> do
+                          gsNow <- State.get
+                          let (copyId, gs1) = Game.freshObjectId gsNow
+                              (ts, gs2) = Game.freshTimestamp gs1
+                              copy = copyObject copyId ts aimed
+                          State.put (Game.insertIntoZone Zone.Stack LibraryPosition.defaultValue copier copyId gs2 {GameState.objects = Map.insert copyId copy (GameState.objects gs2)})
+                          pure (Just copyId)
+                        -- The card itself moves onto the stack under the copier (CR
+                        -- 400.7's new object, through the zone-change funnel), then takes
+                        -- the copy's characteristics and decisions. It stays a card: its
+                        -- Source, CR 108.3's owner and its identity are the arrival's.
+                        Just card -> do
+                          moved <- Event.changeZoneEntering Settle.none card Zone.Stack LibraryPosition.defaultValue EntryRiders.defaultValue (Just copier)
+                          gsMoved <- State.get
+                          case filter ((== Zone.Stack) . Object.zone . snd) (Maybe.mapMaybe (\sid -> fmap ((,) sid) (Game.lookupObject sid gsMoved)) (Foldable.toList moved)) of
+                            (sid, arrival) : _ -> do
+                              let carriedCopy = (copyObject sid (Object.timestamp arrival) aimed) {Object.source = Object.source arrival, Object.identity = Object.identity arrival, Object.owner = Object.owner arrival}
+                              let placedCopy = gsMoved {GameState.objects = Map.insert sid carriedCopy (GameState.objects gsMoved)}
+                              -- CR 702.34a's exile-as-it-leaves rides the copied cast
+                              -- record (Object.castUsing): a card returned after a
+                              -- flashback cast is exiled again (Ertai's Meddling's
+                              -- ruling). A cardless copy has no card to exile.
+                              State.put (Common.rearmStackExile sid (Event.copiedSnapshot sid placedCopy) carriedCopy placedCopy)
+                              pure (Just sid)
+                            [] -> pure Nothing
+                      Traversable.for (Foldable.toList placed) $ \copyId -> do
+                        -- CR 707.10c's chooser is the COPY's controller and not the copying
+                        -- effect's: Meletis Charlatan's "that player may choose new targets
+                        -- for the copy". Proved by Parun.CopySpec's Charlatan group. An
+                        -- additional copy is offered it whatever the effect says (Twinning
+                        -- Staff's ruling).
+                        Monad.when (additional || targets == CopyTargets.ChosenByController) (Common.chooseNewTargetsFor False source copier copier copyId)
+                        -- CR 115.1: "these targets are declared as part of the process of
+                        -- putting the spell or ability on the stack", and CR 707.10c puts the
+                        -- copy on the stack once its controller has decided what its targets
+                        -- will be -- so each of them becomes a target of the copy, and CR
+                        -- 702.21a's ward fires on it.
+                        --
+                        -- EVERY target, not only the ones CR 707.10c changed: the copy "is
+                        -- itself a spell" -- or itself an ability -- under CR 707.10, so an
+                        -- object the copy kept is a target of something it was not a target of
+                        -- before. Read back off the board AFTER the re-target above rather than
+                        -- from the copied bindings, for the same reason.
+                        --
+                        -- The KIND is the copied object's, which copyOnStackOf classified: CR
+                        -- 707.10's "a copy of a spell is itself a spell" and "a copy of an
+                        -- ability is itself an ability".
+                        --
+                        -- CHOSEN only where a player decided them (`chose`), an additional
+                        -- copy's offer included: Psychic Battle's "a player chooses" does
+                        -- not see CR 707.10d's or 707.10e's fixed targets, nor a copy
+                        -- whose effect offers no new targets, which ward still does
+                        -- (docs/decisions/which-targets-trigger-psychic-battle.md).
+                        -- data/scenarios/psychic-battle's Precursor Golem and Frontline
+                        -- Heroism cases prove it.
+                        gsCopied <- State.get
+                        Event.becameTarget gsCopied copyId kind copier Nothing (chose || additional) (Slots.targetsOnStack copyId gsCopied)
+                        -- CR 707.10: a copy of a SPELL put onto the stack, which is not a
+                        -- cast, is the event magecraft's "or copy" watches (SpellCast.copies).
+                        -- An ABILITY's copy put onto the stack is Grip of Chaos's arrival
+                        -- (TriggerCondition.PutOntoStack), proved by data/scenarios/grip-of-chaos.
+                        State.modify' . Event.recordEvent $
+                          if kind == StackObjectKind.Spell
+                            then GameEvent.SpellCopied (SpellWasCopied.MkSpellWasCopied copier copyId)
+                            else GameEvent.AbilityPutOntoStack (AbilityPutOntoStack.MkAbilityPutOntoStack copier copyId)
+                        pure copyId
+                pure (snd (Traversable.mapAccumL assign carried carriers))
+          -- CR 405.3: the copies of several originals go on the stack in the order
+          -- their controller chooses, first lowest (Display of Power's ruling),
+          -- one question over every copy, so a second copy of one original may go
+          -- between two of another (Finale of Promise). Copies of one original
+          -- alone are in the order already chosen for them above.
+          -- data/scenarios/display-of-power-puts-its-copies-on-the-stack-in-the-order-their-controller-chooses
+          -- proves it.
+          ordered <- if Set.size (Set.fromList (fmap fst planned)) > 1 then Common.askOrder resolving copier (Recipient.ToObject . fst) planned else pure planned
+          fmap (made <>) (each ordered snd)
         -- The copies made, for a later instruction to name: Spinerock Tyrant's
         -- "those spells gain wither". data/scenarios/spinerock-tyrant proves it.
         Common.bindObjects resolving mSlot minted
@@ -1409,8 +1428,8 @@ replace resolving source controller legal (Replace.MkReplace duration uses origi
              in gs1 {GameState.stored = (GameState.stored gs1) {StoredEffects.replacements = active : StoredEffects.replacements (GameState.stored gs1)}}
 
 -- A row's number naming a slot is the one this resolution settled, so it is
--- written down as the row is installed: the slot dies with the resolution, and
--- a source that already left never held it (CR 113.7a, Common.bindAmountSlot).
+-- written down as the row is installed: the slot dies with the resolution
+-- (Common.bindAmountSlot).
 -- CR 608.2h: Power Leak's ceiling, "where X is the amount of mana that player
 -- paid this way". CR 107.3a: Aladdin's Lamp's look count, and Taii Wakeen,
 -- Perfect Shot's "plus X". The scenarios

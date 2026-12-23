@@ -186,6 +186,13 @@ spec s = Spec.describe s "Parun.Codec.PlayerRef" $ do
       PlayerRef.codec
       (PlayerRef.EachOpponentExcept (SlotName.MkSlotName (Text.pack "defendingPlayer")))
       " {\"type\":\"EachOpponentExcept\",\"value\":\"defendingPlayer\"} "
+  -- Standstill's "each of that player's opponents".
+  Spec.it s "RelativeToBound" $
+    Common.assertCodec
+      s
+      PlayerRef.codec
+      (PlayerRef.RelativeToBound PlayerRelation.Opponent (SlotName.MkSlotName (Text.pack "thatPlayer")))
+      " {\"type\":\"RelativeToBound\",\"value\":{\"relation\":\"Opponent\",\"slot\":\"thatPlayer\"}} "
   Spec.it s "an unknown tag is rejected" $
     Spec.assertBool
       s

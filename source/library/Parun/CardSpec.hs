@@ -408,6 +408,7 @@ import qualified Parun.Types.LifeTrigger as LifeTrigger
 import qualified Parun.Types.LimitUnless as LimitUnless
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.LoopMembers as LoopMembers
+import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.LoyaltyGrant as LoyaltyGrant
 import qualified Parun.Types.MadnessCost as MadnessCost
@@ -1024,7 +1025,7 @@ objectRefPositions =
         ("make-plotted", Effect.MakePlotted (plantedRef "mp"), [plantedRef "mp"]),
         ("make-foretold", Effect.MakeForetold (MakeForetold.MkMakeForetold (plantedRef "mf") Nothing), [plantedRef "mf"]),
         ("make-warped", Effect.MakeWarped (plantedRef "mw"), [plantedRef "mw"]),
-        ("for-each", Effect.ForEach (ForEach.MkForEach (plantedRef "fe") LoopMembers.Every (SlotName.MkSlotName (Text.pack "each")) Seq.empty False Nothing Map.empty Nothing), [plantedRef "fe"]),
+        ("for-each", Effect.ForEach (ForEach.MkForEach (plantedRef "fe") LoopMembers.Every (SlotName.MkSlotName (Text.pack "each")) Seq.empty False Nothing Map.empty LoopOrder.Apnap), [plantedRef "fe"]),
         ("heal", Effect.Heal (plantedRef "he"), [plantedRef "he"]),
         ("choose-new-targets", Effect.ChooseNewTargets (ChooseNewTargets.MkChooseNewTargets (plantedRef "cnt") (PlayerRef.Relative PlayerRelation.You)), [plantedRef "cnt"]),
         ("change-targets", Effect.ChangeTargets (ChangeTargets.MkChangeTargets (plantedRef "ct") ChangeCount.One (Just (RecipientRef.Permanents (plantedRef "cto"))) [RecipientRef.Permanents (plantedRef "ctb")] CardSelection.ByChoice), [plantedRef "ct", plantedRef "cto", plantedRef "ctb"]),
@@ -1108,7 +1109,7 @@ playerRefPositions =
         ("choose-card-name", Effect.ChooseCardName (ChooseCardName.MkChooseCardName (plantedPlayer "cn") (Filter.Type.And []) Nothing CardSelection.ByChoice EarlierChoices.Forgotten), [plantedPlayer "cn"]),
         ("choose-quality", Effect.ChooseQuality (ChooseQuality.MkChooseQuality ChosenQuality.Parity False False (QualityChooser.Player (plantedPlayer "cq")) Nothing), [plantedPlayer "cq"]),
         ("choose-quality-each", Effect.ChooseQuality (ChooseQuality.MkChooseQuality ChosenQuality.Parity False False (QualityChooser.EachPlayer (plantedPlayer "cqe") ChoiceDistinct.MayRepeat) Nothing), [plantedPlayer "cqe"]),
-        ("for-each-starting-with", Effect.ForEach (ForEach.MkForEach (ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing)) LoopMembers.Every (SlotName.MkSlotName (Text.pack "each")) Seq.empty False Nothing Map.empty (Just (plantedPlayer "fe-start"))), [plantedPlayer "fe-start"]),
+        ("for-each-starting-with", Effect.ForEach (ForEach.MkForEach (ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing)) LoopMembers.Every (SlotName.MkSlotName (Text.pack "each")) Seq.empty False Nothing Map.empty (LoopOrder.StartingWith (plantedPlayer "fe-start"))), [plantedPlayer "fe-start"]),
         ("repeat", Effect.Repeat (Repeat.MkRepeat (Again.AskPlayer (plantedPlayer "rp-chooser")) Seq.empty Nothing (Just (plantedPlayer "rp-other")) Seq.empty Nothing Set.empty), [plantedPlayer "rp-chooser", plantedPlayer "rp-other"]),
         ("pay-any", Effect.PayAny (PayAny.MkPayAny PaidResource.Life (SlotName.MkSlotName (Text.pack "pa")) False (plantedPlayer "pa-payer") Nothing), [plantedPlayer "pa-payer"]),
         ("choose-number", Effect.ChooseNumber (ChooseNumber.MkChooseNumber (SlotName.MkSlotName (Text.pack "number")) 0 Nothing (plantedPlayer "cn-chooser") CardSelection.ByChoice), [plantedPlayer "cn-chooser"]),
@@ -3130,13 +3131,10 @@ boundSlots card = Set.unions (fmap ownBoundSlots (withMinted card))
 --
 -- A DIFFERENT failure from declaring one, and the more dangerous of the two,
 -- because nothing about it is a discarded prompt: the card's own write lands on
--- the very key the engine stamps. Parun.Engine.Quantity.evaluateFor's InSlot arm
--- asks the effect's SOURCE before the stack object precisely because
--- Resolve.bindAmountSlot writes to the source and Event.eventBindings writes
--- where the trigger's bindings live; a card binding CR 615.13's `thatMuch` from
--- a Destroy would therefore SHADOW the amount the event supplied with its own
--- count, and win, silently. The comment there argues the two writers "cannot
--- collide over one name" -- this sweep is what makes that argument true.
+-- the very key the engine stamps. Event.eventBindings and Resolve.bindAmountSlot
+-- both write to the object on the stack, so a card binding CR 615.13's `thatMuch`
+-- from a Destroy would OVERWRITE the amount the event supplied with its own
+-- count, silently.
 reservedBindings :: Face.Face Card.Type.Card -> Set.Set SlotName.SlotName
 reservedBindings = Set.intersection reservedSlots . boundSlots
 
@@ -3362,7 +3360,7 @@ protectionFromEach = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Etch
 -- "from artifacts and from each color" is a list (CR 702.16g) whose second
 -- member is a whole domain.
 protectionListed :: Set.Set CardName.CardName
-protectionListed = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Akroma, Angel of Fury", "Akroma, Angel of Wrath", "Akroma, Angel of Wrath Avatar", "Akroma's Memorial", "Animar, Soul of Elements", "Auriok Champion", "Blood Baron of Vizkopa", "Council Guardian", "Crown of Awe", "Devoted Caretaker", "Dominaria's Judgment", "Eight-and-a-Half-Tails Avatar", "Great Sable Stag", "Grotesque Hybrid", "Mask of Law and Grace", "Masked Gorgon", "Mirran Crusader", "Mystic Crusader", "Oversoul of Dusk", "Paladin en-Vec", "Phyrexian Crusader", "Pristine Angel", "Questing Phelddagrif", "Sabertooth Nishoba", "Sanctifier en-Vec", "Shield of Duty and Reason", "Sphinx of the Steel Wind", "Stillmoon Cavalier", "Sword of Body and Mind", "Sword of Feast and Famine", "Sword of Fire and Ice", "Sword of Forge and Frontier", "Sword of Hearth and Home", "Sword of Light and Shadow", "Sword of Once and Future", "Sword of War and Peace", "Sword of Wealth and Power", "Ureni, the Song Unending"])
+protectionListed = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Akroma, Angel of Fury", "Akroma, Angel of Wrath", "Akroma, Angel of Wrath Avatar", "Akroma's Memorial", "Animar, Soul of Elements", "Auriok Champion", "Blood Baron of Vizkopa", "Council Guardian", "Crown of Awe", "Devoted Caretaker", "Dominaria's Judgment", "Eight-and-a-Half-Tails Avatar", "Great Sable Stag", "Grotesque Hybrid", "Mask of Law and Grace", "Masked Gorgon", "Mirran Crusader", "Mystic Crusader", "Oversoul of Dusk", "Paladin en-Vec", "Phyrexian Crusader", "Pristine Angel", "Questing Phelddagrif", "Sabertooth Nishoba", "Sanctifier en-Vec", "Shield of Duty and Reason", "Sphinx of the Steel Wind", "Stillmoon Cavalier", "Sword of Body and Mind", "Sword of Feast and Famine", "Sword of Fire and Ice", "Sword of Forge and Frontier", "Sword of Hearth and Home", "Sword of Light and Shadow", "Sword of Once and Future", "Sword of Sinew and Steel", "Sword of Truth and Justice", "Sword of War and Peace", "Sword of Wealth and Power", "Ureni, the Song Unending"])
 
 -- The qualities of each protection group a face prints: its own keywords, each
 -- static ability's grants, and every grant its resolution effects make.
@@ -6109,6 +6107,13 @@ framedSlotsReadSingly (framing, predicate)
   | sweptForSingularSlots framing = filterSlotsReadSingly predicate
   | otherwise = []
 
+-- Whether a loop names the player its walk starts with (Thieves' Auction).
+startsWithAPlayer :: ForEach.ForEach effect -> Bool
+startsWithAPlayer loop = case ForEach.order loop of
+  LoopOrder.StartingWith _ -> True
+  LoopOrder.Apnap -> False
+  LoopOrder.ByController -> False
+
 -- Tag a Filter position as UNFRAMED -- one none of the framings above applies
 -- to, which is every position in the type except the ones they name.
 -- The Filter a per-quality bound holds: Sanar, Innovative First-Year's
@@ -6117,6 +6122,7 @@ framedSlotsReadSingly (framing, predicate)
 onePerFilters :: OnePer.OnePer -> [Filter.Type.Filter Keyword.Keyword]
 onePerFilters per = case per of
   OnePer.ColorAmong among -> [among]
+  OnePer.Owner -> []
   OnePer.CardType among -> foldMap (pure . KeywordTally.filter) among
 
 unframed :: [Filter.Type.Filter Keyword.Keyword] -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
@@ -7694,7 +7700,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- library.
   -- Every other action is processed for every member at once, so a loop saying
   -- `individually` owes one of those, another action taken in sequence, or
-  -- ForEach.startingWith.
+  -- LoopOrder.StartingWith.
   --
   -- The body is read TRANSITIVELY (effectWithNested), so a loop nested inside a
   -- loop makes the outer one sequential too: the outer action contains the inner.
@@ -7723,7 +7729,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
             _ -> False
         holds action loop = Foldable.any (Foldable.any (action loop) . effectWithNested) (Children.loopBodies loop)
         owes loop = holds sequentialAction loop && not (ForEach.individually loop)
-        stray loop = ForEach.individually loop && Maybe.isNothing (ForEach.startingWith loop) && not (holds inSequence loop)
+        stray loop = ForEach.individually loop && not (startsWithAPlayer loop) && not (holds inSequence loop)
         cardsWith p = fmap (S.nameOf . Printing.card) (filter (anyFace (Foldable.any p . loopsOf) . Printing.card) ps)
     -- A guard, since a pool with no such loop at all would pass saying nothing
     -- (Soulfire Eruption reads the library top, Mutalith Vortex Beast draws).
@@ -7742,11 +7748,12 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     ps <- S.allPrintings s corpus
     let loopsOf face = Maybe.mapMaybe (\effect -> case effect of Effect.ForEach loop -> Just loop; _ -> Nothing) (cardResolutionEffects face)
         overSeveral loop =
-          Maybe.isNothing (ForEach.startingWith loop) && case ForEach.ref loop of
+          not (startsWithAPlayer loop) && case ForEach.ref loop of
             ObjectRef.Players who -> case PlayersWho.players who of
               PlayerRef.Relative PlayerRelation.You -> False
               PlayerRef.Relative _ -> True
               PlayerRef.EachPlayerExcept _ -> True
+              PlayerRef.RelativeToBound relation _ -> relation /= PlayerRelation.You
               _ -> False
             _ -> False
         fromHand effect =
@@ -9903,10 +9910,9 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- that one slot to a reserved name is the whole graft.
   --
   -- CR 615.13's `thatMuch` is the name chosen because it is the one with teeth:
-  -- Parun.Engine.Quantity.evaluateFor's InSlot arm asks the effect's SOURCE
-  -- before the stack object, and Resolve.bindAmountSlot writes a Destroy's count
-  -- to the source -- so this graft, under a prevention trigger, would answer
-  -- "that much" with the card's own count and never consult the event's.
+  -- Resolve.bindAmountSlot writes a Destroy's count to the resolving ability,
+  -- where the event's amount was stamped -- so this graft, under a prevention
+  -- trigger, would answer "that much" with the card's own count.
   --
   -- Asserted TWICE, in the declaration self-test's posture: the new sweep sees
   -- the offender and reservedDeclarations does NOT. The second half is the hole

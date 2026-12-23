@@ -173,14 +173,8 @@ evaluate viewOf context gs oid = evaluateFor viewOf context gs oid oid
 --     left its id naming nothing, and CR 113.7a is what lets the ability
 --     resolve regardless (#544).
 --
--- Quantity.InSlot asks `oid` FIRST, falls back to `announcedOn`, and then to
--- Scratch.ambientAmounts, because it has three kinds of writer:
--- Resolve.bindAmountSlot writes to the effect's source mid-resolution (Bane of
--- Progress binds and reads one inside a TRIGGERED ability, where the two ids
--- differ), Event.eventBindings writes to the stack object as a trigger is
--- gathered, and Resolve.runPreventionRider, Resolve.runDamageRewriteEffect and
--- Cost.tapForManaWith write the ambient channel, which belongs to no object at
--- all. See the arm itself.
+-- Quantity.InSlot asks `announcedOn` FIRST, then the context's boundAmounts,
+-- then `oid`, and then Scratch.ambientAmounts. See the arm itself.
 evaluateFor :: Count.ViewOf -> Filter.Context -> GameState.GameState -> ObjectId.ObjectId -> ObjectId.ObjectId -> Quantity.Quantity -> Maybe Integer
 evaluateFor viewOf context gs announcedOn oid = evaluateAgainst viewOf context gs announcedOn (Just oid) (viewOf oid)
 
@@ -300,76 +294,49 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- countered spell its last known one (CR 608.2h); CR 709.4b's combined
         -- cost included, and no mana cost holds none.
         Quantity.ManaSymbolCount kind -> fmap (toInteger . Foldable.length . filter (ManaSymbolText.isOfKind kind) . foldMap ManaCost.unwrap . Filter.manaCost) mView
-        -- A value bound into the slot, read off the effect's SOURCE, then off the
-        -- object on the stack, then out of the announcement the context carries, and
-        -- last out of the ambient channel. Nothing when none of the four holds an
-        -- amount: the producing effect has not run, or bound nothing.
+        -- A value bound into the slot, read off the object on the stack, then out of
+        -- the announcement the context carries, then off the object the evaluation is
+        -- aimed at, and last out of the ambient channel. Nothing when none of the four
+        -- holds an amount: the producing effect has not run, or bound nothing.
         --
-        -- FOUR places because there are four writers, each of which puts its value
-        -- where that value belongs:
+        -- The object on the stack comes first because the number is that ability's own
+        -- (CR 603.12, 608.2c): a permanent can hold one only from an event it resolved
+        -- itself (the third reading below), and an ability waiting on the stack keeps
+        -- the one it captured. The scenario
+        -- cr-603-12-magma-pummeler-s-waiting-trigger-deals-the-counters-removed-for-it
+        -- proves it.
         --
-        --   * Resolve.bindAmountSlot writes to the SOURCE, mid-resolution -- Bane of
-        --     Progress' "for each permanent destroyed this way".
-        --   * Event.eventBindings writes to the object CR 603.3 put ON THE STACK, as
-        --     the trigger was gathered -- Selfless Squire's "that many", the amount CR
-        --     615.13's prevention supplied; Sanguine Bond's and Exquisite Blood's
-        --     "that much", the amount a life gain (CR 119.9) or a life loss (CR 119.3)
-        --     supplied; and Shroofus Sproutsire's "that many", the combat damage CR
-        --     510.2 dealt a player.
-        --   * Target.slotContext writes Filter.Context's boundAmounts, for the span of
-        --     one CR 202.3 computed bound on a target slot -- Venerable Warsinger's
-        --     "mana value X or less ... where X is the amount of damage this creature
-        --     dealt to that player", and Stir the Grave's "mana value X or less" off CR
-        --     601.2b's announced X. THE ANNOUNCEMENT IS OFF-OBJECT ON TWO OF THIS
-        --     CALLER'S THREE ROADS, which is why it needs a channel of its own: CR
-        --     603.3d chooses a trigger's targets before the ability object carries any
-        --     binding at all, and CR 601.2c chooses a spell's before
-        --     Cast.castProposed stamps the X onto it, so on neither can the two
-        --     readings above reach what the announcement already holds, and the
-        --     caller hands it over instead.
+        --   * `announcedOn` holds what the resolution bound (Resolve's
+        --     bindAmountSlot, Bane of Progress' "for each permanent destroyed this
+        --     way"), CR 601.2b's announced X, and what CR 603.3 put there as the
+        --     trigger was gathered (Event.eventBindings): Selfless Squire's "that
+        --     many" (CR 615.13), Sanguine Bond's and Exquisite Blood's "that much"
+        --     (CR 119.9, 119.3), Shroofus Sproutsire's "that many" (CR 510.2).
+        --   * Filter.Context's boundAmounts holds it where `announcedOn` is not the
+        --     stack object. Target.slotContext evaluates a slot's CR 202.3 computed
+        --     bound against the source, before CR 603.3d's ability or CR 601.2c's
+        --     spell carries any binding: Venerable Warsinger's "mana value X or less
+        --     ... where X is the amount of damage this creature dealt to that
+        --     player", Stir the Grave's X. A clause's condition is evaluated against
+        --     the source too, under Slots.effectContext's copy of the resolving
+        --     object's amounts. Its place ahead of the third is a regression fence: no
+        --     test tells the two orders apart.
+        --   * `mOid` holds it for an object other than the resolving one: the object
+        --     Quantity.AgainstSlot aims at (Way of the Mind Sculptor's counters
+        --     removed to activate that ability), and a spell a trigger of its own
+        --     reads X off. A permanent holds one only as the resolving object of
+        --     instructions with no stack object (Resolve's runCarrying).
+        --   * Scratch.ambientAmounts holds it for the span of one CR 615.5 rider
+        --     (Resolve.runPreventionRider, Inkshield's "for each 1 damage prevented
+        --     this way"), where the shielded recipient can be a player; of one queued
+        --     DamageRewrite.RunEffects entry (Resolve.runDamageRewriteEffect,
+        --     Soul-Scar Mage's "that many"); and of one mana ability's clauses
+        --     (Cost.tapForManaWith, Springjack Pasture's X, CR 605.3b). None has an
+        --     ability object to bind it on. Empty while no such writer runs.
         --
-        --     The third road is CR 707.10c's, and there the announcement IS on the
-        --     object: Resolve.chooseNewTargetsFor re-chooses a copy's targets off a
-        --     copy that CR 707.10 has already stamped with the value of X, and
-        --     slotContext evaluates the bound with the copy's own id -- so the FIRST
-        --     reading answers and this channel, which that caller also seeds, is never
-        --     consulted for the X. It is seeded anyway because the same seed carries
-        --     every other binding the copy kept.
-        --
-        --     Read after both object readings, so neither is disturbed, and it can
-        --     collide with neither -- the map is empty except while a target slot's
-        --     bound is being evaluated.
-        --   * Resolve.runPreventionRider writes Scratch.ambientAmounts, for the span
-        --     of one CR 615.5 rider -- Inkshield's "for each 1 damage prevented this
-        --     way". That writer has NO object to bind to: the shielded recipient can be
-        --     a player, and CR 400.7 replaced the installing spell. Read LAST, so no
-        --     reading above is disturbed, and it can collide with none of them: the
-        --     map is empty except while one of this list's writers runs, and that
-        --     writer's own effects are the only readers alive then.
-        --   * Resolve.runDamageRewriteEffect writes it too, for the span of one queued
-        --     DamageRewrite.RunEffects entry: the replaced damage's amount
-        --     (PendingReplacementEffect.amount), Soul-Scar Mage's "that many". A
-        --     replacement effect puts no ability object on the stack to bind it on.
-        --   * Cost.tapForManaWith writes it too, for the span of one mana ability's
-        --     clauses: what its cost paid, Springjack Pasture's X, CR 605.3b leaving
-        --     no ability object to bind it on. The source it reads first is a
-        --     permanent, which never carries the reserved payment slots.
-        --
-        -- The source is asked first so the existing reading is untouched, and the two
-        -- cannot collide over one name: a mid-resolution bind names a slot the CARD
-        -- authored, and an event-supplied one names a reserved slot no card may name
-        -- at all -- neither as a target slot (Parun.CardSpec's reservedDeclarations)
-        -- nor as an effect's bound SlotName (its reservedBindings). Both halves of
-        -- that sweep are load-bearing HERE: the bind side is the one that could put a
-        -- card's own write on the source, where this arm looks first (see
-        -- Parun.Engine.Binding.eventAmount).
-        --
-        -- CR 601.2b's X arrives here too, since #14 retired its dedicated arm. That arm
-        -- read `announcedOn` ALONE, where this reads the source first and falls back --
-        -- a difference only when the two ids differ AND the source carries an X binding
-        -- of its own. It cannot: casting writes X to the object it announced on, and CR
-        -- 400.7 mints a new object with no bindings on every zone change, so a
-        -- permanent never carries the X its spell was cast for.
+        -- A card's own bind and an event's stamp never share a name: no card may name
+        -- a reserved slot, as a target slot (Parun.CardSpec's reservedDeclarations) or
+        -- as an effect's bound SlotName (its reservedBindings).
         --
         -- A holder that no longer exists is read off GameState.detachedBindings,
         -- CR 730.5's resumed resolution: a wish inside the subgame took the
@@ -377,7 +344,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- Parun.OutsideTheGameSpec's Synthetic Subgame Tithe case proves it.
         Quantity.InSlot slot ->
           let boundOn holder = Binding.amountOf slot (maybe (Map.findWithDefault Map.empty holder (GameState.detachedBindings gs)) Object.bindings (Game.lookupObject holder gs))
-           in fmap toInteger (Foldable.asum [mOid >>= boundOn, boundOn announcedOn, Map.lookup slot (Filter.boundAmounts context), Map.lookup slot (Scratch.ambientAmounts (GameState.scratch gs))])
+           in fmap toInteger (Foldable.asum [boundOn announcedOn, Map.lookup slot (Filter.boundAmounts context), mOid >>= boundOn, Map.lookup slot (Scratch.ambientAmounts (GameState.scratch gs))])
         -- CR 601.2d: the recipient's part of the slot's announced division, which
         -- the caller applying the effect to that recipient hands over.
         Quantity.Share slot -> fmap toInteger (Map.lookup slot (Filter.shares context))
@@ -1769,6 +1736,8 @@ playerRefIsSlotless ref = case ref of
   PlayerRef.EachPlayerExcept _ -> False
   -- The arm above's answer, for its reason.
   PlayerRef.EachOpponentExcept _ -> False
+  -- InSlot's answer: the perspective is named by a slot.
+  PlayerRef.RelativeToBound _ _ -> False
   PlayerRef.Relative _ -> True
   PlayerRef.InSlot _ -> False
   -- InSlot's answer: this reads a slot too, and every one of them.
@@ -1868,6 +1837,7 @@ forCandidate pid =
         PlayerRef.Candidate -> PlayerRef.Specific pid
         PlayerRef.EachPlayerExcept _ -> ref
         PlayerRef.EachOpponentExcept _ -> ref
+        PlayerRef.RelativeToBound _ _ -> ref
         PlayerRef.Relative _ -> ref
         PlayerRef.InSlot _ -> ref
         PlayerRef.EachInSlot _ -> ref
@@ -1914,6 +1884,9 @@ bakePlayerRef players objects ref = case ref of
   PlayerRef.EachPlayerExcept _ -> ref
   -- LEFT STANDING, the arm above's posture and for its reason.
   PlayerRef.EachOpponentExcept _ -> ref
+  -- LEFT STANDING, EachInSlot's posture and for its reason: a set has no one
+  -- seat to bake to.
+  PlayerRef.RelativeToBound _ _ -> ref
   PlayerRef.Relative _ -> ref
   PlayerRef.Specific _ -> ref
   -- Nothing to bake: the candidate is supplied by whichever fold is running when

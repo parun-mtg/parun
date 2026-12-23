@@ -89,6 +89,7 @@ import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LoopMembers as LoopMembers
+import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaAmong as ManaAmong
 import qualified Parun.Types.ManaCost as ManaCost
@@ -384,7 +385,7 @@ regenerateHost ref =
             ForEach.individually = False,
             ForEach.payGate = Nothing,
             ForEach.outcomes = Map.empty,
-            ForEach.startingWith = Nothing
+            ForEach.order = LoopOrder.Apnap
           }
 
 -- | A regeneration shield (CR 701.19), whose filter names any permanent but the
