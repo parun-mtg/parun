@@ -1652,8 +1652,10 @@ villainousPass resolving source controller idx legal orElse limbs performLimb ac
 -- on" proves it.
 --
 -- A seat that has left the game (CR 800.4g) has another player answer for it
--- (Players.answering) and is still the seat that accepts: the scenario
--- cr-800-4g-the-controller-picks-who-takes-over-pandemonium-s-may. Not where
+-- (Players.answering): the scenario
+-- cr-800-4g-the-controller-picks-who-takes-over-pandemonium-s-may. It is still
+-- the seat that accepts, a regression fence: what only it could do is not
+-- offered (Common.clauseIsImpossibleFor), so no printing reads it. Not where
 -- `cost`, the "[do something]" of an "If they do" (namedAsCost): that is a cost
 -- (CR 118.12), and CR 800.4f leaves it unpaid with nobody asked, as
 -- cr-800-4f-shakedown-heavy-s-may-is-a-cost-no-one-pays-for-a-dead-player proves.
