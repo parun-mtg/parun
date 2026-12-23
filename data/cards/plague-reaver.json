@@ -91,7 +91,6 @@
                       {
                         "type": "MoveToZone",
                         "value": {
-                          "origin": "Graveyard",
                           "ref": {
                             "type": "FromAnywhere",
                             "value": {
