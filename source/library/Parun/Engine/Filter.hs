@@ -3074,12 +3074,8 @@ enchantsBare t slot = case (TargetSlot.pool slot, TargetSlot.filter slot) of
 -- abilities, as Parun.Engine.Keyword.withBoundQualities bakes Opal Titan's
 -- spell colours. Proved by data/scenarios/'s Opal Titan scenarios for
 -- Escaped Shapeshifter and Eight-and-a-Half-Tails Avatar.
-protectsFromColor :: Color.Color -> Filter.Filter keyword -> Bool
-protectsFromColor c quality = case quality of
-  Filter.HasColor c' -> c == c'
-  Filter.Unwritten q -> protectsFromColor c q
-  Filter.Or qs -> Foldable.any (protectsFromColor c) qs
-  _ -> False
+protectsFromColor :: Color.Color -> Filter.Filter Keyword.Type.Keyword -> Bool
+protectsFromColor c = Foldable.elem (Filter.HasColor c) . Keyword.separateQualities
 
 -- CR 107.5: whether these costs, Filter.HasActivatedAbility's or
 -- ActivationCriteria.whichCost's, reach this one. {Q} is CR 107.6's own

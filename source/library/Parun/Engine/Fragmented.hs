@@ -465,11 +465,12 @@ wiped m = case m of
   _ -> False
 
 -- | Does `removal` take `keyword` away (CR 613.1f)? A removal of one keyword
--- takes what Parun.Engine.Keyword.removedWith says, a family removal every
--- keyword of the family (CR 702.11e, 702.14a); anything else, none.
+-- takes what Parun.Engine.Keyword.leftAfterLosing leaves nothing of, a family
+-- removal every keyword of the family (CR 702.11e, 702.14a); anything else,
+-- none.
 takes :: Modification.Modification ability -> Keyword.Type.Keyword -> Bool
 takes removal keyword = case removal of
-  Modification.LoseKeyword lost -> Keyword.removedWith lost keyword
+  Modification.LoseKeyword lost -> Maybe.isNothing (Keyword.leftAfterLosing lost keyword)
   Modification.LoseKeywordFamily f -> Keyword.familyOf keyword == Just f
   _ -> False
 

@@ -240,7 +240,8 @@ data Modification ability
     -- Hag) -- so a family designator would be a second spelling of the same
     -- removal, the objection KeywordFamily's own header raises against widening
     -- HasKeyword. The removal that DOES name a family is the arm below, which
-    -- reaches every written instance at once.
+    -- reaches every written instance at once. Protection is matched by its
+    -- quality, not its whole payload (Parun.Engine.Keyword.leftAfterLosing).
     LoseKeyword Keyword.Keyword
   | -- | layer 6, CR 613.1f / 702.14a: this object loses every keyword of one
     -- FAMILY, Hammerheim's "target creature loses all landwalk abilities".

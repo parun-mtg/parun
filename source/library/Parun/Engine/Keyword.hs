@@ -5779,13 +5779,44 @@ timesPaid designator paid =
         KeywordDesignator.Printed _ -> Foldable.sum (fmap (Foldable.sum . Map.filterWithKey (\which _ -> isOwn which)) (named paid))
         _ -> Foldable.sum (fmap Foldable.sum (named paid))
 
--- | Does an effect making an object lose `lost` take `keyword` away (CR
--- 613.1f)? The keyword itself, and with banding every "bands with other"
--- (CR 702.22b). data/scenarios' Synthetic Unbanding Ouphe scenario proves the
--- second.
-removedWith :: Keyword.Keyword -> Keyword.Keyword -> Bool
-removedWith lost keyword =
-  keyword == lost || (lost == Keyword.Banding && familyOf keyword == Just KeywordFamily.BandsWithOther)
+-- | What an effect making an object lose `lost` leaves of `keyword` (CR
+-- 113.10b, 613.1f), Nothing where it takes the whole of it: the keyword itself,
+-- and with banding every "bands with other" (CR 702.22b). data/scenarios'
+-- Synthetic Unbanding Ouphe scenario proves the second.
+--
+-- Protection goes by its quality alone: what an instance spares is no part of
+-- the quality (CR 702.16n), and one from several qualities is several abilities,
+-- of which the others stay (CR 702.16h, 702.16i). The scenarios
+-- cephalid-snitch-strips-* and commander/cr-113-10b-* prove each spelling.
+leftAfterLosing :: Keyword.Keyword -> Keyword.Keyword -> Maybe Keyword.Keyword
+leftAfterLosing lost keyword = case (lost, keyword) of
+  (Keyword.Protection gone, Keyword.Protection protection) ->
+    fmap
+      (\quality -> Keyword.Protection protection {Protection.quality = quality})
+      (withoutQualities (separateQualities (Protection.quality gone)) (Protection.quality protection))
+  (Keyword.Banding, _) | familyOf keyword == Just KeywordFamily.BandsWithOther -> Nothing
+  _ | keyword == lost -> Nothing
+  _ -> Just keyword
+
+-- CR 702.16h / 702.16i: the qualities a protection quality is shorthand for,
+-- each a separate ability's.
+separateQualities :: Filter.Filter Keyword.Keyword -> [Filter.Filter Keyword.Keyword]
+separateQualities quality = case quality of
+  Filter.Unwritten q -> separateQualities q
+  Filter.Or qs -> Foldable.concatMap separateQualities qs
+  _ -> [quality]
+
+-- A protection quality less each of `gone` (separateQualities' answer), Nothing
+-- where none is left. One already from nothing (Or []) is left standing.
+withoutQualities :: [Filter.Filter Keyword.Keyword] -> Filter.Filter Keyword.Keyword -> Maybe (Filter.Filter Keyword.Keyword)
+withoutQualities gone quality = case quality of
+  Filter.Unwritten q -> fmap Filter.Unwritten (withoutQualities gone q)
+  Filter.Or [] -> Just quality
+  Filter.Or qs -> case Maybe.mapMaybe (withoutQualities gone) qs of
+    [] -> Nothing
+    left -> Just (Filter.Or left)
+  _ | Foldable.elem quality gone -> Nothing
+  _ -> Just quality
 
 -- CR 702: WHICH KEYWORD this is, with its payload dropped -- the classification
 -- Filter.HasKeywordFamily matches on, so that Flensing Raptor's "creature you
