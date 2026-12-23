@@ -73,7 +73,7 @@ spec s registry = Spec.describe s "WebManabrewHost" $ do
         [ [("startingLife", Value.integer 30)],
           [("openingHandSize", Value.integer 5)],
           [("format", Value.string "Oathbreaker")],
-          [("protocolVersion", Value.integer 5)],
+          [("protocolVersion", Value.integer 6)],
           [("playerNames", Value.array (fmap Value.string ["Ann", "Ben", "Cat"])), ("decks", Value.array [deck [], deck [], deck []])]
         ]
     Spec.assertEqWith
@@ -83,7 +83,7 @@ spec s registry = Spec.describe s "WebManabrewHost" $ do
       [ "this game starts at 20 life, not 30",
         "Parun deals opening hands of seven cards only",
         "Parun has no format Oathbreaker",
-        "Parun speaks Manabrew protocol 6",
+        "Parun speaks Manabrew protocol 7",
         "Parun plays Manabrew matches of two players only"
       ]
     early <- ran fresh "view" [Value.integer 0]
