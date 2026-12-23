@@ -15,6 +15,7 @@ import qualified Parun.Codec.RemoveCountersAmong as RemoveCountersAmong.Codec
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActivateManaAbilities as ActivateManaAbilities
@@ -337,19 +338,19 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- Every ObjectRef arm has to survive the trip through the payload.
   Spec.it s "DealDamage round-trips all three ObjectRef arms" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.DealDamage (DealDamage.MkDealDamage (Seq.singleton (DamagePart.MkDamagePart (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) (Quantity.Literal 3))) Nothing Nothing Nothing Nothing Nothing Nothing False))
       " {\"type\":\"DealDamage\",\"value\":{\"parts\":[{\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"quantity\":{\"type\":\"Literal\",\"value\":3}}]}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.DealDamage (DealDamage.MkDealDamage (Seq.singleton (DamagePart.MkDamagePart (ObjectRef.EachMatching (Filter.HasKeyword Keyword.Flying)) (Quantity.Literal 1))) Nothing Nothing Nothing Nothing Nothing Nothing False))
       " {\"type\":\"DealDamage\",\"value\":{\"parts\":[{\"ref\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasKeyword\",\"value\":{\"type\":\"Flying\"}}},\"quantity\":{\"type\":\"Literal\",\"value\":1}}]}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -357,40 +358,40 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"DealDamage\",\"value\":{\"parts\":[{\"ref\":{\"type\":\"Players\",\"value\":{\"players\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}}},\"quantity\":{\"type\":\"Literal\",\"value\":2}}]}} "
   -- Both ObjectRef arms have to survive the trip through the payload.
   Spec.it s "ModifyTarget round-trips both ObjectRef arms" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.ModifyTarget (ModifyTarget.MkModifyTarget Duration.UntilEndOfTurn (Modification.GainKeyword Keyword.Trample) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "t"))) Nothing))
       " {\"type\":\"ModifyTarget\",\"value\":{\"duration\":{\"type\":\"UntilEndOfTurn\"},\"modification\":{\"type\":\"GainKeyword\",\"value\":{\"type\":\"Trample\"}},\"ref\":{\"type\":\"InSlot\",\"value\":\"t\"}}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.ModifyTarget (ModifyTarget.MkModifyTarget Duration.UntilEndOfTurn (Modification.GainKeyword Keyword.Trample) (ObjectRef.EachMatching (Filter.And [Filter.HasCardType CardType.Creature, Filter.IsAttacking Nothing])) Nothing))
       " {\"type\":\"ModifyTarget\",\"value\":{\"duration\":{\"type\":\"UntilEndOfTurn\"},\"modification\":{\"type\":\"GainKeyword\",\"value\":{\"type\":\"Trample\"}},\"ref\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"And\",\"value\":[{\"type\":\"HasCardType\",\"value\":\"Creature\"},{\"type\":\"IsAttacking\"}]}}}} "
   Spec.it s "ChangeText, a basic land type swap that forbids nothing" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.ChangeText (ChangeText.MkChangeText (Set.singleton WordFamily.BasicLandType) Set.empty (SlotName.MkSlotName (Text.pack "target")) Duration.Indefinite))
       " {\"type\":\"ChangeText\",\"value\":{\"families\":[\"BasicLandType\"],\"forbidden\":[],\"slot\":\"target\"}} "
   Spec.it s "ChangeText, a creature type swap whose new word can't be Wall" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.ChangeText (ChangeText.MkChangeText (Set.singleton WordFamily.CreatureType) (Set.singleton (TextWord.SubtypeWord Subtype.Wall)) (SlotName.MkSlotName (Text.pack "target")) Duration.Indefinite))
       " {\"type\":\"ChangeText\",\"value\":{\"families\":[\"CreatureType\"],\"forbidden\":[{\"type\":\"Wall\"}],\"slot\":\"target\"}} "
   Spec.it s "AddMana, a fixed type and any color" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.AddMana (ManaAddition.MkManaAddition (PlayerRef.Relative PlayerRelation.You) (ManaProduction.OfType (ManaType.Colored Color.Green)) (Quantity.Literal 1) ManaRetention.Ordinary Nothing Nothing Nothing False))
       " {\"type\":\"AddMana\",\"value\":{\"production\":{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Green\"}}}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -399,7 +400,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 106.4's other half: Shizuko, Caller of Autumn's "that player adds", where
   -- the recipient is written because CR 109.5's "you" is somebody else.
   Spec.it s "AddMana, a recipient the card names" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -407,21 +408,21 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"AddMana\",\"value\":{\"player\":{\"type\":\"InSlot\",\"value\":\"thatPlayer\"},\"production\":{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Green\"}}}} "
   -- CR 605.3 / CR 106.13: Drain Power's two clauses.
   Spec.it s "ActivateManaAbilities" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) (Filter.HasCardType CardType.Land)))
       " {\"type\":\"ActivateManaAbilities\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"player\":{\"type\":\"InSlot\",\"value\":\"target\"}}} "
   Spec.it s "MoveMana" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.MoveMana (MoveMana.MkMoveMana (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) (Just (PlayerRef.Relative PlayerRelation.You)) Nothing))
       " {\"type\":\"MoveMana\",\"value\":{\"from\":{\"type\":\"InSlot\",\"value\":\"target\"},\"to\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
   Spec.it s "Search" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -453,14 +454,14 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       )
       " {\"type\":\"Search\",\"value\":{\"searcher\":{\"type\":\"Relative\",\"value\":\"You\"},\"owner\":{\"type\":\"InSlot\",\"value\":\"target\"},\"quantity\":{\"type\":\"Literal\",\"value\":2},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"destination\":\"BattlefieldTapped\"}} "
   Spec.it s "ExileAllGraveyards" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       Effect.ExileAllGraveyards
       " {\"type\":\"ExileAllGraveyards\"} "
   Spec.it s "RestartGame" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -468,14 +469,14 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"RestartGame\"} "
   -- CR 728.5's exemption, the shape Karn Liberated writes.
   Spec.it s "RestartGame exempting cards" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.RestartGame (Just (ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile ExiledPile.OwnAbilities Nothing False))))
       " {\"type\":\"RestartGame\",\"value\":{\"type\":\"EachCardInExiledPile\",\"value\":{\"pile\":{\"type\":\"OwnAbilities\"}}}} "
   Spec.it s "ControlPlayerNext" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -483,7 +484,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"ControlPlayerNext\",\"value\":{\"slot\":\"target\",\"during\":\"NextTurn\"}} "
   -- CR 724.2's arm, with rule 724.7's restriction written: Word of Command's.
   Spec.it s "ControlPlayerThisResolution" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -493,19 +494,19 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- takes. The two-element literal pins the elided (Nothing) arm of the
   -- bound-count slot below.
   Spec.it s "Destroy carries its CR 701.19c rider both ways" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.Destroy (Destroy.MkDestroy (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "t"))) Regenerability.Regenerable Nothing Nothing Nothing))
       " {\"type\":\"Destroy\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"t\"},\"regenerability\":\"Regenerable\"}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.Destroy (Destroy.MkDestroy (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "t"))) Regenerability.CantBeRegenerated Nothing Nothing Nothing))
       " {\"type\":\"Destroy\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"t\"},\"regenerability\":\"CantBeRegenerated\"}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -516,98 +517,98 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- Fields.defaulted omitting a key, not a trailing array element recovered by
   -- JSON type.
   Spec.it s "Destroy's bound-count slot round-trips and is written only when present" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.Destroy (Destroy.MkDestroy (ObjectRef.EachMatching (Filter.HasCardType CardType.Artifact)) Regenerability.Regenerable (Just (SlotName.MkSlotName (Text.pack "destroyed"))) Nothing Nothing))
       " {\"type\":\"Destroy\",\"value\":{\"ref\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Artifact\"}},\"regenerability\":\"Regenerable\",\"slot\":\"destroyed\"}} "
   Spec.it s "PayAny" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.PayAny (PayAny.MkPayAny PaidResource.Energy (SlotName.MkSlotName (Text.pack "paid")) False (PlayerRef.Relative PlayerRelation.You) Nothing))
       " {\"type\":\"PayAny\",\"value\":{\"resource\":{\"type\":\"Energy\"},\"slot\":\"paid\"}} "
   Spec.it s "PayAny linked" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.PayAny (PayAny.MkPayAny PaidResource.Life (SlotName.MkSlotName (Text.pack "paid")) True (PlayerRef.Relative PlayerRelation.You) Nothing))
       " {\"type\":\"PayAny\",\"value\":{\"resource\":{\"type\":\"Life\"},\"slot\":\"paid\",\"linked\":true}} "
   Spec.it s "PayAny payer" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.PayAny (PayAny.MkPayAny PaidResource.Life (SlotName.MkSlotName (Text.pack "paid")) False (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "payer"))) Nothing))
       " {\"type\":\"PayAny\",\"value\":{\"resource\":{\"type\":\"Life\"},\"slot\":\"paid\",\"payer\":{\"type\":\"InSlot\",\"value\":\"payer\"}}} "
   Spec.it s "PayAny mana, a cost per unit, up to a cap" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.PayAny (PayAny.MkPayAny (PaidResource.Mana (ManaCost.MkManaCost [ManaSymbol.Generic 1, ManaSymbol.OfType (ManaType.Colored Color.White)])) (SlotName.MkSlotName (Text.pack "times")) False (PlayerRef.Relative PlayerRelation.You) (Just (Quantity.Literal 3))))
       " {\"type\":\"PayAny\",\"value\":{\"resource\":{\"type\":\"Mana\",\"value\":[{\"type\":\"Generic\",\"value\":1},{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"White\"}}]},\"slot\":\"times\",\"upTo\":{\"type\":\"Literal\",\"value\":3}}} "
   Spec.it s "ChooseNumber" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.ChooseNumber (ChooseNumber.MkChooseNumber (SlotName.MkSlotName (Text.pack "number")) 0 Nothing (PlayerRef.Relative PlayerRelation.You) CardSelection.ByChoice))
       " {\"type\":\"ChooseNumber\",\"value\":{\"slot\":\"number\"}} "
   Spec.it s "BindAmount" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.BindAmount (BindAmount.MkBindAmount (Quantity.ObjectCounters CounterKind.PlusOnePlusOne) (SlotName.MkSlotName (Text.pack "counted"))))
       " {\"type\":\"BindAmount\",\"value\":{\"quantity\":{\"type\":\"ObjectCounters\",\"value\":{\"type\":\"PlusOnePlusOne\"}},\"slot\":\"counted\"}} "
   Spec.it s "BindPlayers" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.BindPlayers BindPlayers.MkBindPlayers {BindPlayers.players = PlayerRef.EachInSlot (SlotName.MkSlotName (Text.pack "leaders")), BindPlayers.slot = SlotName.MkSlotName (Text.pack "contenders")})
       " {\"type\":\"BindPlayers\",\"value\":{\"players\":{\"type\":\"EachInSlot\",\"value\":\"leaders\"},\"slot\":\"contenders\"}} "
   Spec.it s "BindObjects" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "revealed")), BindObjects.slot = SlotName.MkSlotName (Text.pack "chosenPile")})
       " {\"type\":\"BindObjects\",\"value\":{\"objects\":{\"type\":\"InSlot\",\"value\":\"revealed\"},\"slot\":\"chosenPile\"}} "
   Spec.it s "BindLeaders" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.BindLeaders BindLeaders.MkBindLeaders {BindLeaders.among = SlotName.MkSlotName (Text.pack "exiled"), BindLeaders.measure = Measure.ManaValue, BindLeaders.slot = SlotName.MkSlotName (Text.pack "leaders")})
       " {\"type\":\"BindLeaders\",\"value\":{\"among\":\"exiled\",\"measure\":\"ManaValue\",\"slot\":\"leaders\"}} "
   Spec.it s "Bid" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.Bid (Bid.MkBid (Quantity.Literal 0) (PlayerRef.Relative PlayerRelation.AnyPlayer) (SlotName.MkSlotName (Text.pack "bid")) (SlotName.MkSlotName (Text.pack "bidder"))))
       " {\"type\":\"Bid\",\"value\":{\"opening\":{\"type\":\"Literal\",\"value\":0},\"bidders\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"},\"highBid\":\"bid\",\"highBidder\":\"bidder\"}} "
   Spec.it s "Sacrifice" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.Sacrifice SacrificeEffect.MkSacrificeEffect {SacrificeEffect.ref = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self")), SacrificeEffect.sacrificer = Sacrificer.EffectController, SacrificeEffect.sacrificed = Nothing, SacrificeEffect.permanents = Nothing})
       " {\"type\":\"Sacrifice\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"self\"}}} "
   Spec.it s "Attach" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.Attach (SlotName.MkSlotName (Text.pack "target")))
       " {\"type\":\"Attach\",\"value\":\"target\"} "
   Spec.it s "AttachAsThoughCreature" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -616,7 +617,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 701.3: the destination Filter travels in the payload, distinguishing
   -- this arm's wire format from Attach's bare slot above.
   Spec.it s "AttachTarget" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -625,7 +626,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 303.4d / CR 301.5c: the same payload as AttachTarget above, so only the
   -- tag tells the two opcodes apart on the wire.
   Spec.it s "AttachTargetToEach" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -634,7 +635,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 701.3a's third arrangement: two slot names and no Filter, since the
   -- destination is targeted rather than found as the effect resolves.
   Spec.it s "AttachBound" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -642,7 +643,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"AttachBound\",\"value\":{\"subject\":\"became\",\"destination\":\"target\"}} "
   -- CR 701.3a with the mover a GROUP: an ObjectRef and one destination Filter.
   Spec.it s "AttachAll" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -650,7 +651,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"AttachAll\",\"value\":{\"subjects\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Artifact\"}},\"destination\":{\"type\":\"IsSource\"}}} "
   -- CR 701.3d: the ObjectRef alone.
   Spec.it s "Unattach" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -671,25 +672,25 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
         bound = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled"))
         boundSlot = SlotName.MkSlotName (Text.pack "exiled")
         attacking = EntryRiders.MkEntryRiders {EntryRiders.tapped = TapState.Tapped, EntryRiders.attacking = Just EntryAttack.Chosen, EntryRiders.blocking = Nothing, EntryRiders.transformed = False, EntryRiders.counters = Map.empty, EntryRiders.under = EntryController.Instructed (PlayerRef.Relative PlayerRelation.You), EntryRiders.exiledFaceDown = False, EntryRiders.attachedTo = Nothing, EntryRiders.faceDown = Nothing, EntryRiders.flipped = False, EntryRiders.noted = False, EntryRiders.characteristics = Seq.empty, EntryRiders.admitsInstantOrSorcery = False, EntryRiders.countersOf = Nothing, EntryRiders.tappedIf = Nothing}
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.MoveToZone (MoveToZone.MkMoveToZone slot Zone.Hand EntryRiders.defaultValue Nothing Nothing LibraryPlacement.defaultValue Nothing False))
       " {\"type\":\"MoveToZone\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"zone\":\"Hand\"}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.MoveToZone (MoveToZone.MkMoveToZone slot Zone.Exile EntryRiders.defaultValue (Just boundSlot) Nothing LibraryPlacement.defaultValue Nothing False))
       " {\"type\":\"MoveToZone\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"zone\":\"Exile\",\"slot\":\"exiled\"}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.MoveToZone (MoveToZone.MkMoveToZone bound Zone.Battlefield attacking Nothing Nothing LibraryPlacement.defaultValue Nothing False))
       " {\"type\":\"MoveToZone\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"exiled\"},\"zone\":\"Battlefield\",\"riders\":{\"tapped\":\"Tapped\",\"attacking\":{\"type\":\"Chosen\"}}}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -697,7 +698,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"MoveToZone\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"exiled\"},\"zone\":\"Battlefield\",\"riders\":{\"tapped\":\"Tapped\",\"attacking\":{\"type\":\"Chosen\"}},\"slot\":\"exiled\"}} "
     -- CR 113.6m's origin zone alone, the shape a card states when its effect
     -- moves its own source out of a named zone with nothing else to say.
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -705,7 +706,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"MoveToZone\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"zone\":\"Hand\",\"origin\":\"Graveyard\"}} "
     -- Reassembling Skeleton's own shape: riders AND an origin, two objects in a
     -- row, which only the type-directed read tells apart.
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -715,7 +716,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
     -- is shown to need none of it. The origin zone and the library position sit
     -- next to each other here, which is the pair only their disjoint tags tell
     -- apart.
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -724,7 +725,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
     -- Griptide's shape: a library destination with the end it arrives at, and
     -- nothing else. The position is the only extra, so this is what proves it is
     -- not read positionally as the riders.
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -733,7 +734,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
     -- And the default end is ELIDED, so Unsummon's two-element payload is
     -- unchanged by the field's arrival. Decoding that payload is what fills it
     -- back in.
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -741,7 +742,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"MoveToZone\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"zone\":\"Library\"}} "
     -- Evacuation's shape: an EachMatching ref in first position, which is an
     -- object where every case above is a string.
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -749,13 +750,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"MoveToZone\",\"value\":{\"ref\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"zone\":\"Hand\"}} "
   -- Both of Draw's PlayerRef shapes: a controller draw and a targeted one.
   Spec.it s "Draw" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 2) Nothing Nothing Nothing))
       " {\"type\":\"Draw\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":2}}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -764,7 +765,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- No-Regrets Egret's "you may reveal No-Regrets Egret", which names itself
   -- through CR 113.7's reserved self slot.
   Spec.it s "Reveal" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -773,7 +774,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- Into the Wilds' "look at the top card of your library", whose slot the next
   -- clause reads back.
   Spec.it s "LookAt" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -788,13 +789,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- Both of Scry's PlayerRef shapes: Crystal Ball's controller scry and
   -- Kozilek's Command's "target player scries 2".
   Spec.it s "Scry" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.Scry (PlayerQuantity.MkPlayerQuantity (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 2)))
       " {\"type\":\"Scry\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":2}}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -804,7 +805,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- same payload and differ only in where the unwanted cards go, so a shared tag
   -- would decode one card's text as the other's.
   Spec.it s "Surveil" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -813,7 +814,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- Chandra, Chill of Compliance's "Surveil 1. If you put ... this way", the
   -- slot written beside the two shared fields.
   Spec.it s "Surveil, binding a slot" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -823,7 +824,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- controller spelling is the one a card writes; the opponent whose library is
   -- looked at is chosen as the effect applies and appears nowhere in the data.
   Spec.it s "Fateseal" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -831,7 +832,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"Fateseal\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":2}}} "
   -- A guess at a secret number, its payload Parun.Codec.GuessSpec's.
   Spec.it s "Guess" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -847,7 +848,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- is bound at and nothing else: rule 701.30b fixes who clashes, and which
   -- opponent is chosen as the effect applies.
   Spec.it s "Clash" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -856,7 +857,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 702.85b's window over the slot cascade's walk binds; only
   -- Parun.Engine.Keyword.cascade mints it.
   Spec.it s "AsYouCascade" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -865,13 +866,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- Merfolk Branchwalker's "it explores", against the trigger-source slot, and
   -- the swept-set shape the ObjectRef also admits.
   Spec.it s "Explore" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.Explore (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))))
       " {\"type\":\"Explore\",\"value\":{\"type\":\"InSlot\",\"value\":\"self\"}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -879,7 +880,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"Explore\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   -- Ponder's "then put them back in any order", against the slot its look bound.
   Spec.it s "Arrange" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -887,7 +888,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"Arrange\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"looked\"}}} "
   -- Raffine's Informant's "it connives", against the trigger-source slot.
   Spec.it s "Connive" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -895,7 +896,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"Connive\",\"value\":{\"quantity\":{\"type\":\"Literal\",\"value\":1},\"ref\":{\"type\":\"InSlot\",\"value\":\"self\"}}} "
   -- Unbound Flourishing's "double the value of X".
   Spec.it s "SetX Multiplied" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -903,14 +904,14 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"SetX\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"thatSpell\"},\"value\":{\"type\":\"Multiplied\",\"value\":2}}} "
   -- Glava, Five-Advents Mage's "the value of X become 5".
   Spec.it s "SetX" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.SetX (SetX.MkSetX (NewX.Becomes (Quantity.Literal 5)) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "thatSpell")))))
       " {\"type\":\"SetX\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"thatSpell\"},\"value\":{\"type\":\"Becomes\",\"value\":{\"type\":\"Literal\",\"value\":5}}}} "
   Spec.it s "Mill" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -918,7 +919,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"Mill\",\"value\":{\"player\":{\"type\":\"InSlot\",\"value\":\"target\"},\"quantity\":{\"type\":\"Literal\",\"value\":2}}} "
   -- CR 729.1's mill, which counts the nonland cards it put in the graveyard.
   Spec.it s "Mill, with a tally" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -937,56 +938,56 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       )
       " {\"type\":\"Mill\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":2},\"tally\":{\"slot\":\"milled\",\"filter\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}}}}} "
   Spec.it s "Discard" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.Discard (Discard.Counted (CountedDiscard.MkCountedDiscard (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) (Quantity.Literal 1) Nothing False)))
       " {\"type\":\"Discard\",\"value\":{\"type\":\"Counted\",\"value\":{\"player\":{\"type\":\"InSlot\",\"value\":\"target\"},\"quantity\":{\"type\":\"Literal\",\"value\":1}}}} "
   Spec.it s "LoseLife" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.LoseLife (LifeLoss.MkLifeLoss (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) (Quantity.Literal 2) LifeLossCause.ByEffect Nothing))
       " {\"type\":\"LoseLife\",\"value\":{\"player\":{\"type\":\"InSlot\",\"value\":\"target\"},\"quantity\":{\"type\":\"Literal\",\"value\":2}}} "
   Spec.it s "GainLife" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.GainLife (PlayerQuantity.MkPlayerQuantity (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 1)))
       " {\"type\":\"GainLife\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":1}}} "
   Spec.it s "ExchangeLifeTotals" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.ExchangeLifeTotals (LifeExchange.MkLifeExchange (ExchangeSides.WithController (SlotName.MkSlotName (Text.pack "target"))) Nothing))
       " {\"type\":\"ExchangeLifeTotals\",\"value\":{\"sides\":{\"type\":\"WithController\",\"value\":\"target\"}}} "
   Spec.it s "ExchangeLifeTotals between two targets" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.ExchangeLifeTotals (LifeExchange.MkLifeExchange (ExchangeSides.BetweenTargets (SlotName.MkSlotName (Text.pack "players"))) Nothing))
       " {\"type\":\"ExchangeLifeTotals\",\"value\":{\"sides\":{\"type\":\"BetweenTargets\",\"value\":\"players\"}}} "
   Spec.it s "ExchangeValues" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.ExchangeValues (ExchangeValues.MkExchangeValues (ExchangedValue.LifeTotal (PlayerRef.Relative PlayerRelation.You)) (ExchangedValue.Power (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self")))) Duration.Indefinite))
       " {\"type\":\"ExchangeValues\",\"value\":{\"one\":{\"type\":\"LifeTotal\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"other\":{\"type\":\"Power\",\"value\":{\"type\":\"InSlot\",\"value\":\"self\"}}}} "
   Spec.it s "ExchangeZones" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.ExchangeZones (ExchangeZones.MkExchangeZones (PlayerRef.Relative PlayerRelation.You) ZonePair.HandAndGraveyard))
       " {\"type\":\"ExchangeZones\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"zones\":\"HandAndGraveyard\"}} "
   Spec.it s "SetLifeTotal" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -995,7 +996,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- Nullary: the whole choice is the resolving controller's, so there is nothing
   -- for card data to carry.
   Spec.it s "RedistributeLifeTotals" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1003,7 +1004,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"RedistributeLifeTotals\"} "
   -- CR 702.179's speed, up and down. Synthetic Speed Boost's own value.
   Spec.it s "IncreaseSpeed" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1012,7 +1013,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- Its own payload rather than the PlayerQuantity above, over the floor
   -- Spikeshell Harrier prints; see Parun.Types.SpeedDecrease.
   Spec.it s "DecreaseSpeed" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1028,25 +1029,25 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
         slot = SlotName.MkSlotName (Text.pack "token")
         card = Text.pack "Goblin Piker"
         you = PlayerRef.Relative PlayerRelation.You
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.Create (Create.MkCreate (Quantity.Literal 2) card plain Nothing you False False Nothing Nothing False []))
       " {\"type\":\"Create\",\"value\":{\"quantity\":{\"type\":\"Literal\",\"value\":2},\"card\":\"Goblin Piker\"}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.Create (Create.MkCreate (Quantity.Literal 1) card plain (Just slot) you False False Nothing Nothing False []))
       " {\"type\":\"Create\",\"value\":{\"quantity\":{\"type\":\"Literal\",\"value\":1},\"card\":\"Goblin Piker\",\"slot\":\"token\"}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.Create (Create.MkCreate (Quantity.Literal 2) card attacking Nothing you False False Nothing Nothing False []))
       " {\"type\":\"Create\",\"value\":{\"quantity\":{\"type\":\"Literal\",\"value\":2},\"card\":\"Goblin Piker\",\"riders\":{\"tapped\":\"Tapped\",\"attacking\":{\"type\":\"Chosen\"}}}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1055,7 +1056,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
     -- CR 111.2's creator, the one key of the three that is not a card's own
     -- name: Rampage of the Clans writes the controller of the permanent the
     -- loop around it bound.
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1064,7 +1065,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- The count elided at one and the destination stated, which is what "conjure a
   -- card named Ornithopter into your hand" prints.
   Spec.it s "Conjure" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1072,7 +1073,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"Conjure\",\"value\":{\"cards\":{\"type\":\"Written\",\"value\":[\"Ornithopter\"]},\"destination\":{\"type\":\"Hand\"}}} "
   -- Toralf's Disciple's form: a stated count and a library.
   Spec.it s "Conjure with a stated count" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1081,13 +1082,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- Both ObjectRef arms have to survive. A count of one is elided, so both of
   -- these write the ref alone.
   Spec.it s "CreateCopy round-trips both ObjectRef arms" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.CreateCopy (CreateCopy.MkCreateCopy (Quantity.Literal 1) (CopyOriginal.OfObject (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")))) EntryRiders.defaultValue Nothing [] (PlayerRef.Relative PlayerRelation.You) False Nothing))
       " {\"type\":\"CreateCopy\",\"value\":{\"original\":{\"type\":\"OfObject\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}}}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1097,7 +1098,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- SHAPE told apart by length; it is now the same shape with the defaulted key
   -- present.
   Spec.it s "CreateCopy round-trips a count above one" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1107,19 +1108,19 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- alone. The three fixtures differ in exactly the key that carries the
   -- answer, which is elided when the card prints none.
   Spec.it s "CopyStackObject round-trips each of CR 707.10's answers" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.CopyStackObject (CopyStackObject.MkCopyStackObject (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) CopyTargets.ChosenByController CopyStackObject.defaultQuantity CopyStackObject.defaultCopier [] Nothing Nothing))
       " {\"type\":\"CopyStackObject\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"spell\"},\"targets\":{\"type\":\"ChosenByController\"}}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.CopyStackObject (CopyStackObject.MkCopyStackObject (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) (CopyTargets.ForEach (ObjectRef.EachMatching (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)))) CopyStackObject.defaultQuantity CopyStackObject.defaultCopier [] Nothing Nothing))
       " {\"type\":\"CopyStackObject\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"spell\"},\"targets\":{\"type\":\"ForEach\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}}}}}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1129,14 +1130,14 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- purpose: they are not interchangeable, and a codec that swapped them would
   -- round-trip a symmetric fixture unnoticed.
   Spec.it s "BecomeCopy" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.BecomeCopy (BecomeCopy.MkBecomeCopy (CopyOriginal.OfObject (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "became")))) (ObjectRef.EachMatching Filter.IsSource) Nothing [] False))
       " {\"type\":\"BecomeCopy\",\"value\":{\"original\":{\"type\":\"OfObject\",\"value\":{\"type\":\"InSlot\",\"value\":\"became\"}},\"subject\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"IsSource\"}}}} "
   Spec.it s "Replace" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1154,7 +1155,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 207.2c's ability words have no rules meaning, so "Metalcraft" itself
   -- encodes nothing.
   Spec.it s "Replace (a conditional self-replacement)" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1171,13 +1172,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 614.10a: a slot read, plus the whole-phase selector -- the arm a Phase
   -- alone cannot spell (CR 500.1).
   Spec.it s "SkipPhase" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.SkipPhase (SkipPhase.MkSkipPhase (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) (SkipWindow.PartOfTurn (PhaseSelector.Step (Phase.Beginning BeginningStep.DrawStep))) Uses.Once Duration.Indefinite SkipPhase.defaultCount))
       " {\"type\":\"SkipPhase\",\"value\":{\"player\":{\"type\":\"InSlot\",\"value\":\"target\"},\"selector\":{\"type\":\"Step\",\"value\":{\"type\":\"Beginning\",\"value\":\"DrawStep\"}}}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1185,7 +1186,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"SkipPhase\",\"value\":{\"player\":{\"type\":\"InSlot\",\"value\":\"target\"},\"selector\":{\"type\":\"CombatPhase\"}}} "
   -- CR 116.2c.
   Spec.it s "LaterPayment" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1193,7 +1194,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"LaterPayment\",\"value\":{\"duration\":{\"type\":\"UntilEndOfTurn\"},\"cost\":{\"mana\":null},\"effects\":[{\"type\":\"Proliferate\"}]}} "
   -- CR 615.7.
   Spec.it s "PreventNextDamage" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1204,7 +1205,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- the defaulted keys are proven to DECODE and the recursion into an effect
   -- inside an effect is round-tripped.
   Spec.it s "PreventNextDamage with a kind and a CR 615.5 rider" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1226,7 +1227,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 615.8: the third shield, Deflecting Palm's "a source of your choice",
   -- written as the trivial predicate since only an absent key asks no one.
   Spec.it s "NextDamageInstance" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1235,7 +1236,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- The same shield with a NARROWED chosen source: CR 609.7a's choice held to
   -- a property.
   Spec.it s "NextDamageInstance with a narrowed chosen source" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1244,7 +1245,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- Forcefield's shield: CR 615.8's instance held to combat damage, with all but
   -- 1 of it prevented.
   Spec.it s "NextDamageInstance with a kind and a floor" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1253,7 +1254,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 615.5's additional effect on the same shield: Reverse Damage's "you gain
   -- life equal to the damage prevented this way".
   Spec.it s "NextDamageInstance with a rider" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1261,7 +1262,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"NextDamageInstance\",\"value\":{\"chosenSource\":{\"type\":\"And\",\"value\":[]},\"duration\":{\"type\":\"UntilEndOfTurn\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"you\"},\"riders\":[{\"type\":\"GainLife\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"InSlot\",\"value\":\"thatMuch\"}}}]}} "
   -- Shadowbane's shield: no ref, its recipients described instead.
   Spec.it s "NextDamageInstance with described recipients" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1269,7 +1270,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"NextDamageInstance\",\"value\":{\"chosenSource\":{\"type\":\"And\",\"value\":[]},\"duration\":{\"type\":\"UntilEndOfTurn\"},\"whatRecipient\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}},\"whoRecipient\":\"You\"}} "
   -- Awe Strike's shield: the ref names the SOURCE, so the key is written.
   Spec.it s "NextDamageInstance dealt by its ref" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1277,7 +1278,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"NextDamageInstance\",\"value\":{\"direction\":\"DealtBy\",\"duration\":{\"type\":\"UntilEndOfTurn\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"}}} "
   -- Circle of Solace's shield: CR 609.7b's described source, nobody choosing.
   Spec.it s "NextDamageInstance with a described source" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1287,7 +1288,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- effect inside an effect -- a DealDamage reading the mana value of the card
   -- an earlier body instruction exiled for THIS member.
   Spec.it s "ForEach" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1310,7 +1311,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"ForEach\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"victims\"},\"slot\":\"victim\",\"body\":[{\"type\":\"DealDamage\",\"value\":{\"parts\":[{\"ref\":{\"type\":\"InSlot\",\"value\":\"victim\"},\"quantity\":{\"type\":\"AgainstSlot\",\"value\":{\"slot\":\"exiled\",\"quantity\":{\"type\":\"Measure\",\"value\":\"ManaValue\"}}}}]}}],\"individually\":true}} "
   -- The number loop, its body reading the number it binds.
   Spec.it s "ForEachNumber" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1325,7 +1326,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       )
       " {\"type\":\"ForEachNumber\",\"value\":{\"upTo\":{\"type\":\"InSlot\",\"value\":\"X\"},\"slot\":\"number\",\"body\":[{\"type\":\"Draw\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"InSlot\",\"value\":\"number\"}}}]}} "
   Spec.it s "Repeat" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1333,7 +1334,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"Repeat\",\"value\":{\"again\":{\"type\":\"AskPlayer\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"body\":[{\"type\":\"Draw\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":1}}}]}} "
   -- Grist, the Hunger Tide's +1: go again only while the process's tally says so.
   Spec.it s "RepeatIf" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1348,7 +1349,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"RepeatIf\",\"value\":{\"process\":[{\"type\":\"Draw\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":1}}}],\"condition\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"InSlot\",\"value\":\"milled\"},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":1}}},\"ifHolds\":[]}} "
   -- CR 615.1: the same shield with no amount to spend (Selfless Squire).
   Spec.it s "PreventAllDamage" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1358,7 +1359,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- (Inkshield's "all COMBAT damage") and CR 615.5's rider (Brace for Impact's
   -- +1/+1 counter). Elided above, so this is what proves they decode.
   Spec.it s "PreventAllDamage with a kind and a CR 615.5 rider" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1381,7 +1382,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 614.9: Turn the Tables, whose kind field is PRINTED ("all combat
   -- damage") and whose two refs are the source side then the destination.
   Spec.it s "RedirectDamage" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1405,7 +1406,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 113.9: this opcode counters an ability as well as a spell, with the type
   -- unchanged, so the wire shape is too.
   Spec.it s "Counter" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1415,7 +1416,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- countered this way": the swept set and the slot the count is bound at, which
   -- is the pair a targeted counterspell writes neither of.
   Spec.it s "Counter over a swept set, binding what it countered" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1425,7 +1426,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- Riftsweeper's shape -- the library is derived from the objects it names (CR
   -- 400.3), so there is no second field to write.
   Spec.it s "ShuffleIntoLibrary" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1440,7 +1441,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 701.24c's named library (Dwell on the Past's "their library"): the pair
   -- form: both keys written, where the case above elides the absent one.
   Spec.it s "ShuffleIntoLibrary naming the library" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1454,7 +1455,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"ShuffleIntoLibrary\",\"value\":{\"library\":{\"type\":\"InSlot\",\"value\":\"player\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"cards\"}}} "
   -- CR 123.3: who places, onto what, and which kinds.
   Spec.it s "PutSticker" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1462,7 +1463,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"PutSticker\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"self\"},\"kinds\":[\"Art\"],\"bound\":\"placed\"}} "
   -- CR 123.3c: Pin Collection's cap and waiver.
   Spec.it s "PutSticker with a ticket cap, free" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1470,7 +1471,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"PutSticker\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"self\"},\"kinds\":[\"Ability\"],\"ticketCap\":{\"type\":\"InSlot\",\"value\":\"X\"},\"free\":true}} "
   -- CR 123.3: Knight in _____ Armor's "you may put".
   Spec.it s "PutSticker, optional" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1478,7 +1479,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"PutSticker\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"self\"},\"kinds\":[\"Name\"],\"optional\":true}} "
   -- CR 407.4: the anteing player, the objects, and the slot binding them.
   Spec.it s "Ante" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1486,7 +1487,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"Ante\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"self\"},\"slot\":\"bird\"}} "
   -- CR 407.3: the new owner and what changes owner.
   Spec.it s "SetOwner" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1494,7 +1495,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"SetOwner\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"card\"}}} "
   -- CR 701.12a: the two refs whose objects trade owners.
   Spec.it s "ExchangeOwnership" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1502,7 +1503,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"ExchangeOwnership\",\"value\":{\"one\":{\"type\":\"InSlot\",\"value\":\"target\"},\"other\":{\"type\":\"FromAnywhere\",\"value\":{\"slot\":\"self\"}}}} "
   -- CR 701.12d: the card and the top card of a library trade zones.
   Spec.it s "ExchangeCardZones" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1511,7 +1512,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 701.24a on its own: the arm above with no ref at all, so the payload is a
   -- bare PlayerRef. Undercity's "then shuffle" is what writes it.
   Spec.it s "Shuffle" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1519,7 +1520,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"Shuffle\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
   -- CR 707.13: the names Garth One-Eye lists, in printed order.
   Spec.it s "OfferNamedCopy" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1528,28 +1529,28 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 104.3e, a bare PlayerRef too. Door to Nothingness writes the targeted
   -- spelling; Final Fortune and the Pacts write this self one.
   Spec.it s "LoseGame" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.LoseGame (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"LoseGame\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
   Spec.it s "WinGame" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.WinGame (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"WinGame\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
   Spec.it s "DrawGame" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       Effect.DrawGame
       " {\"type\":\"DrawGame\"} "
   Spec.it s "ReverseTurnOrder" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1560,7 +1561,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- elided. Wild Evocation is the one card that writes them, and
   -- Parun.Codec.OfferCastSpec covers that spelling.
   Spec.it s "OfferCast" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1580,7 +1581,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       )
       " {\"type\":\"OfferCast\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"exiled\"}}} "
     -- CR 310.12b's two riders, which is what stops the offer being elided.
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1612,7 +1613,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       )
       " {\"type\":\"OfferCast\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"exiled\"},\"offer\":{\"transformed\":true,\"withoutPayingManaCost\":true}}} "
   Spec.it s "PutCounters" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1621,7 +1622,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- The ObjectRef's other arm: a Filter is an object where a slot is a string, so
   -- the widening left every card's spelling alone (Parun.Codec.ObjectRef).
   Spec.it s "PutCounters over a swept set" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1629,7 +1630,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"PutCounters\",\"value\":{\"kind\":{\"type\":\"PlusOnePlusOne\"},\"quantity\":{\"type\":\"Literal\",\"value\":1},\"ref\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasDesignation\",\"value\":\"Renowned\"}}}} "
   -- CR 608.2d: a division bound for a later instruction, under its own tag.
   Spec.it s "Divide" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1638,7 +1639,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 122.5: a third tag, not the other two in sequence -- the move is atomic
   -- where the pair is not, so a card file must be able to say which it printed.
   Spec.it s "MoveCounters" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1648,14 +1649,14 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- neither a kind nor a count -- the whole tally the read object had is what
   -- crosses.
   Spec.it s "PutCountersFrom" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom (SlotName.MkSlotName (Text.pack "self")) Nothing (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "creature")))))
       " {\"type\":\"PutCountersFrom\",\"value\":{\"from\":\"self\",\"ref\":{\"type\":\"InSlot\",\"value\":\"creature\"}}} "
   Spec.it s "PutCounterOfEachKind" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1664,7 +1665,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 122: PutCounters' mirror, and a distinct tag -- a signed amount under one
   -- tag would make the two indistinguishable in a card file.
   Spec.it s "RemoveCounters" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1673,25 +1674,25 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- Each RemovalCount arm, and the tally written only where it is bound.
   Spec.it s "RemoveCountersAmong" $ do
     let among count tally = Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count (ObjectRef.EachMatching Filter.IsSource) (WhichCounters.OfKind CounterKind.Stun) tally)
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (among (RemovalCount.Exactly (Quantity.Literal 3)) Nothing)
       " {\"type\":\"RemoveCountersAmong\",\"value\":{\"count\":{\"type\":\"Exactly\",\"value\":{\"type\":\"Literal\",\"value\":3}},\"from\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"IsSource\"}},\"kind\":{\"type\":\"OfKind\",\"value\":{\"type\":\"Stun\"}}}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (among (RemovalCount.UpTo (Quantity.Literal 3)) (Just (SlotName.MkSlotName (Text.pack "removed"))))
       " {\"type\":\"RemoveCountersAmong\",\"value\":{\"count\":{\"type\":\"UpTo\",\"value\":{\"type\":\"Literal\",\"value\":3}},\"from\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"IsSource\"}},\"kind\":{\"type\":\"OfKind\",\"value\":{\"type\":\"Stun\"}},\"tally\":\"removed\"}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (among RemovalCount.AnyNumber Nothing)
       " {\"type\":\"RemoveCountersAmong\",\"value\":{\"count\":{\"type\":\"AnyNumber\"},\"from\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"IsSource\"}},\"kind\":{\"type\":\"OfKind\",\"value\":{\"type\":\"Stun\"}}}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1710,13 +1711,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- Every PlayerRef shape the opcode accepts: the self-scoped one, and the slot
   -- read CR 702.70a needs.
   Spec.it s "GainPlayerCounters" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.GainPlayerCounters (PlayerCounters.MkPlayerCounters (PlayerRef.Relative PlayerRelation.You) PlayerCounterKind.Energy (Quantity.Literal 2) []))
       " {\"type\":\"GainPlayerCounters\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"kind\":\"Energy\",\"quantity\":{\"type\":\"Literal\",\"value\":2}}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1725,7 +1726,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- The mirror opcode, on the same wire shape and a DIFFERENT tag: CR 729.1's
   -- removal must never decode as a gain.
   Spec.it s "RemovePlayerCounters" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1734,7 +1735,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 701.26a's Tap is Untap's mirror and shares its wire shape, so the two
   -- must not collapse into one tag.
   Spec.it s "Tap round-trips, and is not Untap" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1747,13 +1748,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       )
       "Tap and Untap of the same slot encode differently"
   Spec.it s "Untap round-trips both ObjectRef arms" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.Untap (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
       " {\"type\":\"Untap\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1765,13 +1766,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- is the filter. It shares Tap's and Untap's wire shape, so it must not collapse
   -- into either tag.
   Spec.it s "Detain round-trips both ObjectRef arms, and is not Tap" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.Detain (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
       " {\"type\":\"Detain\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1788,13 +1789,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- no land or with no counters. Both ObjectRef arms, Detain's reason -- rule
   -- 701.66a's own wording is the slot, and the filter arm costs nothing.
   Spec.it s "Earthbend round-trips its count and both ObjectRef arms" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.Earthbend (Earthbend.MkEarthbend (Quantity.Literal 4) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")))))
       " {\"type\":\"Earthbend\",\"value\":{\"quantity\":{\"type\":\"Literal\",\"value\":4},\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"}}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1805,13 +1806,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- thing a card states. Compared against MakePlotted, the nearest bare-ref arm,
   -- so the tag is proved load-bearing.
   Spec.it s "Airbend round-trips both ObjectRef arms, and is not MakePlotted" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.Airbend (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
       " {\"type\":\"Airbend\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1827,7 +1828,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- and type change are the rulebook's. Compared against Airbend, so the tag is
   -- proved load-bearing.
   Spec.it s "Assimilate round-trips a slot, and is not Airbend" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1844,13 +1845,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- is the only thing telling them apart. data/cards prints the slot arm (Jeering
   -- Homunculus); the filter arm costs nothing.
   Spec.it s "Goad round-trips both ObjectRef arms, and is not Detain" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.Goad (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
       " {\"type\":\"Goad\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1867,13 +1868,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- arm (Wolfir Silverheart's soulbond mints it); the slot arm is the second
   -- ability's.
   Spec.it s "Pair round-trips both ObjectRef arms, and is not Goad" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.Pair (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "became"))))
       " {\"type\":\"Pair\",\"value\":{\"type\":\"InSlot\",\"value\":\"became\"}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1889,7 +1890,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- Untap: a card printing "tap target creature. That creature doesn't untap
   -- ..." writes two effects over the same slot.
   Spec.it s "DoesNotUntapNext round-trips, and is neither Tap nor Untap" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1908,7 +1909,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       )
       "DoesNotUntapNext and Tap of the same slot encode differently"
   Spec.it s "ReturnDuringNextUntap round-trips" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1918,13 +1919,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- twin: Thraben Gargoyle's "transform this creature" is the slot, and a
   -- "transform all X" sweep is the filter.
   Spec.it s "Transform round-trips both ObjectRef arms" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.Transform (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))))
       " {\"type\":\"Transform\",\"value\":{\"type\":\"InSlot\",\"value\":\"self\"}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1934,13 +1935,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- that the two do not share a TAG: they resolve through one code path, so a
   -- collapsed encoding would be invisible everywhere else.
   Spec.it s "Convert round-trips both ObjectRef arms, and is not Transform" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.Convert (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))))
       " {\"type\":\"Convert\",\"value\":{\"type\":\"InSlot\",\"value\":\"self\"}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1962,13 +1963,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- the filter arm is here because ObjectRef offers it, not because a printing
   -- sweeps a set.
   Spec.it s "Flip round-trips both ObjectRef arms, and is not Transform" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.Flip (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))))
       " {\"type\":\"Flip\",\"value\":{\"type\":\"InSlot\",\"value\":\"self\"}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -1985,7 +1986,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- Arm.tagged forces the TAG of a new constructor and not its arm, so a missing
   -- arm has no round-trip test at all: this case is what catches one.
   Spec.it s "Meld" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2006,27 +2007,27 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- and Unyaro's "until a player planeswalks" the duration (CR 610.4), an absent
   -- key for CR 702.26a's untap step.
   Spec.it s "PhaseOut round-trips both ObjectRef arms, a duration and a phase-in filter" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.PhaseOut (PhaseOut.MkPhaseOut (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing Nothing Nothing Nothing))
       " {\"type\":\"PhaseOut\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"}}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.PhaseOut (PhaseOut.MkPhaseOut (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature)) (Just MoveDuration.UntilAPlayerPlaneswalks) Nothing Nothing Nothing))
       " {\"type\":\"PhaseOut\",\"value\":{\"duration\":{\"type\":\"UntilAPlayerPlaneswalks\"},\"ref\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}}} "
     -- Out of Time's count slot and Oubliette's phase-in status.
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.PhaseOut (PhaseOut.MkPhaseOut (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) (Just (MoveDuration.UntilLeavesTheBattlefield Nothing)) (Just (SlotName.MkSlotName (Text.pack "phased"))) (Just TapState.Tapped) Nothing))
       " {\"type\":\"PhaseOut\",\"value\":{\"duration\":{\"type\":\"UntilLeavesTheBattlefield\"},\"phasesIn\":\"Tapped\",\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"slot\":\"phased\"}} "
     -- Time and Tide's simultaneous phase-in filter.
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2036,7 +2037,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- nothing in the pool sweeps a set face down; the listed characteristics are
   -- CR 708.2a's here, so that key is absent.
   Spec.it s "TurnFaceDown" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2045,7 +2046,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 708, and no payload beyond the ref: the permanent regains its own
   -- copiable values (CR 708.8), so there is nothing to list.
   Spec.it s "TurnFaceUp" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2053,7 +2054,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"TurnFaceUp\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
   -- CR 701.14a's pair, Prey Upon's two slots.
   Spec.it s "Fight" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2063,13 +2064,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- of Skophos' "remove target creature from combat" is the slot, and Save
   -- Point's "remove each creature from combat" the CR 109.2 sweep.
   Spec.it s "RemoveFromCombat round-trips both ObjectRef arms" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.RemoveFromCombat (RemoveFromCombat.MkRemoveFromCombat (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Unblocking.StayBlocked))
       " {\"type\":\"RemoveFromCombat\",\"value\":{\"removed\":{\"type\":\"InSlot\",\"value\":\"target\"}}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2077,49 +2078,49 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"RemoveFromCombat\",\"value\":{\"removed\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}}} "
   -- CR 509.1h: False Orders' unblocking.
   Spec.it s "RemoveFromCombat unblocking the sole-blocked" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.RemoveFromCombat (RemoveFromCombat.MkRemoveFromCombat (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Unblocking.SoleBlockedUnblocked))
       " {\"type\":\"RemoveFromCombat\",\"value\":{\"removed\":{\"type\":\"InSlot\",\"value\":\"target\"},\"unblocking\":\"SoleBlockedUnblocked\"}} "
   Spec.it s "BlockAttacker" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.BlockAttacker (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
       " {\"type\":\"BlockAttacker\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
   Spec.it s "ReselectAttack" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.ReselectAttack (ReselectAttack.MkReselectAttack (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) (Set.singleton AttackTargetKind.OfPlayer)))
       " {\"type\":\"ReselectAttack\",\"value\":{\"creature\":{\"type\":\"InSlot\",\"value\":\"self\"},\"kinds\":[\"OfPlayer\"]}} "
   Spec.it s "JoinAttack" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.JoinAttack (JoinAttack.MkJoinAttack (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) (JoinedAttack.Alongside (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatAttackingPlayer"))))))
       " {\"type\":\"JoinAttack\",\"value\":{\"attacked\":{\"type\":\"Alongside\",\"value\":{\"type\":\"InSlot\",\"value\":\"thatAttackingPlayer\"}},\"creature\":{\"type\":\"InSlot\",\"value\":\"self\"}}} "
   Spec.it s "BecomesBlocked" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.BecomesBlocked (SlotName.MkSlotName (Text.pack "target")))
       " {\"type\":\"BecomesBlocked\",\"value\":\"target\"} "
   Spec.it s "SwitchBlockers" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.SwitchBlockers (SlotName.MkSlotName (Text.pack "attackers")))
       " {\"type\":\"SwitchBlockers\",\"value\":\"attackers\"} "
   Spec.it s "ExchangeBlocks" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2127,32 +2128,32 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"ExchangeBlocks\",\"value\":{\"first\":\"first\",\"second\":\"second\"}} "
   -- Every shape in the pool: a pair, a repeated phase, an anchor, and a grant.
   Spec.it s "AddPhases round-trips the pair, a repeated phase, an anchor and a grant" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.AddPhases (AddPhases.MkAddPhases PhaseAnchor.ThisPhase [ExtraPhase.ExtraCombat, ExtraPhase.ExtraMain] PhaseGrant.ThereIs))
       " {\"type\":\"AddPhases\",\"value\":{\"phases\":[\"ExtraCombat\",\"ExtraMain\"]}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.AddPhases (AddPhases.MkAddPhases PhaseAnchor.ThisPhase [ExtraPhase.ExtraCombat, ExtraPhase.ExtraCombat] PhaseGrant.ThereIs))
       " {\"type\":\"AddPhases\",\"value\":{\"phases\":[\"ExtraCombat\",\"ExtraCombat\"]}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.AddPhases (AddPhases.MkAddPhases PhaseAnchor.SecondMainPhase [ExtraPhase.ExtraCombat, ExtraPhase.ExtraMain] PhaseGrant.ThereIs))
       " {\"type\":\"AddPhases\",\"value\":{\"after\":\"SecondMainPhase\",\"phases\":[\"ExtraCombat\",\"ExtraMain\"]}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.AddPhases (AddPhases.MkAddPhases PhaseAnchor.ThisPhase [ExtraPhase.ExtraUpkeep] PhaseGrant.YouGet))
       " {\"type\":\"AddPhases\",\"value\":{\"grant\":\"YouGet\",\"phases\":[\"ExtraUpkeep\"]}} "
   Spec.it s "AddStep" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2161,7 +2162,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 725.1: nullary for TemptWithTheRing's reason -- rule 725.1's six steps
   -- fix the whole procedure, leaving an author nothing to write.
   Spec.it s "EndTurn" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2172,40 +2173,40 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- arm, so a constructor with no arm encodes as {} and decodes from nothing
   -- without a warning.
   Spec.it s "EndCombatPhase" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       Effect.EndCombatPhase
       " {\"type\":\"EndCombatPhase\"} "
   Spec.it s "GainControl round-trips both ObjectRef arms" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.GainControl (GainControl.MkGainControl Duration.UntilEndOfTurn (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing (PlayerRef.Relative PlayerRelation.You)))
       " {\"type\":\"GainControl\",\"value\":{\"duration\":{\"type\":\"UntilEndOfTurn\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"}}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.GainControl (GainControl.MkGainControl Duration.Indefinite (ObjectRef.EachMatching (Filter.HasCardType CardType.Enchantment)) Nothing (PlayerRef.Relative PlayerRelation.You)))
       " {\"type\":\"GainControl\",\"value\":{\"duration\":{\"type\":\"Indefinite\"},\"ref\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Enchantment\"}}}} "
   Spec.it s "GainControl to a named player" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.GainControl (GainControl.MkGainControl Duration.Indefinite (ObjectRef.EachMatching Filter.IsSource) Nothing (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "teammate")))))
       " {\"type\":\"GainControl\",\"value\":{\"duration\":{\"type\":\"Indefinite\"},\"ref\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"IsSource\"}},\"to\":{\"type\":\"InSlot\",\"value\":\"teammate\"}}} "
   Spec.it s "ExchangeControl round-trips both ControlSides arms" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.ExchangeControl (ControlSides.WithinSlot (SlotName.MkSlotName (Text.pack "creatures"))))
       " {\"type\":\"ExchangeControl\",\"value\":{\"type\":\"WithinSlot\",\"value\":\"creatures\"}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2214,20 +2215,20 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- Discord, Lord of Disharmony: CR 118.14's rider and the recopy's condition
   -- written, the holder elided at CR 109.5's "you".
   Spec.it s "GrantCopyCast" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.GrantCopyCast (GrantCopyCast.MkGrantCopyCast Duration.UntilEndOfTurn (PlayerRef.Relative PlayerRelation.You) ManaSpending.AnyType (Just (Condition.All []))))
       " {\"type\":\"GrantCopyCast\",\"value\":{\"duration\":{\"type\":\"UntilEndOfTurn\"},\"spending\":\"AnyType\",\"recopy\":{\"type\":\"All\",\"value\":[]}}} "
   Spec.it s "GrantPlayFromExile round-trips both ObjectRef arms" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.GrantPlayFromExile (GrantPlayFromExile.MkGrantPlayFromExile Duration.UntilEndOfTurn (PlayerRef.Relative PlayerRelation.You) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled"))) ManaSpending.AsProduced Nothing Nothing PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing [] GrantZone.Exile (Filter.And [])))
       " {\"type\":\"GrantPlayFromExile\",\"value\":{\"duration\":{\"type\":\"UntilEndOfTurn\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"exiled\"}}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2237,7 +2238,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- alone: the Effect layer is what a card's JSON actually goes through, and
   -- Dire Fleet Daredevil's clause has to survive it.
   Spec.it s "GrantPlayFromExile round-trips CR 118.14's spending rider" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2247,7 +2248,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- Elkin Lair's clause names the upkeep player a slot holds, and the key has to
   -- survive the Effect layer a card's JSON goes through.
   Spec.it s "GrantPlayFromExile round-trips a grantee other than the resolving controller" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2257,7 +2258,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- It must not collapse into MakePlotted below on the wire: the two write
   -- different fields of the same exiled object.
   Spec.it s "GrantLookAtExiled round-trips, and is not MakePlotted" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2275,13 +2276,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- write different fields of the same exiled object. data/cards prints the slot
   -- arm (Kellan Joins Up); the filter arm costs nothing.
   Spec.it s "MakePlotted round-trips both ObjectRef arms, and is not GrantPlayFromExile" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.MakePlotted (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "plotted"))))
       " {\"type\":\"MakePlotted\",\"value\":{\"type\":\"InSlot\",\"value\":\"plotted\"}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2299,7 +2300,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- make a foretold card free. Ethereal Valkyrie is the producer of the arm that
   -- states a cost.
   Spec.it s "MakeForetold round-trips with and without CR 702.143d's cost, and is not MakePlotted" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2310,7 +2311,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
             }
       )
       " {\"type\":\"MakeForetold\",\"value\":{\"cards\":{\"type\":\"InSlot\",\"value\":\"foretold\"}}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2340,13 +2341,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- 702.185a's own delayed ability is the only producer, and it takes the slot
   -- arm.
   Spec.it s "MakeWarped round-trips both ObjectRef arms, and is not MakePlotted" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.MakeWarped (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "warped card"))))
       " {\"type\":\"MakeWarped\",\"value\":{\"type\":\"InSlot\",\"value\":\"warped card\"}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2366,7 +2367,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
     let sacrificeIt = AbilityName.MkAbilityName (Text.pack "sacrifice it")
         eachCombat = AbilityName.MkAbilityName (Text.pack "each combat")
         returnIt = AbilityName.MkAbilityName (Text.pack "return it")
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2380,7 +2381,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
             }
       )
       " {\"type\":\"ArmDelayedTrigger\",\"value\":{\"name\":\"sacrifice it\"}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2394,7 +2395,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
             }
       )
       " {\"type\":\"ArmDelayedTrigger\",\"value\":{\"name\":\"each combat\",\"duration\":{\"type\":\"UntilEndOfTurn\"}}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2408,7 +2409,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
             }
       )
       " {\"type\":\"ArmDelayedTrigger\",\"value\":{\"name\":\"return it\",\"onset\":{\"type\":\"FromNextTurnOf\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}}}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2423,7 +2424,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       )
       " {\"type\":\"ArmDelayedTrigger\",\"value\":{\"name\":\"return it\",\"onset\":{\"type\":\"FromNextTurnOf\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"duration\":{\"type\":\"UntilEndOfTurn\"}}} "
   Spec.it s "AffectPlayers" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2431,51 +2432,51 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"AffectPlayers\",\"value\":{\"duration\":{\"type\":\"UntilEndOfTurn\"},\"players\":{\"type\":\"Scoped\",\"value\":{\"type\":\"Opponent\"}},\"effect\":{\"type\":\"CantCastSpells\"}}} "
   -- The targeted seat, which is the arm no scope can say (Cease-Fire).
   Spec.it s "AffectPlayers at a named slot" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.AffectPlayers (AffectPlayers.MkAffectPlayers Duration.UntilEndOfTurn (AffectedPlayers.Named (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target")))) PlayerEffect.CantCastSpells))
       " {\"type\":\"AffectPlayers\",\"value\":{\"duration\":{\"type\":\"UntilEndOfTurn\"},\"players\":{\"type\":\"Named\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}},\"effect\":{\"type\":\"CantCastSpells\"}}} "
   Spec.it s "RequireBlock" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.RequireBlock (RequireBlock.MkRequireBlock Duration.UntilEndOfCombat (RestrictedCreatures.Matching (Filter.HasCardType CardType.Creature)) (Just (RestrictedCreatures.Named (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))) RequirementArity.EachSubject))
       " {\"type\":\"RequireBlock\",\"value\":{\"duration\":{\"type\":\"UntilEndOfCombat\"},\"blocker\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"attacker\":{\"type\":\"Named\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}}}} "
   Spec.it s "Prohibit" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Effect.Prohibit (Prohibit.MkProhibit Prohibition.Regenerate Duration.UntilEndOfTurn (RestrictedCreatures.Named (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))))
       " {\"type\":\"Prohibit\",\"value\":{\"what\":{\"type\":\"Regenerate\"},\"duration\":{\"type\":\"UntilEndOfTurn\"},\"affected\":{\"type\":\"Named\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}}}} "
   Spec.it s "RequireAttack" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Effect.RequireAttack (RequireAttack.MkRequireAttack Duration.UntilEndOfTurn (RestrictedCreatures.Named (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")))) (Just (RecipientRef.Players (PlayerRef.Relative PlayerRelation.You)))))
       " {\"type\":\"RequireAttack\",\"value\":{\"duration\":{\"type\":\"UntilEndOfTurn\"},\"attacker\":{\"type\":\"Named\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}},\"defender\":{\"type\":\"Players\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}}}} "
   Spec.it s "ForbidAttack" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Effect.ForbidAttack (ForbidAttack.MkForbidAttack Duration.UntilEndOfTurn (RestrictedCreatures.Named (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")))) Nothing))
       " {\"type\":\"ForbidAttack\",\"value\":{\"duration\":{\"type\":\"UntilEndOfTurn\"},\"affected\":{\"type\":\"Named\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}}}} "
   Spec.it s "ForbidBeingBlocked" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked Duration.UntilEndOfTurn (Filter.HasCardType CardType.Creature) (Filter.HasCardType CardType.Creature) 0))
       " {\"type\":\"ForbidBeingBlocked\",\"value\":{\"duration\":{\"type\":\"UntilEndOfTurn\"},\"affected\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"blockers\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   Spec.it s "WaiveRule" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Effect.WaiveRule (WaiveRule.MkWaiveRule Duration.UntilEndOfCombat (Filter.HasCardType CardType.Creature) RuleWaiver.AttackTap Nothing))
       " {\"type\":\"WaiveRule\",\"value\":{\"duration\":{\"type\":\"UntilEndOfCombat\"},\"affected\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"waives\":\"AttackTap\"}} "
   Spec.it s "CreateEmblem" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2491,35 +2492,35 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       (Codec.encode (Effect.codec (constCodec sentinel) abilityCodec) (Effect.CreateEmblem (CreateEmblem.MkCreateEmblem (Text.pack "a wholly different card type") (PlayerRef.Relative PlayerRelation.You))))
       (Codec.encode (Effect.codec (constCodec sentinel) abilityCodec) (Effect.CreateEmblem (CreateEmblem.MkCreateEmblem (0 :: Int) (PlayerRef.Relative PlayerRelation.You))))
   Spec.it s "BecomeMonarch" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.BecomeMonarch (Crowned.MkCrowned Crown.Monarch MonarchTarget.TheController))
       " {\"type\":\"BecomeMonarch\",\"value\":{\"player\":{\"type\":\"TheController\"}}} "
   Spec.it s "TakeTheInitiative" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.TakeTheInitiative InitiativeTarget.ControllerOfSource)
       " {\"type\":\"TakeTheInitiative\",\"value\":{\"type\":\"ControllerOfSource\"}} "
   Spec.it s "Designate Renowned" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.Designate (Designate.MkDesignate Designation.Renowned (SlotName.MkSlotName (Text.pack "self")) Nothing))
       " {\"type\":\"Designate\",\"value\":{\"designation\":\"Renowned\",\"slot\":\"self\"}} "
   Spec.it s "Designate Monstrous" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.Designate (Designate.MkDesignate Designation.Monstrous (SlotName.MkSlotName (Text.pack "self")) Nothing))
       " {\"type\":\"Designate\",\"value\":{\"designation\":\"Monstrous\",\"slot\":\"self\"}} "
   Spec.it s "Designate Suspected" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2528,7 +2529,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 717.2a's first half. Designate's shape with a number where that has a
   -- designation tag.
   Spec.it s "SetClassLevel" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2538,7 +2539,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- writes a slot name directly: Eliminate the Impossible names a set rather
   -- than one permanent.
   Spec.it s "Undesignate" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2547,7 +2548,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 709.5g's lock. Keys to the House prints both settings, so the one wire
   -- key that tells them apart is what a round trip has to carry.
   Spec.it s "SetHalfLocked" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2556,14 +2557,14 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 702.100b's counter and marker: the action rides PermanentActed's codec,
   -- the slot written where its ObjectId would be.
   Spec.it s "CounterAndMark" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.CounterAndMark (PermanentActed.MkPermanentActed PermanentAction.Evolve (SlotName.MkSlotName (Text.pack "self")) () () ()))
       " {\"type\":\"CounterAndMark\",\"value\":{\"action\":\"Evolve\",\"permanent\":\"self\"}} "
   Spec.it s "BecomeProtector" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2572,7 +2573,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 702.134a's counter and CR 702.134c's marker. The slot is the ability's
   -- chosen target rather than "self".
   Spec.it s "Mentor" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2581,14 +2582,14 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 702.110a's sacrifice and CR 702.110b's marker. Nullary where Mentor above
   -- takes a slot: rule 702.110a names no parameter and chooses rather than targets.
   Spec.it s "Exploit" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       Effect.Exploit
       " {\"type\":\"Exploit\"} "
   Spec.it s "GiveGift" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2597,14 +2598,14 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 702.189a's mana and CR 702.189b's marker, AddMana's payload: firebending
   -- 2's two retained {R}.
   Spec.it s "Firebend" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.Firebend (ManaAddition.MkManaAddition (PlayerRef.Relative PlayerRelation.You) (ManaProduction.OfType (ManaType.Colored Color.Red)) (Quantity.Literal 2) ManaRetention.UntilEndOfCombat Nothing Nothing Nothing False))
       " {\"type\":\"Firebend\",\"value\":{\"count\":{\"type\":\"Literal\",\"value\":2},\"production\":{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Red\"}},\"retention\":\"UntilEndOfCombat\"}} "
   Spec.it s "ItBecomes" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2613,70 +2614,70 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 702.55a's two ids: the card that is exiled, and the slot naming the
   -- creature it haunts.
   Spec.it s "ExileHaunting" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.ExileHaunting (ExileHaunting.MkExileHaunting (SlotName.MkSlotName (Text.pack "became")) (SlotName.MkSlotName (Text.pack "haunted"))))
       " {\"type\":\"ExileHaunting\",\"value\":{\"card\":\"became\",\"host\":\"haunted\"}} "
   Spec.it s "PlaySubgame" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.PlaySubgame (SlotName.MkSlotName (Text.pack "loser")))
       " {\"type\":\"PlaySubgame\",\"value\":\"loser\"} "
   Spec.it s "ChoosePlayer, an opponent" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer (PlayerScope.Related PlayerRelation.Opponent) (SlotName.MkSlotName (Text.pack "opponent")) Nothing False False (PlayerRef.Relative PlayerRelation.You) (PlayerRef.Relative PlayerRelation.You)))
       " {\"type\":\"ChoosePlayer\",\"value\":{\"scope\":{\"type\":\"Opponent\"},\"slot\":\"opponent\"}} "
   Spec.it s "ChoosePlayer, a player" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer (PlayerScope.Related PlayerRelation.AnyPlayer) (SlotName.MkSlotName (Text.pack "chosen")) Nothing False False (PlayerRef.Relative PlayerRelation.You) (PlayerRef.Relative PlayerRelation.You)))
       " {\"type\":\"ChoosePlayer\",\"value\":{\"scope\":{\"type\":\"AnyPlayer\"},\"slot\":\"chosen\"}} "
   Spec.it s "ChoosePlayerAtRandom" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom (PlayerScope.Related PlayerRelation.Opponent) (SlotName.MkSlotName (Text.pack "opponent")) Nothing))
       " {\"type\":\"ChoosePlayerAtRandom\",\"value\":{\"scope\":{\"type\":\"Opponent\"},\"slot\":\"opponent\"}} "
   Spec.it s "ChooseDamageSource" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.ChooseDamageSource (ChooseDamageSource.MkChooseDamageSource (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)) (SlotName.MkSlotName (Text.pack "source"))))
       " {\"type\":\"ChooseDamageSource\",\"value\":{\"filter\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}},\"slot\":\"source\"}} "
   Spec.it s "ChooseCastSpell" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.ChooseCastSpell (ChooseCastSpell.MkChooseCastSpell (Filter.HasCardType CardType.Sorcery) (SlotName.MkSlotName (Text.pack "caster")) (SlotName.MkSlotName (Text.pack "sorcery"))))
       " {\"type\":\"ChooseCastSpell\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Sorcery\"},\"player\":\"caster\",\"spell\":\"sorcery\"}} "
   Spec.it s "ChoosePermanents" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents (ChosenPermanents.MkChosenPermanents (Filter.HasCardType CardType.Creature) (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer"))) (HowMany.UpTo (Just (Quantity.Literal 2))) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty) (SlotName.MkSlotName (Text.pack "chosen")) Nothing Nothing False Nothing False))
       " {\"type\":\"ChoosePermanents\",\"value\":{\"permanents\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"chooser\":{\"type\":\"InSlot\",\"value\":\"thatPlayer\"},\"count\":{\"type\":\"UpTo\",\"value\":{\"type\":\"Literal\",\"value\":2}}},\"slot\":\"chosen\"}} "
   Spec.it s "ChooseGroup" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.ChooseGroup (ChooseGroup.MkChooseGroup Grouping.Sectors (SlotName.MkSlotName (Text.pack "sector")) Nothing (PlayerRef.Relative PlayerRelation.You) CardSelection.ByChoice))
       " {\"type\":\"ChooseGroup\",\"value\":{\"among\":{\"type\":\"Sectors\"},\"slot\":\"sector\"}} "
   Spec.it s "RollDie" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2685,35 +2686,35 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 706.2's modifier, so the elided field above is not the only shape this
   -- arm round-trips.
   Spec.it s "RollDie with a modifier" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.RollDie RollDie.MkRollDie {RollDie.sides = 20, RollDie.count = Quantity.Literal 1, RollDie.keep = Nothing, RollDie.modifier = Just (Quantity.Literal 3), RollDie.reading = DiceReading.ChooseOne, RollDie.slot = SlotName.MkSlotName (Text.pack "result"), RollDie.other = Nothing, RollDie.roller = PlayerRef.Relative PlayerRelation.You, RollDie.extreme = Nothing, RollDie.store = Nothing})
       " {\"type\":\"RollDie\",\"value\":{\"modifier\":{\"type\":\"Literal\",\"value\":3},\"sides\":20,\"slot\":\"result\"}} "
   Spec.it s "FlipCoin" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.FlipCoin FlipCoin.MkFlipCoin {FlipCoin.count = FlipCoin.defaultCount, FlipCoin.reading = CoinReading.Wins, FlipCoin.slot = SlotName.MkSlotName (Text.pack "flip"), FlipCoin.misses = Nothing, FlipCoin.flipper = FlipCoin.defaultFlipper, FlipCoin.each = Nothing})
       " {\"type\":\"FlipCoin\",\"value\":{\"slot\":\"flip\"}} "
   Spec.it s "ExileHandThenDraw" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       Effect.ExileHandThenDraw
       " {\"type\":\"ExileHandThenDraw\"} "
   Spec.it s "Note" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.Note NoteKind.ManaSpent)
       " {\"type\":\"Note\",\"value\":{\"type\":\"ManaSpent\"}} "
   Spec.it s "Proliferate" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2721,21 +2722,21 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"Proliferate\"} "
   -- CR 115.1: Powerful Broker's targeted form.
   Spec.it s "Proliferate targeted" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.Proliferate (Just (AnotherCounter.EachKind (SlotStep.MkSlotStep (SlotName.MkSlotName (Text.pack "target")) KindStep.Another))))
       " {\"type\":\"Proliferate\",\"value\":{\"type\":\"EachKind\",\"value\":{\"slot\":\"target\",\"step\":\"Another\"}}} "
   Spec.it s "Rethrow" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       Effect.Rethrow
       " {\"type\":\"Rethrow\"} "
   Spec.it s "RerollStoredResults" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2744,7 +2745,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 201.4's chooser and CR 201.4a's restriction on which names they may
   -- choose; an absent "among" offers every name.
   Spec.it s "ChooseCardName" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2752,7 +2753,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"ChooseCardName\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"restriction\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}}}} "
   -- Alhammarret, High Arbiter: the names of the revealed cards only.
   Spec.it s "ChooseCardName among" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2760,7 +2761,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"ChooseCardName\",\"value\":{\"among\":\"revealed\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"restriction\":{\"type\":\"And\",\"value\":[]}}} "
   -- Discord, Lord of Disharmony: randomness picks the name.
   Spec.it s "ChooseCardName at random" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2768,14 +2769,14 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"ChooseCardName\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"restriction\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}},\"selection\":\"AtRandom\"}} "
   -- Day of the Moon: the names chosen before stay chosen.
   Spec.it s "ChooseCardName keeping earlier names" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.HasCardType CardType.Creature) Nothing CardSelection.ByChoice EarlierChoices.Kept))
       " {\"type\":\"ChooseCardName\",\"value\":{\"earlier\":\"Kept\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"restriction\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   Spec.it s "ChooseQuality" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2783,7 +2784,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"ChooseQuality\",\"value\":{\"quality\":{\"type\":\"Colors\",\"value\":{\"least\":1,\"most\":1}}}} "
   -- Shapeshifter: a choice its static ability reads.
   Spec.it s "ChooseQuality linked" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2791,7 +2792,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"ChooseQuality\",\"value\":{\"linked\":true,\"quality\":{\"type\":\"Number\",\"value\":{\"least\":0,\"most\":7}}}} "
   -- A Killer Among Us: a secret choice.
   Spec.it s "ChooseQuality secret" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2799,7 +2800,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"ChooseQuality\",\"value\":{\"linked\":true,\"quality\":{\"type\":\"Number\",\"value\":{\"least\":0,\"most\":7}},\"secret\":true}} "
   -- Two Streams Facility: each player chooses a word.
   Spec.it s "ChooseQuality by each player" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2807,7 +2808,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":{}},\"linked\":true,\"quality\":{\"type\":\"Word\",\"value\":[\"a\",\"b\"]}}} "
   -- Harsh Mercy: each player chooses a creature type.
   Spec.it s "ChooseQuality of a subtype by each player" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2815,7 +2816,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":{}},\"quality\":{\"type\":\"Subtype\",\"value\":{\"family\":\"CreatureType\"}}}} "
   -- Volo's Journal: one of the cast spell's creature types not noted yet.
   Spec.it s "ChooseQuality of a subtype among a slot's" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2838,7 +2839,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       "expected a decode failure"
   -- Menacing Ogre: each player secretly chooses a number.
   Spec.it s "ChooseQuality by each player in secret" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2858,7 +2859,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- sorcery card". Everything else about the sentence is the rule's -- the pool is
   -- the resolving controller's own (CR 108.3b) and the destination their hand.
   Spec.it s "FromOutsideTheGame" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2866,7 +2867,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"FromOutsideTheGame\",\"value\":{\"count\":1,\"destination\":\"Hand\",\"filter\":{\"type\":\"HasCardType\",\"value\":\"Sorcery\"},\"reveal\":true,\"upTo\":false}} "
   -- CR 608.2n: no payload at all -- the spell exiling itself is the whole of it.
   Spec.it s "ExileThisSpell" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2875,7 +2876,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 701.39a: the count alone, because rule 701.39a fixes the chooser, the kind
   -- of counter and the candidate pool, leaving an author only N to write.
   Spec.it s "Bolster" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2883,7 +2884,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"Bolster\",\"value\":{\"type\":\"Literal\",\"value\":3}} "
   -- CR 701.46a: the count alone; the adapter is the source, by the rule.
   Spec.it s "Adapt" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2893,7 +2894,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- variables. The Army type and the token's other characteristics are the
   -- rulebook's and appear nowhere in card data.
   Spec.it s "Amass" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2901,7 +2902,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"Amass\",\"value\":{\"quantity\":{\"type\":\"Literal\",\"value\":3},\"kind\":{\"type\":\"Army\",\"value\":\"Zombie\"}}} "
   -- CR 701.47c: Surrounded by Orcs names the Army it amassed in its next clause.
   Spec.it s "Amass, binding the amassed Army" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2909,7 +2910,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"Amass\",\"value\":{\"quantity\":{\"type\":\"Literal\",\"value\":3},\"kind\":{\"type\":\"Army\",\"value\":\"Orc\"},\"slot\":\"army\"}} "
   -- CR 701.47a: Azog, Moria's Ruin has the destroyed creature's controller amass.
   Spec.it s "Amass, by another player" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2917,7 +2918,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"Amass\",\"value\":{\"player\":{\"type\":\"HolderOfBound\",\"value\":{\"holder\":\"Controller\",\"hop\":\"Itself\",\"slot\":\"target\"}},\"quantity\":{\"type\":\"Literal\",\"value\":2},\"kind\":{\"type\":\"Army\",\"value\":\"Goblin\"}}} "
   -- CR 701.71a: empower Jace N prints only the count.
   Spec.it s "Amass, empowering Jace" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2926,7 +2927,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 701.68a: who and how many, Draw's shape -- rule 701.68a fixes the kind of
   -- counter and the candidate pool, leaving an author the blighter and N.
   Spec.it s "Blight" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2934,7 +2935,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"Blight\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":1}}} "
   -- CR 701.68c: Grub, Notorious Auntie copies the creature it blighted.
   Spec.it s "Blight, binding the blighted creature" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2943,7 +2944,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 701.68a's "you" is whoever the instruction ADDRESSES: High Perfect Morcant's
   -- "each opponent blights 1" is the arm that needs the reference to be writable.
   Spec.it s "Blight for an opponent" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2951,7 +2952,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"Blight\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"Opponent\"},\"quantity\":{\"type\":\"Literal\",\"value\":2}}} "
   -- CR 701.51b: nullary, the rule fixing whose deck and which card.
   Spec.it s "OpenAttraction" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2959,7 +2960,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"OpenAttraction\"} "
   -- CR 701.52a: nullary, the rule fixing the die.
   Spec.it s "RollToVisit" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2967,13 +2968,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"RollToVisit\"} "
   -- The Unstable FAQ: the assembling permanent, or null for the player.
   Spec.it s "Assemble" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.Assemble (Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self")))))
       " {\"type\":\"Assemble\",\"value\":{\"type\":\"InSlot\",\"value\":\"self\"}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2981,7 +2982,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"Assemble\",\"value\":null} "
   -- The Unstable FAQ's reassemble: the Contraptions moved.
   Spec.it s "Reassemble" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2989,7 +2990,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"Reassemble\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
   -- The Unstable FAQ's crank: nullary, the resolving controller cranking.
   Spec.it s "Crank" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -2997,7 +2998,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"Crank\"} "
   -- CR 701.33: nullary, "this scheme" being the effect's source (CR 314.7).
   Spec.it s "Abandon" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -3005,7 +3006,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"Abandon\"} "
   -- CR 701.32b: My Laughter Echoes' "set that scheme in motion again".
   Spec.it s "SetInMotion" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -3013,14 +3014,14 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"SetInMotion\",\"value\":{\"type\":\"InSlot\",\"value\":\"became\"}} "
   -- CR 701.31: the payload is Parun.Codec.Planeswalk's.
   Spec.it s "Planeswalk" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.Planeswalk (Planeswalk.MkPlaneswalk Nothing PlaneswalkAway.FromEveryCard))
       " {\"type\":\"Planeswalk\",\"value\":{}} "
   Spec.it s "ChaosEnsues" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -3029,7 +3030,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 311.7's last case: Pools of Becoming's "each of the revealed cards'
   -- chaos abilities triggers".
   Spec.it s "ChaosEnsues for an object" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -3037,7 +3038,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"ChaosEnsues\",\"value\":{\"type\":\"InSlot\",\"value\":\"revealed\"}} "
   -- CR 901.9: nullary, the roller being the resolving controller.
   Spec.it s "RollPlanarDie" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -3045,7 +3046,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"RollPlanarDie\"} "
   -- CR 702.159b: nullary, the prize's actions being the effects after it.
   Spec.it s "ClaimPrize" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -3054,7 +3055,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 701.54a: nullary, because rule 701.54 fixes the chooser, the count and the
   -- qualification, leaving an author nothing to write.
   Spec.it s "TemptWithTheRing" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -3063,7 +3064,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 701.61a: nullary, because rule 701.61a fixes both halves and the
   -- forager, leaving an author nothing to write.
   Spec.it s "Forage" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -3071,13 +3072,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"Forage\"} "
   -- CR 701.69a. Both ObjectRef arms, and not Untap, whose wire shape it shares.
   Spec.it s "Heal round-trips both ObjectRef arms, and is not Untap" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.Heal (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
       " {\"type\":\"Heal\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -3092,13 +3093,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 115.7d: Redirect's "you may choose new targets for target spell", and
   -- a chooser a reference names.
   Spec.it s "ChooseNewTargets round-trips with and without a chooser" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.ChooseNewTargets (ChooseNewTargets.MkChooseNewTargets (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) (PlayerRef.Relative PlayerRelation.You)))
       " {\"type\":\"ChooseNewTargets\",\"value\":{\"objects\":{\"type\":\"InSlot\",\"value\":\"spell\"}}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -3109,31 +3110,31 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- "to the player with the lowest result", and a barred player, Chef's Kiss's
   -- "can't be you".
   Spec.it s "ChangeTargets round-trips each count, with and without a named or a barred new target, by choice or at random" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.ChangeTargets (ChangeTargets.MkChangeTargets (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) ChangeCount.Every Nothing [] CardSelection.AtRandom))
       " {\"type\":\"ChangeTargets\",\"value\":{\"objects\":{\"type\":\"InSlot\",\"value\":\"spell\"},\"selection\":\"AtRandom\"}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.ChangeTargets (ChangeTargets.MkChangeTargets (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) ChangeCount.Every Nothing [] CardSelection.ByChoice))
       " {\"type\":\"ChangeTargets\",\"value\":{\"objects\":{\"type\":\"InSlot\",\"value\":\"spell\"}}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.ChangeTargets (ChangeTargets.MkChangeTargets (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) ChangeCount.One (Just (RecipientRef.Permanents (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))))) [] CardSelection.ByChoice))
       " {\"type\":\"ChangeTargets\",\"value\":{\"objects\":{\"type\":\"InSlot\",\"value\":\"spell\"},\"count\":\"One\",\"onto\":{\"type\":\"Permanents\",\"value\":{\"type\":\"InSlot\",\"value\":\"self\"}}}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.ChangeTargets (ChangeTargets.MkChangeTargets (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) ChangeCount.Every (Just (RecipientRef.Players (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "lowest"))))) [] CardSelection.ByChoice))
       " {\"type\":\"ChangeTargets\",\"value\":{\"objects\":{\"type\":\"InSlot\",\"value\":\"spell\"},\"onto\":{\"type\":\"Players\",\"value\":{\"type\":\"InSlot\",\"value\":\"lowest\"}}}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -3142,14 +3143,14 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 701.36a: rule 701.36a fixes the quality, the count and the chooser, so
   -- the only thing an author writes is the slot binding the token.
   Spec.it s "Populate" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.Populate Nothing)
       " {\"type\":\"Populate\"} "
   Spec.it s "Populate with a slot" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -3158,7 +3159,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 701.56a: nullary, rule 701.56a fixing the candidate set and leaving the
   -- time traveller every choice the action has.
   Spec.it s "TimeTravel" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -3167,7 +3168,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 701.70a: nullary, rule 701.70a fixing the draw, the discard and the
   -- token, leaving an author nothing to write.
   Spec.it s "Recruit" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -3175,7 +3176,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"Recruit\"} "
   -- CR 701.57a: the N, the one number rule 701.57a leaves to the card.
   Spec.it s "Discover" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -3183,7 +3184,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"Discover\",\"value\":{\"quantity\":{\"type\":\"Literal\",\"value\":5}}} "
   -- Hit the Mother Lode's "the discovered card" (CR 701.57c), bound at a slot.
   Spec.it s "Discover, binding a slot" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -3191,7 +3192,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"Discover\",\"value\":{\"quantity\":{\"type\":\"Literal\",\"value\":10},\"slot\":\"discovered\"}} "
   -- Zoyowa's Justice's "that player discovers X" (CR 701.57a).
   Spec.it s "Discover, by another player" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -3199,7 +3200,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"Discover\",\"value\":{\"player\":{\"type\":\"HolderOfBound\",\"value\":{\"holder\":\"Owner\",\"hop\":\"Itself\",\"slot\":\"target\"}},\"quantity\":{\"type\":\"Literal\",\"value\":3}}} "
   -- CR 701.48a: nullary, rule 701.48a fixing both branches and the learner.
   Spec.it s "Learn" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -3209,7 +3210,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- where not the top of their own library, whether in a random order, and the
   -- slot a later effect reads the cloaked permanent under.
   Spec.it s "Cloak" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -3218,7 +3219,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 701.62a: Manifest Dread's "manifest dread", the instructed player its
   -- payload (Unwanted Remake's "its controller manifests dread").
   Spec.it s "ManifestDread" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -3227,7 +3228,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- Valgavoth's Onslaught's "manifest dread X times, then put X +1/+1 counters
   -- on each of those creatures".
   Spec.it s "ManifestDread, several times, binding the manifested" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -3237,7 +3238,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- fixes the venturer, and CR 701.49a lets the player choose from every dungeon
   -- card they own, leaving an author nothing to write.
   Spec.it s "Venture" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -3246,21 +3247,21 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 701.49d: the "venture into [quality]" variant, whose payload is CR 205.3p's
   -- dungeon type.
   Spec.it s "Venture into a quality" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.Venture (Just Subtype.Undercity))
       " {\"type\":\"Venture\",\"value\":\"Undercity\"} "
   Spec.it s "PlayerSacrifices" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices (PlayerRef.EachInSlot (SlotName.MkSlotName (Text.pack "t"))) Nothing (Filter.HasCardType CardType.Creature) [] (Quantity.Literal 1) Nothing CardSelection.ByChoice))
       " {\"type\":\"PlayerSacrifices\",\"value\":{\"players\":{\"type\":\"EachInSlot\",\"value\":\"t\"},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"quantity\":{\"type\":\"Literal\",\"value\":1}}} "
   Spec.it s "Vote" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -3269,19 +3270,19 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- CR 500.7: a slot read with an empty skip set, a self-scoped arm carrying
   -- CR 500.11's skip of one step, and a two-member set.
   Spec.it s "TakeExtraTurn" $ do
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.TakeExtraTurn TakeExtraTurn.MkTakeExtraTurn {TakeExtraTurn.player = PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target")), TakeExtraTurn.skips = Set.empty, TakeExtraTurn.count = Quantity.Literal 1, TakeExtraTurn.after = ExtraTurnPlacement.ThisTurn})
       " {\"type\":\"TakeExtraTurn\",\"value\":{\"player\":{\"type\":\"InSlot\",\"value\":\"target\"},\"skips\":[]}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.TakeExtraTurn TakeExtraTurn.MkTakeExtraTurn {TakeExtraTurn.player = PlayerRef.Relative PlayerRelation.You, TakeExtraTurn.skips = Set.singleton (PhaseSelector.Step (Phase.Beginning BeginningStep.Untap)), TakeExtraTurn.count = Quantity.Literal 1, TakeExtraTurn.after = ExtraTurnPlacement.ThisTurn})
       " {\"type\":\"TakeExtraTurn\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"skips\":[{\"type\":\"Step\",\"value\":{\"type\":\"Beginning\",\"value\":\"Untap\"}}]}} "
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson

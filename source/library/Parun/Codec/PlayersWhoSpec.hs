@@ -4,7 +4,7 @@ module Parun.Codec.PlayersWhoSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PlayersWho as PlayersWho
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
@@ -21,14 +21,14 @@ import qualified Parun.Types.Quantity as Quantity
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PlayersWho" $ do
   Spec.it s "MkPlayersWho, unnarrowed, and the key is omitted" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PlayersWho.codec
       PlayersWho.MkPlayersWho {PlayersWho.players = PlayerRef.Relative PlayerRelation.You, PlayersWho.who = Nothing, PlayersWho.whose = Nothing}
       " {\"players\":{\"type\":\"Relative\",\"value\":\"You\"}} "
   -- Disorder's "each player who controls a white creature".
   Spec.it s "MkPlayersWho, narrowed by a player filter" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PlayersWho.codec
       PlayersWho.MkPlayersWho
@@ -39,7 +39,7 @@ spec s = Spec.describe s "Parun.Codec.PlayersWho" $ do
       " {\"players\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"},\"who\":{\"type\":\"Controls\",\"value\":{\"filter\":{\"type\":\"And\",\"value\":[{\"type\":\"HasCardType\",\"value\":\"Creature\"},{\"type\":\"HasColor\",\"value\":\"White\"}]},\"margin\":{\"type\":\"AtLeast\",\"value\":1}}}} "
   -- Outpace Oblivion's "each player who doesn't have max speed".
   Spec.it s "MkPlayersWho, narrowed by a condition" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PlayersWho.codec
       PlayersWho.MkPlayersWho
@@ -49,4 +49,4 @@ spec s = Spec.describe s "Parun.Codec.PlayersWho" $ do
         }
       " {\"players\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"},\"whose\":{\"type\":\"Compares\",\"value\":{\"comparison\":\"AtMost\",\"measured\":{\"type\":\"Speed\",\"value\":{\"type\":\"Candidate\"}},\"threshold\":{\"type\":\"Literal\",\"value\":3}}}} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s PlayersWho.codec
+    CommonSpec.assertHasSchema s PlayersWho.codec

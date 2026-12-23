@@ -7,7 +7,7 @@ import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AbilityTriggered as AbilityTriggered
 import qualified Parun.Codec.TriggeredAbilitySourceSpec as TriggeredAbilitySourceSpec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityTriggered as AbilityTriggered
 import qualified Parun.Types.ObjectId as ObjectId
@@ -19,7 +19,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AbilityTriggered" $ do
   -- CR 603.2.
   Spec.it s "MkAbilityTriggered, every key" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AbilityTriggered.codec
       ( AbilityTriggered.MkAbilityTriggered
@@ -36,7 +36,7 @@ spec s = Spec.describe s "Parun.Codec.AbilityTriggered" $ do
   -- object behind it, where the controller is what tells two players' instances
   -- of the one ability apart.
   Spec.it s "a sourceless ability names its controller and nothing else" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AbilityTriggered.codec
       ( AbilityTriggered.MkAbilityTriggered
@@ -49,4 +49,4 @@ spec s = Spec.describe s "Parun.Codec.AbilityTriggered" $ do
           }
       )
       " {\"source\":{\"type\":\"Sourceless\"},\"controller\":1,\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s AbilityTriggered.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AbilityTriggered.codec

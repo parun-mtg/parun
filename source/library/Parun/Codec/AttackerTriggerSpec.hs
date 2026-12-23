@@ -4,7 +4,7 @@ module Parun.Codec.AttackerTriggerSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AttackerTrigger as AttackerTrigger
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AloneAmong as AloneAmong
 import qualified Parun.Types.AttackCompany as AttackCompany
@@ -22,7 +22,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AttackerTrigger" $ do
   -- Hanweir Garrison's "whenever this creature attacks".
   Spec.it s "the defaults write no key" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AttackerTrigger.codec
       (AttackerTrigger.MkAttackerTrigger Filter.IsSource AttackerTarget.AnyTarget AttackCompany.AnyCompany TriggerFrequency.EveryTime Nothing)
@@ -30,7 +30,7 @@ spec s = Spec.describe s "Parun.Codec.AttackerTrigger" $ do
   -- Every key away from its default, so a codec dropping any one would fail
   -- rather than round-trip the default.
   Spec.it s "every key writes itself" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AttackerTrigger.codec
       ( AttackerTrigger.MkAttackerTrigger
@@ -41,4 +41,4 @@ spec s = Spec.describe s "Parun.Codec.AttackerTrigger" $ do
           (Just (Condition.Compares (Compares.MkCompares (Quantity.Literal 0) Comparison.Exactly (Quantity.Literal 0))))
       )
       " {\"creature\":{\"type\":\"IsToken\"},\"target\":{\"type\":\"Defending\",\"value\":\"You\"},\"company\":{\"type\":\"Alone\"},\"frequency\":\"FirstTimeEachTurn\",\"while\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Literal\",\"value\":0},\"comparison\":\"Exactly\",\"threshold\":{\"type\":\"Literal\",\"value\":0}}}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s AttackerTrigger.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AttackerTrigger.codec

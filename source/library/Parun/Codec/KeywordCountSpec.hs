@@ -6,7 +6,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.KeywordCount as KeywordCount
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CounterKind as CounterKind
@@ -31,13 +31,13 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.KeywordCount" $ do
   -- CR 702.181a: Dalkovan Packbeasts' mobilize 3.
   Spec.it s "Fixed carries its N" $
-    Common.assertCodec s codec (KeywordCount.Fixed 3) " {\"type\":\"Fixed\",\"value\":3} "
+    CommonSpec.assertCodec s codec (KeywordCount.Fixed 3) " {\"type\":\"Fixed\",\"value\":3} "
   -- Firebending Student's "firebending X, where X is this creature's power".
   Spec.it s "Power carries none" $
-    Common.assertCodec s codec KeywordCount.Power " {\"type\":\"Power\"} "
+    CommonSpec.assertCodec s codec KeywordCount.Power " {\"type\":\"Power\"} "
   -- Avenger of the Fallen's "the number of creature cards in your graveyard".
   Spec.it s "Tally carries a scope and a filter" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( KeywordCount.Tally
@@ -49,16 +49,16 @@ spec s = Spec.describe s "Parun.Codec.KeywordCount" $ do
       " {\"type\":\"Tally\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"scope\":{\"type\":\"InZone\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"zone\":\"Graveyard\"}}}} "
   -- Zuko, Firebending Master's "the number of experience counters you have".
   Spec.it s "PlayerCounters carries a player and a kind" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (KeywordCount.PlayerCounters PlayerCounterTally.MkPlayerCounterTally {PlayerCounterTally.player = PlayerRef.Relative PlayerRelation.You, PlayerCounterTally.kind = Just PlayerCounterKind.Experience})
       " {\"type\":\"PlayerCounters\",\"value\":{\"kind\":\"Experience\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
   -- Ulamog, the Defiler's "the number of +1/+1 counters on it".
   Spec.it s "ObjectCounters carries a kind" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (KeywordCount.ObjectCounters CounterKind.PlusOnePlusOne)
       " {\"type\":\"ObjectCounters\",\"value\":{\"type\":\"PlusOnePlusOne\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

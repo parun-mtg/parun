@@ -5,7 +5,7 @@ module Parun.Codec.AnyNumberDiscardSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AnyNumberDiscard as AnyNumberDiscard
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AnyNumberDiscard as AnyNumberDiscard
 import qualified Parun.Types.AnyNumberMatching as AnyNumberMatching
@@ -19,7 +19,7 @@ import qualified Parun.Types.SlotName as SlotName
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AnyNumberDiscard" $ do
   Spec.it s "MkAnyNumberDiscard, no ceiling and no bound slot" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AnyNumberDiscard.codec
       ( AnyNumberDiscard.MkAnyNumberDiscard
@@ -30,7 +30,7 @@ spec s = Spec.describe s "Parun.Codec.AnyNumberDiscard" $ do
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"cards\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"}}} "
   Spec.it s "MkAnyNumberDiscard, with a ceiling and the discarded slot" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AnyNumberDiscard.codec
       ( AnyNumberDiscard.MkAnyNumberDiscard
@@ -40,4 +40,4 @@ spec s = Spec.describe s "Parun.Codec.AnyNumberDiscard" $ do
           }
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"cards\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"atMost\":{\"type\":\"Literal\",\"value\":2}},\"discarded\":\"discarded\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s AnyNumberDiscard.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AnyNumberDiscard.codec

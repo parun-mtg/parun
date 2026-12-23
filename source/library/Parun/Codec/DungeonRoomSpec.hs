@@ -11,6 +11,7 @@ import qualified Parun.Codec.DungeonRoom as DungeonRoom
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Clause as Clause
@@ -63,7 +64,7 @@ drawOne =
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DungeonRoom" $ do
   Spec.it s "MkDungeonRoom, Lost Mine of Phandelver's Temple of Dumathoin" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -77,7 +78,7 @@ spec s = Spec.describe s "Parun.Codec.DungeonRoom" $ do
   -- CR 309.5a: a room with two arrows out of it. The ability is left at its
   -- default, which is what a room whose printed effect parun cannot express writes.
   Spec.it s "MkDungeonRoom, Cave Entrance's two arrows and no expressible ability" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson

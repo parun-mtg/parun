@@ -9,6 +9,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CostChoice as CostChoice
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Behold as Behold
 import qualified Parun.Types.CardType as CardType
@@ -25,7 +26,7 @@ spec s = Spec.describe s "Parun.Codec.CostChoice" $ do
   -- Caustic Exhale's "behold a Dragon or pay {1}", one option of each half: a
   -- component and no mana, then mana and no component.
   Spec.it s "MkCostChoice" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CostChoice.codec
       ( CostChoice.MkCostChoice
@@ -42,4 +43,4 @@ spec s = Spec.describe s "Parun.Codec.CostChoice" $ do
       (Either.isLeft (Common.parse (Text.pack " [] ") >>= Codec.decode CostChoice.codec))
       "expected an empty options array to fail to decode"
   Spec.it s "has a schema" $
-    Common.assertHasSchema s CostChoice.codec
+    CommonSpec.assertHasSchema s CostChoice.codec

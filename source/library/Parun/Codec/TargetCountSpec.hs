@@ -8,20 +8,21 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TargetCount as TargetCount
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.TargetCount as TargetCount
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TargetCount" $ do
   Spec.it s "exactly one" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TargetCount.codec
       TargetCount.one
       " {\"least\":1,\"most\":1} "
   -- CR 115.6's "up to one", and CR 601.2c's larger version of it.
   Spec.it s "up to two" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TargetCount.codec
       (TargetCount.upTo 2)
@@ -29,7 +30,7 @@ spec s = Spec.describe s "Parun.Codec.TargetCount" $ do
   -- Hearts on Fire's "one or two target creatures": a range whose minimum is
   -- neither zero nor its maximum.
   Spec.it s "one or two" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TargetCount.codec
       TargetCount.MkTargetCount {TargetCount.least = 1, TargetCount.most = Just 2}
@@ -37,7 +38,7 @@ spec s = Spec.describe s "Parun.Codec.TargetCount" $ do
   -- CR 601.2c's "any number of target ..." (Soulfire Eruption): no printed
   -- maximum, so the key is absent both ways.
   Spec.it s "any number" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TargetCount.codec
       TargetCount.anyNumber
@@ -61,4 +62,4 @@ spec s = Spec.describe s "Parun.Codec.TargetCount" $ do
       (Either.isLeft (Common.parse (Text.pack " {\"least\":2,\"most\":1} ") >>= Codec.decode TargetCount.codec))
       "expected a decode failure"
   Spec.it s "has a schema" $
-    Common.assertHasSchema s TargetCount.codec
+    CommonSpec.assertHasSchema s TargetCount.codec

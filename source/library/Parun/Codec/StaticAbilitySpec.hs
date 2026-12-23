@@ -12,6 +12,7 @@ import qualified Parun.Codec.StaticAbility as StaticAbility
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Affected as Affected
@@ -46,14 +47,14 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.StaticAbility" $ do
   -- A single-part static ability, e.g. a keyword granter.
   Spec.it s "one part" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (StaticAbility.MkStaticAbility Affected.Attached Nothing Set.empty Nothing Nothing False (NonEmpty.singleton (Modification.GainKeyword Keyword.Flying)))
       " {\"affected\":{\"type\":\"Attached\"},\"modifications\":[{\"type\":\"GainKeyword\",\"value\":{\"type\":\"Flying\"}}]} "
   -- Humility's shape: several parts under one affected set (CR 613.6).
   Spec.it s "several parts" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( StaticAbility.MkStaticAbility
@@ -71,7 +72,7 @@ spec s = Spec.describe s "Parun.Codec.StaticAbility" $ do
   -- cases above pin the absent half -- an encoder that always emitted the key
   -- would rewrite every card already committed.
   Spec.it s "an as-long-as condition" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( StaticAbility.MkStaticAbility
@@ -96,7 +97,7 @@ spec s = Spec.describe s "Parun.Codec.StaticAbility" $ do
   -- for the condition's reason -- absent means the effect ends with its
   -- permanent, which is every other ability in the pool.
   Spec.it s "a leaves-the-battlefield duration" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( StaticAbility.MkStaticAbility
@@ -113,7 +114,7 @@ spec s = Spec.describe s "Parun.Codec.StaticAbility" $ do
   -- reason, and the two cases above pin the absent half: an encoder that always
   -- emitted the key would rewrite every card already committed.
   Spec.it s "a stated set of zones" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( StaticAbility.MkStaticAbility
@@ -129,7 +130,7 @@ spec s = Spec.describe s "Parun.Codec.StaticAbility" $ do
   -- CR 604.3a's flag, Stonework Packbeast's shape. Optional for the
   -- condition's reason.
   Spec.it s "a characteristic-defining ability" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( StaticAbility.MkStaticAbility
@@ -145,7 +146,7 @@ spec s = Spec.describe s "Parun.Codec.StaticAbility" $ do
   -- CR 613.1f: the name a LoseNamedAbility removal joins to. Optional for the
   -- condition's reason.
   Spec.it s "a name" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( StaticAbility.MkStaticAbility
@@ -174,4 +175,4 @@ spec s = Spec.describe s "Parun.Codec.StaticAbility" $ do
           )
       )
       "an empty array does not decode"
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

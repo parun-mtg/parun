@@ -7,7 +7,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.TapPermanents as TapPermanents
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CostAmount as CostAmount
@@ -28,7 +28,7 @@ spec s = Spec.describe s "Parun.Codec.TapPermanents" $ do
   -- Springleaf Drum's one creature. The count is HOW MANY, matched exactly --
   -- the key name is where this differs from TapForTotalPower's threshold.
   Spec.it s "MkTapPermanents" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( TapPermanents.MkTapPermanents
@@ -41,7 +41,7 @@ spec s = Spec.describe s "Parun.Codec.TapPermanents" $ do
       " {\"count\":{\"type\":\"Fixed\",\"value\":1},\"whichPermanents\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
   -- Weight of Conscience's pair, which must share a creature type (CR 205.3m).
   Spec.it s "sharing" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( TapPermanents.MkTapPermanents
@@ -54,7 +54,7 @@ spec s = Spec.describe s "Parun.Codec.TapPermanents" $ do
       " {\"count\":{\"type\":\"Fixed\",\"value\":2},\"whichPermanents\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"sharing\":{\"type\":\"CreatureType\"}} "
   -- Explosive Singularity's "tap any number", announced at CR 601.2b.
   Spec.it s "Announced" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( TapPermanents.MkTapPermanents
@@ -67,7 +67,7 @@ spec s = Spec.describe s "Parun.Codec.TapPermanents" $ do
       " {\"count\":{\"type\":\"Announced\",\"value\":\"X\"},\"whichPermanents\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
   -- Benthic Explorers' "Untap a tapped land an opponent controls" (CR 701.26b).
   Spec.it s "becoming" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( TapPermanents.MkTapPermanents
@@ -78,4 +78,4 @@ spec s = Spec.describe s "Parun.Codec.TapPermanents" $ do
           }
       )
       " {\"count\":{\"type\":\"Fixed\",\"value\":1},\"whichPermanents\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"becoming\":\"Untapped\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

@@ -8,7 +8,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AtMost as AtMost
 import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AtMost as AtMost
 import qualified Parun.Types.Quantity as Quantity
@@ -24,9 +24,9 @@ spec s =
   let slot = Quantity.InSlot . SlotName.MkSlotName . Text.pack
    in Spec.describe s "Parun.Codec.AtMost" $ do
         Spec.it s "MkAtMost" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             codec
             AtMost.MkAtMost {AtMost.quantity = slot "dealt", AtMost.limits = slot "life" :| [slot "toughness"]}
             " {\"quantity\":{\"type\":\"InSlot\",\"value\":\"dealt\"},\"limits\":[{\"type\":\"InSlot\",\"value\":\"life\"},{\"type\":\"InSlot\",\"value\":\"toughness\"}]} "
-        Spec.it s "has a schema" $ Common.assertHasSchema s codec
+        Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

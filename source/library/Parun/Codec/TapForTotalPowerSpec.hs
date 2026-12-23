@@ -6,7 +6,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.TapForTotalPower as TapForTotalPower
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Filter as Filter
@@ -24,7 +24,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TapForTotalPower" $ do
   -- CR 702.122a: crew 6. The 6 is a THRESHOLD on an aggregate, not a count -- the key name is where that differs from Sacrifice.
   Spec.it s "MkTapForTotalPower" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( TapForTotalPower.MkTapForTotalPower
@@ -37,7 +37,7 @@ spec s = Spec.describe s "Parun.Codec.TapForTotalPower" $ do
       " {\"totalPower\":6,\"whichPermanents\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
   -- CR 702.171a: saddle 2's own cost, naming its keyword.
   Spec.it s "keywordCost" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( TapForTotalPower.MkTapForTotalPower
@@ -50,7 +50,7 @@ spec s = Spec.describe s "Parun.Codec.TapForTotalPower" $ do
       " {\"totalPower\":2,\"whichPermanents\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"keywordCost\":\"Saddle\"} "
   -- Phyrexian Dreadnought: the same threshold spent by sacrificing (CR 701.21a).
   Spec.it s "act" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( TapForTotalPower.MkTapForTotalPower
@@ -61,4 +61,4 @@ spec s = Spec.describe s "Parun.Codec.TapForTotalPower" $ do
           }
       )
       " {\"totalPower\":12,\"whichPermanents\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"act\":\"Sacrifice\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

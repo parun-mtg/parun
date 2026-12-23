@@ -4,7 +4,7 @@ module Parun.Codec.PlayerControlSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PlayerControl as PlayerControl
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ControlDuration as ControlDuration
 import qualified Parun.Types.Decider as Decider
@@ -17,7 +17,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerControl" $ do
   -- CR 724.1's control, which is what Mindslaver installs: no rule 724.7
   -- restriction, so the key is elided.
   Spec.it s "MkPlayerControl, restriction elided" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PlayerControl.codec
       ( PlayerControl.MkPlayerControl
@@ -30,7 +30,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerControl" $ do
       " {\"decider\":1,\"duration\":{\"type\":\"UntilTurnEnds\"},\"timestamp\":4} "
   -- CR 724.2's, with rule 724.7's restriction written: Word of Command's row.
   Spec.it s "MkPlayerControl, restriction written" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PlayerControl.codec
       ( PlayerControl.MkPlayerControl
@@ -41,4 +41,4 @@ spec s = Spec.describe s "Parun.Codec.PlayerControl" $ do
           }
       )
       " {\"decider\":2,\"duration\":{\"type\":\"UntilResolutionEnds\"},\"manaFromLandsOnly\":true,\"timestamp\":9} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s PlayerControl.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PlayerControl.codec

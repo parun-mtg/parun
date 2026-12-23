@@ -5,7 +5,7 @@ module Parun.Codec.InherentTriggerSourceSpec where
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.InherentTriggerSource as InherentTriggerSource
 import qualified Parun.Codec.TriggeredAbilitySourceSpec as TriggeredAbilitySourceSpec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.InherentTriggerSource as InherentTriggerSource
 import qualified Parun.Types.PlayerId as PlayerId
@@ -17,7 +17,7 @@ spec s = Spec.describe s "Parun.Codec.InherentTriggerSource" $ do
   -- Parun.Codec.TriggeredAbilitySourceSpec writes under `source`, so the two
   -- cases differ in exactly the key that separates the records.
   Spec.it s "a sourceless triggered ability and the player controlling it" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       InherentTriggerSource.codec
       InherentTriggerSource.MkInherentTriggerSource
@@ -26,4 +26,4 @@ spec s = Spec.describe s "Parun.Codec.InherentTriggerSource" $ do
         }
       " {\"controller\":1,\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s InherentTriggerSource.codec
+    CommonSpec.assertHasSchema s InherentTriggerSource.codec

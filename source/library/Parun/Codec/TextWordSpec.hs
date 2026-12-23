@@ -8,7 +8,7 @@ import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TextWord as TextWord
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Subtype as Subtype
@@ -17,13 +17,13 @@ import qualified Parun.Types.TextWord as TextWord
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TextWord" $ do
   Spec.it s "ColorWord" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TextWord.codec
       (TextWord.ColorWord Color.Black)
       " {\"type\":\"Black\"} "
   Spec.it s "SubtypeWord" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TextWord.codec
       (TextWord.SubtypeWord Subtype.Island)
@@ -36,4 +36,4 @@ spec s = Spec.describe s "Parun.Codec.TextWord" $ do
     Spec.assertEqWith s "every tag is distinct" (Foldable.length tags) (Set.size (Set.fromList tags))
     Spec.assertEqWith s "every word decodes to itself" [] (List.filter (\w -> Codec.decode TextWord.codec (Codec.encode TextWord.codec w) /= Right w) words_)
   Spec.it s "has a schema" $
-    Common.assertHasSchema s TextWord.codec
+    CommonSpec.assertHasSchema s TextWord.codec

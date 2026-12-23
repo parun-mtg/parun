@@ -6,7 +6,7 @@ import qualified Data.Map as Map
 import qualified Data.Sequence as Seq
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ActiveLaterPayment as ActiveLaterPayment
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ActiveLaterPayment as ActiveLaterPayment
 import qualified Parun.Types.Cost as Cost
@@ -24,7 +24,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ActiveLaterPayment" $ do
   -- CR 116.2c: a stored offer, with what a payment runs baked.
   Spec.it s "a price, a payoff, an identity and an expiry" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActiveLaterPayment.codec
       ActiveLaterPayment.MkActiveLaterPayment
@@ -44,4 +44,4 @@ spec s = Spec.describe s "Parun.Codec.ActiveLaterPayment" $ do
         }
       " {\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]},\"payoff\":{\"effects\":[{\"type\":\"Proliferate\"}],\"targets\":{},\"controller\":1,\"source\":9},\"createdAt\":7,\"expiry\":{\"type\":\"AtCleanup\"}} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s ActiveLaterPayment.codec
+    CommonSpec.assertHasSchema s ActiveLaterPayment.codec

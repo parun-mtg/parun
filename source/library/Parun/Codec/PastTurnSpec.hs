@@ -6,7 +6,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PastTurn as PastTurn
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.EventGroup as EventGroup
@@ -22,7 +22,7 @@ spec s = Spec.describe s "Parun.Codec.PastTurn" $ do
   -- CR 805.4: two takers, in an order sorting would undo, so a codec that
   -- kept a set could not pass.
   Spec.it s "a shared turn and its log" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PastTurn.codec
       PastTurn.MkPastTurn
@@ -37,4 +37,4 @@ spec s = Spec.describe s "Parun.Codec.PastTurn" $ do
         }
       " {\"activePlayers\":[2,0],\"events\":[{\"group\":1,\"event\":{\"type\":\"StepBegan\",\"value\":{\"phase\":{\"type\":\"Ending\",\"value\":\"EndStep\"},\"player\":2}}}],\"draws\":{\"0\":2}} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s PastTurn.codec
+    CommonSpec.assertHasSchema s PastTurn.codec

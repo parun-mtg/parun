@@ -11,6 +11,7 @@ import qualified Parun.Codec.TriggeredAbility as TriggeredAbility
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Aggregation as Aggregation
@@ -82,7 +83,7 @@ fromJson = Codec.decode codec
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TriggeredAbility" $ do
   Spec.it s "MkTriggeredAbility, Sarcomancy's zombie-token trigger (no intervening if)" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -107,7 +108,7 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbility" $ do
   -- CR 603.4's intervening "if" clause is emitted only when the ability states
   -- one, so this case writes the key and the one above omits it.
   Spec.it s "MkTriggeredAbility, Sarcomancy's upkeep trigger (an intervening if)" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -142,7 +143,7 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbility" $ do
   -- DESCENDING name order, so a trip that emitted the map's incidental traversal
   -- order rather than Map.toAscList fails this case.
   Spec.it s "toJsonDelayed/fromJsonDelayed sorts by name (Full Throttle, Tidal Wave)" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       (Codec.encode (TriggeredAbility.codecDelayed cardCodec abilityCodec))
       (Codec.decode (TriggeredAbility.codecDelayed cardCodec abilityCodec))
@@ -189,7 +190,7 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbility" $ do
   -- CR 603.4: an ability stating no intervening "if" leaves only the two
   -- required keys.
   Spec.it s "an all-default value omits every optional key" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -212,7 +213,7 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbility" $ do
       " {\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}} "
   -- CR 613.1f: the name a LoseNamedAbility removal joins to.
   Spec.it s "a named ability carries its name" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -235,7 +236,7 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbility" $ do
       " {\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]},\"name\":\"vigil\"} "
   -- CR 113.6b: the zones an ability states it functions in.
   Spec.it s "an ability stating its zones carries them" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -259,7 +260,7 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbility" $ do
   -- CR 603.2: "This ability triggers only if", checked when the event occurs
   -- and never again (Quakebringer).
   Spec.it s "a trigger-time-only condition carries its check" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -282,7 +283,7 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbility" $ do
       " {\"checked\":\"OnTriggerOnly\",\"condition\":{\"type\":\"Enters\",\"value\":{}},\"intervening\":{\"type\":\"All\",\"value\":[]},\"modal\":{\"modes\":[{}]}} "
   -- CR 603.2: an amount fixed as the ability triggers (Imminent Doom).
   Spec.it s "a fixed amount carries its quantity and slot" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -306,7 +307,7 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbility" $ do
   -- CR 702: the keyword whose rules minted the ability, round-tripped for an
   -- ability on the stack.
   Spec.it s "a minted ability carries its keyword" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson

@@ -6,7 +6,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ForbidAttack as ForbidAttack
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AimedAt as AimedAt
 import qualified Parun.Types.AimedPlayers as AimedPlayers
@@ -26,7 +26,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ForbidAttack" $ do
   -- CR 508.1c. Netter en-Dal's own payload, aimedAt elided.
   Spec.it s "MkForbidAttack, aimedAt elided" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ForbidAttack.codec
       ( ForbidAttack.MkForbidAttack
@@ -38,7 +38,7 @@ spec s = Spec.describe s "Parun.Codec.ForbidAttack" $ do
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"affected\":{\"type\":\"Named\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}}} "
   -- CR 611.2c / 802.3a. Chronomantic Escape's own payload.
   Spec.it s "MkForbidAttack, a class aimed at a player" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ForbidAttack.codec
       ( ForbidAttack.MkForbidAttack
@@ -48,4 +48,4 @@ spec s = Spec.describe s "Parun.Codec.ForbidAttack" $ do
           }
       )
       " {\"duration\":{\"type\":\"UntilNextTurnOf\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"aimedAt\":{\"defenders\":{\"type\":\"Scoped\",\"value\":{\"type\":\"You\"}},\"kinds\":[\"OfPlayer\"]}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s ForbidAttack.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ForbidAttack.codec

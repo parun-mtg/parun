@@ -5,7 +5,7 @@ module Parun.Codec.ChooseDamageSourceSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ChooseDamageSource as ChooseDamageSource
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ChooseDamageSource as ChooseDamageSource
 import qualified Parun.Types.ControllerRelation as ControllerRelation
@@ -17,7 +17,7 @@ import qualified Parun.Types.SlotName as SlotName
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ChooseDamageSource" $ do
   Spec.it s "MkChooseDamageSource, a source you control (Desperate Gambit)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ChooseDamageSource.codec
       ( ChooseDamageSource.MkChooseDamageSource
@@ -26,4 +26,4 @@ spec s = Spec.describe s "Parun.Codec.ChooseDamageSource" $ do
           }
       )
       " {\"filter\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}},\"slot\":\"source\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s ChooseDamageSource.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ChooseDamageSource.codec

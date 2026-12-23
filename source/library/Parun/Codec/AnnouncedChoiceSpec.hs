@@ -7,7 +7,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AnnouncedChoice as AnnouncedChoice
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AnnouncedChoice as AnnouncedChoice
 import qualified Parun.Types.CardName as CardName
@@ -22,7 +22,7 @@ import qualified Parun.Types.Subtype as Subtype
 spec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AnnouncedChoice" $ do
   let codec :: (Stack.HasCallStack) => AnnouncedChoice.AnnouncedChoice -> String -> m ()
-      codec = Common.assertCodec s AnnouncedChoice.codec
+      codec = CommonSpec.assertCodec s AnnouncedChoice.codec
   Spec.it s "Colors" $ codec (AnnouncedChoice.MkColors (Set.fromList [Color.White, Color.Red])) " {\"type\":\"Colors\",\"value\":[\"White\",\"Red\"]} "
   Spec.it s "Colorless" $ codec AnnouncedChoice.MkColorless " {\"type\":\"Colorless\"} "
   Spec.it s "Subtype" $ codec (AnnouncedChoice.MkSubtype Subtype.Merfolk) " {\"type\":\"Subtype\",\"value\":\"Merfolk\"} "
@@ -36,4 +36,4 @@ spec s = Spec.describe s "Parun.Codec.AnnouncedChoice" $ do
   Spec.it s "Guess" $ codec (AnnouncedChoice.MkGuess GuessAnswer.DoesNotHold) " {\"type\":\"Guess\",\"value\":\"DoesNotHold\"} "
   Spec.it s "NumberGuess" $ codec (AnnouncedChoice.MkNumberGuess 3) " {\"type\":\"NumberGuess\",\"value\":3} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s AnnouncedChoice.codec
+    CommonSpec.assertHasSchema s AnnouncedChoice.codec

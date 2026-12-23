@@ -8,6 +8,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CastFrom as CastFrom
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CastFrom as CastFrom
 import qualified Parun.Types.InZone as InZone
@@ -26,7 +27,7 @@ spec s = Spec.describe s "Parun.Codec.CastFrom" $ do
   -- Archfiend's Vessel's "you cast it from YOUR graveyard": both halves are CR
   -- 109.5's "you", and the caster is elided because that is the default.
   Spec.it s "elides a caster of You" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastFrom.codec
       ( CastFrom.MkCastFrom
@@ -40,7 +41,7 @@ spec s = Spec.describe s "Parun.Codec.CastFrom" $ do
   -- 109.5's "you" and the zone's owner is the whole table, which is the pairing
   -- one reference could not state.
   Spec.it s "states a caster that is not the zone's owner" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastFrom.codec
       ( CastFrom.MkCastFrom
@@ -54,7 +55,7 @@ spec s = Spec.describe s "Parun.Codec.CastFrom" $ do
   -- constrained the OTHER way round, and the case that makes the caster a field
   -- rather than a default nobody overrides.
   Spec.it s "states an agentless caster over one player's zone" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastFrom.codec
       ( CastFrom.MkCastFrom
@@ -67,7 +68,7 @@ spec s = Spec.describe s "Parun.Codec.CastFrom" $ do
   -- Null Summoner's "if you cast it" (CR 603.4): cast from anywhere, outside the
   -- game included (CR 400.11), so the zone is elided rather than enumerated.
   Spec.it s "elides an absent zone" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastFrom.codec
       ( CastFrom.MkCastFrom
@@ -79,7 +80,7 @@ spec s = Spec.describe s "Parun.Codec.CastFrom" $ do
       " {} "
   -- Codespell Cleric's "if it was the second spell you cast this turn".
   Spec.it s "states an ordinal" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastFrom.codec
       ( CastFrom.MkCastFrom
@@ -97,4 +98,4 @@ spec s = Spec.describe s "Parun.Codec.CastFrom" $ do
       s
       (not (decodes " {\"from\":{\"player\":{\"type\":\"Relative\",\"value\":{\"type\":\"You\"}},\"zone\":{\"type\":\"Exile\"}}} "))
       "a shared zone paired with a relative reference is rejected"
-  Spec.it s "has a schema" $ Common.assertHasSchema s CastFrom.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CastFrom.codec

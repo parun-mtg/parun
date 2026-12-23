@@ -5,7 +5,7 @@ module Parun.Codec.FromOutsideTheGameSpec where
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.FromOutsideTheGame as FromOutsideTheGame
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.DifferentIn as DifferentIn
@@ -20,7 +20,7 @@ spec s = Spec.describe s "Parun.Codec.FromOutsideTheGame" $ do
   -- CR 400.11c / 701.20a. Burning Wish's shape: a quality, and the reveal it
   -- prints.
   Spec.it s "MkFromOutsideTheGame, revealing" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       FromOutsideTheGame.codec
       ( FromOutsideTheGame.MkFromOutsideTheGame
@@ -40,7 +40,7 @@ spec s = Spec.describe s "Parun.Codec.FromOutsideTheGame" $ do
   -- "a card you own from outside the game" -- a quality that card does not state
   -- either, which admits everything.
   Spec.it s "MkFromOutsideTheGame, up to four, no reveal, no stated quality, and a shuffled library" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       FromOutsideTheGame.codec
       ( FromOutsideTheGame.MkFromOutsideTheGame
@@ -57,7 +57,7 @@ spec s = Spec.describe s "Parun.Codec.FromOutsideTheGame" $ do
   -- Extrapolate the Impossible's shape: CR 201.2b's different names and an
   -- opponent's pick, the two defaulted keys written out.
   Spec.it s "MkFromOutsideTheGame, different names and an opponent's pick" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       FromOutsideTheGame.codec
       ( FromOutsideTheGame.MkFromOutsideTheGame

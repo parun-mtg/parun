@@ -6,7 +6,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AgainstLastCardExiledWith as AgainstLastCardExiledWith
 import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AgainstLastCardExiledWith as AgainstLastCardExiledWith
 import qualified Parun.Types.CardType as CardType
@@ -23,7 +23,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AgainstLastCardExiledWith" $ do
   -- Which linked card to aim at, then what to read off it.
   Spec.it s "MkAgainstLastCardExiledWith" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( AgainstLastCardExiledWith.MkAgainstLastCardExiledWith
@@ -32,4 +32,4 @@ spec s = Spec.describe s "Parun.Codec.AgainstLastCardExiledWith" $ do
           }
       )
       " {\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"quantity\":{\"type\":\"Measure\",\"value\":\"Power\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

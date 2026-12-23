@@ -4,7 +4,7 @@ module Parun.Codec.StepBeginsSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.StepBegins as StepBegins
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.EndingStep as EndingStep
@@ -18,7 +18,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.StepBegins" $ do
   -- CR 603.2's unscoped "at the beginning of the end step".
   Spec.it s "MkStepBegins, an unscoped end step" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       StepBegins.codec
       ( StepBegins.MkStepBegins
@@ -32,7 +32,7 @@ spec s = Spec.describe s "Parun.Codec.StepBegins" $ do
   -- beginning of the upkeep" and "at the beginning of YOUR upkeep" are
   -- different cards, so there is no default an absent key could mean.
   Spec.it s "MkStepBegins, the controller's upkeep" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       StepBegins.codec
       ( StepBegins.MkStepBegins
@@ -45,7 +45,7 @@ spec s = Spec.describe s "Parun.Codec.StepBegins" $ do
   -- CR 505.1b's ordinal, which Acrobatic Cheerleader's "your second main phase"
   -- carries and no card that names its phase does.
   Spec.it s "MkStepBegins, the controller's second main phase" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       StepBegins.codec
       ( StepBegins.MkStepBegins
@@ -55,4 +55,4 @@ spec s = Spec.describe s "Parun.Codec.StepBegins" $ do
           }
       )
       " {\"ordinal\":2,\"phase\":{\"type\":\"PostcombatMain\"},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s StepBegins.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s StepBegins.codec

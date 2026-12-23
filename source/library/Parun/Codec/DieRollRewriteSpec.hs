@@ -4,7 +4,7 @@ module Parun.Codec.DieRollRewriteSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.DieRollRewrite as DieRollRewrite
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.DieRollRewrite as DieRollRewrite
 
@@ -12,16 +12,16 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DieRollRewrite" $ do
   -- CR 706.6: Pixie Guide.
   Spec.it s "ExtraIgnoringLowest" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       DieRollRewrite.codec
       DieRollRewrite.ExtraIgnoringLowest
       " \"ExtraIgnoringLowest\" "
   -- CR 614.6: Pokey, the Scallywagg.
   Spec.it s "FlipCoinInstead" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       DieRollRewrite.codec
       DieRollRewrite.FlipCoinInstead
       " \"FlipCoinInstead\" "
-  Spec.it s "has a schema" $ Common.assertHasSchema s DieRollRewrite.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s DieRollRewrite.codec

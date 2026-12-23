@@ -13,6 +13,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Card as Card
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
@@ -131,7 +132,7 @@ spec s = Spec.describe s "Parun.Codec.Card" $ do
   -- "faces" is the only required key: CR 709-723's Normal is the absence of a
   -- card saying otherwise, so every single-face file says nothing about layout.
   Spec.it s "a single-face card carries only faces, and no layout key" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Card.codec
       mountainCard
@@ -150,13 +151,13 @@ spec s = Spec.describe s "Parun.Codec.Card" $ do
     -- assertJsonCodec rather than a bare encode-then-decode round trip: only
     -- pinning the literal proves the "layout" key is ABSENT for Normal, which a
     -- round trip through the defaulting decoder could not see.
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Card.codec
       card
       " {\"faces\":[{\"name\":\"Wax\",\"typeLine\":{\"types\":[\"Instant\"]}},{\"name\":\"Wane\",\"typeLine\":{\"types\":[\"Instant\"]}}]} "
   Spec.it s "a synthetic card says so, after its faces" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Card.codec
       mountainCard {Card.synthetic = True}
@@ -164,7 +165,7 @@ spec s = Spec.describe s "Parun.Codec.Card" $ do
   -- Omission is permitted on input, never required: a file that spells the
   -- default out must still load.
   Spec.it s "a card that spells its layout out still decodes" $
-    Common.assertFromJson
+    CommonSpec.assertFromJson
       s
       (Codec.decode Card.codec)
       " {\"faces\":[{\"name\":\"Mountain\",\"typeLine\":{\"supertypes\":[\"Basic\"],\"types\":[\"Land\"],\"subtypes\":[\"Mountain\"]}}],\"layout\":{\"type\":\"Normal\"}} "

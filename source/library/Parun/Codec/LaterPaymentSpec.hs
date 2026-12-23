@@ -7,6 +7,7 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.LaterPayment as LaterPayment
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.Duration as Duration
@@ -18,7 +19,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.LaterPayment" $ do
   -- CR 116.2c: Guardian Angel's "until end of turn, you may pay {1}".
   Spec.it s "a duration, a cost and what a payment runs" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (LaterPayment.codec Common.text)
       LaterPayment.MkLaterPayment
@@ -28,4 +29,4 @@ spec s = Spec.describe s "Parun.Codec.LaterPayment" $ do
         }
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]},\"effects\":[\"shield\"]} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s (LaterPayment.codec Common.text)
+    CommonSpec.assertHasSchema s (LaterPayment.codec Common.text)

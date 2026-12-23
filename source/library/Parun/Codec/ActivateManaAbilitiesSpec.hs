@@ -5,7 +5,7 @@ module Parun.Codec.ActivateManaAbilitiesSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ActivateManaAbilities as ActivateManaAbilities
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ActivateManaAbilities as ActivateManaAbilities
 import qualified Parun.Types.CardType as CardType
@@ -18,7 +18,7 @@ spec s = Spec.describe s "Parun.Codec.ActivateManaAbilities" $ do
   -- CR 605.3: the player the reference names activates a mana ability of each
   -- permanent they control that the filter matches -- Drain Power's "each land".
   Spec.it s "MkActivateManaAbilities, both keys" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActivateManaAbilities.codec
       ( ActivateManaAbilities.MkActivateManaAbilities
@@ -27,4 +27,4 @@ spec s = Spec.describe s "Parun.Codec.ActivateManaAbilities" $ do
           }
       )
       " {\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"player\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s ActivateManaAbilities.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ActivateManaAbilities.codec

@@ -6,7 +6,7 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.Scope as Scope
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.EventShape as EventShape
@@ -22,21 +22,21 @@ import qualified Parun.Types.ZonePosition as ZonePosition
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Scope" $ do
   Spec.it s "InZone" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (Scope.codec Keyword.codec)
       (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)))
       " {\"type\":\"InZone\",\"value\":{\"zone\":\"Battlefield\",\"player\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}}} "
   -- CR 608.2i's look-back-in-time domain.
   Spec.it s "InHistory" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (Scope.codec Keyword.codec)
       (Scope.InHistory (EventShape.MovedBetween (MovedBetween.MkMovedBetween Zone.Battlefield Zone.Graveyard)))
       " {\"type\":\"InHistory\",\"value\":{\"type\":\"MovedBetween\",\"value\":{\"from\":\"Battlefield\",\"to\":\"Graveyard\"}}} "
   -- CR 102.1's domain: the players a reference names, rather than their zones.
   Spec.it s "OverPlayers" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (Scope.codec Keyword.codec)
       (Scope.OverPlayers (PlayerRef.Relative PlayerRelation.Opponent))
@@ -44,14 +44,14 @@ spec s = Spec.describe s "Parun.Codec.Scope" $ do
   -- CR 400.7j's domain: the objects a slot of the surrounding announcement
   -- names, rather than a zone's residents.
   Spec.it s "OverBound" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (Scope.codec Keyword.codec)
       (Scope.OverBound BoundReading.AsBound (SlotName.MkSlotName (Text.pack "discarded")))
       " {\"type\":\"OverBound\",\"value\":\"discarded\"} "
   -- CR 608.2h: the same slot, read as what its arrivals were before the move.
   Spec.it s "OverBoundBeforeMove" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (Scope.codec Keyword.codec)
       (Scope.OverBound BoundReading.BeforeMove (SlotName.MkSlotName (Text.pack "returned")))
@@ -59,37 +59,37 @@ spec s = Spec.describe s "Parun.Codec.Scope" $ do
   -- CR 401.2 / 404.1's domain: one POSITION in each named library or
   -- graveyard, rather than the whole pile the InZone arm above reads.
   Spec.it s "TopOf" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (Scope.codec Keyword.codec)
       (Scope.InPosition ZonePosition.Top (InZone.MkInZone Zone.Library (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "player")))))
       " {\"type\":\"TopOf\",\"value\":{\"zone\":\"Library\",\"player\":{\"type\":\"InSlot\",\"value\":\"player\"}}} "
   -- CR 404.1: the same pile, read from the source up.
   Spec.it s "AboveSource" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (Scope.codec Keyword.codec)
       (Scope.InPosition ZonePosition.AboveSource (InZone.MkInZone Zone.Graveyard (PlayerRef.Relative PlayerRelation.You)))
       " {\"type\":\"AboveSource\",\"value\":{\"zone\":\"Graveyard\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
   -- CR 404.1: the one card of that pile next above the source.
   Spec.it s "DirectlyAboveSource" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (Scope.codec Keyword.codec)
       (Scope.InPosition ZonePosition.DirectlyAboveSource (InZone.MkInZone Zone.Graveyard (PlayerRef.Relative PlayerRelation.You)))
       " {\"type\":\"DirectlyAboveSource\",\"value\":{\"zone\":\"Graveyard\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
   -- CR 500.12: a zone as the turn began.
   Spec.it s "AsTurnBegan" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (Scope.codec Keyword.codec)
       (Scope.AsTurnBegan (InZone.MkInZone Zone.Hand (PlayerRef.Relative PlayerRelation.You)))
       " {\"type\":\"AsTurnBegan\",\"value\":{\"zone\":\"Hand\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
   -- CR 400.1: every zone at once.
   Spec.it s "Anywhere" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (Scope.codec Keyword.codec)
       Scope.Anywhere
       " {\"type\":\"Anywhere\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s (Scope.codec Keyword.codec)
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (Scope.codec Keyword.codec)

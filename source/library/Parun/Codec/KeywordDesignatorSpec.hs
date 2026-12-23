@@ -6,7 +6,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.KeywordDesignator as KeywordDesignator
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
@@ -18,7 +18,7 @@ spec s = Spec.describe s "Parun.Codec.KeywordDesignator" $ do
   -- CR 702.29a: the family, which is what Fluctuator's "cycling abilities you
   -- activate" names.
   Spec.it s "OfFamily" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (KeywordDesignator.OfFamily KeywordFamily.Cycling)
@@ -27,7 +27,7 @@ spec s = Spec.describe s "Parun.Codec.KeywordDesignator" $ do
   -- CR 702.177a: the keyword itself, which is what Boom Scholar's "exhaust
   -- abilities of other permanents you control" names.
   Spec.it s "OfKeyword" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (KeywordDesignator.OfKeyword Keyword.Exhaust)
@@ -35,7 +35,7 @@ spec s = Spec.describe s "Parun.Codec.KeywordDesignator" $ do
 
   -- CR 607.2i / 702.174b: Scrapshooter's "if the gift was promised".
   Spec.it s "Printed" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (KeywordDesignator.Printed KeywordFamily.Gift)
@@ -44,7 +44,7 @@ spec s = Spec.describe s "Parun.Codec.KeywordDesignator" $ do
   -- CR 702.56b: the second of a spell's identical replicate instances, which a
   -- minted replicate trigger names.
   Spec.it s "OfInstance" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (KeywordDesignator.OfInstance Keyword.Exhaust 2)
@@ -60,4 +60,4 @@ spec s = Spec.describe s "Parun.Codec.KeywordDesignator" $ do
       "a family is not a keyword"
 
   Spec.it s "has a schema" $
-    Common.assertHasSchema s codec
+    CommonSpec.assertHasSchema s codec

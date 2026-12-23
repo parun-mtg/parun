@@ -12,6 +12,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Scenario as Scenario
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AttackOption as AttackOption.Type
 import qualified Parun.Types.Board as Board.Type
@@ -29,7 +30,7 @@ import qualified Parun.Types.Start as Start.Type
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Scenario" $ do
   Spec.it s "an empty timeline and no final checks are left out" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Scenario.codec
       Scenario.Type.MkScenario
@@ -58,7 +59,7 @@ spec s = Spec.describe s "Parun.Codec.Scenario" $ do
         }
       " {\"description\":\"nothing happens\",\"board\":{\"seats\":[{\"name\":\"alice\"}],\"active\":\"alice\",\"step\":\"PrecombatMain\"}} "
   Spec.it s "a new game starts from each seat's deck" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Scenario.codec
       Scenario.Type.MkScenario
@@ -69,7 +70,7 @@ spec s = Spec.describe s "Parun.Codec.Scenario" $ do
         }
       " {\"description\":\"a game\",\"game\":[{\"name\":\"alice\",\"deck\":[\"20 Forest\"]}]} "
   Spec.it s "CR 100.2: a new game carries the format its decks were built for" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Scenario.codec
       Scenario.Type.MkScenario
@@ -80,7 +81,7 @@ spec s = Spec.describe s "Parun.Codec.Scenario" $ do
         }
       " {\"description\":\"a game\",\"game\":[{\"name\":\"alice\",\"deck\":[\"60 Forest\"]}],\"format\":{\"rules\":\"Constructed\"}} "
   Spec.it s "CR 800.2: a new game carries the options it was played with beside its format" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Scenario.codec
       Scenario.Type.MkScenario
@@ -93,7 +94,7 @@ spec s = Spec.describe s "Parun.Codec.Scenario" $ do
   Spec.it s "a game's settings naming a format of their own do not decode" $
     Spec.assertBool s (Either.isLeft (Common.parse (Text.pack "{\"description\":\"x\",\"game\":[{\"name\":\"a\",\"deck\":[]}],\"settings\":{\"brawl\":false,\"attackOption\":null,\"teams\":{},\"sharedTeamTurns\":false,\"sharedTeamLife\":false,\"rangeOfInfluence\":{},\"deployCreatures\":false,\"emperors\":{},\"twoHeadedGiant\":false,\"alternatingTeams\":false,\"grandMelee\":false,\"ante\":true,\"singlePlanarDeck\":false,\"format\":{\"rules\":\"Constructed\"}}}") >>= Codec.decode Scenario.codec)) "settings with a format"
   Spec.it s "CR 103.1: a new game names its starting player where not the first seat" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Scenario.codec
       Scenario.Type.MkScenario
@@ -104,7 +105,7 @@ spec s = Spec.describe s "Parun.Codec.Scenario" $ do
         }
       " {\"description\":\"a game\",\"game\":[{\"name\":\"alice\",\"deck\":[\"20 Forest\"]},{\"name\":\"bob\",\"deck\":[\"20 Forest\"]}],\"first\":\"bob\"} "
   Spec.it s "CR 103.1: a new game names the player picked to choose its starting player" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Scenario.codec
       Scenario.Type.MkScenario
@@ -124,4 +125,4 @@ spec s = Spec.describe s "Parun.Codec.Scenario" $ do
     Spec.assertBool s (Either.isLeft (Common.parse (Text.pack "{\"description\":\"x\"}") >>= Codec.decode Scenario.codec)) "neither"
     Spec.assertBool s (Either.isLeft (Common.parse (Text.pack "{\"description\":\"x\",\"game\":[{\"name\":\"a\",\"deck\":[]}],\"board\":{\"seats\":[{\"name\":\"a\"}],\"active\":\"a\",\"step\":\"PrecombatMain\"}}") >>= Codec.decode Scenario.codec)) "both"
   Spec.it s "has a schema" $
-    Common.assertHasSchema s Scenario.codec
+    CommonSpec.assertHasSchema s Scenario.codec

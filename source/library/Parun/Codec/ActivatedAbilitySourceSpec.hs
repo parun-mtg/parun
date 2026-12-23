@@ -6,7 +6,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ActivatedAbilitySource as ActivatedAbilitySource
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
@@ -50,7 +50,7 @@ spec s = Spec.describe s "Parun.Codec.ActivatedAbilitySource" $ do
   -- CR 602: the source permanent's id travels beside the ability, so the two
   -- are separate keys rather than the ability alone.
   Spec.it s "an activated ability and the id of what it came from" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActivatedAbilitySource.codec
       ActivatedAbilitySource.MkActivatedAbilitySource
@@ -62,7 +62,7 @@ spec s = Spec.describe s "Parun.Codec.ActivatedAbilitySource" $ do
       " {\"source\":5,\"ability\":{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]},\"modal\":{\"modes\":[{}]}}} "
   -- CR 607.5: an ability a copy effect gave its source.
   Spec.it s "an activated ability a copy effect gave its source" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActivatedAbilitySource.codec
       ActivatedAbilitySource.MkActivatedAbilitySource
@@ -73,4 +73,4 @@ spec s = Spec.describe s "Parun.Codec.ActivatedAbilitySource" $ do
         }
       " {\"source\":5,\"ability\":{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]},\"modal\":{\"modes\":[{}]}},\"acquisition\":{\"type\":\"Copied\",\"value\":2}} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s ActivatedAbilitySource.codec
+    CommonSpec.assertHasSchema s ActivatedAbilitySource.codec

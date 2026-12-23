@@ -9,6 +9,7 @@ import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostDestination as CostDestination
@@ -32,14 +33,14 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.MoveCardsFromHand" $ do
   -- CR 406.2: Cadaverous Bloom's exile, the default destination.
   Spec.it s "Exile" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (MoveCardsFromHand.MkMoveCardsFromHand (CostAmount.Fixed 1) (Filter.And []) CostDestination.Exile)
       " {\"count\":{\"type\":\"Fixed\",\"value\":1},\"whichCards\":{\"type\":\"And\",\"value\":[]}} "
   -- CR 400.3: Leashling's card on top of the library.
   Spec.it s "LibraryTop" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (MoveCardsFromHand.MkMoveCardsFromHand (CostAmount.Fixed 1) (Filter.And []) CostDestination.LibraryTop)
@@ -50,4 +51,4 @@ spec s = Spec.describe s "Parun.Codec.MoveCardsFromHand" $ do
   -- Unprinted: more than one card on top, so refused.
   Spec.it s "rejects two cards on top" $
     rejects s "{\"count\":{\"type\":\"Fixed\",\"value\":2},\"destination\":\"LibraryTop\",\"whichCards\":{\"type\":\"And\",\"value\":[]}}"
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

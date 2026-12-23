@@ -4,7 +4,7 @@ module Parun.Codec.ActiveAttackRequirementSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ActiveAttackRequirement as ActiveAttackRequirement
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ActiveAttackRequirement as ActiveAttackRequirement
 import qualified Parun.Types.AttackTarget as AttackTarget
@@ -20,7 +20,7 @@ spec s = Spec.describe s "Parun.Codec.ActiveAttackRequirement" $ do
   -- and hold different ids, so the two cannot be swapped silently; CR 514.2's
   -- AtCleanup is what "this turn" arms.
   Spec.it s "a creature that must attack a player" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActiveAttackRequirement.codec
       ActiveAttackRequirement.MkActiveAttackRequirement
@@ -34,7 +34,7 @@ spec s = Spec.describe s "Parun.Codec.ActiveAttackRequirement" $ do
       " {\"source\":1,\"controller\":5,\"timestamp\":2,\"expiry\":{\"type\":\"AtCleanup\"},\"attacker\":{\"type\":\"Named\",\"value\":3},\"defender\":{\"type\":\"OfPlayer\",\"value\":4}} "
   -- Courtly Provocateur's row: no defender, elided.
   Spec.it s "a creature that must attack anything" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActiveAttackRequirement.codec
       ActiveAttackRequirement.MkActiveAttackRequirement
@@ -47,4 +47,4 @@ spec s = Spec.describe s "Parun.Codec.ActiveAttackRequirement" $ do
         }
       " {\"source\":1,\"controller\":5,\"timestamp\":2,\"expiry\":{\"type\":\"AtCleanup\"},\"attacker\":{\"type\":\"Named\",\"value\":3}} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s ActiveAttackRequirement.codec
+    CommonSpec.assertHasSchema s ActiveAttackRequirement.codec

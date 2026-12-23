@@ -8,7 +8,7 @@ import qualified Parun.Codec.Cost as Cost
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostComponent as CostComponent
@@ -24,7 +24,7 @@ codec = Cost.codec Keyword.codec
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Cost" $ do
   Spec.it s "MkCost, with a mana part and components" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Cost.MkCost
@@ -34,7 +34,7 @@ spec s = Spec.describe s "Parun.Codec.Cost" $ do
       " {\"mana\":[{\"type\":\"Generic\",\"value\":4}],\"components\":[{\"type\":\"TapThis\"},{\"type\":\"SacrificeThis\"}]} "
   -- CR 118.5a: {0} is a real, payable cost, and ManaCost's empty list IS {0}.
   Spec.it s "MkCost, {0} and no components" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = []}
@@ -52,10 +52,10 @@ spec s = Spec.describe s "Parun.Codec.Cost" $ do
   -- 'mana' is required, so Nothing still writes as an explicit null; only the
   -- 'components' key is omitted.
   Spec.it s "an all-default value still writes the required mana key" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Cost.MkCost {Cost.mana = Nothing, Cost.components = []}
       " {\"mana\":null} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s codec
+    CommonSpec.assertHasSchema s codec

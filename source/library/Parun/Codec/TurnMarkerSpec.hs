@@ -4,7 +4,7 @@ module Parun.Codec.TurnMarkerSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TurnMarker as TurnMarker
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.TurnMarker as TurnMarker
@@ -14,7 +14,7 @@ spec s = Spec.describe s "Parun.Codec.TurnMarker" $ do
   -- CR 807.4b / 807.4e: the second marker, its turn under way, designated for
   -- removal once.
   Spec.it s "a marker under way and designated for removal" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TurnMarker.codec
       TurnMarker.MkTurnMarker
@@ -27,4 +27,4 @@ spec s = Spec.describe s "Parun.Codec.TurnMarker" $ do
         }
       " {\"number\":2,\"holder\":4,\"underWay\":true,\"owesTurn\":false,\"removals\":1,\"lapsed\":true} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s TurnMarker.codec
+    CommonSpec.assertHasSchema s TurnMarker.codec

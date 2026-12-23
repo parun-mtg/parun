@@ -4,7 +4,7 @@ module Parun.Codec.BlockRequirementSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.BlockRequirement as BlockRequirement
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Aggregation as Aggregation
@@ -28,7 +28,7 @@ spec s = Spec.describe s "Parun.Codec.BlockRequirement" $ do
   -- Lure's shape (CR 303.4m): the enchanted creature IS the attacker every
   -- creature able to block must block, so the subject axis is absent.
   Spec.it s "MkBlockRequirement" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       BlockRequirement.codec
       (BlockRequirement.MkBlockRequirement Nothing (Just Affected.Attached) Nothing RequirementArity.EachSubject RequiredBlockers.AnyNumber)
@@ -36,7 +36,7 @@ spec s = Spec.describe s "Parun.Codec.BlockRequirement" $ do
   -- Razorgrass Screen's shape: the requirement names its own source and no
   -- attacker, so the object axis is the absent one.
   Spec.it s "MkBlockRequirement with no attacker" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       BlockRequirement.codec
       (BlockRequirement.MkBlockRequirement (Just Affected.Attached) Nothing Nothing RequirementArity.EachSubject RequiredBlockers.AnyNumber)
@@ -46,7 +46,7 @@ spec s = Spec.describe s "Parun.Codec.BlockRequirement" $ do
   -- over the cards in the controller's graveyard -- the same threshold clause
   -- Parun.Codec.AttackRequirementSpec spells for Otarian Juggernaut.
   Spec.it s "a gated requirement" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       BlockRequirement.codec
       ( BlockRequirement.MkBlockRequirement
@@ -74,7 +74,7 @@ spec s = Spec.describe s "Parun.Codec.BlockRequirement" $ do
   -- Gaea's Protector's shape: CR 509.1c read as ONE requirement over every able
   -- blocker, with the object axis naming the card printing it.
   Spec.it s "a group requirement" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       BlockRequirement.codec
       (BlockRequirement.MkBlockRequirement Nothing (Just (Affected.Matching Filter.IsSource)) Nothing RequirementArity.AnySubject RequiredBlockers.AnyNumber)
@@ -82,9 +82,9 @@ spec s = Spec.describe s "Parun.Codec.BlockRequirement" $ do
   -- Nacatl War-Pride's shape: Gaea's Protector's group, obeyed by exactly one
   -- blocker.
   Spec.it s "an exactly-one group requirement" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       BlockRequirement.codec
       (BlockRequirement.MkBlockRequirement Nothing (Just (Affected.Matching Filter.IsSource)) Nothing RequirementArity.AnySubject RequiredBlockers.ExactlyOne)
       " {\"attacker\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}},\"arity\":\"AnySubject\",\"blockers\":\"ExactlyOne\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s BlockRequirement.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s BlockRequirement.codec

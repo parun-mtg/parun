@@ -4,7 +4,7 @@ module Parun.Codec.TappedForManaTriggerSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TappedForManaTrigger as TappedForManaTrigger
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Filter as Filter
@@ -20,7 +20,7 @@ spec s = Spec.describe s "Parun.Codec.TappedForManaTrigger" $ do
   -- have, whose tap fires it, and the mana narrowing its printed sentence does
   -- not make.
   Spec.it s "MkTappedForManaTrigger, every key" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TappedForManaTrigger.codec
       ( TappedForManaTrigger.MkTappedForManaTrigger
@@ -34,7 +34,7 @@ spec s = Spec.describe s "Parun.Codec.TappedForManaTrigger" $ do
   -- all three keys: a codec that defaulted the mana rather than reading it would
   -- encode the two alike.
   Spec.it s "MkTappedForManaTrigger, a narrowed one" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TappedForManaTrigger.codec
       ( TappedForManaTrigger.MkTappedForManaTrigger
@@ -46,9 +46,9 @@ spec s = Spec.describe s "Parun.Codec.TappedForManaTrigger" $ do
       " {\"permanent\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasSupertype\",\"value\":\"Basic\"}},\"player\":\"AnyPlayer\",\"mana\":{\"type\":\"ChosenColor\"}} "
   -- Wild Growth's: the attachment link, any tapping player, any mana.
   Spec.it s "MkTappedForManaTrigger, an attached one" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TappedForManaTrigger.codec
       (TappedForManaTrigger.MkTappedForManaTrigger TappedPermanent.Attached PlayerRelation.AnyPlayer ManaSpecification.AnyMana)
       " {\"permanent\":{\"type\":\"Attached\"},\"player\":\"AnyPlayer\",\"mana\":{\"type\":\"AnyMana\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s TappedForManaTrigger.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s TappedForManaTrigger.codec

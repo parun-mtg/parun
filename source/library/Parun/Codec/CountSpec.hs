@@ -6,6 +6,7 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Count as Count
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.CardType as CardType
@@ -30,7 +31,7 @@ import qualified Parun.Types.Zone as Zone
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Count" $ do
   Spec.it s "MkCount, in a zone" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (Count.codec Common.integer)
       ( Count.MkCount
@@ -41,7 +42,7 @@ spec s = Spec.describe s "Parun.Codec.Count" $ do
       " {\"scope\":{\"type\":\"InZone\",\"value\":{\"zone\":\"Battlefield\",\"player\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}}},\"filter\":{\"type\":\"And\",\"value\":[{\"type\":\"HasSubtype\",\"value\":\"Swamp\"},{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}}]},\"aggregation\":{\"type\":\"Members\"}} "
   -- CR 608.2i's look-back-in-time domain.
   Spec.it s "MkCount, scoped to the event history" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (Count.codec Common.integer)
       ( Count.MkCount
@@ -51,7 +52,7 @@ spec s = Spec.describe s "Parun.Codec.Count" $ do
       )
       " {\"scope\":{\"type\":\"InHistory\",\"value\":{\"type\":\"MovedBetween\",\"value\":{\"from\":\"Battlefield\",\"to\":\"Graveyard\"}}},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"aggregation\":{\"type\":\"Distinct\",\"value\":\"CardTypes\"}} "
   Spec.it s "MkCount, scoped to a slot" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (Count.codec Common.integer)
       ( Count.MkCount
@@ -60,4 +61,4 @@ spec s = Spec.describe s "Parun.Codec.Count" $ do
           Aggregation.Members
       )
       " {\"scope\":{\"type\":\"InZone\",\"value\":{\"zone\":\"Hand\",\"player\":{\"type\":\"InSlot\",\"value\":\"target\"}}},\"filter\":{\"type\":\"And\",\"value\":[]},\"aggregation\":{\"type\":\"Members\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s (Count.codec Common.integer)
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (Count.codec Common.integer)

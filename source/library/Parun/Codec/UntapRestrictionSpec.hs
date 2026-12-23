@@ -4,7 +4,7 @@ module Parun.Codec.UntapRestrictionSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.UntapRestriction as UntapRestriction
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.Affected as Affected
@@ -21,7 +21,7 @@ spec s = Spec.describe s "Parun.Codec.UntapRestriction" $ do
   -- Filter.HasActivatedAbility -- so this round-trips that atom in the position a
   -- card actually writes it.
   Spec.it s "MkUntapRestriction" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       UntapRestriction.codec
       ( UntapRestriction.MkUntapRestriction
@@ -39,7 +39,7 @@ spec s = Spec.describe s "Parun.Codec.UntapRestriction" $ do
   -- Amber Prison's "You may choose not to untap this artifact during your untap
   -- step" (CR 502.3): the hold is written only when it is not the default.
   Spec.it s "Elective" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       UntapRestriction.codec
       (UntapRestriction.MkUntapRestriction (Affected.Matching Filter.IsSource) UntapHold.Elective Nothing)
@@ -47,7 +47,7 @@ spec s = Spec.describe s "Parun.Codec.UntapRestriction" $ do
   -- Static Orb (CR 502.3 / CR 611.3a): a cap on how many untap, in force as
   -- long as the artifact is untapped.
   Spec.it s "AtMost while" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       UntapRestriction.codec
       ( UntapRestriction.MkUntapRestriction
@@ -56,4 +56,4 @@ spec s = Spec.describe s "Parun.Codec.UntapRestriction" $ do
           (Just (Condition.All []))
       )
       " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"And\",\"value\":[]}},\"hold\":{\"type\":\"AtMost\",\"value\":2},\"while\":{\"type\":\"All\",\"value\":[]}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s UntapRestriction.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s UntapRestriction.codec

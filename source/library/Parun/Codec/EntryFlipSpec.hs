@@ -5,7 +5,7 @@ module Parun.Codec.EntryFlipSpec where
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.EntryFlip as EntryFlip
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.EntryFlip as EntryFlip
 import qualified Parun.Types.EntryOption as EntryOption
@@ -17,7 +17,7 @@ import qualified Parun.Types.Keyword as Keyword
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.EntryFlip" $ do
   Spec.it s "MkEntryFlip round-trips Molten Sentry's two faces" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       EntryFlip.codec
       ( EntryFlip.MkEntryFlip
@@ -26,4 +26,4 @@ spec s = Spec.describe s "Parun.Codec.EntryFlip" $ do
           }
       )
       " {\"heads\":{\"power\":5,\"toughness\":2,\"keywords\":[{\"type\":\"Haste\"}]},\"tails\":{\"power\":2,\"toughness\":5,\"keywords\":[{\"type\":\"Defender\"}]}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s EntryFlip.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s EntryFlip.codec

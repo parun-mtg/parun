@@ -12,7 +12,7 @@ import qualified Parun.Codec.ObjectViewSpec as ObjectViewSpec
 import qualified Parun.Codec.PlayerView as PlayerView
 import qualified Parun.Codec.SeatViewSpec as SeatViewSpec
 import qualified Parun.Extra.Text as Text.Extra
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.Crown as Crown
@@ -27,17 +27,17 @@ import qualified Parun.Types.Undoing as Undoing
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PlayerView" $ do
   Spec.it s "every key" $
-    Common.assertCodec s PlayerView.codec testView testViewJson
+    CommonSpec.assertCodec s PlayerView.codec testView testViewJson
   -- CR 807.5: a parked Grand Melee turn's stack, empty, under marker 2.
   Spec.it s "a parked stack" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PlayerView.codec
       testView {PlayerView.parkedStacks = Map.singleton 2 []}
       (viewJsonWith ",\"parkedStacks\":{\"2\":[]}")
   -- CR 508.1b / 509.1a: an attacker, what it attacks, and its blocker.
   Spec.it s "combat" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PlayerView.codec
       testView {PlayerView.attackers = Map.singleton (ObjectId.MkObjectId 5) (AttackTarget.OfPlayer (PlayerId.MkPlayerId 0)), PlayerView.blockers = Map.singleton (ObjectId.MkObjectId 5) (Set.singleton (ObjectId.MkObjectId 6))}
@@ -45,26 +45,26 @@ spec s = Spec.describe s "Parun.Codec.PlayerView" $ do
   -- CR 726.1 / 727.1 / 732.1: the game's designations; CR 702.26b / 408.1:
   -- the phased-out permanents and the command zone.
   Spec.it s "designations, phased-out permanents and the command zone" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PlayerView.codec
       testView {PlayerView.crowns = Map.fromList [(Crown.Monarch, PlayerId.MkPlayerId 0), (Crown.HeadChef, PlayerId.MkPlayerId 1)], PlayerView.initiative = Just (PlayerId.MkPlayerId 1), PlayerView.daytime = Just Daytime.Night, PlayerView.phasedOut = [ObjectViewSpec.hidden], PlayerView.command = [ObjectViewSpec.hidden]}
       (viewJsonWith (",\"phasedOut\":[" <> ObjectViewSpec.hiddenJson <> "],\"command\":[" <> ObjectViewSpec.hiddenJson <> "],\"monarch\":0,\"headChef\":1,\"initiative\":1,\"daytime\":\"Night\""))
   -- CR 500.1 / 500.8: the steps still scheduled, and an extra step.
   Spec.it s "the steps to come and an extra step" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PlayerView.codec
       testView {PlayerView.remaining = Seq.singleton Phase.PostcombatMain, PlayerView.extra = True}
       (Text.unpack (Text.Extra.replace ('"' :| "phase\":{\"type\":\"PrecombatMain\"},") (Text.pack "\"phase\":{\"type\":\"PrecombatMain\"},\"remaining\":[{\"type\":\"PostcombatMain\"}],\"extra\":true,") (Text.pack testViewJson)))
   -- CR 103.5 / 103.8: a mulligan, before the first turn begins.
   Spec.it s "before the first turn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PlayerView.codec
       testView {PlayerView.begun = False}
       (Text.unpack (Text.Extra.replace ('"' :| "turn\":3,") (Text.pack "\"turn\":3,\"begun\":false,") (Text.pack testViewJson)))
-  Spec.it s "has a schema" $ Common.assertHasSchema s PlayerView.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PlayerView.codec
 
 testView :: PlayerView.PlayerView
 testView =

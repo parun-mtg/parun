@@ -4,7 +4,7 @@ module Parun.Codec.ChosenCardInHandSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ChosenCardInHand as ChosenCardInHand
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
@@ -25,7 +25,7 @@ spec s = Spec.describe s "Parun.Codec.ChosenCardInHand" $ do
   -- PlayerRef both the chooser and the hand, and the Filter is what narrows the
   -- offer.
   Spec.it s "MkChosenCardInHand, the singular count elided" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ChosenCardInHand.codec
       ( ChosenCardInHand.MkChosenCardInHand
@@ -38,7 +38,7 @@ spec s = Spec.describe s "Parun.Codec.ChosenCardInHand" $ do
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
   -- Aquatic Subtlety's "two cards from your hand".
   Spec.it s "MkChosenCardInHand, a count of two" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ChosenCardInHand.codec
       ( ChosenCardInHand.MkChosenCardInHand
@@ -51,7 +51,7 @@ spec s = Spec.describe s "Parun.Codec.ChosenCardInHand" $ do
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"filter\":{\"type\":\"And\",\"value\":[]},\"count\":{\"type\":\"Exactly\",\"value\":{\"type\":\"Literal\",\"value\":2}}} "
   -- The Great Aurora's "any number of land cards".
   Spec.it s "MkChosenCardInHand, any number" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ChosenCardInHand.codec
       ( ChosenCardInHand.MkChosenCardInHand
@@ -65,7 +65,7 @@ spec s = Spec.describe s "Parun.Codec.ChosenCardInHand" $ do
   -- Only I Know What Awaits' "for each card type among permanents your
   -- opponents control".
   Spec.it s "MkChosenCardInHand, one per card type among a tally" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ChosenCardInHand.codec
       ( ChosenCardInHand.MkChosenCardInHand
@@ -76,4 +76,4 @@ spec s = Spec.describe s "Parun.Codec.ChosenCardInHand" $ do
           }
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"filter\":{\"type\":\"And\",\"value\":[]},\"count\":{\"type\":\"UpTo\"},\"onePer\":{\"type\":\"CardType\",\"value\":{\"scope\":{\"type\":\"InZone\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"},\"zone\":\"Battlefield\"}},\"filter\":{\"type\":\"And\",\"value\":[]}}}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s ChosenCardInHand.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ChosenCardInHand.codec

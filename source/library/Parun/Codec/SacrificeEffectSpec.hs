@@ -5,7 +5,7 @@ module Parun.Codec.SacrificeEffectSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.SacrificeEffect as SacrificeEffect
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -19,14 +19,14 @@ spec s = Spec.describe s "Parun.Codec.SacrificeEffect" $ do
   -- Sylex and City in a Bottle prints: the sacrificer is the default, so no key
   -- is written.
   Spec.it s "the effect's controller writes no sacrificer" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       SacrificeEffect.codec
       SacrificeEffect.MkSacrificeEffect {SacrificeEffect.ref = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")), SacrificeEffect.sacrificer = Sacrificer.EffectController, SacrificeEffect.sacrificed = Nothing, SacrificeEffect.permanents = Nothing}
       " {\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
   -- CR 701.54c's form, which is what makes the field more than a constant.
   Spec.it s "the permanent's controller is written" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       SacrificeEffect.codec
       SacrificeEffect.MkSacrificeEffect {SacrificeEffect.ref = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "thatBlocker")), SacrificeEffect.sacrificer = Sacrificer.PermanentController, SacrificeEffect.sacrificed = Nothing, SacrificeEffect.permanents = Nothing}
@@ -34,23 +34,23 @@ spec s = Spec.describe s "Parun.Codec.SacrificeEffect" $ do
   -- Golgothian Sylex's form: the sweep a bare SlotName could not express, with
   -- the other sacrificer beside it.
   Spec.it s "a filtered sweep round-trips" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       SacrificeEffect.codec
       SacrificeEffect.MkSacrificeEffect {SacrificeEffect.ref = ObjectRef.EachMatching (Filter.Not Filter.IsToken), SacrificeEffect.sacrificer = Sacrificer.PermanentController, SacrificeEffect.sacrificed = Nothing, SacrificeEffect.permanents = Nothing}
       " {\"ref\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"Not\",\"value\":{\"type\":\"IsToken\"}}},\"sacrificer\":\"PermanentController\"} "
   -- God-Eternal Bontu's form: a chosen set, and the count of what went.
   Spec.it s "the sacrificed count's slot is written" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       SacrificeEffect.codec
       SacrificeEffect.MkSacrificeEffect {SacrificeEffect.ref = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")), SacrificeEffect.sacrificer = Sacrificer.EffectController, SacrificeEffect.sacrificed = Just (SlotName.MkSlotName (Text.pack "sacrificed")), SacrificeEffect.permanents = Nothing}
       " {\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"sacrificed\":\"sacrificed\"} "
   -- Kylox, Visionary Inventor's form: which permanents went, as a group.
   Spec.it s "the sacrificed permanents' slot is written" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       SacrificeEffect.codec
       SacrificeEffect.MkSacrificeEffect {SacrificeEffect.ref = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")), SacrificeEffect.sacrificer = Sacrificer.EffectController, SacrificeEffect.sacrificed = Nothing, SacrificeEffect.permanents = Just (SlotName.MkSlotName (Text.pack "sacrificed"))}
       " {\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"permanents\":\"sacrificed\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s SacrificeEffect.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s SacrificeEffect.codec

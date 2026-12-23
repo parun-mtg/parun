@@ -6,6 +6,7 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.BecomeCopy as BecomeCopy
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.BecomeCopy as BecomeCopy
 import qualified Parun.Types.CopyException as CopyException
@@ -22,7 +23,7 @@ spec s = Spec.describe s "Parun.Codec.BecomeCopy" $ do
   -- -- since only an asymmetric case catches a codec that swapped them and made
   -- the entrant the copy.
   Spec.it s "MkBecomeCopy, both keys" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (BecomeCopy.codec Common.text Common.text)
       ( BecomeCopy.MkBecomeCopy
@@ -38,7 +39,7 @@ spec s = Spec.describe s "Parun.Codec.BecomeCopy" $ do
   -- absent `exceptions` decodes to the empty list above, so only a case that
   -- states one proves the key is read at all (CR 707.9a).
   Spec.it s "MkBecomeCopy, with an exception" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (BecomeCopy.codec Common.text Common.text)
       ( BecomeCopy.MkBecomeCopy
@@ -54,7 +55,7 @@ spec s = Spec.describe s "Parun.Codec.BecomeCopy" $ do
   -- absent `duration` decodes to Nothing above, which is the STAMPED road (CR
   -- 707.3), so only a case that states one proves the key is read.
   Spec.it s "MkBecomeCopy, with a duration" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (BecomeCopy.codec Common.text Common.text)
       ( BecomeCopy.MkBecomeCopy
@@ -66,4 +67,4 @@ spec s = Spec.describe s "Parun.Codec.BecomeCopy" $ do
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"original\":{\"type\":\"OfObject\",\"value\":{\"type\":\"InSlot\",\"value\":\"copied\"}},\"subject\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"IsSource\"}}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s (BecomeCopy.codec Common.text Common.text)
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (BecomeCopy.codec Common.text Common.text)

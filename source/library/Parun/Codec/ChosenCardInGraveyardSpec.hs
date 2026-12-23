@@ -6,7 +6,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ChosenCardInGraveyard as ChosenCardInGraveyard
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Chooser as Chooser
@@ -29,7 +29,7 @@ spec s = Spec.describe s "Parun.Codec.ChosenCardInGraveyard" $ do
   -- names two seats -- which is the shape a positional payload could state
   -- backwards.
   Spec.it s "MkChosenCardInGraveyard, every key" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ChosenCardInGraveyard.codec
       ( ChosenCardInGraveyard.MkChosenCardInGraveyard
@@ -46,7 +46,7 @@ spec s = Spec.describe s "Parun.Codec.ChosenCardInGraveyard" $ do
   -- graveyard" needs: whose is the slot the spell's own target filled, not a
   -- reading CR 109.5 answers.
   Spec.it s "MkChosenCardInGraveyard, a slot-named scope" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ChosenCardInGraveyard.codec
       ( ChosenCardInGraveyard.MkChosenCardInGraveyard
@@ -62,7 +62,7 @@ spec s = Spec.describe s "Parun.Codec.ChosenCardInGraveyard" $ do
   -- The count Fall of the Thran's "two land cards" states: defaulted, so the
   -- printed singular above encodes without it.
   Spec.it s "MkChosenCardInGraveyard, a count above one" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ChosenCardInGraveyard.codec
       ( ChosenCardInGraveyard.MkChosenCardInGraveyard
@@ -77,7 +77,7 @@ spec s = Spec.describe s "Parun.Codec.ChosenCardInGraveyard" $ do
       " {\"chooser\":{\"type\":\"EachInScope\"},\"players\":{\"type\":\"Scoped\",\"value\":{\"type\":\"AnyPlayer\"}},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"count\":{\"type\":\"Exactly\",\"value\":{\"type\":\"Literal\",\"value\":2}}} "
   -- Liliana, the Necromancer's "up to two creature cards from graveyards".
   Spec.it s "MkChosenCardInGraveyard, an up-to count" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ChosenCardInGraveyard.codec
       ( ChosenCardInGraveyard.MkChosenCardInGraveyard
@@ -93,7 +93,7 @@ spec s = Spec.describe s "Parun.Codec.ChosenCardInGraveyard" $ do
   -- Lively Dirge's "with total mana value 4 or less": defaulted, so every
   -- uncapped choice above encodes without it.
   Spec.it s "MkChosenCardInGraveyard, a total" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ChosenCardInGraveyard.codec
       ( ChosenCardInGraveyard.MkChosenCardInGraveyard
@@ -109,7 +109,7 @@ spec s = Spec.describe s "Parun.Codec.ChosenCardInGraveyard" $ do
   -- Eerie Ultimatum's "with different names": elided when empty, so every
   -- choice above encodes without it.
   Spec.it s "MkChosenCardInGraveyard, a differentIn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ChosenCardInGraveyard.codec
       ( ChosenCardInGraveyard.MkChosenCardInGraveyard
@@ -122,4 +122,4 @@ spec s = Spec.describe s "Parun.Codec.ChosenCardInGraveyard" $ do
           }
       )
       " {\"chooser\":{\"type\":\"TheController\"},\"players\":{\"type\":\"Scoped\",\"value\":{\"type\":\"You\"}},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"count\":{\"type\":\"UpTo\"},\"differentIn\":[\"Names\"]} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s ChosenCardInGraveyard.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ChosenCardInGraveyard.codec

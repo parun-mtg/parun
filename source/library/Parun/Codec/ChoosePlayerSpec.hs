@@ -5,7 +5,7 @@ module Parun.Codec.ChoosePlayerSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ChoosePlayer as ChoosePlayer
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ChoosePlayer as ChoosePlayer
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -18,7 +18,7 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayer" $ do
   -- CR 608.2d's two printed sentences, so the pair catches a codec that read
   -- the scope off anything but the wire.
   Spec.it s "MkChoosePlayer, an opponent (Skullwinder)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ChoosePlayer.codec
       ( ChoosePlayer.MkChoosePlayer
@@ -33,7 +33,7 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayer" $ do
       )
       " {\"scope\":{\"type\":\"Opponent\"},\"slot\":\"opponent\"} "
   Spec.it s "MkChoosePlayer, a player (Stadium Vendors)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ChoosePlayer.codec
       ( ChoosePlayer.MkChoosePlayer
@@ -48,7 +48,7 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayer" $ do
       )
       " {\"scope\":{\"type\":\"AnyPlayer\"},\"slot\":\"chosen\"} "
   Spec.it s "MkChoosePlayer, a different opponent (Dack Fayden, Helping Hand)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ChoosePlayer.codec
       ( ChoosePlayer.MkChoosePlayer
@@ -63,7 +63,7 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayer" $ do
       )
       " {\"excluding\":\"thoseChosenForOthers\",\"scope\":{\"type\":\"Opponent\"},\"slot\":\"opponent\"} "
   Spec.it s "MkChoosePlayer, a player to attach to (Curse of Leeches)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ChoosePlayer.codec
       ( ChoosePlayer.MkChoosePlayer
@@ -78,7 +78,7 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayer" $ do
       )
       " {\"attaching\":true,\"scope\":{\"type\":\"AnyPlayer\"},\"slot\":\"player\"} "
   Spec.it s "MkChoosePlayer, the source's chosen player (Imprison This Insolent Wretch)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ChoosePlayer.codec
       ( ChoosePlayer.MkChoosePlayer
@@ -93,7 +93,7 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayer" $ do
       )
       " {\"linked\":true,\"scope\":{\"type\":\"Opponent\"},\"slot\":\"opponent\"} "
   Spec.it s "MkChoosePlayer, a player the target opponent chooses (Choose Your Champion)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ChoosePlayer.codec
       ( ChoosePlayer.MkChoosePlayer
@@ -108,7 +108,7 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayer" $ do
       )
       " {\"chooser\":{\"type\":\"InSlot\",\"value\":\"target\"},\"scope\":{\"type\":\"AnyPlayer\"},\"slot\":\"champion\"} "
   Spec.it s "MkChoosePlayer, one of that player's opponents (Shared Fate)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ChoosePlayer.codec
       ( ChoosePlayer.MkChoosePlayer
@@ -122,4 +122,4 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayer" $ do
           }
       )
       " {\"chooser\":{\"type\":\"InSlot\",\"value\":\"thatPlayer\"},\"perspective\":{\"type\":\"InSlot\",\"value\":\"thatPlayer\"},\"scope\":{\"type\":\"Opponent\"},\"slot\":\"victim\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s ChoosePlayer.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ChoosePlayer.codec

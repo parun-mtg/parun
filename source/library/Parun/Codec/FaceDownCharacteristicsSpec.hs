@@ -6,6 +6,7 @@ import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.FaceDownCharacteristics as FaceDownCharacteristics
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.FaceDownCharacteristics as FaceDownCharacteristics
@@ -17,7 +18,7 @@ spec s = Spec.describe s "Parun.Codec.FaceDownCharacteristics" $ do
   -- CR 708.2a's list, which is what every key defaults to, so the object is
   -- empty on the wire.
   Spec.it s "the CR 708.2a defaults write no keys" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (FaceDownCharacteristics.codec Common.text)
       FaceDownCharacteristics.defaultValue
@@ -25,7 +26,7 @@ spec s = Spec.describe s "Parun.Codec.FaceDownCharacteristics" $ do
   -- Cyber Conversion's "it's a 2/2 Cyberman artifact creature": the type line is
   -- listed and the 2/2 is CR 708.2a's own, so only the one key is written.
   Spec.it s "a listed type line writes that key alone" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (FaceDownCharacteristics.codec Common.text)
       FaceDownCharacteristics.defaultValue
@@ -42,9 +43,9 @@ spec s = Spec.describe s "Parun.Codec.FaceDownCharacteristics" $ do
   -- Parun.Types.FaceDownCharacteristics.disguisedValue rather than by a card, and
   -- on the wire so the record round-trips whole.
   Spec.it s "a listed keyword writes that key alone" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (FaceDownCharacteristics.codec Common.text)
       FaceDownCharacteristics.disguisedValue
       " {\"keywords\":[{\"type\":\"Ward\",\"value\":{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}}}]} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s (FaceDownCharacteristics.codec Common.text)
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (FaceDownCharacteristics.codec Common.text)

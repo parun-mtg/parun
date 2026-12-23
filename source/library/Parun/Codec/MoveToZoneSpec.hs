@@ -6,6 +6,7 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.MoveToZone as MoveToZone
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
@@ -42,7 +43,7 @@ tapped = EntryRiders.defaultValue {EntryRiders.tapped = TapState.Tapped}
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.MoveToZone" $ do
   Spec.it s "every optional key elided" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (MoveToZone.codec Common.text)
       bare
@@ -53,7 +54,7 @@ spec s = Spec.describe s "Parun.Codec.MoveToZone" $ do
   -- have accepted either and silently returned the defaults. As named keys
   -- neither can be taken for the other, in any order.
   Spec.it s "riders and an origin zone together, which moveTail had to order" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (MoveToZone.codec Common.text)
       bare
@@ -67,7 +68,7 @@ spec s = Spec.describe s "Parun.Codec.MoveToZone" $ do
   -- reject a repeat of any of them by hand. Griptide's Top rather than Bottom,
   -- since Bottom is LibraryPosition's default and would elide the key.
   Spec.it s "every optional key but the shuffle at once" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (MoveToZone.codec Common.text)
       bare
@@ -80,10 +81,10 @@ spec s = Spec.describe s "Parun.Codec.MoveToZone" $ do
           MoveToZone.shuffled = False
         }
       " {\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"zone\":\"Library\",\"riders\":{\"tapped\":\"Tapped\"},\"slot\":\"moved\",\"origin\":\"Exile\",\"placement\":{\"type\":\"Stated\",\"value\":\"Top\"},\"duration\":{\"type\":\"UntilLeavesTheBattlefield\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s (MoveToZone.codec Common.text)
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (MoveToZone.codec Common.text)
   -- Ghastly Conscription's manifest of a shuffled face-down pile.
   Spec.it s "a shuffled pile" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (MoveToZone.codec Common.text)
       bare {MoveToZone.zone = Zone.Battlefield, MoveToZone.shuffled = True}

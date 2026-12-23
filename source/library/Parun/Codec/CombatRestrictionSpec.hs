@@ -6,7 +6,7 @@ import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CombatRestriction as CombatRestriction
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AffectedUnless as AffectedUnless
@@ -46,14 +46,14 @@ spec s = Spec.describe s "Parun.Codec.CombatRestriction" $ do
   -- CR 508.1c's first clause: unconditional, so the "unless" key is absent
   -- rather than null.
   Spec.it s "CantAttack carries its Affected" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CombatRestriction.codec
       (CombatRestriction.CantAttack (AffectedUnless.MkAffectedUnless Affected.Attached Nothing Nothing Nothing))
       " {\"type\":\"CantAttack\",\"value\":{\"affected\":{\"type\":\"Attached\"}}} "
   -- CR 509.1b, the blocking counterpart.
   Spec.it s "CantBlock carries its Affected" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CombatRestriction.codec
       (CombatRestriction.CantBlock (AffectedUnless.MkAffectedUnless Affected.Attached Nothing Nothing Nothing))
@@ -62,14 +62,14 @@ spec s = Spec.describe s "Parun.Codec.CombatRestriction" $ do
   -- position: "blockers" beside "affected", never a second "affected", since the
   -- two describe opposite sides of the block.
   Spec.it s "CantBeBlockedBy carries its Affected and its blockers" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CombatRestriction.codec
       (CombatRestriction.CantBeBlockedBy (CantBeBlockedBy.MkCantBeBlockedBy Affected.Attached (Filter.Measures (Measures.MkMeasures Measure.Power Comparison.GreaterThan (Operand.OfSource Measure.Power))) PairwiseFrame.Counterpart Nothing Nothing Nothing))
       " {\"type\":\"CantBeBlockedBy\",\"value\":{\"affected\":{\"type\":\"Attached\"},\"blockers\":{\"type\":\"Measures\",\"value\":{\"measure\":\"Power\",\"comparison\":\"GreaterThan\",\"operand\":{\"type\":\"OfSource\",\"value\":\"Power\"}}}}} "
   -- Its blocker-side mirror: "attackers" beside "affected".
   Spec.it s "CantBlockCreatures carries its Affected and its attackers" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CombatRestriction.codec
       (CombatRestriction.CantBlockCreatures (CantBlockCreatures.MkCantBlockCreatures Affected.Attached (Filter.Measures (Measures.MkMeasures Measure.Power Comparison.GreaterThan (Operand.OfSource Measure.Power))) Nothing Nothing))
@@ -79,7 +79,7 @@ spec s = Spec.describe s "Parun.Codec.CombatRestriction" $ do
   -- restricted creatures may not be announced against (CR 508.1b), together
   -- with which of CR 506.3's things on that player's side (the "kinds").
   Spec.it s "CantAttackPlayer carries its Affected, its defenders and its kinds" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CombatRestriction.codec
       (CombatRestriction.CantAttackPlayer (CantAttackPlayer.MkCantAttackPlayer Affected.Attached (PlayerScope.Related PlayerRelation.You) (Set.singleton AttackTargetKind.OfPlaneswalker) Nothing Nothing))
@@ -87,7 +87,7 @@ spec s = Spec.describe s "Parun.Codec.CombatRestriction" $ do
   -- CR 508.1b-c, the arm naming what is attacked: the same payload as
   -- CantAttack, so only the tag tells them apart.
   Spec.it s "CantBeAttacked carries its Affected" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CombatRestriction.codec
       (CombatRestriction.CantBeAttacked (AffectedUnless.MkAffectedUnless (Affected.Matching Filter.IsSource) Nothing Nothing Nothing))
@@ -96,7 +96,7 @@ spec s = Spec.describe s "Parun.Codec.CombatRestriction" $ do
   -- the two above, so the tag is the only thing that tells a reader this one is
   -- answered against a whole declaration.
   Spec.it s "CantAttackAlone carries its Affected" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CombatRestriction.codec
       (CombatRestriction.CantAttackAlone (AloneUnless.MkAloneUnless Affected.Attached Nothing (CompanyCount.AtLeastOthers 1) Nothing Nothing))
@@ -104,7 +104,7 @@ spec s = Spec.describe s "Parun.Codec.CombatRestriction" $ do
   -- CR 509.1b's twin of the arm above. A different Affected, so a codec that
   -- crossed the two arms cannot pass both.
   Spec.it s "CantBlockAlone carries its Affected" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CombatRestriction.codec
       (CombatRestriction.CantBlockAlone (AloneUnless.MkAloneUnless (Affected.Matching Filter.IsSource) Nothing (CompanyCount.AtLeastOthers 1) Nothing Nothing))
@@ -115,7 +115,7 @@ spec s = Spec.describe s "Parun.Codec.CombatRestriction" $ do
   -- missing there compiles and fails only when a card file is loaded, and these
   -- two cases are what turn that into a test failure.
   Spec.it s "CantAttackMoreThan carries its limit" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CombatRestriction.codec
       (CombatRestriction.CantAttackMoreThan (AttackLimitUnless.MkAttackLimitUnless 1 Nothing Nothing))
@@ -123,7 +123,7 @@ spec s = Spec.describe s "Parun.Codec.CombatRestriction" $ do
   -- CR 509.1b, the blocking counterpart. A DIFFERENT limit from the one above,
   -- so a codec that crossed the two arms' payloads cannot pass both.
   Spec.it s "CantBlockMoreThan carries its limit" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CombatRestriction.codec
       (CombatRestriction.CantBlockMoreThan (LimitUnless.MkLimitUnless (Quantity.Literal 2) Comparison.AtMost Nothing Nothing Nothing))
@@ -132,14 +132,14 @@ spec s = Spec.describe s "Parun.Codec.CombatRestriction" $ do
   -- two payloads above do not share. Crawlspace writes it; Silent Arbiter's
   -- case above is the unscoped control beside it.
   Spec.it s "CantAttackMoreThan carries its defenders" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CombatRestriction.codec
       (CombatRestriction.CantAttackMoreThan (AttackLimitUnless.MkAttackLimitUnless 3 (Just (AttackLimitScope.Players (PlayerScope.Related PlayerRelation.You))) Nothing))
       " {\"type\":\"CantAttackMoreThan\",\"value\":{\"limit\":3,\"defenders\":{\"type\":\"Players\",\"value\":{\"type\":\"You\"}}}} "
   -- CR 508.1c's second clause: the gated form.
   Spec.it s "CantAttack carries its condition" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CombatRestriction.codec
       (CombatRestriction.CantAttack (AffectedUnless.MkAffectedUnless Affected.Attached (Just anotherGiant) Nothing Nothing))
@@ -158,7 +158,7 @@ spec s = Spec.describe s "Parun.Codec.CombatRestriction" $ do
       "preserved"
       (Codec.decode CombatRestriction.codec (Codec.encode CombatRestriction.codec (CombatRestriction.CantBlock (AffectedUnless.MkAffectedUnless Affected.Attached (Just anotherGiant) Nothing Nothing))))
       (Right (CombatRestriction.CantBlock (AffectedUnless.MkAffectedUnless Affected.Attached (Just anotherGiant) Nothing Nothing)))
-  Spec.it s "has a schema" $ Common.assertHasSchema s CombatRestriction.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CombatRestriction.codec
 
 -- "you control a Giant", without the `Not IsSource` conjunct that would make it
 -- "another Giant" -- dropped only to keep the expected string readable, since

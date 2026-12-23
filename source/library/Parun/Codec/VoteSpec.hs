@@ -6,7 +6,7 @@ import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Vote as Vote
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Filter as Filter
@@ -26,7 +26,7 @@ spec s = Spec.describe s "Parun.Codec.Vote" $ do
   -- Parun.Codec.VoteObjects and Parun.Codec.VotePlayers have no spec of their
   -- own; these cases are it.
   Spec.it s "MkVote, Council's Judgment's object vote" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Vote.codec
       ( Vote.MkVote
@@ -45,7 +45,7 @@ spec s = Spec.describe s "Parun.Codec.Vote" $ do
       )
       " {\"starter\":{\"type\":\"Relative\",\"value\":\"You\"},\"choices\":{\"type\":\"Objects\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"slot\":\"elected\"}}} "
   Spec.it s "MkVote, Vault 11: Voter's Dilemma's secret vote for up to one creature" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Vote.codec
       ( Vote.MkVote
@@ -64,7 +64,7 @@ spec s = Spec.describe s "Parun.Codec.Vote" $ do
       )
       " {\"starter\":{\"type\":\"Relative\",\"value\":\"You\"},\"choices\":{\"type\":\"Objects\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"slot\":\"elected\"}},\"secret\":true,\"upToOne\":true} "
   Spec.it s "MkVote, Trap the Trespassers' secret object vote binding every voted object" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Vote.codec
       ( Vote.MkVote
@@ -83,7 +83,7 @@ spec s = Spec.describe s "Parun.Codec.Vote" $ do
       )
       " {\"starter\":{\"type\":\"Relative\",\"value\":\"You\"},\"choices\":{\"type\":\"Objects\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"slot\":\"elected\",\"anyVotes\":true}},\"secret\":true} "
   Spec.it s "MkVote, Custodi Squire's vote for a card in your graveyard" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Vote.codec
       ( Vote.MkVote
@@ -102,7 +102,7 @@ spec s = Spec.describe s "Parun.Codec.Vote" $ do
       )
       " {\"starter\":{\"type\":\"Relative\",\"value\":\"You\"},\"choices\":{\"type\":\"Objects\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"slot\":\"elected\",\"graveyards\":{\"type\":\"You\"}}}} "
   Spec.it s "MkVote, Plea for Power's word vote" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Vote.codec
       ( Vote.MkVote
@@ -119,7 +119,7 @@ spec s = Spec.describe s "Parun.Codec.Vote" $ do
       " {\"starter\":{\"type\":\"Relative\",\"value\":\"You\"},\"choices\":{\"type\":\"Words\",\"value\":[\"time\",\"knowledge\"]}} "
   -- Secret council (CR 207.2c): the one vote written with the key.
   Spec.it s "MkVote, Truth or Consequences' secret word vote" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Vote.codec
       ( Vote.MkVote
@@ -136,7 +136,7 @@ spec s = Spec.describe s "Parun.Codec.Vote" $ do
       " {\"starter\":{\"type\":\"Relative\",\"value\":\"You\"},\"choices\":{\"type\":\"Words\",\"value\":[\"truth\",\"consequences\"]},\"secret\":true} "
   -- CR 701.38b's players, Mob Verdict's secret "another player" vote.
   Spec.it s "MkVote, Mob Verdict's secret player vote" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Vote.codec
       ( Vote.MkVote
@@ -149,7 +149,7 @@ spec s = Spec.describe s "Parun.Codec.Vote" $ do
       " {\"starter\":{\"type\":\"Relative\",\"value\":\"You\"},\"choices\":{\"type\":\"Players\",\"value\":{\"another\":true,\"slot\":\"votes\"}},\"secret\":true} "
   -- Círdan the Shipwright's "votes for a player", which may be oneself.
   Spec.it s "MkVote, a player vote open to every player" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Vote.codec
       ( Vote.MkVote
@@ -160,4 +160,4 @@ spec s = Spec.describe s "Parun.Codec.Vote" $ do
           }
       )
       " {\"starter\":{\"type\":\"Relative\",\"value\":\"You\"},\"choices\":{\"type\":\"Players\",\"value\":{\"slot\":\"votes\"}}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s Vote.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Vote.codec

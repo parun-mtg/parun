@@ -5,7 +5,7 @@ module Parun.Codec.PlayerSacrificesSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PlayerSacrifices as PlayerSacrifices
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
@@ -22,7 +22,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerSacrifices" $ do
   -- permanents matching the filter -- the filter, not the reference, says which
   -- permanents qualify.
   Spec.it s "MkPlayerSacrifices, all three keys" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PlayerSacrifices.codec
       ( PlayerSacrifices.MkPlayerSacrifices
@@ -38,7 +38,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerSacrifices" $ do
       " {\"players\":{\"type\":\"EachInSlot\",\"value\":\"player\"},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"quantity\":{\"type\":\"Literal\",\"value\":1}} "
   -- CR 608.2h: the permanents sacrificed, bound for a later read (Consume).
   Spec.it s "MkPlayerSacrifices, with permanents" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PlayerSacrifices.codec
       ( PlayerSacrifices.MkPlayerSacrifices
@@ -54,7 +54,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerSacrifices" $ do
       " {\"players\":{\"type\":\"EachInSlot\",\"value\":\"player\"},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"quantity\":{\"type\":\"Literal\",\"value\":1},\"permanents\":\"sacrificed\"} "
   -- The players narrowed by a player Filter (Desolation).
   Spec.it s "MkPlayerSacrifices, with who" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PlayerSacrifices.codec
       ( PlayerSacrifices.MkPlayerSacrifices
@@ -70,7 +70,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerSacrifices" $ do
       " {\"players\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"},\"who\":{\"type\":\"TappedForManaThisTurn\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"quantity\":{\"type\":\"Literal\",\"value\":1}} "
   -- CR 701.21a with nobody choosing (Tyrant of Discord).
   Spec.it s "MkPlayerSacrifices, at random" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PlayerSacrifices.codec
       ( PlayerSacrifices.MkPlayerSacrifices
@@ -85,7 +85,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerSacrifices" $ do
       )
       " {\"players\":{\"type\":\"InSlot\",\"value\":\"target\"},\"filter\":{\"type\":\"And\",\"value\":[]},\"quantity\":{\"type\":\"Literal\",\"value\":1},\"permanents\":\"sacrificed\",\"selection\":\"AtRandom\"} "
   Spec.it s "MkPlayerSacrifices, with also" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PlayerSacrifices.codec
       ( PlayerSacrifices.MkPlayerSacrifices
@@ -99,4 +99,4 @@ spec s = Spec.describe s "Parun.Codec.PlayerSacrifices" $ do
           }
       )
       " {\"players\":{\"type\":\"InSlot\",\"value\":\"target\"},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"also\":[{\"type\":\"HasCardType\",\"value\":\"Land\"}],\"quantity\":{\"type\":\"Literal\",\"value\":1}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s PlayerSacrifices.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PlayerSacrifices.codec

@@ -11,6 +11,7 @@ import qualified Parun.Codec.Printing as Printing
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
@@ -29,14 +30,14 @@ litMountain :: Printing.Printing
 litMountain = (Printing.ofCard CardSpec.mountainCard) {Printing.lights = Set.fromList [2, 5]}
 
 litMountainJson :: String
-litMountainJson = Common.withMembers mountainJson "\"lights\":[2,5]"
+litMountainJson = CommonSpec.withMembers mountainJson "\"lights\":[2,5]"
 
 -- | A Mountain with colours circled, which only Cryptic Spires has (CR 207.5).
 circledMountain :: Printing.Printing
 circledMountain = (Printing.ofCard CardSpec.mountainCard) {Printing.circled = Set.fromList [Color.White, Color.Green]}
 
 circledMountainJson :: String
-circledMountainJson = Common.withMembers mountainJson "\"circled\":[\"White\",\"Green\"]"
+circledMountainJson = CommonSpec.withMembers mountainJson "\"circled\":[\"White\",\"Green\"]"
 
 mountainName :: CardName.CardName
 mountainName = CardName.MkCardName (Text.pack "Mountain")
@@ -61,7 +62,7 @@ spec s = Spec.describe s "Parun.Codec.Printing" $ do
   -- built here. The registry-backed round-trip over every real Printing stays in
   -- Parun.CodecIntegrationSpec, which this layer sits above.
   Spec.it s "a printing with no lights writes Card's own keys" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Printing.codec
       (Printing.ofCard CardSpec.mountainCard)
@@ -71,7 +72,7 @@ spec s = Spec.describe s "Parun.Codec.Printing" $ do
   -- not have. A single-faced card cannot tell those two apart, so what this case
   -- pins is the tag and the shape; Parun.CodecIntegrationSpec drives the corpus.
   Spec.it s "a printing the resolver knows is written as its name" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (Printing.reference knowsMountain)
       (Printing.ofCard CardSpec.mountainCard)
@@ -80,7 +81,7 @@ spec s = Spec.describe s "Parun.Codec.Printing" $ do
   -- record, under the Inline tag. This is the portability knob -- a state
   -- encoded through such a resolver depends on no registry at all.
   Spec.it s "a printing no resolver can reproduce is written out in full" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (Printing.reference (const Nothing))
       (Printing.ofCard CardSpec.mountainCard)
@@ -89,14 +90,14 @@ spec s = Spec.describe s "Parun.Codec.Printing" $ do
   -- ANSWERS, and with the wrong card. Writing the name would decode to the
   -- impostor, so the encoder compares what came back and inlines instead.
   Spec.it s "a name the resolver answers differently for is written out in full" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (Printing.reference (const (Just impostor)))
       (Printing.ofCard CardSpec.mountainCard)
       (" {\"type\":\"Inline\",\"value\":" <> mountainJson <> "} ")
   -- CR 718.1: lights sit beside the card's keys.
   Spec.it s "a printing's lights are written beside the card" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Printing.codec
       litMountain
@@ -104,7 +105,7 @@ spec s = Spec.describe s "Parun.Codec.Printing" $ do
   -- A name resolves to a card and not to a printing of it, so the lit printing
   -- is inlined even though the resolver knows the card.
   Spec.it s "a printing with lights is written out in full" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (Printing.reference knowsMountain)
       litMountain
@@ -112,13 +113,13 @@ spec s = Spec.describe s "Parun.Codec.Printing" $ do
   -- CR 207.5: circled colours sit beside the card's keys, and inline the
   -- printing for the lights' reason.
   Spec.it s "a printing's circled colours are written beside the card" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Printing.codec
       circledMountain
       (" " <> circledMountainJson <> " ")
   Spec.it s "a printing with circled colours is written out in full" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (Printing.reference knowsMountain)
       circledMountain
