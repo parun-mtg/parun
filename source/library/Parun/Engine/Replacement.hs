@@ -1966,7 +1966,7 @@ matchesDamagePattern viewOf gs context pat de =
   maybe True (== DamageEvent.kind de) (DamagePattern.whichKind pat)
     && matchesDamageSource viewOf gs context (DamagePattern.whatSource pat) de
     && matchesPrintedRecipient viewOf gs context de pat
-    && maybe True (== DamageEvent.target de) (DamagePattern.whichRecipient pat)
+    && maybe True (Recipient.sameReferent (DamageEvent.target de)) (DamagePattern.whichRecipient pat)
     && maybe True (== DamageEvent.source de) (DamagePattern.whichSource pat)
     && Foldable.all (amountAdmitted gs context de) (DamagePattern.whatAmount pat)
 
@@ -4571,7 +4571,9 @@ splitDamage covered event = case event of
 -- docs/decisions/whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md.
 --
 -- Keyed on the whole event but its amount, so two events merge only when their
--- source, their recipient, their kind and every CR 702 deal-time rider agree --
+-- source, their recipient (the player or object, whichever tag names it: the
+-- scenario hungry-flames-naming-one-creature-planeswalker-twice-deals-one-damage-event),
+-- their kind and every CR 702 deal-time rider agree --
 -- the source among them, so this could not merge two dealers' damage even if it
 -- were handed some. The first occurrence keeps its place: the batch's order is
 -- the order its events are offered in when CR 615.7 asks which of them a shield
@@ -4615,7 +4617,7 @@ oneEventPerRecipient = fmap fst . oneThreadPerRecipient (\_ _ -> Set.empty) . fm
 -- 616.1 loop, so a flat bonus there applies once.
 oneThreadPerRecipient :: (Bool -> DamageEvent.DamageEvent -> Set.Set CandidateId.CandidateId) -> [DamageThread] -> [DamageThread]
 oneThreadPerRecipient perPlayer threads =
-  let key event = event {DamageEvent.amount = 0}
+  let key event = event {DamageEvent.amount = 0, DamageEvent.target = Recipient.referent (DamageEvent.target event)}
       sharing event = filter (\(other, _) -> key other == key event) threads
       join thread = case sharing (fst thread) of
         parts@(_ : _ : _) ->
@@ -5579,6 +5581,10 @@ type Tally = ([Prevention.Prevention], [Passage])
 
 type Passage = (CandidateId.CandidateId, DamageEvent.DamageEvent)
 
+-- One source's damage to one player or object, whichever tag names it.
+sameHit :: DamageEvent.DamageEvent -> DamageEvent.DamageEvent -> Bool
+sameHit a b = DamageEvent.source a == DamageEvent.source b && Recipient.sameReferent (DamageEvent.target a) (DamageEvent.target b)
+
 -- CR 702.64b / 615.10: what is left of a PreventUpTo row's ceiling for this
 -- event's source and recipient (every recipient, for a CeilingSpan.AcrossRecipients
 -- row), given what the row has prevented of it earlier
@@ -5593,7 +5599,7 @@ ceilingLeft gs (earlier, _) candidate event = case (ReplacementCandidate.effect 
     DamageRewrite.PreventUpTo span_ quantity ->
       let ceiling_ = Integer.toNaturalSaturating (rowQuantity gs candidate quantity)
           recipients byRecipient = case span_ of
-            CeilingSpan.EachRecipient -> Maybe.maybeToList (Map.lookup (DamageEvent.target de) byRecipient)
+            CeilingSpan.EachRecipient -> Recipient.atReferent (DamageEvent.target de) byRecipient
             CeilingSpan.AcrossRecipients -> Map.elems byRecipient
           spent =
             Foldable.sum
@@ -5630,7 +5636,7 @@ floorLeft (_, passed) candidate event = case (ReplacementCandidate.effect candid
     DamageRewrite.PreventAllBut surviving ->
       let through =
             Foldable.sum
-              (fmap (\(_, earlier) -> DamageEvent.amount earlier) (filter (\(by, earlier) -> (by == ReplacementCandidate.identity candidate) && (DamageEvent.source earlier == DamageEvent.source de) && (DamageEvent.target earlier == DamageEvent.target de)) passed))
+              (fmap (\(_, earlier) -> DamageEvent.amount earlier) (filter (\(by, earlier) -> (by == ReplacementCandidate.identity candidate) && sameHit earlier de) passed))
        in Just (surviving - min surviving through)
     DamageRewrite.PreventAll -> Nothing
     DamageRewrite.PreventRemovingShieldCounter -> Nothing
@@ -5660,10 +5666,10 @@ halfLeft rounding (earlier, passed) candidate de =
           ( do
               prevention <- earlier
               Monad.guard (mine (Prevention.by prevention))
-              Just n <- [Map.lookup (DamageEvent.target de) =<< Map.lookup (DamageEvent.source de) (Prevention.amounts prevention)]
-              pure n
+              Just byRecipient <- [Map.lookup (DamageEvent.source de) (Prevention.amounts prevention)]
+              Recipient.atReferent (DamageEvent.target de) byRecipient
           )
-      through = Foldable.sum (fmap (DamageEvent.amount . snd) (filter (\(by, e) -> mine by && DamageEvent.source e == DamageEvent.source de && DamageEvent.target e == DamageEvent.target de) passed))
+      through = Foldable.sum (fmap (DamageEvent.amount . snd) (filter (\(by, e) -> mine by && sameHit e de) passed))
       whole = stopped + through + DamageEvent.amount de
       half = case rounding of
         Rounding.Up -> div (whole + 1) 2
@@ -5679,7 +5685,7 @@ passageBy :: ReplacementCandidate.ReplacementCandidate -> ProposedEvent.Proposed
 passageBy candidate before after = case (ReplacementCandidate.effect candidate, before) of
   (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ optional _), ProposedEvent.WouldDealDamage de)
     | tallied rewrite || takesWhole rewrite || optional ->
-        Just (ReplacementCandidate.identity candidate, de {DamageEvent.amount = maybe 0 DamageEvent.amount (Monad.mfilter ((== DamageEvent.target de) . DamageEvent.target) (after >>= asDamageEvent))})
+        Just (ReplacementCandidate.identity candidate, de {DamageEvent.amount = maybe 0 DamageEvent.amount (Monad.mfilter (Recipient.sameReferent (DamageEvent.target de) . DamageEvent.target) (after >>= asDamageEvent))})
   _ -> Nothing
 
 -- CR 615.1a: what this optional row's controller already answered for this
@@ -5699,8 +5705,8 @@ earlierAnswer (earlier, passed) candidate event = case (ReplacementCandidate.eff
   (ReplacementEffect.DamageR r, ProposedEvent.WouldDealDamage de)
     | DamageR.optional r ->
         let mine = (== ReplacementCandidate.identity candidate)
-            prevented = Foldable.any (\prevention -> mine (Prevention.by prevention) && Maybe.isJust (Map.lookup (DamageEvent.target de) =<< Map.lookup (DamageEvent.source de) (Prevention.amounts prevention))) earlier
-            passages = fmap (DamageEvent.amount . snd) (filter (\(by, e) -> mine by && DamageEvent.source e == DamageEvent.source de && DamageEvent.target e == DamageEvent.target de) passed)
+            prevented = Foldable.any (\prevention -> mine (Prevention.by prevention) && Foldable.any (not . Foldable.null . Recipient.atReferent (DamageEvent.target de)) (Map.lookup (DamageEvent.source de) (Prevention.amounts prevention))) earlier
+            passages = fmap (DamageEvent.amount . snd) (filter (\(by, e) -> mine by && sameHit e de) passed)
             -- CR 614.9: a passage of 0 is an optional redirection that moved
             -- all of it (`passageBy`).
             redirected = Foldable.elem 0 passages

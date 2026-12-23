@@ -3460,7 +3460,15 @@ chooseNewTargetsFor unannounced source chooser controller copyId = do
         -- source. Parun.TargetSpec's "a Lithoform Engine copy of the Paladin's
         -- ability" is the proof.
         aimer = Maybe.fromMaybe copyId (Game.abilitySourceOf copyId gs)
-        fresh = Target.withoutItself copyId (Target.legalSets (Slots.resolvingKind copyId gs) (Slots.resolvingAbilityName copyId gs) (Slots.resolvingRequirements copyId gs) (Just controller) False seed aimer slots gs)
+        --
+        -- A target the object already has keeps the tag it was chosen under, so
+        -- one whose types have changed is offered once (CR 115.3) and is the
+        -- same recipient throughout this choice. CR 608.2b re-tags it. The
+        -- scenario
+        -- cr-707-10c-a-copy-offers-a-target-whose-types-changed-once-and-may-keep-it
+        -- proves the one offer.
+        asChosen slot = Set.map (\r -> Maybe.fromMaybe r (Foldable.find (Recipient.sameReferent r) (Map.findWithDefault Set.empty slot current)))
+        fresh = Map.mapWithKey asChosen . Target.withoutItself copyId $ Target.legalSets (Slots.resolvingKind copyId gs) (Slots.resolvingAbilityName copyId gs) (Slots.resolvingRequirements copyId gs) (Just controller) False seed aimer slots gs
         -- CR 406.4: what this player may not name specifically is offered as
         -- the pile it sits in, exactly as at CR 601.2c. The targets already
         -- CHOSEN are offered unchanged whatever they are, rule 707.10c letting
@@ -3544,13 +3552,15 @@ retargetOne reaim picked source oid = do
       -- 601.2c's event), so CR 702.21a's ward fires on it. Only what CHANGED,
       -- per slot: unlike the copy arm, the object already held the targets it
       -- kept, which CR 115.7d leaves "unchanged" rather than chooses
-      -- (docs/decisions/which-targets-trigger-psychic-battle.md).
-      -- Parun.TargetSpec's Redirect group proves it. Stamped with `source`, the
+      -- (docs/decisions/which-targets-trigger-psychic-battle.md). By object, a
+      -- kept target's types perhaps having changed (the scenario
+      -- cr-115-7e-a-target-kept-among-new-ones-is-not-targeted-anew-though-its-types-changed).
+      -- Parun.TargetSpec's Redirect group proves the rest. Stamped with `source`, the
       -- change's own (BecameTarget.changedBy). Chosen only where `picked`:
       -- data/scenarios/psychic-battle's Grip of Chaos and Spellskite cases
       -- prove it.
       after <- State.get
-      let changed = Map.differenceWith (\new old -> let fresh = Set.difference new old in if Set.null fresh then Nothing else Just fresh) (Slots.targetsOnStack oid after) before
+      let changed = Map.differenceWith (\new old -> let fresh = Recipient.withoutReferents new old in if Set.null fresh then Nothing else Just fresh) (Slots.targetsOnStack oid after) before
       Monad.unless (Map.null changed) (Event.becameTarget after oid kind aimer (Just source) picked changed)
 
 -- CR 115.7a: "each target can be changed only to another legal target", a
@@ -3605,7 +3615,7 @@ changeTargetsFor count named selection source chooser controller oid = do
         seed = Map.withoutKeys (Object.bindings obj) (Map.keysSet slots)
         aimer = Maybe.fromMaybe oid (Game.abilitySourceOf oid gs)
         fresh = Target.withoutItself oid (Target.legalSets (Slots.resolvingKind oid gs) (Slots.resolvingAbilityName oid gs) (Slots.resolvingRequirements oid gs) (Just controller) False seed aimer slots gs)
-        another old = Set.filter (\r -> not (Foldable.any (Recipient.sameReferent r) old))
+        another old recipients = Recipient.withoutReferents recipients old
         refused = Target.jointlyIllegal (Slots.resolvingKind oid gs) (Slots.resolvingAbilityName oid gs) (Slots.resolvingRequirements oid gs) (Just controller) seed aimer slots
         already = refused current gs
         causes picked = Foldable.or (Map.mapWithKey (\slot r -> not (Set.isSubsetOf r (Map.findWithDefault Set.empty slot already))) (refused picked gs))
@@ -3657,7 +3667,7 @@ changeTargetsFor count named selection source chooser controller oid = do
         drawn <- traverse (\(n, offered) -> fmap Set.fromList (Game.drawDistinct Prompt.RandomTarget n offered)) asked
         -- A slot redrawn onto its own targets is left out: changeDivisions
         -- refuses one, and with it every other slot. A REGRESSION FENCE.
-        let moved = Map.filterWithKey (\slot new -> Map.lookup slot current /= Just new) drawn
+        let moved = Map.filterWithKey (\slot new -> fmap (Set.map Recipient.referent) (Map.lookup slot current) /= Just (Set.map Recipient.referent new)) drawn
         Monad.unless (causes (Map.union moved current)) (rebind (changeDivisions chooser oid) moved)
       ChangeCount.Every -> do
         let -- CR 406.4's draws capped at the slot's count, chooseNewTargetsFor's

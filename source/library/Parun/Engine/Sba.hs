@@ -155,10 +155,14 @@ poisonThreshold gs pid =
 -- event's deal-time bit (CR 702.2e last-known information), NOT re-derived now --
 -- so a source that lost deathtouch (Humility) or left after dealing damage is
 -- still judged by what it was.
+--
+-- By object, not by the tag it was dealt damage under: an attacked planeswalker
+-- that is a creature is dealt damage as both (CR 120.3). The scenario
+-- cr-704-5h-deathtouch-destroys-a-creature-planeswalker-it-attacked proves it.
 woundedByDeathtouch :: GameState.GameState -> ObjectId.ObjectId -> Bool
 woundedByDeathtouch gs oid =
   let hits ev =
-        DamageEvent.target ev == Recipient.ToCreature oid
+        Recipient.objectOf (DamageEvent.target ev) == Just oid
           && DamageEvent.amount ev > 0
           && DamageEvent.dealtByDeathtouch ev
    in Foldable.any hits (Event.unscannedDamage gs)

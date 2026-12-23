@@ -189,7 +189,7 @@ import qualified Parun.Types.ZoneScope as ZoneScope
 -- entry point answers that it holds nothing. Empty is the honest answer for a
 -- slot map that was never supplied, and it is the vacuous posture every
 -- player-referencing question here takes. legalSets below is where the bindings
--- come from at CR 601.2c, and Parun.Engine.Resolve's stillLegal calls are where
+-- come from at CR 601.2c, and Parun.Engine.Resolve's stillLegalAmong calls are where
 -- they come from at CR 608.2b; a caller with a slot-scoped pool and neither must
 -- use legalRecipientsGiven directly.
 --
@@ -1119,9 +1119,10 @@ battleRecipientsGiven pcs gs =
 -- weight: Parun.Engine.Projection.damagedCardTypes reads the recipient's PROJECTED
 -- card types as the damage is applied, so every one of CR 120.3's results the
 -- permanent is owed applies whichever tag it was chosen under. What the fixed
--- order buys is that the answer is deterministic, which CR 608.2b's
--- re-validation needs: it re-derives this very set and asks whether the recipient
--- already chosen is still in it.
+-- order buys is that the answer is deterministic. It can still differ from the
+-- tag a target was chosen under, the permanent's types having changed since, so
+-- CR 608.2b's re-validation (stillLegalAmong) asks after the object and takes the
+-- tag it has now.
 --
 -- Players are unioned in outside this, because CR 115.1 makes a player a
 -- recipient in its own right rather than an object, so no permanent can collide
@@ -1316,11 +1317,19 @@ anteRecipients gs = Set.fromList (fmap Recipient.ToObject (Set.toList (GameState
 -- ZoneScope.InSlot pool re-derived here reads the one player the spell
 -- actually named, so a card that has since moved to somebody else's graveyard is
 -- no longer a legal target for it.
-stillLegal :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> [TargetSlot.TargetSlot] -> Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Acquisition.Acquisition -> ObjectId.ObjectId -> Recipient.Recipient -> TargetSlot.TargetSlot -> GameState.GameState -> Bool
-stillLegal kind reader requirements perspective bindings acquisition source recipient slot gs =
-  Set.member recipient (legalRecipientsGiven kind reader requirements (wholePools gs) perspective False bindings acquisition source slot gs)
+-- Judged by object: CR 115.4 lists what may be chosen and records no kind, so a
+-- permanent that was targeted as a planeswalker and is a creature now is the
+-- same target. It comes back under the tag it has NOW, which is what CR 120.3
+-- reads of it. The scenarios
+-- cr-608-2b-any-target-stays-legal-when-a-planeswalker-becomes-a-creature and
+-- cr-608-2b-any-target-stays-legal-when-a-creature-becomes-a-planeswalker-again
+-- prove both.
+stillLegalAlone :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> [TargetSlot.TargetSlot] -> Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Acquisition.Acquisition -> ObjectId.ObjectId -> TargetSlot.TargetSlot -> Set.Set Recipient.Recipient -> GameState.GameState -> Set.Set Recipient.Recipient
+stillLegalAlone kind reader requirements perspective bindings acquisition source slot recipients gs =
+  let named = Set.map Recipient.referent recipients
+   in if Set.null named then Set.empty else Set.filter (\recipient -> Set.member (Recipient.referent recipient) named) (legalRecipientsGiven kind reader requirements (wholePools gs) perspective False bindings acquisition source slot gs)
 
--- CR 608.2b over one slot's targets: each judged alone (stillLegal), then the
+-- CR 608.2b over one slot's targets: each judged alone (stillLegalAlone), then the
 -- survivors together against the slot's `total`, which refuses them all
 -- (Reunion of the House's ruling, "the entire selection of targets is
 -- illegal"), and its `together` in the same posture (togetherRefused), as
@@ -1332,14 +1341,14 @@ stillLegal kind reader requirements perspective bindings acquisition source reci
 -- 400.7) and weighs nothing.
 stillLegalAmong :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> [TargetSlot.TargetSlot] -> Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Acquisition.Acquisition -> ObjectId.ObjectId -> TargetSlot.TargetSlot -> Set.Set Recipient.Recipient -> GameState.GameState -> Set.Set Recipient.Recipient
 stillLegalAmong kind reader requirements perspective bindings acquisition source slot recipients gs =
-  let alone = Set.filter (\recipient -> stillLegal kind reader requirements perspective bindings acquisition source recipient slot gs) recipients
+  let alone = stillLegalAlone kind reader requirements perspective bindings acquisition source slot recipients gs
    in Set.difference alone (Set.union (togetherRefused acquisition source slot alone gs) (totalRefused (countingBy reader perspective bindings source gs) slot alone gs))
 
 -- CR 303.4c: is `recipient` still one the slot ADMITS -- the same membership
--- question stillLegal asks, minus rule 702's targeting restrictions. See
+-- question stillLegalAlone asks, minus rule 702's targeting restrictions. See
 -- admittedRecipients for why an attached Aura is not asked a targeting question.
 --
--- Takes the Pools the CALLER has already built, where stillLegal above takes its
+-- Takes the Pools the CALLER has already built, where stillLegalAlone above takes its
 -- own, and has no wrapper that builds them because its only caller,
 -- Parun.Engine.Sba.stillLegalEnchant's CR 704.3 pre-pass, has them in hand.
 -- Letting this rebuild them was one fresh gather
@@ -2944,13 +2953,15 @@ jointlyIllegal kind reader requirements perspective seed source slots chosen gs 
 jointlyCoherentGiven :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> [TargetSlot.TargetSlot] -> Pools -> Maybe PlayerId.PlayerId -> Bool -> Map.Map SlotName.SlotName Binding.Type.Binding -> ObjectId.ObjectId -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> Bool
 jointlyCoherentGiven kind reader requirements pools perspective unannounced seed source slots chosen gs = Foldable.all Set.null (jointlyIllegalGiven kind reader requirements pools perspective unannounced seed source slots chosen gs)
 
+-- By object, as CR 608.2b's own re-check (stillLegalAlone) is, since CR 115.7d's
+-- unchanged targets may be tagged as they were when chosen.
 jointlyIllegalGiven :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> [TargetSlot.TargetSlot] -> Pools -> Maybe PlayerId.PlayerId -> Bool -> Map.Map SlotName.SlotName Binding.Type.Binding -> ObjectId.ObjectId -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)
 jointlyIllegalGiven kind reader requirements pools perspective unannounced seed source slots chosen gs =
   let bindings = Map.union (fmap Binding.toRecipients chosen) seed
       refused slot targetSlot =
         let picked = Map.findWithDefault Set.empty slot chosen
          in Set.union
-              (Set.difference picked (legalRecipientsGiven kind reader requirements pools perspective unannounced bindings (Game.acquisitionFor reader source gs) source targetSlot gs))
+              (Recipient.withoutReferents picked (legalRecipientsGiven kind reader requirements pools perspective unannounced bindings (Game.acquisitionFor reader source gs) source targetSlot gs))
               (Set.union (togetherRefused (Game.acquisitionFor reader source gs) source targetSlot picked gs) (totalRefused (countingBy reader perspective seed source gs) targetSlot picked gs))
    in Map.mapWithKey refused (Map.filter (jointlyJudged (Map.keysSet slots)) slots)
 
