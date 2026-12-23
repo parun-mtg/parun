@@ -1663,7 +1663,7 @@ repeatIf applyLoopBody runSubgame resolving source controller legal chosen (Repe
   State.modify' (\gs -> gs {GameState.bookkeeping = (GameState.bookkeeping gs) {Bookkeeping.repeatPicks = outer}})
 
 draw :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Draw.Draw -> Game.Type.Game ()
-draw settle resolving source controller legal (Draw.MkDraw ref quantity mSlot mDrawers) = do
+draw settle resolving source controller legal (Draw.MkDraw ref quantity mSlot mDrawers mCounted) = do
   gs <- State.get
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
@@ -1688,8 +1688,9 @@ draw settle resolving source controller legal (Draw.MkDraw ref quantity mSlot mD
       drawers = filter (\x -> Map.member x instructed) (Game.apnapOrder gs)
   -- CR 121.2d: the active team's drawers in the order that team likes.
   let tallies = TurnRegisters.drawsThisTurn . GameState.turn
+      drewOf pid = Map.findWithDefault Seq.empty pid . tallies
   before <- State.gets tallies
-  drawn <- fmap Foldable.concat . Event.inDrawOrder drawers $ \pid -> do
+  drawn <- Event.inDrawOrder drawers $ \pid -> do
     -- CR 121.2a: the INSTRUCTION is its own replaceable event, and rule
     -- 616.1g settles it before any of the individual draws below -- so
     -- the count those draws run on is the one this loop leaves standing,
@@ -1699,12 +1700,21 @@ draw settle resolving source controller legal (Draw.MkDraw ref quantity mSlot mD
     -- re-reads the library top and the CR 104.3c empty-library loss is
     -- preserved; CR 614.11a: what a replacement queued in one draw's
     -- place lands before the next.
+    held <- State.gets (Seq.length . drewOf pid)
+    short <- State.gets (Bookkeeping.fellShort . GameState.bookkeeping)
     got <- Event.drawInstructionReturning settle DrawKind.Other Set.empty pid (Integer.toNaturalSaturating (Map.findWithDefault 0 pid instructed))
+    -- What this drawer really drew, a replacement's draws (CR 614.11a)
+    -- included: the growth of their own tally.
+    own <- State.gets (Seq.drop held . drewOf pid)
     -- CR 603.12: fewer cards drawn than the instruction named, against
     -- the count BEFORE any replacement -- The Royal Scions' 2019-10-04
     -- rulings, fewer than four does not trigger and five or more does.
-    Monad.when (List.genericLength got < Map.findWithDefault 0 pid instructed) Common.fallShort
-    pure got
+    -- An instruction a replacement made in a draw's place falls short of
+    -- its own number, not of this one: the scenario
+    -- royal-scions-judges-its-draws-apart-from-a-draw-a-replacement-made.
+    State.modify' (\g -> g {GameState.bookkeeping = (GameState.bookkeeping g) {Bookkeeping.fellShort = short}})
+    Monad.when (toInteger (Seq.length own) < Map.findWithDefault 0 pid instructed) Common.fallShort
+    pure (got, Foldable.toList own)
   -- CR 121.6c's "and reveal IT": the cards the draw put into a hand, for a later
   -- clause of this resolution to name (#1899). The ids are the ones the CR 400.7
   -- funnel ANSWERED -- the incarnation in the hand -- so a reader finds the card
@@ -1718,7 +1728,11 @@ draw settle resolving source controller legal (Draw.MkDraw ref quantity mSlot mD
   -- The one/many split is every other group binder's -- one card takes the
   -- SINGLE binding, which slotOne and every singular reader can see, and
   -- several take the group.
-  Common.bindObjects resolving mSlot drawn
+  Common.bindObjects resolving mSlot (Foldable.concatMap fst drawn)
+  -- CR 121.1 / 608.2c: the cards a later clause counts as "drawn this way",
+  -- which are not only the ones CR 121.6c lets it name:
+  -- docs/decisions/whose-draws-count-as-cards-drawn-this-way.md.
+  Common.bindObjects resolving mCounted (Foldable.concatMap snd drawn)
   -- CR 121.1 / 608.2c: the players who drew a card this way, read off the
   -- turn's draw tally, which a replacement's draws (CR 614.11a) write and a
   -- replaced draw (CR 614.6) does not: Cut a Deal's rulings, proved by

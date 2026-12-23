@@ -228,17 +228,38 @@
                           "quantity": {
                             "type": "Literal",
                             "value": 1
-                          }
+                          },
+                          "slot": "tokens"
                         }
-                      }
-                    ]
-                  },
-                  {
-                    "effects": [
+                      },
                       {
-                        "type": "ArmDelayedTrigger",
+                        "type": "ForEachNumber",
                         "value": {
-                          "name": "pump when you do"
+                          "body": [
+                            {
+                              "type": "ArmDelayedTrigger",
+                              "value": {
+                                "name": "pump when you do"
+                              }
+                            }
+                          ],
+                          "slot": "occurrence",
+                          "upTo": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "HasName",
+                                "value": "Food Token"
+                              },
+                              "scope": {
+                                "type": "OverBound",
+                                "value": "tokens"
+                              }
+                            }
+                          }
                         }
                       }
                     ]

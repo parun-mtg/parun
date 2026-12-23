@@ -205,28 +205,43 @@
                           "quantity": {
                             "type": "Literal",
                             "value": 1
+                          },
+                          "slot": "tokens"
+                        }
+                      },
+                      {
+                        "type": "ForEachNumber",
+                        "value": {
+                          "body": [
+                            {
+                              "type": "ArmDelayedTrigger",
+                              "value": {
+                                "name": "opponent's treasure when you do"
+                              }
+                            }
+                          ],
+                          "slot": "occurrence",
+                          "upTo": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "HasName",
+                                "value": "Treasure Token"
+                              },
+                              "scope": {
+                                "type": "OverBound",
+                                "value": "tokens"
+                              }
+                            }
                           }
                         }
                       }
                     ],
                     "optionality": {
                       "type": "Optional"
-                    }
-                  },
-                  {
-                    "effects": [
-                      {
-                        "type": "ArmDelayedTrigger",
-                        "value": {
-                          "name": "opponent's treasure when you do"
-                        }
-                      }
-                    ],
-                    "ifTaken": {
-                      "type": "AnyTaken",
-                      "value": [
-                        0
-                      ]
                     }
                   }
                 ]

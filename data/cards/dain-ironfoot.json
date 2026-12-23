@@ -151,13 +151,37 @@
                             "type": "Literal",
                             "value": 1
                           },
-                          "slot": "axe"
+                          "slot": "axes"
                         }
                       },
                       {
-                        "type": "ArmDelayedTrigger",
+                        "type": "ForEach",
                         "value": {
-                          "name": "attach it when you do"
+                          "body": [
+                            {
+                              "type": "ArmDelayedTrigger",
+                              "value": {
+                                "name": "attach it when you do"
+                              }
+                            }
+                          ],
+                          "ref": {
+                            "type": "EachMatching",
+                            "value": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "IsBound",
+                                  "value": "axes"
+                                },
+                                {
+                                  "type": "HasName",
+                                  "value": "Axe"
+                                }
+                              ]
+                            }
+                          },
+                          "slot": "axe"
                         }
                       }
                     ]

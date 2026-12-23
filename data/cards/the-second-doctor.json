@@ -106,6 +106,7 @@
                             {
                               "type": "Draw",
                               "value": {
+                                "counted": "drawn",
                                 "player": {
                                   "type": "InSlot",
                                   "value": "drawer"
@@ -113,8 +114,7 @@
                                 "quantity": {
                                   "type": "InSlot",
                                   "value": "number"
-                                },
-                                "slot": "drawn"
+                                }
                               }
                             },
                             {

@@ -2905,7 +2905,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         -- quantity which aims an inner number at the one object a slot names.
         -- Nothing about the opcode matters: what is on trial is the atom inside
         -- the number.
-        counting quantity = Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) quantity Nothing Nothing)
+        counting quantity = Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) quantity Nothing Nothing Nothing)
         dealing dealer quantity = Effect.DealDamage (DealDamage.MkDealDamage (Seq.singleton (DamagePart.MkDamagePart (ObjectRef.InSlot elsewhereSlot) quantity)) (Just dealer) Nothing Nothing Nothing Nothing Nothing False)
         against slot = Quantity.Type.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.Type.Measure Measure.Power))
         -- The corpus half of the number leg: does any card read ANY slot inside a
@@ -3231,7 +3231,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- The counting half, on Dimir Strandcatcher with its filter loosened.
     catcher <- S.printingOf s registry "Dimir Strandcatcher"
     let arrivals = filter (\count -> case Count.Type.scope count of Scope.InHistory (EventShape.CardArrivedIn _) -> True; _ -> False) (CardSpec.cardCounts (S.combinedFace catcher))
-        counting count = (CardSpec.vanillaFace "Counter" creature) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger (TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Graveyard)) (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Count count) Nothing Nothing))]}
+        counting count = (CardSpec.vanillaFace "Counter" creature) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger (TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Graveyard)) (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Count count) Nothing Nothing Nothing))]}
     Spec.assertEqWith s "Dimir Strandcatcher's count asks for a card" (fmap (admitsNonCardArrival . counting) arrivals) [False]
     Spec.assertEqWith s "and excluding only tokens it is rejected" (fmap (\count -> admitsNonCardArrival (counting count {Count.Type.filter = notToken})) arrivals) [True]
   -- Unprinted: a sacrifice trigger narrowed to SacrificeCause.Ordinary, and a
@@ -3875,6 +3875,36 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "Shrouded Lore's Repeat is refused exactly when doctored with an opponent paying"
       (fmap (\doctor -> fmap (offends . Effect.Repeat . doctor) lore) [id, opponentPays])
       [[False], [True]]
+  -- CR 603.12a: a "when you do" after a creation triggers once for each time
+  -- the tokens it names were made, so one armed bare, next after the creation,
+  -- triggers once whatever a replacement made of it (Ajani, Nacatl Avenger's
+  -- 2024-06-07 ruling). A card loops the arm over its tokens instead. A clause
+  -- with a choice or a cost of its own hangs its arm on that (Lithobraking).
+  Spec.it s "CR 603.12a no card arms a when-you-do bare after a creation" $ do
+    let creates effect = case effect of
+          Effect.Create {} -> True
+          Effect.CreateCopy {} -> True
+          _ -> False
+        bare face effect = case effect of
+          Effect.ArmDelayedTrigger arm -> fmap TriggeredAbility.condition (Map.lookup (ArmDelayedTrigger.name arm) (Face.delayedAbilities face)) == Just TriggerCondition.Reflexive
+          _ -> False
+        -- Each instruction, and whether it goes straight on from the one before.
+        goingOn clause =
+          let first = Clause.optionality clause == Optionality.Mandatory && Maybe.isNothing (Clause.payGate clause)
+           in zip (first : List.repeat True) (Foldable.toList (Clause.effects clause))
+        offendsIn face clauses =
+          let run = Foldable.concatMap goingOn clauses
+           in Foldable.or (zipWith (\(_, before) (on, after) -> on && creates before && bare face after) run (drop 1 run))
+        offends face = Foldable.any (Foldable.any (offendsIn face . Foldable.toList . Mode.clauses) . Modal.modes) (CardSpec.faceModals face)
+        offenders = filter (CardSpec.anyFace offends . Printing.card . fst) pool
+    Spec.assertEqWith s "every when-you-do after a creation counts its tokens" (fmap (S.nameOf . Printing.card . fst) offenders) []
+    trick <- S.combinedFace <$> S.printingOf s registry "Faebloom Trick"
+    let unlooped effect = case effect of
+          Effect.ForEachNumber loop -> ForEachNumber.body loop
+          _ -> Seq.singleton effect
+        overClause clause = clause {Clause.effects = Foldable.foldMap unlooped (Clause.effects clause)}
+        doctored = trick {Face.spell = (Face.spell trick) {Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap overClause (Mode.clauses mode)}) (Modal.modes (Face.spell trick))}}
+    Spec.assertEqWith s "Faebloom Trick is refused exactly when its arm leaves the loop" (fmap offends [trick, doctored]) [False, True]
   -- CR 509.4's rider is a rule about entering the BATTLEFIELD, so on any other
   -- destination it is inert card data. Both opcodes read it and both apply it --
   -- Parun.Engine.Resolve's Create arm hands its tokens to
@@ -5472,7 +5502,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let planted direction =
           (CardSpec.vanillaFace "Planted" CardSpec.instantLine)
             { Face.spell =
-                Mint.oneMode (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.DamageDealtThisTurn (ObjectDamage.MkObjectDamage direction Nothing Nothing (Just (PlayerRef.Relative PlayerRelation.You)))) Nothing Nothing)))
+                Mint.oneMode (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.DamageDealtThisTurn (ObjectDamage.MkObjectDamage direction Nothing Nothing (Just (PlayerRef.Relative PlayerRelation.You)))) Nothing Nothing Nothing)))
             }
     Spec.assertBool s (not ((damageRecipientOffends . CardSpec.survey) (planted DamageDirection.DealtBy))) "recipient players beside DealtBy are accepted"
     Spec.assertBool s ((damageRecipientOffends . CardSpec.survey) (planted DamageDirection.DealtTo)) "recipient players beside DealtTo are rejected"
@@ -5507,7 +5537,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- The REJECTING direction, against planted faces: each tally over each turn.
   Spec.it s "the lint itself catches a tally window nothing prints" $ do
     let you = PlayerRef.Relative PlayerRelation.You
-        planted quantity = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton (Effect.Draw (Draw.MkDraw you quantity Nothing Nothing)))}
+        planted quantity = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton (Effect.Draw (Draw.MkDraw you quantity Nothing Nothing Nothing)))}
         drawn which = planted (Quantity.Type.Tallied (TurnTally.CardsDrawn which) you)
         lost which = planted (Quantity.Type.LifeChanged (LifeTally.MkLifeTally you LifeDirection.Lost which))
         cast which = planted (Quantity.Type.SpellsCast (SpellTally.MkSpellTally you which))
@@ -5540,7 +5570,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let putter = Filter.Type.HeldByRecipient Holder.Putter
         arrivals = Scope.InHistory (EventShape.CardArrivedIn (CardArrivedIn.MkCardArrivedIn Zone.Battlefield Set.empty WhichTurn.ThisTurn))
         battlefield = Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))
-        planted scope = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Count (Count.Type.MkCount scope putter Aggregation.Members)) Nothing Nothing)))}
+        planted scope = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Count (Count.Type.MkCount scope putter Aggregation.Members)) Nothing Nothing Nothing)))}
     Spec.assertEqWith s "accepted over arrivals, rejected over the battlefield" (fmap (putterOffends . CardSpec.survey . planted) [arrivals, battlefield]) [False, True]
   -- CR 508.1a / 509.1a, swept over the pool. See combatWindowOffends.
   Spec.it s "CR 508.1a no card writes a combat-declaration window nothing prints" $ do
@@ -5550,7 +5580,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- with a player ability doctored to AttackedYou's scope.
   Spec.it s "the lint itself catches a combat-declaration window nothing prints" $ do
     let you = PlayerRef.Relative PlayerRelation.You
-        declared during declarations = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton (Effect.Draw (Draw.MkDraw you (Quantity.Type.DeclaredDuring during (Set.fromList declarations) you) Nothing Nothing)))}
+        declared during declarations = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton (Effect.Draw (Draw.MkDraw you (Quantity.Type.DeclaredDuring during (Set.fromList declarations) you) Nothing Nothing Nothing)))}
         both = [CombatPart.Attacker, CombatPart.Blocker]
         host = Foldable.find (not . Foldable.null . Face.playerAbilities) (fmap CardSpec.surveyedFace (Foldable.concatMap snd pool))
         attackedYou during face = face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.scope = PlayerScope.AttackedYou during (Set.singleton AttackTargetKind.OfPlayer)}) (Face.playerAbilities face)}
@@ -5987,7 +6017,7 @@ scopePlantings scope =
       tally = KeywordTally.MkKeywordTally scope (Filter.Type.And [])
       spell effect = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton effect)}
       pick = ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong (SlotName.MkSlotName (Text.pack "picked")) (Filter.Type.And []) HowMany.one Nothing (Just (OnePer.CardType (Just tally))) Set.empty you Nothing False CardSelection.ByChoice False)
-   in [ spell (Effect.Draw (Draw.MkDraw you (Quantity.Type.Count (Count.Type.MkCount scope (Filter.Type.And []) Aggregation.Members)) Nothing Nothing)),
+   in [ spell (Effect.Draw (Draw.MkDraw you (Quantity.Type.Count (Count.Type.MkCount scope (Filter.Type.And []) Aggregation.Members)) Nothing Nothing Nothing)),
         (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.keywords = Map.singleton (Keyword.Mobilize (KeywordCount.Tally tally)) 1},
         spell (Effect.Destroy (Destroy.MkDestroy pick Regenerability.Regenerable Nothing Nothing Nothing))
       ]
@@ -6594,9 +6624,10 @@ boundPlurally effect = case effect of
   -- CR 121.1's slot, whose plurality is read exactly as the mill's is:
   -- Parun.Engine.Resolve's Draw arm binds the singular shape only when one
   -- card was drawn across every drawer.
-  Effect.Draw (Draw.MkDraw player quantity mSlot _)
-    | not (takesAtMostOne player quantity) ->
-        Maybe.maybeToList mSlot
+  -- `counted` holds what a replacement drew too, so any count can fill it with
+  -- several.
+  Effect.Draw (Draw.MkDraw player quantity mSlot _ mCounted) ->
+    (Monad.guard (not (takesAtMostOne player quantity)) *> Maybe.maybeToList mSlot) <> Maybe.maybeToList mCounted
   -- No ref test: Parun.Engine.Resolve's Destroy arm writes both through
   -- bindObjectsSlot however few permanents it destroyed, so neither is
   -- ever the singular shape -- not even for "destroy target creature".

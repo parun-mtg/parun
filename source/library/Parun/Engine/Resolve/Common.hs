@@ -734,8 +734,9 @@ fallShort = State.modify' (\gs -> gs {GameState.bookkeeping = (GameState.bookkee
 --
 -- What is left are board fields an instruction writes whether or not it did
 -- anything, each skipped here by name, with the case proving it. CR 121.4's
--- drewFromEmpty, an attempted draw: the scenario "CR 121.4 Trade Route Envoy
--- drawing from an empty library puts on its counter". CR 607.2a's exiledWith
+-- drewFromEmpty, an attempted draw: a regression fence, since no card in
+-- data/cards/ hangs an "if you do" off a mandatory draw alone, and a "when you
+-- do" after one asks how many it drew (fellShort). CR 607.2a's exiledWith
 -- and CR 406.4's exilePiles, which applyEffectWith prunes after EVERY
 -- instruction while a card can leave exile off that road, so the prune of a
 -- stale key is no act: the scenarios "CR 118.12 Victimize after a token ceased
@@ -4230,7 +4231,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
         -- draw can't choose an offered draw, nor one of more cards than a limit
         -- leaves. The drawers are the executing arm's own read.
         -- data/scenarios/cant-draw's "is not offered" scenarios prove both.
-        Effect.Draw (Draw.MkDraw ref quantity _ _) ->
+        Effect.Draw (Draw.MkDraw ref quantity _ _ _) ->
           let drawers = Slots.playerRefPlayers legal resolving source controller gs ref
               offered = maybe 1 (max 1 . Integer.toNaturalSaturating) (Quantity.evaluateFor viewOf context gs resolving source quantity)
            in not (Foldable.null drawers) && Foldable.all (\drawer -> PlayerEffect.prohibitsMore LimitedAct.Draw offered drawer gs) drawers

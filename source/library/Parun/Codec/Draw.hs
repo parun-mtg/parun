@@ -19,3 +19,4 @@ codec =
       <*> Fields.required "quantity" Quantity.codec Draw.quantity
       <*> Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) Draw.slot
       <*> Fields.defaulted "drawers" Nothing (Common.maybe SlotName.codec) Draw.drawers
+      <*> Fields.defaulted "counted" Nothing (Common.maybe SlotName.codec) Draw.counted

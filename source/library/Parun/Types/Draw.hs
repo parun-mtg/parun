@@ -28,8 +28,7 @@ import qualified Parun.Types.SlotName as SlotName
 -- rule 701.20a leaves a revealed card revealed "for as long as necessary to
 -- complete the parts of the effect that card is relevant to". A draw with no
 -- reveal beside it may still COUNT what it drew, which asks nothing of the
--- cards: Temporary Truce's "for each card less than two a player draws this
--- way" is a Count over the hands of the cards the slot holds.
+-- cards, through `counted`.
 --
 -- ACROSS drawers and across the individual draws CR 121.2 breaks an instruction
 -- into, since the slot is one name and no reader is per-player. One card drawn
@@ -44,6 +43,11 @@ data Draw = MkDraw
     -- rulings count an opponent whose draw was doubled once and one whose draw
     -- was replaced not at all. `slot` cannot answer it, since CR 121.6c keeps a
     -- replacement's cards out of it. Absent for every draw nothing asks this of.
-    drawers :: Maybe SlotName.SlotName
+    drawers :: Maybe SlotName.SlotName,
+    -- | CR 121.1 / 608.2c: the slot every card "drawn this way" is remembered
+    -- under, to be counted: `slot`'s, and those the same player drew in a
+    -- replaced draw's place (CR 614.11a), which `slot` leaves out
+    -- (docs/decisions/whose-draws-count-as-cards-drawn-this-way.md).
+    counted :: Maybe SlotName.SlotName
   }
   deriving (Eq, Ord, Show)
