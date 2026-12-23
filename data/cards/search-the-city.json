@@ -55,6 +55,7 @@
           }
         },
         {
+          "checked": "OnTriggerOnly",
           "condition": {
             "type": "AnyOf",
             "value": [

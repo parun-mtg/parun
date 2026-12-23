@@ -137,6 +137,12 @@
   "note": "The Angel in alice's graveyard triggers and she gains 1; {6}{R}{R}{W}{W} then returns it to the battlefield.",
   "timeline": [
     {
+      "do": "Pass",
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
       "do": {
         "ChooseOptional": "Exercises"
       },

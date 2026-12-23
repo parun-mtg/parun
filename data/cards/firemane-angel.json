@@ -132,7 +132,6 @@
       },
       "triggeredAbilities": [
         {
-          "checked": "OnTriggerOnly",
           "condition": {
             "type": "StepBegins",
             "value": {
