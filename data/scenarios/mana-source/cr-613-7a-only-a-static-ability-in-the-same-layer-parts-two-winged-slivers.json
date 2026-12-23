@@ -1,0 +1,212 @@
+{
+  "description": "CR 613.1 a Muscle Sliver and a third Winged Sliver entered between two Winged Slivers leave them one mana source",
+  "note": "A Muscle Sliver applies in layer 7c and Winged Sliver in layer 6, so no timestamp between them orders anything, and the Winged Sliver between them is one more of the same.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Basal Sliver",
+            "label": "basal"
+          },
+          {
+            "card": "Winged Sliver",
+            "label": "wingedA"
+          },
+          {
+            "card": "Muscle Sliver",
+            "label": "muscle"
+          },
+          {
+            "card": "Winged Sliver",
+            "label": "wingedC"
+          },
+          {
+            "card": "Winged Sliver",
+            "label": "wingedB"
+          },
+          {
+            "card": "Hill Giant",
+            "label": "giant",
+            "ready": true
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Propaganda",
+            "label": "propaganda"
+          },
+          {
+            "card": "Metallic Sliver",
+            "label": "metallic"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Keywords": {
+          "object": "$metallic",
+          "keyword": {
+            "type": "Flying"
+          },
+          "count": 3
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "Attack": [
+          "$giant"
+        ]
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseManaSource",
+            "offer": {
+              "payer": "alice",
+              "cost": [
+                {
+                  "type": "Generic",
+                  "value": 2
+                }
+              ],
+              "sources": [
+                {
+                  "source": "$basal",
+                  "makes": [
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Black"
+                      },
+                      {
+                        "type": "Colored",
+                        "value": "Black"
+                      }
+                    ]
+                  ]
+                },
+                {
+                  "source": "$wingedA",
+                  "makes": [
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Black"
+                      },
+                      {
+                        "type": "Colored",
+                        "value": "Black"
+                      }
+                    ]
+                  ]
+                },
+                {
+                  "source": "$muscle",
+                  "makes": [
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Black"
+                      },
+                      {
+                        "type": "Colored",
+                        "value": "Black"
+                      }
+                    ]
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseManaSource",
+          "with": "$wingedA"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseExtraManaSource",
+          "with": null
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "check": {
+        "Keywords": {
+          "object": "$metallic",
+          "keyword": {
+            "type": "Flying"
+          },
+          "count": 2
+        }
+      }
+    }
+  ]
+}

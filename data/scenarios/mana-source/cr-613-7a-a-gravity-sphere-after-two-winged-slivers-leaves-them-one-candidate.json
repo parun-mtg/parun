@@ -1,0 +1,193 @@
+{
+  "description": "CR 613.7a two Winged Slivers with a Gravity Sphere entered after both are one mana source",
+  "note": "The other half of cr-613-7a-a-gravity-sphere-between-two-winged-slivers-parts-them: both grants are earlier than the removal, so whichever is sacrificed bob's Metallic Sliver stays grounded.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Basal Sliver",
+            "label": "basal"
+          },
+          {
+            "card": "Winged Sliver",
+            "label": "wingedA"
+          },
+          {
+            "card": "Winged Sliver",
+            "label": "wingedB"
+          },
+          {
+            "card": "Gravity Sphere",
+            "label": "sphere"
+          },
+          {
+            "card": "Hill Giant",
+            "label": "giant",
+            "ready": true
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Propaganda",
+            "label": "propaganda"
+          },
+          {
+            "card": "Metallic Sliver",
+            "label": "metallic"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Keywords": {
+          "object": "$metallic",
+          "keyword": {
+            "type": "Flying"
+          },
+          "count": 0
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "Attack": [
+          "$giant"
+        ]
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseManaSource",
+            "offer": {
+              "payer": "alice",
+              "cost": [
+                {
+                  "type": "Generic",
+                  "value": 2
+                }
+              ],
+              "sources": [
+                {
+                  "source": "$basal",
+                  "makes": [
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Black"
+                      },
+                      {
+                        "type": "Colored",
+                        "value": "Black"
+                      }
+                    ]
+                  ]
+                },
+                {
+                  "source": "$wingedA",
+                  "makes": [
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Black"
+                      },
+                      {
+                        "type": "Colored",
+                        "value": "Black"
+                      }
+                    ]
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseManaSource",
+          "with": "$wingedA"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseExtraManaSource",
+          "with": null
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "check": {
+        "Keywords": {
+          "object": "$metallic",
+          "keyword": {
+            "type": "Flying"
+          },
+          "count": 0
+        }
+      }
+    }
+  ]
+}

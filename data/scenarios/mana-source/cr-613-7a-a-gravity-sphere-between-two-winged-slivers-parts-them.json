@@ -1,0 +1,221 @@
+{
+  "description": "CR 613.7a / 605.3a two Winged Slivers with a Gravity Sphere entered between them are two mana sources",
+  "note": "Basal Sliver lets either be sacrificed for Propaganda's toll. The second's grant is later than the Sphere's removal and the first's is earlier, so sacrificing the second grounds bob's Metallic Sliver and sacrificing the first would not.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Basal Sliver",
+            "label": "basal"
+          },
+          {
+            "card": "Winged Sliver",
+            "label": "wingedA"
+          },
+          {
+            "card": "Gravity Sphere",
+            "label": "sphere"
+          },
+          {
+            "card": "Winged Sliver",
+            "label": "wingedB"
+          },
+          {
+            "card": "Hill Giant",
+            "label": "giant",
+            "ready": true
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Propaganda",
+            "label": "propaganda"
+          },
+          {
+            "card": "Metallic Sliver",
+            "label": "metallic"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Keywords": {
+          "object": "$metallic",
+          "keyword": {
+            "type": "Flying"
+          },
+          "count": 1
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "Attack": [
+          "$giant"
+        ]
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseManaSource",
+            "offer": {
+              "payer": "alice",
+              "cost": [
+                {
+                  "type": "Generic",
+                  "value": 2
+                }
+              ],
+              "sources": [
+                {
+                  "source": "$basal",
+                  "makes": [
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Black"
+                      },
+                      {
+                        "type": "Colored",
+                        "value": "Black"
+                      }
+                    ]
+                  ]
+                },
+                {
+                  "source": "$wingedA",
+                  "makes": [
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Black"
+                      },
+                      {
+                        "type": "Colored",
+                        "value": "Black"
+                      }
+                    ]
+                  ]
+                },
+                {
+                  "source": "$wingedB",
+                  "makes": [
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Black"
+                      },
+                      {
+                        "type": "Colored",
+                        "value": "Black"
+                      }
+                    ]
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseManaSource",
+          "with": "$wingedB"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseExtraManaSource",
+          "with": null
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "check": {
+        "Keywords": {
+          "object": "$metallic",
+          "keyword": {
+            "type": "Flying"
+          },
+          "count": 0
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "card": "Winged Sliver",
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      }
+    }
+  ]
+}

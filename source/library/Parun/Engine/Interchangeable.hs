@@ -29,10 +29,12 @@ import qualified Parun.Engine.Filter as Filter.Engine
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Interchangeable.Mentions as Mentions
 import qualified Parun.Engine.Keyword as Keyword.Engine
+import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection.View
 import qualified Parun.Engine.Stored as Stored
 import qualified Parun.Engine.Turn as Turn
+import qualified Parun.Engine.Vanguard as Vanguard
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.AbilityTriggered as AbilityTriggered
 import qualified Parun.Types.Acquisition as Acquisition
@@ -55,6 +57,7 @@ import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.AttackedDuring as AttackedDuring
 import qualified Parun.Types.AttackerDeclared as AttackerDeclared
 import qualified Parun.Types.BattlefieldCandidate as BattlefieldCandidate
+import qualified Parun.Types.BecameTarget as BecameTarget
 import qualified Parun.Types.Binding as Binding
 import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.BlocksDeclared as BlocksDeclared
@@ -79,6 +82,7 @@ import qualified Parun.Types.History as History
 import qualified Parun.Types.IgnoredAbility as IgnoredAbility
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LastKnown as LastKnown
+import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LoopPick as LoopPick
 import qualified Parun.Types.Mana as Mana
@@ -107,6 +111,7 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SpellWasCast as SpellWasCast
+import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.StoredKind as StoredKind
 import qualified Parun.Types.TappedToPay as TappedToPay
@@ -117,6 +122,7 @@ import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TriggeringMove as TriggeringMove
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.WhichTurn as WhichTurn
+import qualified Parun.Types.Zone as Zone
 
 -- | Whether choosing between these two objects is choosing between options the
 -- game cannot tell apart. Takes the projection rather than computing it, so a
@@ -142,8 +148,9 @@ import qualified Parun.Types.WhichTurn as WhichTurn
 --     608.2i: attacked, dealt damage, entered this turn) and the damage each
 --     dealt and was dealt, so no Filter or Quantity anywhere -- printed or
 --     stored -- answers a look-back atom differently of the two;
---     and what the log says OTHER objects did to each (actedOnBy), which a
---     relation atom reads off the other object's view.
+--     what the log says OTHER objects did to each (actedOnBy), which a
+--     relation atom reads off the other object's view; and what it says befell
+--     each that no view carries (Happened).
 --   * Nothing else may name either object: no other object (namedByAnother),
 --     no id-keyed relation (namedByRelation), and no stored row or combat
 --     assignment (namedByStored). Each of those SEARCHES for the two ids, so a
@@ -162,9 +169,10 @@ objectsAmong pcs gs candidates =
       isQuiet = quiet gs
       parents = Game.departures WhichTurn.ThisGame gs
       targeted = Game.playersTargeted gs
+      stamps = applications pcs gs
       built = Map.fromList (fmap (\oid -> (oid, lone pcs grants parents targeted gs oid)) candidates)
       loneOf oid = Maybe.fromMaybe (lone pcs grants parents targeted gs oid) (Map.lookup oid built)
-   in \a b -> a == b || (isQuiet && alike gs (loneOf a) (loneOf b))
+   in \a b -> a == b || (isQuiet && alike pcs stamps gs (loneOf a) (loneOf b))
 
 -- What objects reads of one object alone. Every field is lazy, so a pair
 -- rejected early builds no more of either than it reads.
@@ -186,8 +194,38 @@ data Lone = MkLone
     -- | Game.playersTargeted: who its triggers targeted, which "that
     -- player" reads (CR 607.1). Compared rather than searched, so two
     -- permanents whose triggers targeted the same players stay alike.
-    loneTargeted :: Map.Map (Acquisition.Acquisition, AbilityName.AbilityName) (Map.Map SlotName.SlotName (Set.Set PlayerId.PlayerId))
+    loneTargeted :: Map.Map (Acquisition.Acquisition, AbilityName.AbilityName) (Map.Map SlotName.SlotName (Set.Set PlayerId.PlayerId)),
+    loneHappened :: Happened
   }
+
+-- What the turn's log says befell one object that no Filter view carries,
+-- compared rather than searched, so twins with one history stay alike: the
+-- scenario cr-603-4-two-elves-that-each-became-tapped-once-this-turn-are-one-candidate
+-- (data/scenarios/mana-source/) proves it. Hand-kept: a new per-object read of
+-- the log owes a field here.
+data Happened = MkHappened
+  { -- | CR 608.2i: Quantity.TimesHappened's counts of its taps, attacks and
+    -- regenerations. The attacks and regenerations are regression fences.
+    times :: [Integer],
+    -- | CR 509.1h: Quantity.WasBlockedThisTurn. A regression fence.
+    becameBlocked :: Bool,
+    -- | CR 601.2c: each time it became a target, less the target itself, which
+    -- "for the first time each turn" reads (Event.Match.firstTargetingOf).
+    targetings :: [BecameTarget.BecameTarget]
+  }
+  deriving (Eq)
+
+happened :: ObjectId.ObjectId -> GameState.GameState -> Happened
+happened oid gs =
+  let events = Turn.eventsThisTurn gs
+   in MkHappened
+        { times = fmap (\reader -> Game.timesIn events reader oid) [Game.tappedOf, Game.declaredAttackerOf, Game.regeneratedOf],
+          becameBlocked = Game.wasBlockedThisTurn gs oid,
+          targetings = do
+            GameEvent.BecameTarget t <- fmap LoggedEvent.event (Foldable.toList events)
+            Monad.guard (Recipient.objectOf (BecameTarget.targeted t) == Just oid)
+            pure t {BecameTarget.targeted = Recipient.ToObject (BecameTarget.source t)}
+        }
 
 -- One object's Lone, over a projection, grant list, Game.departures map and
 -- Game.playersTargeted map taken of that same `gs`.
@@ -249,12 +287,14 @@ lone pcs grants parents targeted gs oid =
           loneNamed = namedByRelation oid gs || namedByAnother oid gs || namedByStored oid gs,
           -- The queued entries rowNames leaves unsearched, keyed by their object.
           lonePendingAttacks = fmap (\row -> (PendingEntryEffect.controller row, PendingEntryEffect.attacking row)) (filter (\row -> (PendingEntryEffect.object row == oid) && Seq.null (PendingEntryEffect.effects row)) (Foldable.toList (StoredEffects.pendingEntryEffects (GameState.stored gs)))),
-          loneTargeted = Map.findWithDefault Map.empty oid targeted
+          loneTargeted = Map.findWithDefault Map.empty oid targeted,
+          loneHappened = happened oid gs
         }
 
--- objects' answer for two distinct objects on a quiet board, from their Lones.
-alike :: GameState.GameState -> Lone -> Lone -> Bool
-alike gs x y =
+-- objects' answer for two distinct objects on a quiet board, from their Lones
+-- and the applications of that same `gs`.
+alike :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [Application] -> GameState.GameState -> Lone -> Lone -> Bool
+alike pcs stamps gs x y =
   let a = loneId x
       b = loneId y
       sameObject = case (loneObject x, loneObject y) of
@@ -324,7 +364,8 @@ alike gs x y =
         && not (loneNamed y)
         && lonePendingAttacks x == lonePendingAttacks y
         && loneTargeted x == loneTargeted y
-        && not (layeredBetween a b gs)
+        && loneHappened x == loneHappened y
+        && not (layeredBetween pcs stamps a b gs)
 
 -- CR 608.2i from the other end: which objects the turn's log, or an earlier
 -- turn's (Game.damageBeforeThisTurn), says dealt this one damage (CR
@@ -424,7 +465,8 @@ representatives pcs gs candidates =
 --     views (Filter.LeftLibraryThisTurn), where a draw shows as a look-back.
 --   * TurnRegisters.events is read here through the two Filter views objects
 --     compares, which is where a Filter's look-back atoms read it, and through
---     actedOnBy, the relations those views hold from the other end; an event
+--     actedOnBy, the relations those views hold from the other end, and
+--     Happened, which no view holds; an event
 --     the choice itself writes names whichever object was chosen, alike.
 --     Its rider triggerings are read by namedByRelation too, for the granter
 --     their ability is named for (Binding.acquiredFrom), as are the counted
@@ -613,20 +655,69 @@ unread oid =
       Mentions.melded = id
     }
 
--- CR 613.7a: an object's static abilities apply at its own timestamp, so a
--- stored layered row stamped strictly BETWEEN the two can apply after one's
--- abilities and before the other's -- and which of the two is left once the
--- other is gone can then change what the board projects. Conservative: asked
--- whether or not either object has a static ability at all.
-layeredBetween :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-layeredBetween a b gs = case (Map.lookup a (GameState.objects gs), Map.lookup b (GameState.objects gs)) of
+-- CR 613.7a: an object's static abilities apply at its own timestamp, so what
+-- is stamped strictly BETWEEN the two can apply after one's abilities and
+-- before the other's -- and which of the two is left once the other is gone can
+-- then change what the board projects. A stored layered row is asked whether or
+-- not either object has a static ability at all; another object's application
+-- only where it shares a layer with one of theirs. Conservative: two effects of
+-- one layer may still commute.
+--
+-- A twin of the pair standing between them is passed over: the same effects
+-- applied in any order are the same.
+layeredBetween :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [Application] -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
+layeredBetween pcs stamps a b gs = case (Map.lookup a (GameState.objects gs), Map.lookup b (GameState.objects gs)) of
   (Just x, Just y) ->
     let lo = min (Object.timestamp x) (Object.timestamp y)
         hi = max (Object.timestamp x) (Object.timestamp y)
         between ts = lo < ts && ts < hi
+        own = layersOf pcs gs a x <> layersOf pcs gs b y
+        -- Less what no effect's order turns on: when it arrived, which card it
+        -- is, and whether it is tapped.
+        settled obj = obj {Object.timestamp = Object.timestamp x, Object.exposed = Object.exposed x, Object.controlClock = Object.controlClock x, Object.tapped = Object.tapped x, Object.identity = Object.identity x, Object.source = Object.source x}
+        isTwin oid = Map.lookup oid pcs == Map.lookup a pcs && Projection.View.controllerOf oid gs == Projection.View.controllerOf a gs && fmap settled (Map.lookup oid (GameState.objects gs)) == Just x
+        parts application = between (appliedAt application) && Set.member (appliedIn application) own && not (isTwin (appliedBy application))
      in Foldable.any (between . ContinuousEffect.timestamp) (StoredEffects.continuousEffects (GameState.stored gs))
           || Foldable.any (between . ActiveCopy.timestamp) (StoredEffects.copyEffects (GameState.stored gs))
+          || (not (Set.null own) && Foldable.any parts stamps)
   _ -> True
+
+-- One object's effect applying in one layer, at one timestamp (CR 613.7).
+data Application = MkApplication
+  { appliedBy :: ObjectId.ObjectId,
+    appliedAt :: Timestamp.Timestamp,
+    appliedIn :: Layer.Layer
+  }
+
+-- Every object's applications but a stored continuous or copy effect's, which
+-- layeredBetween reads itself: its abilities' (CR 613.7a), its counters' (CR
+-- 613.7c), its stickers', what the rules give it, and a stored player effect's.
+-- The scenarios data/scenarios/mana-source/cr-613-* prove the abilities; the
+-- rest are regression fences.
+applications :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> [Application]
+applications pcs gs =
+  let ofAbilities (oid, obj) = fmap (MkApplication oid (Object.timestamp obj)) (Set.toList (layersOf pcs gs oid obj))
+      ofPart part = MkApplication (Projection.gSource part) (Projection.gTimestamp part) (Projection.gLayer part)
+      ofRow row = MkApplication (ActivePlayerEffect.source row) (ActivePlayerEffect.timestamp row) Layer.Rules
+   in foldMap ofAbilities (Map.toList (GameState.objects gs))
+        <> foldMap (fmap ofPart . ($ gs)) [Projection.counterGathered, Projection.stickerGathered, Projection.designationGathered, Projection.bestowGathered, Projection.castGrantGathered, Projection.encodedGathered]
+        <> fmap ofRow (Foldable.toList (StoredEffects.playerEffects (GameState.stored gs)))
+
+-- The layers an object's own static abilities apply in where it is (CR 113.6),
+-- an ability affecting players counting as CR 613.11's. Read off the abilities
+-- rather than the effects in force, so one a condition or a removal silences
+-- counts. Not a characteristic-defining one, which CR 613.3 applies first.
+layersOf :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> ObjectId.ObjectId -> Object.Object -> Set.Set Layer.Layer
+layersOf pcs gs oid obj =
+  let functions sa = case Object.zone obj of
+        Zone.Battlefield -> Projection.View.functionsFromZone Zone.Battlefield sa
+        Zone.Stack -> Projection.View.functionsFromZone Zone.Stack sa
+        Zone.Command -> Projection.statesZone Zone.Command sa || (Projection.View.functionsFromZone Zone.Command sa && Vanguard.functionsFromCommandZone oid gs)
+        zone -> Projection.statesZone zone sa
+      granted = foldMap (fmap snd . PC.grantedStaticAbilities) (Map.lookup oid pcs) <> fmap snd (Projection.View.grantedStaticAbilitiesOf oid gs)
+      statics = filter (\sa -> functions sa && not (StaticAbility.characteristicDefining sa)) (Projection.View.staticAbilitiesOf oid gs) <> fmap Projection.asGranted granted
+      rulesModifying = Foldable.any (PlayerEffect.functionsIn oid gs) (PlayerEffect.playerAbilitiesOf oid gs) || Foldable.any (not . Foldable.null . PC.grantedPlayerAbilities) (Map.lookup oid pcs)
+   in Set.fromList (foldMap (fmap Projection.layer . NonEmpty.toList . Projection.staticParts []) statics <> (Layer.Rules <$ Monad.guard rulesModifying))
 
 -- Whether the combat in progress names this object, as an attacker, a blocker
 -- or an attacked planeswalker or battle (CR 506.4, 508, 509). Positional, so
