@@ -6,7 +6,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Plus as Plus
 import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Quantity as Quantity
@@ -20,7 +20,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Plus" $ do
   -- CR 208.2: a printed 1+*. Asymmetric on purpose -- both halves are a Quantity, so a swapped codec would round-trip an equal pair.
   Spec.it s "MkPlus" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Plus.MkPlus
@@ -29,4 +29,4 @@ spec s = Spec.describe s "Parun.Codec.Plus" $ do
           }
       )
       " {\"left\":{\"type\":\"Literal\",\"value\":1},\"right\":{\"type\":\"Star\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

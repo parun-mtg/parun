@@ -8,7 +8,7 @@ import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PastActivation as PastActivation
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
@@ -43,7 +43,7 @@ spec s = Spec.describe s "Parun.Codec.PastActivation" $ do
       -- The barest printed ability: no cost, one empty mode.
       bare = ActivatedAbility.MkActivatedAbility (Cost.MkCost Nothing []) [] [] Nothing (Modal.MkModal (Seq.singleton (Mode.MkMode Seq.empty Map.empty)) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory Seq.empty) [] (Activator.Related PlayerRelation.You) Nothing Nothing Nothing Copyability.Copyable Nothing
   Spec.it s "an ability announced at one target" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PastActivation.codec
       PastActivation.MkPastActivation
@@ -57,7 +57,7 @@ spec s = Spec.describe s "Parun.Codec.PastActivation" $ do
       (" {\"activator\":2,\"source\":" <> snapshotJson 5 <> ",\"ability\":{\"cost\":{\"mana\":null},\"modal\":{\"modes\":[{}]}},\"kind\":\"NonManaAbility\",\"targets\":[" <> snapshotJson 6 <> "],\"loggedAt\":3} ")
   -- CR 605.1a: a mana ability names no target.
   Spec.it s "a mana ability" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PastActivation.codec
       PastActivation.MkPastActivation
@@ -70,4 +70,4 @@ spec s = Spec.describe s "Parun.Codec.PastActivation" $ do
         }
       (" {\"activator\":1,\"source\":" <> snapshotJson 7 <> ",\"ability\":null,\"kind\":\"ManaAbility\",\"targets\":[],\"loggedAt\":0} ")
   Spec.it s "has a schema" $
-    Common.assertHasSchema s PastActivation.codec
+    CommonSpec.assertHasSchema s PastActivation.codec

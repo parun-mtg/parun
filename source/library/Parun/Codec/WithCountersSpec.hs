@@ -9,6 +9,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.WithCounters as WithCounters
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Keyword as Keyword
@@ -19,7 +20,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.WithCounters" $ do
   -- CR 614.1c, as a modular or graft permanent enters.
   Spec.it s "one kind" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       WithCounters.codec
       (WithCounters.one CounterKind.PlusOnePlusOne (Quantity.Literal 2))
@@ -27,7 +28,7 @@ spec s = Spec.describe s "Parun.Codec.WithCounters" $ do
   -- CR 614.1c with #2314: Agent's Toolkit's several kinds as one row, ascending
   -- by kind so the encoding is canonical.
   Spec.it s "several kinds, ascending by kind" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       WithCounters.codec
       (WithCounters.MkWithCounters (Map.fromList [(CounterKind.PlusOnePlusOne, Quantity.Literal 1), (CounterKind.Keyword Keyword.Flying, Quantity.Literal 1)]))
@@ -39,4 +40,4 @@ spec s = Spec.describe s "Parun.Codec.WithCounters" $ do
       s
       (Either.isLeft (Codec.decode WithCounters.codec =<< Common.parse (Text.pack "[]")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ Common.assertHasSchema s WithCounters.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s WithCounters.codec

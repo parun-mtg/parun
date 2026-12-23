@@ -5,7 +5,7 @@ module Parun.Codec.AttackedTriggerSpec where
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AttackedTrigger as AttackedTrigger
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AttackCount as AttackCount
 import qualified Parun.Types.AttackMeasure as AttackMeasure
@@ -22,14 +22,14 @@ spec s = Spec.describe s "Parun.Codec.AttackedTrigger" $ do
   -- Lulu, Stern Guardian's "whenever an opponent attacks you": the two keys hold
   -- DIFFERENT relations, so a codec that crossed them would not round-trip.
   Spec.it s "an attacker and an attacked subject" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AttackedTrigger.codec
       (AttackedTrigger.MkAttackedTrigger (Just PlayerRelation.Opponent) (AttackedSubject.Related PlayerRelation.You (Set.singleton AttackTargetKind.OfPlayer)) Nothing)
       " {\"attacker\":\"Opponent\",\"attacked\":{\"type\":\"Related\",\"value\":{\"relation\":\"You\"}}} "
   -- Curse of Vitality's "whenever enchanted player is attacked".
   Spec.it s "no attacker writes no key" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AttackedTrigger.codec
       (AttackedTrigger.MkAttackedTrigger Nothing (AttackedSubject.NamedBySource SourcePlayer.Enchanted) Nothing)
@@ -37,9 +37,9 @@ spec s = Spec.describe s "Parun.Codec.AttackedTrigger" $ do
   -- Attuma, Atlantean Warlord's "whenever one or more Merfolk you control
   -- attack a player".
   Spec.it s "a count writes its attackers" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AttackedTrigger.codec
       (AttackedTrigger.MkAttackedTrigger (Just PlayerRelation.You) (AttackedSubject.Related PlayerRelation.AnyPlayer (Set.singleton AttackTargetKind.OfPlayer)) (Just (AttackCount.MkAttackCount AttackMeasure.Creatures 1 (Filter.HasSubtype Subtype.Merfolk))))
       " {\"attacker\":\"You\",\"attacked\":{\"type\":\"Related\",\"value\":{\"relation\":\"AnyPlayer\"}},\"attackers\":{\"floor\":1,\"filter\":{\"type\":\"HasSubtype\",\"value\":\"Merfolk\"}}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s AttackedTrigger.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AttackedTrigger.codec

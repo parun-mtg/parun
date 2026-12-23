@@ -10,7 +10,7 @@ import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.Effect as Effect
 import qualified Parun.Codec.GrantedAbility as GrantedAbility
 import qualified Parun.Codec.PrintedReplacement as PrintedReplacement
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Compares as Compares
@@ -35,7 +35,7 @@ spec s = Spec.describe s "Parun.Codec.PrintedReplacement" $ do
   let codec = PrintedReplacement.codec Card.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec))
   -- CR 604.2's unconditional case, which is every producer in the pool but one.
   Spec.it s "MkPrintedReplacement, condition elided" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( PrintedReplacement.MkPrintedReplacement
@@ -49,7 +49,7 @@ spec s = Spec.describe s "Parun.Codec.PrintedReplacement" $ do
   -- Jared Carthalion, True Heir's "while you're the monarch", the case that
   -- writes the key.
   Spec.it s "MkPrintedReplacement, condition written" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( PrintedReplacement.MkPrintedReplacement
@@ -73,7 +73,7 @@ spec s = Spec.describe s "Parun.Codec.PrintedReplacement" $ do
   -- a mistyped key as Nothing with no error, and a nameless printed replacement
   -- is one a CR 613.1f removal silently cannot reach.
   Spec.it s "MkPrintedReplacement, name written" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( PrintedReplacement.MkPrintedReplacement
@@ -88,7 +88,7 @@ spec s = Spec.describe s "Parun.Codec.PrintedReplacement" $ do
   -- reason, and the three cases above pin the absent half: an encoder that always
   -- emitted the key would rewrite every card already committed.
   Spec.it s "MkPrintedReplacement, a stated set of zones" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( PrintedReplacement.MkPrintedReplacement
@@ -99,4 +99,4 @@ spec s = Spec.describe s "Parun.Codec.PrintedReplacement" $ do
           }
       )
       " {\"effect\":{\"type\":\"DestructionR\",\"value\":{\"rewrite\":{\"type\":\"Regenerate\"}}},\"functionsFrom\":[\"Graveyard\",\"Stack\"]} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

@@ -7,7 +7,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Quantity as Quantity
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.ActivationsThisTurn as ActivationsThisTurn
@@ -108,7 +108,7 @@ import qualified Parun.Types.Zone as Zone
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   Spec.it s "Literal" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.Literal 5)
@@ -116,30 +116,30 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- CR 202.3 / 208.1: the measure on the wire as Parun.Types.Filter's Measures
   -- writes it.
   Spec.it s "Measure" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.Measure Measure.ManaValue)
       " {\"type\":\"Measure\",\"value\":\"ManaValue\"} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.Measure Measure.Power)
       " {\"type\":\"Measure\",\"value\":\"Power\"} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.Measure Measure.Toughness)
       " {\"type\":\"Measure\",\"value\":\"Toughness\"} "
   -- Alchemy's intensity, a nullary leaf.
   Spec.it s "Intensity" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       Quantity.Intensity
       " {\"type\":\"Intensity\"} "
   Spec.it s "ManaSymbolCount" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.ManaSymbolCount (ManaSymbolKind.ColoredSymbol (Just Color.Blue)))
@@ -149,19 +149,19 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- composition is where a recursive decoder loses a payload.
   Spec.it s "InSlot, bare and nested" $ do
     let slot = SlotName.MkSlotName (Text.pack "destroyed")
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.InSlot slot)
       " {\"type\":\"InSlot\",\"value\":\"destroyed\"} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.Literal 1) (Quantity.InSlot slot))))
       " {\"type\":\"Plus\",\"value\":{\"left\":{\"type\":\"Literal\",\"value\":1},\"right\":{\"type\":\"InSlot\",\"value\":\"destroyed\"}}} "
   -- CR 601.2d's part of a divided slot, InSlot's wire shape under its own tag.
   Spec.it s "Share" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.Share (SlotName.MkSlotName (Text.pack "creatures")))
@@ -169,76 +169,76 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- CR 701.4b's yes-or-no over the same slot name, whose wire shape is InSlot's
   -- and whose reading is not: this one asks whether the slot is bound at all.
   Spec.it s "WasBound" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.WasBound (SlotName.MkSlotName (Text.pack "thatBeheldObject")))
       " {\"type\":\"WasBound\",\"value\":\"thatBeheldObject\"} "
   Spec.it s "BoundCount" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.BoundCount (SlotName.MkSlotName (Text.pack "thoseAttackingCreatures")))
       " {\"type\":\"BoundCount\",\"value\":\"thoseAttackingCreatures\"} "
   Spec.it s "UniqueVowelsOnSticker" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.UniqueVowelsOnSticker (SlotName.MkSlotName (Text.pack "placed")))
       " {\"type\":\"UniqueVowelsOnSticker\",\"value\":\"placed\"} "
   Spec.it s "VotesReceived" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.VotesReceived (VotesReceived.MkVotesReceived (SlotName.MkSlotName (Text.pack "votes")) PlayerRef.Candidate))
       " {\"type\":\"VotesReceived\",\"value\":{\"slot\":\"votes\",\"player\":{\"type\":\"Candidate\"}}} "
   Spec.it s "LettersOnNameStickers" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.LettersOnNameStickers (Text.pack "o"))
       " {\"type\":\"LettersOnNameStickers\",\"value\":\"o\"} "
   Spec.it s "NameStickers, every sticker" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.NameStickers NameStickerTest.AnyNameSticker)
       " {\"type\":\"NameStickers\",\"value\":{\"type\":\"AnyNameSticker\"}} "
   -- CR 123.6d (Fight the _____ Fight).
   Spec.it s "NameStickers, by letter count" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.NameStickers (NameStickerTest.WithLetterCount (LetterCount.MkLetterCount Comparison.AtLeast 8)))
       " {\"type\":\"NameStickers\",\"value\":{\"type\":\"WithLetterCount\",\"value\":{\"comparison\":\"AtLeast\",\"letters\":8}}} "
   -- CR 123.6d (_____ _____ Rocketship).
   Spec.it s "NameStickers, beginning with the chosen letter" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.NameStickers NameStickerTest.BeginningWithChosenLetter)
       " {\"type\":\"NameStickers\",\"value\":{\"type\":\"BeginningWithChosenLetter\"}} "
   -- CR 123.8a (Ambassador Blorpityblorpboop).
   Spec.it s "PowerOfStickers, a bare tag" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       Quantity.PowerOfStickers
       " {\"type\":\"PowerOfStickers\"} "
   Spec.it s "ToughnessOfStickers, a bare tag" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       Quantity.ToughnessOfStickers
       " {\"type\":\"ToughnessOfStickers\"} "
   Spec.it s "Star" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       Quantity.Star
       " {\"type\":\"Star\"} "
   Spec.it s "Plus" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.Literal 1) Quantity.Star)))
@@ -249,26 +249,26 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- round-trip it.
   Spec.it s "Negate, over a slot read and over a literal" $ do
     let slot = SlotName.MkSlotName (Text.pack "X")
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.Arithmetic (Arithmetic.Negate (Quantity.InSlot slot)))
       " {\"type\":\"Negate\",\"value\":{\"type\":\"InSlot\",\"value\":\"X\"}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.Arithmetic (Arithmetic.Negate (Quantity.Literal (-2))))
       " {\"type\":\"Negate\",\"value\":{\"type\":\"Literal\",\"value\":-2}} "
   -- Mathemagics' 2 to the X on the wire, tagged by Quantity.
   Spec.it s "Exponentiation" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.Arithmetic (Arithmetic.Exponentiation (Exponentiation.MkExponentiation (Quantity.Literal 2) (Quantity.InSlot (SlotName.MkSlotName (Text.pack "X"))))))
       " {\"type\":\"Exponentiation\",\"value\":{\"base\":{\"type\":\"Literal\",\"value\":2},\"exponent\":{\"type\":\"InSlot\",\"value\":\"X\"}}} "
   -- Rush of Blood's floored X on the wire.
   Spec.it s "NonNegative, over a measure" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.Arithmetic (Arithmetic.NonNegative (Quantity.Measure Measure.Power)))
@@ -276,7 +276,7 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- Quantity.Count's arm is tagged here and nowhere else: Parun.Codec.Count
   -- writes a bare object, so a Count payload can never be double-tagged.
   Spec.it s "Count is tagged by Quantity, and the payload is Count's bare object" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       ( Quantity.Count
@@ -290,7 +290,7 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- Greatest's payload is a whole Quantity rather than a nullary tag, so a
   -- per-member quantity that is itself a Count has to round-trip.
   Spec.it s "Greatest round-trips a nested Count payload" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       ( Quantity.Count
@@ -313,33 +313,33 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- is the Relative arm; the InSlot arm below is the one a recursive decoder
   -- could lose a payload through, so both are round-tripped.
   Spec.it s "LifeTotal, relative and from a slot" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.LifeTotal (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"LifeTotal\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.LifeTotal (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
       " {\"type\":\"LifeTotal\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
   -- CR 103.4, LifeTotal's wire shape: Resolute Archangel's "your".
   Spec.it s "StartingLifeTotal" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.StartingLifeTotal (StartingLifeTotal.MkStartingLifeTotal (PlayerRef.Relative PlayerRelation.You) LifeStart.AsGameBegan))
       " {\"type\":\"StartingLifeTotal\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
   -- CR 500.1: Sengir, the Dark Baron's "that player's life total as the turn began".
   Spec.it s "StartingLifeTotal as the turn began" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.StartingLifeTotal (StartingLifeTotal.MkStartingLifeTotal (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer"))) LifeStart.AsTurnBegan))
       " {\"type\":\"StartingLifeTotal\",\"value\":{\"player\":{\"type\":\"InSlot\",\"value\":\"thatPlayer\"},\"start\":\"AsTurnBegan\"}} "
   -- CR 103.2a, StartingLifeTotal's wire shape: Whtz, the Bibliophile's "you".
   Spec.it s "StartingDeckSize" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.StartingDeckSize (PlayerRef.Relative PlayerRelation.You))
@@ -349,12 +349,12 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- is the Relative arm; the InSlot arm beside it is the one a recursive decoder
   -- could lose a payload through, so both are round-tripped, as LifeTotal's are.
   Spec.it s "IsMonarch, relative and from a slot" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.IsMonarch (Crowned.MkCrowned (SoleDesignation.Crown Crown.Monarch) (PlayerRef.Relative PlayerRelation.You)))
       " {\"type\":\"IsMonarch\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.IsMonarch (Crowned.MkCrowned (SoleDesignation.Crown Crown.HeadChef) (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target")))))
@@ -363,24 +363,24 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- reference. Both marks are round-tripped, since the tag that separates them
   -- rides the payload rather than the arm.
   Spec.it s "HasPlayerDesignation, both marks" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.HasPlayerDesignation (PlayerDesignationTally.MkPlayerDesignationTally (PlayerRef.Relative PlayerRelation.You) PlayerDesignation.CitysBlessing))
       " {\"type\":\"HasPlayerDesignation\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"designation\":\"CitysBlessing\"}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.HasPlayerDesignation (PlayerDesignationTally.MkPlayerDesignationTally (PlayerRef.Relative PlayerRelation.You) PlayerDesignation.EnduringStory))
       " {\"type\":\"HasPlayerDesignation\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"designation\":\"EnduringStory\"}} "
   Spec.it s "HasDaytime" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.HasDaytime Daytime.Night)
       " {\"type\":\"HasDaytime\",\"value\":\"Night\"} "
   Spec.it s "OnEventTeam" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.OnEventTeam (EventTeamTally.MkEventTeamTally (PlayerRef.Relative PlayerRelation.You) EventTeam.Cloudspire))
@@ -389,12 +389,12 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- Caverns' gate is the Relative arm, and the InSlot arm beside it is the one a
   -- recursive decoder could lose a payload through.
   Spec.it s "IsStartingPlayer, relative and from a slot" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.IsStartingPlayer (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"IsStartingPlayer\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.IsStartingPlayer (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
@@ -403,38 +403,38 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- Paladin Class' "during your turn" is the Relative arm, and the InSlot arm
   -- beside it is the one a recursive decoder could lose a payload through.
   Spec.it s "IsActivePlayer, relative and from a slot" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.IsActivePlayer (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"IsActivePlayer\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.IsActivePlayer (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
       " {\"type\":\"IsActivePlayer\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
   -- Starting Town's "your first, second, or third turn of the game".
   Spec.it s "TurnsBegun" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.TurnsBegun TurnKind.AnyTurn (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"TurnsBegun\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
   -- H.M.S. Bounty's "haven't begun an extra turn this game".
   Spec.it s "ExtraTurnsBegun" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.TurnsBegun TurnKind.ExtraTurn (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"ExtraTurnsBegun\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
   Spec.it s "IsFirstTurnOfGame is nullary" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.TurnIs TurnTrait.FirstOfGame)
       " {\"type\":\"IsFirstTurnOfGame\"} "
   Spec.it s "IsExtraTurn is nullary" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.TurnIs TurnTrait.Extra)
@@ -443,19 +443,19 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- nothing else, the object it is asked of riding the evaluation rather than a
   -- reference -- so this is Power's shape rather than IsMonarch's.
   Spec.it s "HasDesignation Renowned" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.HasDesignation Designation.Renowned)
       " {\"type\":\"HasDesignation\",\"value\":\"Renowned\"} "
   Spec.it s "HasDesignation Monstrous" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.HasDesignation Designation.Monstrous)
       " {\"type\":\"HasDesignation\",\"value\":\"Monstrous\"} "
   Spec.it s "HasDesignation Suspected" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.HasDesignation Designation.Suspected)
@@ -463,19 +463,19 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- CR 701.37c: the same designation on the wire, asking the NUMBER rather than
   -- the membership.
   Spec.it s "DesignationValue Monstrous" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.DesignationValue Designation.Monstrous)
       " {\"type\":\"DesignationValue\",\"value\":\"Monstrous\"} "
   Spec.it s "StoredResultsOfSameValue" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       Quantity.StoredResultsOfSameValue
       " {\"type\":\"StoredResultsOfSameValue\"} "
   Spec.it s "ItsDieResult" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       Quantity.ItsDieResult
@@ -483,13 +483,13 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- CR 717.2b: the object's LEVEL, also with nothing on the wire, and also not a
   -- member of Parun.Types.Designation -- rule 717.2b's designation is a number.
   Spec.it s "ClassLevel" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       Quantity.ClassLevel
       " {\"type\":\"ClassLevel\"} "
   Spec.it s "WasForetold" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       Quantity.WasForetold
@@ -497,7 +497,7 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- CR 702.104b, with nothing on the wire: the object is whichever one the
   -- quantity is evaluated against.
   Spec.it s "TributeWasPaid" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       Quantity.TributeWasPaid
@@ -506,7 +506,7 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- costs is asked about is the whole of what the card names, the object being
   -- whichever one the quantity is evaluated against.
   Spec.it s "TimesPaid" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.TimesPaid (KeywordDesignator.OfKeyword (Keyword.Kicker (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) []))))
@@ -515,17 +515,17 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- two families, so a payload codec that ignored its argument cannot
   -- round-trip them, and one whole keyword.
   Spec.it s "CastUsing" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.CastUsing (KeywordDesignator.OfFamily KeywordFamily.Evoke))
       " {\"type\":\"CastUsing\",\"value\":{\"type\":\"OfFamily\",\"value\":\"Evoke\"}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.CastUsing (KeywordDesignator.OfFamily KeywordFamily.Escape))
       " {\"type\":\"CastUsing\",\"value\":{\"type\":\"OfFamily\",\"value\":\"Escape\"}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.CastUsing (KeywordDesignator.OfKeyword Keyword.Retrace))
@@ -535,65 +535,65 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- of what this arm adds and a payload codec that ignored its argument would
   -- round-trip one of them alone.
   Spec.it s "TagWasSpent" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.TagWasSpent (ProductionTag.Supertype Supertype.Snow))
       " {\"type\":\"TagWasSpent\",\"value\":{\"Supertype\":\"Snow\"}} "
   Spec.it s "TagWasSpent Treasure" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.TagWasSpent (ProductionTag.Subtype Subtype.Treasure))
       " {\"type\":\"TagWasSpent\",\"value\":{\"Subtype\":\"Treasure\"}} "
   -- CR 107.4h with CR 202.2, the arm above's tag on a different wire word.
   Spec.it s "ChosenNumber" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.ChosenNumber Nothing)
       " {\"type\":\"ChosenNumber\"} "
   -- CR 608.2d: one player's number, the arm above's tag with a value.
   Spec.it s "ChosenNumber by a player" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.ChosenNumber (Just PlayerRef.Candidate))
       " {\"type\":\"ChosenNumber\",\"value\":{\"type\":\"Candidate\"}} "
   Spec.it s "NotedNumber" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.NotedNumber NoteReading.Latest)
       " {\"type\":\"NotedNumber\",\"value\":{\"type\":\"Latest\"}} "
   Spec.it s "ChosenSubtypes" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       Quantity.ChosenSubtypes
       " {\"type\":\"ChosenSubtypes\"} "
   Spec.it s "ChosenColorsItIs" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       Quantity.ChosenColorsItIs
       " {\"type\":\"ChosenColorsItIs\"} "
   Spec.it s "TagWasSpentOfOwnColor" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.TagWasSpentOfOwnColor (ProductionTag.Supertype Supertype.Snow))
       " {\"type\":\"TagWasSpentOfOwnColor\",\"value\":{\"Supertype\":\"Snow\"}} "
   -- CR 107.1: Drain Life's gain under its limits, through Quantity's own arm.
   Spec.it s "AtMost" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.AtMost (AtMost.MkAtMost (Quantity.InSlot (SlotName.MkSlotName (Text.pack "dealt"))) (Quantity.Literal 3 :| [])))
       " {\"type\":\"AtMost\",\"value\":{\"quantity\":{\"type\":\"InSlot\",\"value\":\"dealt\"},\"limits\":[{\"type\":\"Literal\",\"value\":3}]}} "
   -- CR 702.191a's amount.
   Spec.it s "ManaSpent" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.ManaSpent ManaSpent.Total)
@@ -601,31 +601,31 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- CR 111.6 and CR 509.1g, with nothing on the wire for WasForetold's reason: the
   -- object is whichever one the quantity is evaluated against.
   Spec.it s "WasToken" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       Quantity.WasToken
       " {\"type\":\"WasToken\"} "
   Spec.it s "WasAttacking" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.WasAttacking Nothing)
       " {\"type\":\"WasAttacking\"} "
   Spec.it s "WasAttacking, alone" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.WasAttacking (Just AloneAmong.EveryAttacker))
       " {\"type\":\"WasAttacking\",\"value\":\"EveryAttacker\"} "
   Spec.it s "WasBlocking" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.WasBlocking BlockCompany.AnyCompany)
       " {\"type\":\"WasBlocking\"} "
   Spec.it s "WasBlocking, alone" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.WasBlocking BlockCompany.Alone)
@@ -633,46 +633,46 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- CR 702.30a's echo window, which carries a PlayerRef where the three above
   -- carry nothing.
   Spec.it s "ControlGainedSinceLastUpkeep" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.ControlGained ControlWindow.SinceLastUpkeep (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"ControlGainedSinceLastUpkeep\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
   -- Erg Raiders' window, the same constructor under its other tag.
   Spec.it s "ControlGainedThisTurn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.ControlGained ControlWindow.ThisTurn (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"ControlGainedThisTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
   -- CR 305.1 / 601.2a's play, the same shape.
   Spec.it s "PlayedBy" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.PlayedBy (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer"))))
       " {\"type\":\"PlayedBy\",\"value\":{\"type\":\"InSlot\",\"value\":\"thatPlayer\"}} "
   -- CR 120.1's damage total, on the wire the same way and for the same reason.
   Spec.it s "DamageDealtThisTurn, to and by" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.DamageDealtThisTurn (ObjectDamage.MkObjectDamage DamageDirection.DealtTo Nothing Nothing Nothing))
       " {\"type\":\"DamageDealtThisTurn\",\"value\":{\"direction\":\"DealtTo\"}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.DamageDealtThisTurn (ObjectDamage.MkObjectDamage DamageDirection.DealtBy Nothing Nothing Nothing))
       " {\"type\":\"DamageDealtThisTurn\",\"value\":{\"direction\":\"DealtBy\"}} "
   -- CR 509.1h's status as a look-back, on the wire the same way again.
   Spec.it s "WasBlockedThisTurn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       Quantity.WasBlockedThisTurn
       " {\"type\":\"WasBlockedThisTurn\"} "
   Spec.it s "Convokers" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       Quantity.Convokers
@@ -680,12 +680,12 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- CR 122.1, with BOTH halves on the wire: a PlayerRef saying whose and a
   -- PlayerCounterKind saying which. Rule 729.1's reading is the Relative one.
   Spec.it s "PlayerCounters, relative and from a slot" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally (PlayerRef.Relative PlayerRelation.You) (Just PlayerCounterKind.Rad)))
       " {\"type\":\"PlayerCounters\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"kind\":\"Rad\"}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) (Just PlayerCounterKind.Experience)))
@@ -695,23 +695,23 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- two-colour one beside it is CR 700.5's second sentence, which no card in
   -- data/cards prints yet and which the set is the whole reason for.
   Spec.it s "Devotion, to one colour and to two" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.Devotion (Devotion.MkDevotion (PlayerRef.Relative PlayerRelation.You) (DevotionColors.Listed (Set.singleton Color.Red))))
       " {\"type\":\"Devotion\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"colors\":{\"type\":\"Listed\",\"value\":[\"Red\"]}}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.Devotion (Devotion.MkDevotion (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) (DevotionColors.Listed (Set.fromList [Color.Black, Color.Green]))))
       " {\"type\":\"Devotion\",\"value\":{\"player\":{\"type\":\"InSlot\",\"value\":\"target\"},\"colors\":{\"type\":\"Listed\",\"value\":[\"Black\",\"Green\"]}}} "
   Spec.it s "PartySize, relative and from a slot" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.PartySize (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"PartySize\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.PartySize (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
@@ -722,12 +722,12 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- counter) is round-tripped too, since that is the one a recursive decoder
   -- could lose.
   Spec.it s "ObjectCounters, a plain kind and a payload-bearing one" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.ObjectCounters CounterKind.PlusOnePlusOne)
       " {\"type\":\"ObjectCounters\",\"value\":{\"type\":\"PlusOnePlusOne\"}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.ObjectCounters (CounterKind.Keyword Keyword.Flying))
@@ -738,13 +738,13 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- Parun.JsonCodec.Arm's tag function forces a constructor's TAG and not its arm,
   -- so a missing arm is a decode failure rather than a compile error.
   Spec.it s "ObjectCountersOfAnyKind, a bare tag" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       Quantity.ObjectCountersOfAnyKind
       " {\"type\":\"ObjectCountersOfAnyKind\"} "
   Spec.it s "CountersMovedThisTurn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.CountersMovedThisTurn (CounterMotion.Put PlayerRelation.You) (Just CounterKind.PlusOnePlusOne))
@@ -754,17 +754,17 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- InSlot arm beside it is the one a recursive decoder could lose a payload
   -- through, as LifeTotal's and IsMonarch's are.
   Spec.it s "OpponentsAttacked, relative and from a slot, each window" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.OpponentsAttacked AttackWindow.ThisCombat (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"OpponentsAttackedThisCombat\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.OpponentsAttacked AttackWindow.ThisCombat (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
       " {\"type\":\"OpponentsAttackedThisCombat\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.OpponentsAttacked AttackWindow.ThisTurn (PlayerRef.Relative PlayerRelation.You))
@@ -772,12 +772,12 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- CR 508.1a, on OpponentsAttacked's terms: a PlayerRef and nothing else, with
   -- the same recursive-decoder pair. Mardu Skullhunter's is the Relative arm.
   Spec.it s "AttackersDeclaredThisTurn, relative and from a slot" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.AttackersDeclaredThisTurn (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"AttackersDeclaredThisTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.AttackersDeclaredThisTurn (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
@@ -785,17 +785,17 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- Giant Turtle's and Shape of the Wiitigo's windowed reads, and Avenge's
   -- last-turn read, a PlayerRef alone.
   Spec.it s "DeclaredDuring and AttackersInTheirLastTurn" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.DeclaredDuring AttackedDuring.TheirLastTurn (Set.singleton CombatPart.Attacker) (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"DeclaredDuring\",\"value\":{\"during\":\"TheirLastTurn\",\"parts\":[\"Attacker\"],\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.DeclaredDuring AttackedDuring.SinceTheirLastUpkeep (Set.fromList [CombatPart.Blocker, CombatPart.BlockedCreature]) (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"DeclaredDuring\",\"value\":{\"during\":\"SinceTheirLastUpkeep\",\"parts\":[\"Blocker\",\"BlockedCreature\"],\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.AttackersInTheirLastTurn (PlayerRef.Relative PlayerRelation.You))
@@ -806,33 +806,33 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- OpponentsAttacked's is.
   Spec.it s "CardsDiscarded this turn, relative and from a slot" $ do
     let anyDiscard = TurnTally.CardsDiscarded (DiscardTally.MkDiscardTally DiscardWay.AnyDiscard (Filter.And []) WhichTurn.ThisTurn)
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.Tallied anyDiscard (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"CardsDiscarded\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.Tallied anyDiscard (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
       " {\"type\":\"CardsDiscarded\",\"value\":{\"player\":{\"type\":\"InSlot\",\"value\":\"target\"}}} "
   -- CR 702.29c: Yidaro, Wandering Monster's cycles of a named card this game.
   Spec.it s "CardsDiscarded cycled, named, this game" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.Tallied (TurnTally.CardsDiscarded (DiscardTally.MkDiscardTally DiscardWay.Cycled (Filter.HasName (CardName.MkCardName (Text.pack "Yidaro, Wandering Monster"))) WhichTurn.ThisGame)) (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"CardsDiscarded\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"way\":\"Cycled\",\"filter\":{\"type\":\"HasName\",\"value\":\"Yidaro, Wandering Monster\"},\"turn\":\"ThisGame\"}} "
   -- CR 121.1: this turn's draws omit the turn.
   Spec.it s "CardsDrawn this turn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.Tallied (TurnTally.CardsDrawn WhichTurn.ThisTurn) (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"CardsDrawn\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
   -- Mine Is the Only Truth's "you drew a card last turn".
   Spec.it s "CardsDrawn last turn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.Tallied (TurnTally.CardsDrawn WhichTurn.LastTurn) (PlayerRef.Relative PlayerRelation.You))
@@ -840,21 +840,21 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- CR 603.1b / 608.2i: the acts, as a set, beside the player. Surveillance
   -- Phantasm's scry and surveil.
   Spec.it s "ActionsDoneThisTurn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.Tallied (TurnTally.ActionsDone (Set.fromList [PlayerAction.Scry, PlayerAction.Surveil])) (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"ActionsDoneThisTurn\",\"value\":{\"actions\":[\"Scry\",\"Surveil\"],\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
   -- CR 700.17, a PlayerRef and nothing else on the wire. The Caretaker's.
   Spec.it s "DilemmasFacedThisTurn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.Tallied TurnTally.DilemmasFaced (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"DilemmasFacedThisTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
   -- CR 700.13, DilemmasFacedThisTurn's terms. Nimble Brigand's.
   Spec.it s "CrimesCommittedThisTurn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.Tallied TurnTally.CrimesCommitted (PlayerRef.Relative PlayerRelation.You))
@@ -862,19 +862,19 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- CR 305.2a, on DilemmasFacedThisTurn's terms. Fastbond's excludes no
   -- origin, Spider-Man 2099's your hand.
   Spec.it s "LandsPlayedThisTurn" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.Tallied (TurnTally.LandsPlayed Set.empty) (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"LandsPlayedThisTurn\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.Tallied (TurnTally.LandsPlayed (Set.singleton Zone.Hand)) (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"LandsPlayedThisTurn\",\"value\":{\"excluding\":[\"Hand\"],\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
   -- CR 107.14 / 122.1, Izzet Generatorium's.
   Spec.it s "CountersLostThisTurn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.Tallied (TurnTally.CountersLost PlayerCounterKind.Energy) (PlayerRef.Relative PlayerRelation.You))
@@ -882,12 +882,12 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- CR 119.3: the tally's record, whose own spec covers its fields. Fortifying
   -- Draught's is this turn's gain; First Response's last turn's loss.
   Spec.it s "LifeChanged" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.LifeChanged LifeTally.MkLifeTally {LifeTally.player = PlayerRef.Relative PlayerRelation.You, LifeTally.direction = LifeDirection.Gained, LifeTally.turn = WhichTurn.ThisTurn})
       " {\"type\":\"LifeChanged\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"direction\":\"Gained\"}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.LifeChanged LifeTally.MkLifeTally {LifeTally.player = PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target")), LifeTally.direction = LifeDirection.Lost, LifeTally.turn = WhichTurn.LastTurn})
@@ -896,17 +896,17 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- is the Relative arm over Opponent with no kind; Tymna the Weaver's narrows it
   -- to CR 510.2's combat damage; Command the Stage's reads last turn.
   Spec.it s "PlayersDealtDamage, any damage, combat damage and last turn" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.PlayersDealtDamage DamageTally.MkDamageTally {DamageTally.dealt = DealtDamage.MkDealtDamage {DealtDamage.recipient = PlayerRef.Relative PlayerRelation.Opponent, DealtDamage.kind = Nothing, DealtDamage.by = Nothing}, DamageTally.turn = WhichTurn.ThisTurn})
       " {\"type\":\"PlayersDealtDamage\",\"value\":{\"recipient\":{\"type\":\"Relative\",\"value\":\"Opponent\"}}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.PlayersDealtDamage DamageTally.MkDamageTally {DamageTally.dealt = DealtDamage.MkDealtDamage {DealtDamage.recipient = PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target")), DealtDamage.kind = Just DamageKind.Combat, DealtDamage.by = Nothing}, DamageTally.turn = WhichTurn.ThisTurn})
       " {\"type\":\"PlayersDealtDamage\",\"value\":{\"recipient\":{\"type\":\"InSlot\",\"value\":\"target\"},\"kind\":\"Combat\"}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.PlayersDealtDamage DamageTally.MkDamageTally {DamageTally.dealt = DealtDamage.MkDealtDamage {DealtDamage.recipient = PlayerRef.Relative PlayerRelation.Opponent, DealtDamage.kind = Just DamageKind.Noncombat, DealtDamage.by = Nothing}, DamageTally.turn = WhichTurn.LastTurn})
@@ -915,12 +915,12 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- 702.54b X is the Relative arm over Opponent, and it must not share a tag with
   -- the tally above, which answers a different number on the same board.
   Spec.it s "DamageDealtToPlayersThisTurn, relative and from a slot" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.DamageDealtToPlayersThisTurn DealtDamage.MkDealtDamage {DealtDamage.recipient = PlayerRef.Relative PlayerRelation.Opponent, DealtDamage.kind = Just DamageKind.Noncombat, DealtDamage.by = Nothing})
       " {\"type\":\"DamageDealtToPlayersThisTurn\",\"value\":{\"kind\":\"Noncombat\",\"recipient\":{\"type\":\"Relative\",\"value\":\"Opponent\"}}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.DamageDealtToPlayersThisTurn DealtDamage.MkDealtDamage {DealtDamage.recipient = PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target")), DealtDamage.kind = Nothing, DealtDamage.by = Nothing})
@@ -928,26 +928,26 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- CR 601.2i: the tally's record. Daybreak Ranger // Nightfall Predator writes
   -- the Candidate arm last turn, Ertai's Scorn this turn.
   Spec.it s "SpellsCast" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.SpellsCast SpellTally.MkSpellTally {SpellTally.player = PlayerRef.Candidate, SpellTally.turn = WhichTurn.LastTurn})
       " {\"type\":\"SpellsCast\",\"value\":{\"player\":{\"type\":\"Candidate\"},\"turn\":\"LastTurn\"}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.SpellsCast SpellTally.MkSpellTally {SpellTally.player = PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target")), SpellTally.turn = WhichTurn.ThisTurn})
       " {\"type\":\"SpellsCast\",\"value\":{\"player\":{\"type\":\"InSlot\",\"value\":\"target\"}}} "
   -- Porcuparrot's "the number of times this creature has mutated".
   Spec.it s "TimesHappened" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.TimesHappened TimesHappened.MkTimesHappened {TimesHappened.happening = Happening.Mutated, TimesHappened.turn = WhichTurn.ThisGame})
       " {\"type\":\"TimesHappened\",\"value\":{\"happening\":{\"type\":\"Mutated\"},\"turn\":\"ThisGame\"}} "
   -- The Chain Veil's "you activate a loyalty ability of a planeswalker".
   Spec.it s "ActivationsThisTurn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       ( Quantity.ActivationsThisTurn
@@ -960,7 +960,7 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       " {\"type\":\"ActivationsThisTurn\",\"value\":{\"activator\":{\"type\":\"Relative\",\"value\":\"You\"},\"source\":{\"type\":\"HasCardType\",\"value\":\"Planeswalker\"},\"criteria\":{\"whichLoyalty\":\"LoyaltyAbility\"}}} "
   -- Free-Range Chicken's "any other total you have rolled this turn".
   Spec.it s "RollTotalsThisTurn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.RollTotalsThisTurn RollTotalsThisTurn.MkRollTotalsThisTurn {RollTotalsThisTurn.roller = PlayerRef.Relative PlayerRelation.You, RollTotalsThisTurn.total = Quantity.Literal 7})
@@ -968,41 +968,41 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- CR 702.69a with nothing on the wire: the count reads the whole of the
   -- event log's extent and names no object at all.
   Spec.it s "PermanentsDiedThisTurn is nullary" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       Quantity.PermanentsDiedThisTurn
       " {\"type\":\"PermanentsDiedThisTurn\"} "
   -- CR 615.5: read off the source's own tally, so it names nothing either.
   Spec.it s "DamagePreventedThisWay is nullary" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       Quantity.DamagePreventedThisWay
       " {\"type\":\"DamagePreventedThisWay\"} "
   Spec.it s "CardsExiledWithSource is nullary" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       Quantity.CardsExiledWithSource
       " {\"type\":\"CardsExiledWithSource\"} "
   -- CR 508.1a: the combat's record, naming no player.
   Spec.it s "AttackersDeclaredThisCombat is nullary" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       Quantity.AttackersDeclaredThisCombat
       " {\"type\":\"AttackersDeclaredThisCombat\"} "
   -- CR 702.185c: the family is the payload, as CastUsing's is.
   Spec.it s "SpellsCastUsingThisTurn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.SpellsCastUsingThisTurn KeywordFamily.Warp)
       " {\"type\":\"SpellsCastUsingThisTurn\",\"value\":\"Warp\"} "
   -- CR 500.1: the step or phase counted is the payload.
   Spec.it s "PhasesBegunThisTurn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.PhasesBegunThisTurn PhaseSelector.CombatPhase)
@@ -1010,7 +1010,7 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- CR 100.6a with nothing on the wire: the tally is the match's, so it names
   -- neither a player nor an object.
   Spec.it s "SubgamesThisMatch is nullary" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       Quantity.SubgamesThisMatch
@@ -1020,45 +1020,45 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- any printing uses -- "as long as YOU'VE completed a dungeon"; the InSlot arm
   -- beside it is the recursive-decoder pair the cases above make.
   Spec.it s "DungeonsCompleted, relative and from a slot" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.Recorded PlayerRecord.DungeonsCompleted (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"DungeonsCompleted\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.Recorded PlayerRecord.DungeonsCompleted (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
       " {\"type\":\"DungeonsCompleted\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
   -- CR 903.8's tally, a PlayerRef and nothing else (Henzie "Toolbox" Torre).
   Spec.it s "CommanderCasts" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.Recorded PlayerRecord.CommanderCasts (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"CommanderCasts\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
   -- CR 701.54c's tally, a PlayerRef and nothing else (Frodo, Sauron's Bane).
   Spec.it s "RingTemptations" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.Recorded PlayerRecord.RingTemptations (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"RingTemptations\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
   Spec.it s "CommanderColors" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.CommanderColors (CommanderColors.MkCommanderColors (PlayerRef.Relative PlayerRelation.You) (Set.singleton Color.Red)))
       " {\"type\":\"CommanderColors\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"colors\":[\"Red\"]}} "
   -- CR 309.7 asked of one dungeon by name, the tally's named sibling.
   Spec.it s "CompletedDungeon, a player and a printed name" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.CompletedDungeon (CompletedDungeon.MkCompletedDungeon (PlayerRef.Relative PlayerRelation.You) (CardName.MkCardName (Text.pack "Tomb of Annihilation"))))
       " {\"type\":\"CompletedDungeon\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"dungeon\":\"Tomb of Annihilation\"}} "
   Spec.it s "DraftNotes, a player, a printed name and a fold" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.DraftNotes (DraftNoteTally.MkDraftNoteTally (PlayerRef.Relative PlayerRelation.You) (CardName.MkCardName (Text.pack "Cogwork Grinder")) NoteFold.Total))
@@ -1066,7 +1066,7 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- CR 400.7 with NOTHING on the wire either: the object is the one the quantity
   -- is evaluated against, and "this turn" is the event log's own extent.
   Spec.it s "EnteredThisTurn is nullary" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       Quantity.EnteredThisTurn
@@ -1074,7 +1074,7 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- CR 901.11b: the plane is the object evaluated against, so only the player
   -- is on the wire.
   Spec.it s "PlaneswalkedTo carries a PlayerRef" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.PlaneswalkedTo (PlayerRef.Relative PlayerRelation.You))
@@ -1083,7 +1083,7 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- carries, so the decoder that rejects a shared zone scoped to one player
   -- covers this arm without a second predicate.
   Spec.it s "EnteredFrom carries an InZone" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.EnteredFrom (InZone.MkInZone Zone.Graveyard (PlayerRef.Relative PlayerRelation.You)))
@@ -1092,7 +1092,7 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- payload's own arms are Parun.Codec.CastFromSpec's, and what this proves is
   -- the TAG that reaches them.
   Spec.it s "WasCastFrom carries a CastFrom, caster elided at You" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.WasCastFrom (CastFrom.MkCastFrom (PlayerRef.Relative PlayerRelation.You) (Just $ InZone.MkInZone Zone.Graveyard (PlayerRef.Relative PlayerRelation.You)) Nothing))
@@ -1100,7 +1100,7 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- CR 509.1g with only the skip on the wire: the object is the one the
   -- quantity is evaluated against.
   Spec.it s "BlockersBeyond carries how many blockers it skips" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.BlockersBeyond 1)
@@ -1108,21 +1108,21 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- CR 702.184c, Power's wire shape: nothing beside the tag, the object being
   -- the one the quantity is evaluated against.
   Spec.it s "StationMeasure is nullary" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       Quantity.StationMeasure
       " {\"type\":\"StationMeasure\"} "
   -- CR 702.179d: the grant alone, CR 109.5's "you" being the context's.
   Spec.it s "ControllerGranted carries the grant" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.ControllerGranted ControllerGrant.SpeedBeyondFour)
       " {\"type\":\"ControllerGranted\",\"value\":\"SpeedBeyondFour\"} "
   -- CR 601.2i: the wrapped quantity whole, recursing on the codec itself.
   Spec.it s "AsCast wraps a quantity" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.AsCast (Quantity.Literal 3))
@@ -1132,12 +1132,12 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- slot moves, which is the whole point of the constructor.
   Spec.it s "AgainstSlot, bare and nested" $ do
     let slot = SlotName.MkSlotName (Text.pack "creature")
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.Measure Measure.Power)))
       " {\"type\":\"AgainstSlot\",\"value\":{\"slot\":\"creature\",\"quantity\":{\"type\":\"Measure\",\"value\":\"Power\"}}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.Literal 1) (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.ObjectCounters CounterKind.PlusOnePlusOne))))))
@@ -1147,12 +1147,12 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- and over another pile and the toughness half of CR 607.2a's read, so the
   -- two assertions cannot agree by accident.
   Spec.it s "AgainstExiledPile, bare and nested" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.AgainstExiledPile (AgainstExiledPile.MkAgainstExiledPile ExiledPile.OwnAbilities (Filter.And []) (Quantity.Measure Measure.Power)))
       " {\"type\":\"AgainstExiledPile\",\"value\":{\"pile\":{\"type\":\"OwnAbilities\"},\"quantity\":{\"type\":\"Measure\",\"value\":\"Power\"}}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.Literal 1) (Quantity.AgainstExiledPile (AgainstExiledPile.MkAgainstExiledPile ExiledPile.CraftMaterials (Filter.And []) (Quantity.Measure Measure.Toughness))))))
@@ -1160,7 +1160,7 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- CR 607.2a / 613.7d (Duplicant): the filter picking the card, then what to
   -- read off it.
   Spec.it s "AgainstLastCardExiledWith" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.AgainstLastCardExiledWith (AgainstLastCardExiledWith.MkAgainstLastCardExiledWith (Filter.HasCardType CardType.Creature) (Quantity.Measure Measure.Toughness)))
@@ -1169,12 +1169,12 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- once for AgainstSlot's reason -- a recursive decoder is where a payload gets
   -- lost -- and over a Count, which is the shape both producers print.
   Spec.it s "Quotient, both directions" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.Arithmetic (Arithmetic.Quotient (Quotient.MkQuotient Rounding.Down (Quantity.Literal 5) (Quantity.Literal 2))))
       " {\"type\":\"Quotient\",\"value\":{\"rounding\":\"Down\",\"quantity\":{\"type\":\"Literal\",\"value\":5},\"divisor\":{\"type\":\"Literal\",\"value\":2}}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.Arithmetic (Arithmetic.Quotient (Quotient.MkQuotient Rounding.Up (Quantity.LifeTotal PlayerRef.Candidate) (Quantity.Literal 2))))
@@ -1182,7 +1182,7 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- CR 107.1's factor and the value it multiplies, over the Count that Blessed
   -- Reversal prints -- Quotient's reason for nesting, one arm over.
   Spec.it s "Times, over a count" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Quantity.codec
       (Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal 3) (Quantity.LifeTotal PlayerRef.Candidate))))
@@ -1193,4 +1193,4 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- codec in another module, so the loop runs through five siblings. assertHasSchema
   -- renders the whole tree rather than just its outer tag, so a definition that
   -- failed to emit a $ref on re-entry would hang here rather than pass.
-  Spec.it s "has a schema" $ Common.assertHasSchema s Quantity.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Quantity.codec

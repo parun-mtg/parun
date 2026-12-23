@@ -12,6 +12,7 @@ import qualified Parun.Codec.CostComponent as CostComponent
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Behold as Behold
 import qualified Parun.Types.BlightCost as BlightCost
@@ -83,57 +84,57 @@ codec = CostComponent.codec Keyword.codec
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
   Spec.it s "TapThis" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       CostComponent.TapThis
       " {\"type\":\"TapThis\"} "
   Spec.it s "UntapThis" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       CostComponent.UntapThis
       " {\"type\":\"UntapThis\"} "
   Spec.it s "ExertThis" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       CostComponent.ExertThis
       " {\"type\":\"ExertThis\"} "
   Spec.it s "SacrificeThis" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       CostComponent.SacrificeThis
       " {\"type\":\"SacrificeThis\"} "
   Spec.it s "ReturnThis" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       CostComponent.ReturnThis
       " {\"type\":\"ReturnThis\"} "
   Spec.it s "PayLife" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.PayLife (CostAmount.Fixed 2))
       " {\"type\":\"PayLife\",\"value\":{\"type\":\"Fixed\",\"value\":2}} "
   -- CR 601.2b's announced X, which carries no number until it is announced.
   Spec.it s "PayLife of an announced X" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.PayLife (CostAmount.Announced (SlotName.MkSlotName (Text.pack "X"))))
       " {\"type\":\"PayLife\",\"value\":{\"type\":\"Announced\",\"value\":\"X\"}} "
   Spec.it s "PayComputedLife" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.PayComputedLife (ComputedLife.HalfLife Rounding.Up))
       " {\"type\":\"PayComputedLife\",\"value\":{\"type\":\"HalfLife\",\"value\":\"Up\"}} "
   -- The count and the Filter both ride the payload, positionally.
   Spec.it s "Sacrifice" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 2)) (Filter.HasSubtype Subtype.Mountain) Set.empty))
@@ -142,7 +143,7 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
   -- shape -- but the Natural means something else here (CR 702.122a's total
   -- power, not a count of objects), which is why the two are separate arms.
   Spec.it s "TapForTotalPower" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.TapForTotalPower (TapForTotalPower.MkTapForTotalPower 6 (Filter.HasCardType CardType.Creature) Nothing TotalPowerAct.Tap))
@@ -150,7 +151,7 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
   -- A COUNT and a Filter, Sacrifice's payload shape spelled over tapping --
   -- Springleaf Drum's one untapped creature.
   Spec.it s "TapPermanents" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed 1) (Filter.HasCardType CardType.Creature) Nothing TapState.Tapped))
@@ -158,134 +159,134 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
   -- TapPermanents' payload shape spelled over a return to hand -- Meloku the
   -- Clouded Mirror's one land.
   Spec.it s "ReturnPermanents" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents (CostAmount.Fixed 1) (Filter.HasCardType CardType.Land)))
       " {\"type\":\"ReturnPermanents\",\"value\":{\"count\":{\"type\":\"Fixed\",\"value\":1},\"whichPermanents\":{\"type\":\"HasCardType\",\"value\":\"Land\"}}} "
   -- The same shape spelled over an exile -- Food Chain's one creature.
   Spec.it s "ExilePermanents" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.ExilePermanents (ExilePermanents.MkExilePermanents 1 (Filter.HasCardType CardType.Creature) Zone.Battlefield))
       " {\"type\":\"ExilePermanents\",\"value\":{\"count\":1,\"whichPermanents\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   Spec.it s "Unattach" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.Unattach (Filter.HasSubtype Subtype.Equipment))
       " {\"type\":\"Unattach\",\"value\":{\"type\":\"HasSubtype\",\"value\":\"Equipment\"}} "
   Spec.it s "DiscardCards" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 2)) (Filter.And []) CardSelection.ByChoice Nothing))
       " {\"type\":\"DiscardCards\",\"value\":{\"count\":{\"type\":\"Fixed\",\"value\":2},\"whichCards\":{\"type\":\"And\",\"value\":[]}}} "
   Spec.it s "DiscardThis" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.DiscardThis DiscardCause.Ordinary)
       " {\"type\":\"DiscardThis\"} "
   Spec.it s "RevealThis" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       CostComponent.RevealThis
       " {\"type\":\"RevealThis\"} "
   Spec.it s "PayEnergy" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.PayEnergy (CostAmount.Fixed 2))
       " {\"type\":\"PayEnergy\",\"value\":{\"type\":\"Fixed\",\"value\":2}} "
   -- CR 107.3a's X in the arm above: the announcement supplies the number.
   Spec.it s "PayEnergy of an announced X" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.PayEnergy (CostAmount.Announced (SlotName.MkSlotName (Text.pack "X"))))
       " {\"type\":\"PayEnergy\",\"value\":{\"type\":\"Announced\",\"value\":\"X\"}} "
   -- CR 606.4's two halves.
   Spec.it s "AddLoyaltyToThis" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.AddLoyaltyToThis 2)
       " {\"type\":\"AddLoyaltyToThis\",\"value\":2} "
   Spec.it s "RemoveLoyaltyFromThis" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.RemoveLoyaltyFromThis (CostAmount.Fixed 1))
       " {\"type\":\"RemoveLoyaltyFromThis\",\"value\":{\"type\":\"Fixed\",\"value\":1}} "
   -- Its X form: Tamiyo, Compleated Sage's [-X].
   Spec.it s "RemoveLoyaltyFromThis of an announced X" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.RemoveLoyaltyFromThis (CostAmount.Announced (SlotName.MkSlotName (Text.pack "X"))))
       " {\"type\":\"RemoveLoyaltyFromThis\",\"value\":{\"type\":\"Announced\",\"value\":\"X\"}} "
   -- CR 118.1's counter removal as an activation cost, Barkhide Troll's.
   Spec.it s "RemoveCountersFromThis" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.RemoveCountersFromThis (CountersOnThis.MkCountersOnThis CounterKind.PlusOnePlusOne (CostAmount.Fixed 1) Nothing))
       " {\"type\":\"RemoveCountersFromThis\",\"value\":{\"count\":{\"type\":\"Fixed\",\"value\":1},\"kind\":{\"type\":\"PlusOnePlusOne\"}}} "
   -- The same removal aimed at a permanent the payer chooses, Zameck Guildmage's.
   Spec.it s "RemoveCounters" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.RemoveCounters (CountersFromPermanents.MkCountersFromPermanents (ObjectCount.Exactly (CostAmount.Fixed 1)) (WhichCounters.OfKind CounterKind.PlusOnePlusOne) (Filter.HasCardType CardType.Creature) CounterSpread.FromOne Nothing))
       " {\"type\":\"RemoveCounters\",\"value\":{\"count\":{\"type\":\"Fixed\",\"value\":1},\"kind\":{\"type\":\"OfKind\",\"value\":{\"type\":\"PlusOnePlusOne\"}},\"whichPermanent\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   -- Its X form spread from among, Retribution of the Ancients'.
   Spec.it s "RemoveCounters of an announced X" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.RemoveCounters (CountersFromPermanents.MkCountersFromPermanents (ObjectCount.Exactly (CostAmount.Announced (SlotName.MkSlotName (Text.pack "X")))) (WhichCounters.OfKind CounterKind.PlusOnePlusOne) (Filter.HasCardType CardType.Creature) CounterSpread.FromAmong Nothing))
       " {\"type\":\"RemoveCounters\",\"value\":{\"count\":{\"type\":\"Announced\",\"value\":\"X\"},\"kind\":{\"type\":\"OfKind\",\"value\":{\"type\":\"PlusOnePlusOne\"}},\"spread\":\"FromAmong\",\"whichPermanent\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   -- Sacrifice's X form, Grim Hireling's.
   Spec.it s "Sacrifice of an announced X" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Announced (SlotName.MkSlotName (Text.pack "X")))) (Filter.HasCardType CardType.Creature) Set.empty))
       " {\"type\":\"Sacrifice\",\"value\":{\"count\":{\"type\":\"Announced\",\"value\":\"X\"},\"whichPermanents\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   -- CR 118.12's counter-placing cost, CR 701.63a's endure.
   Spec.it s "PutCountersOnThis" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.PutCountersOnThis (CountersOnThis.MkCountersOnThis CounterKind.PlusOnePlusOne (CostAmount.Fixed 1) Nothing))
       " {\"type\":\"PutCountersOnThis\",\"value\":{\"count\":{\"type\":\"Fixed\",\"value\":1},\"kind\":{\"type\":\"PlusOnePlusOne\"}}} "
   -- Its named-counter form, Yisan, the Wanderer Bard's verse counter.
   Spec.it s "PutCountersOnThis of a named counter" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.PutCountersOnThis (CountersOnThis.MkCountersOnThis (CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "verse"))) (CostAmount.Fixed 1) Nothing))
       " {\"type\":\"PutCountersOnThis\",\"value\":{\"count\":{\"type\":\"Fixed\",\"value\":1},\"kind\":{\"type\":\"Named\",\"value\":\"verse\"}}} "
   -- The Serpent Society's ward: the payer gets the counters.
   Spec.it s "PutCountersOnPayer" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.PutCountersOnPayer (CountersOnPayer.MkCountersOnPayer PlayerCounterKind.Poison 5))
       " {\"type\":\"PutCountersOnPayer\",\"value\":{\"count\":5,\"kind\":\"Poison\"}} "
   -- CR 701.68a as a cost, CR 601.2f/602.1a/118.12's three positions for it.
   Spec.it s "Blight" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Fixed 2) Nothing))
       " {\"type\":\"Blight\",\"value\":{\"amount\":{\"type\":\"Fixed\",\"value\":2}}} "
   -- CR 107.3a's X in the arm above: the announcement supplies the number.
   Spec.it s "Blight of an announced X" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Announced (SlotName.MkSlotName (Text.pack "X"))) Nothing))
@@ -293,7 +294,7 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
   -- Sheltering Ancient's non-keyword "Put a +1/+1 counter on a creature an
   -- opponent controls".
   Spec.it s "Blight that is not the keyword action" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Fixed 1) (Just (ChosenCounters.MkChosenCounters CounterKind.PlusOnePlusOne (Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)])))))
@@ -302,13 +303,13 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
   -- Thornvault Forager's "{T}, Forage".
   -- A Killer Among Us's "Reveal the creature type you chose".
   Spec.it s "RevealSecretChoice" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       CostComponent.RevealSecretChoice
       " {\"type\":\"RevealSecretChoice\"} "
   Spec.it s "Forage" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.Forage (Filter.And []))
@@ -317,21 +318,21 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
   -- rule fixes the whole flip -- Karplusan Minotaur's "Cumulative upkeep--Flip a
   -- coin".
   Spec.it s "FlipCoin" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       CostComponent.FlipCoin
       " {\"type\":\"FlipCoin\"} "
   -- Wall of Shards' "An opponent gains 1 life".
   Spec.it s "PlayersAct" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.PlayersAct (PlayersActCost.MkPlayersActCost (PlayerCostAction.GainLife 1) PlayerRelation.Opponent GroupQuantifier.AnyMember))
       " {\"type\":\"PlayersAct\",\"value\":{\"action\":{\"type\":\"GainLife\",\"value\":1},\"players\":\"Opponent\",\"quantifier\":\"AnyMember\"}} "
   -- Reverent Silence's "have each other player gain 6 life".
   Spec.it s "PlayersAct for each other player" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.PlayersAct (PlayersActCost.MkPlayersActCost (PlayerCostAction.GainLife 6) PlayerRelation.AnotherPlayer GroupQuantifier.EachMember))
@@ -339,7 +340,7 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
   -- Varchild's War-Riders' "Have an opponent create a 1/1 red Survivor
   -- creature token".
   Spec.it s "PlayersAct creating a token" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.PlayersAct (PlayersActCost.MkPlayersActCost (PlayerCostAction.CreateToken (VanillaCreatureToken.MkVanillaCreatureToken (Set.singleton Color.Red) [Subtype.Survivor] 1 1)) PlayerRelation.Opponent GroupQuantifier.AnyMember))
@@ -358,14 +359,14 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
       "expected a decode failure"
   -- Braid of Fire's "Add {R}".
   Spec.it s "AddMana" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.AddMana (ManaType.Colored Color.Red))
       " {\"type\":\"AddMana\",\"value\":{\"type\":\"Colored\",\"value\":\"Red\"}} "
   -- Herald of Leshrac's "Gain control of a land you don't control".
   Spec.it s "GainControl" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.GainControl (Filter.HasCardType CardType.Land))
@@ -374,17 +375,17 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
   -- graveyard or off the battlefield, and the one that names a count and a
   -- criterion.
   Spec.it s "MoveThisFrom" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard CostDestination.Exile))
       " {\"type\":\"MoveThisFrom\",\"value\":{\"zone\":\"Graveyard\"}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard CostDestination.LibraryBottom))
       " {\"type\":\"MoveThisFrom\",\"value\":{\"destination\":\"LibraryBottom\",\"zone\":\"Graveyard\"}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Battlefield CostDestination.LibraryBottom))
@@ -396,7 +397,7 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
       (Either.isLeft (Codec.decode codec =<< Common.parse (Text.pack "{\"type\":\"MoveThisFrom\",\"value\":{\"destination\":\"LibraryTop\",\"zone\":\"Battlefield\"}}")))
       "expected a decode failure"
   Spec.it s "MoveCardsFromGraveyard" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.HasCardType CardType.Creature) CostDestination.Exile (PlayerScope.Related PlayerRelation.You) Nothing))
@@ -404,75 +405,75 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
   -- CR 702.167a's [materials], which CR 702.167b reads across two zones -- a
   -- separate tag from the arm above, whose pool is the graveyard alone.
   Spec.it s "ExileMaterials" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.ExileMaterials (ExileMaterials.MkExileMaterials 1 False (Filter.HasCardType CardType.Creature) []))
       " {\"type\":\"ExileMaterials\",\"value\":{\"count\":1,\"whichObjects\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   Spec.it s "ExileTopFromGraveyard" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.ExileTopFromGraveyard (ExileTopFromGraveyard.MkExileTopFromGraveyard 1 (Filter.HasCardType CardType.Creature)))
       " {\"type\":\"ExileTopFromGraveyard\",\"value\":{\"count\":1,\"whichCards\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   Spec.it s "PutExiledIntoGraveyard" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.PutExiledIntoGraveyard (Filter.HasCardType CardType.Creature))
       " {\"type\":\"PutExiledIntoGraveyard\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
   -- CR 701.59a: a bare total mana value, no criterion beside it.
   Spec.it s "CollectEvidence" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.CollectEvidence CostRole.Additional (CostAmount.Fixed 3))
       " {\"type\":\"CollectEvidence\",\"value\":{\"type\":\"Fixed\",\"value\":3}} "
   -- CR 118.9: Conspiracy Unraveler's evidence, as a candidate cost carries it.
   Spec.it s "CollectEvidenceInstead" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.CollectEvidence CostRole.Alternative (CostAmount.Fixed 10))
       " {\"type\":\"CollectEvidenceInstead\",\"value\":{\"type\":\"Fixed\",\"value\":10}} "
   -- CR 107.3f: Incinerator of the Guilty's collect evidence X.
   Spec.it s "CollectEvidence of X" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.CollectEvidence CostRole.Additional (CostAmount.Announced (SlotName.MkSlotName (Text.pack "X"))))
       " {\"type\":\"CollectEvidence\",\"value\":{\"type\":\"Announced\",\"value\":\"X\"}} "
   -- CR 701.59a with the total read off the targets: Urgent Necropsy.
   Spec.it s "CollectEvidenceOfTargets" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       CostComponent.CollectEvidenceOfTargets
       " {\"type\":\"CollectEvidenceOfTargets\"} "
   -- CR 406.2 with a threshold: Baron Helmut Zemo's fifteen black mana symbols.
   Spec.it s "ExileCardsTotalling" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.ExileCardsTotalling (ExileCardsTotalling.MkExileCardsTotalling (CostAmount.Fixed 15) Comparison.AtLeast 0 (CardTally.ManaSymbolsOf Color.Black) (Filter.HasColor Color.Black) Zone.Graveyard))
       " {\"type\":\"ExileCardsTotalling\",\"value\":{\"tally\":{\"type\":\"ManaSymbolsOf\",\"value\":\"Black\"},\"threshold\":{\"type\":\"Fixed\",\"value\":15},\"whichCards\":{\"type\":\"HasColor\",\"value\":\"Black\"}}} "
   -- CR 406.2 out of the hand: a count and a criterion.
   Spec.it s "MoveCardsFromHand" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.MoveCardsFromHand (MoveCardsFromHand.MkMoveCardsFromHand (CostAmount.Fixed 1) (Filter.And []) CostDestination.Exile))
       " {\"type\":\"MoveCardsFromHand\",\"value\":{\"count\":{\"type\":\"Fixed\",\"value\":1},\"whichCards\":{\"type\":\"And\",\"value\":[]}}} "
   -- CR 400.3: Leashling's card on top of the library.
   Spec.it s "MoveCardsFromHand to LibraryTop" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.MoveCardsFromHand (MoveCardsFromHand.MkMoveCardsFromHand (CostAmount.Fixed 1) (Filter.And []) CostDestination.LibraryTop))
       " {\"type\":\"MoveCardsFromHand\",\"value\":{\"count\":{\"type\":\"Fixed\",\"value\":1},\"destination\":\"LibraryTop\",\"whichCards\":{\"type\":\"And\",\"value\":[]}}} "
   -- CR 701.20a out of the hand: a count and a criterion.
   Spec.it s "RevealCardsFromHand" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.HasCardType CardType.Creature) Nothing))
@@ -480,21 +481,21 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
   -- CR 701.4a over the hand and the battlefield at once: a count and a
   -- criterion.
   Spec.it s "Behold" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.Behold (Behold.MkBehold {Behold.count = 1, Behold.whichObjects = Filter.HasCardType CardType.Creature, Behold.chosenType = Nothing, Behold.cardZone = Zone.Hand}))
       " {\"type\":\"Behold\",\"value\":{\"count\":1,\"whichObjects\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   -- CR 701.4a then CR 406.2: a bare criterion, one object.
   Spec.it s "BeholdAndExile" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.BeholdAndExile (Filter.HasCardType CardType.Creature))
       " {\"type\":\"BeholdAndExile\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
   -- CR 118.12's hand-to-battlefield cost: a bare criterion, one card.
   Spec.it s "PutCardFromHandOntoBattlefield" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.PutCardFromHandOntoBattlefield (Filter.HasCardType CardType.Land))
@@ -502,14 +503,14 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
   -- CR 701.17a as a cost: a count, the cards coming off the top with nothing
   -- to choose, into the defaulted graveyard.
   Spec.it s "MoveTopOfLibrary" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.MoveTopOfLibrary (MoveTopOfLibrary.MkMoveTopOfLibrary 1 Zone.Graveyard))
       " {\"type\":\"MoveTopOfLibrary\",\"value\":{\"count\":1}} "
   -- CR 406.2 as a cost / Arc-Slogger: the same move into exile.
   Spec.it s "MoveTopOfLibrary into exile" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.MoveTopOfLibrary (MoveTopOfLibrary.MkMoveTopOfLibrary 10 Zone.Exile))
@@ -522,21 +523,21 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
       "expected a decode failure"
   -- CR 701.20a as a cost, MoveTopOfLibrary's shape: the top cards, nothing to choose.
   Spec.it s "RevealTopOfLibrary" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.RevealTopOfLibrary 2)
       " {\"type\":\"RevealTopOfLibrary\",\"value\":2} "
   -- CR 121.1 as a cost, nullary: Psychic Vortex's "Draw a card".
   Spec.it s "DrawCard" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       CostComponent.DrawCard
       " {\"type\":\"DrawCard\"} "
   -- CR 702.174a as a cost: the gift whose promise it is -- Scrapshooter's.
   Spec.it s "ChooseOpponent" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.ChooseOpponent Gift.Card)
@@ -544,17 +545,17 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
   -- CR 601.2h: the quality chosen -- Caller of the Hunt's creature type and
   -- Liquid Fire's number.
   Spec.it s "ChooseQuality" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.ChooseQuality (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.CreatureType [] Nothing))
       " {\"type\":\"ChooseQuality\",\"value\":{\"type\":\"Subtype\",\"value\":{\"family\":\"CreatureType\"}}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.ChooseQuality (ChosenQuality.Number 0 (Just 5) CardSelection.ByChoice ChoiceDistinct.MayRepeat))
       " {\"type\":\"ChooseQuality\",\"value\":{\"type\":\"Number\",\"value\":{\"least\":0,\"most\":5}}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.ChooseQuality (ChosenQuality.Word (Text.pack "A through M" NonEmpty.:| [Text.pack "N through Z"])))
@@ -577,42 +578,42 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
   -- CR 701.67a as a cost: a bare amount, which is how much of the cost's generic
   -- mana rule 701.67b lets taps pay for.
   Spec.it s "Waterbend" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.Waterbend (CostAmount.Fixed 4))
       " {\"type\":\"Waterbend\",\"value\":{\"type\":\"Fixed\",\"value\":4}} "
   -- Hama, the Bloodbender's alternative cost, never printed.
   Spec.it s "WaterbendInstead" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.WaterbendInstead [CostAmount.Fixed 1, CostAmount.Announced (SlotName.MkSlotName (Text.pack "X"))])
       " {\"type\":\"WaterbendInstead\",\"value\":[{\"type\":\"Fixed\",\"value\":1},{\"type\":\"Announced\",\"value\":\"X\"}]} "
   -- CR 602.1e's offer: a bare criterion.
   Spec.it s "TapInsteadOfMana" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.TapInsteadOfMana (Filter.HasCardType CardType.Creature))
       " {\"type\":\"TapInsteadOfMana\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
   -- CR 101.1: Katara, Water Tribe's Hope's "X can't be 0".
   Spec.it s "VariableAtLeast" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.VariableAtLeast 1)
       " {\"type\":\"VariableAtLeast\",\"value\":1} "
   -- CR 118.1: Say Its Name's "Exile this card and two other cards ...".
   Spec.it s "OneInstruction" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.OneInstruction 2)
       " {\"type\":\"OneInstruction\",\"value\":2} "
   -- CR 118.6: Merseine's "Pay enchanted creature's mana cost".
   Spec.it s "PayManaCostOf" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.PayManaCostOf (ManaCostSource.OfObject Hop.Host))
@@ -620,10 +621,10 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
   -- CR 107.3a's variable of the same cost: the amount arrives with the
   -- announcement rather than off the card (Parun.Engine.Cost.substituteX).
   Spec.it s "Waterbend of an announced X" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CostComponent.Waterbend (CostAmount.Announced (SlotName.MkSlotName (Text.pack "X"))))
       " {\"type\":\"Waterbend\",\"value\":{\"type\":\"Announced\",\"value\":\"X\"}} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s codec
+    CommonSpec.assertHasSchema s codec

@@ -6,7 +6,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TakeExtraTurn as TakeExtraTurn
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ExtraTurnPlacement as ExtraTurnPlacement
 import qualified Parun.Types.PhaseSelector as PhaseSelector
@@ -21,7 +21,7 @@ spec s = Spec.describe s "Parun.Codec.TakeExtraTurn" $ do
   -- CR 500.7. The skipped phases are a SET, written ascending, and Common.set's
   -- decoder rejects a repeat so the schema's uniqueItems stays honest.
   Spec.it s "MkTakeExtraTurn, no skipped phases" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TakeExtraTurn.codec
       ( TakeExtraTurn.MkTakeExtraTurn
@@ -33,7 +33,7 @@ spec s = Spec.describe s "Parun.Codec.TakeExtraTurn" $ do
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"skips\":[]} "
   Spec.it s "MkTakeExtraTurn, skipped phases are written in order" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TakeExtraTurn.codec
       ( TakeExtraTurn.MkTakeExtraTurn
@@ -47,7 +47,7 @@ spec s = Spec.describe s "Parun.Codec.TakeExtraTurn" $ do
   -- Ral Zarek's -7: the count is a slot read, and only a count other than one
   -- is written.
   Spec.it s "MkTakeExtraTurn, a count bound earlier" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TakeExtraTurn.codec
       ( TakeExtraTurn.MkTakeExtraTurn
@@ -60,7 +60,7 @@ spec s = Spec.describe s "Parun.Codec.TakeExtraTurn" $ do
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"skips\":[],\"count\":{\"type\":\"InSlot\",\"value\":\"heads\"}} "
   -- Emrakul, the Promised End: only a turn other than this one is written.
   Spec.it s "MkTakeExtraTurn, after the taker's next turn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TakeExtraTurn.codec
       ( TakeExtraTurn.MkTakeExtraTurn
@@ -71,4 +71,4 @@ spec s = Spec.describe s "Parun.Codec.TakeExtraTurn" $ do
           }
       )
       " {\"player\":{\"type\":\"InSlot\",\"value\":\"target\"},\"skips\":[],\"after\":\"TakersNextTurn\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s TakeExtraTurn.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s TakeExtraTurn.codec

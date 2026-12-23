@@ -8,6 +8,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.SpellCast as SpellCast
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.Compares as Compares
@@ -29,7 +30,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.SpellCast" $ do
   -- Prowess's shape (Monastery Swiftspear): every turn.
   Spec.it s "MkSpellCast, an unscoped window" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       SpellCast.codec
       ( SpellCast.MkSpellCast
@@ -48,7 +49,7 @@ spec s = Spec.describe s "Parun.Codec.SpellCast" $ do
   -- Brineborn Cutthroat's "during an opponent's turn". The scope is REQUIRED,
   -- for the reason Parun.Codec.StepBegins gives.
   Spec.it s "MkSpellCast, an opponent's-turn window" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       SpellCast.codec
       ( SpellCast.MkSpellCast
@@ -67,7 +68,7 @@ spec s = Spec.describe s "Parun.Codec.SpellCast" $ do
   -- Harness the Storm's "from your hand". The zone is ELIDED when absent, which
   -- the two cases above pin; here it is written, which is what pins the key.
   Spec.it s "MkSpellCast, a window naming the zone the cast came from" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       SpellCast.codec
       ( SpellCast.MkSpellCast
@@ -86,7 +87,7 @@ spec s = Spec.describe s "Parun.Codec.SpellCast" $ do
   -- Clarion Spirit's "your second spell each turn". The ordinal is ELIDED when
   -- absent, which the three cases above pin; here it is written.
   Spec.it s "MkSpellCast, a window naming which cast of the turn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       SpellCast.codec
       ( SpellCast.MkSpellCast
@@ -105,7 +106,7 @@ spec s = Spec.describe s "Parun.Codec.SpellCast" $ do
   -- Ichneumon Druid's "other than the first instant spell that player casts
   -- each turn": the comparison, elided when Exactly.
   Spec.it s "MkSpellCast, a window comparing which cast of the turn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       SpellCast.codec
       ( SpellCast.MkSpellCast
@@ -129,7 +130,7 @@ spec s = Spec.describe s "Parun.Codec.SpellCast" $ do
   -- Zuko, Firebending Master's "during combat", elided when absent like the
   -- ordinal.
   Spec.it s "MkSpellCast, a window naming the phase" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       SpellCast.codec
       ( SpellCast.MkSpellCast
@@ -147,7 +148,7 @@ spec s = Spec.describe s "Parun.Codec.SpellCast" $ do
       " {\"spell\":{\"type\":\"Matching\",\"value\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}}},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"phase\":{\"type\":\"CombatPhase\"}} "
   -- Magecraft's "or copy", elided when absent like the phase.
   Spec.it s "MkSpellCast, a window that copies fire too" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       SpellCast.codec
       ( SpellCast.MkSpellCast
@@ -165,7 +166,7 @@ spec s = Spec.describe s "Parun.Codec.SpellCast" $ do
       " {\"spell\":{\"type\":\"Matching\",\"value\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}}},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"copies\":\"AlsoCopies\"} "
   -- Social Snub's "while you control a creature", elided when absent.
   Spec.it s "MkSpellCast, a window holding a state" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       SpellCast.codec
       ( SpellCast.MkSpellCast
@@ -183,9 +184,9 @@ spec s = Spec.describe s "Parun.Codec.SpellCast" $ do
       " {\"spell\":{\"type\":\"Self\"},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"while\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Literal\",\"value\":0},\"comparison\":\"Exactly\",\"threshold\":{\"type\":\"Literal\",\"value\":0}}}} "
   -- The Fourth Doctor's "when you do" (CR 607.2h), elided when False.
   Spec.it s "MkSpellCast, a window on the bearer's own permission" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       SpellCast.codec
       (SpellCast.matching (Filter.And [])) {SpellCast.thisWay = True}
       " {\"spell\":{\"type\":\"Matching\",\"value\":{\"type\":\"And\",\"value\":[]}},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"thisWay\":true} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s SpellCast.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s SpellCast.codec

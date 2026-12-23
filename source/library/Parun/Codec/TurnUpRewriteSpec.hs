@@ -7,6 +7,7 @@ import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TurnUpRewrite as TurnUpRewrite
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.CardType as CardType
@@ -25,13 +26,13 @@ import qualified Parun.Types.Zone as Zone
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TurnUpRewrite" $ do
   Spec.it s "WithCounters (megamorph, CR 702.37b)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (TurnUpRewrite.codec Common.text Common.text)
       (TurnUpRewrite.WithCounters (WithCounters.one CounterKind.PlusOnePlusOne (Quantity.Literal 1)))
       " {\"type\":\"WithCounters\",\"value\":[{\"kind\":{\"type\":\"PlusOnePlusOne\"},\"count\":{\"type\":\"Literal\",\"value\":1}}]} "
   Spec.it s "MayAttachTo (Gift of Doom, CR 303.4k)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (TurnUpRewrite.codec Common.text Common.text)
       (TurnUpRewrite.MayAttachTo (Filter.HasCardType CardType.Creature))
@@ -40,13 +41,13 @@ spec s = Spec.describe s "Parun.Codec.TurnUpRewrite" $ do
   -- is turned face down, it becomes a copy", the AsCopy payload EntryRewrite's
   -- arm carries.
   Spec.it s "AsCopy (Vesuvan Shapeshifter, CR 707.4)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (TurnUpRewrite.codec Common.text Common.text)
       (TurnUpRewrite.AsCopy (AsCopy.MkAsCopy (Filter.HasCardType CardType.Creature) Nothing [] False Seq.empty (CopyDomain.InZone Zone.Battlefield) (Just (Duration.UntilEvent DurationEvent.SourceTurnedFaceDown)) CopyRecipient.ThisObject True))
       " {\"type\":\"AsCopy\",\"value\":{\"eligible\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"duration\":{\"type\":\"UntilEvent\",\"value\":{\"type\":\"SourceTurnedFaceDown\"}}}} "
   Spec.it s "ChoiceOf (Aquamorph Entity, CR 208.2b)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (TurnUpRewrite.codec Common.text Common.text)
       ( TurnUpRewrite.ChoiceOf
@@ -56,4 +57,4 @@ spec s = Spec.describe s "Parun.Codec.TurnUpRewrite" $ do
       )
       " {\"type\":\"ChoiceOf\",\"value\":[{\"power\":5,\"toughness\":1},{\"power\":1,\"toughness\":5}]} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s (TurnUpRewrite.codec Common.text Common.text)
+    CommonSpec.assertHasSchema s (TurnUpRewrite.codec Common.text Common.text)

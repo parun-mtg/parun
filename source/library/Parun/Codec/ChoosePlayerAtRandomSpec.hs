@@ -5,7 +5,7 @@ module Parun.Codec.ChoosePlayerAtRandomSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ChoosePlayerAtRandom as ChoosePlayerAtRandom
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AttackedDuring as AttackedDuring
 import qualified Parun.Types.ChoosePlayerAtRandom as ChoosePlayerAtRandom
@@ -19,7 +19,7 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayerAtRandom" $ do
   -- The two printed sentences, so the pair catches a codec that read the scope
   -- off anything but the wire.
   Spec.it s "MkChoosePlayerAtRandom, an opponent (Ruhan of the Fomori)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ChoosePlayerAtRandom.codec
       ( ChoosePlayerAtRandom.MkChoosePlayerAtRandom
@@ -30,7 +30,7 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayerAtRandom" $ do
       )
       " {\"scope\":{\"type\":\"Opponent\"},\"slot\":\"opponent\"} "
   Spec.it s "MkChoosePlayerAtRandom, a player (Strax, Sontaran Nurse)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ChoosePlayerAtRandom.codec
       ( ChoosePlayerAtRandom.MkChoosePlayerAtRandom
@@ -41,7 +41,7 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayerAtRandom" $ do
       )
       " {\"scope\":{\"type\":\"AnyPlayer\"},\"slot\":\"chosen\"} "
   Spec.it s "MkChoosePlayerAtRandom, leaving players out (Territorial Hellkite)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ChoosePlayerAtRandom.codec
       ( ChoosePlayerAtRandom.MkChoosePlayerAtRandom
@@ -51,4 +51,4 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayerAtRandom" $ do
           }
       )
       " {\"scope\":{\"type\":\"Opponent\"},\"slot\":\"opponent\",\"excluding\":{\"type\":\"AttackedLastCombatByBound\",\"value\":\"self\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s ChoosePlayerAtRandom.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ChoosePlayerAtRandom.codec

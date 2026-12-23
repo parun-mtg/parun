@@ -4,7 +4,7 @@ module Parun.Codec.DiscardedSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Discarded as Discarded
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.DiscardCause as DiscardCause
@@ -19,7 +19,7 @@ spec s = Spec.describe s "Parun.Codec.Discarded" $ do
   -- CR 702.29a's cycle, which is the case the cause field exists for: one act
   -- that must answer both "was a card discarded?" and "was it cycled?".
   Spec.it s "MkDiscarded, a cycle" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Discarded.codec
       ( Discarded.MkDiscarded
@@ -35,7 +35,7 @@ spec s = Spec.describe s "Parun.Codec.Discarded" $ do
   -- CR 702.35a's "exiled this way", the field's other value: an ordinary discard
   -- that rule 702.35a's own replacement redirected into exile.
   Spec.it s "MkDiscarded, a madness exile" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Discarded.codec
       ( Discarded.MkDiscarded
@@ -51,7 +51,7 @@ spec s = Spec.describe s "Parun.Codec.Discarded" $ do
   -- CR 609.1's cause: a discard an opponent's effect made, the one shape the
   -- defaulted key appears in.
   Spec.it s "MkDiscarded, CR 609.1's discard an effect made" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Discarded.codec
       ( Discarded.MkDiscarded
@@ -67,7 +67,7 @@ spec s = Spec.describe s "Parun.Codec.Discarded" $ do
   -- CR 107.3e: a cycle whose cycling cost announced X (Webstrike Elite), the
   -- one shape the defaulted key appears in.
   Spec.it s "MkDiscarded, a cycle with an announced X" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Discarded.codec
       ( Discarded.MkDiscarded
@@ -80,4 +80,4 @@ spec s = Spec.describe s "Parun.Codec.Discarded" $ do
           }
       )
       " {\"player\":0,\"card\":7,\"cause\":\"ToPayCyclingCost\",\"madness\":null,\"announcedX\":2} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s Discarded.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Discarded.codec

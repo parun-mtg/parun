@@ -223,18 +223,7 @@
                     }
                   },
                   {
-                    "type": "Not",
-                    "value": {
-                      "type": "Or",
-                      "value": [
-                        {
-                          "type": "IsAbility"
-                        },
-                        {
-                          "type": "IsEmblem"
-                        }
-                      ]
-                    }
+                    "type": "IsCard"
                   }
                 ]
               }

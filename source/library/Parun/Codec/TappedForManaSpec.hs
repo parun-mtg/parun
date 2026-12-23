@@ -6,7 +6,7 @@ import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
 import qualified Parun.Codec.TappedForMana as TappedForMana
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ManaType as ManaType
@@ -36,7 +36,7 @@ testSnapshotJson = "{\"object\":9,\"characteristics\":" <> ProjectedCharacterist
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TappedForMana" $ do
   Spec.it s "MkTappedForMana, one type" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TappedForMana.codec
       (TappedForMana.MkTappedForMana {TappedForMana.permanent = ObjectId.MkObjectId 9, TappedForMana.mana = Set.singleton (ManaType.Colored Color.Green), TappedForMana.player = PlayerId.MkPlayerId 1, TappedForMana.snapshot = testSnapshot})
@@ -44,9 +44,9 @@ spec s = Spec.describe s "Parun.Codec.TappedForMana" $ do
   -- Two types off one activation, which is what a permanent adding "{B}{G}"
   -- writes and what CR 106.12a's narrowing then reads either of.
   Spec.it s "MkTappedForMana, two types" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TappedForMana.codec
       (TappedForMana.MkTappedForMana {TappedForMana.permanent = ObjectId.MkObjectId 4, TappedForMana.mana = Set.fromList [ManaType.Colored Color.Black, ManaType.Colorless], TappedForMana.player = PlayerId.MkPlayerId 2, TappedForMana.snapshot = testSnapshot})
       (" {\"mana\":[{\"type\":\"Colored\",\"value\":\"Black\"},{\"type\":\"Colorless\"}],\"permanent\":4,\"player\":2,\"snapshot\":" <> testSnapshotJson <> "} ")
-  Spec.it s "has a schema" $ Common.assertHasSchema s TappedForMana.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s TappedForMana.codec

@@ -12,7 +12,7 @@ import qualified Parun.Codec.ActivatedAbilitySourceSpec as ActivatedAbilitySourc
 import qualified Parun.Codec.Object as Object
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
 import qualified Parun.Codec.TriggeredAbilitySourceSpec as TriggeredAbilitySourceSpec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Binding as Binding
@@ -86,7 +86,7 @@ spec s = Spec.describe s "Parun.Codec.Object" $ do
   -- back to 'Fields.required' reappears here. `plotted` is absent against the
   -- Just 0 below, which CR 702.170a makes two different cards rather than one.
   Spec.it s "a card in a hand" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Object.codec
       (Object.new (PlayerId.MkPlayerId 1) (Source.OfCard (PrintingId.MkPrintingId 2)) Zone.Hand (Timestamp.MkTimestamp 3))
@@ -106,7 +106,7 @@ spec s = Spec.describe s "Parun.Codec.Object" $ do
   -- zero would lose it, which the field's own absent-means-zero convention
   -- (Parun.Types.Object) would make look harmless.
   Spec.it s "a permanent carrying every axis at once" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Object.codec
       Object.MkObject
@@ -319,4 +319,4 @@ spec s = Spec.describe s "Parun.Codec.Object" $ do
           <> ",{\"key\":{\"type\":\"Triggered\",\"value\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}},\"value\":{\"2\":3}}]} "
       )
   Spec.it s "has a schema" $
-    Common.assertHasSchema s Object.codec
+    CommonSpec.assertHasSchema s Object.codec

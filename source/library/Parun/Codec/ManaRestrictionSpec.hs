@@ -5,7 +5,7 @@ module Parun.Codec.ManaRestrictionSpec where
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ManaRestriction as ManaRestriction
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Filter as Filter
@@ -19,7 +19,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ManaRestriction" $ do
   -- Mishra's Workshop: one key, and the absent one is a refusal.
   Spec.it s "only casts" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaRestriction.codec
       (ManaRestriction.onlyCasts (Filter.HasCardType CardType.Artifact))
@@ -27,7 +27,7 @@ spec s = Spec.describe s "Parun.Codec.ManaRestriction" $ do
   -- Omen Hawker: the other key, with CR 106.6 saying nothing about which
   -- abilities -- @And []@ being Parun.Types.Filter's trivial predicate.
   Spec.it s "only activations" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaRestriction.codec
       ManaRestriction.none {ManaRestriction.activations = Just (Filter.And [])}
@@ -35,7 +35,7 @@ spec s = Spec.describe s "Parun.Codec.ManaRestriction" $ do
   -- Dalakos, Crafter of Wonders' "spend this mana only to cast artifact spells
   -- or activate abilities of artifacts": both keys, with a predicate each.
   Spec.it s "both, with a filter each" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaRestriction.codec
       ManaRestriction.none
@@ -46,7 +46,7 @@ spec s = Spec.describe s "Parun.Codec.ManaRestriction" $ do
   -- Sorcerer Class's "only to cast an instant or sorcery spell or to gain a
   -- Class level": a cast key beside CR 717.2c's ability key.
   Spec.it s "casts and keyword abilities" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaRestriction.codec
       ManaRestriction.none
@@ -58,7 +58,7 @@ spec s = Spec.describe s "Parun.Codec.ManaRestriction" $ do
   -- special-action key alone, with CR 116.2b saying nothing about WHICH
   -- permanents.
   Spec.it s "only turning permanents face up" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaRestriction.codec
       ManaRestriction.none {ManaRestriction.turnsFaceUp = Just (Filter.And [])}
@@ -67,7 +67,7 @@ spec s = Spec.describe s "Parun.Codec.ManaRestriction" $ do
   -- a manifested creature face up, or pay a morph cost": a cast key beside the
   -- procedures CR 701.40b and CR 702.37e name.
   Spec.it s "a cast and two turn-up procedures" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaRestriction.codec
       ManaRestriction.none
@@ -79,7 +79,7 @@ spec s = Spec.describe s "Parun.Codec.ManaRestriction" $ do
   -- a door, or turn a permanent face up": three kinds in one clause, which is
   -- what says unlocking and turning face up are two keys and not one.
   Spec.it s "a cast, an unlock and a turn-up at once" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaRestriction.codec
       ManaRestriction.none
@@ -91,7 +91,7 @@ spec s = Spec.describe s "Parun.Codec.ManaRestriction" $ do
   -- Karfell Harbinger's "only to foretell a card from your hand or cast an
   -- instant or sorcery spell": CR 116.2h's key beside a cast key.
   Spec.it s "a foretell and a cast" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaRestriction.codec
       ManaRestriction.none
@@ -102,7 +102,7 @@ spec s = Spec.describe s "Parun.Codec.ManaRestriction" $ do
   -- Hydraulic Helper's "can't be spent to cast a nonartifact spell": the cast
   -- key under a prohibition, leaving every other payment open.
   Spec.it s "a prohibition" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaRestriction.codec
       ManaRestriction.none
@@ -113,7 +113,7 @@ spec s = Spec.describe s "Parun.Codec.ManaRestriction" $ do
   -- Jegantha, the Wellspring's "can't be spent to pay generic mana costs": a
   -- prohibition naming no payment, barring only the generic symbols.
   Spec.it s "no generic mana" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaRestriction.codec
       ManaRestriction.none
@@ -124,7 +124,7 @@ spec s = Spec.describe s "Parun.Codec.ManaRestriction" $ do
   -- Cultivator Drone's "or pay a cost that contains {C}": a third clause beside
   -- the two payment kinds, naming no object.
   Spec.it s "costs containing colorless" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaRestriction.codec
       ManaRestriction.none
@@ -132,4 +132,4 @@ spec s = Spec.describe s "Parun.Codec.ManaRestriction" $ do
           ManaRestriction.paysCostsContaining = Set.singleton ManaSymbolKind.ColorlessSymbol
         }
       " {\"activations\":{\"type\":\"And\",\"value\":[]},\"paysCostsContaining\":[{\"type\":\"ColorlessSymbol\"}]} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s ManaRestriction.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ManaRestriction.codec

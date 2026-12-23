@@ -5,7 +5,7 @@ module Parun.Codec.LandPlayedSpec where
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.LandPlayed as LandPlayed
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.CastOrigin as CastOrigin
@@ -19,7 +19,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.LandPlayed" $ do
   -- CR 305.1: a land played out of exile.
   Spec.it s "MkLandPlayed, every key" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       LandPlayed.codec
       ( LandPlayed.MkLandPlayed
@@ -31,4 +31,4 @@ spec s = Spec.describe s "Parun.Codec.LandPlayed" $ do
           }
       )
       " {\"player\":1,\"land\":7,\"from\":{\"type\":\"FromZone\",\"value\":\"Exile\"},\"exiledWith\":{\"source\":3},\"permission\":5} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s LandPlayed.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s LandPlayed.codec

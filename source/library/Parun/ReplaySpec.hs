@@ -767,7 +767,7 @@ combatReplaySpec s =
         -- stated reason: a shared Response constructor would let a trigger
         -- batch's transcript entry reorder a cost payment.
         Spec.it s "OrderCostComponents records and replays a permutation" $ do
-          let p = Prompt.OrderCostComponents decider S.alice oid (fmap pure orderComponents)
+          let p = Prompt.OrderCostComponents decider S.alice (fmap ((,) oid . pure) orderComponents)
               answer = [1, 0] :: [Natural.Natural]
           Spec.assertEqWith s "round-trip" (Replay.decode p (Replay.encode p answer)) (Just answer)
           Spec.assertEqWith
@@ -779,29 +779,10 @@ combatReplaySpec s =
           Spec.assertEqWith
             s
             "identity permutation"
-            (Replay.defaultAnswer (Prompt.OrderCostComponents decider S.alice oid (fmap pure orderComponents)))
+            (Replay.defaultAnswer (Prompt.OrderCostComponents decider S.alice (fmap ((,) oid . pure) orderComponents)))
             [0, 1 :: Natural.Natural]
-        -- CR 508.1j's payment order, the fourth prompt carrying a [Natural]
+        -- CR 713.8a's arrangement, the fourth prompt carrying a [Natural]
         -- permutation, and discriminating against the three above for their own
-        -- stated reason: a shared Response constructor would let one cost's
-        -- transcript entry reorder the taxing permanents.
-        Spec.it s "OrderCombatTolls records and replays a permutation" $ do
-          let p = Prompt.OrderCombatTolls decider S.alice [oid, ObjectId.MkObjectId 8]
-              answer = [1, 0] :: [Natural.Natural]
-          Spec.assertEqWith s "round-trip" (Replay.decode p (Replay.encode p answer)) (Just answer)
-          Spec.assertEqWith
-            s
-            "an OrderCostComponents transcript entry does not answer an OrderCombatTolls"
-            (Replay.decode p (Replay.encode (Prompt.OrderCostComponents decider S.alice oid (fmap pure orderComponents)) answer))
-            Nothing
-        Spec.it s "defaultAnswer keeps the order the charges were gathered in" $
-          Spec.assertEqWith
-            s
-            "identity permutation"
-            (Replay.defaultAnswer (Prompt.OrderCombatTolls decider S.alice [oid, ObjectId.MkObjectId 8]))
-            [0, 1 :: Natural.Natural]
-        -- CR 713.8a's arrangement, the fifth prompt carrying a [Natural]
-        -- permutation, and discriminating against the four above for their own
         -- stated reason: a shared Response constructor would let a payment's
         -- transcript entry rearrange a melded permanent's two cards.
         Spec.it s "OrderComponentCards records and replays a permutation" $ do
@@ -810,8 +791,8 @@ combatReplaySpec s =
           Spec.assertEqWith s "round-trip" (Replay.decode p (Replay.encode p answer)) (Just answer)
           Spec.assertEqWith
             s
-            "an OrderCombatTolls transcript entry does not answer an OrderComponentCards"
-            (Replay.decode p (Replay.encode (Prompt.OrderCombatTolls decider S.alice [oid, ObjectId.MkObjectId 8]) answer))
+            "an OrderCostComponents transcript entry does not answer an OrderComponentCards"
+            (Replay.decode p (Replay.encode (Prompt.OrderCostComponents decider S.alice (fmap ((,) oid . pure) orderComponents)) answer))
             Nothing
         Spec.it s "defaultAnswer keeps the order the cards melded in" $
           Spec.assertEqWith
@@ -819,8 +800,8 @@ combatReplaySpec s =
             "identity permutation"
             (Replay.defaultAnswer (Prompt.OrderComponentCards decider S.alice Zone.Graveyard [PrintingId.MkPrintingId 3, PrintingId.MkPrintingId 4]))
             [0, 1 :: Natural.Natural]
-        -- CR 613.7m's stamp order, the sixth prompt carrying a [Natural]
-        -- permutation, and discriminating against the five above for their own
+        -- CR 613.7m's stamp order, the fifth prompt carrying a [Natural]
+        -- permutation, and discriminating against the four above for their own
         -- stated reason: a shared Response constructor would let a meld
         -- arrangement's transcript entry reorder a batch of timestamps.
         Spec.it s "OrderTimestamps records and replays a permutation" $ do

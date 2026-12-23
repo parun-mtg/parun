@@ -446,19 +446,22 @@ offerOf namer gs prompt = case prompt of
   Prompt.OrderManaActivations _ _ permanents -> listing namer "order" Nothing [] (fmap (object namer) permanents)
   -- CR 616.1 / 101.4c: the first named applies its as-enters replacements first.
   Prompt.OrderEntries _ _ permanents -> listing namer "order" Nothing [] (fmap (object namer) permanents)
-  -- CR 508.1j / 509.1f: each taxing permanent, the first named paid first.
-  Prompt.OrderCombatTolls _ _ permanents -> listing namer "order" Nothing [] (fmap (object namer) permanents)
   -- CR 713.8a / 731.3a: each component card by name, the first named put into
   -- the zone first.
   Prompt.OrderComponentCards _ _ zone printings -> listing namer "order" Nothing [("zone", Reply.encode (Reply.viaCodec Codec.Zone.codec) namer zone)] (fmap (R.Text . printingName gs) printings)
   -- CR 601.2h: each non-mana instruction, the first named paid first; one
-  -- written as several components is the array of them.
-  Prompt.OrderCostComponents _ _ source instructions ->
+  -- written as several components is the array of them. Where one object's cost
+  -- is all of it, that is its source; a combat toll's (CR 508.1j / 509.1f) may
+  -- be several permanents', and names each instruction's in turn.
+  Prompt.OrderCostComponents _ _ parts ->
     let part = Reply.encode (Reply.viaCodec (Codec.CostComponent.codec Codec.Keyword.codec)) namer
         spelled instruction = case instruction of
           alone NonEmpty.:| [] -> part alone
           several -> R.Array (fmap part (NonEmpty.toList several))
-     in listing namer "order" (Just source) [] (fmap spelled instructions)
+        (source, paidFor) = case Set.toList (Set.fromList (fmap fst parts)) of
+          [only] -> (Just only, [])
+          _ -> (Nothing, [("paidFor", R.Array (fmap (object namer . fst) parts))])
+     in listing namer "order" source paidFor (fmap (spelled . snd) parts)
   -- CR 122.1c / 614.3: each event's source, recipient and amount.
   Prompt.OrderDamage _ _ events -> listing namer "order" Nothing [] (fmap (damageEvent namer) events)
   -- CR 608.2f / 701.44d / 707.10d: the first named handled first.

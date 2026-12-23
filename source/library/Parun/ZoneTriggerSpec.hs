@@ -294,7 +294,7 @@ gathered gs = fst (fst (S.runPureWith S.identityAnswer gs (Event.gatherTriggers 
 --
 -- The two Narcomoeba proving pairs, Tome Scour's live boundary scan and Corpse
 -- Churn's CR 608.2h last known information (Event.eventTriggers'
--- `leftGraveyard`), are the scenarios under data/scenarios/zone-trigger/.
+-- `leftZone`), are the scenarios under data/scenarios/zone-trigger/.
 --
 -- The Narcomoeba negatives (from a hand, from the battlefield, another card
 -- milled beside it) and Bloodghast's haste are scenarios there too.
@@ -1420,7 +1420,7 @@ causedByBob event =
         GameEvent.LifeLost c -> GameEvent.LifeLost c {LifeChange.causedBy = cause}
         _ -> event
 
-representativeEvents :: TriggerCondition.TriggerCondition -> NonEmpty.NonEmpty (Map.Map ObjectId.ObjectId ObjectId.ObjectId, GameEvent.GameEvent)
+representativeEvents :: TriggerCondition.TriggerCondition -> NonEmpty.NonEmpty (Map.Map ObjectId.ObjectId (Seq.Seq ObjectId.ObjectId), GameEvent.GameEvent)
 representativeEvents cond =
   let departed = representativeDeparted
       arrived = ObjectId.MkObjectId 2
@@ -1443,9 +1443,9 @@ representativeEvents cond =
         let targeting recipient = noTable (GameEvent.BecameTarget (BecameTarget.MkBecameTarget recipient arrived (Maybe.fromMaybe StackObjectKind.Spell (Set.lookupMin (BecomesTargetedTrigger.kinds c))) S.bob (BecomesTargetedTrigger.sourceKeyword c) Nothing True))
          in targeting (Recipient.ToObject departed) :| (Monad.guard (Maybe.isJust (TargetedSubject.playerOf (BecomesTargetedTrigger.subject c))) *> [targeting (Recipient.ToPlayer S.alice)])
       -- The batch's CR 400.7e table, with the sacrificed permanent's graveyard
-      -- arrival in it -- Event.Trigger.eventTriggersGiven's `becameInGraveyard` for a sacrifice
+      -- arrival in it -- Event.Trigger.eventTriggersGiven's `becameInPublicZone` for a sacrifice
       -- that reached a graveyard.
-      buried = Map.singleton departed arrived
+      buried = Map.singleton departed (Seq.singleton arrived)
       -- CR 614.5's identity for a shield the BEARER's own resolution installed,
       -- which is what "prevented this way" compares against.
       preventedByBearer = CandidateId.OfFloating (FloatingCandidate.MkFloatingCandidate departed (Timestamp.MkTimestamp 1))

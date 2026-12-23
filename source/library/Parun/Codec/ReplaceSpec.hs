@@ -8,7 +8,7 @@ import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.Effect as Effect
 import qualified Parun.Codec.GrantedAbility as GrantedAbility
 import qualified Parun.Codec.Replace as Replace
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
@@ -30,7 +30,7 @@ spec s = Spec.describe s "Parun.Codec.Replace" $ do
   -- CR 614.3: the unconditional case, which is most of them. The positional
   -- payload this replaces wrote the absent condition as an explicit null.
   Spec.it s "MkReplace, condition elided" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Replace.MkReplace
@@ -45,7 +45,7 @@ spec s = Spec.describe s "Parun.Codec.Replace" $ do
   -- CR 614.15 / 614.1: Galvanic Blast's metalcraft clause, the case that writes
   -- the key.
   Spec.it s "MkReplace, condition written" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Replace.MkReplace
@@ -57,4 +57,4 @@ spec s = Spec.describe s "Parun.Codec.Replace" $ do
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"uses\":\"Once\",\"origin\":\"SelfReplacement\",\"condition\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Literal\",\"value\":3},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":3}}},\"effect\":{\"type\":\"DestructionR\",\"value\":{\"rewrite\":{\"type\":\"Regenerate\"}}}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

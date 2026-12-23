@@ -9,7 +9,7 @@ import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.DamageRewrite as DamageRewrite
 import qualified Parun.Codec.Effect as Effect
 import qualified Parun.Codec.GrantedAbility as GrantedAbility
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CeilingSpan as CeilingSpan
 import qualified Parun.Types.CounterKind as CounterKind
@@ -32,7 +32,7 @@ import qualified Parun.Types.SlotName as SlotName
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DamageRewrite" $ do
   Spec.it s "PreventAll" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (DamageRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       DamageRewrite.PreventAll
@@ -41,14 +41,14 @@ spec s = Spec.describe s "Parun.Codec.DamageRewrite" $ do
   -- never authored on a card, so this codec is the only place its wire form is
   -- pinned.
   Spec.it s "PreventRemovingShieldCounter" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (DamageRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       DamageRewrite.PreventRemovingShieldCounter
       " {\"type\":\"PreventRemovingShieldCounter\"} "
   -- Rock Hydra's prevention, naming the kind of counter it spends.
   Spec.it s "PreventRemovingCounters" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (DamageRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (DamageRewrite.PreventRemovingCounters CounterKind.PlusOnePlusOne)
@@ -57,7 +57,7 @@ spec s = Spec.describe s "Parun.Codec.DamageRewrite" $ do
   -- PreventNextDamage arm and never authored on a card, so this codec is the
   -- only place the wire form is pinned.
   Spec.it s "PreventNext" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (DamageRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (DamageRewrite.PreventNext 4)
@@ -65,7 +65,7 @@ spec s = Spec.describe s "Parun.Codec.DamageRewrite" $ do
   -- CR 615.10's static shield, whose Natural is what SURVIVES it -- the one
   -- Temple Altisaur prints.
   Spec.it s "PreventAllBut" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (DamageRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (DamageRewrite.PreventAllBut 1)
@@ -74,35 +74,35 @@ spec s = Spec.describe s "Parun.Codec.DamageRewrite" $ do
   -- what is PREVENTED rather than what survives. A Quantity, read at each event
   -- (Shield of the Avatar's count); absorb's is a literal.
   Spec.it s "PreventUpTo" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (DamageRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (DamageRewrite.PreventUpTo CeilingSpan.EachRecipient (Quantity.Literal 1))
       " {\"type\":\"PreventUpTo\",\"value\":{\"amount\":{\"type\":\"Literal\",\"value\":1}}} "
   -- Cover of Winter's one ceiling over every recipient of a source's damage.
   Spec.it s "PreventUpTo AcrossRecipients" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (DamageRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (DamageRewrite.PreventUpTo CeilingSpan.AcrossRecipients (Quantity.Literal 1))
       " {\"type\":\"PreventUpTo\",\"value\":{\"amount\":{\"type\":\"Literal\",\"value\":1},\"span\":\"AcrossRecipients\"}} "
   -- CR 615.1a / 107.1a: Gisela, Blade of Goldnight's half, rounded up.
   Spec.it s "PreventHalf" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (DamageRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (DamageRewrite.PreventHalf Rounding.Up)
       " {\"type\":\"PreventHalf\",\"value\":\"Up\"} "
   -- CR 614.1a: a flat instead-amount.
   Spec.it s "Scale, Exactly" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (DamageRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (DamageRewrite.Scale (Scaling.Exactly (Quantity.Literal 4)))
       " {\"type\":\"Scale\",\"value\":{\"type\":\"Exactly\",\"value\":{\"type\":\"Literal\",\"value\":4}}} "
   -- A doubling, which is Scaling's Multiply 2.
   Spec.it s "Scale" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (DamageRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (DamageRewrite.Scale (Scaling.Multiply 2))
@@ -111,7 +111,7 @@ spec s = Spec.describe s "Parun.Codec.DamageRewrite" $ do
   -- authored on a card -- card data cannot name an ObjectId -- so this codec is
   -- the replay path's, not a card's.
   Spec.it s "Redirect" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (DamageRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (DamageRewrite.Redirect (RedirectDestination.Fixed (Recipient.ToCreature (ObjectId.MkObjectId 7))))
@@ -119,7 +119,7 @@ spec s = Spec.describe s "Parun.Codec.DamageRewrite" $ do
   -- Redirect with CR 615.7's countdown (Harm's Way), keyed by name for #1464's
   -- reason; the replay path's, as Redirect's is.
   Spec.it s "RedirectNext" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (DamageRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (DamageRewrite.RedirectNext 2 (RedirectDestination.Fixed (Recipient.ToCreature (ObjectId.MkObjectId 7))))
@@ -128,7 +128,7 @@ spec s = Spec.describe s "Parun.Codec.DamageRewrite" $ do
   -- enchanted creature instead"). The authored twin of Redirect above, so this
   -- wire form IS a card's.
   Spec.it s "RedirectMatching" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (DamageRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (DamageRewrite.RedirectMatching Filter.IsHostOfSource)
@@ -137,34 +137,34 @@ spec s = Spec.describe s "Parun.Codec.DamageRewrite" $ do
   -- Kill-Suit Cultist's "destroy that creature instead", over the slot its own
   -- ability targeted.
   Spec.it s "RunEffects (Kill-Suit Cultist)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (DamageRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (DamageRewrite.RunEffects (Seq.fromList [Effect.Type.Destroy (Destroy.MkDestroy (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "creature"))) Regenerability.Regenerable Nothing Nothing Nothing)]) Seq.empty)
       " {\"type\":\"RunEffects\",\"value\":{\"effects\":[{\"type\":\"Destroy\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"creature\"},\"regenerability\":\"Regenerable\"}}]}} "
   -- CR 118.12: Nefarious Lich's "If you can't, you lose the game" after them.
   Spec.it s "RunEffects with ifCant (Nefarious Lich)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (DamageRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (DamageRewrite.RunEffects (Seq.fromList [Effect.Type.Proliferate Nothing]) (Seq.fromList [Effect.Type.LoseGame (PlayerRef.Relative PlayerRelation.You)]))
       " {\"type\":\"RunEffects\",\"value\":{\"effects\":[{\"type\":\"Proliferate\"}],\"ifCant\":[{\"type\":\"LoseGame\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}}]}} "
   Spec.it s "TurnFaceUp" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (DamageRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       DamageRewrite.TurnFaceUp
       " {\"type\":\"TurnFaceUp\"} "
   Spec.it s "AlsoToSourceController" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (DamageRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       DamageRewrite.AlsoToSourceController
       " {\"type\":\"AlsoToSourceController\"} "
   Spec.it s "HealSourceFirst" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (DamageRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       DamageRewrite.HealSourceFirst
       " {\"type\":\"HealSourceFirst\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s (DamageRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (DamageRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))

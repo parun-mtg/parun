@@ -214,7 +214,6 @@ promptKindOf prompt = case prompt of
   Prompt.ChoosePlayPermission {} -> PromptKind.ChoosePlayPermission
   Prompt.ChooseHeldPermission {} -> PromptKind.ChooseHeldPermission
   Prompt.OrderCostComponents {} -> PromptKind.OrderCostComponents
-  Prompt.OrderCombatTolls {} -> PromptKind.OrderCombatTolls
   Prompt.OrderComponentCards {} -> PromptKind.OrderComponentCards
   Prompt.ChooseStickerKeeper {} -> PromptKind.ChooseStickerKeeper
   Prompt.ChooseTokenKind {} -> PromptKind.ChooseTokenKind

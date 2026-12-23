@@ -7,7 +7,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PendingSkipEffect as PendingSkipEffect
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.ObjectId as ObjectId
@@ -21,7 +21,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PendingSkipEffect" $ do
   -- CR 614.10b / 733.3: the queued action and the turns to come as it was queued.
   Spec.it s "a queued skip action and the turn position it was queued at" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PendingSkipEffect.codec
       PendingSkipEffect.MkPendingSkipEffect
@@ -44,7 +44,7 @@ spec s = Spec.describe s "Parun.Codec.PendingSkipEffect" $ do
       " {\"pending\":{\"effects\":[{\"type\":\"Proliferate\"}],\"targets\":{},\"controller\":1,\"source\":3}} "
   -- CR 733.3: the floating replacement rows standing as it was queued.
   Spec.it s "a queued skip action and the replacement rows it was queued beside" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PendingSkipEffect.codec
       PendingSkipEffect.MkPendingSkipEffect
@@ -66,4 +66,4 @@ spec s = Spec.describe s "Parun.Codec.PendingSkipEffect" $ do
         }
       " {\"pending\":{\"effects\":[{\"type\":\"Proliferate\"}],\"targets\":{},\"controller\":1,\"source\":3},\"replacements\":[4,7]} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s PendingSkipEffect.codec
+    CommonSpec.assertHasSchema s PendingSkipEffect.codec

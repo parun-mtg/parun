@@ -5,7 +5,7 @@ module Parun.Codec.ManaAdditionSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ManaAddition as ManaAddition
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.CardType as CardType
@@ -28,7 +28,7 @@ spec s = Spec.describe s "Parun.Codec.ManaAddition" $ do
   -- CR 109.5's unwritten "you": Llanowar Elves' "Add {G}" names nobody, so the
   -- key is absent from the wire in both directions.
   Spec.it s "MkManaAddition, the unwritten recipient" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaAddition.codec
       ( ManaAddition.MkManaAddition
@@ -47,7 +47,7 @@ spec s = Spec.describe s "Parun.Codec.ManaAddition" $ do
   -- step event bound; Stadium Vendors writes the same key over the slot its own
   -- ChoosePlayer bound.
   Spec.it s "MkManaAddition, a named recipient" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaAddition.codec
       ( ManaAddition.MkManaAddition
@@ -68,7 +68,7 @@ spec s = Spec.describe s "Parun.Codec.ManaAddition" $ do
   -- against the record -- so deleting the field from Parun.Codec.ManaAddition
   -- shows up here or nowhere.
   Spec.it s "MkManaAddition, a retention written on the wire" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaAddition.codec
       ( ManaAddition.MkManaAddition
@@ -87,7 +87,7 @@ spec s = Spec.describe s "Parun.Codec.ManaAddition" $ do
   -- for the reason the retention one gives: nothing forces the field.
   -- Geosurge writes it on a spell and Mishra's Workshop on a mana ability.
   Spec.it s "MkManaAddition, a spending restriction written on the wire" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaAddition.codec
       ( ManaAddition.MkManaAddition
@@ -107,7 +107,7 @@ spec s = Spec.describe s "Parun.Codec.ManaAddition" $ do
   -- this mana only to activate abilities" writes the OTHER key, with the trivial
   -- predicate, since the card says nothing about which abilities.
   Spec.it s "MkManaAddition, a restriction whose subject is an activation" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaAddition.codec
       ( ManaAddition.MkManaAddition
@@ -125,7 +125,7 @@ spec s = Spec.describe s "Parun.Codec.ManaAddition" $ do
   -- Stadium Vendors' "two mana of any one color they choose": the count is the
   -- one field a card writes to make CR 105.4's choice cover more than one mana.
   Spec.it s "MkManaAddition, a count written on the wire" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaAddition.codec
       ( ManaAddition.MkManaAddition
@@ -142,7 +142,7 @@ spec s = Spec.describe s "Parun.Codec.ManaAddition" $ do
       " {\"count\":{\"type\":\"Literal\",\"value\":2},\"player\":{\"type\":\"InSlot\",\"value\":\"chosen\"},\"production\":{\"type\":\"AnyColor\"}} "
   -- Foraging Wickermaw's "becomes that color" reads the colour this one adds.
   Spec.it s "MkManaAddition, a chosen colour written on the wire" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaAddition.codec
       ( ManaAddition.MkManaAddition
@@ -159,7 +159,7 @@ spec s = Spec.describe s "Parun.Codec.ManaAddition" $ do
       " {\"choosesColor\":true,\"production\":{\"type\":\"AnyColor\"}} "
   -- Pyromancer's Goggles: CR 106.6's third shape names a delayed ability.
   Spec.it s "MkManaAddition, a spend trigger written on the wire" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaAddition.codec
       ( ManaAddition.MkManaAddition
@@ -174,4 +174,4 @@ spec s = Spec.describe s "Parun.Codec.ManaAddition" $ do
           }
       )
       " {\"production\":{\"type\":\"OfType\",\"value\":{\"type\":\"Colorless\"}},\"whenSpent\":{\"casts\":{\"type\":\"And\",\"value\":[]},\"ability\":\"copy\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s ManaAddition.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ManaAddition.codec

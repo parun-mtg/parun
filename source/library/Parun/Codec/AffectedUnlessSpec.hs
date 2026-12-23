@@ -5,7 +5,7 @@ module Parun.Codec.AffectedUnlessSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AffectedUnless as AffectedUnless
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Affected as Affected
@@ -22,7 +22,7 @@ spec s = Spec.describe s "Parun.Codec.AffectedUnless" $ do
   -- CR 508.1c's gate absent, which is most printed restrictions: the key is
   -- omitted rather than written null.
   Spec.it s "MkAffectedUnless, unless elided" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AffectedUnless.codec
       ( AffectedUnless.MkAffectedUnless
@@ -34,7 +34,7 @@ spec s = Spec.describe s "Parun.Codec.AffectedUnless" $ do
       )
       " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   Spec.it s "MkAffectedUnless, unless written" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AffectedUnless.codec
       ( AffectedUnless.MkAffectedUnless
@@ -51,7 +51,7 @@ spec s = Spec.describe s "Parun.Codec.AffectedUnless" $ do
   -- CR 116.2d: the name a face gives the ability stating the restriction, which
   -- only a face granting the ignore writes (Volrath's Curse).
   Spec.it s "MkAffectedUnless, name written" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AffectedUnless.codec
       ( AffectedUnless.MkAffectedUnless
@@ -64,7 +64,7 @@ spec s = Spec.describe s "Parun.Codec.AffectedUnless" $ do
       " {\"affected\":{\"type\":\"Attached\"},\"name\":\"this effect\"} "
   -- CR 508.1c: the number the affected set compares against (Ensnaring Bridge).
   Spec.it s "MkAffectedUnless, amount written" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AffectedUnless.codec
       ( AffectedUnless.MkAffectedUnless
@@ -75,4 +75,4 @@ spec s = Spec.describe s "Parun.Codec.AffectedUnless" $ do
           }
       )
       " {\"affected\":{\"type\":\"Attached\"},\"amount\":{\"type\":\"Literal\",\"value\":3}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s AffectedUnless.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AffectedUnless.codec

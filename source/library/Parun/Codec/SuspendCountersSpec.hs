@@ -8,6 +8,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.SuspendCounters as SuspendCounters
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.SuspendCounters as SuspendCounters
 
@@ -15,7 +16,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.SuspendCounters" $ do
   -- CR 702.62a: Rift Bolt's "Suspend 1--{R}".
   Spec.it s "Literal" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       SuspendCounters.codec
       (SuspendCounters.Literal 1)
@@ -24,14 +25,14 @@ spec s = Spec.describe s "Parun.Codec.SuspendCounters" $ do
   -- CR 107.3d / CR 101.1: Benalish Commander's "Suspend X--{X}{W}{W}. X can't be
   -- 0", whose floor is the payload.
   Spec.it s "Variable" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       SuspendCounters.codec
       (SuspendCounters.Variable 1)
       " {\"type\":\"Variable\",\"value\":1} "
 
   Spec.it s "has a schema" $
-    Common.assertHasSchema s SuspendCounters.codec
+    CommonSpec.assertHasSchema s SuspendCounters.codec
 
   -- Both payloads are Natural, so a negative number is a decode failure rather
   -- than a wrapped negative going through a partial fromInteger.

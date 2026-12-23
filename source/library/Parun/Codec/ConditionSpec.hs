@@ -9,6 +9,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Condition as Condition
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Compares as Compares
@@ -38,7 +39,7 @@ spec s = Spec.describe s "Parun.Codec.Condition" $ do
   -- type, so only an asymmetric fixture catches a codec that reads them in the
   -- wrong order.
   Spec.it s "Compares" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Condition.codec
       (Condition.Compares (Compares.MkCompares (Quantity.Literal 3) Comparison.AtLeast (Quantity.Literal 5)))
@@ -46,7 +47,7 @@ spec s = Spec.describe s "Parun.Codec.Condition" $ do
   -- CR 702.100a's "and/or". Two disjuncts, and asymmetric ones, so a codec that
   -- dropped or reordered the list is caught.
   Spec.it s "Any" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Condition.codec
       (Condition.Any [Condition.Compares (Compares.MkCompares (Quantity.Measure Measure.Power) Comparison.AtLeast (Quantity.Literal 1)), Condition.Compares (Compares.MkCompares (Quantity.Measure Measure.Toughness) Comparison.AtMost (Quantity.Literal 2))])
@@ -54,7 +55,7 @@ spec s = Spec.describe s "Parun.Codec.Condition" $ do
   -- Nissa, Steward of Elements' conjunction. Two asymmetric conjuncts, for the
   -- disjunction's reason above.
   Spec.it s "All" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Condition.codec
       (Condition.All [Condition.Compares (Compares.MkCompares (Quantity.Measure Measure.Power) Comparison.AtLeast (Quantity.Literal 1)), Condition.Compares (Compares.MkCompares (Quantity.Measure Measure.Toughness) Comparison.AtMost (Quantity.Literal 2))])
@@ -62,14 +63,14 @@ spec s = Spec.describe s "Parun.Codec.Condition" $ do
   -- Zurgo, Thunder's Decree's "during your end step": the window and the scope
   -- are both kept, as the activation rider's codec keeps them.
   Spec.it s "During" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Condition.codec
       (Condition.During (DuringPhase.MkDuringPhase (PhaseSelector.Step (Phase.Ending EndingStep.EndStep)) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You))))
       " {\"type\":\"During\",\"value\":{\"window\":{\"type\":\"Step\",\"value\":{\"type\":\"Ending\",\"value\":\"EndStep\"}},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}}}} "
   -- Zimone, All-Questioning's "a prime number of".
   Spec.it s "IsNumber" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Condition.codec
       (Condition.IsNumber NumberClass.Prime (Quantity.Literal 7))

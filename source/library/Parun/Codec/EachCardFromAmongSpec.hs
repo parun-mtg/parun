@@ -5,7 +5,7 @@ module Parun.Codec.EachCardFromAmongSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.EachCardFromAmong as EachCardFromAmong
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
@@ -19,7 +19,7 @@ spec s = Spec.describe s "Parun.Codec.EachCardFromAmong" $ do
   -- every one of them, where ChosenCardFromAmong's identical pair says which one
   -- may be picked.
   Spec.it s "MkEachCardFromAmong, both keys" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       EachCardFromAmong.codec
       ( EachCardFromAmong.MkEachCardFromAmong
@@ -28,4 +28,4 @@ spec s = Spec.describe s "Parun.Codec.EachCardFromAmong" $ do
           }
       )
       " {\"slot\":\"revealed\",\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s EachCardFromAmong.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s EachCardFromAmong.codec

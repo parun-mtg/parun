@@ -5,7 +5,7 @@ module Parun.Codec.EachCardInHiddenZoneSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.EachCardInHiddenZone as EachCardInHiddenZone
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
@@ -22,7 +22,7 @@ spec s = Spec.describe s "Parun.Codec.EachCardInHiddenZone" $ do
   -- Amnesia's discard: the hands a target slot names, narrowed by the card's own
   -- word (CR 109.2a).
   Spec.it s "a slot-named hand and a filter" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       EachCardInHiddenZone.codec
       ( EachCardInHiddenZone.MkEachCardInHiddenZone
@@ -34,7 +34,7 @@ spec s = Spec.describe s "Parun.Codec.EachCardInHiddenZone" $ do
       " {\"zone\":\"Hand\",\"scope\":{\"type\":\"InSlot\",\"value\":\"target\"},\"filter\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}}} "
   -- Amnesia's reveal: the whole hand, so the key is omitted.
   Spec.it s "your hand, no filter, and the key is omitted" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       EachCardInHiddenZone.codec
       ( EachCardInHiddenZone.MkEachCardInHiddenZone
@@ -46,7 +46,7 @@ spec s = Spec.describe s "Parun.Codec.EachCardInHiddenZone" $ do
       " {\"zone\":\"Hand\",\"scope\":{\"type\":\"Scoped\",\"value\":{\"type\":\"You\"}}} "
   -- Caldera Breaker's "all Mountain cards from your library".
   Spec.it s "your library and a filter" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       EachCardInHiddenZone.codec
       ( EachCardInHiddenZone.MkEachCardInHiddenZone
@@ -56,4 +56,4 @@ spec s = Spec.describe s "Parun.Codec.EachCardInHiddenZone" $ do
           }
       )
       " {\"zone\":\"Library\",\"scope\":{\"type\":\"Scoped\",\"value\":{\"type\":\"You\"}},\"filter\":{\"type\":\"HasSubtype\",\"value\":\"Mountain\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s EachCardInHiddenZone.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s EachCardInHiddenZone.codec

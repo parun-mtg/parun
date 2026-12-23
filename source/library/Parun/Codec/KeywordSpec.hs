@@ -9,7 +9,7 @@ import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Backup as Backup
 import qualified Parun.Types.BeamMeUp as BeamMeUp
@@ -58,43 +58,43 @@ import qualified Parun.Types.Ward as Ward
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   Spec.it s "Deathtouch" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Deathtouch
       " {\"type\":\"Deathtouch\"} "
   Spec.it s "Defender" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Defender
       " {\"type\":\"Defender\"} "
   Spec.it s "DoubleStrike" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.DoubleStrike
       " {\"type\":\"DoubleStrike\"} "
   Spec.it s "FirstStrike" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.FirstStrike
       " {\"type\":\"FirstStrike\"} "
   Spec.it s "Flash" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Flash
       " {\"type\":\"Flash\"} "
   Spec.it s "Flying" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Flying
       " {\"type\":\"Flying\"} "
   Spec.it s "Haste" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Haste
@@ -103,7 +103,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- tag -- the wire format Slippery Bogle's committed printing already carries,
   -- unchanged by rule 702.11d's quality arriving beside it.
   Spec.it s "Hexproof" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Hexproof Nothing)
@@ -114,14 +114,14 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- Grace into it, which is exactly the far-too-strong reading the variant exists
   -- to avoid.
   Spec.it s "Hexproof carries CR 702.11d's quality" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Hexproof (Just (Filter.HasColor Color.Black)))
       " {\"type\":\"Hexproof\",\"value\":{\"type\":\"HasColor\",\"value\":\"Black\"}} "
     -- CR 702.16a's "any characteristic value or information": a quality need not
     -- be a colour. Eradicator Valkyrie's "hexproof from planeswalkers".
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Hexproof (Just (Filter.HasCardType CardType.Planeswalker)))
@@ -135,7 +135,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       (Codec.encode Keyword.codec (Keyword.Hexproof (Just (Filter.HasColor Color.Black))) /= Codec.encode Keyword.codec (Keyword.Hexproof (Just (Filter.HasColor Color.White))))
       "and so do hexproof from black and hexproof from white"
   Spec.it s "Indestructible" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Indestructible
@@ -143,12 +143,12 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.14a's "[type]" rides the constructor, so swampwalk and islandwalk
   -- are DIFFERENT keywords and must encode differently.
   Spec.it s "Landwalk carries a land-type criterion" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Landwalk (Filter.HasSubtype Subtype.Swamp))
       " {\"type\":\"Landwalk\",\"value\":{\"type\":\"HasSubtype\",\"value\":\"Swamp\"}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Landwalk (Filter.HasSubtype Subtype.Island))
@@ -162,33 +162,33 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- round-trip the swampwalk above and lose all three.
   Spec.it s "Landwalk carries CR 702.14c's other three shapes" $ do
     -- Dryad Sophisticate: "without the specified type or supertype".
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Landwalk (Filter.Not (Filter.HasSupertype Supertype.Basic)))
       " {\"type\":\"Landwalk\",\"value\":{\"type\":\"Not\",\"value\":{\"type\":\"HasSupertype\",\"value\":\"Basic\"}}} "
     -- With both the specified type or supertype and the specified subtype.
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Landwalk (Filter.And [Filter.HasSupertype Supertype.Snow, Filter.HasSubtype Subtype.Swamp]))
       " {\"type\":\"Landwalk\",\"value\":{\"type\":\"And\",\"value\":[{\"type\":\"HasSupertype\",\"value\":\"Snow\"},{\"type\":\"HasSubtype\",\"value\":\"Swamp\"}]}} "
     -- With the specified type or supertype: artifact landwalk, which no
     -- creature prints -- it is only ever granted.
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Landwalk (Filter.HasCardType CardType.Artifact))
       " {\"type\":\"Landwalk\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Artifact\"}} "
   Spec.it s "Lifelink" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Lifelink
       " {\"type\":\"Lifelink\"} "
   -- CR 702.161a. Nullary on the wire, the rule stating no parameter.
   Spec.it s "LivingMetal" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.LivingMetal
@@ -199,7 +199,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- trip.
   Spec.it s "MoreThanMeetsTheEye carries its cost" $ do
     let mtmte n = Keyword.MoreThanMeetsTheEye (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (mtmte 1)
@@ -210,14 +210,14 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- write, and rule 702.16j's "protection from everything" is spelled as the
   -- quality that matches every object, `And []`, rather than as an absent one.
   Spec.it s "Protection carries CR 702.16a's quality" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Protection Protection.MkProtection {Protection.quality = Filter.HasColor Color.Black, Protection.spares = Nothing})
       " {\"type\":\"Protection\",\"value\":{\"quality\":{\"type\":\"HasColor\",\"value\":\"Black\"},\"spares\":null}} "
     -- CR 702.16a's "any characteristic value or information": protection from
     -- artifacts is as printed as protection from black.
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Protection Protection.MkProtection {Protection.quality = Filter.HasCardType CardType.Artifact, Protection.spares = Nothing})
@@ -231,21 +231,21 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       (Codec.encode Keyword.codec (Keyword.Protection Protection.MkProtection {Protection.quality = Filter.HasColor Color.Black, Protection.spares = Nothing}) /= Codec.encode Keyword.codec (Keyword.Protection Protection.MkProtection {Protection.quality = Filter.HasColor Color.White, Protection.spares = Nothing}))
       "and so do protection from black and protection from white"
   Spec.it s "Reach" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Reach
       " {\"type\":\"Reach\"} "
   -- CR 702.18a's shroud is nullary, so what this pins is the TAG.
   Spec.it s "Shroud" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Shroud
       " {\"type\":\"Shroud\"} "
     Spec.assertBool s (Codec.encode Keyword.codec Keyword.Shroud /= Codec.encode Keyword.codec Keyword.Trample) "shroud is not trample"
   Spec.it s "Trample" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Trample
@@ -254,14 +254,14 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- the pair is asserted distinct: an arm that decoded to Trample instead
   -- would round-trip the tag and quietly drop the variant.
   Spec.it s "TrampleOverPlaneswalkers" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.TrampleOverPlaneswalkers
       " {\"type\":\"TrampleOverPlaneswalkers\"} "
     Spec.assertBool s (Codec.encode Keyword.codec Keyword.TrampleOverPlaneswalkers /= Codec.encode Keyword.codec Keyword.Trample) "the variant is not trample"
   Spec.it s "Vigilance" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Vigilance
@@ -272,21 +272,21 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   Spec.it s "Ward carries its cost, and is not Flashback" $ do
     let ward n = Keyword.Ward (Ward.MkWard (NonEmpty.singleton (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])) Nothing)
         flashbackOf n = Keyword.Flashback (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (ward 2)
       " {\"type\":\"Ward\",\"value\":{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}}} "
     Spec.assertBool s (Codec.encode Keyword.codec (ward 2) /= Codec.encode Keyword.codec (flashbackOf 2)) "the same cost under two keywords encodes differently"
   Spec.it s "Banding" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Banding
       " {\"type\":\"Banding\"} "
   -- CR 702.22b: Cathedral of Serra's "bands with other legendary creatures".
   Spec.it s "BandsWithOther carries its quality" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.BandsWithOther (Filter.HasSupertype Supertype.Legendary))
@@ -295,7 +295,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- flanking" is a Filter over the blocker in the ability this mints, not a
   -- payload.
   Spec.it s "Flanking" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Flanking
@@ -303,7 +303,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.26a: nullary, because the rule takes no parameter -- what a phasing
   -- permanent does is entirely the untap step's business.
   Spec.it s "Phasing" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Phasing
@@ -311,7 +311,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.28b: nullary, because the rule takes no parameter -- both of its
   -- sentences ask only whether the other creature has the same keyword.
   Spec.it s "Shadow" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Shadow
@@ -319,7 +319,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.31b: nullary, because the rule takes no parameter -- the only thing it
   -- asks about a blocker is whether it has horsemanship too.
   Spec.it s "Horsemanship" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Horsemanship
@@ -327,7 +327,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.127a: nullary, because what an aftermath half costs is its own printed
   -- mana cost -- unlike flashback, whose alternative cost rides the constructor.
   Spec.it s "Aftermath" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Aftermath
@@ -335,7 +335,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.133a: nullary for aftermath's reason and one more -- the discard the
   -- rule names is the rule's, not the card's, so there is no payload to carry.
   Spec.it s "JumpStart" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.JumpStart
@@ -344,12 +344,12 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- is absent for plain cycling, so both spellings have to survive the trip.
   Spec.it s "Cycling round-trips with and without a typecycling filter" $ do
     let cost = Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) []
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Cycling (Cycling.MkCycling cost Nothing))
       " {\"type\":\"Cycling\",\"value\":{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]},\"searchFor\":null}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Cycling (Cycling.MkCycling cost (Just (Filter.HasCardType CardType.Land))))
@@ -358,7 +358,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- whose parameter is itself a composite.
   Spec.it s "Flashback carries its cost" $ do
     let flashback n = Keyword.Flashback (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (flashback 1)
@@ -372,7 +372,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   Spec.it s "Escape carries its cost, and is not Flashback" $ do
     let escape n = Keyword.Escape (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
         flashbackOf n = Keyword.Flashback (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (escape 6)
@@ -380,7 +380,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
     Spec.assertBool s (Codec.encode Keyword.codec (escape 6) /= Codec.encode Keyword.codec (flashbackOf 6)) "the same cost under two keywords encodes differently"
   -- CR 702.74a's payload is a whole Cost, Mulldrifter's {2}{U}.
   Spec.it s "Evoke carries its cost" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Evoke (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) []))
@@ -388,11 +388,11 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.109a and CR 702.152a carry a whole Cost each, under tags of their own.
   Spec.it s "Dash and Blitz carry their costs" $ do
     let cost = Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) []
-    Common.assertCodec s Keyword.codec (Keyword.Dash cost) " {\"type\":\"Dash\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}} "
-    Common.assertCodec s Keyword.codec (Keyword.Blitz cost) " {\"type\":\"Blitz\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}} "
+    CommonSpec.assertCodec s Keyword.codec (Keyword.Dash cost) " {\"type\":\"Dash\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}} "
+    CommonSpec.assertCodec s Keyword.codec (Keyword.Blitz cost) " {\"type\":\"Blitz\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}} "
   -- CR 702.176a carries its N beside its cost, Reinforce's shape.
   Spec.it s "Impending carries its N and its cost" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Impending (Impending.MkImpending 4 (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) [])))
@@ -402,21 +402,21 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- and blitz's name no zone, so a warp arriving under either tag would be
   -- offered from every zone.
   Spec.it s "Warp carries its cost" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Warp (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 3])) []))
       " {\"type\":\"Warp\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":3}]}} "
   -- CR 702.148a's payload is a whole Cost, Path of Peril's {4}{W}{B}.
   Spec.it s "Cleave carries its cost" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Cleave (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 4])) []))
       " {\"type\":\"Cleave\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":4}]}} "
   -- CR 702.96a's payload is a whole Cost too, Cyclonic Rift's {6}{U}.
   Spec.it s "Overload carries its cost" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Overload (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 6])) []))
@@ -425,7 +425,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- {6}{U}{U}{U}. Rule 702.113a's N is not in the payload: the spell ability the
   -- rule's second half states rides the card's own clause.
   Spec.it s "Awaken carries its cost" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Awaken (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 6])) []))
@@ -435,7 +435,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- SACRIFICE rule 702.119a states is not in the payload: it is appended at the
   -- offer, by Parun.Engine.Cost.candidateCostsGiven.
   Spec.it s "Emerge carries its cost and its quality" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Emerge (Emerge.MkEmerge (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 7])) []) Nothing))
@@ -445,47 +445,47 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- Parun.Engine.Keyword.plainAlternativeCosts, off the rule rather than the card.
   Spec.it s "WebSlinging and Sneak carry their costs" $ do
     let cost = Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) []
-    Common.assertCodec s Keyword.codec (Keyword.WebSlinging cost) " {\"type\":\"WebSlinging\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}} "
-    Common.assertCodec s Keyword.codec (Keyword.Sneak cost) " {\"type\":\"Sneak\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}} "
+    CommonSpec.assertCodec s Keyword.codec (Keyword.WebSlinging cost) " {\"type\":\"WebSlinging\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}} "
+    CommonSpec.assertCodec s Keyword.codec (Keyword.Sneak cost) " {\"type\":\"Sneak\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}} "
   -- CR 702.117a and CR 702.137a carry a whole Cost each, under tags of their own.
   Spec.it s "Surge and Spectacle carry their costs" $ do
     let cost = Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) []
-    Common.assertCodec s Keyword.codec (Keyword.Surge cost) " {\"type\":\"Surge\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}} "
-    Common.assertCodec s Keyword.codec (Keyword.Spectacle cost) " {\"type\":\"Spectacle\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}} "
+    CommonSpec.assertCodec s Keyword.codec (Keyword.Surge cost) " {\"type\":\"Surge\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}} "
+    CommonSpec.assertCodec s Keyword.codec (Keyword.Spectacle cost) " {\"type\":\"Spectacle\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}} "
   -- CR 702.76a and CR 702.173a carry a whole Cost each, under tags of their own.
   Spec.it s "Prowl and Freerunning carry their costs" $ do
     let cost = Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) []
-    Common.assertCodec s Keyword.codec (Keyword.Prowl cost) " {\"type\":\"Prowl\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}} "
-    Common.assertCodec s Keyword.codec (Keyword.Freerunning cost) " {\"type\":\"Freerunning\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}} "
+    CommonSpec.assertCodec s Keyword.codec (Keyword.Prowl cost) " {\"type\":\"Prowl\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}} "
+    CommonSpec.assertCodec s Keyword.codec (Keyword.Freerunning cost) " {\"type\":\"Freerunning\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}} "
   -- CR 702.157a and CR 702.175a carry a whole Cost each, under tags of their own.
   Spec.it s "Squad and Offspring carry their costs" $ do
     let cost = Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) []
-    Common.assertCodec s Keyword.codec (Keyword.Squad cost) " {\"type\":\"Squad\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}} "
-    Common.assertCodec s Keyword.codec (Keyword.Offspring cost) " {\"type\":\"Offspring\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}} "
+    CommonSpec.assertCodec s Keyword.codec (Keyword.Squad cost) " {\"type\":\"Squad\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}} "
+    CommonSpec.assertCodec s Keyword.codec (Keyword.Offspring cost) " {\"type\":\"Offspring\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}} "
   -- CR 702.174a carries its [something] and not a cost: rule 702.174a writes the
   -- additional cost out in the rulebook, so the card prints only the word.
   Spec.it s "Gift carries its something" $
-    Common.assertCodec s Keyword.codec (Keyword.Gift Gift.Card) " {\"type\":\"Gift\",\"value\":{\"type\":\"Card\"}} "
+    CommonSpec.assertCodec s Keyword.codec (Keyword.Gift Gift.Card) " {\"type\":\"Gift\",\"value\":{\"type\":\"Card\"}} "
   -- CR 702.56a carries a Cost as squad does; CR 702.153a carries only its N, the
   -- creature it names being written in the rulebook rather than on the card.
   Spec.it s "Replicate carries its cost and Casualty its N" $ do
-    Common.assertCodec s Keyword.codec (Keyword.Replicate (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 3])) [])) " {\"type\":\"Replicate\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":3}]}} "
-    Common.assertCodec s Keyword.codec (Keyword.Casualty (Casualty.MkCasualty (Just 2) Set.empty Nothing)) " {\"type\":\"Casualty\",\"value\":{\"amount\":2}} "
+    CommonSpec.assertCodec s Keyword.codec (Keyword.Replicate (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 3])) [])) " {\"type\":\"Replicate\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":3}]}} "
+    CommonSpec.assertCodec s Keyword.codec (Keyword.Casualty (Casualty.MkCasualty (Just 2) Set.empty Nothing)) " {\"type\":\"Casualty\",\"value\":{\"amount\":2}} "
   -- CR 702.59a writes its cost on the card, replicate's shape.
   Spec.it s "Recover carries its cost" $
-    Common.assertCodec s Keyword.codec (Keyword.Recover (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 4])) [])) " {\"type\":\"Recover\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":4}]}} "
+    CommonSpec.assertCodec s Keyword.codec (Keyword.Recover (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 4])) [])) " {\"type\":\"Recover\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":4}]}} "
   -- CR 702.166a and CR 702.194a mint their costs in the rulebook, so the card
   -- writes bargain bare and teamwork with its N alone.
   Spec.it s "Bargain is nullary and Teamwork carries its N" $ do
-    Common.assertCodec s Keyword.codec Keyword.Bargain " {\"type\":\"Bargain\"} "
-    Common.assertCodec s Keyword.codec (Keyword.Teamwork 4) " {\"type\":\"Teamwork\",\"value\":4} "
+    CommonSpec.assertCodec s Keyword.codec Keyword.Bargain " {\"type\":\"Bargain\"} "
+    CommonSpec.assertCodec s Keyword.codec (Keyword.Teamwork 4) " {\"type\":\"Teamwork\",\"value\":4} "
   -- CR 702.168a's payload is a Cost too, and it must not share Morph's tag: the
   -- two name the turn-face-up cost of DIFFERENT procedures (CR 702.37e and CR
   -- 702.168d), and the objects they list differ by CR 702.168b's ward {2}.
   Spec.it s "Disguise carries its cost, and is not Morph" $ do
     let disguise n = Keyword.Disguise (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
         morphOf n = Keyword.Morph (Morph.MkMorph (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) []) MorphVariant.Plain)
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (disguise 5)
@@ -497,7 +497,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   Spec.it s "Plot carries its cost, and is not Flashback" $ do
     let plot n = Keyword.Plot (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
         flashbackOf n = Keyword.Flashback (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (plot 3)
@@ -509,7 +509,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   Spec.it s "Foretell carries its cost, and is not Plot" $ do
     let foretell n = Keyword.Foretell (KeywordCost.Stated (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) []))
         plotOf n = Keyword.Plot (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (foretell 1)
@@ -522,20 +522,20 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- arm, so a missing arm compiles.
   Spec.it s "Suspend carries its counters and its cost" $ do
     let suspend n cost = Keyword.Suspend (Just (Suspend.MkSuspend (SuspendCounters.Literal n) (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic cost])) [])))
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (suspend 1 3)
       " {\"type\":\"Suspend\",\"value\":{\"counters\":{\"type\":\"Literal\",\"value\":1},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":3}]}}} "
     Spec.assertBool s (Codec.encode Keyword.codec (suspend 1 3) /= Codec.encode Keyword.codec (suspend 2 3)) "the counters are carried, not defaulted"
-    Common.assertCodec s Keyword.codec (Keyword.Suspend Nothing) " {\"type\":\"Suspend\"} "
+    CommonSpec.assertCodec s Keyword.codec (Keyword.Suspend Nothing) " {\"type\":\"Suspend\"} "
   -- CR 702.94a's payload is a Cost too, and must not share Plot's or Flashback's
   -- tag: all three name a cost on a card, and miracle's is the one CR 118.9
   -- alternative the reveal window offers.
   Spec.it s "Miracle carries its cost, and is not Plot" $ do
     let miracle n = Keyword.Miracle (KeywordCost.Stated (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) []))
         plotOf n = Keyword.Plot (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (miracle 2)
@@ -549,7 +549,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   Spec.it s "Equip carries its cost and its quality" $ do
     let equip n = Keyword.Equip (Equip.MkEquip (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) []) [] Nothing Nothing EquipTarget.Creature Nothing)
         equipHuman n = Keyword.Equip (Equip.MkEquip (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) []) [] Nothing (Just (Filter.HasSubtype Subtype.Human)) EquipTarget.Creature Nothing)
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (equip 1)
@@ -561,7 +561,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- wrong one would mint the wrong minted ability.
   Spec.it s "Fortify carries its cost" $ do
     let fortify n = Keyword.Fortify (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (fortify 3)
@@ -572,7 +572,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- unless a case like this one is written (#1715).
   Spec.it s "Ninjutsu carries its cost and variant" $ do
     let ninjutsu n variant = Keyword.Ninjutsu (Ninjutsu.MkNinjutsu (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) []) variant)
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (ninjutsu 2 NinjutsuVariant.Plain)
@@ -583,7 +583,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- what the card writes, rule 702.84a supplying the rest of the ability.
   Spec.it s "Unearth carries its cost" $ do
     let unearth n = Keyword.Unearth (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (unearth 1)
@@ -592,7 +592,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.128a's and CR 702.129a's payloads are a Cost, Unearth's shape.
   Spec.it s "Embalm carries its cost" $ do
     let embalm n = Keyword.Embalm (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (embalm 3)
@@ -600,7 +600,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
     Spec.assertBool s (Codec.encode Keyword.codec (embalm 3) /= Codec.encode Keyword.codec (embalm 4)) "the cost is part of the encoding"
   Spec.it s "Eternalize carries its cost" $ do
     let eternalize n = Keyword.Eternalize (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (eternalize 4)
@@ -612,7 +612,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- different wire tags for the two halves of rule 711.
   Spec.it s "LevelUp carries its cost" $ do
     let levelUp n = Keyword.LevelUp (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (levelUp 1)
@@ -622,20 +622,20 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- Natural.
   Spec.it s "Outlast carries its cost" $ do
     let outlast n = Keyword.Outlast (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (outlast 1)
       " {\"type\":\"Outlast\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}} "
     Spec.assertBool s (Codec.encode Keyword.codec (outlast 1) /= Codec.encode Keyword.codec (outlast 4)) "the cost is part of the encoding"
   Spec.it s "Fear" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Fear
       " {\"type\":\"Fear\"} "
   Spec.it s "Intimidate" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Intimidate
@@ -645,7 +645,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   Spec.it s "Morph carries its cost, and is not Flashback" $ do
     let morph n = Keyword.Morph (Morph.MkMorph (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) []) MorphVariant.Plain)
         flashbackOf n = Keyword.Flashback (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (morph 1)
@@ -656,7 +656,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- Misthoof Kirin's megamorph {1}{W} indistinguishable from a morph {1}{W}.
   Spec.it s "Morph's variant tells megamorph from plain morph" $ do
     let morphOf = Keyword.Morph . Morph.MkMorph (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) [])
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (morphOf MorphVariant.Mega)
@@ -670,7 +670,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   Spec.it s "Kicker carries its cost, and is not Flashback" $ do
     let kicker n = Keyword.Kicker (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
         flashbackOf n = Keyword.Flashback (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (kicker 4)
@@ -681,7 +681,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   Spec.it s "Multikicker carries its cost, and is not Kicker" $ do
     let kicker n = Keyword.Kicker (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
         multikicker n = Keyword.Multikicker (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (multikicker 2)
@@ -692,7 +692,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   Spec.it s "StickerKicker carries its cost, and is not Kicker" $ do
     let kicker n = Keyword.Kicker (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
         stickerKicker n = Keyword.StickerKicker (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (stickerKicker 1)
@@ -703,7 +703,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   Spec.it s "Entwine carries its cost, and is not Flashback" $ do
     let entwine n = Keyword.Entwine (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
         flashbackOf n = Keyword.Flashback (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (entwine 1)
@@ -715,7 +715,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   Spec.it s "Escalate carries its cost, and is not Entwine" $ do
     let escalate n = Keyword.Escalate (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
         entwineOf n = Keyword.Entwine (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (escalate 2)
@@ -726,7 +726,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- payment changes where CR 608.2n sends the spell.
   Spec.it s "Buyback carries its cost, and is not Kicker" $ do
     let buyback n = Keyword.Buyback (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (buyback 4)
@@ -734,7 +734,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
     Spec.assertBool s (Codec.encode Keyword.codec (buyback 4) /= Codec.encode Keyword.codec (Keyword.Kicker (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 4])) []))) "buyback {4} is not kicker {4}"
   -- CR 702.45a's N rides the constructor as mobilize's does.
   Spec.it s "Bushido carries its N" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Bushido (KeywordCount.Fixed 2))
@@ -746,7 +746,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.43a's N is a COUNT OF COUNTERS too, so the tag is again the only thing
   -- separating modular 2 from bushido 2 on the wire.
   Spec.it s "Modular carries its N" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Modular (Just 2))
@@ -757,7 +757,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       "modular 3 is not bushido 3"
   -- CR 702.44c's Modular--Sunburst (Arcbound Wanderer) is the absent number.
   Spec.it s "Modular--Sunburst without a printed N" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Modular Nothing)
@@ -770,7 +770,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- its count is the entering object's mana record rather than a printed
   -- number.
   Spec.it s "Sunburst" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Sunburst
@@ -779,7 +779,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- the threshold, and its count is CR 107.3m's announced X rather than a printed
   -- number.
   Spec.it s "Ravenous" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Ravenous
@@ -792,7 +792,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- the wire cannot tell those apart -- so the tag is all that keeps vanishing 2
   -- from bushido 2.
   Spec.it s "Vanishing carries its N" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Vanishing (Just 2))
@@ -805,7 +805,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- "value" key rather than a zero -- Tidewalker's counters come from its own
   -- text, and vanishing 0 would be a permanent that entered already empty.
   Spec.it s "Vanishing without CR 702.63b's number" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Vanishing Nothing)
@@ -818,7 +818,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- keywords differ in more than the counter's name -- so the tag is what keeps
   -- fading 2 from vanishing 2 as well.
   Spec.it s "Fading carries its N" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Fading 2)
@@ -828,7 +828,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       (Codec.encode Keyword.codec (Keyword.Fading 3) /= Codec.encode Keyword.codec (Keyword.Vanishing (Just 3)))
       "fading 3 is not vanishing 3"
   Spec.it s "SplitSecond" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.SplitSecond
@@ -836,7 +836,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.68a's N rides the constructor as CR 702.45a's does, and the tag is
   -- what keeps `Frenzy 2` off bushido's wire form.
   Spec.it s "Frenzy carries its N" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Frenzy 1)
@@ -849,7 +849,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- 702.68a's is a power bonus; the wire cannot tell those apart, so the
   -- tag is what keeps graft 2 off frenzy's form.
   Spec.it s "Graft carries its N" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Graft 1)
@@ -861,7 +861,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.64a's N is an amount of damage PREVENTED, where frenzy's is a power
   -- bonus, and the tag is again the whole of the difference.
   Spec.it s "Absorb carries its N" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Absorb 1)
@@ -873,7 +873,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.65a's payload is fortify's bare Cost, under its own tag.
   Spec.it s "AuraSwap carries its cost" $ do
     let auraSwap n = Keyword.AuraSwap (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (auraSwap 2)
@@ -882,7 +882,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.70a's N rides the constructor the same way, and the two payloaded
   -- keywords must not share a tag.
   Spec.it s "Poisonous carries its N" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Poisonous 1)
@@ -895,7 +895,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- printed qualities are creature types (Wanderwine Prophets' Merfolk) but rule
   -- 702.72a fixes no shape, so the criterion cannot flatten to a subtype.
   Spec.it s "Champion carries its quality" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Champion (Filter.HasSubtype Subtype.Merfolk))
@@ -905,7 +905,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       (Codec.encode Keyword.codec (Keyword.Champion (Filter.HasSubtype Subtype.Merfolk)) /= Codec.encode Keyword.codec (Keyword.Champion (Filter.HasSubtype Subtype.Island)))
       "champion a Merfolk and champion an Island encode differently"
   Spec.it s "Offering carries its quality" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Offering (Filter.HasSubtype Subtype.Goblin))
@@ -913,7 +913,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.112a's N is written like every other keyword's, so the TAG is what
   -- keeps them apart: `Renown 2` and `Poisonous 2` differ only by it on the wire.
   Spec.it s "Renown carries its N" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Renown 2)
@@ -924,7 +924,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       "renown 2 is not poisonous 2"
   -- CR 702.135a's N is written like the rest, so it must not collide either.
   Spec.it s "Afterlife carries its N" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Afterlife 2)
@@ -937,7 +937,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- than a count, so a collision with a same-numbered keyword would be a real
   -- misread.
   Spec.it s "Dredge carries its N" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Dredge 3)
@@ -947,7 +947,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       (Codec.encode Keyword.codec (Keyword.Dredge 3) /= Codec.encode Keyword.codec (Keyword.Bushido (KeywordCount.Fixed 3)))
       "dredge 3 is not bushido 3"
   Spec.it s "Soulshift carries its N" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Soulshift (KeywordCount.Fixed 3))
@@ -960,7 +960,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- the board, so a collision with a same-numbered keyword would be a real
   -- misread.
   Spec.it s "Hideaway carries its N" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Hideaway 4)
@@ -972,7 +972,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.54a's N is a count of +1/+1 counters, so a collision with a
   -- same-numbered keyword would be a real misread here too.
   Spec.it s "Bloodthirst carries its N" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Bloodthirst (Just 1))
@@ -984,7 +984,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.54b's X names no number, so it is the absent "value" key -- and it must
   -- not collide with a printed zero, which rule 702.54a would gate on damage.
   Spec.it s "Bloodthirst X without rule 702.54b's number" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Bloodthirst Nothing)
@@ -996,7 +996,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.104a's N is a count of +1/+1 counters too, so it must not collide with
   -- a same-numbered keyword either.
   Spec.it s "Tribute carries its N" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Tribute 3)
@@ -1008,7 +1008,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.55a's haunt writes no payload at all -- the haunted object is board
   -- state (GameState.haunting), not a field of the keyword.
   Spec.it s "Haunt" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Haunt
@@ -1017,7 +1017,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- way cycling's and morph's do, and both must survive the round trip.
   Spec.it s "Reinforce carries its N and its cost" $ do
     let reinforce n g = Keyword.Reinforce (Reinforce.MkReinforce (Just n) (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic g])) []))
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (reinforce 2 1)
@@ -1027,7 +1027,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.86a's N rides the constructor the same way poisonous' does, and the
   -- two must not share a tag either.
   Spec.it s "Annihilator carries its N" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Annihilator (KeywordCount.Fixed 1))
@@ -1038,7 +1038,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       "annihilator 3 is not poisonous 3"
   -- CR 702.165a's N rides a record, beside what the card prints above it.
   Spec.it s "Backup carries its N" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Backup (Backup.MkBackup 1 Set.empty))
@@ -1046,7 +1046,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.60a's N rides the constructor the same way, and must not share a tag
   -- with the other Ns either.
   Spec.it s "Ripple carries its N" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Ripple 4)
@@ -1058,12 +1058,12 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.181a's and CR 702.189a's Ns ride their constructors the same way, and
   -- the two must not share a tag with each other.
   Spec.it s "Mobilize and Firebending carry their Ns" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Mobilize (KeywordCount.Fixed 3))
       " {\"type\":\"Mobilize\",\"value\":{\"type\":\"Fixed\",\"value\":3}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Firebending KeywordCount.Power)
@@ -1074,7 +1074,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       "mobilize 2 is not firebending 2"
   -- CR 702.23a's N rides the constructor the same way.
   Spec.it s "Rampage carries its N" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Rampage 2)
@@ -1088,7 +1088,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- attach or to be targeted.
   Spec.it s "CumulativeUpkeep carries its cost" $ do
     let upkeep n = Keyword.CumulativeUpkeep (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (upkeep 1)
@@ -1101,7 +1101,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- round trip that would catch a missing one.
   Spec.it s "Echo carries its cost, and is not CumulativeUpkeep" $ do
     let echo n = Keyword.Echo (Echo.MkEcho (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) []) Nothing)
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (echo 1)
@@ -1110,7 +1110,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.130a's N rides the constructor the same way, and must not share a tag
   -- with the other payloaded keywords either.
   Spec.it s "Afflict carries its N" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Afflict 2)
@@ -1120,7 +1120,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       (Codec.encode Keyword.codec (Keyword.Afflict 3) /= Codec.encode Keyword.codec (Keyword.Annihilator (KeywordCount.Fixed 3)))
       "afflict 3 is not annihilator 3"
   Spec.it s "Infect" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Infect
@@ -1128,7 +1128,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.80d makes multiple instances redundant, so wither is a bare tag with
   -- nothing to count.
   Spec.it s "Wither" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Wither
@@ -1137,7 +1137,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- multiple is the COUNT the projection keeps -- rule 702.83 prints no
   -- redundancy clause, unlike wither's above.
   Spec.it s "Exalted" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Exalted
@@ -1145,14 +1145,14 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.134a takes no parameter either, and CR 702.134b makes the instances
   -- separate rather than redundant -- so, like exalted, a bare tag over a count.
   Spec.it s "Mentor" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Mentor
       " {\"type\":\"Mentor\"} "
   -- CR 702.149a is nullary and CR 702.149b separate, so mentor's shape exactly.
   Spec.it s "Training" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Training
@@ -1160,7 +1160,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.39a takes no parameter either, and CR 702.39b makes the instances
   -- separate -- so a bare tag over a count, as mentor is.
   Spec.it s "Provoke" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Provoke
@@ -1169,7 +1169,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- What CR 702.91b makes multiple is the COUNT the projection keeps, never the
   -- value.
   Spec.it s "BattleCry" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.BattleCry
@@ -1177,13 +1177,13 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.101a fixes extort's {W/B} and CR 702.191a names no cost at all, so
   -- both are nullary, and their 702.101b/702.191b are counts rather than values.
   Spec.it s "Extort" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Extort
       " {\"type\":\"Extort\"} "
   Spec.it s "Increment" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Increment
@@ -1191,7 +1191,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.108a's prowess takes no parameter either, and CR 702.108b makes the
   -- COUNT multiple rather than the value.
   Spec.it s "Prowess" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Prowess
@@ -1199,7 +1199,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.100a's evolve is nullary too, and CR 702.100d makes the COUNT
   -- multiple rather than the value.
   Spec.it s "Evolve" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Evolve
@@ -1207,7 +1207,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.110a's exploit is nullary: the rule states no parameter, the
   -- sacrificed creature being chosen as the ability resolves.
   Spec.it s "Exploit" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Exploit
@@ -1215,7 +1215,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.105a's dethrone is nullary as well, CR 702.105b making the COUNT
   -- multiple rather than the value.
   Spec.it s "Dethrone" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Dethrone
@@ -1223,14 +1223,14 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.106a's hidden agenda is nullary: the name it chooses is the
   -- object's, never the keyword's.
   Spec.it s "HiddenAgenda" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.HiddenAgenda
       " {\"type\":\"HiddenAgenda\"} "
   -- CR 702.106f's double agenda likewise: both names are the object's.
   Spec.it s "DoubleAgenda" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.DoubleAgenda
@@ -1238,68 +1238,68 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.102a's fuse is nullary too: the rule states a permission and names no
   -- value, so the arm carries no payload.
   Spec.it s "Fuse" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Fuse
       " {\"type\":\"Fuse\"} "
   Spec.it s "Menace" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Menace
       " {\"type\":\"Menace\"} "
   Spec.it s "Changeling" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Changeling
       " {\"type\":\"Changeling\"} "
   Spec.it s "Devoid" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Devoid
       " {\"type\":\"Devoid\"} "
   Spec.it s "Ingest" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Ingest
       " {\"type\":\"Ingest\"} "
   Spec.it s "Myriad" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Myriad
       " {\"type\":\"Myriad\"} "
   Spec.it s "SpaceSculptor" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.SpaceSculptor
       " {\"type\":\"SpaceSculptor\"} "
   Spec.it s "Skulk" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Skulk
       " {\"type\":\"Skulk\"} "
   Spec.it s "Melee" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Melee
       " {\"type\":\"Melee\"} "
   Spec.it s "Partner" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Partner
       " {\"type\":\"Partner\"} "
   -- CR 702.124i's text rides the constructor, since only the same text pairs.
   Spec.it s "PartnerText carries its text" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.PartnerText PartnerText.FriendsForever)
@@ -1307,20 +1307,20 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
     Spec.assertBool s (Codec.encode Keyword.codec (Keyword.PartnerText PartnerText.FriendsForever) /= Codec.encode Keyword.codec (Keyword.PartnerText PartnerText.CharacterSelect)) "two texts encode differently"
   -- CR 702.124j's name rides the constructor, since the pairing is by name.
   Spec.it s "PartnerWith carries its name" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.PartnerWith (CardName.MkCardName (Text.pack "Trynn, Champion of Freedom")))
       " {\"type\":\"PartnerWith\",\"value\":\"Trynn, Champion of Freedom\"} "
     Spec.assertBool s (Codec.encode Keyword.codec (Keyword.PartnerWith (CardName.MkCardName (Text.pack "Trynn, Champion of Freedom"))) /= Codec.encode Keyword.codec (Keyword.PartnerWith (CardName.MkCardName (Text.pack "Ley Weaver")))) "two names encode differently"
   Spec.it s "ChooseABackground" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.ChooseABackground
       " {\"type\":\"ChooseABackground\"} "
   Spec.it s "DoctorsCompanion" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.DoctorsCompanion
@@ -1328,7 +1328,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.122a's N rides the constructor, so crew 1 and crew 6 are distinct
   -- keywords and must encode distinguishably.
   Spec.it s "Crew carries its N" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Crew (crew 6))
@@ -1337,7 +1337,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.171a's N is crew's, one rule over, and is distinguishable for the
   -- same reason.
   Spec.it s "Saddle carries its N" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Saddle 2)
@@ -1346,7 +1346,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.123a's N is both the counters and the tokens, so fabricate 1 and
   -- fabricate 2 are distinct keywords, Crew's shape.
   Spec.it s "Fabricate carries its N" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Fabricate 2)
@@ -1355,7 +1355,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.82a's N multiplies the counters each sacrifice buys, so devour 1 and
   -- devour 3 are distinct keywords, Fabricate's shape.
   Spec.it s "Devour carries its N" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Devour Devour.MkDevour {Devour.quality = Nothing, Devour.count = DevourCount.Fixed 3})
@@ -1364,7 +1364,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.82c: the quality rides on the same payload, so devour 1 and devour
   -- artifact 1 are distinct keywords too.
   Spec.it s "Devour carries CR 702.82c's quality" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Devour Devour.MkDevour {Devour.quality = Just (Filter.HasCardType CardType.Artifact), Devour.count = DevourCount.Fixed 1})
@@ -1373,7 +1373,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.82b: Thromok the Insatiable's N is the sacrifice's own count, which
   -- carries no number to be distinct by.
   Spec.it s "Devour carries CR 702.82b's restated N" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Devour Devour.MkDevour {Devour.quality = Nothing, Devour.count = DevourCount.Devoured})
@@ -1381,20 +1381,20 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.38a's N multiplies the counters each revealed card buys, Devour's
   -- shape one zone over.
   Spec.it s "Amplify carries its N" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Amplify 2)
       " {\"type\":\"Amplify\",\"value\":2} "
     Spec.assertBool s (Codec.encode Keyword.codec (Keyword.Amplify 1) /= Codec.encode Keyword.codec (Keyword.Amplify 2)) "amplify 1 and amplify 2 encode differently"
   Spec.it s "Riot" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Riot
       " {\"type\":\"Riot\"} "
   Spec.it s "Unleash" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Unleash
@@ -1402,7 +1402,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
     Spec.assertBool s (Codec.encode Keyword.codec Keyword.Unleash /= Codec.encode Keyword.codec Keyword.Riot) "unleash and riot encode differently"
   -- CR 702.150a: nullary, the two loyalty counters being the rule's number.
   Spec.it s "Compleated" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Compleated
@@ -1410,38 +1410,38 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
     Spec.assertBool s (Codec.encode Keyword.codec Keyword.Compleated /= Codec.encode Keyword.codec Keyword.Riot) "compleated and riot encode differently"
   -- CR 702.155a/c: nullary, and redundant in multiples, so nothing rides it.
   Spec.it s "ReadAhead" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.ReadAhead
       " {\"type\":\"ReadAhead\"} "
     Spec.assertBool s (Codec.encode Keyword.codec Keyword.ReadAhead /= Codec.encode Keyword.codec Keyword.Riot) "read ahead and riot encode differently"
   Spec.it s "BedtimeStory" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.BedtimeStory
       " {\"type\":\"BedtimeStory\"} "
   Spec.it s "Demonstrate" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Demonstrate
       " {\"type\":\"Demonstrate\"} "
   Spec.it s "Daybound" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Daybound
       " {\"type\":\"Daybound\"} "
   Spec.it s "Nightbound" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Nightbound
       " {\"type\":\"Nightbound\"} "
   Spec.it s "Decayed" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Decayed
@@ -1449,7 +1449,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.160a's inset frame rides the constructor: cost, power and toughness
   -- together, since CR 719.3 chooses all three at once.
   Spec.it s "Prototype carries its inset frame" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Prototype assemblerFrame)
@@ -1457,7 +1457,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
     Spec.assertBool s (Codec.encode Keyword.codec (Keyword.Prototype assemblerFrame) /= Codec.encode Keyword.codec (Keyword.Prototype assemblerFrame {Prototype.power = 4})) "two inset frames differing only in power encode differently"
   -- CR 702.164a's N rides the constructor.
   Spec.it s "Toxic carries its N" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Toxic 1)
@@ -1466,21 +1466,21 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.85a. Nullary, and the tag is the whole encoding: the mana value the
   -- rule compares against is the spell's, read at resolution.
   Spec.it s "Cascade" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Cascade
       " {\"type\":\"Cascade\"} "
   -- CR 702.40a. Nullary: the count is the log's, read at resolution.
   Spec.it s "Storm" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Storm
       " {\"type\":\"Storm\"} "
   -- CR 702.69a. Nullary for Storm's reason: its count is the log's too.
   Spec.it s "Gravestorm" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Gravestorm
@@ -1488,13 +1488,13 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.78a. Nullary: the creatures it taps are written in the cost
   -- Parun.Engine.Keyword.conspireCost mints, not onto the card.
   Spec.it s "Conspire" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Conspire
       " {\"type\":\"Conspire\"} "
   Spec.it s "Persist" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Persist
@@ -1502,7 +1502,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- Persist's mirror, and told apart from it by the tag alone: rules 702.79a and
   -- 702.93a differ only in a counter kind neither encoding carries.
   Spec.it s "Undying" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Undying
@@ -1511,14 +1511,14 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.95a. Nullary: the two triggered abilities are the rule's, so the card
   -- states the word and nothing else (Wolfir Silverheart).
   Spec.it s "Soulbond" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Soulbond
       " {\"type\":\"Soulbond\"} "
   -- CR 702.131b. Nullary: the ten and the mark are the rule's, not the card's.
   Spec.it s "Ascend" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Ascend
@@ -1526,7 +1526,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.132a. Nullary: the amount the chosen player may pay is the generic
   -- mana in the total cost, so the card states no number of its own.
   Spec.it s "Assist" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Assist
@@ -1534,7 +1534,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.195a. Ascend's mirror at a different count and a different mark, and
   -- told apart from it by the tag alone.
   Spec.it s "Storied" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Storied
@@ -1543,7 +1543,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.177a. Nullary, and the tag is the whole encoding: the rider exhaust
   -- adds belongs to the ability printed after it, not to this value.
   Spec.it s "Exhaust" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Exhaust
@@ -1551,35 +1551,35 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.142a. Nullary for exhaust's reason: the rider boast adds belongs to
   -- the ability printed after it, not to this value.
   Spec.it s "Boast" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Boast
       " {\"type\":\"Boast\"} "
   -- CR 702.57a. Nullary for boast's reason.
   Spec.it s "Forecast" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Forecast
       " {\"type\":\"Forecast\"} "
   -- CR 702.193a. Nullary for boast's reason.
   Spec.it s "PowerUp" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.PowerUp
       " {\"type\":\"PowerUp\"} "
   -- CR 717.2. The payload is the level the bar makes the Class.
   Spec.it s "ClassLevel" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.ClassLevel (ClassLevel.MkClassLevel 2))
       " {\"type\":\"ClassLevel\",\"value\":2} "
   -- CR 702.179a. Nullary, and the tag is the whole encoding.
   Spec.it s "StartYourEngines" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.StartYourEngines
@@ -1587,14 +1587,14 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 701.43d. The one arm here that is not a rule 702 ability; rule
   -- 701.43d's sentence carries no parameter, so an ungated exert has no value.
   Spec.it s "Exert" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Exert Nothing)
       " {\"type\":\"Exert\"} "
 
   Spec.it s "Exert carries Combat Celebrant's gate" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Exert (Just (Filter.Not (Filter.ActedThisTurn PermanentAction.Exert))))
@@ -1602,7 +1602,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.154a. Nullary: rule 702.154a states the whole ability, so an enlist
   -- card prints no parameter for it.
   Spec.it s "Enlist" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Enlist
@@ -1610,7 +1610,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.184a. Nullary: rule 702.184a states the whole ability, so a station
   -- card prints no parameter for it.
   Spec.it s "Station" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Station
@@ -1621,7 +1621,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   Spec.it s "Mutate carries its cost, and is not Bestow" $ do
     let mutate n = Keyword.Mutate (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
         bestowOf n = Keyword.Bestow (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (mutate 4)
@@ -1630,7 +1630,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.89b: the wire spelling is the CURRENT Oracle name, so a card printed
   -- "totem armor" is transcribed as this.
   Spec.it s "UmbraArmor" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.UmbraArmor
@@ -1638,37 +1638,37 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.51d, CR 702.66c and CR 702.126c make a second instance redundant, so
   -- none of the three carries a count on the wire either.
   Spec.it s "Delve" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Delve
       " {\"type\":\"Delve\"} "
   Spec.it s "Epic" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Epic
       " {\"type\":\"Epic\"} "
   Spec.it s "Paradigm" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Paradigm
       " {\"type\":\"Paradigm\"} "
   Spec.it s "Cipher" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Cipher
       " {\"type\":\"Cipher\"} "
   Spec.it s "Convoke" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Convoke
       " {\"type\":\"Convoke\"} "
   Spec.it s "Improvise" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Improvise
@@ -1678,7 +1678,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- ("affinity for Islands") and to conjunctions ("affinity for artifact
   -- creatures"), so the criterion cannot flatten to a card type.
   Spec.it s "Affinity carries its quality" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Affinity (Filter.HasCardType CardType.Artifact))
@@ -1688,7 +1688,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       (Codec.encode Keyword.codec (Keyword.Affinity (Filter.HasCardType CardType.Artifact)) /= Codec.encode Keyword.codec (Keyword.Affinity (Filter.HasSubtype Subtype.Island)))
       "affinity for artifacts and affinity for Islands encode differently"
   Spec.it s "Undaunted" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Undaunted
@@ -1696,7 +1696,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.81a: nullary for jump-start's reason -- the land discard the rule
   -- names is the rule's, not the card's.
   Spec.it s "Retrace" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Retrace
@@ -1704,7 +1704,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.88a: nullary. The exile, the delayed ability and its free cast are
   -- all the rule's, so a card printing rebound states nothing else.
   Spec.it s "Rebound" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Rebound
@@ -1715,7 +1715,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   Spec.it s "Mayhem carries its cost, and is not Flashback" $ do
     let mayhem n = Keyword.Mayhem (Just (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) []))
         flashbackOf n = Keyword.Flashback (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (mayhem 2)
@@ -1724,7 +1724,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.187c: mayhem with no cost at all, Oscorp Industries', is the absent
   -- "value" key -- and not a free cost, which would be rule 702.187b's cast.
   Spec.it s "costless Mayhem omits its value" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Mayhem Nothing)
@@ -1735,7 +1735,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   Spec.it s "Madness carries its cost, and is not Mayhem" $ do
     let madness n = Keyword.Madness (KeywordCost.Stated (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) []))
         mayhemOf n = Keyword.Mayhem (Just (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) []))
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (madness 3)
@@ -1746,31 +1746,31 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- parameterised by the token, so a card cannot spell a token the CR never
   -- printed.
   Spec.it s "LivingWeapon" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.LivingWeapon
       " {\"type\":\"LivingWeapon\"} "
   Spec.it s "ForMirrodin" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.ForMirrodin
       " {\"type\":\"ForMirrodin\"} "
   Spec.it s "JobSelect" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.JobSelect
       " {\"type\":\"JobSelect\"} "
   Spec.it s "Spree" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Spree
       " {\"type\":\"Spree\"} "
   Spec.it s "Tiered, and not Spree" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       Keyword.Tiered
@@ -1781,7 +1781,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- cost-carrying arm.
   Spec.it s "Craft carries its cost and its materials" $ do
     let cost = Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 4, ManaSymbol.OfType (ManaType.Colored Color.Black)])) []
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Craft (Craft.MkCraft cost (ExileMaterials.MkExileMaterials 1 False (Filter.HasCardType CardType.Creature) [])))
@@ -1789,20 +1789,20 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.47a: Desperate Ritual's "Splice onto Arcane {1}{R}".
   Spec.it s "Splice carries its quality and its cost" $ do
     let cost = Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1, ManaSymbol.OfType (ManaType.Colored Color.Red)])) []
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Splice (Splice.MkSplice (Filter.HasSubtype Subtype.Arcane) cost))
       " {\"type\":\"Splice\",\"value\":{\"onto\":{\"type\":\"HasSubtype\",\"value\":\"Arcane\"},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1},{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Red\"}}]}}} "
   Spec.it s "Scavenge carries its cost" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Scavenge (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 4])) []))
       " {\"type\":\"Scavenge\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":4}]}} "
   Spec.it s "Encore carries its cost, and the tag tells it from scavenge" $ do
     let cost = Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 3])) []
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Encore cost)
@@ -1812,12 +1812,12 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- the same payload type and only the tag tells them apart.
   Spec.it s "Transmute carries its cost, and the tag tells it from transfigure" $ do
     let cost = Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) []
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Transmute cost)
       " {\"type\":\"Transmute\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Transfigure cost)
@@ -1829,12 +1829,12 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- reduction, so the three answer differently everywhere it matters.
   Spec.it s "Disturb and Harmonize carry their costs, and neither is Flashback" $ do
     let cost n = Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) []
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Disturb (cost 2))
       " {\"type\":\"Disturb\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.Harmonize (cost 6))
@@ -1844,7 +1844,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   Spec.it s "BeamMeUp carries its cost, and is not Flashback" $ do
     let cost n = Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) []
         beamMeUp n = Keyword.BeamMeUp (BeamMeUp.MkBeamMeUp (cost n) Nothing)
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (beamMeUp 3)
@@ -1852,13 +1852,13 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
     Spec.assertBool s (Codec.encode Keyword.codec (beamMeUp 2) /= Codec.encode Keyword.codec (Keyword.Flashback (cost 2))) "CR 702.196a is not CR 702.34a"
   -- Scotty, Miracle Worker's grant, its granter baked in (CR 702.196b).
   Spec.it s "BeamMeUp carries the creatures it may not return" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Keyword.codec
       (Keyword.BeamMeUp (BeamMeUp.MkBeamMeUp (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) []) (Just (Filter.IsObject (ObjectId.MkObjectId 7)))))
       " {\"type\":\"BeamMeUp\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}],\"unreturnable\":{\"type\":\"IsObject\",\"value\":7}}} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s Keyword.codec
+    CommonSpec.assertHasSchema s Keyword.codec
 
 -- CR 719.1: Autonomous Assembler's inset frame, "Prototype {1}{W} -- 2/2".
 assemblerFrame :: Prototype.Prototype

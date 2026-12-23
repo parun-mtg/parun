@@ -10,6 +10,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CounterName as CounterName
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterKindFamily as CounterKindFamily
@@ -18,7 +19,7 @@ import qualified Parun.Types.CounterName as CounterName
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CounterName" $ do
   Spec.it s "UnsafeMkCounterName" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CounterName.codec
       (CounterName.UnsafeMkCounterName (Text.pack "conqueror"))
@@ -27,14 +28,14 @@ spec s = Spec.describe s "Parun.Codec.CounterName" $ do
   -- CR 122.1: the name IS the identity, so nothing folds case or punctuation.
   -- Two spellings a normalization would merge stay two kinds.
   Spec.it s "UnsafeMkCounterName, a name that differs only in case" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CounterName.codec
       (CounterName.UnsafeMkCounterName (Text.pack "Conqueror"))
       " \"Conqueror\" "
 
   Spec.it s "has a schema" $
-    Common.assertHasSchema s CounterName.codec
+    CommonSpec.assertHasSchema s CounterName.codec
 
   Spec.it s "rejects a non-string" $
     Spec.assertBool

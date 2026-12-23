@@ -11,6 +11,7 @@ import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
@@ -97,50 +98,50 @@ codec = Filter.codec Keyword.codec
 spec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Filter" $ do
   Spec.it s "HasCardType" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasCardType CardType.Creature)
       " {\"type\":\"HasCardType\",\"value\":\"Creature\"} "
   Spec.it s "HasSupertype" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasSupertype Supertype.Basic)
       " {\"type\":\"HasSupertype\",\"value\":\"Basic\"} "
   Spec.it s "HasColor" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasColor Color.Black)
       " {\"type\":\"HasColor\",\"value\":\"Black\"} "
   Spec.it s "HasSubtype" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasSubtype Subtype.Mountain)
       " {\"type\":\"HasSubtype\",\"value\":\"Mountain\"} "
   Spec.it s "HasName" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasName (CardName.MkCardName (Text.pack "The Underworld Cookbook")))
       " {\"type\":\"HasName\",\"value\":\"The Underworld Cookbook\"} "
-  Spec.it s "NameWordsAtLeast" $ Common.assertCodec s codec (Filter.NameWordsAtLeast 3) " {\"type\":\"NameWordsAtLeast\",\"value\":3} "
+  Spec.it s "NameWordsAtLeast" $ CommonSpec.assertCodec s codec (Filter.NameWordsAtLeast 3) " {\"type\":\"NameWordsAtLeast\",\"value\":3} "
   Spec.it s "HasNameOriginallyPrintedIn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasNameOriginallyPrintedIn (Expansion.UnsafeMkExpansion (Text.pack "ARN")))
       " {\"type\":\"HasNameOriginallyPrintedIn\",\"value\":\"ARN\"} "
   Spec.it s "HasKeyword" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasKeyword Keyword.Flying)
       " {\"type\":\"HasKeyword\",\"value\":{\"type\":\"Flying\"}} "
   Spec.it s "HasKeywordFamily" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasKeywordFamily KeywordFamily.Toxic)
@@ -152,43 +153,43 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       (Codec.encode codec (Filter.HasKeywordFamily KeywordFamily.Toxic) /= Codec.encode codec (Filter.HasKeyword (Keyword.Toxic 2)))
       "the toxic family filter is not the toxic 2 filter"
   Spec.it s "HasEnchant" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasEnchant CardType.Creature)
       " {\"type\":\"HasEnchant\",\"value\":\"Creature\"} "
   Spec.it s "HasProtectionFrom" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasProtectionFrom Color.Red)
       " {\"type\":\"HasProtectionFrom\",\"value\":\"Red\"} "
   Spec.it s "Shares Sector Source" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.Shares Trait.Sector Anchor.Source)
       " {\"type\":\"Shares\",\"value\":{\"trait\":{\"type\":\"Sector\"},\"anchor\":{\"type\":\"Source\"}}} "
   Spec.it s "ControlledByRole Defending" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.ControlledByRole PlayerRole.Defending)
       " {\"type\":\"ControlledByRole\",\"value\":\"Defending\"} "
   Spec.it s "ControlledByRole Active" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.ControlledByRole PlayerRole.Active)
       " {\"type\":\"ControlledByRole\",\"value\":\"Active\"} "
   Spec.it s "IsPlayerInRole Active" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.IsPlayerInRole PlayerRole.Active)
       " {\"type\":\"IsPlayerInRole\",\"value\":\"Active\"} "
   Spec.it s "HeldByBound" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HeldByBound Holder.Controller (SlotName.MkSlotName (Text.pack "thatPlayer")))
@@ -196,7 +197,7 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
   -- Runtime-only (Parun.CardSpec lints it out of the pool), but round-tripped
   -- here for the reason its codec arm exists at all: the codec is total.
   Spec.it s "HeldByPlayer" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HeldByPlayer Holder.Owner (PlayerId.MkPlayerId 1))
@@ -204,79 +205,79 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
   -- Runtime-only for HeldByPlayer's reason, and round-tripped here for
   -- its reason.
   Spec.it s "IsObject" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.IsObject (ObjectId.MkObjectId 7))
       " {\"type\":\"IsObject\",\"value\":7} "
   Spec.it s "HeldByRecipient" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HeldByRecipient Holder.Controller)
       " {\"type\":\"HeldByRecipient\",\"value\":\"Controller\"} "
   Spec.it s "HeldByMatching" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HeldByMatching Holder.Controller Filter.LostLifeThisTurn)
       " {\"type\":\"HeldByMatching\",\"value\":{\"holder\":\"Controller\",\"player\":{\"type\":\"LostLifeThisTurn\"}}} "
   Spec.it s "ControllerIs CastFromPile" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.ControllerIs Holder.CastFromPile)
       " {\"type\":\"ControllerIs\",\"value\":\"CastFromPile\"} "
   Spec.it s "ManaCostRepeatsSymbol" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.ManaCostRepeatsSymbol
       " {\"type\":\"ManaCostRepeatsSymbol\"} "
   Spec.it s "ManaCostHasSymbol" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.ManaCostHasSymbol ManaSymbolKind.PhyrexianSymbol)
       " {\"type\":\"ManaCostHasSymbol\",\"value\":{\"type\":\"PhyrexianSymbol\"}} "
   Spec.it s "HasManaCost" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasManaCost (ManaCost.MkManaCost [ManaSymbol.Generic 1]))
       " {\"type\":\"HasManaCost\",\"value\":[{\"type\":\"Generic\",\"value\":1}]} "
   Spec.it s "MeasureParity" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.MeasureParity Measure.Power ParityOperand.ChosenParity)
       " {\"type\":\"MeasureParity\",\"value\":{\"measure\":\"Power\",\"parity\":{\"type\":\"ChosenParity\"}}} "
   Spec.it s "HeldBy" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.Opponent))
       " {\"type\":\"HeldBy\",\"value\":{\"holder\":\"Owner\",\"relation\":\"Opponent\"}} "
   Spec.it s "HeldBy NamedBySource Enchanted" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HeldBy Holder.Controller (ControllerRelation.NamedBySource SourcePlayer.Enchanted))
       " {\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":{\"type\":\"NamedBySource\",\"value\":{\"type\":\"Enchanted\"}}}} "
   Spec.it s "IsPlayer" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent))
       " {\"type\":\"IsPlayer\",\"value\":\"Opponent\"} "
   Spec.it s "IsPlayer NamedBySource Enchanted" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.IsPlayer (ControllerRelation.NamedBySource SourcePlayer.Enchanted))
       " {\"type\":\"IsPlayer\",\"value\":{\"type\":\"NamedBySource\",\"value\":{\"type\":\"Enchanted\"}}} "
   Spec.it s "IsControllerOfBound" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.IsControllerOfBound (SlotName.MkSlotName (Text.pack "permanent")))
@@ -284,472 +285,472 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
   -- Nested, unlike every atom above: the payload carries a whole Filter beside
   -- the margin, so this pins the recursion and both keys as well as the tag.
   Spec.it s "Controls" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.Controls (ControlMargin.MoreThanYou 2) (Filter.HasCardType CardType.Land))
       " {\"type\":\"Controls\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"margin\":{\"type\":\"MoreThanYou\",\"value\":2}}} "
   Spec.it s "CardsInZone, its filter elided at every card" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.CardsInZone Zone.Hand (ControlMargin.MoreThanYou 2) (Filter.And []))
       " {\"type\":\"CardsInZone\",\"value\":{\"margin\":{\"type\":\"MoreThanYou\",\"value\":2},\"zone\":\"Hand\"}} "
   Spec.it s "CardsInZone with a filter" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.CardsInZone Zone.Graveyard (ControlMargin.FewerThanYou 2) (Filter.HasCardType CardType.Creature))
       " {\"type\":\"CardsInZone\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"margin\":{\"type\":\"FewerThanYou\",\"value\":2},\"zone\":\"Graveyard\"}} "
   Spec.it s "HasLife" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasLife (ControlMargin.MoreThanYou 1))
       " {\"type\":\"HasLife\",\"value\":{\"type\":\"MoreThanYou\",\"value\":1}} "
   Spec.it s "FromPerspective" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.FromPerspective (FilterPerspective.OfBound (SlotName.MkSlotName (Text.pack "thatPlayer"))) (Filter.HasLife (ControlMargin.MoreThanYou 1)))
       " {\"type\":\"FromPerspective\",\"value\":{\"filter\":{\"type\":\"HasLife\",\"value\":{\"type\":\"MoreThanYou\",\"value\":1}},\"perspective\":{\"type\":\"OfBound\",\"value\":\"thatPlayer\"}}} "
   Spec.it s "HoldsBoundAtLeast" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HoldsBoundAtLeast Holder.Controller BoundReading.BeforeMove 2 (SlotName.MkSlotName (Text.pack "discarded")) (Filter.Not (Filter.HasCardType CardType.Land)))
       " {\"type\":\"HoldsBoundAtLeast\",\"value\":{\"atLeast\":2,\"filter\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}},\"holder\":\"Controller\",\"reading\":\"BeforeMove\",\"slot\":\"discarded\"}} "
   Spec.it s "IsSource" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.IsSource
       " {\"type\":\"IsSource\"} "
   Spec.it s "TargetsSource" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.TargetsSource
       " {\"type\":\"TargetsSource\"} "
   Spec.it s "TargetsOnlyOne" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.TargetsOnlyOne (Filter.HasCardType CardType.Creature))
       " {\"type\":\"TargetsOnlyOne\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
   Spec.it s "TargetsMatching" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.TargetsMatching (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)))
       " {\"type\":\"TargetsMatching\",\"value\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}}} "
   Spec.it s "TargetedBy" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.TargetedBy Filter.IsAbility)
       " {\"type\":\"TargetedBy\",\"value\":{\"type\":\"IsAbility\"}} "
   Spec.it s "WouldDestroy" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.WouldDestroy (Filter.HasCardType CardType.Land))
       " {\"type\":\"WouldDestroy\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}} "
   Spec.it s "TargetsPlayer You" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.TargetsPlayer PlayerRelation.You)
       " {\"type\":\"TargetsPlayer\",\"value\":\"You\"} "
   Spec.it s "IsBound" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.IsBound (SlotName.MkSlotName (Text.pack "looked")))
       " {\"type\":\"IsBound\",\"value\":\"looked\"} "
   Spec.it s "CouldProduceTypeOf" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.CouldProduceTypeOf (ProducedType.OfSlot (SlotName.MkSlotName (Text.pack "thatManaSource"))))
       " {\"type\":\"CouldProduceTypeOf\",\"value\":{\"type\":\"OfSlot\",\"value\":\"thatManaSource\"}} "
   Spec.it s "IsTarget" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.IsTarget
       " {\"type\":\"IsTarget\"} "
   Spec.it s "CouldBeTargetedBy" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.CouldBeTargetedBy (SlotName.MkSlotName (Text.pack "thatSpell")))
       " {\"type\":\"CouldBeTargetedBy\",\"value\":\"thatSpell\"} "
   Spec.it s "Shares Name Bound" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.Shares Trait.Name (Anchor.Bound Nothing (SlotName.MkSlotName (Text.pack "castSpell"))))
       " {\"type\":\"Shares\",\"value\":{\"trait\":{\"type\":\"Name\"},\"anchor\":{\"type\":\"Bound\",\"value\":{\"slot\":\"castSpell\"}}}} "
   Spec.it s "ControllerRelatesToBound" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.ControllerRelatesToBound PlayerRelation.You Hop.Itself (SlotName.MkSlotName (Text.pack "from")))
       " {\"type\":\"ControllerRelatesToBound\",\"value\":{\"relation\":\"You\",\"hop\":\"Itself\",\"slot\":\"from\"}} "
   Spec.it s "ControllerRelatesToBound under Hop.Host" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.ControllerRelatesToBound PlayerRelation.You Hop.Host (SlotName.MkSlotName (Text.pack "target")))
       " {\"type\":\"ControllerRelatesToBound\",\"value\":{\"relation\":\"You\",\"hop\":\"Host\",\"slot\":\"target\"}} "
     Spec.assertNeWith s "CR 303.4b's host is not the bound object itself" (Codec.encode codec (Filter.ControllerRelatesToBound PlayerRelation.You Hop.Host (SlotName.MkSlotName (Text.pack "target")))) (Codec.encode codec (Filter.ControllerRelatesToBound PlayerRelation.You Hop.Itself (SlotName.MkSlotName (Text.pack "target"))))
   Spec.it s "Shares CreatureType Bound" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.Shares Trait.CreatureType (Anchor.Bound Nothing (SlotName.MkSlotName (Text.pack "thatDepartedPermanent"))))
       " {\"type\":\"Shares\",\"value\":{\"trait\":{\"type\":\"CreatureType\"},\"anchor\":{\"type\":\"Bound\",\"value\":{\"slot\":\"thatDepartedPermanent\"}}}} "
   Spec.it s "Measures" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.Measures (Measures.MkMeasures Measure.Toughness Comparison.LessThan (Operand.OfBound (BoundMeasure.MkBoundMeasure (SlotName.MkSlotName (Text.pack "thatExploitedCreature")) Measure.Toughness))))
       " {\"type\":\"Measures\",\"value\":{\"measure\":\"Toughness\",\"comparison\":\"LessThan\",\"operand\":{\"type\":\"OfBound\",\"value\":{\"slot\":\"thatExploitedCreature\",\"measure\":\"Toughness\"}}}} "
   Spec.it s "HasChosenName" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasChosenName NameChooser.CandidateOwner)
       " {\"type\":\"HasChosenName\",\"value\":\"CandidateOwner\"} "
   Spec.it s "HasChosenColor" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasChosenColor Nothing)
       " {\"type\":\"HasChosenColor\"} "
   Spec.it s "HasChosenColor, at an anchor" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasChosenColor (Just (Anchor.AnyObject (GroupQuantifier.MostCommon Ties.TiesExcluded) AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.And []))))
       " {\"type\":\"HasChosenColor\",\"value\":{\"type\":\"UniquelyMostCommonPermanent\",\"value\":{\"type\":\"And\",\"value\":[]}}} "
   Spec.it s "Noted" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.Noted (CardName.MkCardName (Text.pack "Regicide")))
       " {\"type\":\"Noted\",\"value\":\"Regicide\"} "
   Spec.it s "HasChosenSubtype" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First))
       " {\"type\":\"HasChosenSubtype\"} "
   Spec.it s "HasChosenSubtype Second" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.Second))
       " {\"type\":\"HasChosenSubtype\",\"value\":\"Second\"} "
   Spec.it s "HasChosenSubtype AnyChoice" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasChosenSubtype ChoiceReading.AnyChoice)
       " {\"type\":\"HasChosenSubtype\",\"value\":\"AnyChoice\"} "
   Spec.it s "HasChosenCardType" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasChosenCardType ChoiceOrdinal.First)
       " {\"type\":\"HasChosenCardType\"} "
   Spec.it s "HasChosenCardType Third" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasChosenCardType ChoiceOrdinal.Third)
       " {\"type\":\"HasChosenCardType\",\"value\":\"Third\"} "
   Spec.it s "IsExiledWithSource" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.IsExiledWithSource ExiledPile.AsItEntered)
       " {\"type\":\"IsExiledWithSource\",\"value\":{\"type\":\"AsItEntered\"}} "
   Spec.it s "IsLastExiledWithSource" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.IsLastExiledWithSource
       " {\"type\":\"IsLastExiledWithSource\"} "
   Spec.it s "IsChosenObject" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.IsChosenObject
       " {\"type\":\"IsChosenObject\"} "
   Spec.it s "OfChosenPlayer" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.OfChosenPlayer
       " {\"type\":\"OfChosenPlayer\"} "
   Spec.it s "NameStartsLikeCarrierSticker" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.NameStartsLikeCarrierSticker
       " {\"type\":\"NameStartsLikeCarrierSticker\"} "
   Spec.it s "OfRelatedPlayer" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.OfRelatedPlayer PlayerRelation.Opponent)
       " {\"type\":\"OfRelatedPlayer\",\"value\":\"Opponent\"} "
   -- Runtime-only for HeldByPlayer's reason, and round-tripped for it too.
   Spec.it s "OfSpecificPlayer" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.OfSpecificPlayer (PlayerId.MkPlayerId 1))
       " {\"type\":\"OfSpecificPlayer\",\"value\":1} "
   Spec.it s "OfBoundPlayer" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.OfBoundPlayer (SlotName.MkSlotName (Text.pack "target")))
       " {\"type\":\"OfBoundPlayer\",\"value\":\"target\"} "
   Spec.it s "IsAttacking" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.IsAttacking Nothing)
       " {\"type\":\"IsAttacking\"} "
   Spec.it s "IsAttacking alone" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.IsAttacking (Just AloneAmong.EveryAttacker))
       " {\"type\":\"IsAttacking\",\"value\":\"EveryAttacker\"} "
   Spec.it s "IsAttackingPlayer" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.You))
       " {\"type\":\"IsAttackingPlayer\",\"value\":{\"type\":\"You\"}} "
   Spec.it s "IsAttackingPlayer NamedBySource Enchanted" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.IsAttackingPlayer (ControllerRelation.NamedBySource SourcePlayer.Enchanted))
       " {\"type\":\"IsAttackingPlayer\",\"value\":{\"type\":\"NamedBySource\",\"value\":{\"type\":\"Enchanted\"}}} "
   Spec.it s "IsAttackingPlaneswalker" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.IsAttackingPlaneswalker PlayerRelation.You)
       " {\"type\":\"IsAttackingPlaneswalker\",\"value\":\"You\"} "
   Spec.it s "IsAttackingBattle" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.IsAttackingBattle Holder.Protector PlayerRelation.You)
       " {\"type\":\"IsAttackingBattle\",\"value\":{\"holder\":\"Protector\",\"relation\":\"You\"}} "
   Spec.it s "IsBlocking" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.IsBlocking Nothing)
       " {\"type\":\"IsBlocking\"} "
   Spec.it s "IsBlocking with a nest" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.IsBlocking (Just Filter.IsToken))
       " {\"type\":\"IsBlocking\",\"value\":{\"type\":\"IsToken\"}} "
   Spec.it s "HasBlockStatus" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasBlockStatus BlockStatus.Unblocked)
       " {\"type\":\"HasBlockStatus\",\"value\":\"Unblocked\"} "
   Spec.it s "DeclaredThisTurn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Blocked Nothing))
       " {\"type\":\"DeclaredThisTurn\",\"value\":{\"type\":\"Blocked\"}} "
   Spec.it s "DeclaredThisCombat" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.DeclaredThisTurn AttackWindow.ThisCombat (DeclaredRole.BlockedBy (Just (BlockRoads.AnyRoad, Filter.IsBound (SlotName.MkSlotName (Text.pack "target"))))))
       " {\"type\":\"DeclaredThisCombat\",\"value\":{\"type\":\"BlockedBy\",\"value\":{\"type\":\"IsBound\",\"value\":\"target\"}}} "
   Spec.it s "CouldAttackThisTurn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.CouldAttackThisTurn
       " {\"type\":\"CouldAttackThisTurn\"} "
   Spec.it s "ActedOnThisTurn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.ActedOnThisTurn (ActedOn.MkActedOn {ActedOn.action = PairedAction.Crew, ActedOn.actor = Actor.Source}))
       " {\"type\":\"ActedOnThisTurn\",\"value\":{\"action\":\"Crew\",\"actor\":{\"type\":\"Source\"}}} "
   Spec.it s "ConvokedSourceThisTurn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.ConvokedSourceThisTurn
       " {\"type\":\"ConvokedSourceThisTurn\"} "
   Spec.it s "TappedToPaySourceThisTurn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.TappedToPaySourceThisTurn Nothing)
       " {\"type\":\"TappedToPaySourceThisTurn\"} "
   Spec.it s "TappedToPaySourceThisTurn keyword" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.TappedToPaySourceThisTurn (Just KeywordFamily.Saddle))
       " {\"type\":\"TappedToPaySourceThisTurn\",\"value\":\"Saddle\"} "
   Spec.it s "DeclaredAttackerThisCombat" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.DeclaredAttackerThisCombat
       " {\"type\":\"DeclaredAttackerThisCombat\"} "
   Spec.it s "HadToAttackThisCombat" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.HadToAttackThisCombat
       " {\"type\":\"HadToAttackThisCombat\"} "
   -- CR 701.15b: Kang, Suspicious Captain's "goaded creatures".
   Spec.it s "IsGoaded" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.IsGoaded
       " {\"type\":\"IsGoaded\"} "
   Spec.it s "DeclaredAttackedThisCombat" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.DeclaredAttackedThisCombat Nothing)
       " {\"type\":\"DeclaredAttackedThisCombat\"} "
   Spec.it s "DeclaredAttackedThisCombat with a slot" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.DeclaredAttackedThisCombat (Just (SlotName.MkSlotName (Text.pack "thatAttackingPlayer"))))
       " {\"type\":\"DeclaredAttackedThisCombat\",\"value\":\"thatAttackingPlayer\"} "
   Spec.it s "DeclaredBlockerThisCombat" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.DeclaredBlockerThisCombat
       " {\"type\":\"DeclaredBlockerThisCombat\"} "
   Spec.it s "LeftLibraryThisTurn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.LeftLibraryThisTurn LibraryDeparture.Milled)
       " {\"type\":\"LeftLibraryThisTurn\",\"value\":\"Milled\"} "
   Spec.it s "CantPayKeywordCost" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.CantPayKeywordCost KeywordCostPart.BeamMeUp)
       " {\"type\":\"CantPayKeywordCost\",\"value\":\"BeamMeUp\"} "
   Spec.it s "DealtDamageThisTurn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.DealtDamageThisTurn Nothing Nothing False 1)
       " {\"type\":\"DealtDamageThisTurn\"} "
   Spec.it s "DealtDamageThisTurn, by a source" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.DealtDamageThisTurn Nothing (Just (Filter.IsInZone Zone.Stack)) False 1)
       " {\"type\":\"DealtDamageThisTurn\",\"value\":{\"by\":{\"type\":\"IsInZone\",\"value\":\"Stack\"}}} "
   Spec.it s "DealtDamageThisTurn, combat damage by a source" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.DealtDamageThisTurn (Just DamageKind.Combat) (Just (Filter.HasSupertype Supertype.Legendary)) False 1)
       " {\"type\":\"DealtDamageThisTurn\",\"value\":{\"kind\":\"Combat\",\"by\":{\"type\":\"HasSupertype\",\"value\":\"Legendary\"}}} "
   Spec.it s "DealtDamageThisTurn, excess damage" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.DealtDamageThisTurn Nothing Nothing True 1)
       " {\"type\":\"DealtDamageThisTurn\",\"value\":{\"excess\":true}} "
   Spec.it s "DealtDamageThisTurn, by at least three sources" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.DealtDamageThisTurn Nothing Nothing False 3)
       " {\"type\":\"DealtDamageThisTurn\",\"value\":{\"sourcesAtLeast\":3}} "
   Spec.it s "LostLifeThisTurn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.LostLifeThisTurn
       " {\"type\":\"LostLifeThisTurn\"} "
   Spec.it s "ActivatedThisTurn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.ActivatedThisTurn
       " {\"type\":\"ActivatedThisTurn\"} "
   Spec.it s "ActedThisTurn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.ActedThisTurn PermanentAction.Fight)
       " {\"type\":\"ActedThisTurn\",\"value\":\"Fight\"} "
   Spec.it s "CountersMovedThisTurn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.CountersMovedThisTurn (CounterMotion.Put PlayerRelation.You) (Just CounterKind.PlusOnePlusOne))
       " {\"type\":\"CountersMovedThisTurn\",\"value\":{\"kind\":{\"type\":\"PlusOnePlusOne\"},\"motion\":{\"type\":\"Put\",\"value\":\"You\"}}} "
   Spec.it s "CountersMovedThisTurn of any kind" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.CountersMovedThisTurn (CounterMotion.Removed Nothing) Nothing)
       " {\"type\":\"CountersMovedThisTurn\",\"value\":{\"motion\":{\"type\":\"Removed\"}}} "
   Spec.it s "DealtDamageTo" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.DealtDamageTo DealtDamageTo.MkDealtDamageTo {DealtDamageTo.party = DamagedParty.Source, DealtDamageTo.kind = Nothing, DealtDamageTo.window = Lookback.ThisTurn, DealtDamageTo.dealer = Actor.Candidate})
       " {\"type\":\"DealtDamageTo\",\"value\":{\"party\":{\"type\":\"Source\"}}} "
   Spec.it s "EnteredThisTurn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.to = Zone.Graveyard, EnteredZone.from = Set.singleton Zone.Battlefield, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False})
       " {\"type\":\"EnteredThisTurn\",\"value\":{\"from\":[\"Battlefield\"],\"to\":\"Graveyard\"}} "
   Spec.it s "ControlledSinceTurnBegan" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.ControlledSinceTurnBegan
       " {\"type\":\"ControlledSinceTurnBegan\"} "
   Spec.it s "AttackedInControllersLastTurn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.AttackedInControllersLastTurn
       " {\"type\":\"AttackedInControllersLastTurn\"} "
   Spec.it s "AttachedTo" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.AttachedTo (Filter.HasCardType CardType.Creature))
@@ -758,33 +759,33 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
   -- trivial nest -- and the shape that would break a codec whose payload were
   -- optional rather than required.
   Spec.it s "AttachedTo with the trivial nest" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.AttachedTo (Filter.And []))
       " {\"type\":\"AttachedTo\",\"value\":{\"type\":\"And\",\"value\":[]}} "
   Spec.it s "HasAttached" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasAttached (Filter.HasSubtype Subtype.Aura))
       " {\"type\":\"HasAttached\",\"value\":{\"type\":\"HasSubtype\",\"value\":\"Aura\"}} "
   -- CR 106.12: Desolation's "tapped a land for mana this turn".
   Spec.it s "TappedForManaThisTurn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.TappedForManaThisTurn (Filter.HasCardType CardType.Land))
       " {\"type\":\"TappedForManaThisTurn\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}} "
   -- CR 508.6: Undercellar Sweep's "a player you're attacking".
   Spec.it s "IsAttackedBy" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.IsAttackedBy (Filter.HasCardType CardType.Creature))
       " {\"type\":\"IsAttackedBy\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
   Spec.it s "BeforeMove" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.BeforeMove Filter.IsSource)
@@ -793,255 +794,255 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
   -- codec that spelled both "AttachedTo" would read an enchanted creature as an
   -- Aura.
   Spec.it s "HasAttached with the trivial nest" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasAttached (Filter.And []))
       " {\"type\":\"HasAttached\",\"value\":{\"type\":\"And\",\"value\":[]}} "
   Spec.it s "IsAttachedTo Source" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.IsAttachedTo Anchor.Source)
       " {\"type\":\"IsAttachedTo\",\"value\":{\"type\":\"Source\"}} "
   Spec.it s "IsAttachedTo Evaluated" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.IsAttachedTo Anchor.Evaluated)
       " {\"type\":\"IsAttachedTo\",\"value\":{\"type\":\"Evaluated\"}} "
   Spec.it s "BecameSource" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.BecameSource
       " {\"type\":\"BecameSource\"} "
   Spec.it s "IsEvaluated" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.IsEvaluated
       " {\"type\":\"IsEvaluated\"} "
   Spec.it s "Shares CreatureType Evaluated" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.Shares Trait.CreatureType Anchor.Evaluated)
       " {\"type\":\"Shares\",\"value\":{\"trait\":{\"type\":\"CreatureType\"},\"anchor\":{\"type\":\"Evaluated\"}}} "
   Spec.it s "EnteredWithSource" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.EnteredWithSource
       " {\"type\":\"EnteredWithSource\"} "
   Spec.it s "CounterLinkedToSource" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.CounterLinkedToSource (CounterLinked.RemovedWith CounterKind.PlusOnePlusOne))
       " {\"type\":\"CounterLinkedToSource\",\"value\":{\"type\":\"RemovedWith\",\"value\":{\"type\":\"PlusOnePlusOne\"}}} "
   Spec.it s "AttachedNoLaterThanSource" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.AttachedNoLaterThanSource
       " {\"type\":\"AttachedNoLaterThanSource\"} "
   Spec.it s "IsHostOfSource" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.IsHostOfSource
       " {\"type\":\"IsHostOfSource\"} "
   Spec.it s "CanHostSubject" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.CanHostSubject
       " {\"type\":\"CanHostSubject\"} "
   Spec.it s "CanAttachToSubject" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.CanAttachToSubject
       " {\"type\":\"CanAttachToSubject\"} "
   Spec.it s "HasEntryHost" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.HasEntryHost
       " {\"type\":\"HasEntryHost\"} "
   Spec.it s "HostOfSubjectHasCardType" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HostOfSubjectHasCardType CardType.Creature)
       " {\"type\":\"HostOfSubjectHasCardType\",\"value\":\"Creature\"} "
     Spec.assertNeWith s "CR 205.2a's read is of the host, not of the candidate" (Codec.encode codec (Filter.HostOfSubjectHasCardType CardType.Creature)) (Codec.encode codec (Filter.HasCardType CardType.Creature))
   Spec.it s "IsCommander" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.IsCommander
       " {\"type\":\"IsCommander\"} "
   Spec.it s "IsToken" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.IsToken
       " {\"type\":\"IsToken\"} "
   Spec.it s "IsCard" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.IsCard
       " {\"type\":\"IsCard\"} "
   Spec.it s "IsActivatedAbility" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.IsActivatedAbility (ActivationCriteria.MkActivationCriteria Nothing Nothing Nothing Nothing ProhibitedCost.EveryCost False))
       " {\"type\":\"IsActivatedAbility\"} "
   Spec.it s "IsActivatedAbility with a loyalty kind" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.IsActivatedAbility (ActivationCriteria.MkActivationCriteria Nothing Nothing (Just LoyaltyKind.LoyaltyAbility) Nothing ProhibitedCost.EveryCost False))
       " {\"type\":\"IsActivatedAbility\",\"value\":{\"whichLoyalty\":\"LoyaltyAbility\"}} "
   -- Imprison's shape: CR 605.1a's kind and CR 107.5's tap symbol.
   Spec.it s "IsActivatedAbility with a kind and a cost" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.IsActivatedAbility (ActivationCriteria.MkActivationCriteria Nothing (Just AbilityKind.NonManaAbility) Nothing Nothing ProhibitedCost.WithTapSymbol False))
       " {\"type\":\"IsActivatedAbility\",\"value\":{\"whichCost\":\"WithTapSymbol\",\"whichKind\":\"NonManaAbility\"}} "
   Spec.it s "IsActivatedAbility with a keyword" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.IsActivatedAbility (ActivationCriteria.MkActivationCriteria (Just (KeywordDesignator.OfKeyword Keyword.Boast)) Nothing Nothing Nothing ProhibitedCost.EveryCost False))
       " {\"type\":\"IsActivatedAbility\",\"value\":{\"grantedBy\":{\"type\":\"OfKeyword\",\"value\":{\"type\":\"Boast\"}}}} "
   Spec.it s "IsAbility" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.IsAbility
       " {\"type\":\"IsAbility\"} "
   Spec.it s "IsEmblem" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.IsEmblem
       " {\"type\":\"IsEmblem\"} "
   Spec.it s "FromSource" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.FromSource (Filter.HasCardType CardType.Artifact))
       " {\"type\":\"FromSource\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Artifact\"}} "
   Spec.it s "IsTapped" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.IsTapped
       " {\"type\":\"IsTapped\"} "
   Spec.it s "IsFaceDown" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.IsFaceDown
       " {\"type\":\"IsFaceDown\"} "
   Spec.it s "RepresentedByCard" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.RepresentedByCard (Filter.HasCardType CardType.Creature))
       " {\"type\":\"RepresentedByCard\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
   Spec.it s "IsExiledFaceDown" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.IsExiledFaceDown
       " {\"type\":\"IsExiledFaceDown\"} "
   Spec.it s "HasExileMark" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasExileMark ExileMark.Foretold)
       " {\"type\":\"HasExileMark\",\"value\":\"Foretold\"} "
   Spec.it s "Transformed" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.Transformed
       " {\"type\":\"Transformed\"} "
   Spec.it s "IsRingBearer" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.IsRingBearer
       " {\"type\":\"IsRingBearer\"} "
   Spec.it s "IsPaired" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.IsPaired
       " {\"type\":\"IsPaired\"} "
   Spec.it s "IsPairedWith Source" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.IsPairedWith Anchor.Source)
       " {\"type\":\"IsPairedWith\",\"value\":{\"type\":\"Source\"}} "
   Spec.it s "IsPairedWith Bound" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.IsPairedWith (Anchor.Bound Nothing (SlotName.MkSlotName (Text.pack "target"))))
       " {\"type\":\"IsPairedWith\",\"value\":{\"type\":\"Bound\",\"value\":{\"slot\":\"target\"}}} "
   Spec.it s "IsBlockPartnerOf" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.IsBlockPartnerOf Anchor.Source BlockRole.Blocker)
       " {\"type\":\"IsBlockPartnerOf\",\"value\":{\"anchor\":{\"type\":\"Source\"},\"role\":\"Blocker\"}} "
   Spec.it s "HasActivatedAbility" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasActivatedAbility Nothing ProhibitedCost.EveryCost)
       " {\"type\":\"HasActivatedAbility\"} "
   Spec.it s "HasActivatedAbility NonManaAbility" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasActivatedAbility (Just AbilityKind.NonManaAbility) ProhibitedCost.EveryCost)
       " {\"type\":\"HasActivatedAbility\",\"value\":{\"kind\":\"NonManaAbility\"}} "
   Spec.it s "HasActivatedAbility WithTapSymbol" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasActivatedAbility Nothing ProhibitedCost.WithTapSymbol)
       " {\"type\":\"HasActivatedAbility\",\"value\":{\"costs\":\"WithTapSymbol\"}} "
   Spec.it s "HasActivatedAbility ManaAbility WithTapSymbol" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasActivatedAbility (Just AbilityKind.ManaAbility) ProhibitedCost.WithTapSymbol)
       " {\"type\":\"HasActivatedAbility\",\"value\":{\"costs\":\"WithTapSymbol\",\"kind\":\"ManaAbility\"}} "
   Spec.it s "HasAbility" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasAbility Nothing)
       " {\"type\":\"HasAbility\"} "
   Spec.it s "HasAbility named" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasAbility (Just (AbilityTrait.IsNamed (AbilityName.MkAbilityName (Text.pack "music")))))
       " {\"type\":\"HasAbility\",\"value\":{\"type\":\"IsNamed\",\"value\":\"music\"}} "
   Spec.it s "IsInZone Graveyard" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.IsInZone Zone.Graveyard)
@@ -1049,20 +1050,20 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
   -- The spelling Drannith Magistrate's "from anywhere other than their hands"
   -- takes: nested under Not, where Grafdigger's Cage nests two of them under Or.
   Spec.it s "Not (IsInZone Hand)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.Not (Filter.IsInZone Zone.Hand))
       " {\"type\":\"Not\",\"value\":{\"type\":\"IsInZone\",\"value\":\"Hand\"}} "
   Spec.it s "WasCastFrom Graveyard" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.WasCastFrom (Just Zone.Graveyard))
       " {\"type\":\"WasCastFrom\",\"value\":\"Graveyard\"} "
   -- Nine-Lives Familiar's bare "if you cast it" writes the bare tag.
   Spec.it s "WasCastFrom Nothing" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.WasCastFrom Nothing)
@@ -1070,7 +1071,7 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
   -- Aven Interrupter's own spelling: "from graveyards or from exile" is two of
   -- these under an Or, where the atom above stands alone on Patrician Geist.
   Spec.it s "Or [WasCastFrom Graveyard, WasCastFrom Exile]" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.Or [Filter.WasCastFrom (Just Zone.Graveyard), Filter.WasCastFrom (Just Zone.Exile)])
@@ -1079,74 +1080,74 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
   -- Arm.tagged codec forces a constructor's ARM, only its tag, so a constructor
   -- with no arm here round trips nowhere and a card naming it fails to parse.
   Spec.it s "TagWasSpent Artifact" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.TagWasSpent (ProductionTag.CardType CardType.Artifact))
       " {\"type\":\"TagWasSpent\",\"value\":{\"CardType\":\"Artifact\"}} "
   -- Tecutlan, the Searing Rift's "using mana produced by Tecutlan".
   Spec.it s "PaidWithManaFromSource" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.PaidWithManaFromSource
       " {\"type\":\"PaidWithManaFromSource\"} "
   -- Hallar, the Firefletcher's "if that spell was kicked".
   Spec.it s "Paid" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.Paid (KeywordDesignator.OfFamily KeywordFamily.Kicker))
       " {\"type\":\"Paid\",\"value\":{\"type\":\"OfFamily\",\"value\":\"Kicker\"}} "
   -- Malfegor Avatar's "if it was unearthed".
   Spec.it s "EnteredUsing" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.EnteredUsing (KeywordDesignator.OfFamily KeywordFamily.Unearth))
       " {\"type\":\"EnteredUsing\",\"value\":{\"type\":\"OfFamily\",\"value\":\"Unearth\"}} "
   -- Synthetic Prototype Audit's "target prototyped spell".
   Spec.it s "IsPrototyped" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.IsPrototyped
       " {\"type\":\"IsPrototyped\"} "
   -- Codie, Ravenous Codex's "a prepared spell".
   Spec.it s "IsPreparedSpell" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.IsPreparedSpell
       " {\"type\":\"IsPreparedSpell\"} "
   -- Riku of Many Paths's "a modal spell".
   Spec.it s "IsModal" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.IsModal
       " {\"type\":\"IsModal\"} "
   -- Edgewall Innkeeper's "has an Adventure".
   Spec.it s "HasInsetFrame" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasInsetFrame Layout.Adventure)
       " {\"type\":\"HasInsetFrame\",\"value\":{\"type\":\"Adventure\"}} "
   Spec.it s "HasDesignation Renowned" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasDesignation Designation.Renowned)
       " {\"type\":\"HasDesignation\",\"value\":\"Renowned\"} "
   Spec.it s "HasDesignation Monstrous" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasDesignation Designation.Monstrous)
       " {\"type\":\"HasDesignation\",\"value\":\"Monstrous\"} "
   Spec.it s "HasDesignation Suspected" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasDesignation Designation.Suspected)
@@ -1154,19 +1155,19 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
   -- CR 122.1's count read, the one Filter atom with a CounterKind payload. At
   -- least one, the presence read most printings ask, is left unsaid.
   Spec.it s "HasCounters" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasCounters Comparison.AtLeast (Operand.Literal 1) CounterKind.PlusOnePlusOne)
       " {\"type\":\"HasCounters\",\"value\":{\"kind\":{\"type\":\"PlusOnePlusOne\"}}} "
   Spec.it s "HasCounters operand" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasCounters Comparison.AtLeast (Operand.Literal 3) CounterKind.PlusOnePlusOne)
       " {\"type\":\"HasCounters\",\"value\":{\"kind\":{\"type\":\"PlusOnePlusOne\"},\"operand\":{\"type\":\"Literal\",\"value\":3}}} "
   Spec.it s "HasCounters comparison" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.HasCounters Comparison.LessThan Operand.EnclosingAmount CounterKind.PlusOnePlusOne)
@@ -1175,33 +1176,33 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
   -- filter is this atom BARE, so this case is also the card's own round trip and
   -- there is nothing for it to add to the nested-composite list below.
   Spec.it s "HasCountersOfAnyKind" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       Filter.HasCountersOfAnyKind
       " {\"type\":\"HasCountersOfAnyKind\"} "
-  Spec.it s "HasSticker" $ Common.assertCodec s codec (Filter.HasSticker StickerKind.Art) " {\"type\":\"HasSticker\",\"value\":\"Art\"} "
-  Spec.it s "Stickered" $ Common.assertCodec s codec Filter.Stickered " {\"type\":\"Stickered\"} "
+  Spec.it s "HasSticker" $ CommonSpec.assertCodec s codec (Filter.HasSticker StickerKind.Art) " {\"type\":\"HasSticker\",\"value\":\"Art\"} "
+  Spec.it s "Stickered" $ CommonSpec.assertCodec s codec Filter.Stickered " {\"type\":\"Stickered\"} "
   Spec.it s "And" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.And [Filter.HasCardType CardType.Land, Filter.HasSupertype Supertype.Basic])
       " {\"type\":\"And\",\"value\":[{\"type\":\"HasCardType\",\"value\":\"Land\"},{\"type\":\"HasSupertype\",\"value\":\"Basic\"}]} "
   Spec.it s "Or" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.Or [Filter.HasCardType CardType.Creature, Filter.HasCardType CardType.Enchantment])
       " {\"type\":\"Or\",\"value\":[{\"type\":\"HasCardType\",\"value\":\"Creature\"},{\"type\":\"HasCardType\",\"value\":\"Enchantment\"}]} "
   Spec.it s "Not" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.Not (Filter.HasColor Color.Black))
       " {\"type\":\"Not\",\"value\":{\"type\":\"HasColor\",\"value\":\"Black\"}} "
   Spec.it s "Unwritten" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Filter.Unwritten (Filter.HasColor Color.White))
@@ -1279,8 +1280,8 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
           ]
   Spec.describe s "Common.maybe codec" $ do
     Spec.it s "CR 702.29e's typecycling filter, present" $
-      Common.assertFromJson s (Codec.decode (Common.maybe codec)) "{\"type\":\"HasCardType\",\"value\":\"Creature\"}" (Just (Filter.HasCardType CardType.Creature))
+      CommonSpec.assertFromJson s (Codec.decode (Common.maybe codec)) "{\"type\":\"HasCardType\",\"value\":\"Creature\"}" (Just (Filter.HasCardType CardType.Creature))
     Spec.it s "absent (JSON null)" $
-      Common.assertFromJson s (Codec.decode (Common.maybe codec)) "null" Nothing
+      CommonSpec.assertFromJson s (Codec.decode (Common.maybe codec)) "null" Nothing
   Spec.it s "has a schema" $
-    Common.assertHasSchema s codec
+    CommonSpec.assertHasSchema s codec

@@ -9,6 +9,7 @@ import qualified Parun.Codec.CastOffer as CastOffer
 import qualified Parun.Codec.OfferCast as OfferCast
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.CastOffer as CastOffer.Type
@@ -26,7 +27,7 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
   -- CR 608.2g's bare offer: an ordinary cast of the card, which is the elided
   -- case.
   Spec.it s "MkOfferCast, offer elided" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       OfferCast.codec
       ( OfferCast.MkOfferCast
@@ -45,7 +46,7 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
       " {\"ref\":{\"type\":\"InSlot\",\"value\":\"exiled\"}} "
   -- CR 310.12b's two riders, which is what stops the offer being elided.
   Spec.it s "MkOfferCast, offer written" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       OfferCast.codec
       ( OfferCast.MkOfferCast
@@ -77,7 +78,7 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
   -- CR 608.2g's OTHER posture -- "instructs", to a player the effect names.
   -- Wild Evocation's, and the pair of keys nothing else in the pool writes.
   Spec.it s "MkOfferCast, caster and optionality written" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       OfferCast.codec
       ( OfferCast.MkOfferCast
@@ -109,7 +110,7 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
   -- The key a repeated offer writes: Fevered Suspicion's "any number", the one
   -- posture the three cases above all default away from.
   Spec.it s "MkOfferCast, repetition written" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       OfferCast.codec
       ( OfferCast.MkOfferCast
@@ -128,7 +129,7 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
       " {\"ref\":{\"type\":\"InSlot\",\"value\":\"exiled\"},\"repetition\":{\"type\":\"AnyNumber\"}} "
   -- CR 707.12's key, Mizzix's Mastery's "copy it, and you may cast the copy".
   Spec.it s "MkOfferCast, copied written" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       OfferCast.codec
       ( OfferCast.MkOfferCast
@@ -147,7 +148,7 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
       " {\"ref\":{\"type\":\"InSlot\",\"value\":\"exiled\"},\"copied\":true} "
   -- CR 400.7h's key, Storm of Memories' "that spell".
   Spec.it s "MkOfferCast, slot written" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       OfferCast.codec
       ( OfferCast.MkOfferCast
@@ -167,7 +168,7 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
   -- CR 400.11's key, Spawnsire of Ulamog's "cards you own outside the game",
   -- with no ref.
   Spec.it s "MkOfferCast, outsideTheGame written" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       OfferCast.codec
       ( OfferCast.MkOfferCast
@@ -202,4 +203,4 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
       s
       (Either.isLeft (Codec.decode OfferCast.codec =<< Common.parse (Text.pack "{\"ref\":{\"type\":\"InSlot\",\"value\":\"exiled\"},\"verb\":\"PlayLand\"}")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ Common.assertHasSchema s OfferCast.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s OfferCast.codec

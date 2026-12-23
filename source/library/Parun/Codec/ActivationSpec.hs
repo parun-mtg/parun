@@ -5,7 +5,7 @@ module Parun.Codec.ActivationSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Activation as Activation
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Activation as Activation.Type
 import qualified Parun.Types.Choices as Choices.Type
@@ -15,7 +15,7 @@ import qualified Parun.Types.Reference as Reference.Type
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Activation" $ do
   Spec.it s "an ability index beside its choices" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Activation.codec
       Activation.Type.MkActivation
@@ -25,4 +25,4 @@ spec s = Spec.describe s "Parun.Codec.Activation" $ do
         }
       " {\"object\":\"$stone\",\"ability\":1,\"x\":2} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s Activation.codec
+    CommonSpec.assertHasSchema s Activation.codec

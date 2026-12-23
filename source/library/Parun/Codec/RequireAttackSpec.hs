@@ -5,7 +5,7 @@ module Parun.Codec.RequireAttackSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.RequireAttack as RequireAttack
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -20,7 +20,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.RequireAttack" $ do
   -- CR 508.1d, Alluring Siren's sentence.
   Spec.it s "MkRequireAttack, all three keys" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       RequireAttack.codec
       ( RequireAttack.MkRequireAttack
@@ -32,7 +32,7 @@ spec s = Spec.describe s "Parun.Codec.RequireAttack" $ do
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"attacker\":{\"type\":\"Named\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}},\"defender\":{\"type\":\"Players\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
   -- Courtly Provocateur's "attacks this turn if able": no defender, elided.
   Spec.it s "MkRequireAttack, no defender" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       RequireAttack.codec
       ( RequireAttack.MkRequireAttack
@@ -42,4 +42,4 @@ spec s = Spec.describe s "Parun.Codec.RequireAttack" $ do
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"attacker\":{\"type\":\"Named\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s RequireAttack.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s RequireAttack.codec

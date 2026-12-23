@@ -7,7 +7,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Placement as Placement
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardName as CardName.Type
 import qualified Parun.Types.Color as Color.Type
@@ -24,9 +24,9 @@ import qualified Parun.Types.TapState as TapState.Type
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Placement" $ do
   Spec.it s "only a card is required" $
-    Common.assertCodec s Placement.codec (plain "Goblin Piker") " {\"card\":\"Goblin Piker\"} "
+    CommonSpec.assertCodec s Placement.codec (plain "Goblin Piker") " {\"card\":\"Goblin Piker\"} "
   Spec.it s "every field" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Placement.codec
       (plain "Goblin Piker")
@@ -50,7 +50,7 @@ spec s = Spec.describe s "Parun.Codec.Placement" $ do
         }
       " {\"card\":\"Goblin Piker\",\"label\":\"piker\",\"tapped\":true,\"ready\":true,\"damage\":1,\"counters\":[{\"key\":{\"type\":\"PlusOnePlusOne\"},\"value\":2}],\"token\":true,\"controller\":\"bob\",\"attached\":\"bear\",\"commander\":true,\"face\":\"Nightfall Predator\",\"faceDown\":\"Manifested\",\"protector\":\"carol\",\"lights\":[2,3,6],\"circled\":[\"Blue\",\"Black\"],\"exiledWith\":\"Arcane Savant\",\"designations\":[\"Sprocket2\"],\"stickers\":[{\"owner\":\"alice\",\"sheet\":1,\"kind\":\"Name\",\"index\":0,\"position\":2}]} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s Placement.codec
+    CommonSpec.assertHasSchema s Placement.codec
 
 plain :: String -> Placement.Type.Placement
 plain name =

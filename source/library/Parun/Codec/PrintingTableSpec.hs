@@ -7,7 +7,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PrintingTable as PrintingTable
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.PrintingEntry as PrintingEntry
 import qualified Parun.Types.PrintingTable as PrintingTable
@@ -16,7 +16,7 @@ spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PrintingTable" $ do
   -- CR 718.1: only an Attraction writes its lights.
   Spec.it s "a printing by set and number, lights only where lit" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PrintingTable.codec
       ( PrintingTable.MkPrintingTable

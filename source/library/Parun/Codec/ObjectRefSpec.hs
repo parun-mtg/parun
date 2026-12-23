@@ -10,6 +10,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ObjectRef as ObjectRef
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.AttachedToBound as AttachedToBound
@@ -60,13 +61,13 @@ import qualified Parun.Types.ZoneScope as ZoneScope
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
   Spec.it s "InSlot" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")))
       " {\"type\":\"InSlot\",\"value\":\"target\"} "
   Spec.it s "EachMatching" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature))
@@ -74,7 +75,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
   -- A two-payload arm, so its value is a payload record keyed by the field
   -- names (#1464) rather than the positional array it once was.
   Spec.it s "EachCardInGraveyard" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.EachCardInGraveyard (EachCardInGraveyard.MkEachCardInGraveyard (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.AnyPlayer)) (Filter.HasCardType CardType.Creature)))
@@ -97,7 +98,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
   -- stack. Swift Silence's "all other spells" is the filter, and "other" is the
   -- `Not IsSource` every "another" in the pool is already written as.
   Spec.it s "EachSpell" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.EachSpell (Filter.Not Filter.IsSource))
@@ -105,7 +106,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
   -- CR 113.9: the same zone, the other kind. Kadena's Silencer's "all abilities
   -- your opponents control" is the filter.
   Spec.it s "EachAbility" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.EachAbility (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)))
@@ -114,7 +115,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
   -- Elendra's Answer's "all spells your opponents control and all abilities your
   -- opponents control" is the filter.
   Spec.it s "EachOnStack" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.EachOnStack (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)))
@@ -122,7 +123,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
   -- "each opponent" is a relation the resolution's CR 109.5 "you" answers, so
   -- the PlayerRef carries no seat (Soul Immolation).
   Spec.it s "Players each opponent" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.Players PlayersWho.MkPlayersWho {PlayersWho.players = PlayerRef.Relative PlayerRelation.Opponent, PlayersWho.who = Nothing, PlayersWho.whose = Nothing})
@@ -130,7 +131,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
   -- A seat named through an object a slot holds: Deflecting Palm's "that
   -- source's controller".
   Spec.it s "Players" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.Players PlayersWho.MkPlayersWho {PlayersWho.players = PlayerRef.HolderOfBound Holder.Controller Hop.Itself (SlotName.MkSlotName (Text.pack "thatDamageSource")), PlayersWho.who = Nothing, PlayersWho.whose = Nothing})
@@ -139,7 +140,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
   -- 400.2 makes a hand hidden, so this arm names only the resolving
   -- controller's own and carries neither a player nor a filter.
   Spec.it s "EachCardInYourHand" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       ObjectRef.EachCardInYourHand
@@ -148,7 +149,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
   -- ANOTHER player's hand costs: CR 400.1 makes "whose" a question, and the
   -- filter is what a printed reveal (CR 701.20a) lets a card state.
   Spec.it s "EachCardInHiddenZone over a hand" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone HiddenZone.Hand (ZoneScope.InSlot (SlotName.MkSlotName (Text.pack "target"))) (Just (Filter.Not (Filter.HasCardType CardType.Land)))))
@@ -156,7 +157,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
   -- The other hidden per-player zone, unfiltered: Mindblaze's "target player
   -- reveals their library", the whole of it, so the key is omitted.
   Spec.it s "EachCardInHiddenZone over a library, no filter" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone HiddenZone.Library (ZoneScope.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing))
@@ -164,7 +165,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
   -- Static Discharge's "cards you own named Static Discharge": the owner is CR
   -- 109.5's "you", so the Filter is the whole payload.
   Spec.it s "EachCard" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.EachCard (Filter.HasSubtype Subtype.Mountain))
@@ -172,13 +173,13 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
   -- No player, for a rule: CR 607.2a's set is defined by which object exiled the
   -- card. The record carries the pile and the filter (Parun.Codec.EachCardInExiledPileSpec).
   Spec.it s "EachCardInExiledPile" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile (ExiledPile.OfAbility (AbilityName.MkAbilityName (Text.pack "warden"))) Nothing False))
       " {\"type\":\"EachCardInExiledPile\",\"value\":{\"pile\":{\"type\":\"OfAbility\",\"value\":\"warden\"}}} "
   Spec.it s "EachCardEncodedOnSource" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.EachCardEncodedOnSource Nothing)
@@ -186,7 +187,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
   -- The other two-payload arm: whose library, and how deep. A depth ABOVE ONE,
   -- since a 1 is what a decoder that dropped the field would answer anyway.
   Spec.it s "TopOfLibrary" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 3) Nothing LibraryPosition.Top))
@@ -194,7 +195,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
   -- Commune with Lava's "the top X cards of your library": the same arm with a
   -- computed depth, which is what a bare number could never say.
   Spec.it s "TopOfLibrary carries the computed depth Commune with Lava needs" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) (Quantity.InSlot (SlotName.MkSlotName (Text.pack "X"))) Nothing LibraryPosition.Top))
@@ -203,7 +204,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
   -- the whole difference between them on the wire too -- the shared @count@
   -- counting matches here where it counts cards there.
   Spec.it s "TopOfLibraryUntil" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil (PlayerRef.Relative PlayerRelation.You) (Filter.Not (Filter.HasCardType CardType.Land)) (Quantity.Literal 1) (Quantity.Literal 1) Nothing Nothing))
@@ -211,21 +212,21 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
   -- The graveyard twin: TopOfLibrary's player and depth, no side deck key.
   -- Phyrexian Grimoire's "the top two cards of your graveyard".
   Spec.it s "TopOfGraveyard" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "player"))) (Quantity.Literal 2) (Filter.And []) LibraryPosition.Top))
       " {\"type\":\"TopOfGraveyard\",\"value\":{\"player\":{\"type\":\"InSlot\",\"value\":\"player\"},\"count\":{\"type\":\"Literal\",\"value\":2}}} "
   -- Corpse Dance's "the top creature card of your graveyard": the filter key.
   Spec.it s "TopOfGraveyard with a filter" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 1) (Filter.HasCardType CardType.Creature) LibraryPosition.Top))
       " {\"type\":\"TopOfGraveyard\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"count\":{\"type\":\"Literal\",\"value\":1},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   -- Phyrexian Furnace's "the bottom card of target player's graveyard": the end key.
   Spec.it s "TopOfGraveyard from the bottom" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) (Quantity.Literal 1) (Filter.And []) LibraryPosition.Bottom))
@@ -255,19 +256,19 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
   -- the tag and the leading chooser are what tell them apart -- which is what the
   -- distinctness case below is for.
   Spec.it s "ChosenCardInGraveyard" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard Chooser.TheController (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You)) (Filter.HasCardType CardType.Creature) HowMany.one Nothing Set.empty))
       " {\"type\":\"ChosenCardInGraveyard\",\"value\":{\"chooser\":{\"type\":\"TheController\"},\"players\":{\"type\":\"Scoped\",\"value\":{\"type\":\"You\"}},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   Spec.it s "ChosenCardInGraveyard carries the chooser Exhume needs" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard Chooser.EachInScope (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.AnyPlayer)) (Filter.HasCardType CardType.Creature) HowMany.one Nothing Set.empty))
       " {\"type\":\"ChosenCardInGraveyard\",\"value\":{\"chooser\":{\"type\":\"EachInScope\"},\"players\":{\"type\":\"Scoped\",\"value\":{\"type\":\"AnyPlayer\"}},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   Spec.it s "ChosenCardInGraveyard carries the slot-named chooser Skullwinder needs" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard (Chooser.BoundInSlot (SlotName.MkSlotName (Text.pack "opponent"))) (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.AnyPlayer)) (Filter.And []) HowMany.one Nothing Set.empty))
@@ -289,7 +290,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
   -- player -- and the slot it names is the one Karn targets. Karn states no
   -- characteristic, so its filter is the always-matching one.
   Spec.it s "ChosenCardInHand" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) (Filter.And []) HowMany.one Nothing))
@@ -298,7 +299,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
   -- Filter stating a characteristic, which is the pair Karn's unfiltered wording
   -- cannot tell apart.
   Spec.it s "ChosenCardInHand carries the filter Elvish Piper needs" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand (PlayerRef.Relative PlayerRelation.You) (Filter.HasCardType CardType.Creature) HowMany.one Nothing))
@@ -314,7 +315,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
   -- slot names the group an earlier clause bound, where the two arms above name a
   -- zone.
   Spec.it s "ChosenCardFromAmong" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong (SlotName.MkSlotName (Text.pack "revealed")) (Filter.HasCardType CardType.Creature) HowMany.one Nothing Nothing Set.empty (PlayerRef.Relative PlayerRelation.You) Nothing False CardSelection.ByChoice False))
@@ -323,7 +324,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
   -- filter would make the two arms tell one story on the wire.
   -- The plural sibling: the same two keys, a different tag.
   Spec.it s "EachCardFromAmong" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong (SlotName.MkSlotName (Text.pack "revealed")) (Filter.HasCardType CardType.Land)))
@@ -337,7 +338,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
   -- unnarrowed singular, so the defaulted filter and count write no key and the
   -- slot is the one the trigger bound to the damaged player.
   Spec.it s "RandomCard over a hand" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.RandomCard (RandomCard.MkRandomCard HiddenZone.Hand (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer"))) (Filter.And []) (Quantity.Literal 1)))
@@ -345,7 +346,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
   -- Both narrowings at once: Fall's count beside Lumbering Lightshield's filter,
   -- which is the pair no single printing writes.
   Spec.it s "RandomCard narrowed and counted" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.RandomCard (RandomCard.MkRandomCard HiddenZone.Hand (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer"))) (Filter.Not (Filter.HasCardType CardType.Land)) (Quantity.Literal 2)))
@@ -353,7 +354,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
   -- Ghoulraiser's "return a Zombie card at random from your graveyard to your
   -- hand": the filter narrows and the defaulted count writes no key.
   Spec.it s "RandomCardInGraveyard" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.RandomCardInGraveyard (RandomCardInGraveyard.MkRandomCardInGraveyard (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You)) (Filter.HasSubtype Subtype.Zombie) (Quantity.Literal 1)))
@@ -361,7 +362,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
   -- Make a Wish's "two cards at random from your graveyard": the count narrows
   -- and the defaulted filter writes no key, the arm above's other half.
   Spec.it s "RandomCardInGraveyard counted" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.RandomCardInGraveyard (RandomCardInGraveyard.MkRandomCardInGraveyard (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You)) (Filter.And []) (Quantity.Literal 2)))
@@ -369,7 +370,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
   -- Gate to Seatower's "seek a nonland card": the filter narrows and the
   -- defaulted count writes no key.
   Spec.it s "RandomCard over a library" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.RandomCard (RandomCard.MkRandomCard HiddenZone.Library (PlayerRef.Relative PlayerRelation.You) (Filter.Not (Filter.HasCardType CardType.Land)) (Quantity.Literal 1)))
@@ -391,51 +392,51 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
   -- resolving controller writes the filter alone; the cases after it are what
   -- prove another seat and "any number" survive the round trip.
   Spec.it s "ChosenPermanents" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents (Filter.HasCardType CardType.Creature) (PlayerRef.Relative PlayerRelation.You) HowMany.one Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty))
       " {\"type\":\"ChosenPermanents\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   Spec.it s "ChosenPermanents carries a chooser other than the resolving controller" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents (Filter.HasCardType CardType.Creature) (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "opponent"))) HowMany.one Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty))
       " {\"type\":\"ChosenPermanents\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"chooser\":{\"type\":\"InSlot\",\"value\":\"opponent\"}}} "
   Spec.it s "ChosenPermanents takes any number" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents (Filter.HasCardType CardType.Creature) (PlayerRef.Relative PlayerRelation.You) (HowMany.UpTo Nothing) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty))
       " {\"type\":\"ChosenPermanents\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"count\":{\"type\":\"UpTo\"}}} "
   Spec.it s "ChosenPermanents caps a total" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents (Filter.HasCardType CardType.Creature) (PlayerRef.Relative PlayerRelation.You) (HowMany.UpTo Nothing) (Just (TotalCap.MkTotalCap (Quantity.Measure Measure.Power) (Quantity.Literal 4))) Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty))
       " {\"type\":\"ChosenPermanents\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"count\":{\"type\":\"UpTo\"},\"total\":{\"weight\":{\"type\":\"Measure\",\"value\":\"Power\"},\"most\":{\"type\":\"Literal\",\"value\":4}}}} "
   Spec.it s "ChosenPermanents keeps its picks apart" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents (Filter.HasCardType CardType.Creature) (PlayerRef.Relative PlayerRelation.You) (HowMany.UpTo Nothing) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice (Set.singleton DifferentIn.ManaValues)))
       " {\"type\":\"ChosenPermanents\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"count\":{\"type\":\"UpTo\"},\"differentIn\":[\"ManaValues\"]}} "
   -- An exact count other than one, the arm the singular default leaves off.
   Spec.it s "ChosenPermanents takes an exact count" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents (Filter.HasCardType CardType.Land) (PlayerRef.Relative PlayerRelation.You) (HowMany.Exactly (Quantity.Literal 2)) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty))
       " {\"type\":\"ChosenPermanents\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"count\":{\"type\":\"Exactly\",\"value\":{\"type\":\"Literal\",\"value\":2}}}} "
   Spec.it s "ChosenPermanents takes up to a ceiling" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents (Filter.HasCardType CardType.Land) (PlayerRef.Relative PlayerRelation.You) (HowMany.UpTo (Just (Quantity.Literal 2))) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty))
       " {\"type\":\"ChosenPermanents\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"count\":{\"type\":\"UpTo\",\"value\":{\"type\":\"Literal\",\"value\":2}}}} "
   -- CR 400.1: the chooser's own zones beside the battlefield, Lich's Mastery's.
   Spec.it s "ChosenPermanents reaches the chooser's own zones" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents (Filter.HasCardType CardType.Land) (PlayerRef.Relative PlayerRelation.You) HowMany.one Nothing Zone.Battlefield (Set.fromList [Zone.Hand, Zone.Graveyard]) CardSelection.ByChoice Set.empty))
@@ -457,42 +458,42 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
       "expected a decode failure"
   -- CR 303.4b / 608.2h: a slot and a Filter under their own tag.
   Spec.it s "AttachedToBound" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.AttachedToBound (AttachedToBound.MkAttachedToBound (SlotName.MkSlotName (Text.pack "target")) (Filter.HasSubtype Subtype.Equipment) Zone.Battlefield))
       " {\"type\":\"AttachedToBound\",\"value\":{\"slot\":\"target\",\"filter\":{\"type\":\"HasSubtype\",\"value\":\"Equipment\"}}} "
   -- CR 508.1b: the attacker's slot, a bare string.
   Spec.it s "AttackedBy" $
-    Common.assertCodec s ObjectRef.codec (ObjectRef.AttackedBy (SlotName.MkSlotName (Text.pack "self"))) " {\"type\":\"AttackedBy\",\"value\":\"self\"} "
+    CommonSpec.assertCodec s ObjectRef.codec (ObjectRef.AttackedBy (SlotName.MkSlotName (Text.pack "self"))) " {\"type\":\"AttackedBy\",\"value\":\"self\"} "
   -- CR 303.4b: a record of the attached object's slot and an optional filter.
   Spec.it s "HostOfBound" $
-    Common.assertCodec s ObjectRef.codec (ObjectRef.HostOfBound (HostOfBound.MkHostOfBound (SlotName.MkSlotName (Text.pack "self")) Nothing False)) " {\"type\":\"HostOfBound\",\"value\":{\"slot\":\"self\"}} "
+    CommonSpec.assertCodec s ObjectRef.codec (ObjectRef.HostOfBound (HostOfBound.MkHostOfBound (SlotName.MkSlotName (Text.pack "self")) Nothing False)) " {\"type\":\"HostOfBound\",\"value\":{\"slot\":\"self\"}} "
   -- CR 120.1: the damage source's Filter, bare under the tag.
   Spec.it s "LastDamagerController" $
-    Common.assertCodec s ObjectRef.codec (ObjectRef.LastDamagerController (Filter.Not Filter.IsSource)) " {\"type\":\"LastDamagerController\",\"value\":{\"type\":\"Not\",\"value\":{\"type\":\"IsSource\"}}} "
+    CommonSpec.assertCodec s ObjectRef.codec (ObjectRef.LastDamagerController (Filter.Not Filter.IsSource)) " {\"type\":\"LastDamagerController\",\"value\":{\"type\":\"Not\",\"value\":{\"type\":\"IsSource\"}}} "
   Spec.it s "DamageSourcesThisTurn" $
-    Common.assertCodec s ObjectRef.codec (ObjectRef.DamageSourcesThisTurn (DamageSources.MkDamageSources (SourceDealtDamage.MkSourceDealtDamage (Just DamageKind.Combat) Set.empty) (Filter.HasCardType CardType.Creature))) " {\"type\":\"DamageSourcesThisTurn\",\"value\":{\"dealt\":{\"kind\":\"Combat\"},\"by\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
+    CommonSpec.assertCodec s ObjectRef.codec (ObjectRef.DamageSourcesThisTurn (DamageSources.MkDamageSources (SourceDealtDamage.MkSourceDealtDamage (Just DamageKind.Combat) Set.empty) (Filter.HasCardType CardType.Creature))) " {\"type\":\"DamageSourcesThisTurn\",\"value\":{\"dealt\":{\"kind\":\"Combat\"},\"by\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   -- CR 400.7j: the slot whose object is followed, a bare string.
   Spec.it s "FromAnywhere" $
-    Common.assertCodec s ObjectRef.codec (ObjectRef.FromAnywhere (FromAnywhere.MkFromAnywhere {FromAnywhere.slot = SlotName.MkSlotName (Text.pack "self"), FromAnywhere.among = Nothing, FromAnywhere.reach = Reach.PublicZone})) " {\"type\":\"FromAnywhere\",\"value\":{\"slot\":\"self\"}} "
+    CommonSpec.assertCodec s ObjectRef.codec (ObjectRef.FromAnywhere (FromAnywhere.MkFromAnywhere {FromAnywhere.slot = SlotName.MkSlotName (Text.pack "self"), FromAnywhere.among = Nothing, FromAnywhere.reach = Reach.PublicZone})) " {\"type\":\"FromAnywhere\",\"value\":{\"slot\":\"self\"}} "
   -- CR 608.2f: the refs moved as one action, an array of refs under its own tag.
   Spec.it s "AllOf" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.AllOf (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")) :| [ObjectRef.EachCardInYourHand]))
       " {\"type\":\"AllOf\",\"value\":[{\"type\":\"InSlot\",\"value\":\"target\"},{\"type\":\"EachCardInYourHand\"}]} "
   -- Capricious Efreet's "one of them at random": the inner ref under the tag.
   Spec.it s "AtRandom" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.OneAmong CardSelection.AtRandom (ObjectRef.AllOf (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "yours")) :| [ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "theirs"))])))
       " {\"type\":\"AtRandom\",\"value\":{\"type\":\"AllOf\",\"value\":[{\"type\":\"InSlot\",\"value\":\"yours\"},{\"type\":\"InSlot\",\"value\":\"theirs\"}]}} "
   -- Zack Fair's "an Equipment that was attached to Zack Fair": the inner ref under the chosen tag.
   Spec.it s "OneChosenAmong" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.OneAmong CardSelection.ByChoice (ObjectRef.AttachedToBound (AttachedToBound.MkAttachedToBound (SlotName.MkSlotName (Text.pack "self")) (Filter.HasSubtype Subtype.Equipment) Zone.Battlefield)))
@@ -559,4 +560,4 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
       s
       (Either.isLeft (Common.parse (Text.pack " \"target\" ") >>= Codec.decode ObjectRef.codec))
       "expected a decode failure"
-  Spec.it s "has a schema" $ Common.assertHasSchema s ObjectRef.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ObjectRef.codec

@@ -10,7 +10,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.DelayedTrigger as DelayedTrigger
 import qualified Parun.Codec.FaceSpec as FaceSpec
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Acquisition as Acquisition
@@ -59,11 +59,11 @@ entryJson =
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DelayedTrigger" $ do
   Spec.it s "MkDelayedTrigger, CR 603.7a/603.7b's default (armed with no onset gate, no stated duration)" $
-    Common.assertJsonCodec s (Codec.encode DelayedTrigger.codec) (Codec.decode DelayedTrigger.codec) entry entryJson
+    CommonSpec.assertJsonCodec s (Codec.encode DelayedTrigger.codec) (Codec.decode DelayedTrigger.codec) entry entryJson
   -- CR 603.7b: a stated duration as the game remembers it
   -- (Parun.Engine.Expiry.arm's output, not the printed Duration).
   Spec.it s "MkDelayedTrigger, a stated expiry (CR 603.7b)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       DelayedTrigger.codec
       entry {DelayedTrigger.expiry = Just Expiry.AtCleanup}
@@ -73,7 +73,7 @@ spec s = Spec.describe s "Parun.Codec.DelayedTrigger" $ do
       )
   -- CR 113.7a: the declarations the entry can arm by name.
   Spec.it s "MkDelayedTrigger, frozen declarations (CR 113.7a)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       DelayedTrigger.codec
       entry {DelayedTrigger.delayed = Map.singleton (AbilityName.MkAbilityName (Text.pack "sacrifice it")) FaceSpec.minimalTriggeredAbility}
@@ -84,7 +84,7 @@ spec s = Spec.describe s "Parun.Codec.DelayedTrigger" $ do
       )
   -- CR 603.7a: an onset gate. Parun.Codec.TurnWindowSpec covers the other arms.
   Spec.it s "MkDelayedTrigger, an onset gate (CR 603.7a)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       DelayedTrigger.codec
       entry {DelayedTrigger.window = TurnWindow.NextTurnOf (Just (PlayerId.MkPlayerId 2))}
@@ -94,7 +94,7 @@ spec s = Spec.describe s "Parun.Codec.DelayedTrigger" $ do
       )
   -- Underbridge Warlock's "if you have a boon" counts this mark.
   Spec.it s "MkDelayedTrigger, a one-time boon" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       DelayedTrigger.codec
       entry {DelayedTrigger.kind = DelayedKind.OneTimeBoon}
@@ -106,7 +106,7 @@ spec s = Spec.describe s "Parun.Codec.DelayedTrigger" $ do
   -- key regardless: CR 603.7a's "no restriction" is one of TurnWindow's arms,
   -- not the absence of one.
   Spec.it s "an all-default value omits every optional key" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       DelayedTrigger.codec
       DelayedTrigger.MkDelayedTrigger

@@ -4,7 +4,7 @@ module Parun.Codec.PlayerDesignationTallySpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PlayerDesignationTally as PlayerDesignationTally
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.PlayerDesignation as PlayerDesignation
 import qualified Parun.Types.PlayerDesignationTally as PlayerDesignationTally
@@ -16,7 +16,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerDesignationTally" $ do
   -- CR 702.131c / 702.195b: whether a player has one of the two rest-of-game
   -- marks -- a LEAF, so nothing here is a Quantity.
   Spec.it s "MkPlayerDesignationTally" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PlayerDesignationTally.codec
       ( PlayerDesignationTally.MkPlayerDesignationTally
@@ -25,4 +25,4 @@ spec s = Spec.describe s "Parun.Codec.PlayerDesignationTally" $ do
           }
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"designation\":\"CitysBlessing\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s PlayerDesignationTally.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PlayerDesignationTally.codec

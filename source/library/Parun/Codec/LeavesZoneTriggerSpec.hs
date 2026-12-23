@@ -4,7 +4,7 @@ module Parun.Codec.LeavesZoneTriggerSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.LeavesZoneTrigger as LeavesZoneTrigger
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.Batching as Batching
@@ -19,14 +19,14 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.LeavesZoneTrigger" $ do
   -- Oglor, Devoted Assistant's grant: "when this card leaves your graveyard".
   Spec.it s "writes only the zone left for the defaults" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       LeavesZoneTrigger.codec
       (LeavesZoneTrigger.self Zone.Graveyard)
       " {\"from\":\"Graveyard\"} "
   -- Kishla Skimmer: whose graveyard the card left, and whose turn it has to be.
   Spec.it s "round-trips a Matching card, a pile and a turn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       LeavesZoneTrigger.codec
       (LeavesZoneTrigger.self Zone.Graveyard)
@@ -37,7 +37,7 @@ spec s = Spec.describe s "Parun.Codec.LeavesZoneTrigger" $ do
       " {\"card\":{\"type\":\"Matching\",\"value\":{\"type\":\"Not\",\"value\":{\"type\":\"IsToken\"}}},\"from\":\"Graveyard\",\"whose\":\"You\",\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
   -- Rakshasa Vizier: a destination, once per batch.
   Spec.it s "round-trips a destination and a batch" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       LeavesZoneTrigger.codec
       (LeavesZoneTrigger.self Zone.Graveyard)
@@ -45,4 +45,4 @@ spec s = Spec.describe s "Parun.Codec.LeavesZoneTrigger" $ do
           LeavesZoneTrigger.batching = Batching.OneOrMore
         }
       " {\"from\":\"Graveyard\",\"to\":\"Exile\",\"batching\":\"OneOrMore\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s LeavesZoneTrigger.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s LeavesZoneTrigger.codec

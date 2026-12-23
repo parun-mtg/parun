@@ -5,7 +5,7 @@ module Parun.Codec.ActiveAttackProhibitionSpec where
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ActiveAttackProhibition as ActiveAttackProhibition
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ActiveAttackProhibition as ActiveAttackProhibition
 import qualified Parun.Types.AimedAt as AimedAt
@@ -27,7 +27,7 @@ spec s = Spec.describe s "Parun.Codec.ActiveAttackProhibition" $ do
   -- ObjectIds and differ, so a swap cannot pass; "this turn" arms CR 514.2's
   -- AtCleanup.
   Spec.it s "a permanent that can't attack this turn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActiveAttackProhibition.codec
       ActiveAttackProhibition.MkActiveAttackProhibition
@@ -42,7 +42,7 @@ spec s = Spec.describe s "Parun.Codec.ActiveAttackProhibition" $ do
   -- CR 611.2c / 802.3a, Chronomantic Escape's row: a class, aimed at the
   -- controller's seat, until their next turn.
   Spec.it s "a class that can't attack a player until their next turn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActiveAttackProhibition.codec
       ActiveAttackProhibition.MkActiveAttackProhibition
@@ -55,4 +55,4 @@ spec s = Spec.describe s "Parun.Codec.ActiveAttackProhibition" $ do
         }
       " {\"source\":1,\"controller\":4,\"timestamp\":2,\"expiry\":{\"type\":\"AtTurnOf\",\"value\":4},\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"aimedAt\":{\"defenders\":{\"type\":\"Scoped\",\"value\":{\"type\":\"You\"}},\"kinds\":[\"OfPlayer\"]}} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s ActiveAttackProhibition.codec
+    CommonSpec.assertHasSchema s ActiveAttackProhibition.codec

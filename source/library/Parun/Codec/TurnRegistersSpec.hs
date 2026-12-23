@@ -8,7 +8,7 @@ import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CombatSpec as CombatSpec
 import qualified Parun.Codec.TurnRegisters as TurnRegisters
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.BeginningStep as BeginningStep
@@ -26,7 +26,7 @@ spec s = Spec.describe s "Parun.Codec.TurnRegisters" $ do
   -- its own stack and its window open, every defaulted field but the CR 607.2e
   -- notes at its default.
   Spec.it s "a turn parked with a spell on its stack" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TurnRegisters.codec
       TurnRegisters.MkTurnRegisters
@@ -66,7 +66,7 @@ spec s = Spec.describe s "Parun.Codec.TurnRegisters" $ do
       (" {\"activePlayer\":4,\"phase\":{\"type\":\"Beginning\",\"value\":\"Upkeep\"},\"remaining\":[],\"stack\":[7],\"priority\":5,\"combat\":" <> CombatSpec.emptyJson <> ",\"turnNumber\":2,\"notedThisTurn\":{\"7\":[[{\"type\":\"Own\"},4]]},\"turnResume\":\"InWindow\"} ")
   -- The two scan cursors differ, so they cannot trade places.
   Spec.it s "a turn whose event scans have moved on" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TurnRegisters.codec
       TurnRegisters.MkTurnRegisters
@@ -105,4 +105,4 @@ spec s = Spec.describe s "Parun.Codec.TurnRegisters" $ do
         }
       (" {\"activePlayer\":4,\"phase\":{\"type\":\"Beginning\",\"value\":\"Upkeep\"},\"remaining\":[],\"stack\":[7],\"priority\":5,\"combat\":" <> CombatSpec.emptyJson <> ",\"scannedThrough\":3,\"damageScannedThrough\":1,\"turnNumber\":2,\"turnResume\":\"InWindow\"} ")
   Spec.it s "has a schema" $
-    Common.assertHasSchema s TurnRegisters.codec
+    CommonSpec.assertHasSchema s TurnRegisters.codec

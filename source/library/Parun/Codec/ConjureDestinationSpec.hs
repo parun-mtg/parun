@@ -5,7 +5,7 @@ module Parun.Codec.ConjureDestinationSpec where
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ConjureDestination as ConjureDestination
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ConjureDestination as ConjureDestination
 import qualified Parun.Types.ConjureEntry as ConjureEntry
@@ -19,32 +19,32 @@ import qualified Parun.Types.TapState as TapState
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ConjureDestination" $ do
   Spec.it s "Hand" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ConjureDestination.codec
       ConjureDestination.Hand
       " {\"type\":\"Hand\"} "
   Spec.it s "Library" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ConjureDestination.codec
       (ConjureDestination.Library Nothing)
       " {\"type\":\"Library\"} "
   -- Calim, Djinn Emperor's "into your library seventh from the top".
   Spec.it s "Library seventh from the top" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ConjureDestination.codec
       (ConjureDestination.Library (Just (LibraryDepth.FromTop 7)))
       " {\"type\":\"Library\",\"value\":{\"type\":\"FromTop\",\"value\":7}} "
   Spec.it s "Graveyard" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ConjureDestination.codec
       ConjureDestination.Graveyard
       " {\"type\":\"Graveyard\"} "
   Spec.it s "Exile" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ConjureDestination.codec
       ConjureDestination.Exile
@@ -53,7 +53,7 @@ spec s = Spec.describe s "Parun.Codec.ConjureDestination" $ do
   -- writes the bare tag: "conjure a card named Monastery Mentor onto the
   -- battlefield" prints no status.
   Spec.it s "Battlefield" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ConjureDestination.codec
       (ConjureDestination.Battlefield ConjureEntry.defaultValue)
@@ -61,7 +61,7 @@ spec s = Spec.describe s "Parun.Codec.ConjureDestination" $ do
   -- Foundry Groundbreaker's "onto the battlefield tapped", the arm's whole
   -- reason for carrying a payload at all.
   Spec.it s "Battlefield tapped" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ConjureDestination.codec
       (ConjureDestination.Battlefield ConjureEntry.defaultValue {ConjureEntry.tapped = TapState.Tapped})
@@ -69,7 +69,7 @@ spec s = Spec.describe s "Parun.Codec.ConjureDestination" $ do
   -- Kari Zev, Crew of Two's "onto the battlefield tapped and attacking" (CR
   -- 508.4).
   Spec.it s "Battlefield tapped and attacking" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ConjureDestination.codec
       (ConjureDestination.Battlefield (ConjureEntry.MkConjureEntry TapState.Tapped True))
@@ -79,10 +79,10 @@ spec s = Spec.describe s "Parun.Codec.ConjureDestination" $ do
   -- stated default and the encoder writes the bare tag back, which is what keeps
   -- one card file shape canonical.
   Spec.it s "Battlefield reads a stated untapped" $
-    Common.assertFromJson
+    CommonSpec.assertFromJson
       s
       (Codec.decode ConjureDestination.codec)
       " {\"type\":\"Battlefield\",\"value\":{\"tapped\":\"Untapped\"}} "
       (ConjureDestination.Battlefield ConjureEntry.defaultValue)
   Spec.it s "has a schema" $
-    Common.assertHasSchema s ConjureDestination.codec
+    CommonSpec.assertHasSchema s ConjureDestination.codec

@@ -4,7 +4,7 @@ module Parun.Codec.PlotFromZoneSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PlotFromZone as PlotFromZone
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Filter as Filter
@@ -18,7 +18,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PlotFromZone" $ do
   -- Fblthp, Lost on the Range's shape: nonland cards from the top of your library.
   Spec.it s "MkPlotFromZone" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PlotFromZone.codec
       ( PlotFromZone.MkPlotFromZone
@@ -27,4 +27,4 @@ spec s = Spec.describe s "Parun.Codec.PlotFromZone" $ do
           }
       )
       " {\"from\":{\"zone\":\"Library\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"}},\"matching\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s PlotFromZone.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PlotFromZone.codec

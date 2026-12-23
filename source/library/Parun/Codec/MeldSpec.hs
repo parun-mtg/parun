@@ -7,6 +7,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Meld as Meld
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.EntryAttack as EntryAttack
 import qualified Parun.Types.EntryRiders as EntryRiders
@@ -28,7 +29,7 @@ spec s = Spec.describe s "Parun.Codec.Meld" $ do
   -- Battlements' own exile bound (CR 400.7j) -- and the combined back face the
   -- ability carries inline.
   Spec.it s "the cards to meld, and the combined back face" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (Meld.codec cardCodec Common.text)
       Meld.MkMeld
@@ -40,7 +41,7 @@ spec s = Spec.describe s "Parun.Codec.Meld" $ do
   -- Mishra, Claimed by Gix's "It enters tapped and attacking" (CR 110.5b, CR
   -- 508.4).
   Spec.it s "the riders the melded permanent enters with" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (Meld.codec cardCodec Common.text)
       Meld.MkMeld
@@ -50,4 +51,4 @@ spec s = Spec.describe s "Parun.Codec.Meld" $ do
         }
       " {\"objects\":{\"type\":\"InSlot\",\"value\":\"melding\"},\"result\":\"Mishra, Lost to Phyrexia\",\"riders\":{\"tapped\":\"Tapped\",\"attacking\":{\"type\":\"Chosen\"}}} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s (Meld.codec cardCodec Common.text)
+    CommonSpec.assertHasSchema s (Meld.codec cardCodec Common.text)

@@ -454,7 +454,7 @@ spec s registry = Spec.describe s "Bot" $ do
   Spec.it s "orders cost components and library cards every way" $ do
     let components = [CostComponent.TapThis, CostComponent.SacrificeThis, CostComponent.ReturnThis]
         cards = fmap ObjectId.MkObjectId [8, 9, 10]
-    Spec.assertEqWith s "components" (drawn (Prompt.OrderCostComponents decider S.alice oid (fmap pure components))) (Set.fromList (List.permutations [0, 1, 2]))
+    Spec.assertEqWith s "components" (drawn (Prompt.OrderCostComponents decider S.alice (fmap ((,) oid . pure) components))) (Set.fromList (List.permutations [0, 1, 2]))
     Spec.assertEqWith s "arranged" (drawn (Prompt.ArrangeLibraryCards decider S.alice cards)) (Set.fromList (List.permutations [0, 1, 2]))
 
   -- CR 701.22a: scry 2 puts any of the two on the bottom and the rest on

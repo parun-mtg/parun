@@ -4,7 +4,7 @@ module Parun.Codec.ModifiedRollSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ModifiedRoll as ModifiedRoll
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostAmount as CostAmount
@@ -24,7 +24,7 @@ spec s = Spec.describe s "Parun.Codec.ModifiedRoll" $ do
   -- CR 706.2 as Clam-I-Am prints it, and the wire form
   -- data/cards/clam-i-am.json writes: a six-sided die that came up a 3.
   Spec.it s "MkModifiedRoll, Clam-I-Am's narrowed reroll" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ModifiedRoll.codec
       ModifiedRoll.MkModifiedRoll
@@ -38,7 +38,7 @@ spec s = Spec.describe s "Parun.Codec.ModifiedRoll" $ do
   -- Both narrowings and CR 706.2a's cost default away, which is Wall of
   -- Fortune's bare "a die" with its cost dropped.
   Spec.it s "MkModifiedRoll narrowing nothing" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ModifiedRoll.codec
       ModifiedRoll.MkModifiedRoll
@@ -52,7 +52,7 @@ spec s = Spec.describe s "Parun.Codec.ModifiedRoll" $ do
   -- CR 706.2a's associated cost, and the wire form
   -- data/cards/wall-of-fortune.json writes: a non-mana cost of one tap.
   Spec.it s "MkModifiedRoll, Wall of Fortune's costed reroll" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ModifiedRoll.codec
       ModifiedRoll.MkModifiedRoll
@@ -79,7 +79,7 @@ spec s = Spec.describe s "Parun.Codec.ModifiedRoll" $ do
   -- CR 706.2b's second step with a life cost and a budget, the wire form
   -- data/cards/night-shift-of-the-living-dead.json writes.
   Spec.it s "MkModifiedRoll, Night Shift of the Living Dead's budgeted adjustment" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ModifiedRoll.codec
       ModifiedRoll.MkModifiedRoll
@@ -90,4 +90,4 @@ spec s = Spec.describe s "Parun.Codec.ModifiedRoll" $ do
           ModifiedRoll.limit = PermissionLimit.OnceEachTurn
         }
       " {\"modifier\":{\"type\":\"IncreaseOrDecrease\",\"value\":1},\"cost\":{\"mana\":[],\"components\":[{\"type\":\"PayLife\",\"value\":{\"type\":\"Fixed\",\"value\":1}}]},\"limit\":\"OnceEachTurn\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s ModifiedRoll.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ModifiedRoll.codec

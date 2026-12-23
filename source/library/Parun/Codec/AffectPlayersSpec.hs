@@ -4,7 +4,7 @@ module Parun.Codec.AffectPlayersSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AffectPlayers as AffectPlayers
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AffectPlayers as AffectPlayers
 import qualified Parun.Types.AffectedPlayers as AffectedPlayers
@@ -19,7 +19,7 @@ spec s = Spec.describe s "Parun.Codec.AffectPlayers" $ do
   -- AffectedPlayers here is the SLOT instantiation, which is the only one with a
   -- codec: the PlayerId one is runtime-only and never reaches a card file.
   Spec.it s "MkAffectPlayers, all three keys" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AffectPlayers.codec
       ( AffectPlayers.MkAffectPlayers
@@ -29,4 +29,4 @@ spec s = Spec.describe s "Parun.Codec.AffectPlayers" $ do
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"players\":{\"type\":\"Scoped\",\"value\":{\"type\":\"Opponent\"}},\"effect\":{\"type\":\"CantCastSpells\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s AffectPlayers.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AffectPlayers.codec

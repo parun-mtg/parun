@@ -9,6 +9,7 @@ import qualified Parun.Codec.ExilePermanents as ExilePermanents
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ExilePermanents as ExilePermanents
@@ -26,7 +27,7 @@ spec s = Spec.describe s "Parun.Codec.ExilePermanents" $ do
   -- Food Chain's one creature. The count is HOW MANY, matched
   -- exactly, Parun.Codec.TapPermanents' key names over a different action.
   Spec.it s "MkExilePermanents" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( ExilePermanents.MkExilePermanents
@@ -38,7 +39,7 @@ spec s = Spec.describe s "Parun.Codec.ExilePermanents" $ do
       " {\"count\":1,\"whichPermanents\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
   -- Nivmagus Elemental's spell on the stack.
   Spec.it s "MkExilePermanents on the stack" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( ExilePermanents.MkExilePermanents
@@ -53,4 +54,4 @@ spec s = Spec.describe s "Parun.Codec.ExilePermanents" $ do
       s
       (Either.isLeft (Codec.decode codec =<< Common.parse (Text.pack "{\"count\":1,\"whichPermanents\":{\"type\":\"IsSource\"},\"zone\":\"Hand\"}")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

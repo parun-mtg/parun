@@ -6,6 +6,7 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ArmDelayedTrigger as ArmDelayedTrigger
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
@@ -20,7 +21,7 @@ spec s = Spec.describe s "Parun.Codec.ArmDelayedTrigger" $ do
   -- CR 603.7a/603.7b: both halves of the envelope at their default, which is
   -- Tidal Wave's shape and by far the common one.
   Spec.it s "MkArmDelayedTrigger, both defaults elided" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (ArmDelayedTrigger.codec Common.text)
       ( ArmDelayedTrigger.MkArmDelayedTrigger
@@ -34,7 +35,7 @@ spec s = Spec.describe s "Parun.Codec.ArmDelayedTrigger" $ do
       " {\"name\":\"sacrifice it\"} "
   -- CR 603.7b's stated duration alone -- Full Throttle's "this turn".
   Spec.it s "MkArmDelayedTrigger, duration alone" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (ArmDelayedTrigger.codec Common.text)
       ( ArmDelayedTrigger.MkArmDelayedTrigger
@@ -51,7 +52,7 @@ spec s = Spec.describe s "Parun.Codec.ArmDelayedTrigger" $ do
   -- separated it from the case above -- an onset and a duration are both
   -- tagged objects.
   Spec.it s "MkArmDelayedTrigger, onset alone" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (ArmDelayedTrigger.codec Common.text)
       ( ArmDelayedTrigger.MkArmDelayedTrigger
@@ -66,7 +67,7 @@ spec s = Spec.describe s "Parun.Codec.ArmDelayedTrigger" $ do
   -- CR 603.7a: the declaration carried by the arm itself, Splinter Twin's quoted
   -- "Exile that token at the beginning of the next end step".
   Spec.it s "MkArmDelayedTrigger, carried ability" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (ArmDelayedTrigger.codec Common.text)
       ( ArmDelayedTrigger.MkArmDelayedTrigger
@@ -80,7 +81,7 @@ spec s = Spec.describe s "Parun.Codec.ArmDelayedTrigger" $ do
       " {\"name\":\"exile that token\",\"ability\":\"at end step\"} "
   -- Loch Larent's "Target opponent gets a one-time boon".
   Spec.it s "MkArmDelayedTrigger, boon alone" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (ArmDelayedTrigger.codec Common.text)
       ( ArmDelayedTrigger.MkArmDelayedTrigger
@@ -92,4 +93,4 @@ spec s = Spec.describe s "Parun.Codec.ArmDelayedTrigger" $ do
           }
       )
       " {\"name\":\"boon\",\"boon\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s (ArmDelayedTrigger.codec Common.text)
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (ArmDelayedTrigger.codec Common.text)

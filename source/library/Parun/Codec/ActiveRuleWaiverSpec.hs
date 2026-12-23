@@ -4,7 +4,7 @@ module Parun.Codec.ActiveRuleWaiverSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ActiveRuleWaiver as ActiveRuleWaiver
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ActiveRuleWaiver as ActiveRuleWaiver
 import qualified Parun.Types.CardType as CardType
@@ -20,7 +20,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ActiveRuleWaiver" $ do
   -- CR 611.2c. Distinct numbers in every numeric field, so a swap cannot pass.
   Spec.it s "a class of creatures attacking doesn't tap" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActiveRuleWaiver.codec
       ActiveRuleWaiver.MkActiveRuleWaiver
@@ -34,4 +34,4 @@ spec s = Spec.describe s "Parun.Codec.ActiveRuleWaiver" $ do
         }
       " {\"source\":1,\"controller\":4,\"timestamp\":2,\"expiry\":{\"type\":\"AtCleanup\"},\"affected\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"waives\":\"AttackTap\",\"while\":{\"type\":\"All\",\"value\":[]}} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s ActiveRuleWaiver.codec
+    CommonSpec.assertHasSchema s ActiveRuleWaiver.codec

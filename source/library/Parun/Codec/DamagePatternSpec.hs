@@ -5,7 +5,7 @@ module Parun.Codec.DamagePatternSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.DamagePattern as DamagePattern
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.DamageKind as DamageKind
@@ -23,7 +23,7 @@ spec s =
    in Spec.describe s "Parun.Codec.DamagePattern" $ do
         -- A named kind, no source restriction, no recipient restriction.
         Spec.it s "a named kind" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             DamagePattern.codec
             (DamagePattern.MkDamagePattern (Just DamageKind.Combat) (Filter.And []) Nothing Nothing Nothing Nothing Nothing Nothing)
@@ -31,7 +31,7 @@ spec s =
         -- No kind, no source, no recipient -- every field elided at its default, so
         -- the pattern matches any damage instance whatsoever.
         Spec.it s "no kind (matches any)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             DamagePattern.codec
             (DamagePattern.MkDamagePattern Nothing (Filter.And []) Nothing Nothing Nothing Nothing Nothing Nothing)
@@ -39,7 +39,7 @@ spec s =
         -- CR 614.15's keying: names the damage its own resolution is dealing, and
         -- says nothing about the kind.
         Spec.it s "the effect's own source (CR 614.15)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             DamagePattern.codec
             (DamagePattern.MkDamagePattern Nothing Filter.IsSource Nothing Nothing Nothing Nothing Nothing Nothing)
@@ -47,7 +47,7 @@ spec s =
         -- The permanent a shield covers (CR 615.7's, and CR 615.3's unbounded one),
         -- baked by Resolve's prevention arms and never authored on a card.
         Spec.it s "a shielded recipient (CR 615.7)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             DamagePattern.codec
             (DamagePattern.MkDamagePattern Nothing (Filter.And []) Nothing Nothing (Just (Recipient.ToCreature (ObjectId.MkObjectId 7))) Nothing Nothing Nothing)
@@ -55,7 +55,7 @@ spec s =
         -- The recipient a CARD describes rather than one the engine baked -- Stormwild
         -- Capridor's "to this creature".
         Spec.it s "a described recipient (CR 615.1)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             DamagePattern.codec
             (DamagePattern.MkDamagePattern (Just DamageKind.Noncombat) (Filter.And []) (Just Filter.IsSource) Nothing Nothing Nothing Nothing Nothing)
@@ -64,7 +64,7 @@ spec s =
         -- Deflection's "you and/or permanents you control", where the player half is a
         -- relation rather than an id and so is authorable beside the object filter.
         Spec.it s "a described recipient covering a player too (CR 615.7)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             DamagePattern.codec
             (DamagePattern.MkDamagePattern Nothing (Filter.And []) (Just (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You))) (Just (ControllerRelation.Related PlayerRelation.You)) Nothing Nothing Nothing Nothing)
@@ -72,7 +72,7 @@ spec s =
         -- CR 608.2h's player by SLOT on the player half: Lightning, Army of One's
         -- "that player or a permanent that player controls".
         Spec.it s "a described recipient naming a slot's player (CR 608.2h)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             DamagePattern.codec
             (DamagePattern.MkDamagePattern Nothing (Filter.And []) (Just (Filter.HeldByBound Holder.Controller thatPlayer)) (Just (ControllerRelation.InSlot thatPlayer)) Nothing Nothing Nothing Nothing)
@@ -81,7 +81,7 @@ spec s =
         -- never authored either -- Healing Grace's "a source of your choice", whose
         -- printed properties are none, so the trivial filter rides beside the id.
         Spec.it s "a chosen source (CR 609.7a)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             DamagePattern.codec
             (DamagePattern.MkDamagePattern Nothing (Filter.And []) Nothing Nothing Nothing (Just (ObjectId.MkObjectId 9)) Nothing Nothing)
@@ -91,9 +91,9 @@ spec s =
         -- creature". Resolve turns it into `whichRecipient` above as the effect is
         -- stored, so no stored pattern carries both.
         Spec.it s "a recipient named by slot (CR 601.2c)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             DamagePattern.codec
             (DamagePattern.MkDamagePattern Nothing (Filter.And []) Nothing Nothing Nothing Nothing (Just (SlotName.MkSlotName (Text.pack "target"))) Nothing)
             " {\"boundRecipient\":\"target\"} "
-        Spec.it s "has a schema" $ Common.assertHasSchema s DamagePattern.codec
+        Spec.it s "has a schema" $ CommonSpec.assertHasSchema s DamagePattern.codec

@@ -5,7 +5,7 @@ module Parun.Codec.EntryOriginSpec where
 import qualified Data.Map.Strict as Map
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.EntryOrigin as EntryOrigin
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.EntryOrigin as EntryOrigin
@@ -15,7 +15,7 @@ import qualified Parun.Types.Zone as Zone
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.EntryOrigin" $ do
   Spec.it s "a card in a graveyard" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       EntryOrigin.codec
       EntryOrigin.MkEntryOrigin
@@ -26,7 +26,7 @@ spec s = Spec.describe s "Parun.Codec.EntryOrigin" $ do
         }
       " {\"counters\":[{\"key\":{\"type\":\"PlusOnePlusOne\"},\"value\":3}],\"holder\":1,\"index\":2,\"zone\":\"Graveyard\"} "
   Spec.it s "a card in exile" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       EntryOrigin.codec
       EntryOrigin.MkEntryOrigin
@@ -37,4 +37,4 @@ spec s = Spec.describe s "Parun.Codec.EntryOrigin" $ do
         }
       " {\"zone\":\"Exile\"} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s EntryOrigin.codec
+    CommonSpec.assertHasSchema s EntryOrigin.codec

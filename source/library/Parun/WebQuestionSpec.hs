@@ -396,10 +396,18 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         cost = Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.OneInstruction 2, CostComponent.ExertThis, CostComponent.SacrificeThis, CostComponent.VariableAtLeast 1]
         shown request = Html.content (Question.Web.view Wording.unnamed request Question.Web.blank)
         paying = shown (requestFor gs (Prompt.ChooseToPay (Decider.MkDecider S.alice) S.alice source PayOffer.InsteadOfDraw cost Seq.empty))
-        ordering = shown (requestFor gs (Prompt.OrderCostComponents (Decider.MkDecider S.alice) S.alice source [CostComponent.ExertThis :| [CostComponent.SacrificeThis], pure CostComponent.UntapThis]))
+        ordering = shown (requestFor gs (Prompt.OrderCostComponents (Decider.MkDecider S.alice) S.alice [(source, CostComponent.ExertThis :| [CostComponent.SacrificeThis]), (source, pure CostComponent.UntapThis)]))
     Spec.assertBool s (Text.isInfixOf (Text.pack "Exert Grizzly Bears, Sacrifice Grizzly Bears") paying) "the parts are named"
     Spec.assertBool s (not (Text.isInfixOf (Text.pack "one instruction") (Text.toLower paying))) "the mark is not"
     Spec.assertBool s (Text.isInfixOf (Text.pack "Exert Grizzly Bears and Sacrifice Grizzly Bears") ordering) "one entry for the instruction"
+
+  Spec.it s "CR 508.1j a combat toll's parts are each named beside the permanent that taxed" $ do
+    bears <- S.printingOf s registry "Grizzly Bears"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let (one, gs1) = S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers)
+        (two, gs) = S.addPermanent piker S.alice gs1
+        ordering = Html.content (Question.Web.view Wording.unnamed (requestFor gs (Prompt.OrderCostComponents (Decider.MkDecider S.alice) S.alice [(one, pure CostComponent.UntapThis), (two, pure CostComponent.SacrificeThis)])) Question.Web.blank)
+    Spec.assertBool s (Text.isInfixOf (Text.pack "Sacrifice Goblin Piker (Goblin Piker)") ordering) ("the second part names the Piker: " <> Text.unpack ordering)
 
   Spec.it s "CR 903.9a / 903.9b a commander's move to the command zone asks in words, the command zone first" $ do
     bears <- S.printingOf s registry "Grizzly Bears"

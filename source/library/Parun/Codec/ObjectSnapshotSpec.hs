@@ -6,7 +6,7 @@ import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
@@ -17,7 +17,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ObjectSnapshot" $ do
   -- Controller and owner differ, so an encoder writing one for the other fails.
   Spec.it s "a controlled object" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectSnapshot.codec
       ObjectSnapshot.MkObjectSnapshot
@@ -32,7 +32,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectSnapshot" $ do
       (" {\"object\":9,\"characteristics\":" <> ProjectedCharacteristicsSpec.testCharacteristicsJson <> ",\"controller\":1,\"owner\":2,\"zone\":\"Battlefield\",\"home\":\"Command\"} ")
   -- CR 108.4: a card in a hand has no controller.
   Spec.it s "an object with no controller" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectSnapshot.codec
       ObjectSnapshot.MkObjectSnapshot
@@ -46,4 +46,4 @@ spec s = Spec.describe s "Parun.Codec.ObjectSnapshot" $ do
         }
       (" {\"object\":3,\"characteristics\":" <> ProjectedCharacteristicsSpec.testCharacteristicsJson <> ",\"controller\":null,\"owner\":4,\"zone\":\"Hand\"} ")
   Spec.it s "has a schema" $
-    Common.assertHasSchema s ObjectSnapshot.codec
+    CommonSpec.assertHasSchema s ObjectSnapshot.codec

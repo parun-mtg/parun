@@ -5,7 +5,7 @@ module Parun.Codec.TeamsSpec where
 import qualified Data.Map.Strict as Map
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Teams as Teams
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.TeamId as TeamId
@@ -15,7 +15,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Teams" $ do
   -- CR 102.4: a game that is not played between teams.
   Spec.it s "no teams" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Teams.codec
       Teams.none
@@ -23,7 +23,7 @@ spec s = Spec.describe s "Parun.Codec.Teams" $ do
 
   -- CR 808.1: two teams of two.
   Spec.it s "two teams of two" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Teams.codec
       ( Teams.MkTeams
@@ -38,4 +38,4 @@ spec s = Spec.describe s "Parun.Codec.Teams" $ do
       " {\"0\":0,\"1\":1,\"2\":0,\"3\":1} "
 
   Spec.it s "has a schema" $
-    Common.assertHasSchema s Teams.codec
+    CommonSpec.assertHasSchema s Teams.codec

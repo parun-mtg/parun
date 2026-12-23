@@ -6,7 +6,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Cycling as Cycling
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.Cycling as Cycling
@@ -23,7 +23,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Cycling" $ do
   -- CR 702.29a: plain cycling, so searchFor is Nothing.
   Spec.it s "MkCycling" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Cycling.MkCycling
@@ -32,4 +32,4 @@ spec s = Spec.describe s "Parun.Codec.Cycling" $ do
           }
       )
       " {\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]},\"searchFor\":null} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

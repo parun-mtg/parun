@@ -1403,9 +1403,13 @@ ordering naming request =
           _ -> do
             items <- Protocol.field "order" offer >>= Protocol.arrayOf
             let self = foldMap (Offer.objectName shown) (Protocol.field "source" offer)
-                -- CR 601.2h: a cost's components as Oracle text prints each.
-                named = if Question.kind question == Text.pack "OrderCostComponents" then Offer.componentName self else Offer.optionName naming shown
-            pure (capitalized (Question.kind question) <> foldMap (\source -> Text.pack " for " <> Offer.objectName shown source) (Protocol.field "source" offer) <> Text.pack ", first to last: " <> Offer.orderNote (Question.kind question) offer <> Text.pack ".", fmap named items)
+                -- CR 601.2h: a cost's components as Oracle text prints each,
+                -- a combat toll's (CR 508.1j) naming the permanent each is for.
+                taxed item payee = Offer.componentName (Offer.objectName shown payee) item <> Text.pack " (" <> Offer.objectName shown payee <> Text.pack ")"
+                named = case Protocol.field "paidFor" offer >>= Protocol.arrayOf of
+                  Just payees -> zipWith taxed items payees
+                  Nothing -> fmap (if Question.kind question == Text.pack "OrderCostComponents" then Offer.componentName self else Offer.optionName naming shown) items
+            pure (capitalized (Question.kind question) <> foldMap (\source -> Text.pack " for " <> Offer.objectName shown source) (Protocol.field "source" offer) <> Text.pack ", first to last: " <> Offer.orderNote (Question.kind question) offer <> Text.pack ".", named)
 
 -- | A scry, surveil or fateseal: its heading, the other pile's name, and the
 -- cards, each placed on top or in the other pile in the order chosen, sent

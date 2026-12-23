@@ -6,7 +6,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ExileMaterials as ExileMaterials
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ExileMaterials as ExileMaterials
@@ -24,7 +24,7 @@ spec s = Spec.describe s "Parun.Codec.ExileMaterials" $ do
   -- CR 702.167a: Tithing Blade's craft exiles one creature, which CR 702.167b
   -- reads across the battlefield and the graveyard at once.
   Spec.it s "MkExileMaterials" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( ExileMaterials.MkExileMaterials
@@ -38,7 +38,7 @@ spec s = Spec.describe s "Parun.Codec.ExileMaterials" $ do
   -- CR 702.167a: Paleontologist's Pick-Axe's craft exiles one or more creatures,
   -- so the count is a minimum and the key is written.
   Spec.it s "MkExileMaterials with orMore" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( ExileMaterials.MkExileMaterials
@@ -52,7 +52,7 @@ spec s = Spec.describe s "Parun.Codec.ExileMaterials" $ do
   -- CR 702.167a: Throne of the Grim Captain's materials are a list, each met by
   -- a different object, so the key is written.
   Spec.it s "MkExileMaterials with oneEach" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( ExileMaterials.MkExileMaterials
@@ -63,4 +63,4 @@ spec s = Spec.describe s "Parun.Codec.ExileMaterials" $ do
           }
       )
       " {\"count\":2,\"oneEach\":[{\"type\":\"HasSubtype\",\"value\":\"Dinosaur\"},{\"type\":\"HasSubtype\",\"value\":\"Pirate\"}],\"whichObjects\":{\"type\":\"Or\",\"value\":[{\"type\":\"HasSubtype\",\"value\":\"Dinosaur\"},{\"type\":\"HasSubtype\",\"value\":\"Pirate\"}]}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

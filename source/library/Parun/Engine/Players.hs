@@ -132,6 +132,15 @@ resolution controllerRead ownerRead viewRead acquisitionRead slots reach control
 table :: Maybe PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 table viewer gs = filter (\pid -> Foldable.all (\you -> Game.inRangeOf you pid gs) viewer) (Game.stillPlaying gs)
 
+-- | 'table' in seating order, for Filter.neighborOf: CR 801.11 hides a player
+-- out of the viewer's range, so a neighbor is the nearest of those in it. The
+-- scenarios teyo-does-not-see-an-opponent-out-of-its-controllers-range and
+-- barroom-brawl-does-not-see-an-opponent-out-of-range prove it.
+seats :: Maybe PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
+seats viewer gs =
+  let reached = table viewer gs
+   in filter (\pid -> Foldable.elem pid reached) (Game.stillPlayingInOrder gs)
+
 -- | The players on 'table' standing in this relation to the perspective,
 -- judged once through PlayerRelation.holds. Nothing where the relation needs a
 -- perspective and there is none.
@@ -179,6 +188,15 @@ chooserOffer you gs relation = case offer you gs relation of
         stands pid = Foldable.elem pid playing && PlayerRelation.holds (Game.teams gs) relation you pid
      in take 1 (filter stands (drop 1 (Game.seatsFrom you gs)))
   inRange -> inRange
+
+-- | CR 802.2a: the defending players @chooser@ may choose among where no
+-- attacking creature settles "defending player", CR 811.4's barred ones
+-- included, but only those still in the game (CR 102.1, 800.4a) and within
+-- @chooser@'s range of influence (CR 801.5a): 'table'.
+defendersToChoose :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
+defendersToChoose chooser gs =
+  let legal = table (Just chooser) gs
+   in filter (\pid -> Foldable.elem pid legal) (Defender.designatedPlayers gs)
 
 -- | CR 608.2d / 614.12a / 601.2c: @chooser@ picks one of the candidates, for
 -- @source@, through Game.chooseAmong. Prompt.ChoosePlayer where the offer holds
@@ -394,8 +412,8 @@ namedUncut given gs ref =
         -- CR 102.1 / 802.2: read off the game, PlayerScope.InRole's answer.
         PlayerRef.InRole role -> Just (filter (\x -> Foldable.elem x (Turn.roleHolders role gs)) (roster given))
         -- CR 103.1 / 800.5: the seat walk Filter's relation takes, read as the
-        -- effect applies.
-        PlayerRef.Neighbor neighbor -> fmap pure (you >>= Filter.neighborOf (Game.teams gs) (Game.stillPlayingInOrder gs) neighbor)
+        -- effect applies, over the 'roster' alone (CR 801.11, 'seats').
+        PlayerRef.Neighbor neighbor -> fmap pure (you >>= Filter.neighborOf (Game.teams gs) (filter (\x -> Foldable.elem x (roster given)) (Game.stillPlayingInOrder gs)) neighbor)
         -- Every part's players in turn, a player two parts name named twice, so
         -- Resolve.Arms.Zones.gainLife can sum the gains (Angel of Destiny's
         -- ruling). Unanswered only where no part answers.

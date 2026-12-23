@@ -8,7 +8,7 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.StickerSheet as StickerSheet
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilitySticker as AbilitySticker
 import qualified Parun.Types.Keyword as Keyword
@@ -39,8 +39,8 @@ minotaur =
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.StickerSheet" $ do
   Spec.it s "decodes a sheet" $ do
-    v <- Common.assertJson s " {\"number\":23,\"name\":\"Ancestral Hot Dog Minotaur\",\"names\":[\"Ancestral\",\"Hot Dog\",\"Minotaur\"],\"art\":3,\"abilities\":[{\"tickets\":2,\"keywords\":[{\"type\":\"Afflict\",\"value\":2}]},{\"tickets\":3,\"keywords\":[{\"type\":\"Flying\"}]}],\"powerToughness\":[{\"tickets\":2,\"power\":1,\"toughness\":4},{\"tickets\":5,\"power\":8,\"toughness\":6}]} "
+    v <- CommonSpec.assertJson s " {\"number\":23,\"name\":\"Ancestral Hot Dog Minotaur\",\"names\":[\"Ancestral\",\"Hot Dog\",\"Minotaur\"],\"art\":3,\"abilities\":[{\"tickets\":2,\"keywords\":[{\"type\":\"Afflict\",\"value\":2}]},{\"tickets\":3,\"keywords\":[{\"type\":\"Flying\"}]}],\"powerToughness\":[{\"tickets\":2,\"power\":1,\"toughness\":4},{\"tickets\":5,\"power\":8,\"toughness\":6}]} "
     Spec.assertEq s (Codec.decode StickerSheet.codec v) (Right minotaur)
   Spec.it s "round trips" $
     Spec.assertEq s (Codec.decode StickerSheet.codec (Codec.encode StickerSheet.codec minotaur)) (Right minotaur)
-  Spec.it s "has a schema" $ Common.assertHasSchema s StickerSheet.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s StickerSheet.codec
