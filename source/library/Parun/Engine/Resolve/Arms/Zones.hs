@@ -491,18 +491,19 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
           -- The board the event this batch is part of began on: `before`, or a
           -- loop action's or simultaneous clause's (Common.onOneBoard).
           asOf <- Common.actionBoard resolving source
-          -- CR 701.40e's own three conditions, read off that same board; the
-          -- `arrived` bind below is where the rule is applied and where the case
-          -- for reading a rider here is written out.
+          -- CR 701.40e's own three conditions, read off that same board, or a
+          -- walk down a library; the `arrived` bind below is where both are
+          -- applied and where the case for reading a rider here is written out.
           let manifested = fmap FaceDownState.reason (EntryRiders.faceDown entry) == Just FaceDownReason.Manifested
               fromOwnLibrary target = case Game.lookupObject target before of
                 Just obj -> Object.zone obj == Zone.Library && Object.owner obj == controller
                 Nothing -> False
+              walked = case ref of
+                ObjectRef.TopOfLibraryUntil {} -> True
+                _ -> False
               oneAtATime =
-                zone == Zone.Battlefield
-                  && manifested
-                  && Foldable.length arrivals > 1
-                  && Foldable.all (fromOwnLibrary . fst) arrivals
+                Foldable.length arrivals > 1
+                  && (walked || (zone == Zone.Battlefield && manifested && Foldable.all (fromOwnLibrary . fst) arrivals))
           -- CR 608.2h: the counts the riders carry, settled ONCE off that same
           -- board and before the fold, so no member of the batch can see how many
           -- counters an earlier member arrived with (CR 608.2f).
@@ -588,6 +589,14 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
           -- LIBRARY, which CR 400.3 makes the owner's, so a manifest out of
           -- another player's library or out of exile (Ghastly Conscription) stays
           -- one event.
+          --
+          -- Laelia, the Blade Reforged's ruling of 2024-06-07 adds a second
+          -- exception, which reads the REF: cards moved "until" one of them
+          -- matches (cascade and discover included) go one at a time, and one
+          -- player's walk ends before the next player's begins
+          -- (docs/decisions/whether-players-exiling-cards-until-go-in-step.md).
+          -- Which cards a walk takes is still settled up front. The Laelia
+          -- scenarios under data/scenarios/moves-together prove it.
           arrived <- case handover of
             Nothing -> pure []
             Just mover@(under, _)
