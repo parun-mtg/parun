@@ -48,6 +48,16 @@ spec s = Spec.describe s "Parun.Json.Value" $ do
     Spec.it s "fails with an unknown token" $ do
       Spec.assertEq s (Zepto.parseMaybe Value.decode (Text.pack "x")) Nothing
 
+  Spec.describe s "skip" $ do
+    let rest = Zepto.parseMaybe (Value.skip *> Zepto.takeWhile (const True)) . Text.pack
+
+    Spec.it s "passes over exactly the value 'decode' reads" $ do
+      let values = ["null", "true", "-1.5e3", "\"\"", "\"a\\\"]}\\\\\"", "[]", "{}", "[1, [2, {\"a\": \"]\"}], 3]", "{\"a}\": {\"b\": [\"\\\"}\"]}, \"c\": 1}"]
+      Spec.assertEq s (fmap (\x -> rest (x <> ", 1]")) values) (fmap (const (Just (Text.pack ", 1]"))) values)
+
+    Spec.it s "fails with an unclosed string, array or object, or no value" $ do
+      Spec.assertEq s (fmap rest ["\"a", "\"a\\\"", "[1, [2]", "{\"a\": \"}\"", "", "x"]) (replicate 6 Nothing)
+
   Spec.describe s "encode" $ do
     Spec.it s "encodes null" $ do
       Spec.assertEq s (Builder.toString $ Value.encode Value.null) "null"

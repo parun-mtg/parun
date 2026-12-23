@@ -38,6 +38,7 @@ export default async function load({ wasm = files.wasm, data = files.data, get =
 
 export class Game {
   #caller;
+  #reading = false;
   constructor(caller) {
     this.#caller = caller;
   }
@@ -45,6 +46,16 @@ export class Game {
     const { throws, value } = JSON.parse(this.#caller(method, JSON.stringify(args)));
     if (throws !== undefined) throw new Error(throws);
     return value;
+  }
+  // Reads the card pool between other calls, a slice at a time, so that the
+  // first prompt to name a card doesn't wait for all of it.
+  #readAhead() {
+    if (this.#reading) return;
+    this.#reading = true;
+    const slice = () => {
+      if (this.#call("ahead")) setTimeout(slice);
+    };
+    setTimeout(slice);
   }
   manabrewProtocolVersion() {
     return 7;
@@ -56,7 +67,9 @@ export class Game {
     return this.#call("validate", config);
   }
   startManabrewMatch(config) {
-    return this.#call("start", config);
+    const started = this.#call("start", config);
+    this.#readAhead();
+    return started;
   }
   manabrewView(viewer = null) {
     return this.#call("view", viewer);

@@ -46,7 +46,11 @@ data Host m = MkHost
   { registry :: Registry.Registry m,
     -- | Each format by its file's name.
     formats :: Map.Map Text.Text Format.Format,
-    match :: Maybe (Match.Match m)
+    match :: Maybe (Match.Match m),
+    -- | What `registry` answers Registry.characteristics from, as far as no
+    -- "ahead" call has read it: shared, so that a call spares the first prompt
+    -- to name a card the wait.
+    unread :: [Either Text.Text Card.Card]
   }
 
 -- | The protocol's major version.
@@ -94,6 +98,11 @@ call host method args =
             Right (pid, answered) -> fmap (settled pid current) (Match.respond pid answered output current)
         ("direct", [seat, directive]) -> during $ \current ->
           pure (either throwing (\pid -> settled pid current (Match.direct pid directive current)) (playerOf seat))
+        -- Reads the next cards, a few milliseconds' work, and says whether more
+        -- are left.
+        ("ahead", []) ->
+          let (now, later) = List.splitAt 100 (unread host)
+           in pure (Right (seq (Foldable.foldl' (flip seq) () now) (Value.boolean (not (Foldable.null later)))), host {unread = later})
         _ -> pure (Left (Text.pack "no such call: " <> method), host)
 
 -- | A match as a viewer sees it, with their prompt and what they were refused;

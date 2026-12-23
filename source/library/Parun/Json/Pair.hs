@@ -14,10 +14,11 @@ data Pair a = MkPair
   deriving (Eq, Ord, Show)
 
 decode :: Zepto.Parser a -> Zepto.Parser (Pair a)
-decode p =
-  MkPair
-    <$> (String.decode <* Array.decodeBlanks)
-    <*> (Zepto.char ':' *> Array.decodeBlanks *> p)
+decode p = MkPair <$> decodeName <*> p
+
+-- | A pair's name and the colon after it, up to its value.
+decodeName :: Zepto.Parser String.String
+decodeName = String.decode <* Array.decodeBlanks <* Zepto.char ':' <* Array.decodeBlanks
 
 encode :: (a -> Builder.Builder) -> Pair a -> Builder.Builder
 encode b p = String.encode (name p) <> Builder.charUtf8 ':' <> b (value p)
