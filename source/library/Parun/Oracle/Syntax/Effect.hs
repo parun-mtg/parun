@@ -675,6 +675,7 @@ mana =
           (\ts -> Monad.guard (Foldable.length ts > 1) *> Just (ManaProduction.OneOf ManaAmong.MkManaAmong {ManaAmong.types = Set.fromList ts, ManaAmong.spread = spread}))
           (\p -> case p of ManaProduction.OneOf m | ManaAmong.spread m == spread -> Just (inOrder (Set.toList (ManaAmong.types m))); _ -> Nothing)
       inOrder ts = maybe ts (fmap ManaType.Colored) (Oracle.Filter.colorOrder =<< traverse (\t -> case t of ManaType.Colored c -> Just c; ManaType.Colorless -> Nothing) ts)
+      ofChosen = Noun.having (Set.member Scope.Color) (Grammar.exactly "one mana of the chosen color" ManaProduction.Chosen)
       counted production suffix =
         Grammar.embed
           (\n -> add n production)
@@ -684,7 +685,9 @@ mana =
         "add "
         ( Grammar.choice
             [ Grammar.separated (Grammar.word "") typed,
-              picking (Grammar.separated (Grammar.word "") symbol) (add (Quantity.Literal 1) . ManaProduction.OfType),
+              picking (Grammar.choice [Grammar.separated (Grammar.word "") (Grammar.embed ManaProduction.OfType (\p -> case p of ManaProduction.OfType t -> Just t; _ -> Nothing) symbol), Grammar.partial (Just . pure) (\ps -> case ps of [p] -> Just p; _ -> Nothing) ofChosen]) (add (Quantity.Literal 1)),
+              only (Grammar.embed (add (Quantity.Literal 1)) (\e -> case e of Effect.AddMana a -> Just (ManaAddition.production a); _ -> Nothing) ofChosen),
+              only (Noun.having (Set.member Scope.Color) (counted ManaProduction.Chosen " mana of the chosen color")),
               only eitherKind,
               only mixed,
               only (Grammar.exactly "one mana of any color" (add (Quantity.Literal 1) (ManaProduction.AnyColor ColorSpread.OneColor))),
@@ -695,7 +698,7 @@ mana =
 
 -- | The mana one mode adds of an "or" of several (CR 106.4): the scope says
 -- which when parsing, and what the other modes add when rendering.
-picking :: Grammar [ManaType.ManaType] -> (ManaType.ManaType -> Effect) -> Grammar [Effect]
+picking :: Grammar [ManaProduction.ManaProduction] -> (ManaProduction.ManaProduction -> Effect) -> Grammar [Effect]
 picking g make =
   let options = Grammar.listed "or" g
    in Grammar.MkGrammar
@@ -1095,7 +1098,7 @@ ofMana :: Grammar (Modal.Modal Card.Card Ability)
 ofMana =
   let whole = payload (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory
       parsing s t = do
-        Monad.guard (Foldable.any (\w -> Text.isInfixOf (Text.pack w) t) ["} or {", "}, or {"])
+        Monad.guard (Foldable.any (\w -> Text.isInfixOf (Text.pack w) t) ["} or {", "}, or {", "} or one mana of the chosen color"])
         n <- [2 .. 5]
         let reading i = Grammar.parse mode s {Scope.picked = Just (i, n)} t
         (first, after, rest) <- reading 0
@@ -1103,8 +1106,11 @@ ofMana =
         pure (whole (first : others), after {Scope.picked = Nothing}, rest)
       kinds m = foldMap (takeWhile (not . Foldable.null) . fmap symbolOf . Foldable.toList . Clause.effects) (take 1 (Foldable.toList (Mode.clauses m)))
       symbolOf e = case e of
-        Effect.AddMana a | ManaProduction.OfType t <- ManaAddition.production a -> [t]
+        Effect.AddMana a | offerable (ManaAddition.production a) -> [ManaAddition.production a]
         _ -> []
+      offerable p = case p of
+        ManaProduction.OfType _ -> True
+        _ -> p == ManaProduction.Chosen
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.anything,
           Grammar.parse = parsing,

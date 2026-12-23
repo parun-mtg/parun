@@ -10,11 +10,22 @@ import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
-import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.ManaProduction as ManaProduction
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.TargetSlot as TargetSlot
+
+-- | What a permanent chose as it entered, which "the chosen ..." names in its
+-- other abilities (CR 607.2d).
+data Choice
+  = Color
+  | Subtype SubtypeFamily.SubtypeFamily
+  | CardType
+  | CardName
+  | Player
+  deriving (Eq, Ord, Show)
 
 data Scope = MkScope
   { -- | Whether to read, after what the words mean, the other ways card data has
@@ -71,7 +82,7 @@ data Scope = MkScope
     -- | Which kind of mana to take of an "or" of so many, one mode for each.
     picked :: Maybe (Natural.Natural, Natural.Natural),
     -- | Rendering, the mana each mode of such an "or" adds.
-    offered :: [[ManaType.ManaType]],
+    offered :: [[ManaProduction.ManaProduction]],
     -- | Whether a permanent's own ability is speaking, whose "other" is any but
     -- it. A spell has no other.
     permanent :: Bool,
@@ -85,10 +96,12 @@ data Scope = MkScope
     above :: Set.Set Keyword.Keyword,
     -- | What the one permanent sacrificed to pay the cost may be called: "the
     -- sacrificed creature". None where the cost sacrifices none, or several.
-    victim :: [Text.Text]
+    victim :: [Text.Text],
+    -- | What the source chose as it entered, but for a choice of several.
+    choices :: Set.Set Choice
   }
   deriving (Eq, Ord, Show)
 
 -- | The scope of a source nothing is known of, before it says anything.
 empty :: Scope
-empty = MkScope {lax = False, slots = Map.empty, supply = [], antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, trailing = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, above = Set.empty, victim = []}
+empty = MkScope {lax = False, slots = Map.empty, supply = [], antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, trailing = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, above = Set.empty, victim = [], choices = Set.empty}

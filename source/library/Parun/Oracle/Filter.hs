@@ -16,6 +16,8 @@ import qualified Parun.Types.AbilityTrait as AbilityTrait
 import qualified Parun.Types.AloneAmong as AloneAmong
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
+import qualified Parun.Types.ChoiceReading as ChoiceReading
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ControllerRelation as ControllerRelation
@@ -201,6 +203,10 @@ phraseJoining joining f named = case f of
   Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You) -> [qualifier (Text.pack "you control") (Text.pack "you control")]
   Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent) -> [MkPhrase [] [] [opponentControls]]
   Filter.Not (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)) -> [qualifier (Text.pack "you don't control") (Text.pack "you don't control")]
+  -- What the source chose as it entered (CR 607.2d).
+  Filter.HasChosenColor Nothing -> [qualifier (Text.pack "of the chosen color") (Text.pack "of the chosen color")]
+  Filter.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First) -> [qualifier (Text.pack "of the chosen type") (Text.pack "of the chosen type")]
+  Filter.HasChosenCardType ChoiceOrdinal.First -> [qualifier (Text.pack "of the chosen type") (Text.pack "of the chosen type")]
   Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent) -> [noun (Text.pack "opponent") (Just (Text.pack "opponents"))]
   Filter.IsPlayer (ControllerRelation.Related PlayerRelation.AnyPlayer) -> [noun (Text.pack "player") (Just (Text.pack "players"))]
   _ -> []

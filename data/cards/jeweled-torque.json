@@ -73,9 +73,6 @@
                         }
                       }
                     ],
-                    "optionality": {
-                      "type": "Optional"
-                    },
                     "payGate": {
                       "branch": "IfPaid",
                       "cost": {

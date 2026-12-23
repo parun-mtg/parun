@@ -29,6 +29,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
@@ -493,6 +494,7 @@ damaged =
         [ inSlot targetDamaged,
           inSlot (Grammar.choice [targetPlayer, pronoun "it", that, targetPermanent Oracle.Filter.Singular, thatPlayer, defender]),
           jointly,
+          Grammar.embed (\p -> ObjectRef.Players (PlayersWho.MkPlayersWho p Nothing Nothing)) (\r -> case r of ObjectRef.Players who -> Just (PlayersWho.players who); _ -> Nothing) (Grammar.choice [choosing, Grammar.admitting (const (== chosenPlayer)) whomever]),
           inSlot (Grammar.before "each of " (targetPermanent Oracle.Filter.Plural)),
           eachOf,
           eachAlso,
@@ -613,6 +615,18 @@ whomever =
           Grammar.render = \s p -> Monad.guard (Scope.whom s == Just p) *> foldMap (\literal -> [(Text.pack literal, s)]) (named p)
         }
 
+-- | "The chosen player", whom the source chose as it entered (CR 607.2d).
+chosenPlayer :: PlayerRef.PlayerRef
+chosenPlayer = PlayerRef.ChosenPlayerOfBound Target.selfSlot PlayerChoice.ChosenPlayer
+
+-- | The chosen player by name, whom "that player" is after it.
+choosing :: Grammar PlayerRef.PlayerRef
+choosing = noting (\p s -> s {Scope.whom = Just p, Scope.person = Nothing}) (Noun.having (Set.member Scope.Player) (Grammar.exactly "the chosen player" chosenPlayer))
+
+-- | "Their", of the chosen player where that is whom "that player" names.
+chosenTheir :: Grammar PlayerRef.PlayerRef
+chosenTheir = Grammar.admitting (\s _ -> Scope.whom s == Just chosenPlayer) (Grammar.exactly "their" chosenPlayer)
+
 -- | "They", the player named last, or "those players each", the opponents just
 -- dealt damage; either takes a plural verb.
 severally :: Grammar PlayerRef.PlayerRef
@@ -665,6 +679,7 @@ player =
     [ Grammar.embed PlayerRef.InSlot (\p -> case p of PlayerRef.InSlot s -> Just s; _ -> Nothing) (Grammar.choice [targetPlayer, thatPlayer, defender]),
       holder,
       whomever,
+      choosing,
       Grammar.heard (Grammar.exactly "each of your opponents" (PlayerRef.Relative PlayerRelation.Opponent)),
       Grammar.exactly "each opponent" (PlayerRef.Relative PlayerRelation.Opponent),
       Grammar.exactly "each player" (PlayerRef.Relative PlayerRelation.AnyPlayer)

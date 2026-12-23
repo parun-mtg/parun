@@ -52,6 +52,7 @@ import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
@@ -119,9 +120,11 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
   -- incubating, amassing, discovering, adapting, monstrosity, bolstering,
   -- earthbending, manifesting dread, detaining, populating, proliferating for a
   -- cost, learning, time traveling, recruiting, venturing, Attractions and the
-  -- Ring; and an extra turn and a won game.
+  -- Ring; and an extra turn and a won game; and what a permanent chose as it
+  -- entered: a color, a subtype, a card type, a card name or a player, and an
+  -- Aura that stops activated abilities.
   Spec.it s "reads a card in full from what is printed on it" $ do
-    let wanted = ["Adarkar Wastes", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Skyrider Elf", "Architect of the Untamed", "Glowing One", "Skyline Despot", "Aarakocra Sneak", "Feywild Caretaker", "Ancestral Vision", "Moonsnare Specialist", "Argivian Phalanx", "Saiba Cryptomancer", "Glacial Ray", "Chartooth Cougar", "Mockery of Nature", "Overlord of the Boilerbilges", "Nova Chaser", "Patron of the Akki", "Steelclaw Lance", "Caprichrome", "Guardian of the Guildpact", "Fling", "Skeletal Scrying", "Toxic Deluge", "Bone Shards", "Bogslither's Embrace", "Benevolent River Spirit", "Daring Buccaneer", "Skaab Goliath", "Stone Retrieval Unit", "Mintstrosity", "Glittermonger", "Forecasting Fortune Teller", "Cartographer's Companion", "Blood Servitor", "Sami's Curiosity", "Break Down", "Slithering Cryptid", "Wavesifter", "Cenote Scout", "Hypnotic Grifter", "Eyes of Gitaxias", "Relentless Advance", "Primordial Gnawer", "Skitter Eel", "Arbor Colossus", "Dromoka's Gift", "Earthbending Lesson", "Manifest Dread", "Azorius Arrester", "Wake the Reflections", "Gitaxian Anatomist", "Pop Quiz", "All of History, All at Once", "Lake-town Lookout", "Veteran Dungeoneer", "Deadbeat Attendant", "Line Cutter", "Claim the Precious", "Time Walk", "Revel in Riches"]
+    let wanted = ["Adarkar Wastes", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Skyrider Elf", "Architect of the Untamed", "Glowing One", "Skyline Despot", "Aarakocra Sneak", "Feywild Caretaker", "Ancestral Vision", "Moonsnare Specialist", "Argivian Phalanx", "Saiba Cryptomancer", "Glacial Ray", "Chartooth Cougar", "Mockery of Nature", "Overlord of the Boilerbilges", "Nova Chaser", "Patron of the Akki", "Steelclaw Lance", "Caprichrome", "Guardian of the Guildpact", "Fling", "Skeletal Scrying", "Toxic Deluge", "Bone Shards", "Bogslither's Embrace", "Benevolent River Spirit", "Daring Buccaneer", "Skaab Goliath", "Stone Retrieval Unit", "Mintstrosity", "Glittermonger", "Forecasting Fortune Teller", "Cartographer's Companion", "Blood Servitor", "Sami's Curiosity", "Break Down", "Slithering Cryptid", "Wavesifter", "Cenote Scout", "Hypnotic Grifter", "Eyes of Gitaxias", "Relentless Advance", "Primordial Gnawer", "Skitter Eel", "Arbor Colossus", "Dromoka's Gift", "Earthbending Lesson", "Manifest Dread", "Azorius Arrester", "Wake the Reflections", "Gitaxian Anatomist", "Pop Quiz", "All of History, All at Once", "Lake-town Lookout", "Veteran Dungeoneer", "Deadbeat Attendant", "Line Cutter", "Claim the Precious", "Time Walk", "Revel in Riches", "Alloy Golem", "Order of the Stars", "Voice of All", "Coldsteel Heart", "Obelisk of Urd", "Thriving Bluff", "Meddling Mage", "Pithing Needle", "True-Name Nemesis", "Shared Triumph", "Cho-Manno's Blessing", "Benevolent Blessing", "Traveler's Cloak", "Sewer Nemesis", "Conspiracy", "Urza's Incubator", "Cloud Key", "Council of the Absolute", "Lurebound Scarecrow", "Pentarch Paladin", "Doom Cannon", "Iona, Shield of Emeria", "Xenograft", "Entropic Specter", "Curse of Wizardry", "Black Dragon Gate", "Canker Abomination", "Arrest"]
         named name = filter ((== Text.pack name) . Ingest.cardKey) cards
     Foldable.for_ wanted $ \name -> do
       Spec.assertBool s (not (Foldable.null (named name))) (name <> ": no such card")
@@ -189,6 +192,55 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
   Spec.it s "reads a predefined token as the one a gift creates"
     . Foldable.for_ [("Food", Engine.Keyword.foodToken), ("Treasure", Engine.Keyword.treasureToken)]
     $ \(name, token) -> Spec.assertEqWith s name (lookup (Text.pack name) Predefined.tokens) (Just token)
+
+  -- What is chosen, in wordings the cards above do not hold.
+  Spec.it s "reads what a permanent chooses as it enters" $
+    Foldable.for_
+      [ "black or red",
+        "a color and a creature type",
+        "a color and an opponent",
+        "a creature type",
+        "Island or Swamp",
+        "a planeswalker type",
+        "a card type",
+        "a card type other than creature or land",
+        "a card name other than a basic land card name",
+        "a noncreature, nonland card name",
+        "a nonbasic land card name"
+      ]
+      ( \text -> do
+          let line = Text.pack ("As ~ enters, choose " <> text <> ".")
+              read_ = Ability.parse Scope.empty [] (Text.toLower line)
+          Spec.assertEqWith s text (Foldable.length read_) 1
+          Spec.assertBool s (Foldable.all (Foldable.elem line . Ability.render (Text.pack Reference.self) Scope.empty) read_) (text <> ": worded otherwise")
+      )
+
+  -- CR 607.2d: "the chosen ..." is what the source chose as it entered, and is
+  -- not read of a source that chose nothing of the kind.
+  Spec.it s "reads what a permanent chose, where it chose one" $
+    Foldable.for_
+      [ (Scope.Color, "{T}: Add two mana of the chosen color."),
+        (Scope.Color, "~ is the chosen color in addition to its other colors."),
+        (Scope.Color, "Artifact and creature spells of the chosen color can't be cast."),
+        (Scope.Subtype SubtypeFamily.CreatureType, "Creature spells you cast of the chosen type cost {1} less to cast."),
+        (Scope.Subtype SubtypeFamily.CreatureType, "Creatures you control have protection from creatures of the chosen type."),
+        (Scope.Subtype SubtypeFamily.LandType, "Creatures you control have landwalk of the chosen type."),
+        (Scope.CardType, "You can't cast spells of the chosen type."),
+        (Scope.CardType, "Creatures you control have protection from the chosen card type."),
+        (Scope.CardName, "Activated abilities of sources with the chosen name can't be activated."),
+        (Scope.CardName, "Players can't cast spells with the chosen name."),
+        (Scope.Player, "Whenever the chosen player casts a spell, that player mills a card."),
+        (Scope.Player, "At the beginning of the chosen player's draw step, ~ deals 2 damage to that player."),
+        (Scope.Player, "Creatures the chosen player controls get -1/-1."),
+        (Scope.Player, "When ~ enters, the chosen player loses 2 life.")
+      ]
+      ( \(choice, text) -> do
+          let scope = Scope.empty {Scope.choices = Set.singleton choice}
+              read_ among = Ability.parse among [] (Text.toLower (Text.pack text))
+          Spec.assertEqWith s text (Foldable.length (read_ scope)) 1
+          Spec.assertBool s (Foldable.all (Foldable.elem (Text.pack text) . Ability.render (Text.pack Reference.self) scope) (read_ scope)) (text <> ": worded otherwise")
+          Spec.assertEqWith s (text <> " (nothing chosen)") (read_ Scope.empty) []
+      )
 
   -- CR 118.8: each read one way and worded the same.
   Spec.it s "reads an additional cost" $
@@ -284,7 +336,7 @@ unsaid face passages =
       keywords = Set.fromList (Foldable.concatMap (\a -> case a of Ability.Keywords ks -> fmap Meaning.keyword ks; _ -> []) first)
       parts = Set.fromList (Foldable.concatMap (\a -> case a of Ability.Static x -> Meaning.partsOf x; _ -> []) first)
       -- Whatever no passage could say.
-      rest = face {Face.power = Nothing, Face.toughness = Nothing, Face.loyalty = Nothing, Face.defense = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.enchant = [], Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.replacementEffects = [], Face.playerAbilities = [], Face.staticAbilities = [], Face.combatRestrictions = [], Face.attackRequirements = [], Face.untapRestrictions = [], Face.counterability = Counterability.Counterable, Face.additionalCosts = [], Face.additionalCostChoices = [], Face.optionalCosts = [], Face.characteristicPT = Nothing}
+      rest = face {Face.power = Nothing, Face.toughness = Nothing, Face.loyalty = Nothing, Face.defense = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.enchant = [], Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.replacementEffects = [], Face.playerAbilities = [], Face.staticAbilities = [], Face.combatRestrictions = [], Face.attackRequirements = [], Face.untapRestrictions = [], Face.activationProhibitions = [], Face.counterability = Counterability.Counterable, Face.additionalCosts = [], Face.additionalCostChoices = [], Face.optionalCosts = [], Face.characteristicPT = Nothing}
    in Monad.guard whole
         *> ( fmap (Text.pack . show) (filter silent (held face))
                <> fmap Text.pack (Set.toList (Set.difference (Set.map Meaning.keyword (Map.keysSet (Face.keywords face))) keywords))
@@ -329,7 +381,7 @@ held face =
 
 -- | What a face says of permanents and lays down for them.
 ruledBy :: Face.Face Card.Card -> Static.Statics
-ruledBy face = Static.MkStatics {Static.changes = Face.staticAbilities face, Static.restrictions = Face.combatRestrictions face, Static.requirements = Face.attackRequirements face, Static.untapping = Face.untapRestrictions face}
+ruledBy face = Static.MkStatics {Static.changes = Face.staticAbilities face, Static.restrictions = Face.combatRestrictions face, Static.requirements = Face.attackRequirements face, Static.untapping = Face.untapRestrictions face, Static.prohibitions = Face.activationProhibitions face}
 
 -- | What a characteristic-defining ability says of the numbers the face prints
 -- as stars, for one of both or one of each.

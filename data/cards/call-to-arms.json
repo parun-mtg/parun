@@ -25,30 +25,25 @@
                 "type": "IsSource"
               },
               "rewrite": {
-                "type": "ChooseQuality",
-                "value": {
-                  "quality": {
-                    "type": "Colors",
+                "type": "InOrder",
+                "value": [
+                  {
+                    "type": "ChooseQuality",
                     "value": {
-                      "least": 1,
-                      "most": 1
+                      "quality": {
+                        "type": "Colors",
+                        "value": {
+                          "least": 1,
+                          "most": 1
+                        }
+                      }
                     }
+                  },
+                  {
+                    "type": "ChoosePlayer",
+                    "value": "Opponent"
                   }
-                }
-              }
-            }
-          }
-        },
-        {
-          "effect": {
-            "type": "EntryR",
-            "value": {
-              "matching": {
-                "type": "IsSource"
-              },
-              "rewrite": {
-                "type": "ChoosePlayer",
-                "value": "Opponent"
+                ]
               }
             }
           }
