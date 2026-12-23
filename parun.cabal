@@ -2756,6 +2756,7 @@ library
     Parun.Oracle.Predicate
     Parun.Oracle.Prose
     Parun.Oracle.Replacement
+    Parun.Oracle.SharedAmount
     Parun.Oracle.Syntax.Ability
     Parun.Oracle.Syntax.Condition
     Parun.Oracle.Syntax.Cost

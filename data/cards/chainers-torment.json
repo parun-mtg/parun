@@ -171,6 +171,29 @@
                   {
                     "effects": [
                       {
+                        "type": "BindAmount",
+                        "value": {
+                          "quantity": {
+                            "type": "Quotient",
+                            "value": {
+                              "divisor": {
+                                "type": "Literal",
+                                "value": 2
+                              },
+                              "quantity": {
+                                "type": "LifeTotal",
+                                "value": {
+                                  "type": "Relative",
+                                  "value": "You"
+                                }
+                              },
+                              "rounding": "Up"
+                            }
+                          },
+                          "slot": "half"
+                        }
+                      },
+                      {
                         "type": "Create",
                         "value": {
                           "card": {
@@ -240,14 +263,8 @@
                           "parts": [
                             {
                               "quantity": {
-                                "type": "AgainstSlot",
-                                "value": {
-                                  "quantity": {
-                                    "type": "Measure",
-                                    "value": "Power"
-                                  },
-                                  "slot": "token"
-                                }
+                                "type": "InSlot",
+                                "value": "half"
                               },
                               "ref": {
                                 "type": "Players",

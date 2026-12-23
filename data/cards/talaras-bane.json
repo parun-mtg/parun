@@ -43,40 +43,37 @@
               {
                 "effects": [
                   {
-                    "type": "Discard",
+                    "type": "BindObjects",
                     "value": {
-                      "type": "These",
-                      "value": {
-                        "cards": {
-                          "type": "ChosenCardFromAmong",
-                          "value": {
-                            "filter": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "HasCardType",
-                                  "value": "Creature"
-                                },
-                                {
-                                  "type": "Or",
-                                  "value": [
-                                    {
-                                      "type": "HasColor",
-                                      "value": "Green"
-                                    },
-                                    {
-                                      "type": "HasColor",
-                                      "value": "White"
-                                    }
-                                  ]
-                                }
-                              ]
-                            },
-                            "slot": "revealed"
-                          }
-                        },
-                        "discarded": "discarded"
-                      }
+                      "objects": {
+                        "type": "ChosenCardFromAmong",
+                        "value": {
+                          "filter": {
+                            "type": "And",
+                            "value": [
+                              {
+                                "type": "HasCardType",
+                                "value": "Creature"
+                              },
+                              {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasColor",
+                                    "value": "Green"
+                                  },
+                                  {
+                                    "type": "HasColor",
+                                    "value": "White"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          "slot": "revealed"
+                        }
+                      },
+                      "slot": "chosen"
                     }
                   },
                   {
@@ -102,8 +99,20 @@
                           },
                           "scope": {
                             "type": "OverBound",
-                            "value": "discarded"
+                            "value": "chosen"
                           }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "Discard",
+                    "value": {
+                      "type": "These",
+                      "value": {
+                        "cards": {
+                          "type": "InSlot",
+                          "value": "chosen"
                         }
                       }
                     }

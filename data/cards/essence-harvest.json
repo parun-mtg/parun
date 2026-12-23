@@ -23,12 +23,8 @@
               {
                 "effects": [
                   {
-                    "type": "LoseLife",
+                    "type": "BindAmount",
                     "value": {
-                      "player": {
-                        "type": "InSlot",
-                        "value": "target"
-                      },
                       "quantity": {
                         "type": "Count",
                         "value": {
@@ -66,6 +62,20 @@
                             }
                           }
                         }
+                      },
+                      "slot": "power"
+                    }
+                  },
+                  {
+                    "type": "LoseLife",
+                    "value": {
+                      "player": {
+                        "type": "InSlot",
+                        "value": "target"
+                      },
+                      "quantity": {
+                        "type": "InSlot",
+                        "value": "power"
                       }
                     }
                   },
@@ -77,42 +87,8 @@
                         "value": "You"
                       },
                       "quantity": {
-                        "type": "Count",
-                        "value": {
-                          "aggregation": {
-                            "type": "Greatest",
-                            "value": {
-                              "type": "Measure",
-                              "value": "Power"
-                            }
-                          },
-                          "filter": {
-                            "type": "And",
-                            "value": [
-                              {
-                                "type": "HasCardType",
-                                "value": "Creature"
-                              },
-                              {
-                                "type": "HeldBy",
-                                "value": {
-                                  "holder": "Controller",
-                                  "relation": "You"
-                                }
-                              }
-                            ]
-                          },
-                          "scope": {
-                            "type": "InZone",
-                            "value": {
-                              "player": {
-                                "type": "Relative",
-                                "value": "AnyPlayer"
-                              },
-                              "zone": "Battlefield"
-                            }
-                          }
-                        }
+                        "type": "InSlot",
+                        "value": "power"
                       }
                     }
                   }

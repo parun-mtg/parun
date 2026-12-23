@@ -8,6 +8,7 @@ import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Oracle.Filter as Oracle.Filter
@@ -234,9 +235,10 @@ scaled :: Grammar Quantity.Quantity -> Grammar Quantity.Quantity
 scaled g = Grammar.partial (Just . fst) (\q -> Just (q, ())) (perEach (Grammar.partial (\q -> Just (q, ())) (Just . fst) g))
 
 -- | A sentence that may close by saying what its X is: "you gain X life,
--- where X is the number of creatures you control" (CR 107.3i).
-defining :: Grammar a -> Grammar a
-defining g =
+-- where X is the number of creatures you control" (CR 107.3i). What is said
+-- with that X comes to @share@ of it, which @unshare@ undoes, giving X too.
+defining :: (Eq a) => (Quantity.Quantity -> a -> a) -> (a -> Maybe (Quantity.Quantity, a)) -> Grammar a -> Grammar a
+defining share unshare g =
   let clause = Text.pack ", where x is "
       undefine s = s {Scope.defined = Nothing}
    in Grammar.MkGrammar
@@ -252,13 +254,15 @@ defining g =
                      Monad.guard (again == rest)
                      -- What X is may announce a target of its own: "cards in
                      -- target player's graveyard" (CR 115.1).
-                     pure (a, (undefine after) {Scope.slots = Map.union (Scope.slots after) (Scope.slots closed), Scope.supply = Scope.supply closed, Scope.targeted = Scope.targeted closed}, end)
+                     pure (share q a, (undefine after) {Scope.slots = Map.union (Scope.slots after) (Scope.slots closed), Scope.supply = Scope.supply closed, Scope.targeted = Scope.targeted closed}, end)
                  ),
           Grammar.render = \s a -> do
-            (t, after) <- Grammar.render g s a
+            let shared = unshare a
+            (t, after) <- Grammar.render g s (maybe a snd shared)
             case Scope.defined after of
-              Nothing -> [(t, after)]
+              Nothing -> Monad.guard (Maybe.isNothing shared) *> [(t, after)]
               Just q -> do
+                Monad.guard (maybe (share q a == a) ((== q) . fst) shared)
                 (n, end) <- Grammar.render amount after q
                 [(t <> Text.pack ", where X is " <> n, undefine end)]
         }

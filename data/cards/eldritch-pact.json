@@ -23,12 +23,8 @@
               {
                 "effects": [
                   {
-                    "type": "Draw",
+                    "type": "BindAmount",
                     "value": {
-                      "player": {
-                        "type": "InSlot",
-                        "value": "target"
-                      },
                       "quantity": {
                         "type": "Count",
                         "value": {
@@ -50,6 +46,20 @@
                             }
                           }
                         }
+                      },
+                      "slot": "cards"
+                    }
+                  },
+                  {
+                    "type": "Draw",
+                    "value": {
+                      "player": {
+                        "type": "InSlot",
+                        "value": "target"
+                      },
+                      "quantity": {
+                        "type": "InSlot",
+                        "value": "cards"
                       }
                     }
                   },
@@ -61,26 +71,8 @@
                         "value": "target"
                       },
                       "quantity": {
-                        "type": "Count",
-                        "value": {
-                          "aggregation": {
-                            "type": "Members"
-                          },
-                          "filter": {
-                            "type": "And",
-                            "value": []
-                          },
-                          "scope": {
-                            "type": "InZone",
-                            "value": {
-                              "player": {
-                                "type": "InSlot",
-                                "value": "target"
-                              },
-                              "zone": "Graveyard"
-                            }
-                          }
-                        }
+                        "type": "InSlot",
+                        "value": "cards"
                       }
                     }
                   }

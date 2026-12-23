@@ -77,6 +77,7 @@ import qualified Parun.Json.String as String
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Oracle.Normalise as Normalise
+import qualified Parun.Oracle.SharedAmount as SharedAmount
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
@@ -3801,6 +3802,18 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "Another Round's Repeat is refused exactly when doctored with Shrouded Lore's pay gate"
       (fmap (\doctor -> fmap (offends . Effect.Repeat . doctor) another) [id, \loop -> loop {Repeat.payGate = Maybe.listToMaybe gates}])
       [[False], [True]]
+  -- CR 608.2h / 107.3i: one X read by two instructions is worked out once, by a
+  -- BindAmount ahead of both, since the first may change what the second would
+  -- count (the scenarios titled "CR 608.2h: ... X is one number"). Champion of
+  -- Dusk, its number counted by each again, is the rejecting side.
+  Spec.it s "no clause counts one number of the board for two of its instructions" $ do
+    let effectsOf = fmap (Foldable.toList . Clause.effects) . Foldable.concatMap (Foldable.toList . Mode.clauses) . Foldable.concatMap (Foldable.toList . Modal.modes) . CardSpec.faceModals
+        offends clauses = not (Foldable.all (Foldable.null . SharedAmount.recounted) clauses)
+        offenders = fmap fst (filter (Foldable.any (offends . effectsOf . CardSpec.surveyedFace) . snd) pool)
+    Spec.assertEqWith s "a number two instructions read is bound once" (fmap (S.nameOf . Printing.card) offenders) []
+    champion <- fmap (effectsOf . S.combinedFace) (S.printingOf s registry "Champion of Dusk")
+    let doctored = fmap (\effects -> maybe effects snd (SharedAmount.unbind effects)) champion
+    Spec.assertEqWith s "Champion of Dusk is refused exactly when each instruction counts" (fmap offends [champion, doctored]) [False, True]
   -- Unprinted: a pay-gated ForEachNumber whose gate reads the loop's number.
   -- Parun.Engine.Resolve.Effect.numberOffers binds no number while it offers,
   -- so such a gate would read none. Delaying Shield keeps the sweep from being

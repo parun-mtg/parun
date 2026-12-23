@@ -53,11 +53,8 @@
                         }
                       },
                       {
-                        "type": "PutCounters",
+                        "type": "BindAmount",
                         "value": {
-                          "kind": {
-                            "type": "Stun"
-                          },
                           "quantity": {
                             "type": "Count",
                             "value": {
@@ -98,6 +95,19 @@
                                 }
                               }
                             }
+                          },
+                          "slot": "nonbasics"
+                        }
+                      },
+                      {
+                        "type": "PutCounters",
+                        "value": {
+                          "kind": {
+                            "type": "Stun"
+                          },
+                          "quantity": {
+                            "type": "InSlot",
+                            "value": "nonbasics"
                           },
                           "ref": {
                             "type": "InSlot",
@@ -113,45 +123,8 @@
                             "value": "You"
                           },
                           "quantity": {
-                            "type": "Count",
-                            "value": {
-                              "aggregation": {
-                                "type": "Members"
-                              },
-                              "filter": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Land"
-                                  },
-                                  {
-                                    "type": "Not",
-                                    "value": {
-                                      "type": "HasSupertype",
-                                      "value": "Basic"
-                                    }
-                                  },
-                                  {
-                                    "type": "HeldBy",
-                                    "value": {
-                                      "holder": "Controller",
-                                      "relation": "You"
-                                    }
-                                  }
-                                ]
-                              },
-                              "scope": {
-                                "type": "InZone",
-                                "value": {
-                                  "player": {
-                                    "type": "Relative",
-                                    "value": "AnyPlayer"
-                                  },
-                                  "zone": "Battlefield"
-                                }
-                              }
-                            }
+                            "type": "InSlot",
+                            "value": "nonbasics"
                           }
                         }
                       }

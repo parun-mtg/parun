@@ -23,54 +23,8 @@
               {
                 "effects": [
                   {
-                    "type": "AddMana",
+                    "type": "BindAmount",
                     "value": {
-                      "count": {
-                        "type": "Count",
-                        "value": {
-                          "aggregation": {
-                            "type": "Members"
-                          },
-                          "filter": {
-                            "type": "Or",
-                            "value": [
-                              {
-                                "type": "HasCardType",
-                                "value": "Artifact"
-                              },
-                              {
-                                "type": "HasCardType",
-                                "value": "Creature"
-                              }
-                            ]
-                          },
-                          "scope": {
-                            "type": "InZone",
-                            "value": {
-                              "player": {
-                                "type": "InSlot",
-                                "value": "target"
-                              },
-                              "zone": "Graveyard"
-                            }
-                          }
-                        }
-                      },
-                      "production": {
-                        "type": "OfType",
-                        "value": {
-                          "type": "Colorless"
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "type": "GainLife",
-                    "value": {
-                      "player": {
-                        "type": "Relative",
-                        "value": "You"
-                      },
                       "quantity": {
                         "type": "Count",
                         "value": {
@@ -101,6 +55,35 @@
                             }
                           }
                         }
+                      },
+                      "slot": "cards"
+                    }
+                  },
+                  {
+                    "type": "AddMana",
+                    "value": {
+                      "count": {
+                        "type": "InSlot",
+                        "value": "cards"
+                      },
+                      "production": {
+                        "type": "OfType",
+                        "value": {
+                          "type": "Colorless"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "GainLife",
+                    "value": {
+                      "player": {
+                        "type": "Relative",
+                        "value": "You"
+                      },
+                      "quantity": {
+                        "type": "InSlot",
+                        "value": "cards"
                       }
                     }
                   }
