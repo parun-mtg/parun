@@ -131,6 +131,7 @@ blackCreature =
       -- the WasCastFrom cases below build their own view rather than reuse this
       -- one -- and here the field is the Nothing every uncast object carries.
       Filter.castFrom = Nothing,
+      Filter.castFromPileOf = Nothing,
       Filter.castBy = Nothing,
       Filter.landPlayedBy = Nothing,
       Filter.protector = Nothing,
@@ -263,6 +264,7 @@ devoidBigCreature =
       Filter.owner = Nothing,
       Filter.zone = Nothing,
       Filter.castFrom = Nothing,
+      Filter.castFromPileOf = Nothing,
       Filter.castBy = Nothing,
       Filter.landPlayedBy = Nothing,
       Filter.protector = Nothing,
@@ -897,11 +899,11 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       Spec.assertBool s (not (Filter.matches (sourced [Color.Black]) colorless (Filter.Type.Shares Trait.Color Anchor.Source))) "colourless candidate"
       Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.Shares Trait.Color Anchor.Source))) "no source colours"
 
-  Spec.it s "ControllerIsOwner compares the two seats, never two absences" $ do
+  Spec.it s "ControllerIs compares the two seats, never two absences" $ do
     let owned = blackCreature {Filter.owner = Filter.controller blackCreature}
-    Spec.assertBool s (Filter.matches self owned Filter.Type.ControllerIsOwner) "its owner controls it"
-    Spec.assertBool s (not (Filter.matches self blackCreature Filter.Type.ControllerIsOwner)) "another player controls it"
-    Spec.assertBool s (not (Filter.matches self aPlayer Filter.Type.ControllerIsOwner)) "a player has neither"
+    Spec.assertBool s (Filter.matches self owned (Filter.Type.ControllerIs Holder.Owner)) "its owner controls it"
+    Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.ControllerIs Holder.Owner))) "another player controls it"
+    Spec.assertBool s (not (Filter.matches self aPlayer (Filter.Type.ControllerIs Holder.Owner))) "a player has neither"
 
   -- CR 202.3 read for parity: Void Winnower's "spells with even mana values",
   -- whose reminder text settles the boundary -- "(Zero is even.)"

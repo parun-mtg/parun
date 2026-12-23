@@ -5358,7 +5358,8 @@ everyAspect = Set.fromList [minBound .. maxBound]
 
 -- The candidate's controller, or nothing for its owner: only CR 407.3's ante
 -- cards change an owner, by a one-shot write, so no Modification writes
--- Object.owner. Nothing for its caster either, a CR 400.7d stamp, nor who
+-- Object.owner. Nothing for its caster either, a CR 400.7d stamp, nor whose
+-- pile it was cast from, a CR 601.2a one, nor who
 -- played it, a CR 305.1 one, nor its
 -- protector, a CR 310.9a designation no Modification writes.
 holderReads :: Holder.Holder -> Set.Set Aspect
@@ -5366,6 +5367,7 @@ holderReads holder = case holder of
   Holder.Controller -> Set.singleton Controller
   Holder.Owner -> Set.empty
   Holder.Caster -> Set.empty
+  Holder.CastFromPile -> Set.empty
   Holder.PlayedBy -> Set.empty
   Holder.Protector -> Set.empty
   Holder.Exiler -> Set.empty
@@ -5513,7 +5515,7 @@ filterReads f = case f of
   -- projection, with no way to say "the source's". A bound object's number
   -- arrives on the Context already projected, and a slot's amount is a binding.
   Filter.Type.Measures m -> measureReads (Measures.measure m) <> operandReads (Measures.operand m)
-  Filter.Type.ControllerIsOwner -> holderReads Holder.Controller <> holderReads Holder.Owner
+  Filter.Type.ControllerIs holder -> holderReads Holder.Controller <> holderReads holder
   Filter.Type.HeldBy holder _ -> holderReads holder
   -- The candidate's controller; who defends is a combat-record fact.
   Filter.Type.ControlledByRole _ -> Set.singleton Controller
@@ -5938,7 +5940,7 @@ filterReadsPeers f = case f of
   -- object is read -- except OfEachOtherCandidate's, which are the other
   -- candidates' projections.
   Filter.Type.Measures m -> operandReadsOthers (Measures.operand m)
-  Filter.Type.ControllerIsOwner -> False
+  Filter.Type.ControllerIs _ -> False
   Filter.Type.HeldBy _ _ -> False
   Filter.Type.ControlledByRole _ -> False
   Filter.Type.HeldByBound _ _ -> False

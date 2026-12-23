@@ -161,9 +161,9 @@ data Filter keyword
     -- perspective, or is the player the source enchants (CR 303.4b); False
     -- where it has none (CR 108.4, 109.1).
     HeldBy Holder.Holder ControllerRelation.ControllerRelation
-  | -- | CR 108.3 / 112.2: the candidate's controller is its owner -- Ghostly
-    -- Pilferer's "their hand" on a spell (Sen Triplets casts from another's).
-    ControllerIsOwner
+  | -- | CR 109.4: the candidate's controller is also this holder of it -- its
+    -- owner, or whose hand it was cast from (Ghostly Pilferer's "their hand").
+    ControllerIs Holder.Holder
   | -- | CR 102.1 / 508.5: the candidate's controller holds this role -- an active
     -- player (Nettling Imp's "the active player has controlled"; every member of
     -- the active team under CR 805.4a) or the defending player for the object the

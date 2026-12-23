@@ -110,6 +110,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Parun.Engine.Event.Record as Event
+import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.MoveDuration as MoveDuration
 import qualified Parun.Engine.ObjectRestriction as ObjectRestriction
@@ -406,6 +407,10 @@ isOrphaned status = case status of
 -- batched by the event group their ending happened in
 -- (Parun.Engine.MoveDuration.dueIn), earlier groups first.
 --
+-- CR 603.4: the board each event left is filed before its phase-ins,
+-- returnDue's reason. data/scenarios/trigger's Planar Cleansing scenario proves
+-- it.
+--
 -- A permanent an effect holds (CR 101.2, `held`) does not phase in, and its
 -- row's ending is spent, since rule 610.4 creates the second one-shot effect
 -- once: it stays phased out until some other effect phases it in (CR 610.4a).
@@ -436,7 +441,7 @@ phaseInDue gs =
               | Foldable.null returning = heldSpent
               | otherwise = Event.simultaneouslyPure (\g' -> recordActs PermanentAction.PhaseIn returning (Foldable.foldr phaseIn (Foldable.foldr phasesInAs g' returning) returning)) heldSpent
          in Foldable.foldr Prepare.mintOnPhasedIn phased returning
-   in if Map.null batches then (False, gs) else (True, Foldable.foldl' batch gs (Map.elems batches))
+   in if Map.null batches then (False, gs) else (True, Foldable.foldl' (batch . Trigger.fileBoards) gs (Map.elems batches))
 
 -- Oubliette's "tap that creature as it phases in this way": the status an Until
 -- row names, written before the phase-in and as no tap or untap event, so

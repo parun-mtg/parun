@@ -573,7 +573,9 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
           -- each card gets its own event -- its own board, its own frozen riders,
           -- and no sibling to exclude, which is what lets the second card's CR
           -- 614.12 determination count the first one (Parun.FaceDownSpec's
-          -- Ethereal Ambush under Synthetic Encircling Net).
+          -- Ethereal Ambush under Synthetic Encircling Net). The board each leaves
+          -- is filed before the next enters (CR 603.4): data/scenarios/trigger's
+          -- Ethereal Ambush scenario proves it.
           --
           -- The gate reads the RIDER (CR 708.2's manifest reason), the
           -- destination and where the cards are, never the effect's identity:
@@ -589,7 +591,7 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
               | oneAtATime -> fmap Foldable.concat . Traversable.for arrivals $ \arrival -> do
                   now <- State.get
                   let riders = Common.freezeRiders (Slots.effectViewOf resolving source legal now) (chooseContext now) now resolving source entry
-                  fmap (reverse . snd) (Event.simultaneously (moveOne mover mAttack mBlocked riders now now (Set.empty, []) arrival) <* Settle.entryEffects settle (const True))
+                  fmap (reverse . snd) (Event.simultaneously (moveOne mover mAttack mBlocked riders now now (Set.empty, []) arrival) <* Settle.entryEffects settle (const True) <* State.modify' Trigger.fileBoards)
               | otherwise -> do
                   -- CR 616.1 / 101.4c: the order the members' entries apply in.
                   ordered <-

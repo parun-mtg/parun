@@ -5363,7 +5363,7 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
               resolvedOnto = carrying == CarryOver.Carried && dest == Zone.Battlefield
               -- CR 707.10: a copy of a spell was not cast, so its `castFrom` is
               -- Nothing and no caster is stamped either (Holder.PlayedBy).
-              (carriedFrom, carriedBy) = if resolvedOnto then (Object.castFrom obj, under <* Object.castFrom obj) else (Nothing, Nothing)
+              (carriedFrom, carriedPile, carriedBy) = if resolvedOnto then (Object.castFrom obj, Object.castFromPileOf obj, under <* Object.castFrom obj) else (Nothing, Nothing, Nothing)
               arriving = case (Object.source obj, dest) of
                 (Source.OfSpellCopy printingId, Zone.Battlefield) -> becomesToken printingId
                 (Source.OfCardCopy printingId, Zone.Battlefield) | fromZone == Zone.Stack -> becomesToken printingId
@@ -5543,6 +5543,7 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
                     -- permanent. `paidCosts`' gate; a controller who isn't the
                     -- caster is the filter's to answer (Holder.Caster).
                     Object.castFrom = carriedFrom,
+                    Object.castFromPileOf = carriedPile,
                     Object.castBy = carriedBy,
                     -- CR 305.1: who played it as a land, `under` (CR 110.2), the
                     -- one door passing CarryOver.Played being the land play's.
@@ -6624,12 +6625,16 @@ divertEntry sources batch from oid =
 -- CR 614.6: a draw is noted (Record.noteWouldDraw) once it and all made in its
 -- place are done, so the first of those is still the turn's first; see
 -- docs/decisions/whether-a-draw-made-in-the-first-draws-place-is-reed-richards-first-time.md.
+--
+-- CR 603.4: and the board each draw left is filed before the next one, or a
+-- connive's discard, changes it. data/scenarios/trigger's two Starving Revenant
+-- scenarios prove it.
 drawSeries :: DrawKind.DrawKind -> Settle.Settle -> Set.Set CandidateId.CandidateId -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game [ObjectId.ObjectId]
 drawSeries first settle spent pid n =
   let one kind = do
         playing <- State.gets (Foldable.elem pid . Game.stillPlaying)
         if playing
-          then drawCardSpentReturning kind settle spent pid <* Settle.queued settle <* State.modify' (Record.noteWouldDraw pid kind)
+          then drawCardSpentReturning kind settle spent pid <* Settle.queued settle <* State.modify' (Trigger.fileBoards . Record.noteWouldDraw pid kind)
           else pure Nothing
    in Maybe.catMaybes <$> traverse one (List.genericTake n (first : List.repeat DrawKind.Other))
 

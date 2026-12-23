@@ -1518,19 +1518,19 @@ exileLinkLeaving oid before
   | Game.zoneOf oid before == Just Zone.Exile = Map.lookup oid (GameState.exiledWith before)
   | otherwise = Nothing
 
--- CR 601.2a: record on the spell the zone it was moved to the stack from, which
--- CR 400.7 otherwise leaves it no memory of. `asProposed` wrote the same value
+-- CR 601.2a: record on the spell the zone it was moved to the stack from, and
+-- whose hand, library or graveyard that was, which CR 400.7 otherwise leaves it no memory of. `asProposed` wrote the same value
 -- onto the card before the move, for the gate; this is the write CR 601.2f's
 -- pricing and every later reader see (Filter.WasCastFrom).
 --
 -- Game.stampBestowed's shape: an idempotent write of a field no layer computes.
 -- Nothing means the id was unknown before the move, and a cast whose origin
 -- nothing recorded taxes and discounts nobody.
-stampCastFrom :: ObjectId.ObjectId -> Maybe Zone.Zone -> GameState.GameState -> GameState.GameState
-stampCastFrom sid castFrom gs =
+stampCastFrom :: ObjectId.ObjectId -> Maybe Zone.Zone -> Maybe PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
+stampCastFrom sid castFrom pileOf gs =
   gs
     { GameState.objects =
-        Map.adjust (\o -> o {Object.castFrom = Just (Game.castOrigin castFrom)}) sid (GameState.objects gs)
+        Map.adjust (\o -> o {Object.castFrom = Just (Game.castOrigin castFrom), Object.castFromPileOf = pileOf}) sid (GameState.objects gs)
     }
 
 -- CR 723.3d: record on the spell that it was cast as a prepare spell -- cast
@@ -2503,7 +2503,7 @@ restrictionMet pid oid gs restriction =
 -- come back for both at once.
 asProposed :: ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> GameState.GameState -> GameState.GameState
 asProposed oid name facing gs =
-  turnedUpForPlay oid facing gs {GameState.objects = Map.adjust (\o -> o {Object.face = Just name, Object.facing = facing, Object.castFrom = Just (Game.castOrigin (Game.zoneOf oid gs))}) oid (GameState.objects gs)}
+  turnedUpForPlay oid facing gs {GameState.objects = Map.adjust (\o -> o {Object.face = Just name, Object.facing = facing, Object.castFrom = Just (Game.castOrigin (Game.zoneOf oid gs)), Object.castFromPileOf = Game.pileHolderOf oid gs}) oid (GameState.objects gs)}
 
 -- CR 712.9: `asProposed` for a land play, the board a permission is judged on:
 -- the land face the player chose where the card has one to choose, and per
@@ -2917,9 +2917,12 @@ castProposalReads among pid gs =
       --
       -- HAND alone, which is rule 702.102a's own zone -- the ability "applies
       -- while the card with fuse is in a player's hand" -- so a fuse card in a
-      -- graveyard or exile offers its halves and nothing more.
+      -- graveyard or exile offers its halves and nothing more. And the caster's
+      -- own: "from THEIR hand". The scenario
+      -- sen-triplets-casts-either-half-of-an-opponent-s-wear-tear-but-not-both
+      -- proves it.
       fusedProposals zone oid = do
-        Monad.guard (zone == Zone.Hand)
+        Monad.guard (zone == Zone.Hand && ownedBy pid oid gs)
         face <- Maybe.maybeToList (fusedFaceOf oid gs)
         pure ((oid, Face.name face, Facing.FaceUp), upReads oid (Face.name face))
       inZone zone = Foldable.concatMap (\oid -> proposals oid <> fusedProposals zone oid) (filter among (zoneCandidates zone pid gs))
@@ -3600,7 +3603,7 @@ castSpellWith perform timed offered offerAdmits applied widened pid oid name fac
           -- Aven Interrupter puts on a spell cast from a graveyard is read off
           -- this field, and the gate above priced the same cast off the copy
           -- `asProposed` stamped.
-          State.modify' (stampCastFrom sid castFrom)
+          State.modify' (stampCastFrom sid castFrom (Game.pileHolderOf oid before))
           -- CR 702.143c's "a spell that was a foretold card before it was cast",
           -- carried across the move for `castFrom`'s reason.
           State.modify' (stampForetold sid (Game.lookupObject oid before >>= Object.foretold))
@@ -5924,7 +5927,7 @@ castProposed perform offerSpending pid oid sid printedFace castFrom preparedFor 
                               -- that sacrificed one still leaves it recorded as it
                               -- was (ActivationRestriction.logActivation's posture).
                               let aimedAt = Maybe.mapMaybe (\target -> Projection.objectSnapshot target pricedGs) (Set.toList (Set.fromList (Foldable.concatMap (Maybe.mapMaybe Recipient.objectOf . Set.toList) (Map.elems chosen))))
-                              State.modify' (\g -> let pc = Projection.project sid g in Event.recordEvent (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast pid sid pc announcedColors castFrom (Object.castUsing =<< Game.lookupObject sid g) (maybe Map.empty Object.paidCosts (Game.lookupObject sid g)) (Projection.lapsedGrantsOf (Projection.fullView g) pc sid g) (exileLinkLeaving oid before) aimedAt (fmap fst permissionUsed))) g)
+                              State.modify' (\g -> let pc = Projection.project sid g in Event.recordEvent (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast pid sid pc announcedColors castFrom (Object.castFromPileOf =<< Game.lookupObject sid g) (Object.castUsing =<< Game.lookupObject sid g) (maybe Map.empty Object.paidCosts (Game.lookupObject sid g)) (Projection.lapsedGrantsOf (Projection.fullView g) pc sid g) (exileLinkLeaving oid before) aimedAt (fmap fst permissionUsed))) g)
                               -- CR 611.2a: the durations this cast ends (Soul
                               -- Sculptor's), off the spell as it became cast.
                               State.modify' (Expiry.sweep (Expiry.Cast oid sid))

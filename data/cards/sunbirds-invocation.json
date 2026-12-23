@@ -31,11 +31,23 @@
               "spell": {
                 "type": "Matching",
                 "value": {
-                  "type": "HeldBy",
-                  "value": {
-                    "holder": "Controller",
-                    "relation": "You"
-                  }
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "You"
+                      }
+                    },
+                    {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "CastFromPile",
+                        "relation": "You"
+                      }
+                    }
+                  ]
                 }
               },
               "zone": "Hand"

@@ -192,6 +192,7 @@ viewOfCardLapsed lapsed face =
           -- CR 601.2a: a printed FACE was never cast, so WasCastFrom is vacuously
           -- False against it -- `zone` above's reason.
           Filter.castFrom = Nothing,
+          Filter.castFromPileOf = Nothing,
           Filter.castBy = Nothing,
           Filter.landPlayedBy = Nothing,
           Filter.protector = Nothing,
@@ -603,6 +604,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- are the only place the answer exists. Nothing for an id naming nothing
       -- and for every object that was never cast.
       Filter.castFrom = Object.castFrom =<< Game.lookupObject oid gs,
+      Filter.castFromPileOf = Object.castFromPileOf =<< Game.lookupObject oid gs,
       -- CR 400.7d off the OBJECT beside it: the caster is a second stamp, which
       -- a controller CR 616.1 rewrote on entry does not move (Gather Specimens).
       Filter.castBy = Game.casterOf oid gs,
