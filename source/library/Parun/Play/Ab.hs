@@ -24,6 +24,7 @@ import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.CommandLine as CommandLine
 import qualified Parun.DeckList as DeckList
+import qualified Parun.Extra.Encoding as Encoding.Extra
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Play.Ab.Config as Config
@@ -189,8 +190,8 @@ kept path settings expected play = do
   if present
     then do
       bytes <- ByteString.readFile path
-      pure $ case Encoding.decodeUtf8' bytes of
-        Left _ -> Left [Text.pack (path <> ": not valid UTF-8")]
+      pure $ case Encoding.Extra.decodeUtf8 bytes of
+        Left problem -> Left [Text.pack (path <> ": ") <> problem]
         Right contents -> Bifunctor.first (\problem -> [Text.pack (path <> ": ") <> problem <> Text.pack "; give the experiment another name, or delete its directory"]) (Record.parse settings expected contents)
     else do
       deals <- play

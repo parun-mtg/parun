@@ -38,13 +38,13 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import qualified Data.Text.Encoding as Encoding
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.PrintingTable as PrintingTable.Codec
 import qualified Parun.Engine.Card as EngineCard
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Exceptions.MissingRoot as MissingRoot
+import qualified Parun.Extra.Encoding as Encoding.Extra
 import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.JsonCodec.Codec as Codec
@@ -173,7 +173,7 @@ loadPrintings :: FilePath -> IO (Either Text.Text PrintingTable.PrintingTable)
 loadPrintings path = do
   bytes <- ByteString.readFile path
   pure $ do
-    contents <- either (\err -> Left (Text.pack ("not valid UTF-8: " <> show err))) Right (Encoding.decodeUtf8' bytes)
+    contents <- Encoding.Extra.decodeUtf8 bytes
     Common.parse contents >>= Codec.decode PrintingTable.Codec.codec
 
 -- A registry over a directory of one-card-per-file JSON, read once, here:
@@ -353,7 +353,7 @@ parseCharacteristics = parseWith Card.decodeCharacteristics
 -- A card file's bytes decoded as UTF-8 and read by `decode`.
 parseWith :: (Text.Text -> Either Text.Text Card.Card) -> ByteString.ByteString -> Either Text.Text Card.Card
 parseWith decode bytes = do
-  contents <- either (\err -> Left (Text.pack ("not valid UTF-8: " <> show err))) Right (Encoding.decodeUtf8' bytes)
+  contents <- Encoding.Extra.decodeUtf8 bytes
   decode contents
 
 -- The slug a card's file is named for: its face names joined, slugified.
@@ -405,7 +405,7 @@ loadBundle root = fmap (fmap parseCard) . readBundle root
 readBundle :: FilePath -> ByteString.ByteString -> [(FilePath, ByteString.ByteString)]
 readBundle root =
   let pairs fields = case fields of
-        name : bytes : rest -> (root <> "/" <> Text.unpack (Encoding.decodeUtf8Lenient name), bytes) : pairs rest
+        name : bytes : rest -> (root <> "/" <> Text.unpack (Encoding.Extra.decodeUtf8Lenient name), bytes) : pairs rest
         _ -> []
    in List.sortOn fst . filter (List.isSuffixOf ".json" . fst) . pairs . ByteString.split 0
 

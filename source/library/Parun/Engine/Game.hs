@@ -58,6 +58,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastOrigin as CastOrigin
 import qualified Parun.Types.Cause as Cause
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Combat as Combat
@@ -658,6 +659,7 @@ blankScratch =
       Scratch.throwing = Nothing,
       Scratch.rethrowRequested = False,
       Scratch.thrownBeside = Seq.empty,
+      Scratch.thrownFor = Nothing,
       Scratch.rerolling = Set.empty,
       Scratch.pendingShuffles = Seq.empty,
       Scratch.openSearches = Seq.empty,
@@ -1300,9 +1302,14 @@ currentChoice :: Chosen.Chosen a -> ObjectId.ObjectId -> GameState.GameState -> 
 currentChoice field oid gs = Map.lookup (acquisitionOf oid gs) . objectChoices field =<< lookupObject oid gs
 
 -- | CR 607.2d: "the chosen player" of this object's current abilities
--- (PlayerChoice.ChosenPlayer), Nothing where it chose nobody.
+-- (PlayerChoice.ChosenPlayer), its first, Nothing where it chose nobody.
 chosenPlayerOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
-chosenPlayerOf oid gs = Map.lookup PlayerChoice.ChosenPlayer =<< currentChoice Chosen.Players oid gs
+chosenPlayerOf oid gs = Map.lookup (PlayerChoice.ChosenPlayer ChoiceOrdinal.First) =<< currentChoice Chosen.Players oid gs
+
+-- | CR 607.2d: every player a record of choices holds as "the chosen player",
+-- one per ordinal (Sower of Discord's two).
+chosenPlayersAmong :: Map.Map PlayerChoice.PlayerChoice PlayerId.PlayerId -> Set.Set PlayerId.PlayerId
+chosenPlayersAmong choices = Set.fromList (Maybe.mapMaybe (\ordinal -> Map.lookup (PlayerChoice.ChosenPlayer ordinal) choices) [minBound .. maxBound])
 
 -- | CR 607.5: `change` the choice `field` holds for the abilities acquired as
 -- `acquisition`, on the live object, else on its last known information (CR

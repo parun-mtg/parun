@@ -22,9 +22,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import qualified Data.Text.Encoding as Encoding
 import qualified Data.Traversable as Traversable
-import qualified GHC.Clock as Clock
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Browser as Browser
@@ -33,6 +31,8 @@ import qualified Parun.Browser.Hotseat as Hotseat
 import qualified Parun.Browser.Replay as Replay
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Decks as Decks
+import qualified Parun.Extra.Clock as Clock
+import qualified Parun.Extra.Encoding as Encoding.Extra
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
@@ -384,8 +384,8 @@ lobby shell initial said pending =
             let invited = Lobby.invites current
                 slot (i, name) = case Map.lookup i invited >>= Lobby.guestDeck of
                   Just contents -> pure (Just (Lobby.guestSeat i contents))
-                  Nothing -> traverse (\(held, path) -> (,) held . Encoding.decodeUtf8Lenient <$> ByteString.readFile path) (name >>= \held -> (,) held <$> Map.lookup held files)
-            mineFile <- traverse (\name -> traverse (fmap Encoding.decodeUtf8Lenient . ByteString.readFile) (Map.lookup name files)) (Lobby.mine current)
+                  Nothing -> traverse (\(held, path) -> (,) held . Encoding.Extra.decodeUtf8Lenient <$> ByteString.readFile path) (name >>= \held -> (,) held <$> Map.lookup held files)
+            mineFile <- traverse (\name -> traverse (fmap Encoding.Extra.decodeUtf8Lenient . ByteString.readFile) (Map.lookup name files)) (Lobby.mine current)
             seated <- traverse slot (zip [0 ..] others)
             dealt <- traverse (sideDealtFor shell current) ((:|) <$> ((,) <$> Lobby.mine current <*> Monad.join mineFile) <*> sequenceA seated)
             case dealt of
@@ -426,7 +426,7 @@ connectionClosed = Text.pack "The connection closed: send them the new link."
 
 -- | Each deck's name and its list's text.
 listsOf :: NonEmpty.NonEmpty (Text.Text, FilePath) -> IO (NonEmpty.NonEmpty (Text.Text, Text.Text))
-listsOf = traverse (\(name, path) -> (,) name . Encoding.decodeUtf8Lenient <$> ByteString.readFile path)
+listsOf = traverse (\(name, path) -> (,) name . Encoding.Extra.decodeUtf8Lenient <$> ByteString.readFile path)
 
 -- | The browser once its pasted deck list is imported under the name
 -- typed, and the deck's name once saved: checked (Command.check) once the
@@ -496,7 +496,7 @@ forgetSaved shell name = do
 deckText :: Shell -> Text.Text -> IO (Maybe Text.Text)
 deckText shell name = do
   files <- Maybe.fromMaybe Map.empty . deckFiles <$> IORef.readIORef (loaded shell)
-  traverse (fmap Encoding.decodeUtf8Lenient . ByteString.readFile) (Map.lookup name files)
+  traverse (fmap Encoding.Extra.decodeUtf8Lenient . ByteString.readFile) (Map.lookup name files)
 
 -- | The lobby with what has loaded since: the decks once read, and what
 -- is read of them (catalogued), the lists of the decks chosen among it.
@@ -520,7 +520,7 @@ catalogued shell wanted browsed = do
     (Just byFile, Just files) -> do
       let root = Registry.rootIn Browser.dataRoot
       Traversable.for (filter (\name -> Map.notMember name (DeckBrowser.previews browsed)) wanted) $ \name -> do
-        contents <- maybe (pure Text.empty) (fmap Encoding.decodeUtf8Lenient . ByteString.readFile) (Map.lookup name files)
+        contents <- maybe (pure Text.empty) (fmap Encoding.Extra.decodeUtf8Lenient . ByteString.readFile) (Map.lookup name files)
         pure
           ( name,
             do
@@ -685,7 +685,7 @@ builder shell deck back =
         listed <- IORef.readIORef (loaded shell)
         initial <- case deck >>= \name -> (,) name <$> Map.lookup name files of
           Just (name, path) -> do
-            contents <- Encoding.decodeUtf8Lenient <$> ByteString.readFile path
+            contents <- Encoding.Extra.decodeUtf8Lenient <$> ByteString.readFile path
             pure (Builder.open (if DeckBrowser.isSaved name then Just name else Nothing) (snd (DeckBrowser.describe (titles listed) name)) contents (Builder.new []))
           Nothing ->
             pure
@@ -701,7 +701,7 @@ setCards shell code = do
   listed <- setLists <$> IORef.readIORef (loaded shell)
   read' <- traverse (Exception.try . ByteString.readFile) (Map.lookup code listed)
   pure $ case read' of
-    Just (Right bytes) -> Right (fmap snd (Lobby.entries (Encoding.decodeUtf8Lenient bytes)))
+    Just (Right bytes) -> Right (fmap snd (Lobby.entries (Encoding.Extra.decodeUtf8Lenient bytes)))
     Just (Left problem) -> Left (Text.pack ("The set's cards did not load: " <> Exception.displayException (problem :: Exception.IOException)))
     Nothing -> Left (Text.pack "No such set: " <> code)
 
@@ -1516,7 +1516,7 @@ work shell =
                     Monad.guard (Lobby.playable name)
                     pure (name, path)
                 )
-        texts <- traverse (fmap Encoding.decodeUtf8Lenient . ByteString.readFile) files
+        texts <- traverse (fmap Encoding.Extra.decodeUtf8Lenient . ByteString.readFile) files
         let lists =
               Map.fromList
                 ( do
@@ -1524,7 +1524,7 @@ work shell =
                     Just code <- [Text.stripPrefix (Text.pack "sets/") (Lobby.deckName deckRoot path) >>= Text.stripSuffix (Text.pack "/all")]
                     pure (Decks.setCode code, path)
                 )
-        sets <- DeckBrowser.releasesOf . Encoding.decodeUtf8Lenient <$> ByteString.readFile (Decks.setsPath Browser.dataRoot)
+        sets <- DeckBrowser.releasesOf . Encoding.Extra.decodeUtf8Lenient <$> ByteString.readFile (Decks.setsPath Browser.dataRoot)
         Foldable.for_ (Either.lefts [sets]) $ \problem -> Browser.logLine (Text.pack "The sets did not decode: " <> problem)
         IORef.modifyIORef' (loaded shell) $ \l -> l {deckFiles = Just files, formats = Map.mapMaybe DeckList.formatOf texts, titles = Map.mapMaybe DeckList.nameOf texts, unread = Map.toList files, unchecked = List.sortOn (not . DeckBrowser.isSaved . fst) (Map.toList files), setLists = lists, releases = Either.fromRight Map.empty sets}
       readCards = do
@@ -1551,7 +1551,7 @@ work shell =
                 let (batch, rest) = splitAt 8 (unread now)
                     colours = Lobby.colourIn root byFile
                 read' <- Traversable.for batch $ \(name, path) -> do
-                  contents <- Encoding.decodeUtf8Lenient <$> ByteString.readFile path
+                  contents <- Encoding.Extra.decodeUtf8Lenient <$> ByteString.readFile path
                   size <- Exception.evaluate (Lobby.mainCount contents)
                   shape <- Exception.evaluate (DeckBrowser.curveOf (fmap (uncurry (Lobby.lineOf root byFile)) (Lobby.mainEntries contents)))
                   _ <- Exception.evaluate (Foldable.sum shape)
@@ -1619,7 +1619,7 @@ work shell =
               (Just reg, _ : _) | ready Loading.MkRules -> Just $ do
                 let (batch, rest) = splitAt 1 (unchecked now)
                 found <- Traversable.for batch $ \(name, path) -> do
-                  contents <- Encoding.decodeUtf8Lenient <$> ByteString.readFile path
+                  contents <- Encoding.Extra.decodeUtf8Lenient <$> ByteString.readFile path
                   problems <- if DeckBrowser.isSaved name then fst <$> deckProblems shell reg contents else pure []
                   legal <- legalFormats shell reg contents
                   _ <- Exception.evaluate (Set.size legal)
