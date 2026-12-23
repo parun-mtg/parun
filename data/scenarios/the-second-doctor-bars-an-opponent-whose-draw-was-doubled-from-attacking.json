@@ -162,10 +162,7 @@
     },
     {
       "do": {
-        "Answer": {
-          "prompt": "ChooseNumber",
-          "with": 1
-        }
+        "ChooseOptional": "Exercises"
       },
       "player": "bob",
       "step": "EndStep",
@@ -173,10 +170,7 @@
     },
     {
       "do": {
-        "Answer": {
-          "prompt": "ChooseNumber",
-          "with": 0
-        }
+        "ChooseOptional": "Declines"
       },
       "player": "carol",
       "step": "EndStep",

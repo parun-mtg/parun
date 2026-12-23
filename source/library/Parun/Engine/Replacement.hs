@@ -965,15 +965,6 @@ affected event = case event of
   ProposedEvent.WouldCounter countering -> ([Countering.countered countering], [])
   ProposedEvent.WouldPlaneswalk pid _ -> ([], [pid])
 
--- CR 614.12: does this entry pattern confine itself to its own source ("this
--- permanent"), rather than naming a general subset of permanents that happens
--- to include it? A conjunct of Filter.IsSource is the only atom that confines.
-confinedToSource :: Filter.Type.Filter keyword -> Bool
-confinedToSource pat = case pat of
-  Filter.Type.IsSource -> True
-  Filter.Type.And fs -> Foldable.any confinedToSource fs
-  _ -> False
-
 -- CR 731.3e: does this filter, failing a merged permanent that is a token (CR
 -- 731.2d), still reach the cards among its components? It does when it fails
 -- the permanent only for being a token: the rest of what it names is read off
@@ -1113,14 +1104,14 @@ matchesPrinted viewOf gs event candidate =
         -- does not apply to its own source entering (Conclave Mentor's, Pir's and
         -- Vizier of Remedies's rulings). The scenario
         -- cr-614-12-conclave-mentor-scales-another-creature-s-entering-counters-and-not-its-own
-        -- proves it. `confinedToSource` is the rule's other half, Mowu, Loyal
+        -- proves it. `Filter.confinedToSource` is the rule's other half, Mowu, Loyal
         -- Companion's ruling: the scenario
         -- mowu-enters-with-one-more-plus-one-counter proves it.
         (ReplacementEffect.CounterR (CounterR.MkCounterR pat _ _), ProposedEvent.WouldEnter oid) ->
           not (Map.null (matchingEnteringCounters gs candidate pat oid))
             && matchesController gs candidate (CounterPattern.whose pat) oid
             && matchesFiltered viewOf gs candidate (CounterPattern.onWhat pat) oid
-            && (src /= oid || confinedToSource (CounterPattern.onWhat pat))
+            && (src /= oid || Filter.confinedToSource (CounterPattern.onWhat pat))
         -- CR 109.5 / 111.2: "under YOUR control" and "if YOU would create" --
         -- the tokens' controller and their creator, each against the
         -- candidate's "you". The scenario
@@ -1185,7 +1176,7 @@ matchesPrinted viewOf gs event candidate =
         (ReplacementEffect.EntryR (EntryR.MkEntryR pat rewrite), ProposedEvent.WouldEnter oid) ->
           matchesFiltered viewOf gs candidate pat oid
             && admitsEntry gs oid rewrite
-            && (src /= oid || confinedToSource pat)
+            && (src /= oid || Filter.confinedToSource pat)
         -- CR 614.1e: which permanents turning face up this replacement watches.
         -- The same Filter language the entry arm above uses, and every producer
         -- writes Filter.IsSource -- CR 614.1e's printed wording is always "as
@@ -1979,7 +1970,7 @@ matchesDamagePattern viewOf gs context pat de =
   maybe True (== DamageEvent.kind de) (DamagePattern.whichKind pat)
     && matchesDamageSource viewOf gs context (DamagePattern.whatSource pat) de
     && matchesPrintedRecipient viewOf gs context de pat
-    && maybe True (== DamageEvent.target de) (DamagePattern.whichRecipient pat)
+    && maybe True (Recipient.sameReferent (DamageEvent.target de)) (DamagePattern.whichRecipient pat)
     && maybe True (== DamageEvent.source de) (DamagePattern.whichSource pat)
     && Foldable.all (amountAdmitted gs context de) (DamagePattern.whatAmount pat)
 
@@ -3017,7 +3008,7 @@ instructionRewriteReadsApplier rewrite = case rewrite of
 
 -- CR 614.6: does applying this effect replace a coin flip with a die roll or a
 -- roll with a flip (Pokey, the Scallywagg), so the funnel that proposed one has
--- to carry out the other? Parun.Engine.Event.Core.flipOneCoin keeps such a row out of
+-- to carry out the other? Parun.Engine.Event.Core.proposeFlips keeps such a row out of
 -- the offer on a road that cannot. A CLASSIFICATION of the row, one arm per
 -- constructor and no wildcard, readsApplier's discipline.
 substitutesAction :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
@@ -3772,8 +3763,8 @@ entryMembers gs arriving seated =
 outsideReaches :: GameState.GameState -> Set.Set ObjectId.ObjectId -> Bool
 outsideReaches gs arriving =
   let general effect = case effect of
-        ReplacementEffect.EntryR (EntryR.MkEntryR matching _) -> not (confinedToSource matching)
-        ReplacementEffect.CounterR (CounterR.MkCounterR pat _ _) -> not (confinedToSource (CounterPattern.onWhat pat))
+        ReplacementEffect.EntryR (EntryR.MkEntryR matching _) -> not (Filter.confinedToSource matching)
+        ReplacementEffect.CounterR (CounterR.MkCounterR pat _ _) -> not (Filter.confinedToSource (CounterPattern.onWhat pat))
         _ -> False
       printed (_, (source, _, effect)) = not (Set.member source arriving) && general effect
    in Foldable.any (general . ActiveReplacement.effect) (StoredEffects.replacements (GameState.stored gs))
@@ -4588,7 +4579,9 @@ splitDamage covered event = case event of
 -- docs/decisions/whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md.
 --
 -- Keyed on the whole event but its amount, so two events merge only when their
--- source, their recipient, their kind and every CR 702 deal-time rider agree --
+-- source, their recipient (the player or object, whichever tag names it: the
+-- scenario hungry-flames-naming-one-creature-planeswalker-twice-deals-one-damage-event),
+-- their kind and every CR 702 deal-time rider agree --
 -- the source among them, so this could not merge two dealers' damage even if it
 -- were handed some. The first occurrence keeps its place: the batch's order is
 -- the order its events are offered in when CR 615.7 asks which of them a shield
@@ -4632,7 +4625,7 @@ oneEventPerRecipient = fmap fst . oneThreadPerRecipient (\_ _ -> Set.empty) . fm
 -- 616.1 loop, so a flat bonus there applies once.
 oneThreadPerRecipient :: (Bool -> DamageEvent.DamageEvent -> Set.Set CandidateId.CandidateId) -> [DamageThread] -> [DamageThread]
 oneThreadPerRecipient perPlayer threads =
-  let key event = event {DamageEvent.amount = 0}
+  let key event = event {DamageEvent.amount = 0, DamageEvent.target = Recipient.referent (DamageEvent.target event)}
       sharing event = filter (\(other, _) -> key other == key event) threads
       join thread = case sharing (fst thread) of
         parts@(_ : _ : _) ->
@@ -5596,6 +5589,10 @@ type Tally = ([Prevention.Prevention], [Passage])
 
 type Passage = (CandidateId.CandidateId, DamageEvent.DamageEvent)
 
+-- One source's damage to one player or object, whichever tag names it.
+sameHit :: DamageEvent.DamageEvent -> DamageEvent.DamageEvent -> Bool
+sameHit a b = DamageEvent.source a == DamageEvent.source b && Recipient.sameReferent (DamageEvent.target a) (DamageEvent.target b)
+
 -- CR 702.64b / 615.10: what is left of a PreventUpTo row's ceiling for this
 -- event's source and recipient (every recipient, for a CeilingSpan.AcrossRecipients
 -- row), given what the row has prevented of it earlier
@@ -5610,7 +5607,7 @@ ceilingLeft gs (earlier, _) candidate event = case (ReplacementCandidate.effect 
     DamageRewrite.PreventUpTo span_ quantity ->
       let ceiling_ = Integer.toNaturalSaturating (rowQuantity gs candidate quantity)
           recipients byRecipient = case span_ of
-            CeilingSpan.EachRecipient -> Maybe.maybeToList (Map.lookup (DamageEvent.target de) byRecipient)
+            CeilingSpan.EachRecipient -> Recipient.atReferent (DamageEvent.target de) byRecipient
             CeilingSpan.AcrossRecipients -> Map.elems byRecipient
           spent =
             Foldable.sum
@@ -5647,7 +5644,7 @@ floorLeft (_, passed) candidate event = case (ReplacementCandidate.effect candid
     DamageRewrite.PreventAllBut surviving ->
       let through =
             Foldable.sum
-              (fmap (\(_, earlier) -> DamageEvent.amount earlier) (filter (\(by, earlier) -> (by == ReplacementCandidate.identity candidate) && (DamageEvent.source earlier == DamageEvent.source de) && (DamageEvent.target earlier == DamageEvent.target de)) passed))
+              (fmap (\(_, earlier) -> DamageEvent.amount earlier) (filter (\(by, earlier) -> (by == ReplacementCandidate.identity candidate) && sameHit earlier de) passed))
        in Just (surviving - min surviving through)
     DamageRewrite.PreventAll -> Nothing
     DamageRewrite.PreventRemovingShieldCounter -> Nothing
@@ -5677,10 +5674,10 @@ halfLeft rounding (earlier, passed) candidate de =
           ( do
               prevention <- earlier
               Monad.guard (mine (Prevention.by prevention))
-              Just n <- [Map.lookup (DamageEvent.target de) =<< Map.lookup (DamageEvent.source de) (Prevention.amounts prevention)]
-              pure n
+              Just byRecipient <- [Map.lookup (DamageEvent.source de) (Prevention.amounts prevention)]
+              Recipient.atReferent (DamageEvent.target de) byRecipient
           )
-      through = Foldable.sum (fmap (DamageEvent.amount . snd) (filter (\(by, e) -> mine by && DamageEvent.source e == DamageEvent.source de && DamageEvent.target e == DamageEvent.target de) passed))
+      through = Foldable.sum (fmap (DamageEvent.amount . snd) (filter (\(by, e) -> mine by && sameHit e de) passed))
       whole = stopped + through + DamageEvent.amount de
       half = case rounding of
         Rounding.Up -> div (whole + 1) 2
@@ -5696,7 +5693,7 @@ passageBy :: ReplacementCandidate.ReplacementCandidate -> ProposedEvent.Proposed
 passageBy candidate before after = case (ReplacementCandidate.effect candidate, before) of
   (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ optional _), ProposedEvent.WouldDealDamage de)
     | tallied rewrite || takesWhole rewrite || optional ->
-        Just (ReplacementCandidate.identity candidate, de {DamageEvent.amount = maybe 0 DamageEvent.amount (Monad.mfilter ((== DamageEvent.target de) . DamageEvent.target) (after >>= asDamageEvent))})
+        Just (ReplacementCandidate.identity candidate, de {DamageEvent.amount = maybe 0 DamageEvent.amount (Monad.mfilter (Recipient.sameReferent (DamageEvent.target de) . DamageEvent.target) (after >>= asDamageEvent))})
   _ -> Nothing
 
 -- CR 615.1a: what this optional row's controller already answered for this
@@ -5716,8 +5713,8 @@ earlierAnswer (earlier, passed) candidate event = case (ReplacementCandidate.eff
   (ReplacementEffect.DamageR r, ProposedEvent.WouldDealDamage de)
     | DamageR.optional r ->
         let mine = (== ReplacementCandidate.identity candidate)
-            prevented = Foldable.any (\prevention -> mine (Prevention.by prevention) && Maybe.isJust (Map.lookup (DamageEvent.target de) =<< Map.lookup (DamageEvent.source de) (Prevention.amounts prevention))) earlier
-            passages = fmap (DamageEvent.amount . snd) (filter (\(by, e) -> mine by && DamageEvent.source e == DamageEvent.source de && DamageEvent.target e == DamageEvent.target de) passed)
+            prevented = Foldable.any (\prevention -> mine (Prevention.by prevention) && Foldable.any (not . Foldable.null . Recipient.atReferent (DamageEvent.target de)) (Map.lookup (DamageEvent.source de) (Prevention.amounts prevention))) earlier
+            passages = fmap (DamageEvent.amount . snd) (filter (\(by, e) -> mine by && sameHit e de) passed)
             -- CR 614.9: a passage of 0 is an optional redirection that moved
             -- all of it (`passageBy`).
             redirected = Foldable.elem 0 passages

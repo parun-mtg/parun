@@ -766,8 +766,8 @@ placePendingTriggersGiven given boards = do
       -- merged into the one batch below: placing them after the ordered batch
       -- would make them resolve first, by the engine's choice rather than the
       -- player's.
-      sourceless = Monarch.abilities gs <> Initiative.abilities gs <> Speed.abilities gs <> Rad.abilities gs <> Planechase.abilities gs
-      inherent = Trigger.inherentTriggers (fmap (\(pid, ability) -> (TriggerSource.Sourceless, pid, ability)) sourceless <> Dungeon.abilities gs) logged gs
+      sourceless board = Monarch.abilities board <> Initiative.abilities board <> Speed.abilities board <> Rad.abilities board <> Planechase.abilities board
+      inherent = Trigger.inherentTriggers (\board -> fmap (\(pid, ability) -> (TriggerSource.Sourceless, pid, ability)) (sourceless board) <> Dungeon.abilities board) logged gs
   -- The CR 603.10a look-back in Event.eventTriggers, over the same grouped
   -- snapshot inherentTriggers took.
   -- Not in the `let` because it can ASK -- CR 603.7b's second sentence is a

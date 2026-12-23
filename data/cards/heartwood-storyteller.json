@@ -62,51 +62,26 @@
                   {
                     "effects": [
                       {
-                        "type": "ForEach",
+                        "type": "Draw",
                         "value": {
-                          "body": [
-                            {
-                              "type": "ChooseNumber",
-                              "value": {
-                                "chooser": {
-                                  "type": "InSlot",
-                                  "value": "player"
-                                },
-                                "slot": "number",
-                                "upTo": {
-                                  "type": "Literal",
-                                  "value": 1
-                                }
-                              }
-                            },
-                            {
-                              "type": "Draw",
-                              "value": {
-                                "player": {
-                                  "type": "InSlot",
-                                  "value": "player"
-                                },
-                                "quantity": {
-                                  "type": "InSlot",
-                                  "value": "number"
-                                }
-                              }
-                            }
-                          ],
-                          "individually": true,
-                          "ref": {
-                            "type": "Players",
-                            "value": {
-                              "players": {
-                                "type": "EachPlayerExcept",
-                                "value": "thatPlayer"
-                              }
-                            }
+                          "player": {
+                            "type": "EachInSlot",
+                            "value": "thoseWhoMay"
                           },
-                          "slot": "player"
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          }
                         }
                       }
-                    ]
+                    ],
+                    "optionality": {
+                      "type": "Optional",
+                      "value": {
+                        "type": "EachPlayerExcept",
+                        "value": "thatPlayer"
+                      }
+                    }
                   }
                 ]
               }

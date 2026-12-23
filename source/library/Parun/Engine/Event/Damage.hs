@@ -261,7 +261,7 @@ alsoDealt gs candidate de = case ReplacementCandidate.effect candidate of
 movedDamage :: ProposedEvent.ProposedEvent -> ProposedEvent.ProposedEvent -> Maybe DamageEvent.DamageEvent
 movedDamage before after = case (before, after) of
   (ProposedEvent.WouldDealDamage old, ProposedEvent.WouldDealDamage new)
-    | DamageEvent.target new /= DamageEvent.target old -> Just new
+    | not (Recipient.sameReferent (DamageEvent.target new) (DamageEvent.target old)) -> Just new
   _ -> Nothing
 
 -- CR 120.8: a damage event an amount rewrite left at 0 is no event at all, so

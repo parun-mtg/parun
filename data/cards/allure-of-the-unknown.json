@@ -53,14 +53,23 @@
               {
                 "effects": [
                   {
+                    "type": "ChoosePlayer",
+                    "value": {
+                      "scope": {
+                        "type": "Opponent"
+                      },
+                      "slot": "opponent"
+                    }
+                  },
+                  {
                     "type": "MoveToZone",
                     "value": {
                       "ref": {
                         "type": "ChosenCardFromAmong",
                         "value": {
                           "chooser": {
-                            "type": "Relative",
-                            "value": "Opponent"
+                            "type": "InSlot",
+                            "value": "opponent"
                           },
                           "filter": {
                             "type": "Not",
@@ -98,8 +107,8 @@
                     "type": "OfferCast",
                     "value": {
                       "caster": {
-                        "type": "Relative",
-                        "value": "Opponent"
+                        "type": "InSlot",
+                        "value": "opponent"
                       },
                       "offer": {
                         "withoutPayingManaCost": true

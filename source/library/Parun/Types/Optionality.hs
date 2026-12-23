@@ -55,6 +55,8 @@ data Optionality
     -- The MayPass is AllSeatsFirst, CR 608.2e's order, unless a ruling has each
     -- seat decide and act in turn: Círdan the Shipwright's of 2023-06-16, proved
     -- by Parun.VoteSpec's "CR 101.4b each seat with no votes decides and puts its
-    -- card before the next seat is asked".
+    -- card before the next seat is asked"; or has the first acceptance end the
+    -- asking: Sin Prodder's of 2016-04-08, proved by the scenario
+    -- sin-prodder-stops-asking-once-an-opponent-accepts.
     Optional PlayerRef.PlayerRef MayPass.MayPass
   deriving (Eq, Ord, Show)

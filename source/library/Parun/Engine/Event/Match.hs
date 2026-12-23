@@ -937,11 +937,11 @@ removalAdmitted admits removal = case admits of
 -- leaving with its owner is no such crossing (Game.leftItsZone).
 --
 -- Batching is not read here, `leaves`' reason.
-leavesZone :: Maybe GameState.GameState -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> (LeavesZoneTrigger.LeavesZoneTrigger -> Bool) -> LeavesZoneTrigger.LeavesZoneTrigger -> GameEvent.GameEvent -> Bool
-leavesZone before board gs bearer you admitsTurn t event =
+leavesZone :: Maybe GameState.GameState -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> (LeavesZoneTrigger.LeavesZoneTrigger -> Bool) -> LeavesZoneTrigger.LeavesZoneTrigger -> GameEvent.GameEvent -> Bool
+leavesZone before board atEvent gs bearer you admitsTurn t event =
   let seen revealed = case LeavesZoneTrigger.card t of
         ActingPermanent.Self -> True
-        ActingPermanent.Matching _ -> standsThrough board gs bearer || revealed
+        ActingPermanent.Matching _ -> standsThrough board atEvent bearer || revealed
    in case event of
         GameEvent.Moved m
           | ZoneChange.from (Moved.change m) == LeavesZoneTrigger.from t,
@@ -1024,7 +1024,7 @@ putIntoZone context board atEvent before gs bearer you admitsTurn t event =
       watched revealed zc = case PutIntoZoneTrigger.card t of
         ActingPermanent.Self -> ZoneChange.object zc == bearer
         ActingPermanent.Matching f ->
-          (standsThrough board gs bearer || revealed)
+          (standsThrough board atEvent bearer || revealed)
             && (putIntoZoneLooksBack t || ZoneChange.departed zc /= bearer)
             && let arrived = ZoneChange.object zc
                 in maybe False (\view -> Filter.matches context view f) (Projection.viewWithLastKnown arrived gs arrived)
@@ -1034,12 +1034,12 @@ putIntoZone context board atEvent before gs bearer you admitsTurn t event =
         _ -> False
 
 -- CR 603.10 / 113.6p: did the bearer stand through the event -- on the board
--- immediately after it, or a command-zone object whose abilities function
--- there (PlayerEffect.commandCarrier), which no such move takes away?
+-- immediately after it, or in the command zone of `atEvent`, the game filed
+-- after it, with abilities that function there (PlayerEffect.commandCarrier)?
 -- data/scenarios/planechase/the-dark-barony-sees-a-discarded-nonblack-card.json
 -- is the proof of the second.
 standsThrough :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> ObjectId.ObjectId -> Bool
-standsThrough board gs bearer = Map.member bearer board || PlayerEffect.commandCarrier bearer gs
+standsThrough board atEvent bearer = Map.member bearer board || PlayerEffect.commandCarrier bearer atEvent
 
 -- CR 603.10a's third and fourth families for a card leaving a zone: a card
 -- leaving a graveyard, or one put into a hand or library (CR 400.2's hidden
@@ -1463,7 +1463,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                 (_, Just damaged) -> maybe False (Foldable.elem damaged) (namedIn (damagerContext ev) ref)
               DamageRecipient.Permanent cardType qualifier ->
                 let dealt = Filter.dealtTargetsContext (DamageEvent.dealtByTargets ev) bearerContext {Filter.boundAmounts = Map.insert Binding.eventAmount amount (Filter.boundAmounts bearerContext)}
-                 in Set.member cardType (Projection.damagedCardTypes gs target)
+                 in Set.member cardType (DamageEvent.recipientCardTypes ev)
                       && maybe False (\oid -> maybe False (\view -> Filter.matches dealt (Count.lastZoned gs oid view) qualifier) (Event.Binding.postEventView board atEvent gs oid)) (Recipient.objectOf target)
    in case cond of
         TriggerCondition.Enters t -> enters bearerContext board atEvent gs bearer you t event
@@ -1490,12 +1490,10 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- and Akki does not flip" proves the relation, and data/scenarios/event-trigger's
         -- "Teysa ignores combat damage dealt to another player" a bystander's.
         --
-        -- A permanent recipient's card type is read off Projection.damagedCardTypes
-        -- rather than a Recipient.ToCreature test: the tag is the classification made
-        -- where the recipient was built, so an attacked permanent that is a
-        -- planeswalker and a creature is still dealt damage as a creature, and the tag
-        -- is unioned in, CR 608.2h's last known information for a recipient the damage
-        -- killed.
+        -- A permanent recipient's card types are the ones stamped on the event as
+        -- the damage was dealt (DamageEvent.recipientCardTypes), since state-based
+        -- actions may have moved it by now (CR 603.10). Scenario
+        -- psychic-frog-draws-for-a-creature-planeswalker-its-combat-damage-killed.
         TriggerCondition.DealsDamage watched -> case event of
           GameEvent.DamageDealt ev ->
             damageBy (Filter.withDealtTargets (ProjectionView.viewOfRecipient (Event.Binding.postEventView board atEvent gs) gs) ev) (DamageTrigger.actor watched) (DamageEvent.source ev)
@@ -1763,7 +1761,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
           blocks bearerContext board atEvent gs t event
             && maybe True (Condition.holds (Projection.viewWithLastKnownAnywhere atEvent) bearerContext atEvent bearer) (BlockTrigger.while t)
         TriggerCondition.Leaves t -> leaves bindings bearerContext beforeEvent gs bearer you t event
-        TriggerCondition.LeavesZone t -> leavesZone beforeEvent board gs bearer you (admitsTurn . LeavesZoneTrigger.scope) t event
+        TriggerCondition.LeavesZone t -> leavesZone beforeEvent board atEvent gs bearer you (admitsTurn . LeavesZoneTrigger.scope) t event
         TriggerCondition.PutIntoZone t -> putIntoZone bearerContext board atEvent beforeEvent gs bearer you (admitsTurn . PutIntoZoneTrigger.scope) t event
         -- CR 603.2c's batch reading of DealsDamage's damage to a player (Pia Nalaar,
         -- Chief Mechanic's "whenever ONE OR MORE artifact creatures you control deal

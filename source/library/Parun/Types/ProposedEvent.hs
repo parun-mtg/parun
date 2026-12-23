@@ -231,7 +231,7 @@ data ProposedEvent
     WouldPerform PlayerInstruction.PlayerInstruction (Maybe ObjectId.ObjectId) PlayerId.PlayerId Natural.Natural
   | -- | CR 705.1 / 706.1 / 614.1a: this player would be instructed to flip
     -- coins or roll dice, as Parun.Types.Throw describes. Raised by
-    -- Parun.Engine.Event.Core.flipOneCoin once per coin and by
+    -- Parun.Engine.Event.Core.proposeFlips once per coin and by
     -- Parun.Engine.Event.Propose.proposeDiceRoll once per roll instruction, the one
     -- funnel each kind goes through.
     --

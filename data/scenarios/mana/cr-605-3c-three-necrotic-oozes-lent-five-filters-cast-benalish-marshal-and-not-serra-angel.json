@@ -1,0 +1,108 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ashnod's Altar",
+            "label": "ashnods1",
+            "ready": true
+          },
+          {
+            "card": "Necrotic Ooze",
+            "label": "necrotic1",
+            "ready": true
+          },
+          {
+            "card": "Necrotic Ooze",
+            "label": "necrotic2",
+            "ready": true
+          },
+          {
+            "card": "Necrotic Ooze",
+            "label": "necrotic3",
+            "ready": true
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Prismite"
+          },
+          {
+            "card": "Signpost Scarecrow"
+          },
+          {
+            "card": "Crossroads Candleguide"
+          },
+          {
+            "card": "Prismite"
+          },
+          {
+            "card": "Prismite"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Benalish Marshal",
+            "label": "spell"
+          },
+          {
+            "card": "Serra Angel",
+            "label": "spell1"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 605.3c three Necrotic Oozes lent five filters each beside Ashnod's Altar cast Benalish Marshal and not Serra Angel",
+  "note": "The Altar's six colorless are three colored mana, or four with two of them colored. Answered quickly: filters alike are counted rather than named, so no board tries every set of them left open as an Ooze is sacrificed.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $spell",
+            "ActivateManaAbility $ashnods1",
+            "ActivateManaAbility $necrotic1",
+            "ActivateManaAbility $necrotic2",
+            "ActivateManaAbility $necrotic3"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

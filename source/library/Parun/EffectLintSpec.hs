@@ -741,13 +741,13 @@ phasePatternOffends replacement = case replacement of
 -- silently wrong:
 --
 -- - DrawInstead on anything but a scry. A flip has no road for "it does not
---   happen" (CR 614.6) -- Event.flipOneCoin flips one coin anyway -- and a draw
+--   happen" (CR 614.6) -- Event.proposeFlips flips one coin anyway -- and a draw
 --   instruction replaced by a draw instruction re-proposes itself through a fresh
 --   CR 616.1 loop, where CR 614.5 no longer keeps the row off it.
 -- - A scaling that can settle at zero (Subtract, Halve, Multiply 0). A scry 0
 --   still asks and records CR 701.22d's event, where CR 701.22b says no scry
 --   happens, and a flip of no coins asks for one.
--- - RollD20Instead on anything but a flip. Only Event.flipOneCoin reads a roll
+-- - RollD20Instead on anything but a flip. Only Event.proposeFlips reads a roll
 --   back as what it replaced; any other funnel would perform its instruction
 --   anyway.
 -- - ReturnSourceInstead on anything but a learn. Only Retriever Phoenix prints
@@ -6635,8 +6635,8 @@ boundPlurally effect = case effect of
   -- ever the singular shape -- not even for "destroy target creature".
   Effect.Destroy (Destroy.MkDestroy _ _ _ mBuried mPermanents) ->
     Maybe.maybeToList mBuried <> foldMap (pure . Resolve.destroyedPermanentsSlot) mPermanents
-  -- CR 705's per-object coins: Parun.Engine.Resolve's FlipCoin arm binds
-  -- either side's objects as a group however few, the destruction's shape.
+  -- CR 705's per-owner coins: Parun.Engine.Resolve's FlipCoin arm binds
+  -- either side's owners as a group however few, the destruction's shape.
   Effect.FlipCoin flipCoin | Maybe.isJust (FlipCoin.each flipCoin) -> FlipCoin.slot flipCoin : Maybe.maybeToList (FlipCoin.misses flipCoin)
   -- CR 701.9's look-back slot, the destruction's shape and for its
   -- reason: the counted discard's arm binds the group however few cards

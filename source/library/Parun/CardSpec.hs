@@ -7730,6 +7730,37 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (Foldable.null (cardsWith (holds sequentialAction)))) "the pool holds a loop whose body cannot be processed simultaneously"
     Spec.assertEqWith s "CR 608.2f every such loop states it" (cardsWith owes) []
     Spec.assertEqWith s "CR 608.2f no other loop does" (cardsWith stray) []
+  -- CR 101.4 / 608.2e: a loop over several players makes each choice for every
+  -- member before it acts, but only a choice that is an instruction of its own
+  -- (Parun.Engine.Children.choosesOnly). One made inside the action is made as
+  -- that member acts, showing the next player a card CR 101.4a keeps hidden: so
+  -- one instruction names all the players instead (Show and Tell), and a number
+  -- to draw is chosen in a loop ahead of the drawing one (Indentured Djinn).
+  -- Diminishing Returns is the exception, by its ruling of 2016-06-08; a loop
+  -- with a printed starting player goes one at a time by its text (Eureka).
+  Spec.it s "no loop over players hides a choice inside its action" $ do
+    ps <- S.allPrintings s corpus
+    let loopsOf face = Maybe.mapMaybe (\effect -> case effect of Effect.ForEach loop -> Just loop; _ -> Nothing) (cardResolutionEffects face)
+        overSeveral loop =
+          Maybe.isNothing (ForEach.startingWith loop) && case ForEach.ref loop of
+            ObjectRef.Players who -> case PlayersWho.players who of
+              PlayerRef.Relative PlayerRelation.You -> False
+              PlayerRef.Relative _ -> True
+              PlayerRef.EachPlayerExcept _ -> True
+              _ -> False
+            _ -> False
+        fromHand effect =
+          case effect of
+            Effect.Discard (Discard.Counted _) -> True
+            Effect.Discard (Discard.AnyNumber _) -> True
+            _ -> False
+            || Foldable.any (\ref -> case ref of ObjectRef.ChosenCardInHand _ -> True; _ -> False) (Resolve.effectObjectRefs effect)
+        bodyOf = Foldable.concatMap effectWithNested . Children.loopBodies
+        choosesInHand loop = overSeveral loop && Foldable.any fromHand (bodyOf loop)
+        numbersADraw loop = overSeveral loop && Foldable.any (\effect -> case effect of Effect.ChooseNumber _ -> True; _ -> False) (bodyOf loop) && Foldable.any (\effect -> case effect of Effect.Draw _ -> True; _ -> False) (bodyOf loop)
+        cardsWith p = fmap (S.nameOf . Printing.card) (filter (anyFace (Foldable.any p . loopsOf) . Printing.card) ps)
+    Spec.assertEqWith s "CR 101.4a no loop chooses a card in hand as it acts" (cardsWith choosesInHand) []
+    Spec.assertEqWith s "CR 608.2e no loop but Diminishing Returns' chooses a number as it draws" (cardsWith numbersADraw) [CardName.MkCardName (Text.pack "Diminishing Returns")]
   -- The REJECTING direction, against printed Auras restated rather than card
   -- files, as the hand-action lint below does it. Filter.IsBound is the atom, since
   -- BoundSlots.boundSlots is one of the three folds targetSlotSlots joins.
@@ -7824,15 +7855,16 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (stripsHandAbilities (reaching (Affected.MatchingAnywhere (Filter.Type.HasCardType CardType.Land)))) "lands in every zone losing all abilities is rejected"
     Spec.assertBool s (not (stripsHandAbilities (reaching (Affected.Matching (Filter.Type.And []))))) "permanents losing all abilities is accepted"
     Spec.assertBool s (stripsHandAbilities landSubtype) "CR 305.7 a land type set in every zone is rejected"
-  -- Parun.Types.FlipCoin's `each` gives each object one coin by one flipper;
-  -- several coins an object, or several flippers, would leave unsaid which coin
-  -- is the object's. No printed card writes either.
-  Spec.it s "a per-object coin flip is one coin by its controller" $ do
+  -- Parun.Types.FlipCoin's `each` gives each object or player one coin by one
+  -- flipper; several coins an owner, or several flippers save where each flips
+  -- their own (Goblin Assassin), would leave unsaid which coin is the owner's.
+  -- No printed card writes either.
+  Spec.it s "a per-owner coin flip is one coin, by its controller or by its owner" $ do
     let offends effect = case effect of
-          Effect.FlipCoin flipCoin -> Maybe.isJust (FlipCoin.each flipCoin) && (FlipCoin.count flipCoin /= FlipCoin.defaultCount || FlipCoin.flipper flipCoin /= FlipCoin.defaultFlipper)
+          Effect.FlipCoin flipCoin -> Maybe.isJust (FlipCoin.each flipCoin) && (FlipCoin.count flipCoin /= FlipCoin.defaultCount || (FlipCoin.flipper flipCoin /= FlipCoin.defaultFlipper && FlipCoin.each flipCoin /= Just FlipCoin.eachFlipper))
           _ -> False
         offenders = fmap fst (filter (Foldable.any (Foldable.any offends . surveyedAuthoredEffects) . snd) pool)
-    Spec.assertEqWith s "no card flips a per-object coin otherwise" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "no card flips a per-owner coin otherwise" (fmap (S.nameOf . Printing.card) offenders) []
     rakdos <- S.printingOf s registry "Rakdos, the Showstopper"
     let flips = do
           Effect.FlipCoin flipCoin <- cardAuthoredEffects (S.combinedFace rakdos)

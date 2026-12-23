@@ -190,7 +190,8 @@ belowMaxSpeed =
 -- | CR 702.179d: the speed increase, paired with each player who has it, for
 -- Parun.Engine.Event.Trigger.inherentTriggers. "Associated with a player having
 -- 1 or more speed" and "controlled by that player", so a player CR 704.5aa has
--- not yet reached has no such ability.
+-- not yet reached has no such ability: inherentTriggers asks the game filed
+-- after the event.
 --
 -- "During your turn" is the condition's own scope (Event.Match's LifeChanges
 -- arm), "if your speed is less than 4" is CR 603.4's check

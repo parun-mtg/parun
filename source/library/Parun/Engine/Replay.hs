@@ -968,7 +968,7 @@ defaultAnswer p = case p of
   -- coin flipped is ChooseDieResult's posture, and unlike the two answers above
   -- it is read off the candidates rather than fixed, so it cannot name a face
   -- nothing came up.
-  Prompt.ChooseCoinResult _ _ candidates -> NonEmpty.head candidates
+  Prompt.ChooseCoinResult _ _ candidates _ _ -> NonEmpty.head candidates
   Prompt.ChooseAction _ _ actions -> case actions of
     h : _ -> h
     [] -> Action.Pass
