@@ -4644,7 +4644,8 @@ resolveLifeGainSpent settle spent cause pid n =
           outcome <- applyReplacementsIn settle board Set.empty spent (ProposedEvent.WouldGainLife cause pid n)
           pure (maybe 0 snd (outcome >>= Replacement.asLifeGain))
 
--- CR 705.1's flips, one for each of `calls`, made at once by one player. The
+-- CR 705.1's flips, one for each of `calls`, made at once by one player, each
+-- beside the object or player it is for, which every question over it names. The
 -- ONE road every flip in the engine takes: Parun.Engine.Event.Propose's
 -- `flipTogether`, for the coins an instruction or a cost flips
 -- (Karplusan Minotaur), and `flipOneCoin`, for the
@@ -4669,7 +4670,7 @@ resolveLifeGainSpent settle spent cause pid n =
 --
 -- `calls` holds the face the flipper called, where the instruction is CR 705.2's
 -- win/lose kind; `flipSettled` makes the CR 705.1 event with the outcome it
--- gives, recorded here as each throw's last step. `owned` is `flipSettled`'s.
+-- gives, recorded here as each throw's last step.
 --
 -- Where CR 614.6 replaced a flip with a die roll (Pokey, the Scallywagg), the
 -- face is the one that roll is read as, Nothing for a result outside Pokey's
@@ -4684,9 +4685,9 @@ resolveLifeGainSpent settle spent cause pid n =
 -- `flipSettled`), which this module cannot reach. A road with no thrower
 -- carries Nothing, and the substitution is then kept out of CR 616.1's offer
 -- through Replacement.allocatedOut, a share of 0 in the loop's allowances.
-proposeFlips :: Settle.Settle -> PlayerId.PlayerId -> Bool -> [Maybe CoinFace.CoinFace] -> [StatedFlip.StatedFlip] -> Game.Type.Game [Game.Type.Game (LandedThrow.LandedThrow [(Natural.Type.Natural, (Maybe CoinFace.CoinFace, Bool))])]
-proposeFlips settle pid owned calls stated = do
-  proposals <- Traversable.for (zip [0 ..] calls) $ \(place, called) -> do
+proposeFlips :: Settle.Settle -> PlayerId.PlayerId -> [(Maybe Recipient.Recipient, Maybe CoinFace.CoinFace)] -> [StatedFlip.StatedFlip] -> Game.Type.Game [Game.Type.Game (LandedThrow.LandedThrow [(Natural.Type.Natural, (Maybe CoinFace.CoinFace, Bool))])]
+proposeFlips settle pid calls stated = do
+  proposals <- Traversable.for (zip [0 ..] calls) $ \(place, (member, called)) -> do
     gs <- State.get
     let proposed = Throw.MkThrow {Throw.thrower = pid, Throw.kind = ThrowKind.Coins, Throw.units = Seq.singleton 1, Throw.ignored = 0, Throw.instead = False}
         kept :: Replacement.Allowances
@@ -4695,22 +4696,22 @@ proposeFlips settle pid owned calls stated = do
           Nothing ->
             Map.fromList
               (fmap (\c -> (ReplacementCandidate.identity c, (0, 0, 0))) (filter (Replacement.substitutesAction . ReplacementCandidate.effect) (Replacement.applicable (Projection.replacementsAffecting gs) Nothing gs (ProposedEvent.WouldThrow proposed))))
-    (outcome, _, _, _, _, _, _, _) <- applyReplacementsFully Settle.none Nothing Set.empty kept Set.empty (ProposedEvent.WouldThrow proposed)
+    (outcome, _, _, _, _, _, _, _) <- Throwing.throwingFor member (applyReplacementsFully Settle.none Nothing Set.empty kept Set.empty (ProposedEvent.WouldThrow proposed))
     -- A cancelled flip is unreachable: Parun.EffectLintSpec's "no card pairs an
     -- instruction with a rewrite the engine cannot carry out" admits
     -- InstructionRewrite.DrawInstead on a scry alone. A row that cancelled a
     -- flip would be WRONG here, not merely defended against -- CR 614.6's flip
     -- would not happen, and this still flips one coin.
-    pure (place, called, Maybe.fromMaybe proposed (outcome >>= Replacement.asThrow))
+    pure (place, (member, Maybe.fromMaybe proposed (outcome >>= Replacement.asThrow), called))
   let rolls = do
-        (place, _, settled) <- proposals
+        (place, (member, settled, _)) <- proposals
         ThrowKind.Dice _ <- [Throw.kind settled]
         Just thrower <- [Settle.throwRecorded settle]
-        pure (place, thrower settled)
+        pure (place, Throwing.throwingFor member (fmap (Throwing.belonging member) (thrower settled)))
       rolled = Set.fromList (fmap fst rolls)
       -- A roll with no thrower is unreachable, `kept` above being what keeps it
       -- out; were it reached, its units would be flipped as coins.
-      flips = filter (\(place, _, _) -> Set.notMember place rolled) proposals
+      flips = filter (\(place, _) -> Set.notMember place rolled) proposals
       -- Exactly one face: a flip names one coin, and every unit a row adds
       -- comes with an ignore (Parun.Types.Throw).
       read_ faces = case faces of
@@ -4720,10 +4721,10 @@ proposeFlips settle pid owned calls stated = do
     if Foldable.null flips
       then pure []
       else do
-        land <- Flip.flipSettled (Settle.reflipWindow settle) pid owned stated (fmap (\(_, called, settled) -> (settled, called)) flips)
+        land <- Flip.flipSettled (Settle.reflipWindow settle) pid stated (fmap snd flips)
         pure . pure . flip fmap land . LandedThrow.finishing $ \faces -> do
           Foldable.for_ (Foldable.concat faces) (\(_, _, flipped) -> State.modify' (Record.recordEvent flipped))
-          pure (zip (fmap (\(place, _, _) -> place) flips) (fmap read_ faces))
+          pure (zip (fmap fst flips) (fmap read_ faces))
   pure (coins <> fmap (\(place, land) -> fmap (LandedThrow.finishing (\results -> pure [(place, (Flip.faceOfRoll results, False))])) land) rolls)
 
 -- | One coin nobody calls, on its own (`proposeFlips`).
@@ -4739,7 +4740,7 @@ flipOneCoin settle mFlipper stated = case mFlipper of
     face <- Game.ask Prompt.FlipCoin
     pure (Just (Maybe.fromMaybe face (Coin.statedFace stated)))
   Just pid -> do
-    settled <- proposeFlips settle pid False [Nothing] stated >>= Throwing.together
+    settled <- proposeFlips settle pid [(Nothing, Nothing)] stated >>= Throwing.together
     pure (Maybe.listToMaybe (Foldable.concat settled) >>= fst . snd)
 
 -- CR 614.1a: an InstructionR's or a PerformerR's rewrite of a WouldPerform,

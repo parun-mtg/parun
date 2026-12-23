@@ -1277,15 +1277,23 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (button "Your Wall of Fortune 0/4: die 1, showing 2" modifiers) "the first die"
     Spec.assertBool s (button "Your Wall of Fortune 0/4: die 2, showing 2" modifiers) "the second die, showing the same number"
     Spec.assertBool s (button "A rule: the whole roll" modifiers) "the whole roll"
-    let rethrow = shown (Prompt.Rethrow alice S.alice (ThrowResult.DieCameUp 2 :| [ThrowResult.DieCameUp 3]) 1 Nothing)
+    let rethrow = shown (Prompt.Rethrow alice S.alice (fmap ((,) Nothing) (ThrowResult.DieCameUp 2 :| [ThrowResult.DieCameUp 3])) 1 Nothing)
     Spec.assertBool s (Text.isInfixOf (Text.pack "Reroll die 2 of 2, showing 3? The roll: 2, 3.") (Html.content rethrow)) "a reroll names its die and the roll"
     Spec.assertBool s (button "Reroll" rethrow && button "Keep it" rethrow) "a reroll is a yes or no"
-    let reflip = shown (Prompt.Rethrow alice S.alice (ThrowResult.CoinCameUp CoinFace.Tails :| [ThrowResult.CoinCameUp CoinFace.Heads]) 1 Nothing)
+    let reflip = shown (Prompt.Rethrow alice S.alice (fmap ((,) Nothing) (ThrowResult.CoinCameUp CoinFace.Tails :| [ThrowResult.CoinCameUp CoinFace.Heads])) 1 Nothing)
     Spec.assertBool s (Text.isInfixOf (Text.pack "Reflip coin 2 of 2, showing heads? The coins: tails, heads.") (Html.content reflip)) "a reflip names its coin and every coin of its unit"
     Spec.assertBool s (button "Reflip" reflip && button "Keep it" reflip) "a reflip is a yes or no"
-    let kept = shown (Prompt.ChooseCoinResult alice S.alice (CoinFace.Heads :| [CoinFace.Tails]) [[CoinFace.Heads, CoinFace.Tails], [CoinFace.Tails, CoinFace.Tails]] 0)
+    let kept = shown (Prompt.ChooseCoinResult alice S.alice (CoinFace.Heads :| [CoinFace.Tails]) (fmap ((,) Nothing) [[CoinFace.Heads, CoinFace.Tails], [CoinFace.Tails, CoinFace.Tails]]) 0)
     Spec.assertBool s (Text.isInfixOf (Text.pack "Choose the coin to keep. Flip 1 of 2. The flips: heads and tails, tails and tails.") (Html.content kept)) "CR 608.2f a kept coin is chosen beside every flip made at once"
-    let thrownBeside = gs {GameState.scratch = (GameState.scratch gs) {Scratch.thrownBeside = Seq.singleton (ThrownBeside.MkThrownBeside S.bob [ThrowResult.DieCameUp 10])}}
+    let forWall = Just (Recipient.ToObject w1)
+        forBob = Just (Recipient.ToPlayer S.bob)
+        owned = shown (Prompt.ChooseCoinResult alice S.alice (CoinFace.Heads :| [CoinFace.Tails]) [(forWall, [CoinFace.Heads, CoinFace.Tails]), (forBob, [CoinFace.Tails, CoinFace.Tails])] 0)
+    Spec.assertBool s (Text.isInfixOf (Text.pack "The flips: heads and tails (your Wall of Fortune 0/4), tails and tails (Player 2).") (Html.content owned)) "CR 608.2d each flip beside the object or player it is for"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "For your Wall of Fortune 0/4.") (Html.content owned)) "CR 608.2d whom the flip being decided is for"
+    let reflipFor = shown (Prompt.Rethrow alice S.alice ((forWall, ThrowResult.CoinCameUp CoinFace.Tails) :| [(forBob, ThrowResult.CoinCameUp CoinFace.Heads)]) 1 Nothing)
+    Spec.assertBool s (Text.isInfixOf (Text.pack "The coins: tails (your Wall of Fortune 0/4), heads (Player 2).") (Html.content reflipFor)) "CR 608.2d a reflip's coins beside whom each is for"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "For Player 2.") (Html.content reflipFor)) "CR 608.2d whom the coin offered is for"
+    let thrownBeside = gs {GameState.scratch = (GameState.scratch gs) {Scratch.thrownBeside = Seq.singleton (ThrownBeside.MkThrownBeside S.bob [(Nothing, ThrowResult.DieCameUp 10)])}}
         shift = Question.Web.view Wording.unnamed (requestFor thrownBeside (Prompt.AdjustDieRoll alice S.alice (10 :| []) 1 Nothing)) Question.Web.blank
     Spec.assertBool s (Text.isInfixOf (Text.pack "Thrown at the same time by Player 2: 10.") (Html.content shift)) "CR 608.2f a result is adjusted beside another player's"
     let results = shown (Prompt.ChooseDieResult alice S.alice Nothing ((5, S.bob, [], []) :| [(5, S.alice, [Resolve.Common.settledResult RollReading.NaturalResult S.alice 3], [])]))

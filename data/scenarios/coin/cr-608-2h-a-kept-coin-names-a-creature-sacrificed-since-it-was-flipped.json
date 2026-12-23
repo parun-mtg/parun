@@ -1,0 +1,395 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Krark's Thumb",
+            "label": "thumb",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Rakdos, the Showstopper",
+            "label": "rakdos"
+          }
+        ],
+        "manaPool": "BRRRRR",
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Goblin Bookie",
+            "label": "bookie",
+            "ready": true
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "bears",
+            "ready": true
+          },
+          {
+            "card": "Phyrexian Altar",
+            "label": "altar",
+            "ready": true
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 608.2h a kept coin names a creature sacrificed since it was flipped",
+  "note": "Bob sacrifices his Bears to pay for reflipping one of Goblin Bookie's own coins, so the pair flipped for the Bears is for a creature that is gone: the question still names it (Krark's Thumb's pair, alice's to keep one of).",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$rakdos"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "FlipCoin",
+          "with": "Heads"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "FlipCoin",
+          "with": "Tails"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "FlipCoin",
+          "with": "Heads"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "FlipCoin",
+          "with": "Tails"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": {
+            "kind": "Rethrow",
+            "offer": {
+              "face": "Heads",
+              "results": [
+                "Heads",
+                "Tails",
+                "Heads",
+                "Tails"
+              ],
+              "place": 0,
+              "member": [
+                "Object",
+                "$bookie"
+              ],
+              "members": [
+                [
+                  "Object",
+                  "$bookie"
+                ],
+                [
+                  "Object",
+                  "$bookie"
+                ],
+                [
+                  "Object",
+                  "$bears"
+                ],
+                [
+                  "Object",
+                  "$bears"
+                ]
+              ],
+              "cost": {
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Red"
+                    }
+                  }
+                ],
+                "components": [
+                  {
+                    "type": "TapThis"
+                  }
+                ]
+              },
+              "options": [
+                "Exercises",
+                "Declines"
+              ]
+            }
+          },
+          "of": "Prompt"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Rethrow",
+          "with": "Declines"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": {
+            "kind": "Rethrow",
+            "offer": {
+              "face": "Tails",
+              "results": [
+                "Heads",
+                "Tails",
+                "Heads",
+                "Tails"
+              ],
+              "place": 1,
+              "member": [
+                "Object",
+                "$bookie"
+              ],
+              "members": [
+                [
+                  "Object",
+                  "$bookie"
+                ],
+                [
+                  "Object",
+                  "$bookie"
+                ],
+                [
+                  "Object",
+                  "$bears"
+                ],
+                [
+                  "Object",
+                  "$bears"
+                ]
+              ],
+              "cost": {
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Red"
+                    }
+                  }
+                ],
+                "components": [
+                  {
+                    "type": "TapThis"
+                  }
+                ]
+              },
+              "options": [
+                "Exercises",
+                "Declines"
+              ]
+            }
+          },
+          "of": "Prompt"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Rethrow",
+          "with": "Exercises"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseManaSource",
+          "with": "$altar"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseManaYield",
+          "with": 3
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseSacrifices",
+          "with": [
+            "$bears"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseExtraManaSource",
+          "with": null
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "FlipCoin",
+          "with": "Heads"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": {
+            "kind": "ChooseCoinResult",
+            "offer": {
+              "flips": [
+                [
+                  "Heads",
+                  "Heads"
+                ],
+                [
+                  "Heads",
+                  "Tails"
+                ]
+              ],
+              "place": 1,
+              "member": [
+                "Object",
+                "$bears"
+              ],
+              "members": [
+                [
+                  "Object",
+                  "$bookie"
+                ],
+                [
+                  "Object",
+                  "$bears"
+                ]
+              ],
+              "departed": {
+                "$bears": "Grizzly Bears"
+              },
+              "options": [
+                "Heads",
+                "Tails"
+              ]
+            }
+          },
+          "of": "Prompt"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCoinResult",
+          "with": "Tails"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Goblin Bookie",
+          "count": 1,
+          "player": "bob",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

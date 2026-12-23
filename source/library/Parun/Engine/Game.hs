@@ -658,6 +658,7 @@ blankScratch =
       Scratch.throwing = Nothing,
       Scratch.rethrowRequested = False,
       Scratch.thrownBeside = Seq.empty,
+      Scratch.thrownFor = Nothing,
       Scratch.rerolling = Set.empty,
       Scratch.pendingShuffles = Seq.empty,
       Scratch.openSearches = Seq.empty,
