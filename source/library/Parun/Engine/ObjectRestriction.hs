@@ -127,7 +127,7 @@ restrictedWhere bars candidates gs =
           -- restriction that has started to apply is argued in
           -- BlockRequirement.instances, as is why CR 613.11 also lets the CR
           -- 305.7 gate be liveAfterLayers rather than liveGiven.
-          if (Foldable.null setEffs || Projection.liveAfterLayers setEffs source gs)
+          if Projection.liveAfterLayers setEffs source gs
             && not (removed source)
             then
               -- CR 612.1's word swap over the SOURCE's own text, computed here

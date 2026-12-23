@@ -958,7 +958,7 @@ gathered gs =
       -- grant is not generated from rules text, and what a layer-6 removal costs a
       -- RULES-granted ability is a timestamp question that only the printed rows
       -- can settle with a bare bit.
-      keepsRulesText source = Foldable.null setEffs || Projection.liveAfterLayers setEffs source gs
+      keepsRulesText source = Projection.liveAfterLayers setEffs source gs
       --
       -- The CR 613.1f half is asked per ROW, by the row's name
       -- (RuleAbilities.Engine.nameOf): a removal naming one restriction

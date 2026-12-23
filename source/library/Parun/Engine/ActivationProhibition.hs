@@ -82,7 +82,7 @@ gathered gs =
           -- CombatRestriction.gathered asks it. A regression fence here: no
           -- card names a prohibition for removal.
           let kept = filter (\prohibition -> not (removed (ActivationProhibition.name prohibition) source)) prohibitions
-           in if (Foldable.null setEffs || Projection.liveAfterLayers setEffs source gs) && not (Foldable.null kept)
+           in if Projection.liveAfterLayers setEffs source gs && not (Foldable.null kept)
                 then
                   -- CR 612.1's word swap over the SOURCE's own text, computed here
                   -- rather than hoisted beside setEffs, the placement

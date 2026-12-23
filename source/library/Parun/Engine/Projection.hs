@@ -968,14 +968,10 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
           ChangeMode.Replace -> setLandSubtypeTo unitTypes s pc
           ChangeMode.InAddition -> gainSubtype unitTypes s pc
         -- The two arms above, with the type read off the source's own entry
-        -- choice (CR 614.1c). An unchosen source sets and strips nothing rather
-        -- than guessing a type, the posture ChosenColor takes toward an
-        -- unchosen colour. That leaves this arm disagreeing with setsLandSubtype,
-        -- which classifies by CONSTRUCTOR and so would still strip the land's
-        -- abilities; unreachable, since the only static producer is an entry
-        -- replacement whose rewrite writes the field before the permanent is on
-        -- the battlefield to be projected, and a resolution stores this arm
-        -- already baked (freezeQuantities).
+        -- choice (CR 614.1c). A source with no choice sets and strips nothing
+        -- (CR 607.5a), and setLandSubtypeEffectsGiven leaves it off its list for
+        -- the same reason. A resolution stores this arm already baked
+        -- (freezeQuantities).
         Modification.ChosenSubtype ordinal mode family ->
           case ChoiceOrdinal.chosenAt ordinal =<< Game.currentChoice Chosen.Subtype src gs of
             Nothing -> pc
@@ -1562,6 +1558,7 @@ setLandSubtypeTo types s pc
   | otherwise =
       pc
         { PC.subtypes = Set.insert s (Set.filter (not . Subtype.isLandType) (PC.subtypes pc)),
+          PC.lostRulesText = True,
           PC.keywords = Map.empty,
           PC.rewordedKeywords = Map.empty,
           -- Unproven: no board in the pool makes Vecna a land.
@@ -2896,8 +2893,8 @@ setsLandSubtype m = case m of
 -- affected set.
 type SetEffect = (ObjectId.ObjectId, Maybe Natural.Type.Natural, Affected.Affected)
 
--- Every LandSubtype Replace and basic-land ChosenSubtype Replace effect in the game, for a
--- reader OUTSIDE the layer fold. A legitimate case-on-Modification --
+-- Every LandSubtype Replace and land ChosenSubtype Replace effect in the game,
+-- for a reader OUTSIDE the layer fold. A legitimate case-on-Modification --
 -- Projection is its sole home. The "as long as"
 -- gate (CR 611.3a) is answered here against the same seed list gather feeds its
 -- own gates, so a static ability whose clause is false strips nothing under CR
@@ -2916,10 +2913,17 @@ setLandSubtypeEffects gs =
 -- anywhere the projection can reach.
 setLandSubtypeEffectsGiven :: (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> GameState.GameState -> [SetEffect]
 setLandSubtypeEffectsGiven functioning gs =
-  let isSet = setsLandSubtype
+  let -- CR 607.5a: a type nobody chose sets nothing, as applyModification's
+      -- ChosenSubtype arm has it. The scenario
+      -- cr-607-5a-a-convincing-mirage-copy-with-no-chosen-type-leaves-urborg-its-ability
+      -- proves it.
+      isSet src m =
+        setsLandSubtype m && case m of
+          Modification.ChosenSubtype ordinal _ _ -> Maybe.isJust (ChoiceOrdinal.chosenAt ordinal =<< Game.currentChoice Chosen.Subtype src gs)
+          _ -> True
       statics = textChangeStaticsGiven functioning gs
       fromStored eff =
-        if isSet (ContinuousEffect.modification eff)
+        if isSet (ContinuousEffect.source eff) (ContinuousEffect.modification eff)
           then [(ContinuousEffect.source eff, Nothing, ContinuousEffect.affected eff)]
           else []
       -- The affected set is REWRITTEN here, the same CR 612 word swap gatherStatic
@@ -2941,7 +2945,7 @@ setLandSubtypeEffectsGiven functioning gs =
             printed = View.staticAbilitiesOf permId gs
             -- Numbered as permanentParts numbers them: printed from 0, then
             -- granted after the printed list.
-            setter ok (_, sa) = Foldable.any isSet (StaticAbility.modifications sa) && View.functionsFromZone Zone.Battlefield sa && ok sa
+            setter ok (_, sa) = Foldable.any (isSet permId) (StaticAbility.modifications sa) && View.functionsFromZone Zone.Battlefield sa && ok sa
          in fmap (\(n, sa) -> (permId, Just n, Rewrite.rewriteAffected changes (StaticAbility.affected sa))) (filter (setter lives) (zip [0 ..] printed))
               <> fmap (\(n, sa) -> (permId, Just n, StaticAbility.affected sa)) (filter (setter grantedLives) (zip [List.genericLength printed ..] (fmap snd (View.grantedStaticAbilitiesOf permId gs))))
    in Foldable.concatMap fromStored (StoredEffects.continuousEffects (GameState.stored gs))
@@ -3101,7 +3105,7 @@ typeChangersGiven functioning gs =
 -- subtype there (setLandSubtypeTo), so it takes no abilities either. The three
 -- gates ask it of the characteristics each is judged against: base, then
 -- through the effects applying first and the setter's own parts, for liveGiven;
--- the finished projection for liveAfterLayers; through layer 4 for
+-- as the setter applies, for liveAfterLayers; through layer 4 for
 -- setSubtypeStripped.
 hasLandType :: PC.ProjectedCharacteristics -> Bool
 hasLandType = Set.member CardType.Land . PC.cardTypes
@@ -3109,16 +3113,14 @@ hasLandType = Set.member CardType.Land . PC.cardTypes
 -- The same CR 305.7 gate for a reader OUTSIDE the layer fold. CR 613.10 and CR
 -- 613.11 run such readers after the projection is finished, so this may read the
 -- projection where liveGiven must read base. Not a fixpoint: liveGiven bottoms out
--- at copiableCharacteristics, which folds nothing. WHICH effects apply is still
--- answered against base by appliedSetEffects; only the final membership test moves
--- to the finished projection, which keeps CR 613.8's ordering out of here.
+-- at copiableCharacteristics, which folds nothing. The answer is the fold's own
+-- record of the strip, made as the setter applied (setLandSubtypeTo): a setter
+-- can move the land out of its own set, as Conversion does, so the finished
+-- type line can't say. The scenario
+-- cr-305-7-conversion-strips-a-reliquary-tower-prismatic-omen-made-a-mountain
+-- proves it. The list only spares a board without a setter the projection.
 liveAfterLayers :: [SetEffect] -> ObjectId.ObjectId -> GameState.GameState -> Bool
-liveAfterLayers setEffs oid gs =
-  let view = project oid gs
-   in not
-        ( hasLandType view
-            && Foldable.any (\(src, _, aff) -> affects src oid aff view gs) (appliedSetEffects (textChangeStatics gs) setEffs gs)
-        )
+liveAfterLayers setEffs oid gs = Foldable.null setEffs || not (PC.lostRulesText (project oid gs))
 
 -- CR 305.7's strip written into `oid`'s finished projection: the rules-text
 -- lists the fold leaves to their readers' gates, liveAfterLayers and
@@ -3133,7 +3135,7 @@ liveAfterLayers setEffs oid gs =
 withRulesTextStrip :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 withRulesTextStrip oid gs pc =
   let setEffs = setLandSubtypeEffects gs
-   in if Foldable.null setEffs || liveAfterLayers setEffs oid gs
+   in if liveAfterLayers setEffs oid gs
         then pc
         else
           pc
@@ -3188,8 +3190,12 @@ setSubtypeStripped statics cands setEffs gs = case appliedSetEffects statics set
 -- 613.8b's last sentence falls back to timestamp order inside a loop, and CR
 -- 613.8c is why this is a loop rather than a sort.
 --
--- An effect whose source has already been stripped is dropped rather than applied;
--- one that strips its OWN source still applies. Timestamps are the SOURCE
+-- A static ability's effect whose source has already been stripped is dropped
+-- rather than applied; one that strips its OWN source still applies. A stored
+-- effect (no index) outlives its source's abilities (CR 611.2a, 113.7a), so no
+-- strip drops it: the scenario
+-- cr-611-2a-urborg-stays-stripped-once-the-unstable-frontier-that-set-it-is-an-island
+-- proves it. Timestamps are the SOURCE
 -- PERMANENT's (CR 613.7d), and a source that has left has none, sorting last.
 -- Indices carry the identity, since two permanents can generate equal pairs.
 --
@@ -3206,9 +3212,10 @@ appliedSetEffects statics setEffs gs =
       stampOf (_, (src, _, _)) = fmap Object.timestamp (Game.lookupObject src gs)
       -- CR 613.8a, for these effects: does `other` strip `e`'s source, or move
       -- what `e` applies to?
-      dependsOn (_, (src, _, aff)) (_, (osrc, _, oaff)) = strips osrc oaff src || movesSet osrc oaff src aff
-      strips osrc oaff src =
-        affectsBase osrc src oaff gs
+      dependsOn (_, (src, n, aff)) (_, (osrc, _, oaff)) = strips osrc oaff src n || movesSet osrc oaff src aff
+      strips osrc oaff src n =
+        Maybe.isJust n
+          && affectsBase osrc src oaff gs
           && ( hasLandType (View.copiableCharacteristics src gs)
                  || hasLandType (projectWith (<= Layer.Type) (setterPartsOf statics osrc oaff gs) src gs)
              )
@@ -3222,8 +3229,8 @@ appliedSetEffects statics setEffs gs =
               ready = filter (not . waiting) remaining
               -- CR 613.8b: nothing ready means every remaining effect is in a loop.
               next = earliest (if Foldable.null ready then remaining else ready)
-              (nsrc, _, _) = snd next
-              stripped = Foldable.any (\(src, _, aff) -> strips src aff nsrc) applied
+              (nsrc, nindex, _) = snd next
+              stripped = Foldable.any (\(src, _, aff) -> strips src aff nsrc nindex) applied
            in go (filter (\o -> fst o /= fst next) remaining) (if stripped then applied else snd next : applied)
    in go indexed []
 

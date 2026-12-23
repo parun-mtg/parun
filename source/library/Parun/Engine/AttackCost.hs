@@ -105,7 +105,7 @@ costsOn attacker target gs =
           -- layer, which is why the CR 305.7 gate is liveAfterLayers rather
           -- than liveGiven -- the same reason `view` above is the full
           -- projection.
-          if (Foldable.null setEffs || Projection.liveAfterLayers setEffs source gs)
+          if Projection.liveAfterLayers setEffs source gs
             && not (removed source)
             then
               -- CR 612.1 over the source's own text, CombatRestriction.gathered's

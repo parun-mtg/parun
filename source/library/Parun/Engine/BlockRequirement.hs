@@ -113,10 +113,9 @@ instances able candidates attackers gs =
           -- hold together. The cut is unconditional.
           --
           -- CR 613.11's placement is also why the CR 305.7 gate is
-          -- liveAfterLayers: the projection is finished here, so the setter's
-          -- affected set is read against it, exactly as `named` below reads it
-          -- for the subject set.
-          if (Foldable.null setEffs || Projection.liveAfterLayers setEffs source gs)
+          -- liveAfterLayers: the projection is finished here, so its record of
+          -- the strip is read, as `named` below reads it for the subject set.
+          if Projection.liveAfterLayers setEffs source gs
             && not (removed source)
             then
               -- CR 612.1's word swap over the source's own text, computed HERE

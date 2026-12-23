@@ -88,7 +88,7 @@ costsOn blocker blocked gs =
           -- animated Hollow Warrior set to Mountain costs nothing to block",
           -- which is where the group's per-reader case for this copy of the
           -- guard lives.
-          if (Foldable.null setEffs || Projection.liveAfterLayers setEffs source gs)
+          if Projection.liveAfterLayers setEffs source gs
             && not (removed source)
             then
               -- CR 612.1 over the source's own text, CombatRestriction.gathered's

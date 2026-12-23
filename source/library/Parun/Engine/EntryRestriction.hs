@@ -91,7 +91,7 @@ prohibited oid origin gs =
         -- Every permanent in almost every game.
         [] -> False
         restrictions ->
-          (Foldable.null setEffs || Projection.liveAfterLayers setEffs source gs)
+          Projection.liveAfterLayers setEffs source gs
             && not (removed source)
             && Foldable.any (fromRestriction source (Projection.readerTextChanges source gs)) restrictions
       -- Two of the three gates above are REGRESSION FENCES rather than proven

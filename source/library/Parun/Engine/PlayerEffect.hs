@@ -426,12 +426,12 @@ printedRows gs =
             -- Warden group).
             --
             -- That same "after the layers" placement is why the CR 305.7 gate
-            -- is liveAfterLayers: the projection is finished here, so the
-            -- setter's affected set is read against it rather than against base
-            -- characteristics, and a permanent animated into a land at layer 4
-            -- is reached (Ashaya on Thalia, under Blood Moon).
+            -- is liveAfterLayers: the projection is finished here, so its record
+            -- of the strip is read rather than base characteristics, and a
+            -- permanent animated into a land at layer 4 is reached (Ashaya on
+            -- Thalia, under Blood Moon).
             let kept = filter (\ability -> not (removed (PlayerStaticAbility.name ability) oid)) abilities
-             in if (Foldable.null setEffs || Projection.liveAfterLayers setEffs oid gs) && not (Foldable.null kept)
+             in if Projection.liveAfterLayers setEffs oid gs && not (Foldable.null kept)
                   then
                     -- CR 612.1's word swap over the permanent's own text, computed
                     -- HERE rather than hoisted beside setEffs above, exactly as
