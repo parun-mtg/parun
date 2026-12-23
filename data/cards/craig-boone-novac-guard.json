@@ -192,13 +192,36 @@
                           "ref": {
                             "type": "InSlot",
                             "value": "self"
-                          }
+                          },
+                          "slot": "placed"
                         }
                       },
                       {
-                        "type": "ArmDelayedTrigger",
+                        "type": "ForEachNumber",
                         "value": {
-                          "name": "damage when you do"
+                          "body": [
+                            {
+                              "type": "ArmDelayedTrigger",
+                              "value": {
+                                "name": "damage when you do"
+                              }
+                            }
+                          ],
+                          "slot": "occurrence",
+                          "upTo": {
+                            "type": "Quotient",
+                            "value": {
+                              "divisor": {
+                                "type": "Literal",
+                                "value": 2
+                              },
+                              "quantity": {
+                                "type": "InSlot",
+                                "value": "placed"
+                              },
+                              "rounding": "Down"
+                            }
+                          }
                         }
                       }
                     ]

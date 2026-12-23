@@ -13,6 +13,11 @@
             "card": "Grizzly Bears",
             "label": "bears",
             "ready": true
+          },
+          {
+            "card": "Merfolk of the Pearl Trident",
+            "label": "pearl",
+            "ready": true
           }
         ],
         "library": [
@@ -63,13 +68,14 @@
     ],
     "step": "BeginningOfCombat"
   },
-  "description": "CR 510.2 / 603.2: Seafloor Oracle draws a card when a Merfolk its controller controls deals combat damage to a player",
-  "note": "The Oracle and the Bears both connect, but only the Merfolk's damage draws, so alice draws exactly one.",
+  "description": "CR 510.2 / 603.2c: Seafloor Oracle draws a card for each Merfolk its controller controls that deals combat damage to a player",
+  "note": "The Oracle, Merfolk of the Pearl Trident and the Bears all connect, and only the two Merfolk draw, so alice draws exactly two.",
   "timeline": [
     {
       "do": {
         "Attack": [
           "$c",
+          "$pearl",
           "$bears"
         ]
       },
@@ -81,7 +87,7 @@
       "check": {
         "Count": {
           "card": "Island",
-          "count": 1,
+          "count": 2,
           "player": "alice",
           "zone": "Hand"
         }
@@ -93,7 +99,7 @@
     {
       "check": {
         "Life": {
-          "life": 16,
+          "life": 15,
           "player": "bob"
         }
       },

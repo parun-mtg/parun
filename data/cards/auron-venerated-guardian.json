@@ -119,29 +119,23 @@
                           },
                           "slot": "placed"
                         }
-                      }
-                    ]
-                  },
-                  {
-                    "condition": {
-                      "type": "Compares",
-                      "value": {
-                        "comparison": "AtLeast",
-                        "measured": {
-                          "type": "InSlot",
-                          "value": "placed"
-                        },
-                        "threshold": {
-                          "type": "Literal",
-                          "value": 1
-                        }
-                      }
-                    },
-                    "effects": [
+                      },
                       {
-                        "type": "ArmDelayedTrigger",
+                        "type": "ForEachNumber",
                         "value": {
-                          "name": "exile"
+                          "body": [
+                            {
+                              "type": "ArmDelayedTrigger",
+                              "value": {
+                                "name": "exile"
+                              }
+                            }
+                          ],
+                          "slot": "occurrence",
+                          "upTo": {
+                            "type": "InSlot",
+                            "value": "placed"
+                          }
                         }
                       }
                     ]
