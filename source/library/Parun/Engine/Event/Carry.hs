@@ -289,7 +289,8 @@ perpetuate :: ObjectId.ObjectId -> Seq.Seq ObjectId.ObjectId -> Game.Type.Game (
 perpetuate oldId newIds = State.modify' (perpetuated oldId (Set.fromList (Foldable.toList newIds)))
 
 -- perpetuate's rewrite on a bare state, for a new object minted without a zone
--- change (forgetShown).
+-- change (forgetShown), or come home from a subgame
+-- (Parun.Engine.Setup.followHome).
 perpetuated :: ObjectId.ObjectId -> Set.Set ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 perpetuated oldId arrivals gs =
   let follow eff =
