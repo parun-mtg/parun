@@ -1,0 +1,69 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Zhao, the Moon Slayer",
+            "counters": [
+              {
+                "key": {
+                  "type": "Named",
+                  "value": "conqueror"
+                },
+                "value": 1
+              }
+            ],
+            "label": "zhao",
+            "ready": true
+          },
+          {
+            "card": "Yavimaya, Cradle of Growth",
+            "label": "yavimaya",
+            "ready": true
+          },
+          {
+            "card": "Kird Ape",
+            "label": "ape",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 305.7 Zhao with a conqueror counter makes Yavimaya a Mountain, so Kird Ape is 1/1",
+  "note": "The same board with the counter: Yavimaya loses its ability before it applies (CR 613.8a), and nobody controls a Forest.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$ape",
+          "power": 1,
+          "toughness": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Subtypes": {
+          "object": "$yavimaya",
+          "subtypes": [
+            "Mountain"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
