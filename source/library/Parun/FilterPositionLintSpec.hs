@@ -674,7 +674,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.Not f -> readsSpellTargets f
   Filter.Type.Unwritten f -> readsSpellTargets f
   Filter.Type.Controls {} -> False
-  Filter.Type.Measures {} -> False
+  Filter.Type.Measures m -> Measures.measure m == Measure.TargetCount
   Filter.Type.MeasureParity {} -> False
   Filter.Type.ManaCostRepeatsSymbol {} -> False
   Filter.Type.ManaCostHasSymbol {} -> False
@@ -705,7 +705,6 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.PaidWithManaFromSource {} -> False
   Filter.Type.IsObject {} -> False
   Filter.Type.TargetsSource {} -> True
-  Filter.Type.HasSingleTarget {} -> True
   Filter.Type.TargetsOnlyOne {} -> True
   Filter.Type.TargetsMatching {} -> True
   -- Another object's targets, never the candidate's own.

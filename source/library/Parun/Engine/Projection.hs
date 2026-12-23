@@ -5464,6 +5464,8 @@ measureReads measure = case measure of
   Measure.LockedDoors -> Set.empty
   -- CR 601.2b: a choice made as the spell was cast, no layer's.
   Measure.ModesChosen -> Set.empty
+  -- CR 601.2c: likewise.
+  Measure.TargetCount -> Set.empty
   -- Filter.HasActivatedAbility's reads, whose field it counts.
   Measure.ActivatedAbilityCount -> everyAspect
   Measure.TotalKeywordValue _ -> Set.singleton Keywords
@@ -5546,7 +5548,6 @@ filterReads f = case f of
   -- CR 115.1 / 109.3: a target is a property of a stack object and no
   -- characteristic, so no Modification writes one.
   Filter.Type.TargetsSource -> Set.empty
-  Filter.Type.HasSingleTarget -> Set.empty
   -- DESCENT where its siblings above read nothing: the nest is matched against
   -- the TARGET's view, so whatever aspect it asks of that object is an aspect a
   -- Modification can move.
@@ -5968,7 +5969,6 @@ filterReadsPeers f = case f of
   Filter.Type.PaidWithManaFromSource -> False
   Filter.Type.IsObject _ -> False
   Filter.Type.TargetsSource -> False
-  Filter.Type.HasSingleTarget -> False
   Filter.Type.TargetsPlayer _ -> False
   Filter.Type.IsBound _ -> False
   Filter.Type.IsTarget -> False

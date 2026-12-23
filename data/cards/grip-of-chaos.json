@@ -28,7 +28,15 @@
           "condition": {
             "type": "PutOntoStack",
             "value": {
-              "type": "HasSingleTarget"
+              "type": "Measures",
+              "value": {
+                "comparison": "Exactly",
+                "measure": "TargetCount",
+                "operand": {
+                  "type": "Literal",
+                  "value": 1
+                }
+              }
             }
           },
           "modal": {

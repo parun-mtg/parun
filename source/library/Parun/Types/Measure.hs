@@ -33,6 +33,8 @@ data Measure
   | -- | CR 700.2d / 700.2e: how many times its controller chose a mode for a
     -- modal spell, a repeated mode counting each time.
     ModesChosen
+  | -- | CR 115.9a / 601.2c: how many targets a stack object had chosen, an object counted once per instance of the word "target".
+    TargetCount
   | -- | CR 602.1 / 113.2c: how many activated abilities the object has, each instance counting.
     ActivatedAbilityCount
   | -- | CR 702.164b: the sum of the N of every ability of that keyword family
@@ -58,6 +60,7 @@ every =
     UnlockedDoors,
     LockedDoors,
     ModesChosen,
+    TargetCount,
     ActivatedAbilityCount,
     CastOrdinal
   ]

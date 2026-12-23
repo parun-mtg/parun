@@ -712,7 +712,6 @@ filterChildren children predicate = case predicate of
   Filter.IsObject oid -> fmap Filter.IsObject (object children oid)
   Filter.TargetsSource -> pure predicate
   Filter.TargetsOnlyOne f -> fmap Filter.TargetsOnlyOne (nest children f)
-  Filter.HasSingleTarget -> pure predicate
   Filter.TargetsMatching f -> fmap Filter.TargetsMatching (nest children f)
   Filter.TargetedBy f -> fmap Filter.TargetedBy (nest children f)
   Filter.WouldDestroy f -> fmap Filter.WouldDestroy (nest children f)

@@ -330,12 +330,6 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       Filter.TargetsSource
       " {\"type\":\"TargetsSource\"} "
-  Spec.it s "HasSingleTarget" $
-    Common.assertCodec
-      s
-      codec
-      Filter.HasSingleTarget
-      " {\"type\":\"HasSingleTarget\"} "
   Spec.it s "TargetsOnlyOne" $
     Common.assertCodec
       s
