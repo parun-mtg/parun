@@ -313,7 +313,7 @@ eventBindingsOver board atEvent gs bearerBecame becameInGraveyard bearer you con
   --
   -- A DEAD ID IS POSSIBLE and is the payload's problem, `became`'s standing
   -- posture: matchesTrigger admits the CR 704.5f victim a -1/-1 counter made
-  -- through Projection.viewWithLastKnown.
+  -- through postEventView.
   (TriggerCondition.CountersChange counterTrigger, _)
     | Just (holder, amount) <- countersMovedOn event ->
         let withObject = case (CounterTrigger.holder counterTrigger, CounterTrigger.grouping counterTrigger, holder) of

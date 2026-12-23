@@ -6624,12 +6624,16 @@ divertEntry sources batch from oid =
 -- CR 614.6: a draw is noted (Record.noteWouldDraw) once it and all made in its
 -- place are done, so the first of those is still the turn's first; see
 -- docs/decisions/whether-a-draw-made-in-the-first-draws-place-is-reed-richards-first-time.md.
+--
+-- CR 603.4: and the board each draw left is filed before the next one, or a
+-- connive's discard, changes it. data/scenarios/trigger's two Starving Revenant
+-- scenarios prove it.
 drawSeries :: DrawKind.DrawKind -> Settle.Settle -> Set.Set CandidateId.CandidateId -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game [ObjectId.ObjectId]
 drawSeries first settle spent pid n =
   let one kind = do
         playing <- State.gets (Foldable.elem pid . Game.stillPlaying)
         if playing
-          then drawCardSpentReturning kind settle spent pid <* Settle.queued settle <* State.modify' (Record.noteWouldDraw pid kind)
+          then drawCardSpentReturning kind settle spent pid <* Settle.queued settle <* State.modify' (Trigger.fileBoards . Record.noteWouldDraw pid kind)
           else pure Nothing
    in Maybe.catMaybes <$> traverse one (List.genericTake n (first : List.repeat DrawKind.Other))
 
