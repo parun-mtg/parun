@@ -2169,9 +2169,8 @@ priorityDecision handed trail = do
                         -- so activating it is over by the time this returns.
                         -- Cost.tapForMana is the same activation CR 605.3a's
                         -- other two windows take, so this arm decides only
-                        -- WHEN it may happen; its answer is discarded, a
-                        -- mana ability whose cost went unpaid having changed
-                        -- nothing (CR 601.2h).
+                        -- WHEN it may happen, and notes one whose cost went
+                        -- unpaid as reversed (CR 734.1).
                         --
                         -- CR 733.3: completed as the state it leaves
                         -- (Fragmented.paid), and reversed as an illegal
@@ -2194,7 +2193,8 @@ priorityDecision handed trail = do
                         -- the colour at activation (Prompt.ChooseManaYield).
                         Action.Type.ActivateManaAbility oid -> do
                           pre <- State.get
-                          (_, (nested, _), _, _) <- Cost.tapForManaWith performManaAbility id Set.empty Set.empty p oid
+                          (activated, (nested, _), _, _) <- Cost.tapForManaWith performManaAbility id Set.empty Set.empty p oid
+                          Monad.unless activated (Game.noteUndoing p Undoing.UnpaidCost)
                           post <- State.get
                           let completion = Completion.MkCompletion {Completion.announcement = Nothing, Completion.paid = Fragmented.paid Nothing post}
                               completed = if Foldable.null nested && not (Cost.touchedLibrary pre post) then Just completion else Nothing

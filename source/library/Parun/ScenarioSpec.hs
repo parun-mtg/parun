@@ -659,6 +659,27 @@ spec s registry = Spec.describe s "Scenario" $ do
       Left failure -> Spec.assertFailure s (S.renderFailure failure)
       Right _ -> Spec.assertFailure s "a land play that stood passed as refused"
 
+  -- CR 605.3b, 116.2b: neither uses the stack, so only the engine's word on the
+  -- reversal, or an unchanged game, tells a refusal from an action that stood.
+  Foldable.for_ standingTakes $ \(name, seat, taking, answers) ->
+    Spec.it s ("a refused " <> name <> " that stands fails") $ do
+      result <-
+        runJson
+          s
+          registry
+          ( "{\"description\":\"x\",\"board\":{\"seats\":[{\"name\":\"alice\","
+              <> seat
+              <> "},{\"name\":\"bob\"}],\"active\":\"alice\",\"step\":\"PrecombatMain\"},\"timeline\":["
+              <> List.intercalate "," (fmap (\body -> "{\"turn\":1,\"step\":\"PrecombatMain\",\"player\":\"alice\"," <> body <> "}") (("\"refuse\":{\"Take\":" <> taking <> "}") : answers))
+              <> "]}"
+          )
+      case result of
+        Left (ScenarioFailure.MkUnrefusedMove key verb _) -> do
+          Spec.assertEqWith s "the moment it was taken" key (When.MkWhen 1 S.precombatMain (S.seatLabel S.alice) 0)
+          Spec.assertBool s (case verb of Move.Take {} -> True; _ -> False) "the move named is the action taken"
+        Left failure -> Spec.assertFailure s (S.renderFailure failure)
+        Right _ -> Spec.assertFailure s "an action that stood passed as refused"
+
   -- CR 601.2c: Roaming Ghostlight's "up to one target" admits none, so a refused
   -- entry omitting the slot names an offered count of 0 and must not be
   -- passed over as refused already.
@@ -1115,6 +1136,32 @@ runJson :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m
 runJson s registry json = case Common.parse (Text.pack json) >>= Codec.decode Codec.Scenario.codec of
   Left problem -> Spec.assertFailure s (Text.unpack problem)
   Right scenario -> Scenario.run registry scenario
+
+-- Actions that stand off the stack, each with alice's seat, the Take and the
+-- answers it asks for: a Forest tapped for mana, a Misthoof Kirin turned face
+-- up, which triggers nothing, and a Mystic Gate, whose hybrid cost is announced
+-- (CR 601.2b) before anything has changed.
+standingTakes :: [(String, String, String, [String])]
+standingTakes =
+  let ready label card = "{\"card\":\"" <> card <> "\",\"label\":\"" <> label <> "\",\"ready\":true}"
+      made color = "{\"manaType\":{\"type\":\"Colored\",\"value\":\"" <> color <> "\"},\"tags\":[{\"CardType\":\"Land\"}],\"retention\":\"Ordinary\",\"restriction\":null,\"rider\":null,\"sourceChoices\":null}"
+      answer kind with = "\"do\":{\"Answer\":{\"prompt\":\"" <> kind <> "\",\"with\":" <> with <> "}}"
+   in [ ( "mana ability",
+          "\"battlefield\":[" <> ready "forest" "Forest" <> "]",
+          "{\"action\":\"ActivateManaAbility $forest\"}",
+          []
+        ),
+        ( "turn face up",
+          "\"battlefield\":[{\"card\":\"Misthoof Kirin\",\"label\":\"kirin\",\"faceDown\":\"Morphed\",\"ready\":true}," <> ready "p1" "Plains" <> "," <> ready "p2" "Plains" <> "]",
+          "{\"action\":\"TurnFaceUp $kirin\",\"mana\":[\"$p1\",\"$p2\"]}",
+          []
+        ),
+        ( "mana ability announcing a hybrid symbol",
+          "\"manaPool\":\"WU\",\"battlefield\":[" <> ready "gate" "Mystic Gate" <> "]",
+          "{\"action\":\"ActivateManaAbility $gate\",\"mana\":[null],\"yields\":[[" <> made "White" <> "," <> made "Blue" <> "]]}",
+          [answer "AnnounceHybridHalf" "{\"type\":\"Colored\",\"value\":\"White\"}"]
+        )
+      ]
 
 -- alice's Ornate Kanzashi exiles bob's top card, a Mountain she may play this
 -- turn, and she refuses to.

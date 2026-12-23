@@ -13,6 +13,7 @@
   mana ability: that ability stands as an action taken (CR 605.3a), and its
   mana sits in the pool when the next player is asked.
 - **Site**: `Parun.Engine.Engine.grantAfterAction`, proved by the scenarios
-  refuse/cr-734-2-a-reversed-cast-leaves-the-passes-before-it-standing and
+  refuse/cr-734-2-a-reversed-cast-leaves-the-passes-before-it-standing, its
+  special-action and mana-ability twins there, and
   refuse/cr-734-2-a-reversed-cast-that-keeps-its-mana-ability-restarts-the-passes.
 - **Issue**: #8443.
