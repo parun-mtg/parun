@@ -7204,12 +7204,18 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                           -- are boards where only such a list moves. The special
                           -- actions are left out: no text change rewrites one.
                           --
-                          -- Screened on the aspects `b` WRITES before any board
-                          -- is touched, so the P/T pairs -- which pass the
-                          -- PowerA overlap above and are this loop's hot path --
-                          -- never reach the fold. Sound because the three
-                          -- PowerA-only arms (modificationWrites) write none of
-                          -- the fields textOf reads.
+                          -- Asked at layer 3 alone (CR 613.1c), whose effects
+                          -- are the only ones to rewrite a text. A layer-6 lend
+                          -- adds to what its receiver has and reads only its
+                          -- lenders, which is changesGrant's question, so a loss
+                          -- reaching only its receiver is independent of it
+                          -- (CR 613.7). The scenarios
+                          -- agatha-s-soul-cauldron-s-lent-ability-is-lost-with-a-serra-angel-s-printed-ones
+                          -- and eater-of-virtue-s-lent-keyword-is-lost-with-a-serra-angel-s-printed-ones
+                          -- prove it.
+                          --
+                          -- Screened on the aspects `b` WRITES, so an effect on
+                          -- names alone never reaches the fold.
                           changesText (i, a) (j, b) =
                             let textOf p =
                                   ( PC.keywords p,
@@ -7226,7 +7232,8 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                                 reachesWord = case (uWordSwap a, uWordSwap b) of
                                   (Just (from, _), Just (bFrom, bTo)) -> from == bFrom || from == bTo
                                   _ -> True
-                             in not (Set.disjoint (uWrites b) (Set.fromList [Keywords, Subtypes]))
+                             in lyr == Layer.Text
+                                  && not (Set.disjoint (uWrites b) (Set.fromList [Keywords, Subtypes]))
                                   && reachesWord
                                   && Foldable.any
                                     ( \(o, p, _, ans) ->
