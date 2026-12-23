@@ -129,7 +129,7 @@
                     "type": "ArmDelayedTrigger",
                     "value": {
                       "duration": {
-                        "type": "UntilEndOfTurn"
+                        "type": "UntilUsed"
                       },
                       "name": "destroy the blockers"
                     }

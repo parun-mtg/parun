@@ -123,14 +123,7 @@
                   {
                     "type": "ArmDelayedTrigger",
                     "value": {
-                      "name": "put the unplayed cards into the graveyard",
-                      "onset": {
-                        "type": "FromNextTurnOf",
-                        "value": {
-                          "type": "Relative",
-                          "value": "You"
-                        }
-                      }
+                      "name": "put the unplayed cards into the graveyard"
                     }
                   }
                 ]

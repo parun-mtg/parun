@@ -101,9 +101,6 @@
                       {
                         "type": "ArmDelayedTrigger",
                         "value": {
-                          "duration": {
-                            "type": "UntilEndOfTurn"
-                          },
                           "name": "unattach it"
                         }
                       }
