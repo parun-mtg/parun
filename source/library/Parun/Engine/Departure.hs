@@ -22,6 +22,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Data.Traversable as Traversable
 import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Emperor as Emperor
@@ -221,7 +222,7 @@ leaveAll departing = do
       Initiative.reassignOnDeparture pid
   -- CR 800.4a's fourth clause: "Then", so after the instant above.
   pure . Monad.when continues $ do
-    Foldable.traverse_ remainingControlledExiled pids
+    remainingControlledExiled pids
     -- CR 901.10 / 901.14b: the replacement plane, once CR 800.4a is done.
     Planechase.playersLeft before pids
 
@@ -651,11 +652,13 @@ nonCardStackObjectsCease pid gs =
 -- first clause files its last known information against it: "those objects are
 -- exiled" is one event, so neither a member's CR 608.2h record nor its CR 616.1
 -- candidate list may read a board its siblings have already left, and a CR
--- 603.10a look-back must read the group rather than a sequence.
-remainingControlledExiled :: PlayerId.PlayerId -> Game.Type.Game ()
-remainingControlledExiled pid = do
+-- 603.10a look-back must read the group rather than a sequence. Players leaving
+-- together share that one event
+-- (docs/decisions/whether-players-leaving-together-exile-what-they-control-as-one-event.md).
+remainingControlledExiled :: [PlayerId.PlayerId] -> Game.Type.Game ()
+remainingControlledExiled pids = do
   gs <- State.get
-  exileAll gs (controlledBy pid gs)
+  exileAll gs (Foldable.concatMap (\pid -> controlledBy pid gs) pids)
 
 -- The objects a player controls, over the two zones CR 109.4 gives a controller
 -- one in, phased-out permanents included: CR 702.26n's first sentence names CR
@@ -694,7 +697,8 @@ exileAll gs victims =
 -- phased-out row, and each card it represents (CR 713.8, CR 731.3) arrives in
 -- its owner's exile as a new object (CR 400.7), its stickers on the one its
 -- owner picks (CR 400.7m, CR 123.5c, CR 613.7k), and any counters its ability keeps on each
--- (Carry.keepingCounters).
+-- (Carry.keepingCounters). Alchemy's perpetual effects follow it to every card
+-- (Carry.perpetuate), as on every other road.
 exilePhasedOut :: GameState.GameState -> ObjectId.ObjectId -> Game.Type.Game ()
 exilePhasedOut asOf oid = case Game.lookupObject oid asOf of
   Nothing -> pure ()
@@ -706,14 +710,16 @@ exilePhasedOut asOf oid = case Game.lookupObject oid asOf of
         place mk = do
           newId <- Event.placeObject owner mk Zone.Exile LibraryPosition.defaultValue
           State.modify' (Event.recordEvent (GameEvent.ArrivedUnseen newId) . Game.restampStickers newId)
+          pure newId
         components = Foldable.toList (Game.componentsOf (Object.source obj))
-    case components of
-      [] -> place (arriving True)
+    arrivals <- case components of
+      [] -> Seq.singleton <$> place (arriving True)
       _ -> do
         asked <- State.get
         let ask offered = Prompt.ChooseStickerKeeper (Decide.deciderFor owner asked) owner (fmap (Game.printingOfComponent . List.genericIndex components) offered)
         keeper <- if Seq.null stickers then pure Nothing else Game.among Game.choose ask (zipWith const [0 ..] components)
-        Foldable.for_ (zip [0 ..] components) (\(index, component) -> place (Game.representComponent component . arriving (keeper == Just index)))
+        Traversable.for (Seq.fromList (zip [0 ..] components)) (\(index, component) -> place (Game.representComponent component . arriving (keeper == Just index)))
+    Carry.perpetuate oid arrivals
 
 -- CR 800.4c: when an effect giving a player still in the game control of an
 -- object ends, no other effect gives control of it to a player in the game, and
