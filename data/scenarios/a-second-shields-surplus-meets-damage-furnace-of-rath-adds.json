@@ -70,7 +70,7 @@
     "step": "BeginningOfCombat"
   },
   "description": "CR 615.7 Healing Salve's 3 and Mending Hands' 4 stop 7 of two Hill Giants' doubled 12",
-  "note": "Mending Hands goes 3 and 1, leaving the Salve 2 of the second Giant's 3 as proposed. Furnace of Rath is applied first to each hit, so 3 of each doubled hit is left and the Salve's last point meets it, divided by alice. 12 - 7 = 5: alice is on 15.",
+  "note": "Alice divides Mending Hands first: 3 and 1, leaving the Salve 2 of the second Giant's 3 as proposed. Furnace of Rath is applied first to each hit, so 3 of each doubled hit is left and the Salve's last point meets it, divided by alice. 12 - 7 = 5: alice is on 15.",
   "timeline": [
     {
       "do": {
@@ -153,6 +153,17 @@
       "do": "Pass",
       "player": "bob",
       "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseReplacement",
+          "with": 0
+        }
+      },
+      "player": "alice",
+      "step": "CombatDamage",
       "turn": 1
     },
     {
