@@ -2590,7 +2590,8 @@ sourceObjectOf src = case src of
 -- HERE rather than at the carriers, because two of CR 609.7a's three read bindings
 -- and both were wrong: `referentsOfObject` for an ability still on the stack, and
 -- Effect.ArmDelayedTrigger's captured environment for one that has already ceased,
--- which is unrestricted by design (CR 603.7c). The third carrier reads
+-- which keeps whatever names no object here (Resolve.Arms.Objects.armDelayedTrigger).
+-- The third carrier reads
 -- ActiveReplacement.slots, already narrowed to the row's own slot names, so it
 -- never sees this one unless a card writes it -- and then the card really does name
 -- it. Parun.ReplacementSpec proves both binding carriers, one case each.

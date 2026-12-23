@@ -869,8 +869,8 @@ modalTrigger condition modes =
 
 -- The slots an ARMING carrier declares as targets: the three carriers above that
 -- can arm a CR 603.7 delayed ability, which is all of them except the delayed
--- abilities themselves. CR 603.7c captures the whole environment of the object
--- that armed, so a target chosen for the arming spell is in the delayed ability's
+-- abilities themselves. CR 603.7c captures from the object that armed whatever
+-- the ability mentions, so a target chosen for the arming spell is in the delayed ability's
 -- bindings -- Ray of Command's "when you lose control of the creature" reads the
 -- creature the spell targeted.
 --
@@ -2493,6 +2493,24 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let triggerRefers name = Foldable.any (\(n, (delayed, ability)) -> n == CardName.MkCardName (Text.pack name) && Referent.hostReferredTo delayed (Right ability)) triggered
     Spec.assertEqWith s "a trigger condition naming the host refers to it" (filter (not . triggerRefers) ["Stab Wound", "Aegis of the Legion"]) []
     Spec.assertEqWith s "no granter named and not referred to" (fmap fst (filter (missesGranter . snd) naming)) []
+  -- CR 603.7c: a slot slotReferredTo missed would lose its object as the delayed
+  -- ability is created. Held to the slot walk, and to the encoding for the
+  -- reserved slots.
+  Spec.it s "CR 609.7a a delayed ability refers to every slot its data reads" $ do
+    ps <- S.allPrintings s corpus
+    let armedBy face = do
+          (name, ability) <- Map.toList (Face.delayedAbilities face)
+          let atoms slot = FilterPositionLintSpec.jsonAtoms (SlotName.unwrap slot) (Codec.encode (GrantedAbility.Codec.codec Card.Codec.codec) (GrantedAbility.Triggered ability))
+              spelled = Set.filter ((> 0) . atoms) CardSpec.reservedSlots
+              walked = Set.union (Map.keysSet (Resolve.triggeredAbilitySlots ability)) (Resolve.triggerConditionSlots (TriggeredAbility.condition ability))
+              arm = ArmDelayedTrigger.MkArmDelayedTrigger {ArmDelayedTrigger.name = name, ArmDelayedTrigger.onset = Onset.Immediately, ArmDelayedTrigger.duration = Nothing, ArmDelayedTrigger.ability = Nothing, ArmDelayedTrigger.boon = Nothing}
+          slot <- Set.toList (Set.union spelled walked)
+          pure (slot, Referent.slotReferredTo (Face.delayedAbilities face) arm ability slot)
+        reads_ = Foldable.concatMap (\p -> fmap ((,) (S.nameOf (Printing.card p))) (CardSpec.overFaces (Foldable.concatMap armedBy . CardSpec.withMinted) (Printing.card p))) ps
+    Spec.assertBool s (Foldable.any (snd . snd) reads_) "the pool has a delayed ability reading a slot"
+    -- Two that only quote "it" (Cherished Hatchling) or "this creature" (Merry
+    -- Bards' Young Hero), in an ability they give: another object's words.
+    Spec.assertEqWith s "no slot read and not referred to" (fmap (fmap fst) (filter (not . snd . snd) reads_)) (fmap (\name -> (CardName.MkCardName (Text.pack name), Binding.triggerSource)) ["Cherished Hatchling", "Merry Bards"])
   -- Unprinted: see granterUnreachedOffends.
   Spec.it s "no granted ability names its granter in a target filter or a quoted ability" $ do
     Spec.assertEqWith s "no granter named where the bake cannot reach" (fmap (S.nameOf . Printing.card . fst) (filter (CardSpec.anySurveyedOrMinted granterUnreachedOffends . snd) pool)) []

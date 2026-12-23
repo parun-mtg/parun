@@ -2842,7 +2842,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         -- The three READING sides at once: this resolution's own effects, the
         -- conditions of the delayed abilities it arms, and the PlayerRefs its
         -- CLAUSES hold. CR 603.7c is what puts the second there -- the entry
-        -- captures the arming resolution's whole environment, so a slot an
+        -- captures the arming resolution's environment, so a slot an
         -- earlier clause bound is exactly what the condition names -- and
         -- DELAYED abilities alone, since a printed trigger has no captured
         -- environment for a card-authored slot to be in. The effects side is

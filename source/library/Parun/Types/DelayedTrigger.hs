@@ -28,7 +28,8 @@ import qualified Parun.Types.TurnWindow as TurnWindow
 -- ability that lets a player take an action arms one WITHOUT a resolution
 -- (Chancellor of the Forge's CR 103.6 reveal), and that rule's controller is the
 -- controller of the object at the time the action was taken -- the player acting
--- from their own hand. `bindings` is the environment captured at that moment, which is how
+-- from their own hand. `bindings` is the environment captured at that moment, less
+-- the objects the ability never mentions (CR 609.7a), which is how
 -- "it" and "that card" (CR 603.7c) survive the resolution that armed the ability.
 --
 -- `expiry` is CR 603.7b's stated duration, as the game remembers it. Nothing is

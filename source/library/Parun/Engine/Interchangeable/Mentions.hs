@@ -365,6 +365,11 @@ refersToHost = readsSourceLinks {sourceLinks = mempty, host = Monoid.Any True, s
 refersToGranter :: ObjectId.ObjectId -> Asking Monoid.Any
 refersToGranter granter = readsSourceLinks {sourceLinks = mempty, names = \named -> Monoid.Any (named granter), slotRead = Monoid.Any . (== Binding.Engine.grantingPermanent)}
 
+-- | CR 609.7a: the question whose answer is whether a tree reads `slot`
+-- (Parun.Engine.Referent.slotReferredTo).
+refersToSlot :: SlotName.SlotName -> Asking Monoid.Any
+refersToSlot slot = readsSourceLinks {sourceLinks = mempty, slotRead = Monoid.Any . (== slot)}
+
 -- | CR 802.2a: does this mode read "defending player" outside its target
 -- slots, whose announcement already chose one
 -- (Parun.Engine.Target.stampDefendingPlayers)? Not inside a granted ability or

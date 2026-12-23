@@ -253,7 +253,7 @@ auriokReplicaSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.
 auriokReplicaSpec s registry = Spec.describe s "Auriok Replica (CR 609.7a)" $ do
   -- CR 609.7a's binding-reading carrier: "any object referred to by ... a
   -- delayed triggered ability that's waiting to trigger". Effect.ArmDelayedTrigger
-  -- captures the resolving object's whole binding environment (CR 603.7c), so an
+  -- keeps every binding of the resolving object that names no source, so an
   -- activated ability that arms one leaves its OWN id (Binding.thisAbility) in the
   -- entry -- and the ability has ceased by then, which is exactly the
   -- parenthetical case "even if that object is no longer in the zone it used to
