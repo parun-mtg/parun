@@ -248,11 +248,13 @@
               "scope": {
                 "type": "PlayersTurn",
                 "value": {
-                  "type": "HolderOfBound",
+                  "type": "HoldersOfBound",
                   "value": {
                     "holder": "Owner",
                     "hop": "Itself",
-                    "slot": "exiled"
+                    "slots": [
+                      "exiled"
+                    ]
                   }
                 }
               }

@@ -949,12 +949,6 @@ data Effect card ability
   | -- | CR 601.3: grant the permission to play the objects the ObjectRef names,
     -- for a duration (Victor Mancha, Runaway) -- a standing permission where
     -- OfferCast is one cast now. The `spending` rider is CR 118.14's.
-    --
-    -- Not implemented: a beneficiary other than CR 109.5's "you". The owner-side
-    -- grants (Release to the Wind, Soul Partition) each carry a second clause
-    -- parun cannot yet spell; rule 701.65a's owner-side permission is the
-    -- rulebook's and is minted by Parun.Engine.Airbend rather than through this
-    -- opcode.
     GrantPlayFromExile GrantPlayFromExile.GrantPlayFromExile
   | -- | CR 601.3 / 707.12: grant a standing permission to cast one copy of the
     -- card with the name the resolution chose, created outside the game as CR
