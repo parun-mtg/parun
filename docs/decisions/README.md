@@ -40,6 +40,7 @@ exist and on an entry the index misses.
 - [The format of a game whose lists' headers disagree](the-format-of-a-game-whose-lists-headers-disagree.md)
 - [What a creature an effect makes block may block](what-a-creature-an-effect-makes-block-may-block.md)
 - [Whether a control effect ending is gaining control](whether-a-control-effect-ending-is-gaining-control.md)
+- [Whether another player may choose a departed player's tap](whether-another-player-may-choose-a-departed-players-tap.md)
 - [Where a player's event team comes from](where-a-players-event-team-comes-from.md)
 - [Whether an alternative cost only the announced X gives a spell is offered](whether-an-alternative-cost-only-the-announced-x-gives-a-spell-is-offered.md)
 - [Who is the active player while a turn is skipped](who-is-the-active-player-while-a-turn-is-skipped.md)
