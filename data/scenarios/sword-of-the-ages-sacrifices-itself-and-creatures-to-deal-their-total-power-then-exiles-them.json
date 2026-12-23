@@ -91,8 +91,7 @@
           "ability": 0,
           "costOrder": [
             0,
-            1,
-            2
+            1
           ],
           "object": "$sword",
           "targets": [

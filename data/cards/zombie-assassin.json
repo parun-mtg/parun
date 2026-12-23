@@ -9,6 +9,10 @@
                 "type": "TapThis"
               },
               {
+                "type": "OneInstruction",
+                "value": 2
+              },
+              {
                 "type": "MoveCardsFromGraveyard",
                 "value": {
                   "count": {

@@ -124,8 +124,7 @@
           "ability": 2,
           "costOrder": [
             0,
-            1,
-            2
+            1
           ],
           "mana": [
             "$s0",

@@ -211,15 +211,19 @@ candidateName self candidate =
               Just m <- [Protocol.field "mana" candidate >>= decoded Codec.ManaCost.codec]
               Monad.guard (not (Foldable.null (ManaCost.unwrap m)))
               pure (Wording.manaCost m)
-            components = foldMap (fmap (componentName self)) (Protocol.field "components" candidate >>= Protocol.arrayOf)
+            -- CostComponent.OneInstruction groups parts and names nothing.
+            grouping component = (Protocol.field "type" component >>= textOf) == Just (Text.pack "OneInstruction")
+            components = foldMap (fmap (componentName self) . filter (not . grouping)) (Protocol.field "components" candidate >>= Protocol.arrayOf)
          in if Foldable.null (mana <> components) then plainName candidate else Text.intercalate (Text.pack ", ") (mana <> components)
    in Maybe.fromMaybe piecewise (decoded (Codec.Cost.codec Codec.Keyword.codec) candidate >>= Maybe.listToMaybe . Oracle.Cost.cost self (Oracle.Keyword.keywordWord self))
 
 -- | A cost component as Oracle text prints it (Oracle.Cost.component), or in
 -- plain words where it does not print.
 componentName :: Text.Text -> R.Reply -> Text.Text
-componentName self component =
-  Maybe.fromMaybe (plainName component) (decoded (Codec.CostComponent.codec Codec.Keyword.codec) component >>= Maybe.listToMaybe . Oracle.Cost.component self (Oracle.Keyword.keywordWord self))
+componentName self component = case component of
+  -- One instruction written as several components (CostComponent.OneInstruction).
+  R.Array parts -> Text.intercalate (Text.pack " and ") (fmap (componentName self) parts)
+  _ -> Maybe.fromMaybe (plainName component) (decoded (Codec.CostComponent.codec Codec.Keyword.codec) component >>= Maybe.listToMaybe . Oracle.Cost.component self (Oracle.Keyword.keywordWord self))
 
 -- | A value an offer spells that nothing renders, in words rather than JSON:
 -- each tag spaced, a fixed amount as its number, and an empty filter as

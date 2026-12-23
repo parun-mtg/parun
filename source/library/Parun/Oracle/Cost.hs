@@ -117,7 +117,8 @@ color c = Text.pack $ case c of
 -- filter names. An unpayable cost (CR 118.6) prints nothing, so answers
 -- nothing.
 cost :: Text.Text -> (k -> [Text.Text]) -> Cost.Cost k -> [Text.Text]
-cost self named c = do
+cost self named written = do
+  let c = ungrouped written
   mana <- case Cost.mana c of
     Nothing -> []
     Just m
@@ -160,6 +161,11 @@ cost self named c = do
           Monad.guard (Foldable.length components >= 2 && final == verb <> self && Text.isPrefixOf verb previous)
           pure (front <> [previous <> Text.pack " and " <> self])
   pure (Text.intercalate (Text.pack ", ") (mana <> joined))
+
+-- | A cost less its CostComponent.OneInstruction marks, which print nothing of
+-- their own.
+ungrouped :: Cost.Cost k -> Cost.Cost k
+ungrouped c = c {Cost.components = filter (\component' -> case component' of CostComponent.OneInstruction _ -> False; _ -> True) (Cost.components c)}
 
 -- | Each component of a cost, a card it moves and then that card's mana cost
 -- paid joined as one phrase: "Exile a creature card from your graveyard and

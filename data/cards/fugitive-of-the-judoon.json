@@ -280,6 +280,10 @@
                       "cost": {
                         "components": [
                           {
+                            "type": "OneInstruction",
+                            "value": 2
+                          },
+                          {
                             "type": "ExilePermanents",
                             "value": {
                               "count": 1,

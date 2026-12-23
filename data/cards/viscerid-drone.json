@@ -9,6 +9,10 @@
                 "type": "TapThis"
               },
               {
+                "type": "OneInstruction",
+                "value": 2
+              },
+              {
                 "type": "Sacrifice",
                 "value": {
                   "count": {
@@ -79,6 +83,10 @@
             "components": [
               {
                 "type": "TapThis"
+              },
+              {
+                "type": "OneInstruction",
+                "value": 2
               },
               {
                 "type": "Sacrifice",

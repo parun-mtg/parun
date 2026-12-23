@@ -1,6 +1,6 @@
 {
-  "description": "CR 601.2h the payer's order decides whether one Bayou and one Swamp pay for a Swamp and a Forest",
-  "note": "The cost is payable on this board. alice orders the Forest half first (costOrder [1,0], consumed by OrderCostComponents): the Bayou is the only Forest and the Swamp then pays the Swamp half, so both lands are sacrificed and the ability is on the stack, Jarad still in the graveyard.",
+  "description": "CR 601.2h which land pays the Swamp half decides whether one Bayou and one Swamp pay for a Swamp and a Forest",
+  "note": "Control: alice pays the Swamp half with the Bayou, and no Forest is left for the other half; the payment is reversed (CR 734.1), both lands stay and Jarad stays in the graveyard.",
   "board": {
     "seats": [
       {
@@ -35,12 +35,24 @@
       "step": "PrecombatMain",
       "player": "alice",
       "do": {
+        "Answer": {
+          "prompt": "ChooseSacrifices",
+          "with": [
+            "$bayou"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "refuse": {
         "Activate": {
           "object": "$jarad",
           "ability": 1,
-          "costOrder": [
-            1,
-            0
+          "mana": [
+            null
           ]
         }
       }
@@ -54,7 +66,7 @@
           "player": "alice",
           "zone": "Battlefield",
           "card": "Bayou",
-          "count": 0
+          "count": 1
         }
       }
     },
@@ -67,7 +79,7 @@
           "player": "alice",
           "zone": "Battlefield",
           "card": "Swamp",
-          "count": 0
+          "count": 1
         }
       }
     },
@@ -80,7 +92,7 @@
           "player": "alice",
           "zone": "Graveyard",
           "card": "Bayou",
-          "count": 1
+          "count": 0
         }
       }
     },
@@ -93,7 +105,7 @@
           "player": "alice",
           "zone": "Graveyard",
           "card": "Swamp",
-          "count": 1
+          "count": 0
         }
       }
     },
@@ -117,9 +129,7 @@
       "check": {
         "View": {
           "of": "Stack",
-          "is": [
-            "ability of $jarad"
-          ]
+          "is": []
         }
       }
     }

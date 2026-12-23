@@ -448,8 +448,14 @@ offerOf namer gs prompt = case prompt of
   -- CR 713.8a / 731.3a: each component card by name, the first named put into
   -- the zone first.
   Prompt.OrderComponentCards _ _ zone printings -> listing namer "order" Nothing [("zone", Reply.encode (Reply.viaCodec Codec.Zone.codec) namer zone)] (fmap (R.Text . printingName gs) printings)
-  -- CR 601.2h: each non-mana component, the first named paid first.
-  Prompt.OrderCostComponents _ _ source components -> listing namer "order" (Just source) [] (fmap (Reply.encode (Reply.viaCodec (Codec.CostComponent.codec Codec.Keyword.codec)) namer) components)
+  -- CR 601.2h: each non-mana instruction, the first named paid first; one
+  -- written as several components is the array of them.
+  Prompt.OrderCostComponents _ _ source instructions ->
+    let part = Reply.encode (Reply.viaCodec (Codec.CostComponent.codec Codec.Keyword.codec)) namer
+        spelled instruction = case instruction of
+          alone NonEmpty.:| [] -> part alone
+          several -> R.Array (fmap part (NonEmpty.toList several))
+     in listing namer "order" (Just source) [] (fmap spelled instructions)
   -- CR 122.1c / 614.3: each event's source, recipient and amount.
   Prompt.OrderDamage _ _ events -> listing namer "order" Nothing [] (fmap (damageEvent namer) events)
   -- CR 608.2f / 701.44d / 707.10d: the first named handled first.

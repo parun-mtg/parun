@@ -129,6 +129,7 @@ import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
+import qualified Parun.Types.ManaPayment as ManaPayment
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.Modal as Modal.Type
@@ -5904,13 +5905,19 @@ castProposed perform offerSpending pid oid sid printedFace castFrom preparedFor 
                               Foldable.for_ [1 .. stickerKicks] $ \_ -> do
                                 Event.putPlayerCounters [(pid, Map.singleton (CounterCause.ByPayment pid) (Map.singleton PlayerCounterKind.Ticket 1))]
                                 Monad.void (Sticker.place True pid sid (Set.fromList [minBound .. maxBound]) Nothing False)
-                              -- CR 700.14: the mana this payment spent, against the
-                              -- caster's running total, recorded at the payment as
-                              -- the convoke record is.
-                              spentNow <- State.gets (maybe 0 (Natural.length . Mana.Type.unwrap . Object.manaSpent) . Game.lookupObject sid)
-                              Monad.when (spentNow > 0) $ do
-                                priorTotal <- State.gets (\y -> Game.manaExpendedThisTurn y pid)
-                                State.modify' (Event.recordEvent (GameEvent.Expended Expended.MkExpended {Expended.player = pid, Expended.spell = sid, Expended.before = priorTotal, Expended.after = priorTotal + spentNow}))
+                              -- CR 700.14: the mana each payer spent, against their
+                              -- own running total, recorded at the payment as the
+                              -- convoke record is. The spell's record holds both
+                              -- payers' (CR 400.7d), so an assisting player's is what
+                              -- the caster's own payment leaves of it, and is their
+                              -- own expend (CR 702.132a,
+                              -- docs/decisions/mana-paid-through-assist-is-the-helpers-expend.md).
+                              spentInAll <- State.gets (maybe 0 (Natural.length . Mana.Type.unwrap . Object.manaSpent) . Game.lookupObject sid)
+                              let own = foldMap ManaPayment.units manaPayment
+                                  assisted = foldMap (\(helper, _) -> [(helper, Natural.minusSaturating spentInAll (Natural.length own))]) assist
+                              Foldable.for_ (assisted <> [(pid, Natural.length own)]) $ \(payer, spentNow) -> Monad.when (spentNow > 0) $ do
+                                priorTotal <- State.gets (\y -> Game.manaExpendedThisTurn y payer)
+                                State.modify' (Event.recordEvent (GameEvent.Expended Expended.MkExpended {Expended.player = payer, Expended.spell = sid, Expended.before = priorTotal, Expended.after = priorTotal + spentNow}))
                               -- CR 601.2i: the spell has been cast. Emitted AFTER the
                               -- last step that can fail, so a rejected announcement
                               -- records nothing.

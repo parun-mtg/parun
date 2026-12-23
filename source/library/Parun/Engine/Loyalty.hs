@@ -99,6 +99,7 @@ loyaltyAmountOf component = case component of
   CostComponent.WaterbendInstead _ -> Nothing
   CostComponent.TapInsteadOfMana _ -> Nothing
   CostComponent.VariableAtLeast _ -> Nothing
+  CostComponent.OneInstruction _ -> Nothing
   CostComponent.PayManaCostOf _ -> Nothing
   CostComponent.MoveThisFrom _ -> Nothing
   CostComponent.MoveCardsFromGraveyard {} -> Nothing

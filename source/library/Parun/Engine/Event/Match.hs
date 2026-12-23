@@ -1234,7 +1234,10 @@ additionalPlayerTriggers gs you bearer group looksBack event =
         GameEvent.SpellCast cast -> Just (yours (Just (SpellWasCast.player cast)), TriggeringMove.CastingOrCopying, [SpellWasCast.spell cast])
         GameEvent.SpellCopied copied -> Just (yours (Just (SpellWasCopied.player copied)), TriggeringMove.CastingOrCopying, [SpellWasCopied.copy copied])
         GameEvent.CommittedCrime crime -> Just (yours (Just (CommittedCrime.player crime)), TriggeringMove.CastingOrCopying, [CommittedCrime.object crime])
-        GameEvent.Expended expended -> Just (yours (Just (Expended.player expended)), TriggeringMove.CastingOrCopying, [Expended.spell expended])
+        -- Keyed on the spell's controller: an assisting player's expend is not
+        -- their cast (CR 702.132a). A FENCE: the assist cards in `data/cards/`
+        -- are creature spells, which Veyran's filter refuses either way.
+        GameEvent.Expended expended -> Just (yours (ProjectionView.controllerOf (Expended.spell expended) (gameAfter group gs)), TriggeringMove.CastingOrCopying, [Expended.spell expended])
         -- Keyed on the spell's controller: the chooser can differ (CR 700.2e).
         GameEvent.FacedDilemma dilemma -> Just (yours (ProjectionView.controllerOf (FacedDilemma.object dilemma) (gameAfter group gs)), TriggeringMove.CastingOrCopying, [FacedDilemma.object dilemma])
         GameEvent.Drew _ -> Just (True, TriggeringMove.Drawing, [])

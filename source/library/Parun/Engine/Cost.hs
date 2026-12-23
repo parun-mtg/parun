@@ -195,6 +195,7 @@ import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordCostPart as KeywordCostPart
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LifePerCounter as LifePerCounter
 import qualified Parun.Types.LimitedAct as LimitedAct
 import qualified Parun.Types.LoggedEvent as LoggedEvent
@@ -250,9 +251,11 @@ import qualified Parun.Types.PlayerSlot as PlayerSlot
 import qualified Parun.Types.PlayersActCost as PlayersActCost
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.ProposedEvent as ProposedEvent
 import qualified Parun.Types.Prototype as Prototype
 import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
 import qualified Parun.Types.RestrictedAction as RestrictedAction
 import qualified Parun.Types.ReturnPermanents as ReturnPermanents
 import qualified Parun.Types.RevealCause as RevealCause
@@ -2893,6 +2896,7 @@ componentDemandGrowsWith slot component =
         CostComponent.WaterbendInstead _ -> False
         CostComponent.TapInsteadOfMana _ -> False
         CostComponent.VariableAtLeast _ -> False
+        CostComponent.OneInstruction _ -> False
         CostComponent.PayManaCostOf _ -> False
         CostComponent.MoveThisFrom _ -> False
         -- One card per exile out of a finite graveyard, Sacrifice's reason.
@@ -3321,6 +3325,7 @@ causedActOf component = case component of
   CostComponent.WaterbendInstead _ -> Nothing
   CostComponent.TapInsteadOfMana _ -> Nothing
   CostComponent.VariableAtLeast _ -> Nothing
+  CostComponent.OneInstruction _ -> Nothing
   CostComponent.PayManaCostOf _ -> Nothing
 
 -- CR 118.8c: does this cost include "actions involving cards with a stated
@@ -3425,6 +3430,7 @@ componentStatesHiddenQuality component = case component of
   CostComponent.WaterbendInstead _ -> False
   CostComponent.TapInsteadOfMana _ -> False
   CostComponent.VariableAtLeast _ -> False
+  CostComponent.OneInstruction _ -> False
   CostComponent.PayManaCostOf _ -> False
   -- The other hidden zone (CR 400.2), and the FIRST conjunct is satisfied where
   -- no other arm's is -- but the second is not: this component takes the cards
@@ -4701,6 +4707,7 @@ claimOfGiven board slots pid oid component gs =
         CostComponent.WaterbendInstead _ -> Nothing
         CostComponent.TapInsteadOfMana _ -> Nothing
         CostComponent.VariableAtLeast _ -> Nothing
+        CostComponent.OneInstruction _ -> Nothing
         CostComponent.PayManaCostOf _ -> Nothing
         -- Nothing, Blight's arm above and for its reason one rule over: CR 701.20b
         -- leaves the revealed card in the hand, so nothing leaves any pool. CR
@@ -5391,6 +5398,7 @@ uncountedCeiling pid oid claims gs component =
         CostComponent.TapInsteadOfMana _ -> Just 1
         -- Nothing: a limit on the announcement spends nothing that runs out.
         CostComponent.VariableAtLeast _ -> Nothing
+        CostComponent.OneInstruction _ -> Nothing
         CostComponent.PayManaCostOf _ -> Nothing
 
 -- How many DISJOINT selections of these amounts each reach `threshold`, every
@@ -5603,6 +5611,7 @@ drawsOnCards component = case component of
   CostComponent.WaterbendInstead _ -> False
   CostComponent.TapInsteadOfMana _ -> False
   CostComponent.VariableAtLeast _ -> False
+  CostComponent.OneInstruction _ -> False
   CostComponent.PayManaCostOf _ -> False
 
 -- The mana sources CR 605.3a OFFERS: every object whose mana ability this
@@ -5807,6 +5816,7 @@ costReadsGraveyard component = case component of
   CostComponent.WaterbendInstead _ -> False
   CostComponent.TapInsteadOfMana _ -> False
   CostComponent.VariableAtLeast _ -> False
+  CostComponent.OneInstruction _ -> False
   CostComponent.PayManaCostOf _ -> False
 
 -- The life a PayComputedLife asks of this payer, or Nothing where it is
@@ -6010,6 +6020,7 @@ targetComputed component = case component of
   CostComponent.WaterbendInstead _ -> False
   CostComponent.TapInsteadOfMana _ -> False
   CostComponent.VariableAtLeast _ -> False
+  CostComponent.OneInstruction _ -> False
   CostComponent.PayManaCostOf _ -> False
 
 -- | CR 601.2b: the reserved slot a payment of this component binds for a later
@@ -6078,6 +6089,7 @@ announcedRecord component = case component of
   CostComponent.WaterbendInstead _ -> Nothing
   CostComponent.TapInsteadOfMana _ -> Nothing
   CostComponent.VariableAtLeast _ -> Nothing
+  CostComponent.OneInstruction _ -> Nothing
   CostComponent.PayManaCostOf _ -> Nothing
 
 -- | `announcedRecord` over a whole cost.
@@ -6136,6 +6148,7 @@ lifeOwedByComponent pid oid gs component = case component of
   CostComponent.WaterbendInstead _ -> 0
   CostComponent.TapInsteadOfMana _ -> 0
   CostComponent.VariableAtLeast _ -> 0
+  CostComponent.OneInstruction _ -> 0
   CostComponent.PayManaCostOf _ -> 0
   CostComponent.MoveThisFrom _ -> 0
   CostComponent.MoveCardsFromGraveyard {} -> 0
@@ -6201,6 +6214,7 @@ energyOwedByComponent component = case component of
   CostComponent.WaterbendInstead _ -> 0
   CostComponent.TapInsteadOfMana _ -> 0
   CostComponent.VariableAtLeast _ -> 0
+  CostComponent.OneInstruction _ -> 0
   CostComponent.PayManaCostOf _ -> 0
   CostComponent.MoveThisFrom _ -> 0
   CostComponent.MoveCardsFromGraveyard {} -> 0
@@ -6286,6 +6300,7 @@ counterClaimOf slots pid oid component gs =
         CostComponent.WaterbendInstead _ -> Nothing
         CostComponent.TapInsteadOfMana _ -> Nothing
         CostComponent.VariableAtLeast _ -> Nothing
+        CostComponent.OneInstruction _ -> Nothing
         CostComponent.PayManaCostOf _ -> Nothing
         CostComponent.MoveThisFrom _ -> Nothing
         CostComponent.MoveCardsFromGraveyard {} -> Nothing
@@ -6685,6 +6700,7 @@ canPayComponentGiven board slots pid oid component gs = case component of
   CostComponent.WaterbendInstead _ -> True
   CostComponent.TapInsteadOfMana _ -> True
   CostComponent.VariableAtLeast _ -> True
+  CostComponent.OneInstruction _ -> True
   -- CR 118.6: withManaCostsOf folds it into the mana part before any gate; one
   -- left unfolded names no mana cost, so it is unpayable. An amount still to be
   -- announced spends nothing yet: substituteCounts folds it once announced, and
@@ -6978,6 +6994,7 @@ criteriaOf component = case component of
   -- PRINTED, unlike the two above, so CR 612.2 has a word to swap in it.
   CostComponent.TapInsteadOfMana criterion -> [criterion]
   CostComponent.VariableAtLeast _ -> []
+  CostComponent.OneInstruction _ -> []
   CostComponent.PayManaCostOf _ -> []
   CostComponent.MoveThisFrom _ -> []
   CostComponent.MoveTopOfLibrary _ -> []
@@ -7984,9 +8001,9 @@ payTagged perform pid charges = case charges of
     -- such step), so there is nothing for a toll's criterion to be bound to.
     let payKeeping stretches parts = case parts of
           [] -> pure (bindsNothing, reverse stretches)
-          component : others -> do
+          instruction : others -> do
             opened <- State.get
-            outcome <- payComponent perform PaymentMoment.OutsideResolution Nothing Map.empty pid oid component
+            outcome <- payInstruction perform PaymentMoment.OutsideResolution Nothing Map.empty pid oid instruction
             closed <- State.get
             let kept =
                   (Monad.guard (touchedLibrary opened closed) *> [unreversibleStretch pid oid opened closed])
@@ -7996,7 +8013,7 @@ payTagged perform pid charges = case charges of
               Payment.Paid bound -> do
                 (rested, standing) <- payKeeping kept others
                 pure (mergeBound bound rested, standing)
-    (outcome, stretches) <- payKeeping [] =<< orderPass pid oid components
+    (outcome, stretches) <- payKeeping [] =<< orderPass Map.empty pid oid (instructionsOf components)
     case outcome of
       Payment.Unpaid -> pure (Payment.Unpaid, stretches)
       Payment.Paid bound -> do
@@ -8058,9 +8075,8 @@ shownCard :: LoggedEvent.LoggedEvent -> Maybe ObjectId.ObjectId
 shownCard = Event.shownCard . LoggedEvent.event
 
 -- CR 601.2h: the parts are paid "in any order", and the ORDER IS THE PAYER'S.
--- Observable: Jarad, Golgari Lich Lord's "Sacrifice a Swamp and a Forest" beside
--- one Bayou and one plain Swamp is payable, and a payer who spends the Bayou on
--- the Swamp half loses the cost.
+-- Observable: Brittle Effigy's "{T}, Exile this artifact" is payable, and a payer
+-- who exiles it first loses the cost.
 --
 -- TWO PASSES, which is CR 601.2h's own structure: everything that moves no card
 -- out of a library into a public zone first, in any order, then everything left
@@ -8073,10 +8089,13 @@ shownCard = Event.shownCard . LoggedEvent.event
 --
 -- FILTERED, NOT TRUSTED: Game.permute keeps the printed order for an answer that
 -- is not a permutation of the offered indices.
+--
+-- What is ordered is the cost's INSTRUCTIONS (`instructionsOf`): the parts of one
+-- are paid together, so no order among them exists.
 payComponents :: ManaAbilityPerformer.ManaAbilityPerformer -> PaymentMoment.PaymentMoment -> Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> Game.Type.Game Payment.Payment
 payComponents perform moment paidFor slots pid oid components = do
   gs <- State.get
-  let (second, first) = List.partition (paidInSecondPass slots pid oid gs) components
+  let (second, first) = List.partition (Foldable.any (paidInSecondPass slots pid oid gs)) (instructionsOf components)
   outcome <- payPass perform moment paidFor slots pid oid first
   case outcome of
     Payment.Unpaid -> pure Payment.Unpaid
@@ -8087,32 +8106,79 @@ payComponents perform moment paidFor slots pid oid components = do
 -- (CR 101.4, PaymentMoment.DuringResolution), so nobody orders them: the
 -- scenario rottenmouth-viper-each-opponent-makes-every-choice-before-the-next
 -- proves it.
-payPass :: ManaAbilityPerformer.ManaAbilityPerformer -> PaymentMoment.PaymentMoment -> Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> Game.Type.Game Payment.Payment
-payPass perform moment paidFor slots pid oid components =
+payPass :: ManaAbilityPerformer.ManaAbilityPerformer -> PaymentMoment.PaymentMoment -> Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [NonEmpty.NonEmpty (CostComponent.CostComponent Keyword.Type.Keyword)] -> Game.Type.Game Payment.Payment
+payPass perform moment paidFor slots pid oid instructions =
   let atOnce = case moment of
         PaymentMoment.OutsideResolution -> False
         PaymentMoment.DuringResolution _ simultaneous -> simultaneous
-   in payInOrder perform moment paidFor slots pid oid =<< (if atOnce then pure components else orderPass pid oid components)
+   in payInOrder perform moment paidFor slots pid oid =<< (if atOnce then pure instructions else orderPass slots pid oid instructions)
 
--- The payer's order for one pass, asked only where it is observable.
-orderPass :: PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> Game.Type.Game [CostComponent.CostComponent Keyword.Type.Keyword]
-orderPass pid oid components =
-  if orderObservable components
+-- A cost's components as the instructions printed: those a
+-- CostComponent.OneInstruction groups are one, any other is its own.
+instructionsOf :: [CostComponent.CostComponent keyword] -> [NonEmpty.NonEmpty (CostComponent.CostComponent keyword)]
+instructionsOf components = case components of
+  [] -> []
+  CostComponent.OneInstruction n : rest ->
+    let (joined, others) = List.genericSplitAt n rest
+     in Maybe.maybeToList (NonEmpty.nonEmpty joined) <> instructionsOf others
+  component : rest -> pure component : instructionsOf rest
+
+-- The payer's order for one pass, asked only where it is observable: where two
+-- parts compete (`orderObservable`), or where the life paid is seen differently
+-- before and after a part (`lifeOrderObservable`).
+orderPass :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [NonEmpty.NonEmpty (CostComponent.CostComponent Keyword.Type.Keyword)] -> Game.Type.Game [NonEmpty.NonEmpty (CostComponent.CostComponent Keyword.Type.Keyword)]
+orderPass slots pid oid instructions = do
+  gs <- State.get
+  if orderObservable instructions || lifeOrderObservable slots pid oid (Foldable.concatMap Foldable.toList instructions) gs
     then do
-      gs <- State.get
-      answer <- Game.choose (Prompt.OrderCostComponents (Decide.deciderFor pid gs) pid oid components)
-      pure (Game.permute components answer)
-    else pure (movesLast components)
+      answer <- Game.choose (Prompt.OrderCostComponents (Decide.deciderFor pid gs) pid oid instructions)
+      pure (Game.permute instructions answer)
+    else pure (movesLast instructions)
 
 -- The one payable order where the source's own parts force it (`sourceForced`):
 -- the parts touching the source in place, then the part moving it. Stable, and
 -- the identity on any other cost.
-movesLast :: [CostComponent.CostComponent Keyword.Type.Keyword] -> [CostComponent.CostComponent Keyword.Type.Keyword]
-movesLast components =
-  let (movers, stay) = List.partition ((== Just True) . sourceOnly) components
+movesLast :: [NonEmpty.NonEmpty (CostComponent.CostComponent Keyword.Type.Keyword)] -> [NonEmpty.NonEmpty (CostComponent.CostComponent Keyword.Type.Keyword)]
+movesLast instructions =
+  let (movers, stay) = List.partition (Foldable.any ((== Just True) . sourceOnly)) instructions
+      components = Foldable.concatMap Foldable.toList instructions
    in if sourceForced (filter orderSensitive components) && Foldable.elem (Just False) (fmap sourceOnly components)
         then stay <> movers
-        else components
+        else instructions
+
+-- CR 601.2h: can the payer tell paying this pass's life before a part that takes
+-- permanents off the battlefield from paying it after? Only where one of the
+-- permanents that part may take matters to the life lost (CR 119.4): some
+-- ability triggers on the loss differently with it gone (CR 603.2, Vilis, Broker
+-- of Blood), some effect replaces the loss differently (CR 614.6, Ashiok, Wicked
+-- Manipulator), or the permanent itself reads the life total, so what it last was
+-- (CR 608.2h) turns on the order (Death's Shadow). The scenarios under
+-- data/scenarios/cost named for each prove it; the fetch land's proves a cost
+-- none of them reaches is not asked.
+--
+-- Each candidate is taken off alone, and all of them together where the parts
+-- take more than one, since two permanents may matter only as a pair. That last
+-- is a FENCE: no scenario's board needs both gone.
+--
+-- Not implemented: the life K'rrik, Son of Yawgmoth has paid for a {B}, which
+-- `payManaWindowThen` pays with the mana, ahead of every part (#15041).
+lifeOrderObservable :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> GameState.GameState -> Bool
+lifeOrderObservable slots pid oid components gs =
+  let owed = lifeOwedBy pid oid gs components
+      removals = filter ((== ClaimAxis.Removal Zone.Battlefield) . Claim.Type.axis) (claimsOf slots pid oid components gs)
+      leaving = Set.unions (fmap Claim.Type.pool removals)
+      taken = fmap Set.singleton (Set.toList leaving) <> (Monad.guard (Foldable.sum (fmap Claim.Type.count removals) > 1) *> [leaving])
+      afterLoss = Game.adjustLife pid (negate (toInteger owed))
+      paid = afterLoss gs
+      heard gone =
+        let without = gs {GameState.battlefield = Set.difference (GameState.battlefield gs) gone}
+         in ( Trigger.triggersOn (Event.lifeLost LifeLossCause.ByPayment pid owed without) (afterLoss without),
+              fmap ReplacementCandidate.identity (Replacement.applicable (Projection.replacementsAffecting without) Nothing without (ProposedEvent.WouldLoseLife LifeLossCause.ByPayment pid owed))
+            )
+      readsLife candidate = Projection.project candidate gs /= Projection.project candidate paid
+   in owed > 0
+        && not (Set.null leaving)
+        && (Foldable.any ((/= heard Set.empty) . heard) taken || Foldable.any readsLife leaving)
 
 -- CR 601.2h: is this part paid in the SECOND pass -- "all costs that don't
 -- involve random elements or moving objects from the library to a public zone"
@@ -8204,6 +8270,7 @@ paidInSecondPass slots pid oid gs component = case component of
   CostComponent.WaterbendInstead _ -> False
   CostComponent.TapInsteadOfMana _ -> False
   CostComponent.VariableAtLeast _ -> False
+  CostComponent.OneInstruction _ -> False
   CostComponent.PayManaCostOf _ -> False
   -- CR 701.20b moves nothing out of any zone, so rule 601.2h's library half has
   -- nothing to ask of it.
@@ -8214,11 +8281,11 @@ paidInSecondPass slots pid oid gs component = case component of
   -- library, so the header's first pass holds it.
   CostComponent.BeholdAndExile _ -> False
 
-payInOrder :: ManaAbilityPerformer.ManaAbilityPerformer -> PaymentMoment.PaymentMoment -> Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> Game.Type.Game Payment.Payment
-payInOrder perform moment paidFor slots pid oid components = case components of
+payInOrder :: ManaAbilityPerformer.ManaAbilityPerformer -> PaymentMoment.PaymentMoment -> Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [NonEmpty.NonEmpty (CostComponent.CostComponent Keyword.Type.Keyword)] -> Game.Type.Game Payment.Payment
+payInOrder perform moment paidFor slots pid oid instructions = case instructions of
   [] -> pure bindsNothing
-  component : rest -> do
-    outcome <- payComponent perform moment paidFor slots pid oid component
+  instruction : rest -> do
+    outcome <- payInstruction perform moment paidFor slots pid oid instruction
     -- CR 603.4: this part's event is over, and the next part may take a
     -- permanent away.
     State.modify' Trigger.fileBoards
@@ -8261,8 +8328,8 @@ bindFindable slot gs arrived = case filter (\a -> maybe False (not . Game.isHidd
 -- and the prompt above is asked only when both hold.
 --
 -- TWO OR MORE parts that touch objects (`orderSensitive` below): a part that
--- spends only a per-player scalar is inert with respect to every other, nothing
--- here reading a life total or an energy count.
+-- spends only a per-player scalar changes nothing another part pays with. What a
+-- life payment's place in the order shows is `lifeOrderObservable`'s question.
 --
 -- And NOT ALL EQUAL, Prompt.OrderTriggers' `interchangeable` elision: equal
 -- parts draw on one pool for one count each and are asked their own choices when
@@ -8274,9 +8341,9 @@ bindFindable slot gs arrived = case filter (\a -> maybe False (not . Game.isHidd
 -- one order where the source's own parts are all there is. Parun.CostSpec's
 -- "CR 601.2h Evolving Wilds is tapped then sacrificed without being asked" is
 -- the proof.
-orderObservable :: [CostComponent.CostComponent Keyword.Type.Keyword] -> Bool
-orderObservable components = case filter orderSensitive components of
-  sensitive@(first : rest@(_ : _)) -> not (Foldable.all (== first) rest) && not (sourceForced sensitive)
+orderObservable :: [NonEmpty.NonEmpty (CostComponent.CostComponent Keyword.Type.Keyword)] -> Bool
+orderObservable instructions = case filter (Foldable.any orderSensitive) instructions of
+  sensitive@(first : rest@(_ : _)) -> not (Foldable.all (== first) rest) && not (sourceForced (filter orderSensitive (Foldable.concatMap Foldable.toList sensitive)))
   _ -> False
 
 -- Do these order-sensitive parts all touch only the source, one or more of them
@@ -8340,6 +8407,7 @@ sourceOnly component = case component of
   CostComponent.WaterbendInstead _ -> Nothing
   CostComponent.TapInsteadOfMana _ -> Nothing
   CostComponent.VariableAtLeast _ -> Nothing
+  CostComponent.OneInstruction _ -> Nothing
   CostComponent.PayManaCostOf _ -> Nothing
   CostComponent.MoveTopOfLibrary _ -> Nothing
   CostComponent.RevealTopOfLibrary _ -> Nothing
@@ -8461,6 +8529,7 @@ orderSensitive component = case component of
   CostComponent.WaterbendInstead _ -> False
   CostComponent.TapInsteadOfMana _ -> False
   CostComponent.VariableAtLeast _ -> False
+  CostComponent.OneInstruction _ -> False
   CostComponent.PayManaCostOf _ -> False
   -- CR 701.17a puts a card into a graveyard, which a graveyard-reading part of
   -- the same cost could then spend (Circling Vultures' "the top creature card of
@@ -9554,15 +9623,146 @@ nextPromise oid printed gs =
 -- A fence rather than a proof: no test pays a cost that moves a card inside an effect's scope, such
 -- as a sacrificing mana ability activated to pay a resolving pay gate.
 payComponent :: ManaAbilityPerformer.ManaAbilityPerformer -> PaymentMoment.PaymentMoment -> Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> CostComponent.CostComponent Keyword.Type.Keyword -> Game.Type.Game Payment.Payment
-payComponent perform moment paidFor slots pid oid component =
-  let uncaused = case moment of
-        PaymentMoment.OutsideResolution -> Event.causedBy Nothing
-        PaymentMoment.DuringResolution _ _ -> id
-   in uncaused $ do
-        gs <- State.get
-        if canPayComponent slots pid oid component gs
-          then payPayable perform moment paidFor slots pid oid component
-          else pure Payment.Unpaid
+payComponent perform moment paidFor slots pid oid component = uncausedAt moment $ do
+  gs <- State.get
+  if canPayComponent slots pid oid component gs
+    then payPayable perform moment paidFor slots pid oid component
+    else pure Payment.Unpaid
+
+-- CR 609.1's cause of what a payment made at this moment moves, `payComponent`'s
+-- note.
+uncausedAt :: PaymentMoment.PaymentMoment -> Game.Type.Game a -> Game.Type.Game a
+uncausedAt moment = case moment of
+  PaymentMoment.OutsideResolution -> Event.causedBy Nothing
+  PaymentMoment.DuringResolution _ _ -> id
+
+-- One printed instruction of a cost: its lone component, or the several a
+-- CostComponent.OneInstruction groups, paid as ONE event
+-- (docs/decisions/one-verb-of-a-cost-is-one-event.md).
+payInstruction :: ManaAbilityPerformer.ManaAbilityPerformer -> PaymentMoment.PaymentMoment -> Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty (CostComponent.CostComponent Keyword.Type.Keyword) -> Game.Type.Game Payment.Payment
+payInstruction perform moment paidFor slots pid oid instruction = case instruction of
+  component :| [] -> payComponent perform moment paidFor slots pid oid component
+  component :| more -> uncausedAt moment $ do
+    gs <- State.get
+    let parts = component : more
+    if Foldable.all (\part -> canPayComponent slots pid oid part gs) parts
+      then payTogether perform moment paidFor slots pid oid parts
+      else pure Payment.Unpaid
+
+-- CR 118.1 / 608.2f: several parts of one instruction, every object chosen
+-- before any moves, then moved as one event. The payer chooses which object pays
+-- which part, in the order printed, and one object pays one part (Angel's
+-- Herald's ruling of 2008-10-01); a part naming the source has it from the
+-- start. That last is a FENCE where such a part is printed after the choosing
+-- one: no scenario makes Sandstone Deadfall a land. An assignment leaving a later part short is Unpaid, `payComponent`'s
+-- posture: the scenario
+-- cost/cr-601-2h-the-payer-s-choice-decides-whether-one-bayou-and-one-swamp-pay--control
+-- proves it.
+--
+-- Each part binds and links what it would alone.
+--
+-- Unprinted: parts of more than one verb, or of one `jointAct` doesn't
+-- name; Parun.CardSpec's "one instruction of a cost groups two or more parts of
+-- one verb" keeps them out of card data.
+payTogether :: ManaAbilityPerformer.ManaAbilityPerformer -> PaymentMoment.PaymentMoment -> Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> Game.Type.Game Payment.Payment
+payTogether perform moment paidFor slots pid oid parts = do
+  let settle = ManaAbilityPerformer.settle perform
+      named = Set.fromList (oid <$ filter ((== Just True) . sourceOnly) parts)
+      choosing taken remaining = case remaining of
+        [] -> pure (Just [])
+        part : rest -> do
+          picked <-
+            if sourceOnly part == Just True
+              then pure (Just (Set.singleton oid))
+              else chosenFor moment slots pid oid (\candidate -> Set.notMember candidate taken) part
+          case picked of
+            Nothing -> pure Nothing
+            Just chosen -> fmap (fmap ((part, chosen) :)) (choosing (Set.union taken chosen) rest)
+  selection <- choosing named parts
+  case (selection, ListUtils.nubOrd (fmap jointAct parts)) of
+    (Just picks, [Just act]) -> do
+      let members = Foldable.concatMap (Set.toAscList . snd) picks
+      case act of
+        CausedAct.Sacrifice -> do
+          Event.sacrificeAll settle (fmap ((,) pid) members)
+          pure (Foldable.foldr (mergeBound . Binding.paidObjects Binding.sacrificedPermanent . Set.map Recipient.ToObject . snd) bindsNothing (filter ((== Nothing) . sourceOnly . fst) picks))
+        CausedAct.Discard -> discardsBound settle pid members
+        CausedAct.Exile -> do
+          arrived <- Event.changeZonesTogether settle (fmap (\member -> (member, Zone.Exile)) members)
+          let became = Map.fromList (zip members arrived)
+          bound <- Traversable.for picks $ \(part, chosen) -> exiledFor paidFor pid oid part chosen (Foldable.fold (Map.restrictKeys became chosen))
+          pure (Foldable.foldr (\outcome rest -> case outcome of Payment.Unpaid -> Payment.Unpaid; Payment.Paid slotted -> mergeBound slotted rest) bindsNothing bound)
+        _ -> pure Payment.Unpaid
+    _ -> pure Payment.Unpaid
+
+-- The one verb a part pays with where OneInstruction may group it.
+jointAct :: CostComponent.CostComponent keyword -> Maybe CausedAct.CausedAct
+jointAct component = case component of
+  CostComponent.SacrificeThis -> Just CausedAct.Sacrifice
+  CostComponent.Sacrifice _ -> Just CausedAct.Sacrifice
+  CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly _) _ CardSelection.ByChoice Nothing) -> Just CausedAct.Discard
+  CostComponent.MoveThisFrom move | MoveThisFrom.destination move == CostDestination.Exile -> Just CausedAct.Exile
+  CostComponent.MoveCardsFromGraveyard move | MoveCardsFromGraveyard.destination move == CostDestination.Exile -> Just CausedAct.Exile
+  CostComponent.ExilePermanents _ -> Just CausedAct.Exile
+  _ -> Nothing
+
+-- What the payer chooses to pay a sacrificing, discarding or exiling part with,
+-- out of the candidates `free` leaves, before anything moves: Nothing where the
+-- part goes unpaid. The arms of `payPayable` below that move what is chosen here
+-- say why each is asked as it is.
+chosenFor :: PaymentMoment.PaymentMoment -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> (ObjectId.ObjectId -> Bool) -> CostComponent.CostComponent Keyword.Type.Keyword -> Game.Type.Game (Maybe (Set.Set ObjectId.ObjectId))
+chosenFor moment slots pid oid free component = do
+  gs <- State.get
+  let decider = Decide.deciderFor pid gs
+      countOf count pool = case count of
+        ObjectCount.Exactly (CostAmount.Fixed n) -> Just n
+        ObjectCount.Exactly (CostAmount.Announced _) -> Nothing
+        ObjectCount.Every -> Just (Natural.length pool)
+      -- Elided only when forced: a count of 0, or no more candidates than it.
+      picking n pool asked admits
+        | n == 0 || Natural.length pool <= n = pure (settled n pool admits (Set.fromList (List.genericTake n pool)))
+        | otherwise = fmap (settled n pool admits) asked
+      settled n pool admits chosen
+        | Set.isSubsetOf chosen (Set.fromList pool) && Natural.length chosen == n && admits (Set.toList chosen) = Just chosen
+        | otherwise = Nothing
+  case component of
+    CostComponent.Sacrifice (Sacrifice.MkSacrifice count criterion axes) -> do
+      pool <- fmap (filter free) (offeredFrom (Replacement.sacrificeCandidates (Just pid) slots pid (Just oid) criterion))
+      case countOf count pool of
+        Nothing -> pure Nothing
+        Just n -> picking n pool (Game.choose (Prompt.ChooseSacrifices decider pid oid pool n (earlierPayers moment))) (maybe False Target.keptApart . traverse (Target.objectDiffering axes gs))
+    CostComponent.ExilePermanents exile -> do
+      let pool = filter free (exilePermanentsCandidatesGiven (Snapshot.onDemand gs) slots pid oid exile gs)
+          n = ExilePermanents.count exile
+      picking n pool (Game.choose (Prompt.ChooseExiles decider pid oid pool n)) (const True)
+    CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard count criterion _ scope sharing) -> do
+      let every = filter free (exileCandidates slots pid oid scope criterion gs)
+      case countOf count every of
+        Nothing -> pure Nothing
+        Just n -> do
+          let pool = sharingAtLeast sharing n every gs
+          picking n pool (Game.choose (Prompt.ChooseExilesFromGraveyard decider pid oid pool n)) (\chosen -> sharesOne sharing chosen gs)
+    CostComponent.DiscardCards (DiscardCards.MkDiscardCards count criterion how sharing) -> do
+      pool <- fmap (filter free) (offeredFrom (discardCandidates slots pid oid criterion))
+      case countOf count pool of
+        Nothing -> pure Nothing
+        Just n ->
+          let asked = case how of
+                CardSelection.ByChoice -> Game.choose (Prompt.ChooseDiscard decider pid pool n (earlierPayers moment))
+                CardSelection.AtRandom -> Game.drawDistinct Prompt.RandomObject n pool
+           in picking n pool (fmap Set.fromList asked) (\chosen -> sharesOne sharing chosen gs)
+    _ -> pure Nothing
+
+-- What an exiling part links (`linkPaidExiles`) and binds, `chosen` the ids it
+-- took and `arrived` what they became in exile (CR 400.7).
+exiledFor :: Maybe ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> CostComponent.CostComponent Keyword.Type.Keyword -> Set.Set ObjectId.ObjectId -> Seq.Seq ObjectId.ObjectId -> Game.Type.Game Payment.Payment
+exiledFor paidFor pid oid component chosen arrived = case component of
+  CostComponent.MoveThisFrom _ -> pure (bindExiled arrived)
+  _ -> do
+    linkPaidExiles pid paidFor oid component (Foldable.toList arrived)
+    case component of
+      CostComponent.ExilePermanents _ -> pure (Payment.Paid (Binding.paidObjects Binding.exiledPermanent (Set.map Recipient.ToObject chosen)))
+      _ -> State.gets (\after -> bindFindable Binding.exiledCard after arrived)
 
 -- CR 101.4b: what a payment's prompts tell the payer the earlier payers of the
 -- same offer took, nobody's at a moment with no offer.
@@ -9701,30 +9901,22 @@ payPayable perform moment paidFor slots pid oid component = case component of
   --
   -- Different names (CR 201.2b) are asked of the CHOSEN set, reject-not-repair:
   -- TapPermanents' shared creature type below.
-  CostComponent.Sacrifice (Sacrifice.MkSacrifice count criterion axes) -> do
-    pool <- offeredFrom (Replacement.sacrificeCandidates (Just pid) slots pid (Just oid) criterion)
-    paidCount count (Natural.length pool) $ \n -> do
-      gs <- State.get
-      candidates <- offeredFrom (Replacement.sacrificeCandidates (Just pid) slots pid (Just oid) criterion)
-      let decider = Decide.deciderFor pid gs
-      chosen <-
-        if n == 0 || Natural.length candidates <= n
-          then pure (Set.fromList (List.genericTake n candidates))
-          else Game.choose (Prompt.ChooseSacrifices decider pid oid candidates n (earlierPayers moment))
-      if Set.isSubsetOf chosen (Set.fromList candidates) && Natural.length chosen == n && maybe False Target.keptApart (traverse (Target.objectDiffering axes gs) (Set.toList chosen))
-        then do
-          Event.sacrificeAll (ManaAbilityPerformer.settle perform) (fmap ((,) pid) (Set.toAscList chosen))
-          -- CR 608.2h: the permanents are gone by the time anything this cost paid
-          -- for resolves, so an effect that reads one ("the sacrificed creature's
-          -- power") needs a name for it. One of the components that bind a slot
-          -- -- TapPermanents and TapForTotalPower below, and the exiling
-          -- components through `bindExiled` and `bindFindable`, among others.
-          --
-          -- Bound under the id it had on the battlefield, which is the id
-          -- Event.changeZone files its last known information under -- the graveyard
-          -- incarnation is a different object (CR 400.7) and carries none of it.
-          pure (Payment.Paid (Binding.paidObjects Binding.sacrificedPermanent (Set.map Recipient.ToObject chosen)))
-        else pure Payment.Unpaid
+  CostComponent.Sacrifice _ -> do
+    picked <- chosenFor moment slots pid oid (const True) component
+    case picked of
+      Nothing -> pure Payment.Unpaid
+      Just chosen -> do
+        Event.sacrificeAll (ManaAbilityPerformer.settle perform) (fmap ((,) pid) (Set.toAscList chosen))
+        -- CR 608.2h: the permanents are gone by the time anything this cost paid
+        -- for resolves, so an effect that reads one ("the sacrificed creature's
+        -- power") needs a name for it. One of the components that bind a slot
+        -- -- TapPermanents and TapForTotalPower below, and the exiling
+        -- components through `bindExiled` and `bindFindable`, among others.
+        --
+        -- Bound under the id it had on the battlefield, which is the id
+        -- Event.changeZone files its last known information under -- the graveyard
+        -- incarnation is a different object (CR 400.7) and carries none of it.
+        pure (Payment.Paid (Binding.paidObjects Binding.sacrificedPermanent (Set.map Recipient.ToObject chosen)))
   -- CR 702.122a: the payer chooses WHICH permanents to tap and HOW MANY, so this
   -- is a prompt, and unlike Sacrifice above it is NEVER elided -- whether the
   -- answer is forced is a question about subsets rather than a count, and getting
@@ -9850,20 +10042,13 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- Binding.exiledPermanent, the ids as they were BEFORE the move: "the exiled
   -- creature's mana value" is CR 608.2h's last known information of the
   -- permanent.
-  CostComponent.ExilePermanents exile@(ExilePermanents.MkExilePermanents n _ _) -> do
-    gs <- State.get
-    let candidates = exilePermanentsCandidatesGiven (Snapshot.onDemand gs) slots pid oid exile gs
-        decider = Decide.deciderFor pid gs
-    chosen <-
-      if Natural.length candidates <= n
-        then pure (Set.fromList candidates)
-        else Game.choose (Prompt.ChooseExiles decider pid oid candidates n)
-    if Set.isSubsetOf chosen (Set.fromList candidates) && Natural.length chosen == n
-      then do
+  CostComponent.ExilePermanents _ -> do
+    picked <- chosenFor moment slots pid oid (const True) component
+    case picked of
+      Nothing -> pure Payment.Unpaid
+      Just chosen -> do
         arrived <- Event.changeZonesTogether (ManaAbilityPerformer.settle perform) (fmap (\exiled -> (exiled, Zone.Exile)) (Set.toAscList chosen))
-        linkPaidExiles pid paidFor oid component (foldMap Foldable.toList arrived)
-        pure (Payment.Paid (Binding.paidObjects Binding.exiledPermanent (Set.map Recipient.ToObject chosen)))
-      else pure Payment.Unpaid
+        exiledFor paidFor pid oid component chosen (Foldable.fold arrived)
   -- CR 701.3d as a cost: the payer chooses which permanent, asked only between
   -- two or more (Game.chooseAmong), and Event.detach records the
   -- becomes-unattached event. Binds nothing.
@@ -9884,7 +10069,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- Discard effect, which completes an undersized answer: a cost may simply go
   -- unpaid, where an effect has no such out. The answer is read as a SET of card
   -- ids and rejected unless that set is exactly `n` cards drawn from `held`, so
-  -- `ListUtils.nubOrd` is what the Set-answered Sacrifice arm already accepts rather than
+  -- the Set `chosenFor` makes of it is what the Sacrifice arm already accepts rather than
   -- the repair it looks like.
   --
   -- CR 701.9a's move goes through Event.discard, so the card gets a CR 400.7
@@ -9901,21 +10086,9 @@ payPayable perform moment paidFor slots pid oid component = case component of
   --
   -- A shared name (CR 201.2a) is asked of the chosen cards, TapPermanents'
   -- reject-not-repair: Sphinx of the Chimes's two names are unpaid.
-  CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly amount) criterion selection sharing) -> paidAnnounced amount $ \n -> do
-    gs <- State.get
-    held <- offeredFrom (discardCandidates slots pid oid criterion)
-    let decider = Decide.deciderFor pid gs
-    chosen <-
-      if Natural.length held <= n
-        then pure held
-        else case selection of
-          CardSelection.ByChoice -> Game.choose (Prompt.ChooseDiscard decider pid held n (earlierPayers moment))
-          CardSelection.AtRandom -> Game.drawDistinct Prompt.RandomObject n held
-    let distinct = ListUtils.nubOrd chosen
-    if Foldable.all (\c -> Foldable.elem c held) distinct && Natural.length distinct == n && sharesOne sharing distinct gs
-      then do
-        discardsBound (ManaAbilityPerformer.settle perform) pid distinct
-      else pure Payment.Unpaid
+  CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly _) _ _ _) -> do
+    picked <- chosenFor moment slots pid oid (const True) component
+    maybe (pure Payment.Unpaid) (discardsBound (ManaAbilityPerformer.settle perform) pid . Set.toAscList) picked
   -- Every matching card, Slate of Ancestry's "Discard your hand": nothing is
   -- chosen, so nothing is asked (CR 701.9b's choice has one answer), and the
   -- cards go as ONE event group and are bound, the arm above's reasons.
@@ -10472,6 +10645,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- already cashed into a TapPermanents component. No rule gives it an event.
   CostComponent.TapInsteadOfMana _ -> pure bindsNothing
   CostComponent.VariableAtLeast _ -> pure bindsNothing
+  CostComponent.OneInstruction _ -> pure bindsNothing
   CostComponent.PayManaCostOf _ -> pure bindsNothing
   -- CR 406.2's move, or CR 400.3's to the bottom of its OWNER's library (Daniels,
   -- Temporal Agent, Timestream Navigator), through the Event.changeZone funnel,
@@ -10536,47 +10710,36 @@ payPayable perform moment paidFor slots pid oid component = case component of
   --
   -- Every matching card counts the candidates there are, so the elision below
   -- takes them all and asks nothing.
-  CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard count criterion destination scope sharing) -> do
-    every <- State.gets (Natural.length . exileCandidates slots pid oid scope criterion)
-    paidCount count every $ \n -> do
-      gs <- State.get
-      let candidates = sharingAtLeast sharing n (exileCandidates slots pid oid scope criterion gs) gs
-          decider = Decide.deciderFor pid gs
-      chosen <-
-        if n == 0
-          then pure Set.empty
-          else
-            if Natural.length candidates <= n
-              then pure (Set.fromList candidates)
-              else Game.choose (Prompt.ChooseExilesFromGraveyard decider pid oid candidates n)
-      -- Unpaid where Parun.Codec.MoveCardsFromGraveyard's fence keeps a card from
-      -- reaching: the top would owe CR 401.4's order, which nothing asks.
-      if Set.isSubsetOf chosen (Set.fromList candidates) && Natural.length chosen == n && sharesOne sharing (Set.toList chosen) gs && destination /= CostDestination.LibraryTop
-        then do
-          moves <- case destination of
-            CostDestination.Exile -> pure (fmap (\c -> (c, Zone.Exile)) (Set.toAscList chosen))
-            CostDestination.LibraryBottom -> do
-              let ownerOf c = maybe pid Object.owner (Game.lookupObject c gs)
-                  byOwner = Map.toAscList (Map.fromListWith (flip (<>)) (fmap (\c -> (ownerOf c, [c])) (Set.toAscList chosen)))
-              fmap Foldable.concat . Traversable.for byOwner $ \(owner, cards) -> do
-                ordered <- case cards of
-                  batch@(_ : _ : _) -> do
-                    asked <- State.get
-                    order <- Game.choose (Prompt.ArrangeLibraryArrivals (Decide.deciderFor owner asked) owner LibraryPosition.Bottom batch)
-                    pure (Game.permute batch order)
-                  batch -> pure batch
-                pure (fmap (\c -> (c, Zone.Library)) (reverse ordered))
-            CostDestination.LibraryTop -> pure []
-            CostDestination.Hand -> pure (fmap (\c -> (c, Zone.Hand)) (Set.toAscList chosen))
-          arrived <- Event.changeZonesTogether (ManaAbilityPerformer.settle perform) moves
-          case destination of
-            CostDestination.Exile -> do
-              linkPaidExiles pid paidFor oid component (foldMap Foldable.toList arrived)
-              State.gets (\after -> bindFindable Binding.exiledCard after (foldMap Foldable.toList arrived))
-            CostDestination.LibraryBottom -> pure bindsNothing
-            CostDestination.LibraryTop -> pure bindsNothing
-            CostDestination.Hand -> pure bindsNothing
-        else pure Payment.Unpaid
+  CostComponent.MoveCardsFromGraveyard move -> do
+    gs <- State.get
+    let destination = MoveCardsFromGraveyard.destination move
+    picked <- chosenFor moment slots pid oid (const True) component
+    -- Unpaid where Parun.Codec.MoveCardsFromGraveyard's fence keeps a card from
+    -- reaching: the top would owe CR 401.4's order, which nothing asks.
+    case picked of
+      Just chosen | destination /= CostDestination.LibraryTop -> do
+        moves <- case destination of
+          CostDestination.Exile -> pure (fmap (\c -> (c, Zone.Exile)) (Set.toAscList chosen))
+          CostDestination.LibraryBottom -> do
+            let ownerOf c = maybe pid Object.owner (Game.lookupObject c gs)
+                byOwner = Map.toAscList (Map.fromListWith (flip (<>)) (fmap (\c -> (ownerOf c, [c])) (Set.toAscList chosen)))
+            fmap Foldable.concat . Traversable.for byOwner $ \(owner, cards) -> do
+              ordered <- case cards of
+                batch@(_ : _ : _) -> do
+                  asked <- State.get
+                  order <- Game.choose (Prompt.ArrangeLibraryArrivals (Decide.deciderFor owner asked) owner LibraryPosition.Bottom batch)
+                  pure (Game.permute batch order)
+                batch -> pure batch
+              pure (fmap (\c -> (c, Zone.Library)) (reverse ordered))
+          CostDestination.LibraryTop -> pure []
+          CostDestination.Hand -> pure (fmap (\c -> (c, Zone.Hand)) (Set.toAscList chosen))
+        arrived <- Event.changeZonesTogether (ManaAbilityPerformer.settle perform) moves
+        case destination of
+          CostDestination.Exile -> exiledFor paidFor pid oid component chosen (Foldable.fold arrived)
+          CostDestination.LibraryBottom -> pure bindsNothing
+          CostDestination.LibraryTop -> pure bindsNothing
+          CostDestination.Hand -> pure bindsNothing
+      _ -> pure Payment.Unpaid
   -- CR 702.167a's [materials]: the arm above over the battlefield and the
   -- graveyard at once, with `materialCandidates` for the pool and
   -- Prompt.ChooseMaterials for the ask. Elided only when forced, and
