@@ -12,8 +12,8 @@ import qualified Parun.Types.Scaling as Scaling
 -- event class it intercepts AND the rewrite shape it applies.
 data LifeLossRewrite
   = -- | Worship's "reduces it to 1 instead": the loss is cut back to whatever
-    -- leaves the player at this total, and to nothing at all if they are already
-    -- at or below it.
+    -- leaves the player at this total. A player below it before the event is left
+    -- to lose it all (Parun.Engine.Replacement.breaches).
     --
     -- The FLOOR rather than the surviving amount, which is what the printed
     -- template states -- "damage that would reduce your life total to less than

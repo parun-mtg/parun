@@ -3059,8 +3059,9 @@ apply settle batch applied batchPrevented candidate event =
       -- floor rather than an amount -- Worship's own ruling insists on it: "It
       -- reduces your life total to 1, not the damage to 1."
       --
-      -- Saturating at zero covers a player already at or below the floor, whom CR
-      -- 704.5a has not yet swept: they lose nothing at all.
+      -- Saturating at zero covers a player at the floor, or taken below it by
+      -- another loss in the same event: this loss takes nothing more. One below it
+      -- before the event is not this row's (Replacement.breaches).
       --
       -- The proposed amount is not read, and cannot be needed: Replacement.breaches
       -- has already refused every event this arm would not shrink.

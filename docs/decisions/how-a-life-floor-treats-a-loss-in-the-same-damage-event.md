@@ -8,8 +8,8 @@
   "doesn't affect the loss or payment of life"; Worship's of 2004-10-04; CR of
   2026-11-06.
 - **Decision**: The event's other results count first, as the example counts a
-  gain, and the damage may take the total no lower than the floor. A total already
-  below it takes nothing. Bob ends at 6.
+  gain, and the damage may take the total no lower than the floor. A total
+  such a result has already taken below it takes nothing. Bob ends at 6.
 - **Rejected**: 5, flooring the damage alone and then taking the loss, which
   ignores the event's other results as the example does not. 7, flooring the whole
   event, which affects a loss the rulings say it doesn't.
