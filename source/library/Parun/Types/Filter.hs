@@ -87,7 +87,8 @@ data Filter keyword
     -- Controller or Sector at Bound, anything but CreatureType at a Bound
     -- narrowed to the candidate's controller, anything at one narrowed to its
     -- owner, Owner, Sector or a card type, land type or mana value at Evaluated,
-    -- Controller at Source, Owner or Sector at AnyObject, EachMember at any
+    -- Controller at Source, Attacked at any but Source, Owner or Sector at
+    -- AnyObject, EachMember at any
     -- AnyObject pool but BoundAt, MostCommon or CommonToEach at any but
     -- Permanents,
     -- LatestMember at any but SpellsCastThisTurn,

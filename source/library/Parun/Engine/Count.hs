@@ -1699,7 +1699,7 @@ viewOfRecipient peers gs r = case Recipient.playerOf r of
 -- was a token",
 -- BLOCKING by Guildsworn Prowler's intervening "if" and ATTACKING by Garna,
 -- Bloodfist of Keld's "if it was attacking", and ATTACK TARGET, attackingPlayer
--- and attackingPlaneswalkerController, by Mangara, the Diplomat's scenario, and
+-- and attackingPlaneswalker, by Mangara, the Diplomat's scenario, and
 -- FACE DOWN by Cryptic Pursuit's (data/scenarios/cryptic-pursuit).
 -- attackingBattle answers Nothing, since no card asks it of a departed
 -- attacker, and `blockStatus` too, whose one printing asks a CR 608.2i question.
@@ -1768,8 +1768,8 @@ lastKnownView peers oid gs lastKnown =
           Filter.attackingPlayer = case LastKnown.attackTarget lastKnown of
             Just (AttackTarget.OfPlayer pid) -> Just pid
             _ -> Nothing,
-          Filter.attackingPlaneswalkerController = case LastKnown.attackTarget lastKnown of
-            Just (AttackTarget.OfPlaneswalker _) -> Map.lookup oid (Combat.removedDefending (TurnRegisters.combat (GameState.turn gs)))
+          Filter.attackingPlaneswalker = case LastKnown.attackTarget lastKnown of
+            Just (AttackTarget.OfPlaneswalker pw) -> fmap ((,) pw) (Map.lookup oid (Combat.removedDefending (TurnRegisters.combat (GameState.turn gs))))
             _ -> Nothing,
           Filter.blocking = Maybe.isJust (LastKnown.blocking lastKnown),
           Filter.blockingAlone = LastKnown.blockingAlone lastKnown,
@@ -2295,7 +2295,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       Filter.attackingPlayer = Nothing,
       -- CR 508.1b: nothing a snapshot holds says what was attacked, for the reason
       -- the field above is Nothing.
-      Filter.attackingPlaneswalkerController = Nothing,
+      Filter.attackingPlaneswalker = Nothing,
       -- CR 310.9d: nor who protected a battle, for the reason the field above is
       -- Nothing.
       Filter.attackingBattle = Nothing,

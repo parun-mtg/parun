@@ -38,6 +38,7 @@ import qualified Parun.Types.Actor as Actor
 import qualified Parun.Types.AloneAmong as AloneAmong
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AnchorPool as AnchorPool
+import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.BlockStatus as BlockStatus
@@ -365,7 +366,7 @@ data View = MkView
     -- apart from "a planeswalker they control", so this field is CR 508.1b's
     -- player and never CR 508.5's defending player (Parun.Engine.Defender).
     attackingPlayer :: Maybe PlayerId.PlayerId,
-    -- CR 508.1b: WHO CONTROLS the planeswalker this candidate is attacking? The
+    -- CR 508.1b: WHICH planeswalker is this candidate attacking, and WHO CONTROLS it? The
     -- same map's value as `attackingPlayer` above, read off its other arm and then
     -- followed to a controller -- so the two fields are disjoint by construction
     -- and each is CR 509.1a's own subject rather than CR 508.5's defending player.
@@ -374,7 +375,7 @@ data View = MkView
     -- can move, and never CR 108.3's owner. Nothing for every candidate
     -- `attacking` is False for, and for an attacking creature whose AttackTarget
     -- is a player or a battle.
-    attackingPlaneswalkerController :: Maybe PlayerId.PlayerId,
+    attackingPlaneswalker :: Maybe (ObjectId.ObjectId, PlayerId.PlayerId),
     -- CR 508.1b: the view of the BATTLE this candidate is attacking. The same
     -- map's third arm, whole because its holders come apart: CR 310.12a puts a
     -- Siege's protector among its controller's opponents, so the two seats
@@ -1259,7 +1260,7 @@ nobodyView =
       -- attacking either.
       attackingPlayer = Nothing,
       -- CR 506.3 a third time: a player attacks no planeswalker either.
-      attackingPlaneswalkerController = Nothing,
+      attackingPlaneswalker = Nothing,
       -- CR 506.3 a fourth time: nor any battle.
       attackingBattle = Nothing,
       -- CR 508.3b lets a PLAYER be declared attacked, so unlike the field above
@@ -1516,6 +1517,9 @@ data Context = MkContext
     -- (CR 702.38a's amplify, whose source is the entering object). Filled
     -- with sourceMeasures; a SET for sourceColors' reason.
     sourceCreatureTypes :: Set.Set Subtype.Subtype,
+    -- CR 508.1b: the player or planeswalker the SOURCE is attacking, for Shares
+    -- Attacked Source. Filled with sourceMeasures.
+    sourceAttacked :: Set.Set AttackTarget.AttackTarget,
     -- CR 120.1: whom the SOURCE dealt damage to this turn, each beside the kind
     -- and the recipient's card types,
     -- for DealtDamageTo's Source dealer. View.dealtDamageTo's answer for the
@@ -2353,7 +2357,7 @@ data Context = MkContext
 -- here owes both halves of the same pair: which way its unfilled read answers,
 -- and what holds a card to the positions that fill it.
 contextFor :: Teams.Teams -> Maybe PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Context
-contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceCounters = Nothing, sourceColors = Set.empty, spentColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceCreatureTypes = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceActedOn = Set.empty, sourceBefore = Nothing, sourceBlocked = Set.empty, sourceBandmates = Set.empty, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), couldProduce = const Set.empty, cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotSplicedNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierChosenPlayer = Nothing, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, holderMatches = \_ _ _ -> False, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumber = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, castViews = Seq.empty, slotViews = Map.empty, zeroMissingPowerToughness = False, asCast = const (Just 0), wouldDestroy = const [], stackViews = Seq.empty}
+contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceCounters = Nothing, sourceColors = Set.empty, spentColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceCreatureTypes = Set.empty, sourceAttacked = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceActedOn = Set.empty, sourceBefore = Nothing, sourceBlocked = Set.empty, sourceBandmates = Set.empty, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), couldProduce = const Set.empty, cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotSplicedNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierChosenPlayer = Nothing, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, holderMatches = \_ _ _ -> False, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumber = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, castViews = Seq.empty, slotViews = Map.empty, zeroMissingPowerToughness = False, asCast = const (Just 0), wouldDestroy = const [], stackViews = Seq.empty}
 
 -- contextFor over a game: its teams (CR 102.4), its active players (CR 102.1,
 -- 805.4a), its draft notes (CR 905.2b), what was exiled before it (CR
@@ -2741,6 +2745,8 @@ sharesAnchored trait anchor =
           Trait.CardType _ -> Nothing
           Trait.LandType -> Nothing
           Trait.ManaValue -> Nothing
+          -- CR 508.1b: the scenarios named for Kitesail Skirmisher prove it.
+          Trait.Attacked -> Just (\context view -> meets (attackTargets view) (sourceAttacked context))
         -- The slot narrowed to the members the candidate's controller controls
         -- (Winnowing's "the chosen creature they control"), so a group's other
         -- members lend the candidate nothing. Bound's posture below for an unbound
@@ -2756,6 +2762,7 @@ sharesAnchored trait anchor =
           Trait.CardType _ -> Nothing
           Trait.LandType -> Nothing
           Trait.ManaValue -> Nothing
+          Trait.Attacked -> Nothing
         Anchor.Bound (Just Holder.Owner) _ -> Nothing
         Anchor.Bound (Just Holder.Caster) _ -> Nothing
         Anchor.Bound (Just Holder.CastFromPile) _ -> Nothing
@@ -2785,6 +2792,7 @@ sharesAnchored trait anchor =
           Trait.CardType among -> Just (\context view -> maybe True (meets (cardTypesAmong among view)) (Map.lookup slot (slotCardTypes context)))
           Trait.LandType -> Nothing
           Trait.ManaValue -> Nothing
+          Trait.Attacked -> Nothing
         Anchor.Evaluated -> case trait of
           -- The object the surrounding quantity is aimed at (CR 613.4c), and vacuously
           -- FALSE where nothing aims one: no CR 601.2c offer stands behind a Count to
@@ -2802,6 +2810,7 @@ sharesAnchored trait anchor =
           Trait.CardType _ -> Nothing
           Trait.LandType -> Nothing
           Trait.ManaValue -> Nothing
+          Trait.Attacked -> Nothing
         -- Some object of the pool the nest admits, matched in the OUTER context, so
         -- its "you" and "another" are the outer match's (Pattern Matcher's "another
         -- creature you control"), and an IsExiledWithSource names the outer source's
@@ -2895,6 +2904,7 @@ sharesAnchored trait anchor =
                 -- CR 202.3, one number a side. The scenarios named for Thought Prison
                 -- prove it.
                 Trait.ManaValue -> peerShares (foldMap Set.singleton . manaValue)
+                Trait.Attacked -> Nothing
                 Trait.Owner -> Nothing
                 Trait.Sector -> Nothing
         -- A commander with no creature type shares none, and neither does a player
@@ -2909,6 +2919,7 @@ sharesAnchored trait anchor =
           Trait.CardType _ -> Nothing
           Trait.LandType -> Nothing
           Trait.ManaValue -> Nothing
+          Trait.Attacked -> Nothing
         -- The candidate's own host, off attachedToView, so an attacher reached through
         -- Filter.HasAttached compares against the permanent it sits on: CR 700.9's
         -- "an Aura that is controlled by that permanent's controller" (Lion Umbra).
@@ -2922,6 +2933,7 @@ sharesAnchored trait anchor =
           Trait.CardType _ -> Nothing
           Trait.LandType -> Nothing
           Trait.ManaValue -> Nothing
+          Trait.Attacked -> Nothing
         -- A slot naming nothing, or a spell nothing was spliced onto, leaves the
         -- spliced side empty. The scenario named for Minamo's Meddling proves it.
         Anchor.Spliced slot -> case trait of
@@ -2934,6 +2946,7 @@ sharesAnchored trait anchor =
           Trait.CardType _ -> Nothing
           Trait.LandType -> Nothing
           Trait.ManaValue -> Nothing
+          Trait.Attacked -> Nothing
         -- CR 106.1a / 106.1b: colourless mana spent adds no colour, so a
         -- payment of colourless mana alone shares a colour with nothing. The
         -- scenarios named for Protective Sphere prove it, and
@@ -2948,6 +2961,7 @@ sharesAnchored trait anchor =
           Trait.CardType _ -> Nothing
           Trait.LandType -> Nothing
           Trait.ManaValue -> Nothing
+          Trait.Attacked -> Nothing
 
 -- CR 701.3a / 301.5a: does a candidate attached to this object or player
 -- relate to the anchor -- the match's source, or under CR 613.4c the object the
@@ -3612,8 +3626,8 @@ matches context view predicate = case predicate of
   -- OWNER instead would answer a different player for a planeswalker a Confiscate
   -- has moved, which data/scenarios/planeswalker-combat/cr-508-1b-whole-card-soul-snare-*
   -- is the board for.
-  Filter.IsAttackingPlaneswalker relation -> case (attackingPlaneswalkerController view, perspective context) of
-    (Just c, Just p) -> relationHolds context relation p c
+  Filter.IsAttackingPlaneswalker relation -> case (attackingPlaneswalker view, perspective context) of
+    (Just (_, c), Just p) -> relationHolds context relation p c
     _ -> False
   -- CR 508.1b: the last arm of AttackTarget, and the same posture again. The seat
   -- compared is the atom's own holder of the battle: a Siege's PROTECTOR and
@@ -4712,7 +4726,7 @@ readsSourceValues predicate = case predicate of
   Filter.HasColor _ -> False
   -- The SOURCE's colours and names, which a printed face carries; not an owner,
   -- which a card outside the game lacks, nor a sector, which CR 702.158b gives
-  -- only a permanent, nor anything another anchor names.
+  -- only a permanent, nor what it is attacking, nor anything another anchor names.
   Filter.Shares trait anchor -> case anchor of
     Anchor.Source -> case trait of
       Trait.Color -> True
@@ -4724,6 +4738,7 @@ readsSourceValues predicate = case predicate of
       Trait.CardType _ -> False
       Trait.LandType -> False
       Trait.ManaValue -> False
+      Trait.Attacked -> False
     Anchor.Bound _ _ -> False
     Anchor.Evaluated -> False
     Anchor.AnyObject _ _ _ group -> readsSourceValues group
@@ -5086,6 +5101,14 @@ traitValues trait view = case trait of
   Trait.LandType -> Set.map DifferingValue.MkSubtype (Set.filter Subtype.Engine.isLandType (subtypes view))
   Trait.CardType among -> Set.map DifferingValue.MkCardType (cardTypesAmong among view)
   Trait.ManaValue -> foldMap (Set.singleton . DifferingValue.MkNumber) (manaValue view)
+  Trait.Attacked -> Set.map DifferingValue.MkAttackTarget (attackTargets view)
+
+-- CR 508.1b: the player or planeswalker the candidate is attacking, at most one,
+-- and never a battle.
+attackTargets :: View -> Set.Set AttackTarget.AttackTarget
+attackTargets view =
+  foldMap (Set.singleton . AttackTarget.OfPlayer) (attackingPlayer view)
+    <> foldMap (Set.singleton . AttackTarget.OfPlaneswalker . fst) (attackingPlaneswalker view)
 
 -- One card's values on a group's DifferentIn axes, keyed by axis so a power never
 -- meets a toughness, or Nothing for a card no group admits. CR 201.2b demands
