@@ -3038,7 +3038,7 @@ phaseOf stop full = do
   pure (Text.takeWhile (/= '>') markup <> Text.pack ">", Text.takeWhile (/= '"') (snd (Text.Extra.breakOnEnd (Text.pack "href=\"#") markup)))
 
 -- | The prompt kinds a scenario's text names in its answers.
-kindsIn :: (Stack.HasCallStack) => Text.Text -> [Text.Text]
+kindsIn :: Text.Text -> [Text.Text]
 kindsIn contents =
   do
     (_, found) <- Text.Extra.breakOnAll ('"' :| "prompt\"") contents
