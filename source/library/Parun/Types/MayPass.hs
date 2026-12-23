@@ -8,4 +8,6 @@ data MayPass
     AllSeatsFirst
   | -- | CR 101.4's order, each seat answering and the clause running for it before the next seat is asked.
     SeatBySeat
+  | -- | CR 101.4's order, the asking ending at the first seat that accepts, for which alone the clause runs.
+    UntilAccepted
   deriving (Bounded, Enum, Eq, Ord, Show)

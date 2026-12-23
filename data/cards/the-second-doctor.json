@@ -68,9 +68,10 @@
                       {
                         "type": "Draw",
                         "value": {
+                          "drawers": "drew",
                           "player": {
-                            "type": "Relative",
-                            "value": "You"
+                            "type": "EachInSlot",
+                            "value": "thoseWhoMay"
                           },
                           "quantity": {
                             "type": "Literal",
@@ -80,7 +81,11 @@
                       }
                     ],
                     "optionality": {
-                      "type": "Optional"
+                      "type": "Optional",
+                      "value": {
+                        "type": "Relative",
+                        "value": "AnyPlayer"
+                      }
                     }
                   },
                   {
@@ -90,151 +95,114 @@
                         "value": {
                           "body": [
                             {
-                              "type": "ChooseNumber",
+                              "type": "ForbidAttack",
                               "value": {
-                                "chooser": {
-                                  "type": "InSlot",
-                                  "value": "drawer"
-                                },
-                                "slot": "number",
-                                "upTo": {
-                                  "type": "Literal",
-                                  "value": 1
-                                }
-                              }
-                            },
-                            {
-                              "type": "Draw",
-                              "value": {
-                                "counted": "drawn",
-                                "player": {
-                                  "type": "InSlot",
-                                  "value": "drawer"
-                                },
-                                "quantity": {
-                                  "type": "InSlot",
-                                  "value": "number"
-                                }
-                              }
-                            },
-                            {
-                              "type": "ForEach",
-                              "value": {
-                                "body": [
-                                  {
-                                    "type": "ForbidAttack",
-                                    "value": {
-                                      "affected": {
-                                        "type": "Matching",
-                                        "value": {
-                                          "type": "And",
-                                          "value": [
-                                            {
-                                              "type": "HasCardType",
-                                              "value": "Creature"
-                                            },
-                                            {
-                                              "type": "HeldByBound",
-                                              "value": {
-                                                "holder": "Controller",
-                                                "slot": "drawer"
-                                              }
-                                            }
-                                          ]
-                                        }
+                                "affected": {
+                                  "type": "Matching",
+                                  "value": {
+                                    "type": "And",
+                                    "value": [
+                                      {
+                                        "type": "HasCardType",
+                                        "value": "Creature"
                                       },
-                                      "aimedAt": {
-                                        "defenders": {
-                                          "type": "Scoped",
-                                          "value": {
-                                            "type": "You"
-                                          }
-                                        },
-                                        "kinds": [
-                                          "OfPlayer"
-                                        ]
-                                      },
-                                      "duration": {
-                                        "type": "DuringNextOf",
+                                      {
+                                        "type": "HeldByBound",
                                         "value": {
-                                          "player": {
-                                            "type": "InSlot",
-                                            "value": "drawer"
-                                          },
-                                          "window": "Turn"
+                                          "holder": "Controller",
+                                          "slot": "drawer"
                                         }
                                       }
+                                    ]
+                                  }
+                                },
+                                "aimedAt": {
+                                  "defenders": {
+                                    "type": "Scoped",
+                                    "value": {
+                                      "type": "You"
                                     }
                                   },
-                                  {
-                                    "type": "ForbidAttack",
-                                    "value": {
-                                      "affected": {
-                                        "type": "Matching",
-                                        "value": {
-                                          "type": "And",
-                                          "value": [
-                                            {
-                                              "type": "HasCardType",
-                                              "value": "Creature"
-                                            },
-                                            {
-                                              "type": "HeldByBound",
-                                              "value": {
-                                                "holder": "Controller",
-                                                "slot": "drawer"
-                                              }
-                                            }
-                                          ]
-                                        }
+                                  "kinds": [
+                                    "OfPlayer"
+                                  ]
+                                },
+                                "duration": {
+                                  "type": "DuringNextOf",
+                                  "value": {
+                                    "player": {
+                                      "type": "InSlot",
+                                      "value": "drawer"
+                                    },
+                                    "window": "Turn"
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "type": "ForbidAttack",
+                              "value": {
+                                "affected": {
+                                  "type": "Matching",
+                                  "value": {
+                                    "type": "And",
+                                    "value": [
+                                      {
+                                        "type": "HasCardType",
+                                        "value": "Creature"
                                       },
-                                      "aimedAt": {
-                                        "defenders": {
-                                          "type": "Scoped",
-                                          "value": {
-                                            "type": "AnyPlayer"
-                                          }
-                                        },
-                                        "kinds": [
-                                          "OfPlaneswalker",
-                                          "OfBattle"
-                                        ],
-                                        "permanents": {
-                                          "type": "HeldBy",
-                                          "value": {
-                                            "holder": "Controller",
-                                            "relation": "You"
-                                          }
-                                        }
-                                      },
-                                      "duration": {
-                                        "type": "DuringNextOf",
+                                      {
+                                        "type": "HeldByBound",
                                         "value": {
-                                          "player": {
-                                            "type": "InSlot",
-                                            "value": "drawer"
-                                          },
-                                          "window": "Turn"
+                                          "holder": "Controller",
+                                          "slot": "drawer"
                                         }
                                       }
+                                    ]
+                                  }
+                                },
+                                "aimedAt": {
+                                  "defenders": {
+                                    "type": "Scoped",
+                                    "value": {
+                                      "type": "AnyPlayer"
+                                    }
+                                  },
+                                  "kinds": [
+                                    "OfPlaneswalker",
+                                    "OfBattle"
+                                  ],
+                                  "permanents": {
+                                    "type": "HeldBy",
+                                    "value": {
+                                      "holder": "Controller",
+                                      "relation": "You"
                                     }
                                   }
-                                ],
-                                "ref": {
-                                  "type": "InSlot",
-                                  "value": "drawn"
                                 },
-                                "slot": "card"
+                                "duration": {
+                                  "type": "DuringNextOf",
+                                  "value": {
+                                    "player": {
+                                      "type": "InSlot",
+                                      "value": "drawer"
+                                    },
+                                    "window": "Turn"
+                                  }
+                                }
                               }
                             }
                           ],
-                          "individually": true,
                           "ref": {
                             "type": "Players",
                             "value": {
                               "players": {
                                 "type": "Relative",
                                 "value": "Opponent"
+                              },
+                              "who": {
+                                "type": "IsBound",
+                                "value": "drew"
                               }
                             }
                           },

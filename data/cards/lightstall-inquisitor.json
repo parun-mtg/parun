@@ -38,29 +38,29 @@
                   {
                     "effects": [
                       {
+                        "type": "MoveToZone",
+                        "value": {
+                          "ref": {
+                            "type": "ChosenCardInHand",
+                            "value": {
+                              "filter": {
+                                "type": "And",
+                                "value": []
+                              },
+                              "player": {
+                                "type": "Relative",
+                                "value": "Opponent"
+                              }
+                            }
+                          },
+                          "slot": "exiled",
+                          "zone": "Exile"
+                        }
+                      },
+                      {
                         "type": "ForEach",
                         "value": {
                           "body": [
-                            {
-                              "type": "MoveToZone",
-                              "value": {
-                                "ref": {
-                                  "type": "ChosenCardInHand",
-                                  "value": {
-                                    "filter": {
-                                      "type": "And",
-                                      "value": []
-                                    },
-                                    "player": {
-                                      "type": "InSlot",
-                                      "value": "opponent"
-                                    }
-                                  }
-                                },
-                                "slot": "exiled",
-                                "zone": "Exile"
-                              }
-                            },
                             {
                               "type": "GrantPlayFromExile",
                               "value": {
@@ -70,26 +70,25 @@
                                 "increase": 1,
                                 "landEnters": "Tapped",
                                 "player": {
-                                  "type": "InSlot",
-                                  "value": "opponent"
+                                  "type": "HolderOfBound",
+                                  "value": {
+                                    "holder": "Owner",
+                                    "hop": "Itself",
+                                    "slot": "exiledCard"
+                                  }
                                 },
                                 "ref": {
                                   "type": "InSlot",
-                                  "value": "exiled"
+                                  "value": "exiledCard"
                                 }
                               }
                             }
                           ],
                           "ref": {
-                            "type": "Players",
-                            "value": {
-                              "players": {
-                                "type": "Relative",
-                                "value": "Opponent"
-                              }
-                            }
+                            "type": "InSlot",
+                            "value": "exiled"
                           },
-                          "slot": "opponent"
+                          "slot": "exiledCard"
                         }
                       }
                     ]

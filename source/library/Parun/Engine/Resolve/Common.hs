@@ -249,6 +249,7 @@ import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PayObligation as PayObligation
 import qualified Parun.Types.PayOffer as PayOffer
 import qualified Parun.Types.PayerAnswer as PayerAnswer
+import qualified Parun.Types.PayerGrouping as PayerGrouping
 import qualified Parun.Types.PaymentDecision as PaymentDecision
 import qualified Parun.Types.PaymentSubject as PaymentSubject
 import qualified Parun.Types.PendingReplacementEffect as PendingReplacementEffect
@@ -662,7 +663,8 @@ readsOneBoard effect = case effect of
 -- one board it began on, where it destroys, sacrifices or moves: each
 -- permanent's last known information (CR 608.2h), the replacements and entry
 -- prohibitions in force and the hosts an Aura may take are the ones from before
--- any member's went. Any other action reads the live board. The Giant
+-- any member's went, or from the start of the event the loop is itself part of
+-- (joinsPayments). Any other action reads the live board. The Giant
 -- Albatross and Oath of Lim-Dûl scenarios ending neither-was-alone and
 -- neither-attacker-was-alone prove it, and for a move
 -- aura/cr-303-4f-retether-returns-rancor-beside-tattoo-ward and
@@ -671,7 +673,9 @@ onOneBoard :: Effect.Effect card ability -> Game.Type.Game a -> Game.Type.Game a
 onOneBoard effect act
   | readsOneBoard effect = do
       board <- State.get
-      Event.asPartOf board DestructionCause.ByEffect act
+      if Maybe.isJust (Snapshots.enclosingEvent (GameState.snapshots board))
+        then act
+        else Event.asPartOf board DestructionCause.ByEffect act
   | otherwise = act
 
 -- CR 608.2f: the board the action now processed is judged on, for a sacrifice's
@@ -5312,14 +5316,23 @@ carrying gs kind candidates = Map.filter (> 0) (Map.fromList (fmap (\candidate -
 -- Vermin's "for each 1 life they paid this way" across every round, which
 -- the plague-of-vermin scenario proves. mergeBinding's `<|>` is what the
 -- remaining fields take, and no body-defined name populates them.
+--
+-- Where one run bound a batch and another ONE object, the one joins the batch,
+-- which is all a reader of the slot is shown (Slots.objectRefObjects): the
+-- scenario chaos-is-my-plaything-exiles-a-permanent-of-each-opponent-and-each-player-reveals-a-permanent
+-- proves it.
 joinAcross :: Binding.Type.Binding -> Binding.Type.Binding -> Binding.Type.Binding
 joinAcross a b =
-  (Binding.mergeBinding a b)
-    { Binding.Type.targets = Binding.Type.targets a <> Binding.Type.targets b,
-      Binding.Type.objects = Binding.Type.objects a <> Binding.Type.objects b,
-      Binding.Type.amount = Foldable.asum [(+) <$> Binding.Type.amount a <*> Binding.Type.amount b, Binding.Type.amount a, Binding.Type.amount b],
-      Binding.Type.perMember = Foldable.asum [Map.unionWith (+) <$> Binding.Type.perMember a <*> Binding.Type.perMember b, Binding.Type.perMember a, Binding.Type.perMember b]
-    }
+  let batched = Foldable.any (Maybe.isJust . Binding.Type.objects) [a, b]
+      ones = foldMap Set.toList . Binding.Type.targets
+      objectsOf x = if batched then Binding.Type.objects x <> Just (Seq.fromList (Maybe.mapMaybe Recipient.objectOf (ones x))) else Nothing
+      targetsOf x = if batched then fmap (Set.filter (Maybe.isNothing . Recipient.objectOf)) (Binding.Type.targets x) else Binding.Type.targets x
+   in (Binding.mergeBinding a b)
+        { Binding.Type.targets = targetsOf a <> targetsOf b,
+          Binding.Type.objects = objectsOf a <> objectsOf b,
+          Binding.Type.amount = Foldable.asum [(+) <$> Binding.Type.amount a <*> Binding.Type.amount b, Binding.Type.amount a, Binding.Type.amount b],
+          Binding.Type.perMember = Foldable.asum [Map.unionWith (+) <$> Binding.Type.perMember a <*> Binding.Type.perMember b, Binding.Type.perMember a, Binding.Type.perMember b]
+        }
 
 -- The joined slots of a loop as one run left them, those it bound differently
 -- from what the resolving object held before the first run; a run binding
@@ -6302,6 +6315,31 @@ branchSelects branch asked = case branch of
   PayBranch.IfPaid option -> Map.keysSet (Map.filter (\paid -> Maybe.isJust paid && Foldable.all (\o -> paid == Just o) option) asked)
   PayBranch.IfNotPaid -> Map.keysSet (Map.filter Maybe.isNothing asked)
   PayBranch.IfNonePaid -> if Foldable.any Maybe.isJust asked then Set.empty else Map.keysSet asked
+
+-- CR 101.4 / 118.12a: are these instructions, a gate's "unless", part of the one
+-- event its payments are? "All of the actions occur simultaneously" (Rottenmouth
+-- Viper's ruling of 2024-07-26), and "each player pays life and sacrifices
+-- creatures at the same time" (Killing Wave's of 2012-05-01). Only one
+-- instruction, asking nobody anything, on an offer not of mana alone, which is
+-- paid in turn (docs/decisions/whether-a-loops-mana-payments-are-made-in-turn.md).
+-- A clause naming an earlier one's offer (PayGate.offeredAt) finds that event
+-- over: Fandaniel's life loss is a sentence after the sacrifices ("Finally",
+-- ruling of 2025-06-06), proved by the scenario
+-- fandaniel-s-life-loss-follows-a-teammate-s-sacrifice.
+--
+-- Not implemented: a token made or damage dealt in the payments' event
+-- (#14958).
+joinsPayments :: PayGate.PayGate -> [Effect.Effect card ability] -> Bool
+joinsPayments gate effects =
+  PayGate.branch gate == PayBranch.IfNotPaid
+    && PayGate.grouping gate == PayerGrouping.Severally
+    && PayGate.obligation gate == PayObligation.Optional
+    && Foldable.any (not . Foldable.null . Cost.Type.components) (CostChoice.unwrap (PayGate.cost gate))
+    && case effects of
+      [Effect.LoseLife {}] -> True
+      [Effect.Sacrifice {}] -> True
+      [Effect.Destroy {}] -> True
+      _ -> False
 
 -- CR 118.12: the position, in the gate's printed order (`options`, gateCostOf's),
 -- of the option a payer paid. Two printed options costing the same are one

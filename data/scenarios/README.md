@@ -234,7 +234,7 @@ subdirectory named for that spec.
   `Prompt` (the next prompt other than priority at the check's key, as
   `{ "kind": "RollDie", "offer": { "sides": 20 } }`: its offer is the line
   protocol's (`Parun.Scenario.PromptOffer`), objects named as below; checks
-  behind it wait for that prompt, a `Witnessed` or `ChosenNumbers` view directly
+  behind it wait for that prompt, a `Witnessed`, `ChosenNumbers` or `Zone` view directly
   behind it read at the prompt itself, and it never reads `final`),
   `AttachedTo` and `Controller` (of an `object`), `Result`, `ActivePlayer`,
   `Priority`, `Zone` (a `player`'s `zone`, in order), `Colors`, `ManaPool`

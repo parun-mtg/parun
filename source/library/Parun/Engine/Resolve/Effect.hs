@@ -304,7 +304,7 @@ offerOutsideCopy runSubgame resolving context caster printingIds offer choice = 
 -- its branch selects anybody.
 instructionGatePaid :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PayGate.PayGate -> Game.Type.Game Bool
 instructionGatePaid runSubgame resolving source controller legal gate = do
-  asked <- payGatePaid runSubgame resolving source controller PayOffer.OfInstruction legal Nothing Set.empty gate
+  asked <- payGatePaid runSubgame resolving source controller PayOffer.OfInstruction legal Nothing Set.empty Nothing gate
   pure (not (Set.null (Common.branchSelects (PayGate.branch gate) asked)))
 
 -- One round of the offer above: CR 608.2d's choice among the cards `named`
@@ -2184,7 +2184,7 @@ performManaAbility runSubgame =
 performManaPayGate :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> PlayerId.PlayerId -> ClauseIndex.ClauseIndex -> PayGate.PayGate -> Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural)) -> Game.Type.Game (Bool, Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural)))
 performManaPayGate runSubgame source controller cIdx gate answers = do
   let offerAt = Maybe.fromMaybe cIdx (PayGate.offeredAt gate)
-  asked <- maybe (payGatePaid runSubgame source source controller (PayOffer.AtClause (ModeIndex.MkModeIndex 0) cIdx) Map.empty Nothing Set.empty gate) pure (Map.lookup offerAt answers)
+  asked <- maybe (payGatePaid runSubgame source source controller (PayOffer.AtClause (ModeIndex.MkModeIndex 0) cIdx) Map.empty Nothing Set.empty Nothing gate) pure (Map.lookup offerAt answers)
   pure (not (Set.null (Common.branchSelects (PayGate.branch gate) asked)), Map.insert offerAt asked answers)
 
 -- CR 605.4a: apply one triggered mana ability where it stands. CR 605.1b's
@@ -2549,8 +2549,11 @@ applyLoopBody runSubgame resolving source controller legal chosen bodyDefined bo
 -- as a team: jointOffer settles it into each sharer's own mandatory share, and
 -- those shares are paid as above. Every player named still playing answers
 -- the team's answer.
-payGatePaid :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> PayOffer.PayOffer -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe (Set.Set PlayerId.PlayerId) -> Set.Set PlayerId.PlayerId -> PayGate.PayGate -> Game.Type.Game (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural))
-payGatePaid runSubgame resolving source controller offer legal announced committed gate =
+--
+-- `joined` is what follows from the answers in the payments' own event
+-- (Common.joinsPayments), which no Jointly gate has.
+payGatePaid :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> PayOffer.PayOffer -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe (Set.Set PlayerId.PlayerId) -> Set.Set PlayerId.PlayerId -> Maybe (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural) -> Game.Type.Game ()) -> PayGate.PayGate -> Game.Type.Game (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural))
+payGatePaid runSubgame resolving source controller offer legal announced committed joined gate =
   let mandatory g = g {PayGate.obligation = PayObligation.Mandatory}
    in caused resolving source controller $ do
         gs <- State.get
@@ -2560,19 +2563,22 @@ payGatePaid runSubgame resolving source controller offer legal announced committ
           -- pay when they announced the branch, so their offer is CR 118.12's
           -- mandatory limb: paid when CR 118.3 allows, and not asked.
           PayerGrouping.Severally ->
-            payOffers runSubgame resolving source controller offer legal gate (fmap (\payer -> (payer, if Set.member payer committed then mandatory gate else gate)) named)
+            payOffers runSubgame resolving source controller offer legal joined gate (fmap (\payer -> (payer, if Set.member payer committed then mandatory gate else gate)) named)
           PayerGrouping.Jointly -> do
             let team = filter (\x -> Foldable.elem x (Game.stillPlaying gs)) named
             shares <- jointOffer resolving source controller offer legal committed gate team
-            paid <- maybe (pure Map.empty) (payOffers runSubgame resolving source controller offer legal gate) shares
+            paid <- maybe (pure Map.empty) (payOffers runSubgame resolving source controller offer legal Nothing gate) shares
             let together = Maybe.isJust shares && Foldable.all Maybe.isJust paid
             pure (Map.fromList (fmap (\payer -> (payer, Nothing)) named <> fmap (\payer -> (payer, if together then Just (Maybe.fromMaybe 0 (Monad.join (Map.lookup payer paid))) else Nothing)) team))
 
 -- payGatePaid's offers made, each payer with the gate offered to them, in the
 -- order given (CR 101.4's APNAP order); `gate` is the offer as printed, whose
--- PayGate.marks the source performs once anybody pays.
-payOffers :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> PayOffer.PayOffer -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PayGate.PayGate -> [(PlayerId.PlayerId, PayGate.PayGate)] -> Game.Type.Game (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural))
-payOffers runSubgame resolving source controller offer legal gate offers = do
+-- PayGate.marks the source performs once anybody pays. `joined` is payGatePaid's,
+-- run after the offer where it is one player's: a lone payer either pays or does
+-- not, so there is no payment for it to join, and what triggers on not paying
+-- still finds the source its sacrifice takes (Thought Lash).
+payOffers :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> PayOffer.PayOffer -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural) -> Game.Type.Game ()) -> PayGate.PayGate -> [(PlayerId.PlayerId, PayGate.PayGate)] -> Game.Type.Game (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural))
+payOffers runSubgame resolving source controller offer legal joined gate offers = do
   gs <- State.get
   let offerTo payer = Maybe.fromMaybe gate (List.lookup payer offers)
       rehearse earlier payer = fmap (flip (,) ()) (payGatePaidBy runSubgame resolving source controller offer (fmap (fmap (Common.payerAnswerOf gs . fst)) earlier) legal payer (offerTo payer))
@@ -2585,36 +2591,42 @@ payOffers runSubgame resolving source controller offer legal gate offers = do
       optionOf payer attempts = case Seq.viewr attempts of
         _ :> (_, cost, _) -> Common.payGateOption (snd (Common.gateCostOf resolving source controller legal (offerTo payer) gs)) cost
         Seq.EmptyR -> 0
-  made <- payRehearsed runSubgame source (\payer -> Common.gateSubject resolving (offerTo payer) gs) False False rehearse (fmap fst offers)
-  let answered = fmap (\(payer, ((attempts, bound), ())) -> (payer, bound, optionOf payer attempts)) made
-  let paid = Foldable.foldr Binding.mergePaid Map.empty (Maybe.mapMaybe (\(_, bound, _) -> bound) (Foldable.toList answered))
-  State.modify' (Common.foldPaid resolving paid)
-  -- PayGate.marks: the source performs each outcome's act. IfPaid once anybody
-  -- has paid (CR 702.30a's echo cost, Shah of Naar Isle), carrying the mana
-  -- every payer spent (Binding.paidMana): CR 702.24a's cumulative upkeep, whose
-  -- payment Balduvian Fallen counts -- and every player who paid, Hibernation's
-  -- End's "whenever you pay". IfNotPaid for the players who did not pay, before
-  -- the clause's sacrifice, so CR 603.10's board still holds the source: Heart
-  -- of Bogardan's "when a player doesn't pay".
-  --
-  -- Unprinted: an act on IfNonePaid, recorded nowhere; Parun.Codec.PayGate
-  -- rejects it.
-  let outcomes = Map.fromList (fmap (\(payer, bound, option) -> (payer, option <$ bound)) (Foldable.toList answered))
-      selected branch = case branch of
-        PayBranch.IfNonePaid -> []
-        _ -> filter (\payer -> Set.member payer (Common.branchSelects branch outcomes)) (fmap (\(payer, _, _) -> payer) (Foldable.toList answered))
-      spentOn branch = case branch of
-        PayBranch.IfPaid _ -> Binding.Type.mana =<< Map.lookup Binding.paidMana paid
-        _ -> Nothing
-  Foldable.for_ (Map.toAscList (PayGate.marks gate)) $ \(branch, action) ->
-    Monad.unless (Foldable.null (selected branch)) (State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed action source Nothing (spentOn branch) (selected branch)))))
+      answeredBy made = fmap (\(payer, ((attempts, bound), ())) -> (payer, bound, optionOf payer attempts)) (Foldable.toList made)
+      outcomesOf made = Map.fromList (fmap (\(payer, bound, option) -> (payer, option <$ bound)) (answeredBy made))
+      -- PayGate.marks: the source performs each outcome's act. IfPaid once anybody
+      -- has paid (CR 702.30a's echo cost, Shah of Naar Isle), carrying the mana
+      -- every payer spent (Binding.paidMana): CR 702.24a's cumulative upkeep, whose
+      -- payment Balduvian Fallen counts -- and every player who paid, Hibernation's
+      -- End's "whenever you pay". IfNotPaid for the players who did not pay, before
+      -- the clause's sacrifice, so CR 603.10's board still holds the source: Heart
+      -- of Bogardan's "when a player doesn't pay".
+      --
+      -- Unprinted: an act on IfNonePaid, recorded nowhere; Parun.Codec.PayGate
+      -- rejects it.
+      settleUp made = do
+        let answered = answeredBy made
+            outcomes = outcomesOf made
+            paid = Foldable.foldr Binding.mergePaid Map.empty (Maybe.mapMaybe (\(_, bound, _) -> bound) answered)
+            selected branch = case branch of
+              PayBranch.IfNonePaid -> []
+              _ -> filter (\payer -> Set.member payer (Common.branchSelects branch outcomes)) (fmap (\(payer, _, _) -> payer) answered)
+            spentOn branch = case branch of
+              PayBranch.IfPaid _ -> Binding.Type.mana =<< Map.lookup Binding.paidMana paid
+              _ -> Nothing
+        State.modify' (Common.foldPaid resolving paid)
+        Foldable.for_ (Map.toAscList (PayGate.marks gate)) $ \(branch, action) ->
+          Monad.unless (Foldable.null (selected branch)) (State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed action source Nothing (spentOn branch) (selected branch)))))
+      inside = Monad.guard (Foldable.length offers > 1) *> joined
+  made <- payRehearsed runSubgame source (\payer -> Common.gateSubject resolving (offerTo payer) gs) False False rehearse (fmap (\act made -> settleUp made *> act (outcomesOf made)) inside) (fmap fst offers)
+  Monad.when (Maybe.isNothing inside) (settleUp made)
   -- CR 118.12 / 608.2c: a payment is an action too, and what it ended is over
   -- before the clause it is for. Braids, Arisen Nightmare's scenario
   -- braids-arisen-nightmare-s-opponent-may-sacrifice-the-creature-her-sacrifice-returned
   -- proves it.
   Common.observeAction (settleWith runSubgame) (Just resolving)
   State.modify' Trigger.fileBoards
-  pure outcomes
+  Monad.when (Maybe.isNothing inside) (Foldable.for_ joined ($ outcomesOf made))
+  pure (outcomesOf made)
 
 -- CR 805.2 / 118.12: a Jointly gate's one offer to `team`, the players it
 -- names still playing, in APNAP order, as each sharer's mandatory share of the
@@ -2742,23 +2754,25 @@ jointOffer resolving source controller offer legal committed gate team = do
 -- Unprinted: a loop over numbers whose gate reads the loop's number, which no
 -- offer binds; Parun.EffectLintSpec's "no pay-gated ForEachNumber's gate reads
 -- its number" keeps it out of card data.
-memberOffers :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> [Recipient.Recipient] -> PayGate.PayGate -> Game.Type.Game [(Recipient.Recipient, Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural))]
+memberOffers :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe ([(Recipient.Recipient, Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural))] -> Game.Type.Game ()) -> [Recipient.Recipient] -> PayGate.PayGate -> Game.Type.Game [(Recipient.Recipient, Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural))]
 memberOffers runSubgame resolving source controller slot legal =
   loopOffers runSubgame resolving source controller PayOffer.ForMember (\member -> Map.insert slot (Set.singleton member) legal)
 
-numberOffers :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> [Natural.Type.Natural] -> PayGate.PayGate -> Game.Type.Game [(Natural.Type.Natural, Set.Set PlayerId.PlayerId)]
-numberOffers runSubgame resolving source controller legal numbers gate =
-  fmap (filter (not . Set.null . snd) . fmap (fmap (Common.branchSelects (PayGate.branch gate)))) (loopOffers runSubgame resolving source controller PayOffer.ForNumber (const legal) numbers gate)
+numberOffers :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe ([(Natural.Type.Natural, Set.Set PlayerId.PlayerId)] -> Game.Type.Game ()) -> [Natural.Type.Natural] -> PayGate.PayGate -> Game.Type.Game [(Natural.Type.Natural, Set.Set PlayerId.PlayerId)]
+numberOffers runSubgame resolving source controller legal joined numbers gate =
+  let selecting = filter (not . Set.null . snd) . fmap (fmap (Common.branchSelects (PayGate.branch gate)))
+   in fmap selecting (loopOffers runSubgame resolving source controller PayOffer.ForNumber (const legal) (fmap (. selecting) joined) numbers gate)
 
 -- Each member with its offer's answers (Common.branchSelects' reading), the
--- offer made under the map `legalFor` gives it.
+-- offer made under the map `legalFor` gives it. `joined` is what the answers
+-- bring about in the payments' own event (Common.joinsPayments).
 --
 -- Unprinted: a gate reading what an earlier loop bound for the member
 -- (Binding.perMember), which the offer does not put in scope;
 -- Parun.EffectLintSpec's "no pay-gated ForEach's gate reads an earlier
 -- loop's per-member amount" keeps it out of card data.
-loopOffers :: (Eq member) => Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> (member -> PayOffer.PayOffer) -> (member -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)) -> [member] -> PayGate.PayGate -> Game.Type.Game [(member, Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural))]
-loopOffers runSubgame resolving source controller offerOf legalFor members gate = do
+loopOffers :: (Eq member) => Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> (member -> PayOffer.PayOffer) -> (member -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)) -> Maybe ([(member, Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural))] -> Game.Type.Game ()) -> [member] -> PayGate.PayGate -> Game.Type.Game [(member, Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural))]
+loopOffers runSubgame resolving source controller offerOf legalFor joined members gate = do
   gs <- State.get
   let payersOf member = Common.apnapDecidersOf (PayGate.payer gate) (legalFor member) resolving source controller gs
       offeredTo payer = filter (Foldable.elem payer . payersOf) members
@@ -2798,10 +2812,8 @@ loopOffers runSubgame resolving source controller offerOf legalFor members gate 
                   Common.payAgain failed (slots, NonEmpty.toList (fmap snd agreed), answers) bound (\paid -> ((attempts, paid), entries)) (attempt attempts)
          in attempt Seq.empty Set.empty
       manaAlone = Foldable.all (Foldable.null . Cost.Type.components) (CostChoice.unwrap (PayGate.cost gate))
-  made <- payRehearsed runSubgame source (const (Common.gateSubject resolving gate gs)) manaAlone True rehearse payers
-  State.modify' (Common.foldPaid resolving (Foldable.foldr Binding.mergePaid Map.empty (Maybe.mapMaybe (snd . fst . snd) (Foldable.toList made))))
-  let optionsFor member = snd (Common.gateCostOf resolving source controller (legalFor member) gate gs)
-      askedAbout member =
+      optionsFor member = snd (Common.gateCostOf resolving source controller (legalFor member) gate gs)
+      askedAbout made member =
         Map.fromList
           ( do
               (p, ((_, bound), entries)) <- Foldable.toList made
@@ -2809,7 +2821,11 @@ loopOffers runSubgame resolving source controller offerOf legalFor members gate 
               Monad.guard (m == member)
               pure (p, if Maybe.isJust bound then fmap (Common.payGateOption (optionsFor member) . snd) taken else Nothing)
           )
-  pure (fmap (\member -> (member, askedAbout member)) members)
+      answersOf made = fmap (\member -> (member, askedAbout made member)) members
+      settleUp made = State.modify' (Common.foldPaid resolving (Foldable.foldr Binding.mergePaid Map.empty (Maybe.mapMaybe (snd . fst . snd) (Foldable.toList made))))
+  made <- payRehearsed runSubgame source (const (Common.gateSubject resolving gate gs)) manaAlone True rehearse (fmap (\act made -> settleUp made *> act (answersOf made)) joined) payers
+  Monad.when (Maybe.isNothing joined) (settleUp made)
+  pure (answersOf made)
 
 -- CR 101.4 / 608.2e: `payers`, in the order given, each choose and then all pay.
 -- `rehearse` asks one payer and makes their payment, told what the payers
@@ -2821,8 +2837,10 @@ loopOffers runSubgame resolving source controller offerOf legalFor members gate 
 -- `loopOffers` share it, each keeping what it needs of a payer's answers in
 -- `x`.
 --
--- Not implemented: what follows from not paying, life lost say, in the same
--- event as the payments (#14929).
+-- `joined` runs last inside that event, on the payments made: what follows from
+-- not paying, where it is no later action (Common.joinsPayments). The scenarios
+-- rottenmouth-viper-s-life-loss-is-one-event-with-the-sacrifices and
+-- killing-wave-s-payments-and-sacrifices-are-one-event prove it.
 --
 -- CR 605.3a's mana windows run ahead of the bracket (CR 601.2g): each payer's
 -- last attempt is replayed up to its window's close, and its earlier, failed
@@ -2833,8 +2851,8 @@ loopOffers runSubgame resolving source controller offerOf legalFor members gate 
 -- other opponent in turn order does the same", read for every such loop:
 -- docs/decisions/whether-a-loops-mana-payments-are-made-in-turn.md. The scenario
 -- whirlwind-denial-an-opponent-pays-before-the-next-one-chooses proves it.
-payRehearsed :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> (PlayerId.PlayerId -> PaymentSubject.PaymentSubject) -> Bool -> Bool -> (Seq.Seq (PlayerId.PlayerId, ((Seq.Seq (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient), Cost.Type.Cost Keyword.Type.Keyword, [Response.Response]), Maybe (Map.Map SlotName.SlotName Binding.Type.Binding)), x)) -> PlayerId.PlayerId -> Game.Type.Game ((Seq.Seq (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient), Cost.Type.Cost Keyword.Type.Keyword, [Response.Response]), Maybe (Map.Map SlotName.SlotName Binding.Type.Binding)), x)) -> [PlayerId.PlayerId] -> Game.Type.Game (Seq.Seq (PlayerId.PlayerId, ((Seq.Seq (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient), Cost.Type.Cost Keyword.Type.Keyword, [Response.Response]), Maybe (Map.Map SlotName.SlotName Binding.Type.Binding)), x)))
-payRehearsed runSubgame source subjectOf inTurn looped rehearse payers = do
+payRehearsed :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> (PlayerId.PlayerId -> PaymentSubject.PaymentSubject) -> Bool -> Bool -> (Seq.Seq (PlayerId.PlayerId, ((Seq.Seq (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient), Cost.Type.Cost Keyword.Type.Keyword, [Response.Response]), Maybe (Map.Map SlotName.SlotName Binding.Type.Binding)), x)) -> PlayerId.PlayerId -> Game.Type.Game ((Seq.Seq (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient), Cost.Type.Cost Keyword.Type.Keyword, [Response.Response]), Maybe (Map.Map SlotName.SlotName Binding.Type.Binding)), x)) -> Maybe (Seq.Seq (PlayerId.PlayerId, ((Seq.Seq (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient), Cost.Type.Cost Keyword.Type.Keyword, [Response.Response]), Maybe (Map.Map SlotName.SlotName Binding.Type.Binding)), x)) -> Game.Type.Game ()) -> [PlayerId.PlayerId] -> Game.Type.Game (Seq.Seq (PlayerId.PlayerId, ((Seq.Seq (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient), Cost.Type.Cost Keyword.Type.Keyword, [Response.Response]), Maybe (Map.Map SlotName.SlotName Binding.Type.Binding)), x)))
+payRehearsed runSubgame source subjectOf inTurn looped rehearse joined payers = do
   gs <- State.get
   rehearsed <-
     Foldable.foldlM
@@ -2858,12 +2876,15 @@ payRehearsed runSubgame source subjectOf inTurn looped rehearse payers = do
               pure (payer, plan, Replay.replaying unused settle)
         board <- State.get
         let paying = Foldable.length (Seq.filter (Maybe.isJust . snd . fst . snd) rehearsed)
-            asOne = if paying > (if looped then 0 else 1 :: Int) then Event.simultaneously . Event.asPartOf board DestructionCause.ByEffect else id
-        asOne . Traversable.for settles $ \(payer, ((attempts, paid), x), settle) -> do
-          replayed <- settle
-          case (paid, replayed) of
-            (Just _, Nothing) -> fmap ((,) payer) (rehearse (before payer) payer)
-            _ -> pure (payer, ((attempts, replayed), x))
+            asOne = if Maybe.isJust joined || paying > (if looped then 0 else 1 :: Int) then Event.simultaneously . Event.asPartOf board DestructionCause.ByEffect else id
+        asOne $ do
+          made <- Traversable.for settles $ \(payer, ((attempts, paid), x), settle) -> do
+            replayed <- settle
+            case (paid, replayed) of
+              (Just _, Nothing) -> fmap ((,) payer) (rehearse (before payer) payer)
+              _ -> pure (payer, ((attempts, replayed), x))
+          Foldable.for_ joined ($ made)
+          pure made
   if inTurn then pure rehearsed else settling
 
 -- One player's answer to one gate. The cost is the PRINTED one with CR 107.3's X

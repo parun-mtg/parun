@@ -11,7 +11,9 @@
   dealt, told the earlier answers; each who accepts is dealt 4, and the pump
   applies only if nobody accepted. Browbeat's "any player may" shape.
 - **Rejected**: Stopping at the first acceptance. Nothing in CR 118.12a cuts
-  the offer short, and the sibling rulings give the option to each player.
+  the offer short, and the sibling rulings give the option to each player. Sin
+  Prodder alone stops there, by its own ruling of 2016-04-08
+  (`MayPass.UntilAccepted`).
 - **Site**: `Parun.Engine.Resolve.exercises`, over
   `data/cards/barbarian-bully.json`'s `Optional` asked of `Relative AnyPlayer`;
   proved by the scenario
