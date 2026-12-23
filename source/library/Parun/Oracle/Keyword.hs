@@ -510,7 +510,7 @@ keywordWord self k = fmap Text.toLower (printed self k)
 -- "snow swamp" for a snow Swamp, "nonbasic land" for a nonbasic land, and
 -- "artifact land" for an artifact land (CR 702.14a, CR 702.14c).
 landwalk :: Text.Text -> Filter.Type.Filter Keyword.Keyword -> [Text.Text]
-landwalk self quality = case quality of
+landwalk self walked = case walked of
   Filter.Type.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First) -> [Text.pack "Landwalk of the chosen type"]
   f -> do
     p <- Filter.phrase f (keywordWord self)
