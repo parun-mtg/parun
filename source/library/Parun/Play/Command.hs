@@ -25,7 +25,6 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
 import qualified Data.Text.IO as TextIO
-import qualified GHC.Clock as Clock
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Codec.Scenario as Codec.Scenario
@@ -35,6 +34,8 @@ import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Game as Engine.Game
 import qualified Parun.Exceptions.Conceded as Conceded
 import qualified Parun.Exceptions.Leaving as Leaving
+import qualified Parun.Extra.Clock as Clock
+import qualified Parun.Extra.Encoding as Encoding.Extra
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -99,8 +100,8 @@ main arguments = do
 load :: Registry.Registry Identity.Identity -> FilePath -> IO (Either [Text.Text] DeckList.Listed)
 load registry path = do
   bytes <- ByteString.readFile path
-  pure $ case Encoding.decodeUtf8' bytes of
-    Left err -> Left [Text.pack (path <> ": not valid UTF-8: " <> show err)]
+  pure $ case Encoding.Extra.decodeUtf8 bytes of
+    Left problem -> Left [Text.pack (path <> ": ") <> problem]
     Right contents -> loadText registry path contents
 
 -- | A deck list's text with no bad line, as 'load' reads a file, its
@@ -388,8 +389,8 @@ loadMeta registry path = do
 readMeta :: FilePath -> IO (Either [Text.Text] (NonEmpty.NonEmpty (Natural.Type.Natural, Text.Text)))
 readMeta path = do
   bytes <- ByteString.readFile path
-  pure $ case Encoding.decodeUtf8' bytes of
-    Left err -> Left [Text.pack (path <> ": not valid UTF-8: " <> show err)]
+  pure $ case Encoding.Extra.decodeUtf8 bytes of
+    Left problem -> Left [Text.pack (path <> ": ") <> problem]
     Right contents -> case parseMeta contents of
       Left problems -> Left (fmap (Text.pack (path <> ": ") <>) problems)
       Right meta -> Right meta
