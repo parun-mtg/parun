@@ -7,7 +7,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.Sacrifice as Sacrifice
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CostAmount as CostAmount
@@ -27,7 +27,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Sacrifice" $ do
   -- CR 701.21a: Fireblast's two Mountains. The count is HOW MANY, matched exactly.
   Spec.it s "MkSacrifice" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Sacrifice.MkSacrifice
@@ -39,7 +39,7 @@ spec s = Spec.describe s "Parun.Codec.Sacrifice" $ do
       " {\"count\":{\"type\":\"Fixed\",\"value\":2},\"whichPermanents\":{\"type\":\"HasSubtype\",\"value\":\"Mountain\"}} "
   -- CR 701.21a: Soulblast's "sacrifice all creatures you control".
   Spec.it s "Every" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Sacrifice.MkSacrifice
@@ -51,7 +51,7 @@ spec s = Spec.describe s "Parun.Codec.Sacrifice" $ do
       " {\"count\":{\"type\":\"Every\"},\"whichPermanents\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
   -- CR 201.2b: Transmutation Font's "three artifact tokens with different names".
   Spec.it s "differentIn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Sacrifice.MkSacrifice
@@ -61,4 +61,4 @@ spec s = Spec.describe s "Parun.Codec.Sacrifice" $ do
           }
       )
       " {\"count\":{\"type\":\"Fixed\",\"value\":3},\"whichPermanents\":{\"type\":\"IsToken\"},\"differentIn\":[\"Names\"]} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

@@ -4,7 +4,7 @@ module Parun.Codec.EventTeamTallySpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.EventTeamTally as EventTeamTally
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.EventTeam as EventTeam
 import qualified Parun.Types.EventTeamTally as EventTeamTally
@@ -14,7 +14,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.EventTeamTally" $ do
   Spec.it s "MkEventTeamTally" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       EventTeamTally.codec
       ( EventTeamTally.MkEventTeamTally
@@ -23,4 +23,4 @@ spec s = Spec.describe s "Parun.Codec.EventTeamTally" $ do
           }
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"team\":\"SpeedDemons\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s EventTeamTally.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s EventTeamTally.codec

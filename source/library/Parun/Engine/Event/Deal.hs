@@ -8,6 +8,7 @@ import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Parun.Engine.Event.Core as Core
 import qualified Parun.Engine.Event.Counters as Counters
@@ -27,6 +28,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prevention as Prevention
 import qualified Parun.Types.ProposedEvent as ProposedEvent
 import qualified Parun.Types.Settle as Settle
+import qualified Parun.Types.StoredEffects as StoredEffects
 
 -- The same loop, answering CR 615.13's second question as well: WHICH prevention
 -- effects applied on the way, and how much each of them prevented.
@@ -76,8 +78,8 @@ resolveDamage allowances spent earlier de = do
 -- settleThreads.
 --
 -- Each event still runs its OWN CR 616.1 loop and the loop's unit is still one
--- event, which is what CR 614.5 and CR 615.10 both describe. Four things this
--- adds over calling resolveDamage per event, and all four are rules the BATCH is
+-- event, which is what CR 614.5 and CR 615.10 both describe. Five things this
+-- adds over calling resolveDamage per event, and all five are rules the BATCH is
 -- the only place to state:
 --
 --   * CR 616.1's APNAP clause, because a lone event has one affected object and
@@ -85,10 +87,8 @@ resolveDamage allowances spent earlier de = do
 --     orderBatch walks the batch in that order, each seat's questions asked in
 --     its turn.
 --   * CR 615.7's ALLOCATION, because the shield is a single resource divided
---     across the whole batch and the rule gives that choice to the shielded side
---     -- CR 101.4c saying the same of an "If you can't" row's supply, whose unit
---     is applications and whose answer is therefore an order. orderBatch asks both
---     and hands back each event's share of every countdown.
+--     across the whole batch and the rule gives that choice to the shielded side.
+--     orderBatch asks it and hands back each event's share of every countdown.
 --   * CR 615.13's GROUPING, because that rule fires an ability "each time a
 --     prevention effect is applied to one or more simultaneous damage events",
 --     so one instance reaching three of this batch's events is ONE prevention of
@@ -98,10 +98,14 @@ resolveDamage allowances spent earlier de = do
 --     so a one-use prevention row is spent once the batch is settled rather
 --     than by its first event (Replacement.spendPrevented). A shield counter
 --     comes off then too, one per batch (Replacement.shieldsApplied).
+--   * CR 700.1's EVENT, because "if damage would be dealt" looks for everything
+--     dealt at once, so what a row runs in the damage's place is queued for the
+--     batch and not for each event (Replacement.joinInsteads).
 resolveDamageBatch :: [DamageEvent.DamageEvent] -> Game.Type.Game ([DamageEvent.DamageEvent], [Prevention.Prevention])
 resolveDamageBatch events = do
   before <- State.get
-  (dealt, (prevented, _)) <- settleThreads Nothing mempty (fmap (\de -> (de, Set.empty)) events)
+  (dealt, (prevented, _, insteads)) <- settleThreads Nothing mempty (fmap (\de -> (de, Set.empty)) events)
+  State.modify' (\gs -> gs {GameState.stored = (GameState.stored gs) {StoredEffects.pendingReplacementEffects = StoredEffects.pendingReplacementEffects (GameState.stored gs) <> Seq.fromList (Replacement.joinInsteads insteads)}})
   Replacement.spendPrevented prevented
   Foldable.for_ (Replacement.shieldsApplied prevented) $ \oid -> do
     gs <- State.get

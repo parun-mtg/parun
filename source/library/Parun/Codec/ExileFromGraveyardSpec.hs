@@ -5,7 +5,7 @@ module Parun.Codec.ExileFromGraveyardSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ExileFromGraveyard as ExileFromGraveyard
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CounterKind as CounterKind
@@ -21,7 +21,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ExileFromGraveyard" $ do
   -- Living Lore: one card out of your graveyard, both defaults elided.
   Spec.it s "MkExileFromGraveyard, the defaults" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ExileFromGraveyard.codec
       ( ExileFromGraveyard.MkExileFromGraveyard
@@ -36,7 +36,7 @@ spec s = Spec.describe s "Parun.Codec.ExileFromGraveyard" $ do
       " {\"filter\":{\"type\":\"HasCardType\",\"value\":\"Instant\"}} "
   -- Sutured Ghoul's "any number" and Dermotaxi's "a graveyard".
   Spec.it s "MkExileFromGraveyard, any number out of any graveyard" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ExileFromGraveyard.codec
       ( ExileFromGraveyard.MkExileFromGraveyard
@@ -52,7 +52,7 @@ spec s = Spec.describe s "Parun.Codec.ExileFromGraveyard" $ do
   -- Frankenstein's Monster: exactly X, a graveyard fallback, and a choice of
   -- three counter kinds per card.
   Spec.it s "MkExileFromGraveyard, exactly X with a fallback and a counter per card" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ExileFromGraveyard.codec
       ( ExileFromGraveyard.MkExileFromGraveyard
@@ -65,4 +65,4 @@ spec s = Spec.describe s "Parun.Codec.ExileFromGraveyard" $ do
           }
       )
       " {\"count\":{\"type\":\"Exactly\",\"value\":{\"type\":\"InSlot\",\"value\":\"X\"}},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"kinds\":[{\"type\":\"PowerToughness\",\"value\":[2,0]},{\"type\":\"PlusOnePlusOne\"},{\"type\":\"PowerToughness\",\"value\":[0,2]}],\"orGraveyard\":true} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s ExileFromGraveyard.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ExileFromGraveyard.codec

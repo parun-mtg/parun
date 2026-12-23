@@ -4,7 +4,7 @@ module Parun.Codec.CountersOnPayerSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CountersOnPayer as CountersOnPayer
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CountersOnPayer as CountersOnPayer
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
@@ -13,7 +13,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CountersOnPayer" $ do
   -- The Serpent Society's five poison counters.
   Spec.it s "MkCountersOnPayer" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CountersOnPayer.codec
       ( CountersOnPayer.MkCountersOnPayer
@@ -22,4 +22,4 @@ spec s = Spec.describe s "Parun.Codec.CountersOnPayer" $ do
           }
       )
       " {\"count\":5,\"kind\":\"Poison\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s CountersOnPayer.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CountersOnPayer.codec

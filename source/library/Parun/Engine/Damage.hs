@@ -544,10 +544,12 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
             [] -> if trample then toDefender else pure (Nothing, Right [], Map.empty)
             -- CR 510.1c / 702.19b: a single blocker with no trample -- or trample
             -- but no power past its threshold, and nothing else this step able to
-            -- pay part of that threshold -- is forced: all onto the blocker. A
-            -- single trample blocker WITH excess falls to the prompt arm.
+            -- pay part of that threshold -- is forced: all onto the blocker. So is
+            -- a trampler attacking nothing any more (CR 506.4c, 702.19f), whose
+            -- excess has nowhere else to go. Any other single trample blocker WITH
+            -- excess falls to the prompt arm.
             [blocker]
-              | not trample || (not contested && power <= lethalFrom gs attacker blocker) ->
+              | not trample || Foldable.null defenderEntries || (not contested && power <= lethalFrom gs attacker blocker) ->
                   pure (Nothing, Right [Event.damageEvent gs DamageKind.Combat Nothing attacker (Recipient.ToCreature blocker) power], Map.empty)
             blockers -> case Projection.controllerOf attacker gs of
               Nothing -> pure (Nothing, Right [], Map.empty)

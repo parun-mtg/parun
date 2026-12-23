@@ -11,6 +11,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Repeat as Repeat
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Again as Again
 import qualified Parun.Types.Compares as Compares
@@ -38,7 +39,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Repeat" $ do
   -- Trade Secrets' shape: the target opponent chooses.
   Spec.it s "MkRepeat" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Repeat.MkRepeat
@@ -55,7 +56,7 @@ spec s = Spec.describe s "Parun.Codec.Repeat" $ do
       " {\"again\":{\"type\":\"AskPlayer\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}},\"body\":[\"they draw\",\"you draw\"]} "
   -- Delina, Wild Mage's shape: asked only on a roll of 15 or more.
   Spec.it s "MkRepeat with a gate" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Repeat.MkRepeat
@@ -73,7 +74,7 @@ spec s = Spec.describe s "Parun.Codec.Repeat" $ do
   -- Game of Chaos's shape: the gate picks who is asked, and going again first
   -- doubles the stakes.
   Spec.it s "MkRepeat with another chooser and instructions before each further run" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Repeat.MkRepeat
@@ -90,7 +91,7 @@ spec s = Spec.describe s "Parun.Codec.Repeat" $ do
       " {\"again\":{\"type\":\"AskPlayer\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"body\":[\"flip\"],\"gate\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"InSlot\",\"value\":\"won\"},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":1}}},\"otherChooser\":{\"type\":\"InSlot\",\"value\":\"target\"},\"ifAgain\":[\"double\"]} "
   -- Another Round's shape: X more runs, nobody asked.
   Spec.it s "MkRepeat with a count" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Repeat.MkRepeat
@@ -107,7 +108,7 @@ spec s = Spec.describe s "Parun.Codec.Repeat" $ do
       " {\"again\":{\"type\":\"MoreTimes\",\"value\":{\"type\":\"InSlot\",\"value\":\"X\"}},\"body\":[\"exile\",\"return\"]} "
   -- Shrouded Lore's shape: paying {1} is going again.
   Spec.it s "MkRepeat with a pay gate" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Repeat.MkRepeat
@@ -137,7 +138,7 @@ spec s = Spec.describe s "Parun.Codec.Repeat" $ do
       " {\"again\":{\"type\":\"AskPlayer\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"body\":[\"choose\"],\"payGate\":{\"payer\":{\"type\":\"Relative\",\"value\":\"You\"},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]},\"branch\":\"IfPaid\"}} "
   -- Dance with Calamity's shape: a slot joined across runs.
   Spec.it s "MkRepeat with across" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Repeat.MkRepeat
@@ -154,7 +155,7 @@ spec s = Spec.describe s "Parun.Codec.Repeat" $ do
       " {\"again\":{\"type\":\"AskPlayer\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"body\":[\"exile\"],\"across\":[\"exiled\"]} "
   -- Kindle the Carnage's shape: the body is a cost, and the rest its "if you do".
   Spec.it s "MkRepeat with ifDone" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Repeat.MkRepeat
@@ -169,4 +170,4 @@ spec s = Spec.describe s "Parun.Codec.Repeat" $ do
           }
       )
       " {\"again\":{\"type\":\"AskPlayer\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"body\":[\"discard\"],\"ifDone\":[\"deal damage\"]} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

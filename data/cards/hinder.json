@@ -33,6 +33,9 @@
                     "type": "Counter",
                     "value": {
                       "instead": {
+                        "only": {
+                          "type": "IsCard"
+                        },
                         "position": {
                           "type": "CounteringPlayerChooses"
                         },

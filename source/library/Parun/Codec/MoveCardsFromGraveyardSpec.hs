@@ -9,6 +9,7 @@ import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CostAmount as CostAmount
@@ -31,7 +32,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.MoveCardsFromGraveyard" $ do
   -- CR 406.2 as a cost: Headless Skaab exiles one creature card from your graveyard.
   Spec.it s "MkMoveCardsFromGraveyard" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( MoveCardsFromGraveyard.MkMoveCardsFromGraveyard
@@ -45,7 +46,7 @@ spec s = Spec.describe s "Parun.Codec.MoveCardsFromGraveyard" $ do
       " {\"count\":{\"type\":\"Fixed\",\"value\":1},\"whichCards\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
   -- Gorex, the Tombshell's "any number", announced at CR 601.2b.
   Spec.it s "Announced" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( MoveCardsFromGraveyard.MkMoveCardsFromGraveyard
@@ -59,7 +60,7 @@ spec s = Spec.describe s "Parun.Codec.MoveCardsFromGraveyard" $ do
       " {\"count\":{\"type\":\"Announced\",\"value\":\"X\"},\"whichCards\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
   -- Grip of Amnesia's "all cards from their graveyard".
   Spec.it s "Every" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( MoveCardsFromGraveyard.MkMoveCardsFromGraveyard
@@ -73,7 +74,7 @@ spec s = Spec.describe s "Parun.Codec.MoveCardsFromGraveyard" $ do
       " {\"count\":{\"type\":\"Every\"},\"whichCards\":{\"type\":\"And\",\"value\":[]}} "
   -- Gurzigost's "put two cards from your graveyard on the bottom of your library".
   Spec.it s "LibraryBottom" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( MoveCardsFromGraveyard.MkMoveCardsFromGraveyard
@@ -88,7 +89,7 @@ spec s = Spec.describe s "Parun.Codec.MoveCardsFromGraveyard" $ do
   -- Lamplight Phoenix's "exile it": the card its dies trigger found, in
   -- whichever graveyard holds it.
   Spec.it s "players" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( MoveCardsFromGraveyard.MkMoveCardsFromGraveyard
@@ -102,7 +103,7 @@ spec s = Spec.describe s "Parun.Codec.MoveCardsFromGraveyard" $ do
       " {\"count\":{\"type\":\"Fixed\",\"value\":1},\"players\":{\"type\":\"AnyPlayer\"},\"whichCards\":{\"type\":\"IsBound\",\"value\":\"became\"}} "
   -- Jötun Grunt's "two cards from a single graveyard".
   Spec.it s "sharing" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( MoveCardsFromGraveyard.MkMoveCardsFromGraveyard
@@ -116,7 +117,7 @@ spec s = Spec.describe s "Parun.Codec.MoveCardsFromGraveyard" $ do
       " {\"count\":{\"type\":\"Fixed\",\"value\":2},\"destination\":\"LibraryBottom\",\"players\":{\"type\":\"AnyPlayer\"},\"sharing\":{\"type\":\"Owner\"},\"whichCards\":{\"type\":\"And\",\"value\":[]}} "
   -- Harvest Wurm's "return a basic land card from your graveyard to your hand".
   Spec.it s "Hand" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( MoveCardsFromGraveyard.MkMoveCardsFromGraveyard
@@ -140,4 +141,4 @@ spec s = Spec.describe s "Parun.Codec.MoveCardsFromGraveyard" $ do
       s
       (Either.isLeft (Codec.decode codec =<< Common.parse (Text.pack "{\"count\":{\"type\":\"Every\"},\"sharing\":{\"type\":\"Owner\"},\"whichCards\":{\"type\":\"And\",\"value\":[]}}")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

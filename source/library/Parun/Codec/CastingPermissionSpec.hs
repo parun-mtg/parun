@@ -9,6 +9,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CastingPermission as CastingPermission
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.CastingPermission as CastingPermission
@@ -30,31 +31,31 @@ import qualified Parun.Types.ZonePermission as ZonePermission
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CastingPermission" $ do
   Spec.it s "CastFromLibraryWhileSearching" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastingPermission.codec
       CastingPermission.CastFromLibraryWhileSearching
       " {\"type\":\"CastFromLibraryWhileSearching\"} "
   Spec.it s "CastFrom a graveyard" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastingPermission.codec
       (CastingPermission.CastFrom (ZonePermission.plain Zone.Graveyard))
       " {\"type\":\"CastFrom\",\"value\":{\"from\":\"Graveyard\"}} "
   Spec.it s "CastFrom a graveyard using a keyword" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastingPermission.codec
       (CastingPermission.CastFrom (ZonePermission.plain Zone.Graveyard) {ZonePermission.using = Just KeywordFamily.Blitz})
       " {\"type\":\"CastFrom\",\"value\":{\"from\":\"Graveyard\",\"using\":\"Blitz\"}} "
   Spec.it s "CastFrom a graveyard paying an additional cost" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastingPermission.codec
       (CastingPermission.CastFrom (ZonePermission.plain Zone.Graveyard) {ZonePermission.additionalCosts = [CostComponent.PayLife (CostAmount.Fixed 2)]})
       " {\"type\":\"CastFrom\",\"value\":{\"from\":\"Graveyard\",\"additionalCosts\":[{\"type\":\"PayLife\",\"value\":{\"type\":\"Fixed\",\"value\":2}}]}} "
   Spec.it s "CastFrom a graveyard paying an alternative cost" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastingPermission.codec
       (CastingPermission.CastFrom (ZonePermission.plain Zone.Graveyard) {ZonePermission.additionalCosts = [CostComponent.PayLife (CostAmount.Fixed 2)], ZonePermission.alternativeCost = Just (PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost [ManaSymbol.Generic 3]))})
@@ -65,13 +66,13 @@ spec s = Spec.describe s "Parun.Codec.CastingPermission" $ do
       (Either.isLeft (Codec.decode CastingPermission.codec =<< Common.parse (Text.pack "{\"type\":\"CastFrom\",\"value\":{\"from\":\"Exile\",\"alternativeCost\":{\"type\":\"InsteadOfManaCost\",\"value\":[]}}}")))
       "expected a decode failure"
   Spec.it s "CastFrom a graveyard entering with counters" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastingPermission.codec
       (CastingPermission.CastFrom (ZonePermission.plain Zone.Graveyard) {ZonePermission.entersWith = Just (WithCounters.MkWithCounters (Map.singleton CounterKind.Finality (Quantity.Literal 1)))})
       " {\"type\":\"CastFrom\",\"value\":{\"from\":\"Graveyard\",\"entersWith\":[{\"count\":{\"type\":\"Literal\",\"value\":1},\"kind\":{\"type\":\"Finality\"}}]}} "
   Spec.it s "CastFrom a graveyard, exiled instead" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastingPermission.codec
       (CastingPermission.CastFrom (ZonePermission.plain Zone.Graveyard) {ZonePermission.exiledInstead = Just PlayerRelation.You})
@@ -87,13 +88,13 @@ spec s = Spec.describe s "Parun.Codec.CastingPermission" $ do
       (Either.isLeft (Codec.decode CastingPermission.codec =<< Common.parse (Text.pack "{\"type\":\"CastFrom\",\"value\":{\"from\":\"Exile\",\"exiledInstead\":\"You\"}}")))
       "expected a decode failure"
   Spec.it s "CastFrom a graveyard under a condition" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastingPermission.codec
       (CastingPermission.CastFrom (ZonePermission.plain Zone.Graveyard) {ZonePermission.condition = Just (Condition.Any [])})
       " {\"type\":\"CastFrom\",\"value\":{\"from\":\"Graveyard\",\"condition\":{\"type\":\"Any\",\"value\":[]}}} "
   Spec.it s "CastFrom exile" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastingPermission.codec
       (CastingPermission.CastFrom (ZonePermission.plain Zone.Exile))
@@ -109,40 +110,40 @@ spec s = Spec.describe s "Parun.Codec.CastingPermission" $ do
       (Either.isLeft (Codec.decode CastingPermission.codec =<< Common.parse (Text.pack "{\"type\":\"CastFrom\",\"value\":{\"from\":\"Exile\",\"using\":\"Blitz\"}}")))
       "expected a decode failure"
   Spec.it s "PlayFromGraveyard" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastingPermission.codec
       CastingPermission.PlayFromGraveyard
       " {\"type\":\"PlayFromGraveyard\"} "
   Spec.it s "CastAsThoughItHadFlash unconditioned and free" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastingPermission.codec
       (CastingPermission.CastAsThoughItHadFlash FlashPermission.plain)
       " {\"type\":\"CastAsThoughItHadFlash\",\"value\":{}} "
   Spec.it s "CastAsThoughItHadFlash under a condition for an additional cost" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastingPermission.codec
       (CastingPermission.CastAsThoughItHadFlash FlashPermission.plain {FlashPermission.condition = Just (Condition.Any []), FlashPermission.additionalMana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])})
       " {\"type\":\"CastAsThoughItHadFlash\",\"value\":{\"condition\":{\"type\":\"Any\",\"value\":[]},\"additionalMana\":[{\"type\":\"Generic\",\"value\":2}]}} "
   Spec.it s "CastAsThoughItHadFlash creating a delayed ability outside sorcery timing" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastingPermission.codec
       (CastingPermission.CastAsThoughItHadFlash FlashPermission.plain {FlashPermission.outsideSorceryTiming = Just (AbilityName.MkAbilityName (Text.pack "sacrifice it"))})
       " {\"type\":\"CastAsThoughItHadFlash\",\"value\":{\"outsideSorceryTiming\":\"sacrifice it\"}} "
   Spec.it s "CastAsThoughItHadFlash for a non-mana additional cost" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastingPermission.codec
       (CastingPermission.CastAsThoughItHadFlash FlashPermission.plain {FlashPermission.additionalCosts = [CostComponent.PayLife (CostAmount.Fixed 2)]})
       " {\"type\":\"CastAsThoughItHadFlash\",\"value\":{\"additionalCosts\":[{\"type\":\"PayLife\",\"value\":{\"type\":\"Fixed\",\"value\":2}}]}} "
   Spec.it s "CastAsThoughItHadFlash without paying its mana cost" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastingPermission.codec
       (CastingPermission.CastAsThoughItHadFlash FlashPermission.plain {FlashPermission.alternativeCost = Just (PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost []))})
       " {\"type\":\"CastAsThoughItHadFlash\",\"value\":{\"alternativeCost\":{\"type\":\"InsteadOfManaCost\",\"value\":[]}}} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s CastingPermission.codec
+    CommonSpec.assertHasSchema s CastingPermission.codec

@@ -1840,21 +1840,24 @@ silencesTriggers pid bearer ability gs = Foldable.elem EntryTriggering.NoTrigger
 -- Parun.Engine.CombatRestriction.cantAttack for every creature that player
 -- controls. A DISJUNCTION for CR 101.2's reason.
 prohibitsAttackingWithCreatures :: PlayerId.PlayerId -> GameState.GameState -> Bool
-prohibitsAttackingWithCreatures pid gs = Foldable.any Maybe.isNothing (attackBans pid gs)
+prohibitsAttackingWithCreatures pid gs = Foldable.any (Maybe.isNothing . snd) (attackBans pid gs)
 
 -- CR 508.1c / 611.2c: for each effect letting `pid` attack only one neighbor and
 -- the planeswalkers they control (Teyo, Geometric Tactician), the player that is
 -- now: Nothing where nobody is. Every one binds, so two naming different players
--- leave nobody to attack (Teyo's ruling, 2023-07-28).
+-- leave nobody to attack (Teyo's ruling, 2023-07-28), as when one ability
+-- resolves twice: each effect keeps the direction chosen as it resolved (CR
+-- 608.2h, 611.2d). The nearest is found among the players the effect's
+-- controller has in range (Players.seats).
 -- Parun.Engine.Combat.barredAnnouncements reads it.
 soleAttackable :: PlayerId.PlayerId -> GameState.GameState -> [Maybe PlayerId.PlayerId]
 soleAttackable pid gs =
-  let nearest neighbor = Filter.neighborOf (Game.teams gs) (Game.stillPlayingInOrder gs) neighbor pid
-   in fmap nearest (Maybe.catMaybes (attackBans pid gs))
+  let nearest (source, except) = fmap (\neighbor -> Filter.neighborOf (Game.teams gs) (Players.seats (RowSource.controller source) gs) neighbor pid) except
+   in Maybe.mapMaybe nearest (attackBans pid gs)
 
--- CR 508.1c: every effect over `pid` forbidding attacks with creatures, as the
--- neighbor it excepts.
-attackBans :: PlayerId.PlayerId -> GameState.GameState -> [Maybe Neighbor.Neighbor]
+-- CR 508.1c: every effect over `pid` forbidding attacks with creatures, as its
+-- source and the neighbor it excepts.
+attackBans :: PlayerId.PlayerId -> GameState.GameState -> [(RowSource.RowSource, Maybe Neighbor.Neighbor)]
 attackBans pid gs =
   let banOf effect = case effect of
         PlayerEffect.CantAttackWithCreatures except -> Just except
@@ -1925,7 +1928,7 @@ attackBans pid gs =
         PlayerEffect.RevealsDraw _ -> Nothing
         PlayerEffect.Precluded _ -> Nothing
         PlayerEffect.Shows _ -> Nothing
-   in Maybe.mapMaybe (banOf . snd) (applying pid gs)
+   in Maybe.mapMaybe (traverse banOf) (applying pid gs)
 
 -- CR 508.1h / 509.1d / 611.2a: the costs to attack (Forbidding Spirit) and to
 -- block (War Cadence) installed over `pid`, each with its row's source.

@@ -5,7 +5,7 @@ module Parun.Codec.CantAttackPlayerSpec where
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CantAttackPlayer as CantAttackPlayer
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
@@ -23,7 +23,7 @@ spec s = Spec.describe s "Parun.Codec.CantAttackPlayer" $ do
   -- 506.3's three, which is what a one-element list would not distinguish from
   -- a sorted singleton.
   Spec.it s "MkCantAttackPlayer, unless elided" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CantAttackPlayer.codec
       ( CantAttackPlayer.MkCantAttackPlayer
@@ -35,4 +35,4 @@ spec s = Spec.describe s "Parun.Codec.CantAttackPlayer" $ do
           }
       )
       " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"defenders\":{\"type\":\"You\"},\"kinds\":[\"OfPlayer\",\"OfPlaneswalker\"]} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s CantAttackPlayer.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CantAttackPlayer.codec

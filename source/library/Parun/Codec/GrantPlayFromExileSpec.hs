@@ -6,7 +6,7 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Compares as Compares
@@ -35,7 +35,7 @@ spec s = Spec.describe s "Parun.Codec.GrantPlayFromExile" $ do
   -- Victor Mancha, Runaway's grant: a permission that says nothing about mana,
   -- so neither rider key is present in either direction.
   Spec.it s "MkGrantPlayFromExile, an ordinary permission omits the rider" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       GrantPlayFromExile.codec
       ( GrantPlayFromExile.MkGrantPlayFromExile
@@ -59,7 +59,7 @@ spec s = Spec.describe s "Parun.Codec.GrantPlayFromExile" $ do
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"exiled\"}} "
   -- Dire Fleet Daredevil's: CR 118.14's clause written out.
   Spec.it s "MkGrantPlayFromExile, CR 118.14's rider" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       GrantPlayFromExile.codec
       ( GrantPlayFromExile.MkGrantPlayFromExile
@@ -84,7 +84,7 @@ spec s = Spec.describe s "Parun.Codec.GrantPlayFromExile" $ do
   -- Extract Power's: CR 118.9's waiver written out, and no CR 118.14 rider --
   -- the two ride the same grant and no card in the pool prints both.
   Spec.it s "MkGrantPlayFromExile, CR 118.9's waiver" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       GrantPlayFromExile.codec
       ( GrantPlayFromExile.MkGrantPlayFromExile
@@ -109,7 +109,7 @@ spec s = Spec.describe s "Parun.Codec.GrantPlayFromExile" $ do
   -- Elkin Lair's: CR 601.3's permission for a seat a slot holds rather than for
   -- the resolving controller, and no other rider.
   Spec.it s "MkGrantPlayFromExile, CR 601.3's grantee" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       GrantPlayFromExile.codec
       ( GrantPlayFromExile.MkGrantPlayFromExile
@@ -134,7 +134,7 @@ spec s = Spec.describe s "Parun.Codec.GrantPlayFromExile" $ do
   -- Ragavan, Nimble Pilferer's "you may cast that card": CR 601.3's Cast verb,
   -- written out against the Play default.
   Spec.it s "MkGrantPlayFromExile, a cast-only permission" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       GrantPlayFromExile.codec
       ( GrantPlayFromExile.MkGrantPlayFromExile
@@ -157,7 +157,7 @@ spec s = Spec.describe s "Parun.Codec.GrantPlayFromExile" $ do
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"exiled\"},\"verb\":\"Cast\"} "
   Spec.it s "a missing player, spending, alternativeCost, condition, verb, increase, landEnters or zone key decodes as the default" $
-    Common.assertFromJson
+    CommonSpec.assertFromJson
       s
       (Codec.decode GrantPlayFromExile.codec)
       "{\"duration\":{\"type\":\"Indefinite\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"exiled\"}}"
@@ -182,7 +182,7 @@ spec s = Spec.describe s "Parun.Codec.GrantPlayFromExile" $ do
   -- Hama, the Bloodbender's: CR 118.9's waterbend alternative, open only
   -- during the holder's turn.
   Spec.it s "MkGrantPlayFromExile, a waterbend during your turn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       GrantPlayFromExile.codec
       ( GrantPlayFromExile.MkGrantPlayFromExile
@@ -207,7 +207,7 @@ spec s = Spec.describe s "Parun.Codec.GrantPlayFromExile" $ do
   -- Lightstall Inquisitor's: CR 601.2f's increase and CR 614.1d's tapped entry
   -- written out.
   Spec.it s "MkGrantPlayFromExile, Lightstall Inquisitor's riders" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       GrantPlayFromExile.codec
       ( GrantPlayFromExile.MkGrantPlayFromExile
@@ -232,7 +232,7 @@ spec s = Spec.describe s "Parun.Codec.GrantPlayFromExile" $ do
   -- March of Reckless Joy's: CR 601.3's "up to two of those cards" written out.
   -- Mavinda, Students' Advocate's: CR 601.2f's increase, waived by a target.
   Spec.it s "MkGrantPlayFromExile, Mavinda, Students' Advocate's waivable increase" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       GrantPlayFromExile.codec
       ( GrantPlayFromExile.MkGrantPlayFromExile
@@ -255,7 +255,7 @@ spec s = Spec.describe s "Parun.Codec.GrantPlayFromExile" $ do
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"verb\":\"Cast\",\"increase\":8,\"increaseUnless\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"zone\":\"Graveyard\"} "
   Spec.it s "MkGrantPlayFromExile, March of Reckless Joy's limit" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       GrantPlayFromExile.codec
       ( GrantPlayFromExile.MkGrantPlayFromExile
@@ -279,7 +279,7 @@ spec s = Spec.describe s "Parun.Codec.GrantPlayFromExile" $ do
       " {\"duration\":{\"type\":\"UntilEndOfYourNextTurn\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"exiled\"},\"upTo\":{\"type\":\"Plays\",\"value\":2}} "
   -- Durnan of the Yawning Portal's: CR 400.7h's "that spell has undaunted".
   Spec.it s "MkGrantPlayFromExile, a permission giving its spell a keyword" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       GrantPlayFromExile.codec
       ( GrantPlayFromExile.MkGrantPlayFromExile
@@ -303,7 +303,7 @@ spec s = Spec.describe s "Parun.Codec.GrantPlayFromExile" $ do
       " {\"duration\":{\"type\":\"Indefinite\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"exiled\"},\"verb\":\"Cast\",\"keywords\":[{\"type\":\"Undaunted\"}]} "
   -- Jace, Telepath Unbound's: CR 601.3's "from your graveyard" written out.
   Spec.it s "MkGrantPlayFromExile, a graveyard permission" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       GrantPlayFromExile.codec
       ( GrantPlayFromExile.MkGrantPlayFromExile
@@ -327,7 +327,7 @@ spec s = Spec.describe s "Parun.Codec.GrantPlayFromExile" $ do
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"verb\":\"Cast\",\"zone\":\"Graveyard\"} "
   -- CR 601.3e's quality of the spell, Idol of Endurance's.
   Spec.it s "MkGrantPlayFromExile, Idol of Endurance's creature spells" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       GrantPlayFromExile.codec
       ( GrantPlayFromExile.MkGrantPlayFromExile
@@ -351,7 +351,7 @@ spec s = Spec.describe s "Parun.Codec.GrantPlayFromExile" $ do
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"verb\":\"Cast\",\"matching\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
   -- Kaldring, the Rimestaff's: whatever is played enters tapped.
   Spec.it s "MkGrantPlayFromExile, Kaldring, the Rimestaff's riders" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       GrantPlayFromExile.codec
       ( GrantPlayFromExile.MkGrantPlayFromExile
@@ -373,4 +373,4 @@ spec s = Spec.describe s "Parun.Codec.GrantPlayFromExile" $ do
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"landEnters\":\"Tapped\",\"spellEnters\":\"Tapped\",\"zone\":\"Graveyard\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s GrantPlayFromExile.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s GrantPlayFromExile.codec

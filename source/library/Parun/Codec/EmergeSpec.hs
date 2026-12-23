@@ -6,7 +6,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Emerge as Emerge
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Cost as Cost
@@ -25,7 +25,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Emerge" $ do
   -- CR 702.119a: plain emerge, so quality is Nothing.
   Spec.it s "MkEmerge" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Emerge.MkEmerge
@@ -36,7 +36,7 @@ spec s = Spec.describe s "Parun.Codec.Emerge" $ do
       " {\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":7}]},\"quality\":null} "
   -- CR 702.119b: Crabomination's "Emerge from artifact {5}{B}{B}".
   Spec.it s "MkEmerge with a quality" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Emerge.MkEmerge
@@ -45,4 +45,4 @@ spec s = Spec.describe s "Parun.Codec.Emerge" $ do
           }
       )
       " {\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":5}]},\"quality\":{\"type\":\"HasCardType\",\"value\":\"Artifact\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

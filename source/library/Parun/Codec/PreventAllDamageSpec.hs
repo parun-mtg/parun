@@ -8,6 +8,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PreventAllDamage as PreventAllDamage
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.DamageDirection as DamageDirection
 import qualified Parun.Types.DamageKind as DamageKind
@@ -32,7 +33,7 @@ spec s = Spec.describe s "Parun.Codec.PreventAllDamage" $ do
   -- CR 615.1's shield naming no kind and carrying no CR 615.5 clause -- Selfless
   -- Squire's. Every optional key is elided.
   Spec.it s "MkPreventAllDamage, kind, direction and riders elided" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( PreventAllDamage.MkPreventAllDamage
@@ -54,7 +55,7 @@ spec s = Spec.describe s "Parun.Codec.PreventAllDamage" $ do
   -- optional rider, together: every
   -- defaulted key written.
   Spec.it s "MkPreventAllDamage, kind, direction and riders written" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( PreventAllDamage.MkPreventAllDamage
@@ -77,7 +78,7 @@ spec s = Spec.describe s "Parun.Codec.PreventAllDamage" $ do
   -- present-but-trivial are different shields, so the round trip has to keep them
   -- apart.
   Spec.it s "MkPreventAllDamage, CR 609.7a's chosen source" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( PreventAllDamage.MkPreventAllDamage
@@ -100,7 +101,7 @@ spec s = Spec.describe s "Parun.Codec.PreventAllDamage" $ do
   -- predicate is what every other shield writes, so a non-trivial Filter is what
   -- proves the key decodes.
   Spec.it s "MkPreventAllDamage, CR 609.7b's property-named source" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( PreventAllDamage.MkPreventAllDamage
@@ -121,7 +122,7 @@ spec s = Spec.describe s "Parun.Codec.PreventAllDamage" $ do
   -- control": the ref key is absent and the predicate carries the whole recipient
   -- question, the alternative spelling to every case above.
   Spec.it s "MkPreventAllDamage, a described recipient side and no ref" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( PreventAllDamage.MkPreventAllDamage
@@ -142,7 +143,7 @@ spec s = Spec.describe s "Parun.Codec.PreventAllDamage" $ do
   -- planeswalkers you control": one row, so the key is written beside
   -- whatRecipient rather than as a second effect.
   Spec.it s "MkPreventAllDamage, a described player half" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( PreventAllDamage.MkPreventAllDamage
@@ -159,4 +160,4 @@ spec s = Spec.describe s "Parun.Codec.PreventAllDamage" $ do
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"whatRecipient\":{\"type\":\"HasSubtype\",\"value\":\"Dog\"},\"whoRecipient\":\"You\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

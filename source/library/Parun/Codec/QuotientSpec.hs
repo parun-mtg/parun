@@ -7,7 +7,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.Codec.Quotient as Quotient
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Quantity as Quantity
@@ -24,7 +24,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Quotient" $ do
   -- CR 107.1a: Malignus' half, rounded up. Both operands are whole Quantities, so the recursion has to survive the trip on each.
   Spec.it s "MkQuotient" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Quotient.MkQuotient
@@ -36,7 +36,7 @@ spec s = Spec.describe s "Parun.Codec.Quotient" $ do
       " {\"rounding\":\"Up\",\"quantity\":{\"type\":\"Measure\",\"value\":\"Power\"},\"divisor\":{\"type\":\"Literal\",\"value\":2}} "
   -- Fireball's divisor, a count of its targets.
   Spec.it s "MkQuotient by a count" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Quotient.MkQuotient
@@ -46,4 +46,4 @@ spec s = Spec.describe s "Parun.Codec.Quotient" $ do
           }
       )
       " {\"rounding\":\"Down\",\"quantity\":{\"type\":\"InSlot\",\"value\":\"X\"},\"divisor\":{\"type\":\"BoundCount\",\"value\":\"targets\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

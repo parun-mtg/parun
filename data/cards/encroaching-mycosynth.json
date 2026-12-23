@@ -24,39 +24,6 @@
               "type": "And",
               "value": [
                 {
-                  "type": "Or",
-                  "value": [
-                    {
-                      "type": "IsInZone",
-                      "value": "Battlefield"
-                    },
-                    {
-                      "type": "HasCardType",
-                      "value": "Artifact"
-                    },
-                    {
-                      "type": "HasCardType",
-                      "value": "Battle"
-                    },
-                    {
-                      "type": "HasCardType",
-                      "value": "Creature"
-                    },
-                    {
-                      "type": "HasCardType",
-                      "value": "Enchantment"
-                    },
-                    {
-                      "type": "HasCardType",
-                      "value": "Land"
-                    },
-                    {
-                      "type": "HasCardType",
-                      "value": "Planeswalker"
-                    }
-                  ]
-                },
-                {
                   "type": "Not",
                   "value": {
                     "type": "HasCardType",
@@ -64,11 +31,102 @@
                   }
                 },
                 {
-                  "type": "HeldBy",
-                  "value": {
-                    "holder": "Controller",
-                    "relation": "You"
-                  }
+                  "type": "Or",
+                  "value": [
+                    {
+                      "type": "And",
+                      "value": [
+                        {
+                          "type": "HeldBy",
+                          "value": {
+                            "holder": "Controller",
+                            "relation": "You"
+                          }
+                        },
+                        {
+                          "type": "IsInZone",
+                          "value": "Battlefield"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "And",
+                      "value": [
+                        {
+                          "type": "Or",
+                          "value": [
+                            {
+                              "type": "HasCardType",
+                              "value": "Artifact"
+                            },
+                            {
+                              "type": "HasCardType",
+                              "value": "Battle"
+                            },
+                            {
+                              "type": "HasCardType",
+                              "value": "Creature"
+                            },
+                            {
+                              "type": "HasCardType",
+                              "value": "Enchantment"
+                            },
+                            {
+                              "type": "HasCardType",
+                              "value": "Land"
+                            },
+                            {
+                              "type": "HasCardType",
+                              "value": "Planeswalker"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "Or",
+                          "value": [
+                            {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HeldBy",
+                                  "value": {
+                                    "holder": "Controller",
+                                    "relation": "You"
+                                  }
+                                },
+                                {
+                                  "type": "IsInZone",
+                                  "value": "Stack"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HeldBy",
+                                  "value": {
+                                    "holder": "Owner",
+                                    "relation": "You"
+                                  }
+                                },
+                                {
+                                  "type": "IsCard"
+                                },
+                                {
+                                  "type": "Not",
+                                  "value": {
+                                    "type": "IsInZone",
+                                    "value": "Battlefield"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
                 }
               ]
             }

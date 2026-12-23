@@ -9,6 +9,7 @@ import qualified Parun.Codec.ExileTopFromGraveyard as ExileTopFromGraveyard
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ExileTopFromGraveyard as ExileTopFromGraveyard
@@ -24,7 +25,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ExileTopFromGraveyard" $ do
   -- Spinning Darkness's "the top three black cards of your graveyard".
   Spec.it s "MkExileTopFromGraveyard" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( ExileTopFromGraveyard.MkExileTopFromGraveyard
@@ -40,4 +41,4 @@ spec s = Spec.describe s "Parun.Codec.ExileTopFromGraveyard" $ do
       (Either.isLeft (Codec.decode codec =<< Common.parse (Text.pack "{\"count\":0,\"whichCards\":{\"type\":\"And\",\"value\":[]}}")))
       "expected a decode failure"
   Spec.it s "has a schema" $
-    Common.assertHasSchema s codec
+    CommonSpec.assertHasSchema s codec

@@ -6,7 +6,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.Codec.RollTotalsThisTurn as RollTotalsThisTurn
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -20,7 +20,7 @@ codec = RollTotalsThisTurn.codec Quantity.codec
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.RollTotalsThisTurn" $ do
   Spec.it s "MkRollTotalsThisTurn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( RollTotalsThisTurn.MkRollTotalsThisTurn
@@ -29,4 +29,4 @@ spec s = Spec.describe s "Parun.Codec.RollTotalsThisTurn" $ do
           }
       )
       " {\"roller\":{\"type\":\"Relative\",\"value\":\"You\"},\"total\":{\"type\":\"Literal\",\"value\":7}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

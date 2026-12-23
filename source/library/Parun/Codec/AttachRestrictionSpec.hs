@@ -4,7 +4,7 @@ module Parun.Codec.AttachRestrictionSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AttachRestriction as AttachRestriction
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AttachRestriction as AttachRestriction
@@ -18,7 +18,7 @@ spec s = Spec.describe s "Parun.Codec.AttachRestriction" $ do
   -- source -- so this round-trips "other Auras" in the position a card actually
   -- writes it, not only as a bare filter.
   Spec.it s "MkAttachRestriction" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AttachRestriction.codec
       ( AttachRestriction.MkAttachRestriction
@@ -36,7 +36,7 @@ spec s = Spec.describe s "Parun.Codec.AttachRestriction" $ do
   -- Guardian Beast's "doesn't remove Auras already attached" (CR 702.16n's
   -- spare on a printed row).
   Spec.it s "spares" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AttachRestriction.codec
       ( AttachRestriction.MkAttachRestriction
@@ -47,4 +47,4 @@ spec s = Spec.describe s "Parun.Codec.AttachRestriction" $ do
           }
       )
       " {\"affected\":{\"type\":\"Attached\"},\"attachers\":{\"type\":\"HasSubtype\",\"value\":\"Aura\"},\"spares\":{\"type\":\"HasSubtype\",\"value\":\"Aura\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s AttachRestriction.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AttachRestriction.codec

@@ -199,7 +199,7 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 -- below reads "you", to re-ask the condition's relation of a record a wider
 -- shield stamped for more than one player (#3079), and a batch LeavesZone reads
 -- both, to re-ask its subject of each card that left.
-eventBindings :: GameState.GameState -> Maybe ObjectId.ObjectId -> Map.Map ObjectId.ObjectId ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> TriggerCondition.TriggerCondition -> GameEvent.GameEvent -> Map.Map SlotName.SlotName Binding.Type.Binding
+eventBindings :: GameState.GameState -> Maybe ObjectId.ObjectId -> Map.Map ObjectId.ObjectId (Seq.Seq ObjectId.ObjectId) -> ObjectId.ObjectId -> PlayerId.PlayerId -> TriggerCondition.TriggerCondition -> GameEvent.GameEvent -> Map.Map SlotName.SlotName Binding.Type.Binding
 eventBindings gs = eventBindingsOver Map.empty gs gs
 
 -- CR 107.3e / 601.2b: the X a spell on the stack was cast with, off its own
@@ -246,8 +246,8 @@ watchesOnlyPlayers counterTrigger = watchesPlayers counterTrigger && Either.isLe
 -- the board matchesTriggerGiven read the same event against, and the game it
 -- left (Event.Match.gameAfter); an empty sample answers every id off the live
 -- board (`postEventView`).
-eventBindingsOver :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> GameState.GameState -> Maybe ObjectId.ObjectId -> Map.Map ObjectId.ObjectId ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> TriggerCondition.TriggerCondition -> GameEvent.GameEvent -> Map.Map SlotName.SlotName Binding.Type.Binding
-eventBindingsOver board atEvent gs bearerBecame becameInGraveyard bearer you cond event = case (cond, event) of
+eventBindingsOver :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> GameState.GameState -> Maybe ObjectId.ObjectId -> Map.Map ObjectId.ObjectId (Seq.Seq ObjectId.ObjectId) -> ObjectId.ObjectId -> PlayerId.PlayerId -> TriggerCondition.TriggerCondition -> GameEvent.GameEvent -> Map.Map SlotName.SlotName Binding.Type.Binding
+eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you cond event = case (cond, event) of
   -- CR 603.2b's "that player": the active player, on whose turn the step began.
   -- Shizuko, Caller of Autumn's "at the beginning of each player's upkeep, THAT
   -- PLAYER adds {G}{G}{G}" is the reader, and the seat it names is nobody the
@@ -896,8 +896,9 @@ eventBindingsOver board atEvent gs bearerBecame becameInGraveyard bearer you con
   -- handed the batch's arrival table at all: CR 603.10a records the sacrifice
   -- BEFORE the move (Event.sacrificeIn), so the id the event carries is the
   -- battlefield permanent CR 400.7 went on to delete and nothing on the event
-  -- names what it became. `becameInGraveyard` is keyed by exactly that departed
-  -- id.
+  -- names what it became. `becameInPublicZone` is keyed by exactly that departed
+  -- id, and holds every card a melded or merged permanent became (CR 713.8c,
+  -- 731.3c).
   --
   -- In whichever public zone it reached: a CR 614.1 replacement sending it to
   -- exile (Rest in Peace) leaves the sacrifice recorded, and CR 400.7e's "the
@@ -926,9 +927,7 @@ eventBindingsOver board atEvent gs bearerBecame becameInGraveyard bearer you con
   (TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger _ Batching.OneOrMore _ _), GameEvent.PermanentSacrificed ev) ->
     Binding.setEventAmount 1 (Binding.setTriggerPlayer (PermanentWasSacrificed.player ev) Map.empty)
   (TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger _ Batching.EachOccurrence _ _), GameEvent.PermanentSacrificed ev) ->
-    let arrival = case Map.lookup (PermanentWasSacrificed.permanent ev) becameInGraveyard of
-          Nothing -> Map.empty
-          Just arrived -> Binding.setBecame arrived Map.empty
+    let arrival = maybe Map.empty (\arrived -> setArrivals Binding.became arrived Map.empty) (Map.lookup (PermanentWasSacrificed.permanent ev) becameInPublicZone)
      in Binding.setDepartedPermanent (PermanentWasSacrificed.permanent ev) $
           Binding.setTriggerPlayer (PermanentWasSacrificed.player ev) arrival
   -- CR 603.3b's second class, read for that Saga and that player:
@@ -1054,13 +1053,13 @@ eventBindingsOver board atEvent gs bearerBecame becameInGraveyard bearer you con
   -- promises is stamped by whichever branch matched. The slots only some branch
   -- binds are eventBindingSlotsSometimes' AnyOf arm.
   (TriggerCondition.AnyOf conditions, _) ->
-    Map.unions (fmap (\c -> eventBindingsOver board atEvent gs bearerBecame becameInGraveyard bearer you c event) conditions)
+    Map.unions (fmap (\c -> eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you c event) conditions)
   -- CR 609.1's causer's controller, Karmic Justice's "that opponent", beside
   -- what the narrowed condition binds. A matched event records a cause
   -- (Event.Match's CausedBy arm), so the slot is claimed unconditionally.
   (TriggerCondition.CausedBy narrowed, _) ->
     maybe id (Binding.setCausingController . Cause.controller) (causeOf event) $
-      eventBindingsOver board atEvent gs bearerBecame becameInGraveyard bearer you (CausedBy.condition narrowed) event
+      eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you (CausedBy.condition narrowed) event
   -- CR 706.2: the number the condition compared, Mr. House, President and CEO's
   -- "if you rolled 6 or higher".
   (TriggerCondition.PlayerRollsResult _, GameEvent.DieResultSettled settled) -> Binding.setEventAmount (DieResult.result settled) Map.empty
@@ -1722,7 +1721,7 @@ leavesBindings gs bearerBecame t event =
   let aura = maybe Map.empty (\x -> Binding.setBecame x Map.empty) bearerBecame
       arrival slot m
         | Game.isHiddenZone (ZoneChange.to (Moved.change m)) = id
-        | otherwise = setArrivals slot m
+        | otherwise = setArrivals slot (Moved.arrivals m)
       departed oid = maybe id (Binding.setTriggerPlayer . LastKnown.owner) (Game.lastKnownOf oid gs) . Binding.setDepartedPermanent oid
       arrivals m
         | Game.isHiddenZone (ZoneChange.to (Moved.change m)) = id
@@ -1869,8 +1868,8 @@ attackCausers board atEvent gs bearer you condition event = case condition of
 -- every arm above that can see such a move binds nothing for a hidden
 -- destination (CR 400.7e). A CR 731.3e split's cards ARE here, in whatever zone
 -- the row sent them: CR 731.3c's effect finds all of the new objects.
-setArrivals :: SlotName.SlotName -> Moved.Moved -> Map.Map SlotName.SlotName Binding.Type.Binding -> Map.Map SlotName.SlotName Binding.Type.Binding
-setArrivals slot m = Map.insert slot $ case Moved.arrivals m of
+setArrivals :: SlotName.SlotName -> Seq.Seq ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Map.Map SlotName.SlotName Binding.Type.Binding
+setArrivals slot arrived = Map.insert slot $ case arrived of
   only :<| Seq.Empty -> Binding.toObject only
   every -> Binding.toObjects every
 

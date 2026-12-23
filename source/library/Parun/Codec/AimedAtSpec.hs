@@ -5,7 +5,7 @@ module Parun.Codec.AimedAtSpec where
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AimedAt as AimedAt
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AimedAt as AimedAt
 import qualified Parun.Types.AimedPlayers as AimedPlayers
@@ -18,7 +18,7 @@ import qualified Parun.Types.Subtype as Subtype
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AimedAt" $ do
   Spec.it s "MkAimedAt, both keys" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AimedAt.codec
       ( AimedAt.MkAimedAt
@@ -29,7 +29,7 @@ spec s = Spec.describe s "Parun.Codec.AimedAt" $ do
       )
       " {\"defenders\":{\"type\":\"Scoped\",\"value\":{\"type\":\"You\"}},\"kinds\":[\"OfPlayer\",\"OfPlaneswalker\"]} "
   Spec.it s "MkAimedAt, with permanents" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AimedAt.codec
       ( AimedAt.MkAimedAt
@@ -39,4 +39,4 @@ spec s = Spec.describe s "Parun.Codec.AimedAt" $ do
           }
       )
       " {\"defenders\":{\"type\":\"Scoped\",\"value\":{\"type\":\"You\"}},\"kinds\":[\"OfPlaneswalker\"],\"permanents\":{\"type\":\"HasSubtype\",\"value\":\"Jace\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s AimedAt.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AimedAt.codec

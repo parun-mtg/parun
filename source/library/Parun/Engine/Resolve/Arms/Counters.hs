@@ -226,13 +226,13 @@ counter settle resolving source controller legal (Counter.MkCounter ref mSlot mS
   --
   -- Decided per spell off the board BEFORE the funnel (CR 608.2f), against
   -- the spell as it stands on the stack: Desertion's "if an artifact or
-  -- creature spell is countered this way". A copy of a spell is no card, so
-  -- Desertion's "put that card" has nothing to move and the copy takes CR
-  -- 701.6a's ending, where CR 704.5e ends it; for the other destinations the
-  -- copy ceases wherever it lands, so the reading is the same.
+  -- creature spell is countered this way". A copy of a spell is a spell (CR
+  -- 707.10) and is redirected too, so its own "would be put into a graveyard"
+  -- never sees one; the cr-616-1a-dissipate-exiles-a-copy-* scenario proves
+  -- it. A card saying "that card" excludes copies in its `only`.
   let context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
       viewOf = Slots.effectViewOf resolving source legal gs
-      applies destination oid = Game.isCardObject oid gs && maybe True (\only -> maybe False (\view -> Filter.matches context view only) (viewOf oid)) (CounterDestination.only destination)
+      applies destination oid = maybe True (\only -> maybe False (\view -> Filter.matches context view only) (viewOf oid)) (CounterDestination.only destination)
       -- Hinder's "your choice of the top or bottom": the countering spell's
       -- controller is asked (CR 401.2's end), and only once the funnel has
       -- passed the can't-be-countered gates, so a spell that is not

@@ -7,7 +7,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AgainstSlot as AgainstSlot
 import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Measure as Measure
@@ -23,7 +23,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AgainstSlot" $ do
   -- Which object to aim at, then what to read off it.
   Spec.it s "MkAgainstSlot" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( AgainstSlot.MkAgainstSlot
@@ -32,4 +32,4 @@ spec s = Spec.describe s "Parun.Codec.AgainstSlot" $ do
           }
       )
       " {\"slot\":\"target\",\"quantity\":{\"type\":\"Measure\",\"value\":\"Toughness\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

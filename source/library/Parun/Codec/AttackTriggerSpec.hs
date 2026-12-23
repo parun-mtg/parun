@@ -4,7 +4,7 @@ module Parun.Codec.AttackTriggerSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AttackTrigger as AttackTrigger
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AttackCompany as AttackCompany
 import qualified Parun.Types.AttackTrigger as AttackTrigger
@@ -21,27 +21,27 @@ import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AttackTrigger" $ do
   Spec.it s "Attacker" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AttackTrigger.codec
       (AttackTrigger.Attacker (AttackerTrigger.MkAttackerTrigger Filter.IsSource AttackerTarget.AnyTarget AttackCompany.AnyCompany TriggerFrequency.EveryTime Nothing))
       " {\"type\":\"Attacker\",\"value\":{}} "
   Spec.it s "Attacked" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AttackTrigger.codec
       (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger Nothing AttackedSubject.Source Nothing))
       " {\"type\":\"Attacked\",\"value\":{\"attacked\":{\"type\":\"Source\"}}} "
   Spec.it s "Declaration" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AttackTrigger.codec
       (AttackTrigger.Declaration (DeclarationTrigger.MkDeclarationTrigger PlayerRelation.AnyPlayer Nothing TriggerFrequency.EveryTime Nothing))
       " {\"type\":\"Declaration\",\"value\":{\"player\":\"AnyPlayer\"}} "
   Spec.it s "Unblocked" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AttackTrigger.codec
       (AttackTrigger.Unblocked UnblockedTrigger.defaultValue)
       " {\"type\":\"Unblocked\",\"value\":{}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s AttackTrigger.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AttackTrigger.codec

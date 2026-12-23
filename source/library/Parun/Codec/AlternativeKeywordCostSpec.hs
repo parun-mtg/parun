@@ -4,7 +4,7 @@ module Parun.Codec.AlternativeKeywordCostSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AlternativeKeywordCost as AlternativeKeywordCost
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AlternativeKeywordCost as AlternativeKeywordCost
 import qualified Parun.Types.Cost as Cost
@@ -21,7 +21,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AlternativeKeywordCost" $ do
   -- Kíli the Resourceful's shape: the first equip ability each turn, for {0}.
   Spec.it s "the first equip ability each turn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AlternativeKeywordCost.codec
       AlternativeKeywordCost.MkAlternativeKeywordCost
@@ -33,7 +33,7 @@ spec s = Spec.describe s "Parun.Codec.AlternativeKeywordCost" $ do
       " {\"grantedBy\":{\"type\":\"OfFamily\",\"value\":\"Equip\"},\"onlyFirst\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"cost\":{\"mana\":[]}} "
   -- onlyFirst and criterion are DEFAULTED, so their absence is its own case.
   Spec.it s "every matching ability" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AlternativeKeywordCost.codec
       AlternativeKeywordCost.MkAlternativeKeywordCost
@@ -45,7 +45,7 @@ spec s = Spec.describe s "Parun.Codec.AlternativeKeywordCost" $ do
       " {\"grantedBy\":{\"type\":\"OfFamily\",\"value\":\"Equip\"},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}} "
   -- Heart of Kiran's shape: its own crew ability, for a cost with no mana.
   Spec.it s "this permanent's crew ability" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AlternativeKeywordCost.codec
       AlternativeKeywordCost.MkAlternativeKeywordCost
@@ -56,4 +56,4 @@ spec s = Spec.describe s "Parun.Codec.AlternativeKeywordCost" $ do
         }
       " {\"grantedBy\":{\"type\":\"OfFamily\",\"value\":\"Crew\"},\"criterion\":{\"type\":\"IsSource\"},\"cost\":{\"mana\":[]}} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s AlternativeKeywordCost.codec
+    CommonSpec.assertHasSchema s AlternativeKeywordCost.codec

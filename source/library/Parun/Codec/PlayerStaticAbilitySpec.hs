@@ -9,6 +9,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CastsCounted as CastsCounted
 import qualified Parun.Types.Compares as Compares
@@ -26,7 +27,7 @@ import qualified Parun.Types.Zone as Zone
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PlayerStaticAbility" $ do
   Spec.it s "MkPlayerStaticAbility" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PlayerStaticAbility.codec
       PlayerStaticAbility.MkPlayerStaticAbility
@@ -41,7 +42,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerStaticAbility" $ do
   -- case above proves the absent key still decodes -- so a decoder that dropped
   -- the field would keep that one green and fail here.
   Spec.it s "MkPlayerStaticAbility with a condition" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PlayerStaticAbility.codec
       PlayerStaticAbility.MkPlayerStaticAbility
@@ -54,7 +55,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerStaticAbility" $ do
       " {\"scope\":{\"type\":\"AnyPlayer\"},\"condition\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"IsActivePlayer\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"comparison\":\"Exactly\",\"threshold\":{\"type\":\"Literal\",\"value\":1}}},\"effect\":{\"type\":\"CantCastMoreThan\",\"value\":{\"count\":1}}} "
   -- CR 113.6b: a stated zone round-trips as its own key (The Ur-Sphinx).
   Spec.it s "MkPlayerStaticAbility with zones it functions from" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PlayerStaticAbility.codec
       PlayerStaticAbility.MkPlayerStaticAbility
@@ -70,4 +71,4 @@ spec s = Spec.describe s "Parun.Codec.PlayerStaticAbility" $ do
       s
       (Either.isLeft (Codec.decode PlayerStaticAbility.codec =<< Common.parse (Text.pack "{\"scope\":{\"type\":\"AnyPlayer\"},\"functionsFrom\":[\"Graveyard\"],\"effect\":{\"type\":\"CantCastMoreThan\",\"value\":{\"count\":1}}}")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ Common.assertHasSchema s PlayerStaticAbility.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PlayerStaticAbility.codec

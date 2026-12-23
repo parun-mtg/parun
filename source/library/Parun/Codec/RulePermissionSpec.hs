@@ -5,7 +5,7 @@ module Parun.Codec.RulePermissionSpec where
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.RulePermission as RulePermission
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AimedAt as AimedAt
@@ -30,13 +30,13 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.RulePermission" $ do
   -- Prison Barricade's kicked grant (CR 702.3b): "This creature".
   Spec.it s "MkRulePermission" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       RulePermission.codec
       (RulePermission.MkRulePermission (Affected.Matching Filter.IsSource) Nothing RuleWaiver.Defender Nothing Nothing)
       " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}}} "
   Spec.it s "MkRulePermission with while" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       RulePermission.codec
       ( RulePermission.MkRulePermission
@@ -49,7 +49,7 @@ spec s = Spec.describe s "Parun.Codec.RulePermission" $ do
       " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}},\"while\":{\"type\":\"Compares\",\"value\":{\"comparison\":\"AtLeast\",\"measured\":{\"type\":\"IsMonarch\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}},\"threshold\":{\"type\":\"Literal\",\"value\":1}}}} "
   -- Instill Energy (CR 302.6): "Enchanted creature".
   Spec.it s "MkRulePermission waiving the attack half of summoning sickness" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       RulePermission.codec
       (RulePermission.MkRulePermission Affected.Attached Nothing RuleWaiver.AttackSickness Nothing Nothing)
@@ -57,7 +57,7 @@ spec s = Spec.describe s "Parun.Codec.RulePermission" $ do
   -- Frenzied Saddlebrute (CR 508.1b): "can attack your opponents and
   -- planeswalkers your opponents control".
   Spec.it s "MkRulePermission bound to what the creature attacks" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       RulePermission.codec
       ( RulePermission.MkRulePermission
@@ -70,9 +70,9 @@ spec s = Spec.describe s "Parun.Codec.RulePermission" $ do
       " {\"affected\":{\"type\":\"Attached\"},\"against\":{\"defenders\":{\"type\":\"Scoped\",\"value\":{\"type\":\"Opponent\"}},\"kinds\":[\"OfPlayer\",\"OfPlaneswalker\"]},\"waives\":\"AttackSickness\"} "
   -- Dragon Hunter (CR 702.9b): "can block Dragons as though it had reach".
   Spec.it s "MkRulePermission waiving flying's evasion for some attackers" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       RulePermission.codec
       (RulePermission.MkRulePermission (Affected.Matching Filter.IsSource) Nothing RuleWaiver.FlyingEvasion Nothing (Just (Filter.HasSubtype Subtype.Dragon)))
       " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}},\"attackers\":{\"type\":\"HasSubtype\",\"value\":\"Dragon\"},\"waives\":\"FlyingEvasion\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s RulePermission.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s RulePermission.codec

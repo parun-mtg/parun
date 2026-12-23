@@ -4,7 +4,7 @@ module Parun.Codec.InstructionRSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.InstructionR as InstructionR
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.InstructionR as InstructionR
@@ -17,9 +17,9 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.InstructionR" $ do
   -- CR 705.1: Krark's Thumb.
   Spec.it s "MkInstructionR" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       InstructionR.codec
       (InstructionR.MkInstructionR PlayerInstruction.FlipCoin (ControllerRelation.Related PlayerRelation.You) (InstructionRewrite.Scaled (Scaling.Multiply 2)))
       " {\"instruction\":\"FlipCoin\",\"whose\":{\"type\":\"You\"},\"rewrite\":{\"type\":\"Scaled\",\"value\":{\"type\":\"Multiply\",\"value\":2}}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s InstructionR.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s InstructionR.codec

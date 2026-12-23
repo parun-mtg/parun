@@ -5,7 +5,7 @@ module Parun.Codec.RevealedSpec where
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
 import qualified Parun.Codec.Revealed as Revealed
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.ManaCost as ManaCost
@@ -18,7 +18,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Revealed" $ do
   -- CR 701.20a through CR 702.94a's miracle reveal.
   Spec.it s "MkRevealed, every key" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Revealed.codec
       ( Revealed.MkRevealed
@@ -32,4 +32,4 @@ spec s = Spec.describe s "Parun.Codec.Revealed" $ do
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
           <> "}"
       )
-  Spec.it s "has a schema" $ Common.assertHasSchema s Revealed.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Revealed.codec

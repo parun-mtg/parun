@@ -6,7 +6,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Combat as Combat
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.Combat as Combat
@@ -55,13 +55,13 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Combat" $ do
   -- CR 511.3's cleared record.
   Spec.it s "a cleared combat" $
-    Common.assertCodec s Combat.codec empty (" " <> emptyJson <> " ")
+    CommonSpec.assertCodec s Combat.codec empty (" " <> emptyJson <> " ")
   -- Every axis at once, and every id distinct: the maps are keyed by an
   -- ObjectId, so a decimal-keyed JSON object is the wire form, and the three
   -- AttackTarget sets carry different announcements (CR 508.1b) so that no two
   -- of them can be swapped silently.
   Spec.it s "a combat in progress" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Combat.codec
       Combat.MkCombat
@@ -133,13 +133,13 @@ spec s = Spec.describe s "Parun.Codec.Combat" $ do
   -- already spent. The two cases differ in exactly this field, and a codec that
   -- folded them together would make one of the two literals wrong.
   Spec.it s "struckFirst is Nothing before the first combat damage step" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Combat.codec
       empty {Combat.struckFirst = Nothing}
       (" " <> emptyJson <> " ")
   Spec.it s "struckFirst is an empty set once that step has run with nobody in it" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Combat.codec
       empty {Combat.struckFirst = Just Set.empty}
@@ -149,10 +149,10 @@ spec s = Spec.describe s "Parun.Codec.Combat" $ do
   -- reversed the list round-trips to a different game rather than to the same
   -- one; every other case here has at most one defender and could not tell.
   Spec.it s "several defending players keep their order" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Combat.codec
       empty {Combat.defenders = [PlayerId.MkPlayerId 14, PlayerId.MkPlayerId 13]}
       " {\"struckFirst\":null,\"defenders\":[14,13]} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s Combat.codec
+    CommonSpec.assertHasSchema s Combat.codec

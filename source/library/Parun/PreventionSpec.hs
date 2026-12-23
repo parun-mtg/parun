@@ -149,18 +149,9 @@ preventionsRecorded gs =
         _ -> Nothing
    in Maybe.mapMaybe pick (S.eventsOf gs)
 
--- Was CR 615.7's batch-order question raised at all? The elision half of every
+-- Was CR 615.7's batch-division question raised at all? The elision half of every
 -- group below asserts the negative of this, so the boards that ask nothing are
 -- told apart from the boards that ask.
-wasAskedToOrderDamage :: [Response.Response] -> Bool
-wasAskedToOrderDamage =
-  let isOrder r = case r of
-        Response.OrderedDamage _ -> True
-        _ -> False
-   in Foldable.any isOrder
-
--- Was CR 615.7's batch-division question raised at all? The order question's
--- twin, for the countdowns counted in points rather than in whole events.
 wasAskedToAllocateDamage :: [Response.Response] -> Bool
 wasAskedToAllocateDamage =
   let isAllocation r = case r of

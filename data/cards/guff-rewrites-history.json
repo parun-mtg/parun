@@ -130,6 +130,7 @@
                           }
                         }
                       ],
+                      "individually": true,
                       "ref": {
                         "type": "EachCardFromAmong",
                         "value": {

@@ -6,7 +6,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.MadnessCost as MadnessCost
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.Keyword as Keyword
@@ -22,15 +22,15 @@ codec = MadnessCost.codec Keyword.codec
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.MadnessCost" $ do
   Spec.it s "Stated" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (MadnessCost.Stated (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) []))
       " {\"type\":\"Stated\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}} "
   Spec.it s "OwnManaCost" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       MadnessCost.OwnManaCost
       " {\"type\":\"OwnManaCost\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

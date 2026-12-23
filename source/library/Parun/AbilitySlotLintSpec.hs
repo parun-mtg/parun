@@ -367,7 +367,7 @@ modalCountsOffend modal =
 --     why the spell lint subtracts it on the read side rather than listing it
 --     here.
 --   * Binding.attachedHost: what the bearer was attached to as it triggered
---     (Event.Trigger.hostIfRead), so Aggression's "that creature" stands once the
+--     (Event.Trigger.hostIfReferredTo), so Aggression's "that creature" stands once the
 --     Aura has moved.
 --   * Event.eventBindingSlots is the condition-SPECIFIC half -- CR 400.7e's
 --     `became`, CR 702.70a's `thatPlayer` -- and is the whole point of this
@@ -2464,6 +2464,10 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         hosted = SlotName.unwrap Binding.attachedHost : fmap Text.pack ["HostController", "HostOfBound", "IsHostOfSource"]
         overPool perFace = Foldable.concatMap (\p -> fmap ((,) (S.nameOf (Printing.card p))) (CardSpec.overFaces (Foldable.concatMap perFace . CardSpec.withMinted) (Printing.card p))) ps
         activated = overPool (\face -> fmap ((,) (Face.delayedAbilities face)) (Face.activatedAbilities face <> CardSpec.grantedActivatedAbilities face))
+        triggered = overPool (\face -> fmap ((,) (Face.delayedAbilities face)) (Face.triggeredAbilities face <> Maybe.mapMaybe triggeredOf (CardSpec.grantedAbilities face)))
+        triggeredOf ability = case ability of
+          GrantedAbility.Triggered t -> Just t
+          _ -> Nothing
         naming = filter (spells [SlotName.unwrap Binding.grantingPermanent] . snd . snd) (overPool (\face -> fmap ((,) (Face.delayedAbilities face)) (CardSpec.grantedAbilities face)))
         -- The ability as the projection hands it over: named for its granter, its
         -- granter baked in.
@@ -2471,15 +2475,24 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           GrantedAbility.Activated a -> Just (Left ((Projection.namedForGranter granter (ObjectId.MkObjectId 1) a) {ActivatedAbility.cost = Filter.bakeCost Binding.grantingPermanent granter (ActivatedAbility.cost a), ActivatedAbility.modal = Projection.bakeGranter granter (ActivatedAbility.modal a)}))
           GrantedAbility.Triggered t -> Just (Right t {TriggeredAbility.name = Just (Binding.acquiredFrom granter (TriggeredAbility.name t)), TriggeredAbility.modal = Projection.bakeGranter granter (TriggeredAbility.modal t)})
           _ -> Nothing
-        missesHost (delayed, ability) = spells hosted (GrantedAbility.Activated ability) && not (Referent.hostReferredTo delayed ability)
+        missesHost (delayed, ability) = spells hosted (GrantedAbility.Activated ability) && not (Referent.hostReferredTo delayed (Left ability))
+        missesTriggeredHost (delayed, ability) = spells hosted (GrantedAbility.Triggered ability) && not (Referent.hostReferredTo delayed (Right ability))
         missesGranter (delayed, ability) = Foldable.any ((/= Just granter) . Referent.granterReferredTo delayed) (lent ability)
     Spec.assertBool s (Foldable.any (spells hosted . GrantedAbility.Activated . snd . snd) activated) "the pool has an activated ability naming its host"
     Spec.assertBool s (Foldable.any (Maybe.isJust . lent . snd . snd) naming) "and a granted ability naming its granter"
     Spec.assertEqWith s "no host named and not referred to" (fmap fst (filter (missesHost . snd) activated)) []
+    Spec.assertBool s (Foldable.any (spells hosted . GrantedAbility.Triggered . snd . snd) triggered) "the pool has a triggered ability naming its host"
+    -- Bronzehide Lion's trigger only quotes "enchanted creature", in the ability
+    -- of the Aura it returns as: another object's words.
+    Spec.assertEqWith s "no triggered ability's host named and not referred to" (fmap fst (filter (missesTriggeredHost . snd) triggered)) [CardName.MkCardName (Text.pack "Bronzehide Lion")]
     -- Two whose text says it without one of those atoms: "other than enchanted
     -- creature", and "enchanted creature's mana cost" with its controller.
-    let refers name = Foldable.any (\(n, (delayed, ability)) -> n == CardName.MkCardName (Text.pack name) && Referent.hostReferredTo delayed ability) activated
+    let refers name = Foldable.any (\(n, (delayed, ability)) -> n == CardName.MkCardName (Text.pack name) && Referent.hostReferredTo delayed (Left ability)) activated
     Spec.assertEqWith s "a filter or a cost naming the host refers to it" (filter (not . refers) ["Kjeldoran Pride", "Merseine"]) []
+    -- And two whose trigger condition alone names it: "enchanted creature's
+    -- controller", and "whenever equipped creature mentors".
+    let triggerRefers name = Foldable.any (\(n, (delayed, ability)) -> n == CardName.MkCardName (Text.pack name) && Referent.hostReferredTo delayed (Right ability)) triggered
+    Spec.assertEqWith s "a trigger condition naming the host refers to it" (filter (not . triggerRefers) ["Stab Wound", "Aegis of the Legion"]) []
     Spec.assertEqWith s "no granter named and not referred to" (fmap fst (filter (missesGranter . snd) naming)) []
   -- Unprinted: see granterUnreachedOffends.
   Spec.it s "no granted ability names its granter in a target filter or a quoted ability" $ do

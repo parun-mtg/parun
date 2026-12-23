@@ -5,7 +5,7 @@ module Parun.Codec.SpeedDecreaseSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.SpeedDecrease as SpeedDecrease
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
@@ -20,16 +20,16 @@ spec s = Spec.describe s "Parun.Codec.SpeedDecrease" $ do
   -- Spikeshell Harrier's own value: "reduce that opponent's speed by 1. This
   -- effect can't reduce their speed below 1."
   Spec.it s "MkSpeedDecrease, with the printed floor" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       SpeedDecrease.codec
       (SpeedDecrease.MkSpeedDecrease (PlayerRef.HolderOfBound Holder.Controller Hop.Itself (SlotName.MkSlotName (Text.pack "permanent"))) (Quantity.Literal 1) 1)
       " {\"player\":{\"type\":\"HolderOfBound\",\"value\":{\"holder\":\"Controller\",\"hop\":\"Itself\",\"slot\":\"permanent\"}},\"quantity\":{\"type\":\"Literal\",\"value\":1},\"floor\":1} "
   -- A card printing no floor sentence writes none, and 0 is what that means.
   Spec.it s "MkSpeedDecrease, no floor: the key is omitted" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       SpeedDecrease.codec
       (SpeedDecrease.MkSpeedDecrease (PlayerRef.Relative PlayerRelation.AnyPlayer) (Quantity.Literal 2) 0)
       " {\"player\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"},\"quantity\":{\"type\":\"Literal\",\"value\":2}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s SpeedDecrease.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s SpeedDecrease.codec

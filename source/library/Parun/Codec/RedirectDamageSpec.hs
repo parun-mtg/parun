@@ -5,7 +5,7 @@ module Parun.Codec.RedirectDamageSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.RedirectDamage as RedirectDamage
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.BlockStatus as BlockStatus
 import qualified Parun.Types.ControllerRelation as ControllerRelation
@@ -28,7 +28,7 @@ spec s = Spec.describe s "Parun.Codec.RedirectDamage" $ do
   -- fixture names them differently on purpose: only an asymmetric case catches
   -- a codec that sent the damage back the way it came.
   Spec.it s "MkRedirectDamage, kind written" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       RedirectDamage.codec
       ( RedirectDamage.MkRedirectDamage
@@ -49,7 +49,7 @@ spec s = Spec.describe s "Parun.Codec.RedirectDamage" $ do
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"kind\":\"Combat\",\"from\":{\"type\":\"InSlot\",\"value\":\"you\"},\"to\":{\"type\":\"Fixed\",\"value\":{\"type\":\"InSlot\",\"value\":\"attacker\"}}} "
   -- A redirect naming no kind, which is the elided case.
   Spec.it s "MkRedirectDamage, kind elided" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       RedirectDamage.codec
       ( RedirectDamage.MkRedirectDamage
@@ -73,7 +73,7 @@ spec s = Spec.describe s "Parun.Codec.RedirectDamage" $ do
   -- present-but-trivial are different redirections -- every source, against the
   -- one the controller chose -- so the round trip has to keep them apart.
   Spec.it s "MkRedirectDamage, CR 609.7a's chosen source" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       RedirectDamage.codec
       ( RedirectDamage.MkRedirectDamage
@@ -95,7 +95,7 @@ spec s = Spec.describe s "Parun.Codec.RedirectDamage" $ do
   -- Harm's Way: CR 615.7's amount and a DESCRIBED recipient side, so `from` is
   -- elided and the description's two halves are written.
   Spec.it s "MkRedirectDamage, counted and described" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       RedirectDamage.codec
       ( RedirectDamage.MkRedirectDamage
@@ -118,7 +118,7 @@ spec s = Spec.describe s "Parun.Codec.RedirectDamage" $ do
   -- creatures": CR 614.3's use count and CR 609.7b's described source, both
   -- written only when not the default.
   Spec.it s "MkRedirectDamage, once and a described source" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       RedirectDamage.codec
       ( RedirectDamage.MkRedirectDamage
@@ -140,7 +140,7 @@ spec s = Spec.describe s "Parun.Codec.RedirectDamage" $ do
   -- Mirror Strike's "by target unblocked creature ... to its controller": the
   -- direction is written only beside DealtBy.
   Spec.it s "MkRedirectDamage, a targeted source" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       RedirectDamage.codec
       ( RedirectDamage.MkRedirectDamage
@@ -162,7 +162,7 @@ spec s = Spec.describe s "Parun.Codec.RedirectDamage" $ do
   -- Blood of the Martyr's "you may have that damage dealt to you instead": the
   -- flag is written only when True.
   Spec.it s "MkRedirectDamage, optional" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       RedirectDamage.codec
       ( RedirectDamage.MkRedirectDamage
@@ -181,4 +181,4 @@ spec s = Spec.describe s "Parun.Codec.RedirectDamage" $ do
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"from\":{\"type\":\"InSlot\",\"value\":\"target\"},\"to\":{\"type\":\"Fixed\",\"value\":{\"type\":\"InSlot\",\"value\":\"you\"}},\"optional\":true} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s RedirectDamage.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s RedirectDamage.codec

@@ -5,7 +5,7 @@ module Parun.Codec.ActiveCopyCastSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ActiveCopyCast as ActiveCopyCast
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ActiveCopyCast as ActiveCopyCast
 import qualified Parun.Types.CardName as CardName
@@ -24,7 +24,7 @@ spec s = Spec.describe s "Parun.Codec.ActiveCopyCast" $ do
   -- CR 601.3 / 707.12, Discord, Lord of Disharmony's row. Distinct numbers in
   -- every numeric field, so a swap cannot pass.
   Spec.it s "a permission to cast a copy that copies its ability" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActiveCopyCast.codec
       ActiveCopyCast.MkActiveCopyCast
@@ -42,4 +42,4 @@ spec s = Spec.describe s "Parun.Codec.ActiveCopyCast" $ do
         }
       " {\"timestamp\":5,\"printing\":6,\"name\":\"Lightning Bolt\",\"permission\":{\"player\":1,\"source\":2,\"expiry\":{\"type\":\"AtCleanup\"},\"spending\":\"AnyType\",\"alternativeCost\":null,\"condition\":null,\"origin\":\"Granted\",\"verb\":\"Cast\",\"increase\":0,\"increaseUnless\":null,\"landEnters\":\"Untapped\",\"spellEnters\":\"Untapped\",\"budget\":null,\"keywords\":[],\"resolution\":null,\"matching\":{\"type\":\"And\",\"value\":[]}},\"ability\":7,\"recopy\":{\"type\":\"All\",\"value\":[]}} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s ActiveCopyCast.codec
+    CommonSpec.assertHasSchema s ActiveCopyCast.codec

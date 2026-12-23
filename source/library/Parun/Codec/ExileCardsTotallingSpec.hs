@@ -9,6 +9,7 @@ import qualified Parun.Codec.ExileCardsTotalling as ExileCardsTotalling
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardTally as CardTally
 import qualified Parun.Types.Color as Color
@@ -30,7 +31,7 @@ spec s = Spec.describe s "Parun.Codec.ExileCardsTotalling" $ do
   -- Baron Helmut Zemo's boast: black cards with fifteen or more black mana
   -- symbols, every defaulted field omitted.
   Spec.it s "MkExileCardsTotalling" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( ExileCardsTotalling.MkExileCardsTotalling
@@ -45,7 +46,7 @@ spec s = Spec.describe s "Parun.Codec.ExileCardsTotalling" $ do
       " {\"tally\":{\"type\":\"ManaSymbolsOf\",\"value\":\"Black\"},\"threshold\":{\"type\":\"Fixed\",\"value\":15},\"whichCards\":{\"type\":\"HasColor\",\"value\":\"Black\"}} "
   -- Fabrication Foundry's: one or more permanents totalling X exactly.
   Spec.it s "MkExileCardsTotalling with every field" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( ExileCardsTotalling.MkExileCardsTotalling
@@ -64,4 +65,4 @@ spec s = Spec.describe s "Parun.Codec.ExileCardsTotalling" $ do
       s
       (Either.isLeft (Codec.decode codec =<< Common.parse (Text.pack "{\"tally\":{\"type\":\"ManaValue\"},\"threshold\":{\"type\":\"Fixed\",\"value\":1},\"whichCards\":{\"type\":\"IsSource\"},\"zone\":\"Hand\"}")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

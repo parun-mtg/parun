@@ -4,7 +4,7 @@ module Parun.Codec.DieRollRSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.DieRollR as DieRollR
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.DieRollR as DieRollR
@@ -15,9 +15,9 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DieRollR" $ do
   -- CR 706.6: Pixie Guide.
   Spec.it s "MkDieRollR" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       DieRollR.codec
       (DieRollR.MkDieRollR (ControllerRelation.Related PlayerRelation.You) DieRollRewrite.ExtraIgnoringLowest)
       " {\"whose\":{\"type\":\"You\"},\"rewrite\":\"ExtraIgnoringLowest\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s DieRollR.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s DieRollR.codec

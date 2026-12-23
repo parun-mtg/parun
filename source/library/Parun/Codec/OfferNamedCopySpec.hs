@@ -8,7 +8,7 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CastOffer as CastOffer
 import qualified Parun.Codec.OfferNamedCopy as OfferNamedCopy
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
@@ -48,21 +48,21 @@ payThree =
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.OfferNamedCopy" $ do
   Spec.it s "elides the defaults" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       OfferNamedCopy.codec
       (OfferNamedCopy.MkOfferNamedCopy (NamedCopySource.Unchosen (pure (CardName.MkCardName (Text.pack "Terror")))) 1 CastOffer.defaultValue Nothing CopyChoice.CastOne)
       " {\"names\":{\"type\":\"Unchosen\",\"value\":[\"Terror\"]}} "
   Spec.it s "a count and an offer" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       OfferNamedCopy.codec
       (OfferNamedCopy.MkOfferNamedCopy (NamedCopySource.AtRandom (FromReference.MkFromReference (Filter.HasCardType CardType.Instant) Nothing)) 3 CastOffer.defaultValue {CastOffer.withoutPayingManaCost = True} Nothing CopyChoice.CastOne)
       " {\"names\":{\"type\":\"AtRandom\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Instant\"}}},\"count\":3,\"offer\":{\"withoutPayingManaCost\":true}} "
   Spec.it s "a cost and a choice" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       OfferNamedCopy.codec
       (OfferNamedCopy.MkOfferNamedCopy (NamedCopySource.Unchosen (pure (CardName.MkCardName (Text.pack "Terror")))) 1 CastOffer.defaultValue (Just payThree) CopyChoice.ChooseThenTokenOrCast)
       " {\"names\":{\"type\":\"Unchosen\",\"value\":[\"Terror\"]},\"payGate\":{\"payer\":{\"type\":\"Relative\",\"value\":\"You\"},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":3}]},\"branch\":\"IfPaid\"},\"choice\":\"ChooseThenTokenOrCast\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s OfferNamedCopy.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s OfferNamedCopy.codec

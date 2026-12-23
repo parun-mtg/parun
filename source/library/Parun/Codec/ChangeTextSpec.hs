@@ -6,7 +6,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ChangeText as ChangeText
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.Duration as Duration
@@ -22,7 +22,7 @@ spec s = Spec.describe s "Parun.Codec.ChangeText" $ do
   -- because a required key says the family and the exclusions are two
   -- different questions. CR 611.2a's Indefinite is the default and is omitted.
   Spec.it s "MkChangeText, an empty forbidden set" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ChangeText.codec
       ( ChangeText.MkChangeText
@@ -36,7 +36,7 @@ spec s = Spec.describe s "Parun.Codec.ChangeText" $ do
   -- The set is ascending and deduplicated on the wire, which Common.set's
   -- decoder additionally rejects a repeat for.
   Spec.it s "MkChangeText, forbidden subtypes are written in order" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ChangeText.codec
       ( ChangeText.MkChangeText
@@ -49,7 +49,7 @@ spec s = Spec.describe s "Parun.Codec.ChangeText" $ do
       " {\"families\":[\"BasicLandType\"],\"forbidden\":[{\"type\":\"Forest\"},{\"type\":\"Island\"}],\"slot\":\"target\"} "
   -- Whim of Volrath's two families and stated duration.
   Spec.it s "MkChangeText, two families until end of turn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ChangeText.codec
       ( ChangeText.MkChangeText
@@ -60,4 +60,4 @@ spec s = Spec.describe s "Parun.Codec.ChangeText" $ do
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"families\":[\"BasicLandType\",\"Color\"],\"forbidden\":[],\"slot\":\"target\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s ChangeText.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ChangeText.codec

@@ -4,7 +4,7 @@ module Parun.Codec.ForbiddenCausingSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ForbiddenCausing as ForbiddenCausing
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.Filter as Filter
@@ -16,16 +16,16 @@ import qualified Parun.Types.StackObjectKind as StackObjectKind
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ForbiddenCausing" $ do
   Spec.it s "MkForbiddenCausing, any spell or ability and any object" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ForbiddenCausing.codec
       (ForbiddenCausing.MkForbiddenCausing CausedAct.Discard (PlayerScope.Related PlayerRelation.Opponent) Nothing (Filter.And []))
       " {\"act\":\"Discard\",\"cause\":{\"type\":\"Opponent\"}} "
   Spec.it s "MkForbiddenCausing, triggered abilities and tokens" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ForbiddenCausing.codec
       (ForbiddenCausing.MkForbiddenCausing CausedAct.Exile (PlayerScope.Related PlayerRelation.You) (Just StackObjectKind.TriggeredAbility) Filter.IsToken)
       " {\"act\":\"Exile\",\"cause\":{\"type\":\"You\"},\"sourceKind\":\"TriggeredAbility\",\"matching\":{\"type\":\"IsToken\"}} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s ForbiddenCausing.codec
+    CommonSpec.assertHasSchema s ForbiddenCausing.codec

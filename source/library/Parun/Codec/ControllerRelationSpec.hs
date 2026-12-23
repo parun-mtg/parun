@@ -8,7 +8,7 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ControllerRelation as ControllerRelation
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Neighbor as Neighbor
@@ -21,58 +21,58 @@ import qualified Parun.Types.SourcePlayer as SourcePlayer
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ControllerRelation" $ do
   Spec.it s "You" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ControllerRelation.codec
       (ControllerRelation.Related PlayerRelation.You)
       " {\"type\":\"You\"} "
   Spec.it s "AnyPlayer" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ControllerRelation.codec
       (ControllerRelation.Related PlayerRelation.AnyPlayer)
       " {\"type\":\"AnyPlayer\"} "
   Spec.it s "Opponent" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ControllerRelation.codec
       (ControllerRelation.Related PlayerRelation.Opponent)
       " {\"type\":\"Opponent\"} "
   Spec.it s "NamedBySource Enchanted" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ControllerRelation.codec
       (ControllerRelation.NamedBySource SourcePlayer.Enchanted)
       " {\"type\":\"NamedBySource\",\"value\":{\"type\":\"Enchanted\"}} "
   Spec.it s "NamedBySource Chosen" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ControllerRelation.codec
       (ControllerRelation.NamedBySource SourcePlayer.Chosen)
       " {\"type\":\"NamedBySource\",\"value\":{\"type\":\"Chosen\"}} "
   -- CR 601.2c: Plagiarize's "target player".
   Spec.it s "InSlot" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ControllerRelation.codec
       (ControllerRelation.InSlot (SlotName.MkSlotName (Text.pack "target")))
       " {\"type\":\"InSlot\",\"value\":\"target\"} "
   Spec.it s "Among" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ControllerRelation.codec
       (ControllerRelation.Among (Set.fromList [PlayerId.MkPlayerId 1, PlayerId.MkPlayerId 2]))
       " {\"type\":\"Among\",\"value\":[1,2]} "
   -- CR 800.5: Bowie Base One's "the player to your left".
   Spec.it s "Neighbor of yours" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ControllerRelation.codec
       (ControllerRelation.Neighbor toTheLeft Nothing)
       " {\"type\":\"Neighbor\",\"value\":{\"side\":\"Leftward\"}} "
   -- CR 800.5: Caught in a Parallel Universe's "the player to their left".
   Spec.it s "Neighbor of a slot's player" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ControllerRelation.codec
       (ControllerRelation.Neighbor toTheLeft (Just (SlotName.MkSlotName (Text.pack "player"))))
@@ -81,23 +81,23 @@ spec s = Spec.describe s "Parun.Codec.ControllerRelation" $ do
   -- Parun.Codec.PlayerScopeSpec's twin.
   Spec.it s "speaks every relation under the relation's own tag" $
     Foldable.traverse_
-      (\relation -> Common.assertCodec s ControllerRelation.codec (ControllerRelation.Related relation) (" {\"type\":\"" <> show relation <> "\"} "))
+      (\relation -> CommonSpec.assertCodec s ControllerRelation.codec (ControllerRelation.Related relation) (" {\"type\":\"" <> show relation <> "\"} "))
       [minBound .. maxBound :: PlayerRelation.PlayerRelation]
   Spec.it s "has a schema" $
-    Common.assertHasSchema s ControllerRelation.codec
+    CommonSpec.assertHasSchema s ControllerRelation.codec
   -- Filter.HeldBy's wire: a nullary arm bare, a payload arm tagged.
   Spec.it s "bare Opponent" $
-    Common.assertCodec s ControllerRelation.bare (ControllerRelation.Related PlayerRelation.Opponent) " \"Opponent\" "
+    CommonSpec.assertCodec s ControllerRelation.bare (ControllerRelation.Related PlayerRelation.Opponent) " \"Opponent\" "
   Spec.it s "bare NamedBySource Enchanted" $
-    Common.assertCodec s ControllerRelation.bare (ControllerRelation.NamedBySource SourcePlayer.Enchanted) " {\"type\":\"NamedBySource\",\"value\":{\"type\":\"Enchanted\"}} "
+    CommonSpec.assertCodec s ControllerRelation.bare (ControllerRelation.NamedBySource SourcePlayer.Enchanted) " {\"type\":\"NamedBySource\",\"value\":{\"type\":\"Enchanted\"}} "
   Spec.it s "bare NamedBySource Chosen" $
-    Common.assertCodec s ControllerRelation.bare (ControllerRelation.NamedBySource SourcePlayer.Chosen) " {\"type\":\"NamedBySource\",\"value\":{\"type\":\"Chosen\"}} "
+    CommonSpec.assertCodec s ControllerRelation.bare (ControllerRelation.NamedBySource SourcePlayer.Chosen) " {\"type\":\"NamedBySource\",\"value\":{\"type\":\"Chosen\"}} "
   Spec.it s "bare InSlot" $
-    Common.assertCodec s ControllerRelation.bare (ControllerRelation.InSlot (SlotName.MkSlotName (Text.pack "target"))) " {\"type\":\"InSlot\",\"value\":\"target\"} "
+    CommonSpec.assertCodec s ControllerRelation.bare (ControllerRelation.InSlot (SlotName.MkSlotName (Text.pack "target"))) " {\"type\":\"InSlot\",\"value\":\"target\"} "
   Spec.it s "bare reads a tagged nullary arm" $
-    Common.assertFromJson s (Codec.decode ControllerRelation.bare) " {\"type\":\"You\"} " (ControllerRelation.Related PlayerRelation.You)
+    CommonSpec.assertFromJson s (Codec.decode ControllerRelation.bare) " {\"type\":\"You\"} " (ControllerRelation.Related PlayerRelation.You)
   Spec.it s "bare has a schema" $
-    Common.assertHasSchema s ControllerRelation.bare
+    CommonSpec.assertHasSchema s ControllerRelation.bare
 
 toTheLeft :: Neighbor.Neighbor
 toTheLeft = Neighbor.MkNeighbor {Neighbor.side = SeatSide.Leftward, Neighbor.relation = PlayerRelation.AnyPlayer}

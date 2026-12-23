@@ -10,20 +10,21 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Expansion as Expansion
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Expansion as Expansion.Type
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Expansion" $ do
   Spec.it s "UnsafeMkExpansion" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Expansion.codec
       (Expansion.Type.UnsafeMkExpansion (Text.pack "ARN"))
       " \"ARN\" "
 
   Spec.it s "has a schema" $
-    Common.assertHasSchema s Expansion.codec
+    CommonSpec.assertHasSchema s Expansion.codec
 
   Spec.it s "rejects a non-string" $
     Spec.assertBool

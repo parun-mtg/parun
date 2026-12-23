@@ -4,7 +4,7 @@ module Parun.Codec.PairingSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Pairing as Pairing
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Pairing as Pairing
@@ -15,7 +15,7 @@ spec s = Spec.describe s "Parun.Codec.Pairing" $ do
   -- CR 702.95b's pairing. The two numbers differ so that a codec which read the
   -- partner out of the seat, or the other way round, cannot pass.
   Spec.it s "MkPairing, both keys" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Pairing.codec
       ( Pairing.MkPairing
@@ -24,4 +24,4 @@ spec s = Spec.describe s "Parun.Codec.Pairing" $ do
           }
       )
       " {\"partner\":7,\"under\":3} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s Pairing.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Pairing.codec

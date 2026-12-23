@@ -10,7 +10,7 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Board as Board
 import qualified Parun.Codec.PlacementSpec as PlacementSpec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AttackOption as AttackOption.Type
 import qualified Parun.Types.Board as Board.Type
@@ -25,7 +25,7 @@ import qualified Parun.Types.StackPlacement as StackPlacement.Type
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Board" $ do
   Spec.it s "the step is its flat name" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Board.codec
       Board.Type.MkBoard
@@ -47,7 +47,7 @@ spec s = Spec.describe s "Parun.Codec.Board" $ do
         }
       " {\"seats\":[{\"name\":\"alice\"},{\"name\":\"bob\"}],\"active\":\"alice\",\"step\":\"DeclareAttackers\"} "
   Spec.it s "a monarch, and who has the initiative" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Board.codec
       Board.Type.MkBoard
@@ -69,7 +69,7 @@ spec s = Spec.describe s "Parun.Codec.Board" $ do
         }
       " {\"seats\":[{\"name\":\"alice\"},{\"name\":\"bob\"}],\"active\":\"alice\",\"step\":\"PrecombatMain\",\"monarch\":\"bob\",\"initiative\":\"alice\"} "
   Spec.it s "an attack option, and none" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Board.codec
       Board.Type.MkBoard
@@ -90,7 +90,7 @@ spec s = Spec.describe s "Parun.Codec.Board" $ do
           Board.Type.ante = False
         }
       " {\"seats\":[{\"name\":\"alice\"},{\"name\":\"bob\"}],\"active\":\"alice\",\"step\":\"PrecombatMain\",\"attackOption\":\"Leftward\"} "
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Board.codec
       Board.Type.MkBoard
@@ -112,7 +112,7 @@ spec s = Spec.describe s "Parun.Codec.Board" $ do
         }
       " {\"seats\":[{\"name\":\"alice\"},{\"name\":\"bob\"}],\"active\":\"alice\",\"step\":\"PrecombatMain\",\"attackOption\":null} "
   Spec.it s "game-wide options" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Board.codec
       Board.Type.MkBoard
@@ -134,7 +134,7 @@ spec s = Spec.describe s "Parun.Codec.Board" $ do
         }
       " {\"seats\":[{\"name\":\"alice\"},{\"name\":\"bob\"}],\"active\":\"alice\",\"step\":\"PrecombatMain\",\"brawl\":true,\"sharedTeamTurns\":true,\"sharedTeamLife\":true,\"deployCreatures\":true,\"twoHeadedGiant\":true} "
   Spec.it s "a later turn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Board.codec
       Board.Type.MkBoard
@@ -156,7 +156,7 @@ spec s = Spec.describe s "Parun.Codec.Board" $ do
         }
       " {\"seats\":[{\"name\":\"alice\"},{\"name\":\"bob\"}],\"active\":\"bob\",\"turn\":2,\"step\":\"PrecombatMain\"} "
   Spec.it s "a stack, top first" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Board.codec
       Board.Type.MkBoard
@@ -178,7 +178,7 @@ spec s = Spec.describe s "Parun.Codec.Board" $ do
         }
       " {\"seats\":[{\"name\":\"alice\"},{\"name\":\"bob\"}],\"active\":\"alice\",\"stack\":[{\"owner\":\"bob\",\"card\":\"Goblin Piker\"},{\"owner\":\"alice\",\"card\":\"Divination\"}],\"step\":\"PrecombatMain\"} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s Board.codec
+    CommonSpec.assertHasSchema s Board.codec
 
 seat :: String -> Seat.Type.Seat
 seat name =

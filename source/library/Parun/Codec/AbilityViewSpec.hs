@@ -5,7 +5,7 @@ module Parun.Codec.AbilityViewSpec where
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AbilityView as AbilityView
 import qualified Parun.Codec.TriggeredAbilitySourceSpec as TriggeredAbilitySourceSpec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityView as AbilityView
 import qualified Parun.Types.ObjectId as ObjectId
@@ -17,7 +17,7 @@ spec s =
       json = "\"ability\":{\"type\":\"Triggered\",\"value\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}}"
    in Spec.describe s "Parun.Codec.AbilityView" $ do
         Spec.it s "a known source" $
-          Common.assertCodec s AbilityView.codec (AbilityView.MkAbilityView (Just (ObjectId.MkObjectId 5)) triggered) (" {\"source\":5," <> json <> "} ")
+          CommonSpec.assertCodec s AbilityView.codec (AbilityView.MkAbilityView (Just (ObjectId.MkObjectId 5)) triggered) (" {\"source\":5," <> json <> "} ")
         Spec.it s "an unknown source" $
-          Common.assertCodec s AbilityView.codec (AbilityView.MkAbilityView Nothing triggered) (" {\"source\":null," <> json <> "} ")
-        Spec.it s "has a schema" $ Common.assertHasSchema s AbilityView.codec
+          CommonSpec.assertCodec s AbilityView.codec (AbilityView.MkAbilityView Nothing triggered) (" {\"source\":null," <> json <> "} ")
+        Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AbilityView.codec

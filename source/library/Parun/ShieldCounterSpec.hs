@@ -165,12 +165,12 @@ shieldCounterSpec s registry = Spec.describe s "Shield counters (CR 122.1c)" $ d
         batch = [hit big (Recipient.ToCreature giant) 5, hit small (Recipient.ToCreature giant) 2]
         shielded n = S.addCounter CounterKind.Shield n giant g3
         after n = PreventionSpec.settleDamage S.identityAnswer (shielded n) batch
-        asked n = PreventionSpec.wasAskedToOrderDamage (PreventionSpec.answersFor S.identityAnswer (shielded n) (Damage.applyDamage Settle.none batch))
+        asked n = PreventionSpec.answersFor S.identityAnswer (shielded n) (Damage.applyDamage Settle.none batch)
     Spec.assertEqWith s "one counter: neither event happened" (amounts (after 1)) []
     Spec.assertEqWith s "two counters: neither event happened" (amounts (after 2)) []
     Spec.assertEqWith s "one counter: it is spent" (shields giant (after 1)) 0
     Spec.assertEqWith s "two counters: one is left" (shields giant (after 2)) 1
-    Spec.assertBool s (not (asked 1 || asked 2)) "no OrderDamage was raised"
+    Spec.assertEqWith s "nothing was asked" (asked 1 <> asked 2) []
   -- CR 615.12's MIDDLE clause -- "those effects won't prevent any damage, but any
   -- additional effects they have will take place" -- over CR 122.1c's "prevent
   -- that damage and remove a shield counter from it". The removal is

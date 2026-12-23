@@ -36,6 +36,7 @@ import qualified Parun.Json.String as String
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
@@ -325,7 +326,7 @@ gameStateRoundTripSpec s registry corpus = do
       roundTrips label gs = do
         resolve <- corpusResolver s corpus
         let c = GameState.Codec.codec resolve
-        Common.assertMatchesSchema s c gs
+        CommonSpec.assertMatchesSchema s c gs
         Spec.assertEqWith s label (Codec.decode c (Codec.encode c gs)) (Right gs)
 
   Spec.it s "a plain board round trips" $ do

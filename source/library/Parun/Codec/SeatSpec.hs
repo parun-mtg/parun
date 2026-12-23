@@ -11,6 +11,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Seat as Seat
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardName as CardName.Type
 import qualified Parun.Types.Color as Color.Type
@@ -29,9 +30,9 @@ import qualified Parun.Types.TeamId as TeamId.Type
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Seat" $ do
   Spec.it s "life defaults to twenty, and counters and zones to empty" $
-    Common.assertCodec s Seat.codec (empty "bob") " {\"name\":\"bob\"} "
+    CommonSpec.assertCodec s Seat.codec (empty "bob") " {\"name\":\"bob\"} "
   Spec.it s "every field" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Seat.codec
       (empty "alice")
@@ -64,7 +65,7 @@ spec s = Spec.describe s "Parun.Codec.Seat" $ do
       (Either.isLeft (Common.parse (Text.pack " {\"name\":\"bob\",\"manaPool\":\"RX\"} ") >>= Codec.decode Seat.codec))
       "expected a decode failure"
   Spec.it s "has a schema" $
-    Common.assertHasSchema s Seat.codec
+    CommonSpec.assertHasSchema s Seat.codec
 
 empty :: String -> Seat.Type.Seat
 empty name =

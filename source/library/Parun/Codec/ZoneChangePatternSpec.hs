@@ -4,7 +4,7 @@ module Parun.Codec.ZoneChangePatternSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ZoneChangePattern as ZoneChangePattern
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ControllerRelation as ControllerRelation
@@ -21,7 +21,7 @@ spec s = Spec.describe s "Parun.Codec.ZoneChangePattern" $ do
   -- anywhere. Both narrowing fields are at their defaults, so neither reaches
   -- the wire.
   Spec.it s "MkZoneChangePattern" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ZoneChangePattern.codec
       ZoneChangePattern.MkZoneChangePattern
@@ -37,7 +37,7 @@ spec s = Spec.describe s "Parun.Codec.ZoneChangePattern" $ do
   -- would die". The characteristic filter is what distinguishes this from the
   -- shape above, so it has to survive the wire.
   Spec.it s "MkZoneChangePattern (Anafenza, a nontoken creature)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ZoneChangePattern.codec
       ZoneChangePattern.MkZoneChangePattern
@@ -52,7 +52,7 @@ spec s = Spec.describe s "Parun.Codec.ZoneChangePattern" $ do
   -- CR 702.34a's "instead of putting it anywhere else": no destination named,
   -- which is the default, so the whole pattern is the empty object.
   Spec.it s "MkZoneChangePattern (flashback, any destination)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ZoneChangePattern.codec
       ZoneChangePattern.MkZoneChangePattern
@@ -66,7 +66,7 @@ spec s = Spec.describe s "Parun.Codec.ZoneChangePattern" $ do
       " {\"whatObject\":{\"type\":\"IsSource\"}} "
   -- CR 608.2n: Rod of Absorption's "as it resolves".
   Spec.it s "MkZoneChangePattern (Rod of Absorption, during resolution)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ZoneChangePattern.codec
       ZoneChangePattern.MkZoneChangePattern
@@ -81,7 +81,7 @@ spec s = Spec.describe s "Parun.Codec.ZoneChangePattern" $ do
   -- CR 609.1: Obstinate Baloth's "a spell or ability an opponent controls
   -- causes you to discard this card".
   Spec.it s "MkZoneChangePattern (Obstinate Baloth, caused by an opponent)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ZoneChangePattern.codec
       ZoneChangePattern.MkZoneChangePattern
@@ -95,7 +95,7 @@ spec s = Spec.describe s "Parun.Codec.ZoneChangePattern" $ do
       " {\"causedBy\":\"Opponent\",\"whatObject\":{\"type\":\"IsSource\"},\"whenDestination\":\"Graveyard\"} "
   -- CR 701.9a: Library of Leng's "if an effect causes you to discard a card".
   Spec.it s "MkZoneChangePattern (Library of Leng, discarded by an effect)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ZoneChangePattern.codec
       ZoneChangePattern.MkZoneChangePattern
@@ -107,4 +107,4 @@ spec s = Spec.describe s "Parun.Codec.ZoneChangePattern" $ do
           ZoneChangePattern.duringResolution = False
         }
       " {\"whenDestination\":\"Graveyard\",\"whenDiscarded\":{\"type\":\"Only\",\"value\":\"ByEffect\"},\"whoseObject\":{\"type\":\"You\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s ZoneChangePattern.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ZoneChangePattern.codec

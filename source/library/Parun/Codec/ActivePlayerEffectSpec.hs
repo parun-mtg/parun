@@ -7,7 +7,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ActivePlayerEffect as ActivePlayerEffect
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Acquisition as Acquisition
@@ -31,7 +31,7 @@ spec s = Spec.describe s "Parun.Codec.ActivePlayerEffect" $ do
   -- has nothing live to resolve against. Its seat differs from every other
   -- number here.
   Spec.it s "a scoped effect that ends at cleanup" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActivePlayerEffect.codec
       ActivePlayerEffect.MkActivePlayerEffect
@@ -50,7 +50,7 @@ spec s = Spec.describe s "Parun.Codec.ActivePlayerEffect" $ do
   -- chose, baked as the effect began. It differs from `controller`, so an
   -- encoder writing the controller into both fields could not pass.
   Spec.it s "an effect baked onto the seat its slot named" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActivePlayerEffect.codec
       ActivePlayerEffect.MkActivePlayerEffect
@@ -68,7 +68,7 @@ spec s = Spec.describe s "Parun.Codec.ActivePlayerEffect" $ do
   -- CR 608.2h: the names baked as the effect began, Cheering Fanatic's row,
   -- and CR 607.5's pairing name, an acquired ability's.
   Spec.it s "an effect carrying the names its source had chosen" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActivePlayerEffect.codec
       ActivePlayerEffect.MkActivePlayerEffect
@@ -86,7 +86,7 @@ spec s = Spec.describe s "Parun.Codec.ActivePlayerEffect" $ do
   -- CR 611.2a: the slot Parun.Engine.Cast.bindUser bound, Savage Summoning's
   -- "that spell can't be countered".
   Spec.it s "an effect carrying the spell its slot was bound to" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActivePlayerEffect.codec
       ActivePlayerEffect.MkActivePlayerEffect
@@ -102,4 +102,4 @@ spec s = Spec.describe s "Parun.Codec.ActivePlayerEffect" $ do
         }
       " {\"source\":14,\"controller\":15,\"choices\":{},\"timestamp\":16,\"expiry\":{\"type\":\"AtCleanup\"},\"scope\":{\"type\":\"Scoped\",\"value\":{\"type\":\"AnyPlayer\"}},\"effect\":{\"type\":\"CantCastSpells\"},\"slots\":{\"nextSpell\":[17]}} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s ActivePlayerEffect.codec
+    CommonSpec.assertHasSchema s ActivePlayerEffect.codec

@@ -4,7 +4,7 @@ module Parun.Codec.AttachmentTriggerSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AttachmentTrigger as AttachmentTrigger
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AttachDirection as AttachDirection
 import qualified Parun.Types.AttachmentEnd as AttachmentEnd
@@ -16,9 +16,9 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AttachmentTrigger" $ do
   -- Bramble Elemental's "whenever an Aura becomes attached to this creature".
   Spec.it s "MkAttachmentTrigger, every key" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AttachmentTrigger.codec
       (AttachmentTrigger.MkAttachmentTrigger AttachmentEnd.Host AttachDirection.Attaches (Filter.HasSubtype Subtype.Aura))
       " {\"end\":{\"type\":\"Host\"},\"direction\":\"Attaches\",\"other\":{\"type\":\"HasSubtype\",\"value\":\"Aura\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s AttachmentTrigger.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AttachmentTrigger.codec

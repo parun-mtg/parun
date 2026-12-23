@@ -8,7 +8,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.Ward as Ward
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostAmount as CostAmount
@@ -32,7 +32,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Ward" $ do
   -- CR 702.21a: a printed cost, so perEach is Nothing and stays off the wire.
   Spec.it s "MkWard" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Ward.MkWard
@@ -44,7 +44,7 @@ spec s = Spec.describe s "Parun.Codec.Ward" $ do
   -- CR 702.21a's cost as a choice, Titania, Rugged Rumbler's shape: the first
   -- option is `cost`, the rest `orCosts`.
   Spec.it s "MkWard with a choice of costs" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Ward.MkWard
@@ -58,7 +58,7 @@ spec s = Spec.describe s "Parun.Codec.Ward" $ do
   -- CR 702.21b: Minthara, Merciless Soul's ward {X}, one {1} per experience
   -- counter.
   Spec.it s "MkWard with CR 702.21b's X" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Ward.MkWard
@@ -77,7 +77,7 @@ spec s = Spec.describe s "Parun.Codec.Ward" $ do
   -- CR 702.21b: Phyrexian Fleshgorger's "pay life equal to this creature's
   -- power", one life per point of power.
   Spec.it s "MkWard with a power-sized life payment" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Ward.MkWard
@@ -86,4 +86,4 @@ spec s = Spec.describe s "Parun.Codec.Ward" $ do
           }
       )
       " {\"cost\":{\"mana\":[],\"components\":[{\"type\":\"PayLife\",\"value\":{\"type\":\"Fixed\",\"value\":1}}]},\"perEach\":{\"type\":\"Power\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec
