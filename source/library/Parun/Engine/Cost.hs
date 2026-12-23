@@ -1935,9 +1935,26 @@ withSpellX x oid gs =
 -- Unprinted: a grant comparing the spell's mana value with anything but a
 -- literal, which these values do not sample to.
 keywordXs :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [Natural.Type.Natural]
-keywordXs pid oid gs =
+keywordXs pid oid gs = manaValueXs (Projection.offBattlefieldAbilityFilters (Game.asSpell pid oid gs)) pid oid gs
+
+-- | CR 202.3e / 601.2f / 106.6: keywordXs' question of the effects changing a
+-- spell's cost by its mana value (The Scarlet Witch) and of the pooled mana
+-- restricted by it (Ashling, Rimebound), which can make a greater X payable
+-- where a lesser is not. `effects` is `pid`'s PlayerEffect.applying on `gs`.
+--
+-- Unprinted: a source whose mana, not yet added, is restricted by mana value
+-- and refuses some spell with {X}. Parun.FilterPositionLintSpec's "CR 106.6 no
+-- source restricts its mana by mana value but to admit {X} as well" keeps it
+-- out of card data.
+priceXs :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [Natural.Type.Natural]
+priceXs effects pid oid gs = manaValueXs (PlayerEffect.spellCostCriteria effects <> Mana.pooledCastCriteria gs) pid oid gs
+
+-- Enough values of X to see every verdict `filters` give of the spell by its
+-- mana value; empty where no X can change one.
+manaValueXs :: [Filter.Type.Filter Keyword.Type.Keyword] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [Natural.Type.Natural]
+manaValueXs filters pid oid gs =
   let variables = PlayerEffect.variablesIn oid gs
-      criterion = Filter.Type.And (Projection.offBattlefieldAbilityFilters (Game.asSpell pid oid gs))
+      criterion = Filter.Type.And filters
    in if variables <= 0 || Foldable.null (Filter.manaValueThresholds criterion)
         then []
         else case castChoice pid oid gs of
@@ -2762,13 +2779,13 @@ componentUnannounced =
    in Monoid.getAny . Const.getConst . CostAmount.Engine.traverseAmount (Const.Const . Monoid.Any . isAnnounced)
 
 -- CR 601.2h: the greatest value of X this player could actually pay for -- what
--- Prompt.ChooseX carries -- found by ASCENDING SEARCH from 0 over the caller's
+-- Prompt.ChooseX carries -- found by ASCENDING SEARCH from `from` over the caller's
 -- own payability-at-X predicate, stopping at CR 101.1's card-stated ceiling if
 -- the face prints one. Advisory, and nothing here clamps the ANSWER. The
 -- predicate must be the SAME one the caller's own gate asked at X=0, so what a
 -- gate measures and what a bound reports cannot drift apart.
 --
--- SOUND only because payability is MONOTONE in X -- a property of the
+-- SOUND only because payability is MONOTONE in X past `from` -- a property of the
 -- PREDICATE, discharged at the call site. `substituteX` is what makes the demand
 -- grow; the scenario cr-601-2b-hatred-is-asked-for-x-bounded-by-4-life
 -- stops running at all if the life half ever stops charging.
@@ -2783,13 +2800,13 @@ componentUnannounced =
 -- of the pool.
 --
 -- Answers 0 for a cost with no X, a totality guard.
-greatestPayableX :: Maybe Natural.Type.Natural -> (Natural.Type.Natural -> Bool) -> Cost.Cost Keyword.Type.Keyword -> Natural.Type.Natural
-greatestPayableX mCeiling payableAt cost =
+greatestPayableX :: Natural.Type.Natural -> Maybe Natural.Type.Natural -> (Natural.Type.Natural -> Bool) -> Cost.Cost Keyword.Type.Keyword -> Natural.Type.Natural
+greatestPayableX from mCeiling payableAt cost =
   let climb x
         | Just c <- mCeiling, x >= c = x
         | payableAt (x + 1) = climb (x + 1)
         | otherwise = x
-   in if hasVariable cost then climb 0 else 0
+   in if hasVariable cost then climb from else 0
 
 -- Does a large enough X eventually make this cost UNPAYABLE? What decides
 -- whether `greatestPayableX`'s ascending search needs CR 101.1's ceiling to
@@ -2846,8 +2863,9 @@ componentDemandGrowsWith slot component =
         CostComponent.ReturnPermanents ret -> ReturnPermanents.count ret == announced
         CostComponent.ExilePermanents {} -> False
         CostComponent.Unattach _ -> False
-        -- One card per discard out of a finite hand, Sacrifice's reason.
-        CostComponent.DiscardCards discard -> DiscardCards.count discard == ObjectCount.Exactly announced
+        -- One card per discard out of a finite hand, Sacrifice's reason, criterion
+        -- included (Kozilek, the Great Distortion's "a card with mana value X").
+        CostComponent.DiscardCards discard -> DiscardCards.count discard == ObjectCount.Exactly announced || criterionBounds
         CostComponent.DiscardThis _ -> False
         CostComponent.RevealThis -> False
         CostComponent.PutCardFromHandOntoBattlefield _ -> False
@@ -7534,7 +7552,7 @@ payAction perform before unannounced leastX pid oid printed =
         else do
           answered <-
             if hasVariable printed
-              then Game.choose (Prompt.ChooseX (Decide.deciderFor pid before) pid oid Binding.variableX leastX (greatestPayableX Nothing payableAt printed))
+              then Game.choose (Prompt.ChooseX (Decide.deciderFor pid before) pid oid Binding.variableX leastX (greatestPayableX 0 Nothing payableAt printed))
               else pure (XDecision.Announces 0)
           case answered of
             XDecision.Announces named
@@ -9054,7 +9072,7 @@ tapForManaWith perform window inFlight refused activator oid = do
           -- An X the board cannot pay loses the activation at the payment,
           -- Activate.activateAbility's posture.
           -- A withdrawal loses the activation as an unpaid cost does.
-          xAnswer <- if printedX then Game.choose (Prompt.ChooseX (Decide.deciderFor controller gs) controller oid Binding.variableX 0 (greatestPayableX Nothing payableAt (ManaOption.cost chosen))) else pure (XDecision.Announces 0)
+          xAnswer <- if printedX then Game.choose (Prompt.ChooseX (Decide.deciderFor controller gs) controller oid Binding.variableX 0 (greatestPayableX 0 Nothing payableAt (ManaOption.cost chosen))) else pure (XDecision.Announces 0)
           case xAnswer of
             XDecision.Withdraws -> pure (False, noActivations, [], Set.singleton (oid, ManaOption.ability chosen))
             XDecision.Announces x -> do

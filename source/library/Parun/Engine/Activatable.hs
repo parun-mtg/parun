@@ -704,7 +704,7 @@ affordableX mCeiling aimable facts spendable pid srcId gs cost =
   let payableAt x = payableCostAt aimable x facts spendable pid srcId gs cost
    in if criterionReadsX cost
         then Maybe.fromMaybe 0 (Maybe.listToMaybe (reverse (filter payableAt (gateXs mCeiling 0 pid srcId gs cost))))
-        else Cost.greatestPayableX mCeiling payableAt cost
+        else Cost.greatestPayableX 0 mCeiling payableAt cost
 
 -- Does a component's criterion compare against X (CostAmount.Engine.criterionReadsOfX),
 -- or its total other than as a floor (Cost.costTotalReadsX)?

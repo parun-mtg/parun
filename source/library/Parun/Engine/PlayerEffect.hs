@@ -2389,6 +2389,15 @@ spellCostRows pid oid gs =
         Monad.guard (reaches source modifier)
         pure (source, modifier)
 
+-- CR 601.2f: the criteria of the changes `effects` make to a spell's cost,
+-- whether or not the spell meets them yet: its mana value may, once X is
+-- announced (Parun.Engine.Cost.priceXs).
+spellCostCriteria :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> [Filter.Type.Filter Keyword.Type.Keyword]
+spellCostCriteria effects = do
+  (_, PlayerEffect.ModifyCost modifier) <- effects
+  Monad.guard (CostModifier.subject modifier == CostSubject.Spells)
+  pure (CostModifier.matching modifier)
+
 -- CR 118.8a / 601.2b: the optional additional costs effects offer `pid`
 -- casting `oid`, one per row, each with the reduction paying it brings
 -- (Defiler of Dreams). Asked before CR 601.2c, so no target is read: a fence,

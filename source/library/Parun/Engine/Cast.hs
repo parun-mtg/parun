@@ -652,7 +652,7 @@ payableCost among modes window extra spending narrowing boardReads@(MkProposalRe
 -- in, so an enumeration over a hand builds the projection once (#435), and
 -- every X asked shares it.
 payableCostGiven :: (Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural] -> [Natural.Type.Natural]) -> Maybe (Seq.Seq ModeIndex.ModeIndex) -> Maybe Condition.Type.Condition -> Snapshot.Snapshot -> Mana.Sources -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> ProposalReads -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
-payableCostGiven among modes window board sources extra spending narrowing boardReads@(MkProposalReads _ spell _) pid oid gs cost = Foldable.any (\x -> payableCostAt modes window board sources x extra spending narrowing boardReads pid oid gs cost) (among cost (gateXs spell pid oid gs cost))
+payableCostGiven among modes window board sources extra spending narrowing boardReads pid oid gs cost = Foldable.any (\x -> payableCostAt modes window board sources x extra spending narrowing boardReads pid oid gs cost) (among cost (gateXs boardReads pid oid gs cost))
 
 -- CR 601.2g: the mana `pid` could activate for, swept off `board`, a snapshot
 -- of `gs`. `effects` is `pid`'s PlayerEffect.applying on `gs`.
@@ -689,21 +689,24 @@ payableAmong among (MkPricedBoard board boardReads snapshot sources _) modes win
 -- COMPONENTS alone cannot be paid. That climb is monotone for
 -- Cost.greatestPayableX's reason, and it stops when a component's demand grows
 -- with X (Cost.componentDemandGrowsWith, an announced sacrifice's past the
--- matching permanents) or at CR 101.1's ceiling. A cost with neither keeps the
--- least X, the only value the climb could not overrun.
+-- matching permanents) or at CR 101.1's ceiling. Nor is it monotone where a
+-- cost change or restricted mana reads the spell's mana value, so also each X
+-- that can bring one in (pricedXs): Stroke of Genius under The Scarlet Witch. A
+-- cost with none of these keeps the least X, the only value the climb could not
+-- overrun.
 --
 -- CR 107.3c: a face whose text defines X is asked at that X alone, once per
 -- player its caster may choose before it (Face.chosenPlayer), so the cast is
 -- offered where SOME choice is payable, as Activatable.leastX gates Bargaining
 -- Table; nobody to choose offers none.
-gateXs :: PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural]
-gateXs spell pid oid gs cost = case Game.faceOf oid gs of
+gateXs :: ProposalReads -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural]
+gateXs boardReads pid oid gs cost = case Game.faceOf oid gs of
   Just face | Maybe.isJust (Face.definedX face) -> Set.toAscList (Cost.definedXs pid oid face gs)
-  _ -> announcedGateXs spell pid oid gs cost
+  _ -> announcedGateXs boardReads pid oid gs cost
 
 -- gateXs for an X its caster announces.
-announcedGateXs :: PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural]
-announcedGateXs spell pid oid gs cost =
+announcedGateXs :: ProposalReads -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural]
+announcedGateXs boardReads@(MkProposalReads _ spell _) pid oid gs cost =
   let least = leastX (Game.faceOf oid gs) cost
       ceiling_ = (\face -> Cost.maximumX pid oid face gs) =<< Game.faceOf oid gs
       componentsAt x = Cost.componentsPayable Map.empty pid oid (Cost.Type.components (Cost.substituteCounts (Map.fromSet (const 0) (Set.fromList (Cost.announcedCounts cost))) (Cost.substituteX x cost))) gs
@@ -711,7 +714,15 @@ announcedGateXs spell pid oid gs cost =
       climbed
         | readsAnnouncedX spell pid oid cost gs && bounded = takeWhile (\x -> Foldable.all (x <=) ceiling_ && componentsAt x) [least + 1 ..]
         | otherwise = []
-   in Set.toAscList (Set.fromList (Activatable.gateXs ceiling_ least pid oid gs cost <> climbed))
+   in Set.toAscList (Set.fromList (Activatable.gateXs ceiling_ least pid oid gs cost <> climbed <> pricedXs boardReads pid oid gs cost))
+
+-- CR 601.2b: the values of X, within CR 101.1's bounds, at which another
+-- object's cost change or the mana in a pool can start or stop reaching the
+-- spell (Cost.priceXs). None for a cost carrying no {X} (CR 107.3b).
+pricedXs :: ProposalReads -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural]
+pricedXs (MkProposalReads _ _ effects) pid oid gs cost
+  | Cost.hasVariable cost = announceableXs pid oid gs cost (Cost.priceXs effects pid oid gs)
+  | otherwise = []
 
 -- CR 101.1: the least X a cast for this cost may announce -- the face's
 -- printed floor (Face.minimumX) or the cost's own (Cost.variableFloor, Light
@@ -861,7 +872,8 @@ payableCountedAtGiven modes window board sources x extra spending narrowing (MkP
       -- Mana.costClausesFor's answer for `subject`, off the card's shared
       -- projection, once for every completion asked (#10847).
       costClauses = Mana.withSpending spending (PlayerEffect.spendManaAsThoughCasting here pid oid gs)
-      assisted = Cost.assistable spell subject pid oid gs
+      -- Priced with the X bound: CR 106.6 restricts the helper's mana too.
+      assisted = Cost.assistable pricedSpell subject pid oid priced
       withX o = o {Object.bindings = Map.union (Binding.fromChoices Map.empty (Just x) Seq.empty) (Object.bindings o)}
       -- Whether `x` is still to be bound: the cost carries its {X}, or the face
       -- defines one (CR 107.3c) that castSpell's announcedBoard has not yet
@@ -1070,16 +1082,18 @@ castAimable key announced x pid oid gs = case Game.faceOf oid gs of
 -- This haddock discharges that search's monotonicity requirement for the spell's
 -- predicate.
 --
--- FOUND BY ASCENDING SEARCH from 0, which is sound and terminating only because
--- payability is MONOTONE in X, and that holds structurally rather than by
+-- FOUND BY ASCENDING SEARCH from the greatest payable X among `pricedXs`, 0
+-- where there is none, which is sound and terminating only because payability is
+-- MONOTONE in X from there, and that holds structurally rather than by
 -- inspection of the pool. X reaches a cost two ways, and each is monotone on its
 -- own:
 --
 --   * as GENERIC MANA (Mana.substituteX). CR 601.2f's adjustments forgive and
---     demand the same amounts at every X, and only Mana.canPay's leftover
---     comparison reads the generic count -- on the demanding side of a >= whose
---     supply side X cannot move, and which the finite supplies must eventually
---     fail. The one adjustment that DOES read the cost is a CostScale, and it
+--     demand the same amounts, and CR 106.6 admits the same mana, at every X
+--     past the mana values they name, which `pricedXs` runs past; and only
+--     Mana.canPay's leftover comparison reads the generic count -- on the
+--     demanding side of a >= whose supply side X cannot move, and which the
+--     finite supplies must eventually fail. The one adjustment that DOES read the cost is a CostScale, and it
 --     reads only CR 107.4a's coloured mana symbols: substituting X writes
 --     generic mana, which carries no colour, so the count is the same at every
 --     X too.
@@ -1123,10 +1137,11 @@ affordableX modes mCeiling extra spending narrowing pid oid gs cost =
   let boardReads@(MkProposalReads _ spell effects) = proposalReads pid oid gs
       board = Snapshot.whole gs
       sources = castSources board effects pid gs
+      greatestOf = Maybe.fromMaybe 0 . Foldable.find payableAt . reverse
       payableAt x = payableCostAt (Just modes) Nothing board sources x extra spending narrowing boardReads pid oid gs cost
    in if readsAnnouncedX spell pid oid cost gs || Activatable.criterionReadsX cost
-        then Maybe.fromMaybe 0 (Maybe.listToMaybe (reverse (filter payableAt (gateXs spell pid oid gs cost))))
-        else Cost.greatestPayableX mCeiling payableAt cost
+        then greatestOf (gateXs boardReads pid oid gs cost)
+        else Cost.greatestPayableX (greatestOf (pricedXs boardReads pid oid gs cost)) mCeiling payableAt cost
 
 -- CR 601.2b: the greatest amount of mana (Chorus of the Conclave) announceable
 -- under the slot, announced ahead of X: the greatest at any X a gate asks
@@ -1137,12 +1152,12 @@ affordableX modes mCeiling extra spending narrowing pid oid gs cost =
 -- proves it.
 affordableAmount :: Seq.Seq ModeIndex.ModeIndex -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> SlotName.SlotName -> Cost.Type.Cost Keyword.Type.Keyword -> Natural.Type.Natural
 affordableAmount modes extra spending narrowing pid oid gs slot cost =
-  let boardReads@(MkProposalReads _ spell effects) = proposalReads pid oid gs
+  let boardReads@(MkProposalReads _ _ effects) = proposalReads pid oid gs
       board = Snapshot.whole gs
       sources = castSources board effects pid gs
       payableAt x n = payableCostAt (Just modes) Nothing board sources x extra spending narrowing boardReads pid oid gs (Cost.substituteCounts (Map.singleton slot n) cost)
       climb x n = if payableAt x (n + 1) then climb x (n + 1) else n
-   in Foldable.maximum (0 : fmap (\x -> climb x 0) (filter (\x -> payableAt x 0) (gateXs spell pid oid gs cost)))
+   in Foldable.maximum (0 : fmap (\x -> climb x 0) (filter (\x -> payableAt x 0) (gateXs boardReads pid oid gs cost)))
 
 -- CR 118.8a: "Any number of additional costs may be applied to a spell as it's
 -- being cast", summed into the total by CR 601.2f. So a card printing two entwine

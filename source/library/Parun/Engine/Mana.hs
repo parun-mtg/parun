@@ -1568,6 +1568,15 @@ admitsUnder subject cost pid gs =
                   if ManaRestriction.prohibits restriction then not named else named
          in subjectAllows subject unit && Foldable.all admits (ManaUnit.restrictions unit)
 
+-- CR 106.6: the criteria the mana in the pools sets a spell it may be spent on,
+-- every player's, since an assisting one pays too (CR 702.132a).
+pooledCastCriteria :: GameState.GameState -> [Filter.Type.Filter Keyword.Keyword]
+pooledCastCriteria gs = do
+  pid <- Game.stillPlaying gs
+  unit <- Production.unitsOf (Game.poolOf pid gs)
+  restriction <- Set.toList (ManaUnit.restrictions unit)
+  Maybe.maybeToList (ManaRestriction.casts restriction)
+
 -- The ability's own narrowing of what may pay for it (Throne of Eldraine's
 -- "Spend only mana of the chosen color"), asked of every unit before CR 106.6's
 -- question about its restriction, and the whole of admitsUnder's answer for a
