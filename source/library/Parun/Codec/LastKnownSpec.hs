@@ -40,6 +40,7 @@ import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PrintingId as PrintingId
@@ -100,7 +101,18 @@ spec s = Spec.describe s "Parun.Codec.LastKnown" $ do
           LastKnown.copiable = ProjectedCharacteristicsSpec.minimalCharacteristics,
           LastKnown.turned = Just ProjectedCharacteristicsSpec.minimalCharacteristics,
           LastKnown.face = Just (CardName.MkCardName (Text.pack "Angelic Enforcer")),
-          LastKnown.attached = Set.singleton (ObjectId.MkObjectId 9),
+          LastKnown.attached =
+            Map.singleton
+              (ObjectId.MkObjectId 9)
+              ObjectSnapshot.MkObjectSnapshot
+                { ObjectSnapshot.object = ObjectId.MkObjectId 9,
+                  ObjectSnapshot.characteristics = ProjectedCharacteristicsSpec.minimalCharacteristics,
+                  ObjectSnapshot.controller = Just (PlayerId.MkPlayerId 1),
+                  ObjectSnapshot.owner = PlayerId.MkPlayerId 2,
+                  ObjectSnapshot.zone = Zone.Battlefield,
+                  ObjectSnapshot.home = Zone.Battlefield,
+                  ObjectSnapshot.lapsedGrants = Set.empty
+                },
           LastKnown.host = Just (Recipient.ToPlayer (PlayerId.MkPlayerId 11)),
           LastKnown.chosenNames = Map.singleton Acquisition.Own (Map.singleton (PlayerId.MkPlayerId 8) (Set.singleton (CardName.MkCardName (Text.pack "Goblin Piker")))),
           LastKnown.chosenPlayers = Map.singleton (Acquisition.Copied (Timestamp.MkTimestamp 5)) (Map.singleton (PlayerChoice.Promised Gift.Food (KeywordInstance.Own 1)) (PlayerId.MkPlayerId 3)),
@@ -153,7 +165,9 @@ spec s = Spec.describe s "Parun.Codec.LastKnown" $ do
           <> ",\"turned\":"
           <> minimalJson
           <> ",\"face\":\"Angelic Enforcer\""
-          <> ",\"attached\":[9],\"host\":{\"type\":\"ToPlayer\",\"value\":11}"
+          <> ",\"attached\":{\"9\":{\"object\":9,\"characteristics\":"
+          <> minimalJson
+          <> ",\"controller\":1,\"owner\":2,\"zone\":\"Battlefield\"}},\"host\":{\"type\":\"ToPlayer\",\"value\":11}"
           <> ",\"chosenNames\":[{\"key\":{\"type\":\"Own\"},\"value\":{\"8\":[\"Goblin Piker\"]}}],\"chosenPlayers\":[{\"key\":{\"type\":\"Copied\",\"value\":5},\"value\":[{\"key\":{\"type\":\"Promised\",\"value\":[{\"type\":\"Food\"},{\"type\":\"Own\",\"value\":1}]},\"value\":3}]}],\"chosenColors\":[{\"key\":{\"type\":\"Own\"},\"value\":[\"Green\"]}],\"chosenSubtype\":[{\"key\":{\"type\":\"Copied\",\"value\":6},\"value\":[\"Goblin\"]}],\"chosenCardType\":[{\"key\":{\"type\":\"Own\"},\"value\":[\"Creature\",\"Land\"]}],\"chosenNumber\":[{\"key\":{\"type\":\"Own\"},\"value\":[5,7]}],\"chosenNumberBy\":[{\"key\":{\"type\":\"Own\"},\"value\":{\"3\":2}}],\"chosenObjects\":[{\"key\":{\"type\":\"Own\"},\"value\":[11]}],\"acquisition\":{\"type\":\"Copied\",\"value\":5},\"attacking\":false,\"attackTarget\":null,\"blocking\":[12,13],\"blockingAlone\":true,\"bandmates\":[14],\"protector\":7"
           <> ",\"paidCosts\":[{\"key\":{\"type\":\"Offspring\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}},\"value\":[{\"key\":{\"type\":\"Own\",\"value\":1},\"value\":1}]}]"
           <> ",\"castUsing\":{\"type\":\"Flash\"}"
@@ -188,7 +202,7 @@ spec s = Spec.describe s "Parun.Codec.LastKnown" $ do
           LastKnown.copiable = ProjectedCharacteristicsSpec.minimalCharacteristics,
           LastKnown.turned = Nothing,
           LastKnown.face = Nothing,
-          LastKnown.attached = Set.empty,
+          LastKnown.attached = Map.empty,
           LastKnown.host = Nothing,
           LastKnown.chosenNames = Map.empty,
           LastKnown.chosenPlayers = Map.empty,
@@ -237,7 +251,7 @@ spec s = Spec.describe s "Parun.Codec.LastKnown" $ do
           <> ",\"counters\":[]"
           <> ",\"copiable\":"
           <> minimalJson
-          <> ",\"attached\":[]"
+          <> ",\"attached\":{}"
           <> ",\"chosenNames\":[],\"attacking\":true,\"attackingAlone\":[\"EveryAttacker\"],\"attackTarget\":{\"type\":\"OfPlaneswalker\",\"value\":8},\"blocking\":null,\"protector\":null"
           <> ",\"zone\":\"Stack\"} "
       )

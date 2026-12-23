@@ -122,10 +122,15 @@ counter settle source controller oid = do
 -- action, run only once the gates have passed, so a destination whose end a
 -- player chooses (Hinder) asks only about a spell that is countered.
 --
+-- The batch is ONE event (CR 608.2f): a "one or more cards" trigger fires once
+-- for it (CR 603.2c), and each owner arranges the cards it puts into their
+-- graveyard (CR 404.3). The swift-silence-* scenarios named for those rules
+-- prove both.
+--
 -- A second door rather than a return type on `counter`, the destroyReturning
 -- posture: only the Counter opcode's bound slots use the answer.
 counterReturning :: Settle.Settle -> (ObjectId.ObjectId -> Game.Type.Game (Zone.Zone, LibraryPosition.LibraryPosition)) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Game.Type.Game [(ObjectId.ObjectId, Seq.Seq ObjectId.ObjectId)]
-counterReturning settle destinationOf counterer source controller victims = do
+counterReturning settle destinationOf counterer source controller victims = Record.simultaneously $ do
   before <- State.get
   fmap Maybe.catMaybes (traverse (\oid -> fmap (fmap ((,) oid)) (counterOne settle before (destinationOf oid) counterer source controller oid)) victims)
 

@@ -1802,11 +1802,12 @@ learn settle resolving source controller = Learn.learn settle controller resolvi
 -- permanent cloaked, ManifestDread's.
 --
 -- Named cards are asked or read ONCE, before any is cloaked (CR 608.2d), and
--- cloaked one at a time (CR 701.58e) in the order the ref names them, or in
--- the order Prompt.Shuffle answers when the payload shuffles them (Expose the
--- Culprit's face-down pile). A cloak takes only a card not yet on the
--- battlefield (CR 701.58a "a card"), so a named card goes to the first
--- instructed player alone. The board each cloak leaves is filed before the next
+-- cloaked one at a time out of a single library (CR 701.58e), together
+-- otherwise (CR 608.2f; the Expose the Culprit and Satoru scenario proves it),
+-- in the order the ref names them, or in the order Prompt.Shuffle answers
+-- when the payload shuffles them (Expose the Culprit's face-down pile). A cloak
+-- takes only a card not yet on the battlefield (CR 701.58a "a card"), so a
+-- named card goes to the first instructed player alone. The board each cloak leaves is filed before the next
 -- (CR 603.4): data/scenarios/trigger's Hide in Plain Sight scenario proves it.
 -- An EMPTY LIBRARY cloaks nothing: CR 701.58a names a
 -- card, and CR 609.3 leaves the rest of the effect to do as much as it can.
@@ -1821,10 +1822,19 @@ cloak settle resolving source controller legal chosen (Cloak.Type.MkCloak who ca
     Just batch@(_ : _ : _) | shuffled -> Just . Game.honourShuffle batch <$> Game.ask (Prompt.Shuffle batch)
     _ -> pure asked
   let uncloaked card g = maybe False ((/= Zone.Battlefield) . Object.zone) (Game.lookupObject card g)
+      oneLibrary cards_ g = case ListUtils.nubOrd (Maybe.mapMaybe (\card -> fmap (\obj -> (Object.zone obj, Object.owner obj)) (Game.lookupObject card g)) cards_) of
+        [(Zone.Library, _)] -> True
+        _ -> False
+      cloakNamed cloaker named = do
+        ready <- State.gets (\g -> filter (\card -> uncloaked card g) named)
+        apart <- State.gets (oneLibrary ready)
+        if apart || Foldable.length ready < 2
+          then cloakEach cloaker ready
+          else Cloak.cloakTogether settle cloaker ready <* State.modify' Trigger.fileBoards
       cloakEach cloaker = fmap Foldable.concat . traverse (\card -> State.gets (uncloaked card) >>= \ok -> if ok then Cloak.cloak settle cloaker card <* State.modify' Trigger.fileBoards else pure [])
   cloaked <- Traversable.for (inApnapOrder who) $ \cloaker -> case ordered of
     Nothing -> State.gets (take 1 . Game.cardsIn Zone.Library cloaker) >>= cloakEach cloaker
-    Just named -> cloakEach cloaker named
+    Just named -> cloakNamed cloaker named
   Common.bindObjects resolving mSlot (Foldable.concat cloaked)
 
 -- CR 701.62a: the named players each manifest dread this many times, the

@@ -36,6 +36,7 @@ import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.SideDeck as SideDeck
@@ -286,6 +287,13 @@ lastKnownFrom gs oid obj =
   let -- CR 305.7's strip written in, so the record says what the land had.
       characteristics = Projection.withRulesTextStrip oid gs (Projection.project oid gs)
       copied = Copy.liveCopiedToken oid gs
+      forced snapshot =
+        seq (ObjectSnapshot.characteristics snapshot)
+          . seq (Foldable.foldl' (flip seq) () (ObjectSnapshot.controller snapshot))
+          . seq (ObjectSnapshot.owner snapshot)
+          . seq (ObjectSnapshot.zone snapshot)
+          . seq (ObjectSnapshot.home snapshot)
+          . seq (ObjectSnapshot.lapsedGrants snapshot)
    in LastKnown.MkLastKnown
         characteristics
         -- CR 613.1b, and the reason this record is what a departure's trigger is
@@ -310,8 +318,9 @@ lastKnownFrom gs oid obj =
         ((\pc -> seq pc (Just pc)) =<< TokenCopy.turned copied)
         (TokenCopy.face copied)
         -- CR 303.4b / 301.5a with the arrow turned round, taken while the answer
-        -- still exists (CR 603.10a).
-        (Game.attachments oid gs)
+        -- still exists (CR 603.10a). Each forced as deep as the strict fields
+        -- force the rest, TokenCopy.turned's reason above.
+        (Map.fromDistinctAscList (Maybe.mapMaybe (\x -> fmap (\snapshot -> forced snapshot (x, snapshot)) (Projection.objectSnapshot x gs)) (Set.toAscList (Game.attachments oid gs))))
         -- CR 303.4b in its own direction: what it was attached to (CR 608.2h).
         (Object.attachedTo obj)
         (Object.chosenNames obj)
