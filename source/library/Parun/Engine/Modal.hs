@@ -506,6 +506,13 @@ settle holds counting selection = case selection of
   ModeSelection.ChooseOptionally inner -> ModeSelection.ChooseOptionally (settle holds counting inner)
   _ -> selection
 
+-- CR 702.120a: the instruction narrowed to the fewest modes it admits. Every
+-- escalate card prints a range; any other instruction is left as it is.
+fewest :: ModeSelection.ModeSelection -> ModeSelection.ModeSelection
+fewest selection = case selection of
+  ModeSelection.ChooseBetween range -> ModeSelection.ChooseExactly (ChooseBetween.least range)
+  _ -> selection
+
 -- CR 601.2b: the X that choosing these modes leaves its caster, where "Choose X"
 -- makes X their number and so the modes chosen before it the only value it may
 -- take. Nothing where X is still a choice.
