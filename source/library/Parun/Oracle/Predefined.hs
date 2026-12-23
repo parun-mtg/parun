@@ -132,7 +132,7 @@ face kind subtype keywords abilities =
 -- each list of effects.
 ability :: Natural.Natural -> [CostComponent.CostComponent Keyword.Keyword] -> [[Effect]] -> Ability
 ability generic components clauses =
-  let clause effects = Clause.MkClause {Clause.ifTaken = Nothing, Clause.condition = Nothing, Clause.orElse = Nothing, Clause.optionality = Optionality.Mandatory, Clause.payGate = Nothing, Clause.effects = Seq.fromList effects}
+  let clause effects = Clause.MkClause {Clause.ifTaken = Nothing, Clause.condition = Nothing, Clause.orElse = Nothing, Clause.optionality = Optionality.Mandatory, Clause.payGate = Nothing, Clause.simultaneous = False, Clause.effects = Seq.fromList effects}
       mode = Mode.MkMode {Mode.clauses = Seq.fromList (fmap clause clauses), Mode.targetSlots = Map.empty}
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.cost = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost (Monad.guard (generic > 0) *> [ManaSymbol.Generic generic])), Cost.components = components},

@@ -920,6 +920,7 @@ clause optionality taken es =
       Clause.orElse = Nothing,
       Clause.optionality = optionality,
       Clause.payGate = Nothing,
+      Clause.simultaneous = False,
       Clause.effects = Seq.fromList es
     }
 

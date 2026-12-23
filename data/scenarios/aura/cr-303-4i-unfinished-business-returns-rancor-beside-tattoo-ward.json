@@ -1,0 +1,117 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "graveyard": [
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
+          },
+          {
+            "card": "Tattoo Ward",
+            "label": "tw"
+          },
+          {
+            "card": "Rancor",
+            "label": "rancor"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Unfinished Business",
+            "label": "s"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "manaPool": "WWCCC",
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 303.4i Unfinished Business returns Rancor beside Tattoo Ward",
+  "final": [
+    {
+      "Count": {
+        "card": "Rancor",
+        "count": 1,
+        "player": "alice",
+        "zone": "Hand"
+      }
+    },
+    {
+      "View": {
+        "is": "Grizzly Bears",
+        "object": "Tattoo Ward",
+        "of": "AttachedTo"
+      }
+    }
+  ],
+  "note": "Unfinished Business names the host of both Auras, the creature it just returned. Whether each can enchant it is judged before either enters (CR 608.2f), so Rancor enters beside Tattoo Ward and then returns to hand.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$s",
+          "targetsBySlot": {
+            "attachments": [
+              "$tw",
+              "$rancor"
+            ]
+          }
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "OrderTimestamps": [
+          "Tattoo Ward",
+          "Rancor"
+        ]
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

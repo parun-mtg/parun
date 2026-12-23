@@ -1539,7 +1539,7 @@ triggered event clauses slots = TriggeredAbility.MkTriggeredAbility event (paylo
 
 -- A clause that always happens, of these instructions.
 clause :: [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)] -> Clause.Clause Card.Card (GrantedAbility.GrantedAbility Card.Card)
-clause effects = Clause.MkClause Nothing Nothing Nothing Optionality.Mandatory Nothing (Seq.fromList effects)
+clause effects = Clause.MkClause Nothing Nothing Nothing Optionality.Mandatory Nothing False (Seq.fromList effects)
 
 -- A payload of one mode, of these clauses and target slots.
 payload :: [Clause.Clause Card.Card (GrantedAbility.GrantedAbility Card.Card)] -> [(SlotName.SlotName, TargetSlot.TargetSlot)] -> Modal.Modal Card.Card (GrantedAbility.GrantedAbility Card.Card)

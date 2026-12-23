@@ -1563,9 +1563,9 @@ resizes gs candidate rewrite n = case rewrite of
 -- wildcard defaulting to True would silently apply such a rewrite always.
 --
 -- The GameState is `applies`' own, which for a CR 608.2f batch is the PRE-BATCH
--- board rather than the live one (see `applicable`). Immaterial today -- every
--- WouldEnter reaches here from Event.runEntry, which passes no `asOf` -- but a
--- batched entry would read the designation and the card off a frozen board.
+-- board rather than the live one (see `applicable`), but for a WouldEnter the
+-- live one with what left in the same event put back (Event.withDeparted), so
+-- the designation and the card are read live.
 admitsEntry :: GameState.GameState -> ObjectId.ObjectId -> EntryRewrite.EntryRewrite ability effect -> Bool
 admitsEntry gs oid rewrite = case rewrite of
   EntryRewrite.AsCopy _ -> True

@@ -3408,12 +3408,13 @@ modeChildren c (Mode.MkMode clauses targetSlots) =
 
 -- | A clause's children.
 clauseChildren :: (Applicative f) => ModalChildren card ability f -> Clause.Clause card ability -> f (Clause.Clause card ability)
-clauseChildren c (Clause.MkClause ifTaken condition orElse optionality payGate effects) =
+clauseChildren c (Clause.MkClause ifTaken condition orElse optionality payGate simultaneous effects) =
   Clause.MkClause ifTaken
     <$> traverse (modalCondition c) condition
     <*> traverse (\(OrElse.MkOrElse siblings chooser villainous selection count loop) -> (\who -> OrElse.MkOrElse siblings who villainous selection count) <$> modalPlayer c chooser <*> traverse (\(OrElseLoop.MkOrElseLoop members named) -> OrElseLoop.MkOrElseLoop <$> modalLoopSlot c members <*> modalLoopSlot c named) loop) orElse
     <*> optionalityChildren c optionality
     <*> traverse (modalPayGate c) payGate
+    <*> pure simultaneous
     <*> traverse (modalEffect c) effects
 
 -- | Whether a clause is optional, and who answers its "may" (CR 603.5).

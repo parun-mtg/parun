@@ -109,6 +109,7 @@ exist and on an entry the index misses.
 - [Which object a one-time boon's damage comes from](which-object-a-one-time-boons-damage-comes-from.md)
 - [Whether an ability a merge grafts is still characteristic-defining](whether-an-ability-a-merge-grafts-is-still-characteristic-defining.md)
 - [Whether Thieves' Auction offers an Aura with nothing to enchant](whether-thieves-auction-offers-an-aura-with-nothing-to-enchant.md)
+- [Whether Animate Dead can enchant a creature card returning beside it](whether-animate-dead-can-enchant-a-creature-card-returning-beside-it.md)
 - [Whether a land-subtype setter strips a characteristic-defining ability that applied first](whether-a-land-subtype-setter-strips-a-characteristic-defining-ability-that-applied-first.md)
 - [What a toughness that is loyalty does](what-a-toughness-that-is-loyalty-does.md)
 - [Whether Tainted Pact ends on an empty library](whether-tainted-pact-ends-on-an-empty-library.md)
