@@ -114,7 +114,7 @@ melded card = case Card.Type.layout card of
 -- once each, sorted: each face of each card in the reference and of each
 -- combined back face that admitsName admits. The cards are read only as far as
 -- the restriction needs (referenceFor): read whole, the shipped pool keeps a
--- browser waiting seconds (#15194).
+-- browser waiting seconds.
 cardNames :: (Monad m) => Registry.Registry m -> GameState.GameState -> PlayerId.PlayerId -> Filter.Type.Filter Keyword.Keyword -> m (Either InvalidCorpus.InvalidCorpus [CardName.CardName])
 cardNames registry gs chooser restriction =
   fmap (fmap (Set.toList . Set.fromList . fmap Face.name . filter (admitsName gs chooser restriction . Just) . Foldable.concatMap choosableFaces)) (referenceFor restriction registry)

@@ -403,7 +403,7 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
       Spec.assertEqWith s "no abilities read" (fmap (Foldable.concatMap (Foldable.concatMap Face.activatedAbilities . NonEmpty.toList . Card.Type.faces)) characteristics) (Right [])
 
   -- The registry reads no card whole here, so an answer comes from the
-  -- characteristics alone: #15194's wait was the whole read. Graf Rats and
+  -- characteristics alone. Graf Rats and
   -- Midnight Scavengers meld into Chittering Host, whose name only an ability
   -- holds; Growing Rites of Itlimoc's back face is a land.
   Spec.it s "CR 201.4a / 201.4e the names a choice allows are read off characteristics, a combined back face's among them" $ do

@@ -49,7 +49,7 @@ data Host m = MkHost
     match :: Maybe (Match.Match m),
     -- | What `registry` answers Registry.characteristics from, as far as no
     -- "ahead" call has read it: shared, so that a call spares the first prompt
-    -- to name a card the wait (#15194).
+    -- to name a card the wait.
     unread :: [Either Text.Text Card.Card]
   }
 

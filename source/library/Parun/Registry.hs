@@ -72,8 +72,8 @@ data Registry m = MkRegistry
     -- | `cards`, each read only as far as its characteristics
     -- (Parun.Codec.Card.decodeCharacteristics), for a question
     -- Parun.Engine.Filter.readsCharacteristicsOnly says they answer, such as
-    -- CR 612.7's or CR 201.4a's, which read every card. A registry with no cheaper reading
-    -- answers `cards`.
+    -- CR 612.7's or CR 201.4a's, which read every card. A registry with no
+    -- cheaper reading answers `cards`.
     characteristics :: m (Either InvalidCorpus.InvalidCorpus [Card.Card]),
     -- | The pool's cards' printings, which a deck list naming a printing
     -- reads (#4118). Data rather than a lookup in m: the table is read whole
