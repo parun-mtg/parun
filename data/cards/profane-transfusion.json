@@ -1,0 +1,280 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 6
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        }
+      ],
+      "name": "Profane Transfusion",
+      "oracleText": "Two target players exchange life totals. You create an X/X colorless Horror artifact creature token, where X is the difference between those players' life totals.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "ExchangeLifeTotals",
+                    "value": {
+                      "sides": {
+                        "type": "BetweenTargets",
+                        "value": "players"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "effects": [
+                  {
+                    "type": "Create",
+                    "value": {
+                      "card": {
+                        "faces": [
+                          {
+                            "name": "Horror Token",
+                            "power": {
+                              "type": "Plus",
+                              "value": {
+                                "left": {
+                                  "type": "Count",
+                                  "value": {
+                                    "aggregation": {
+                                      "type": "Greatest",
+                                      "value": {
+                                        "type": "LifeTotal",
+                                        "value": {
+                                          "type": "Candidate"
+                                        }
+                                      }
+                                    },
+                                    "filter": {
+                                      "type": "And",
+                                      "value": []
+                                    },
+                                    "scope": {
+                                      "type": "OverPlayers",
+                                      "value": {
+                                        "type": "EachInSlot",
+                                        "value": "players"
+                                      }
+                                    }
+                                  }
+                                },
+                                "right": {
+                                  "type": "Plus",
+                                  "value": {
+                                    "left": {
+                                      "type": "Count",
+                                      "value": {
+                                        "aggregation": {
+                                          "type": "Greatest",
+                                          "value": {
+                                            "type": "LifeTotal",
+                                            "value": {
+                                              "type": "Candidate"
+                                            }
+                                          }
+                                        },
+                                        "filter": {
+                                          "type": "And",
+                                          "value": []
+                                        },
+                                        "scope": {
+                                          "type": "OverPlayers",
+                                          "value": {
+                                            "type": "EachInSlot",
+                                            "value": "players"
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "right": {
+                                      "type": "Negate",
+                                      "value": {
+                                        "type": "Count",
+                                        "value": {
+                                          "aggregation": {
+                                            "type": "Total",
+                                            "value": {
+                                              "type": "LifeTotal",
+                                              "value": {
+                                                "type": "Candidate"
+                                              }
+                                            }
+                                          },
+                                          "filter": {
+                                            "type": "And",
+                                            "value": []
+                                          },
+                                          "scope": {
+                                            "type": "OverPlayers",
+                                            "value": {
+                                              "type": "EachInSlot",
+                                              "value": "players"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "toughness": {
+                              "type": "Plus",
+                              "value": {
+                                "left": {
+                                  "type": "Count",
+                                  "value": {
+                                    "aggregation": {
+                                      "type": "Greatest",
+                                      "value": {
+                                        "type": "LifeTotal",
+                                        "value": {
+                                          "type": "Candidate"
+                                        }
+                                      }
+                                    },
+                                    "filter": {
+                                      "type": "And",
+                                      "value": []
+                                    },
+                                    "scope": {
+                                      "type": "OverPlayers",
+                                      "value": {
+                                        "type": "EachInSlot",
+                                        "value": "players"
+                                      }
+                                    }
+                                  }
+                                },
+                                "right": {
+                                  "type": "Plus",
+                                  "value": {
+                                    "left": {
+                                      "type": "Count",
+                                      "value": {
+                                        "aggregation": {
+                                          "type": "Greatest",
+                                          "value": {
+                                            "type": "LifeTotal",
+                                            "value": {
+                                              "type": "Candidate"
+                                            }
+                                          }
+                                        },
+                                        "filter": {
+                                          "type": "And",
+                                          "value": []
+                                        },
+                                        "scope": {
+                                          "type": "OverPlayers",
+                                          "value": {
+                                            "type": "EachInSlot",
+                                            "value": "players"
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "right": {
+                                      "type": "Negate",
+                                      "value": {
+                                        "type": "Count",
+                                        "value": {
+                                          "aggregation": {
+                                            "type": "Total",
+                                            "value": {
+                                              "type": "LifeTotal",
+                                              "value": {
+                                                "type": "Candidate"
+                                              }
+                                            }
+                                          },
+                                          "filter": {
+                                            "type": "And",
+                                            "value": []
+                                          },
+                                          "scope": {
+                                            "type": "OverPlayers",
+                                            "value": {
+                                              "type": "EachInSlot",
+                                              "value": "players"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "typeLine": {
+                              "subtypes": [
+                                "Horror"
+                              ],
+                              "types": [
+                                "Artifact",
+                                "Creature"
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      "quantity": {
+                        "type": "Literal",
+                        "value": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ],
+            "targetSlots": {
+              "players": {
+                "count": {
+                  "type": "Printed",
+                  "value": {
+                    "least": 2,
+                    "most": 2
+                  }
+                },
+                "pool": {
+                  "type": "Players"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Sorcery"
+        ]
+      }
+    }
+  ]
+}
