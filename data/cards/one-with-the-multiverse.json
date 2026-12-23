@@ -78,15 +78,27 @@
             "value": {
               "limit": "OnceEachOfYourTurns",
               "spells": {
-                "type": "Or",
+                "type": "And",
                 "value": [
                   {
-                    "type": "IsInZone",
-                    "value": "Hand"
+                    "type": "Or",
+                    "value": [
+                      {
+                        "type": "IsInZone",
+                        "value": "Hand"
+                      },
+                      {
+                        "type": "IsInZone",
+                        "value": "Library"
+                      }
+                    ]
                   },
                   {
-                    "type": "IsInZone",
-                    "value": "Library"
+                    "type": "HeldBy",
+                    "value": {
+                      "holder": "CastFromPile",
+                      "relation": "You"
+                    }
                   }
                 ]
               }

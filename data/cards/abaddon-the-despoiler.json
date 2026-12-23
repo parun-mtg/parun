@@ -97,6 +97,13 @@
                     "value": "Hand"
                   },
                   {
+                    "type": "HeldBy",
+                    "value": {
+                      "holder": "CastFromPile",
+                      "relation": "You"
+                    }
+                  },
+                  {
                     "type": "Measures",
                     "value": {
                       "comparison": "AtMost",

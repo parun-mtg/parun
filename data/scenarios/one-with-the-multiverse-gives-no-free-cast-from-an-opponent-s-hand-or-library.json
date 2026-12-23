@@ -1,0 +1,106 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Sen Triplets",
+            "label": "trip"
+          },
+          {
+            "card": "Xanathar, Guild Kingpin",
+            "label": "xan"
+          },
+          {
+            "card": "One with the Multiverse"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Shock",
+            "label": "hers"
+          }
+        ],
+        "library": [
+          {
+            "card": "Shock",
+            "label": "htop"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "hand": [
+          {
+            "card": "Shock",
+            "label": "his"
+          }
+        ],
+        "library": [
+          {
+            "card": "Shock",
+            "label": "top"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "Upkeep"
+  },
+  "description": "CR 118.9, 400.1, 109.5: One with the Multiverse's free cast reaches the Shocks in alice's hand and on top of her library, and not the one in bob's hand under Sen Triplets nor the one on top of bob's library under Xanathar, Guild Kingpin",
+  "note": "Alice controls no source of mana, so a cast is offered only where it is free.",
+  "timeline": [
+    {
+      "do": {
+        "OrderTriggers": [
+          "$trip",
+          "$xan"
+        ]
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $hers",
+            "Cast $htop"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
