@@ -99,18 +99,15 @@
                               "type": "Members"
                             },
                             "filter": {
-                              "type": "IsBound",
-                              "value": "moved"
+                              "type": "Not",
+                              "value": {
+                                "type": "IsInZone",
+                                "value": "Library"
+                              }
                             },
                             "scope": {
-                              "type": "InZone",
-                              "value": {
-                                "player": {
-                                  "type": "Relative",
-                                  "value": "You"
-                                },
-                                "zone": "Graveyard"
-                              }
+                              "type": "OverBound",
+                              "value": "moved"
                             }
                           }
                         },
