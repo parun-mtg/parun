@@ -7556,7 +7556,17 @@ criteriaOf component = case component of
 -- nested window's caller (`tapForManaWith`) hands them to the window it is
 -- nested in, whose own reversal then offers them too.
 reverseIllegal :: [ManaWindow.ManaWindow] -> GameState.GameState -> Game.Type.Game ([ManaActivation.ManaActivation], [ManaSegment.ManaSegment])
-reverseIllegal windows before =
+reverseIllegal = reverseAmong (const True)
+
+-- `reverseIllegal` over the activations `among` admits, by window and position,
+-- the rest standing.
+--
+-- CR 724.7: a payer who may activate only for mana the play spends
+-- (Decide.landManaOnly) keeps nothing the reversal can take back, so is not
+-- asked. The scenario
+-- cr-724-7-word-of-command-keeps-no-mana-from-a-cast-taken-back proves it.
+reverseAmong :: ((Int, Int) -> Bool) -> [ManaWindow.ManaWindow] -> GameState.GameState -> Game.Type.Game ([ManaActivation.ManaActivation], [ManaSegment.ManaSegment])
+reverseAmong among windows before =
   let indexed = do
         (w, window) <- zip [0 :: Int ..] windows
         (i, activation) <- zip [0 :: Int ..] (ManaWindow.activated window)
@@ -7583,6 +7593,7 @@ reverseIllegal windows before =
       touchedLibraryAt key = Foldable.any (\segment -> touchedLibrary (ManaSegment.opened segment) (ManaSegment.closed segment)) (Map.findWithDefault [] key segmentsOf)
       askers = do
         entry@(key, window, activation) <- indexed
+        Monad.guard (among key)
         Monad.guard (ManaActivation.reversible activation)
         Monad.guard (not (touchedLibraryAt key || ManaWindow.unreversible window))
         pure entry
@@ -7635,7 +7646,10 @@ reverseIllegal windows before =
                           -- CR 101.4b: the board already shows the earlier answers.
                           settle given
                           current <- State.get
-                          answer <- Game.choose (Prompt.ReverseManaAbilities (Decide.deciderFor (ManaWindow.payer window) current) (ManaWindow.payer window) (ManaActivation.sources activation))
+                          answer <-
+                            if Decide.landManaOnly (ManaWindow.payer window) current
+                              then pure OptionalDecision.Exercises
+                              else Game.choose (Prompt.ReverseManaAbilities (Decide.deciderFor (ManaWindow.payer window) current) (ManaWindow.payer window) (ManaActivation.sources activation))
                           pure $ case answer of
                             OptionalDecision.Exercises -> trying
                             OptionalDecision.Declines -> given
@@ -7685,6 +7699,18 @@ groupActivations activations =
           ManaActivation.added = leftOver,
           ManaActivation.reversible = Foldable.all ManaActivation.reversible activations
         }
+
+-- CR 724.7: the positions of the activations none of whose mana is in `spent`,
+-- read newest first: where two equal units could have paid, the newer is taken
+-- to have. One whose mana paid for another activation is among them, and
+-- `reverseAmong` keeps it for as long as that one stands (CR 734.1's "unless").
+idleActivations :: [ManaUnit.ManaUnit] -> [ManaActivation.ManaActivation] -> Set.Set Int
+idleActivations spent activated =
+  let step (i, activation) (wanted, idle) =
+        let (used, left) = Foldable.foldl' takeWanted (False, wanted) (ManaActivation.added activation)
+            takeWanted (found, units) unit = maybe (found, units) ((,) True) (takeUnit units unit)
+         in if used then (left, idle) else (wanted, Set.insert i idle)
+   in snd (Foldable.foldr step (spent, Set.empty) (zip [0 ..] activated))
 
 -- `held` less one `unit`, or Nothing where it holds none.
 takeUnit :: [ManaUnit.ManaUnit] -> ManaUnit.ManaUnit -> Maybe [ManaUnit.ManaUnit]
@@ -9197,6 +9223,10 @@ payManaWindowThen perform inFlight record subject spending pid paidFor substitut
             offered = Mana.manaSourcesGiven (Set.union inFlight refused) windowCapacity grants pcs off effects pid gs
         case offered of
           [] -> shut activated
+          -- CR 724.7: no more mana could be spent on the play. The scenario
+          -- cr-724-7-word-of-command-taps-no-land-past-the-covered-cost proves
+          -- it.
+          _ | covered && Decide.landManaOnly pid gs -> shut activated
           candidate : rest -> do
             answer <- chooseSource covered cost pid (Interchangeable.representatives pcs gs (candidate :| rest)) (withdrawn gs <* Monad.guard (not (lifeCovers gs))) gs
             case answer of
@@ -9255,10 +9285,33 @@ payManaWindowThen perform inFlight record subject spending pid paidFor substitut
             -- replace applied them in: the pool goes back, then the life is paid,
             -- then CR 400.7d's record of what was spent. Event.payLife is monadic
             -- because CR 119.4's loss goes through the replacement funnel.
-            State.modify' (Mana.setPool pid (Mana.Type.MkMana (withheld <> left)))
+            leftover <- takingBackIdle closed shutWindow (Mana.Type.unwrap spent) (withheld <> left)
+            State.modify' (Mana.setPool pid (Mana.Type.MkMana leftover))
             _ <- Event.payLife (ManaAbilityPerformer.settle perform) pid life
             State.modify' (recordSpent spent)
             pure (True, extra, chosenLife, shutWindow {ManaWindow.payment = Just ManaPayment.MkManaPayment {ManaPayment.units = Mana.Type.unwrap spent, ManaPayment.cost = residual, ManaPayment.spending = residualSpending, ManaPayment.clauses = clauses}})
+      -- CR 724.7: under Decide.landManaOnly an activation whose mana went unspent
+      -- was not allowed, so it is taken back; the pool left beside `spent` is the
+      -- answer. The outermost window asks it for those nested in it, so that no
+      -- nested one hands back a stretch it undid; a fence, no test telling the two
+      -- apart. One spent in part stands with the rest of its mana
+      -- (docs/decisions/what-word-of-command-leaves-of-mana-spent-in-part.md).
+      -- The scenarios
+      -- cr-724-7-word-of-command-takes-back-a-land-whose-mana-the-cost-leaves,
+      -- cr-724-7-word-of-command-takes-back-a-land-another-lands-mana-ability-leaves and
+      -- cr-724-7-word-of-command-keeps-a-land-tapped-for-another-lands-mana-ability
+      -- prove it.
+      takingBackIdle closed shutWindow spent left = do
+        gs <- State.get
+        let idle = idleActivations spent (ManaWindow.activated shutWindow)
+            sources = foldMap (Foldable.toList . ManaActivation.sources) (ManaWindow.activated shutWindow)
+        case sources of
+          source : _ | Set.null inFlight && Decide.landManaOnly pid gs && not (Set.null idle) -> do
+            -- What assist paid since the window shut (`substituting`) stands.
+            _ <- reverseAmong (\(w, i) -> w == 0 && Set.member i idle) [shutWindow, unreversibleStretch pid source closed gs] entry
+            pool <- State.gets (Mana.Type.unwrap . Game.poolOf pid)
+            pure (Maybe.fromMaybe left (Foldable.foldlM takeUnit pool spent))
+          _ -> pure left
       -- CR 400.7d's cost record for the MANA, kept where CR 107.4h's third
       -- sentence can be asked about it afterwards -- "the {S} symbol can also be
       -- used to refer to mana of any type produced by a snow source spent to pay a

@@ -246,6 +246,7 @@ exist and on an entry the index misses.
 - [Whether an illegal target counts among targets with different controllers](whether-an-illegal-target-counts-among-targets-with-different-controllers.md)
 - [Whether a creature must block an illegal target](whether-a-creature-must-block-an-illegal-target.md)
 - [Two "that mana becomes" replacements are chosen between once for the pool](two-that-mana-becomes-replacements-are-chosen-between-once-for-the-pool.md)
+- [What Word of Command leaves of mana spent in part](what-word-of-command-leaves-of-mana-spent-in-part.md)
 - [Whether False Dawn retypes the mana Drain Power moves](whether-false-dawn-retypes-the-mana-drain-power-moves.md)
 - [When what a departed land could produce is measured](when-a-departed-lands-could-produce-is-measured.md)
 - [Whose lands Mojave Desert's chaos counts](whose-lands-mojave-deserts-chaos-counts.md)
