@@ -2153,7 +2153,7 @@ grantedStaticAbilitiesOf oid gs =
         KeywordInstance.Own _ -> False
         KeywordInstance.Granted src ts _ -> src == ContinuousEffect.source eff && ts == ContinuousEffect.timestamp eff
       pricedAtManaCost keyword =
-        let current = Keyword.withCost keyword (Cost.MkCost (PC.manaCost (copiableCharacteristics oid gs)) [])
+        let current = Keyword.withCost keyword (Just (copiableCharacteristics oid gs))
          in case Object.castUsing =<< Game.lookupObject oid gs of
               Just paid | Keyword.familyOf paid == Keyword.familyOf current -> paid
               _ -> current

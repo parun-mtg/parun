@@ -99,7 +99,6 @@ import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Copyability as Copyability
-import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostModifier as CostModifier
 import qualified Parun.Types.CostSubject as CostSubject
@@ -497,7 +496,7 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
         -- Baked by `granting` as GainKeyword's is: Scotty, Miracle Worker's
         -- Filter.IsSource names Scotty (Parun.Types.BeamMeUp's unreturnable).
         Modification.GainKeywordAtManaCost keyword ->
-          granting (Keyword.withCost keyword (Cost.MkCost (PC.manaCost pc) []))
+          granting (Keyword.withCost keyword (Just pc))
         -- CR 613.1f layer 6 / CR 702.5c: an APPEND, since "if an Aura has
         -- multiple instances of enchant, all of them apply" -- the printed
         -- instances are in the seed and this adds to them, so
@@ -7685,7 +7684,7 @@ keywordInstances keyword oid gs =
       grants keyed c = case gModification c of
         Modification.GainKeyword k -> k == keyword && keyed (gSource c, gTimestamp c)
         -- One pricing the keyword otherwise loses the fold no `keyword`.
-        Modification.GainKeywordAtManaCost k -> Keyword.familyOf (Keyword.withCost k (Cost.MkCost Nothing [])) == Keyword.familyOf keyword && keyed (gSource c, gTimestamp c)
+        Modification.GainKeywordAtManaCost k -> Keyword.familyOf (Keyword.withCost k Nothing) == Keyword.familyOf keyword && keyed (gSource c, gTimestamp c)
         _ -> False
       origins =
         Set.toAscList
@@ -8595,7 +8594,7 @@ grantsKeywordWhere p m = case m of
   -- this of an ability on the GRAVEYARD CARD itself, where no card in the pool
   -- grants a computed flashback -- Lier grants one from the battlefield. So
   -- flipping this arm to False leaves the suite green.
-  Modification.GainKeywordAtManaCost keyword -> p (Keyword.withCost keyword (Cost.MkCost Nothing []))
+  Modification.GainKeywordAtManaCost keyword -> p (Keyword.withCost keyword Nothing)
   -- Hands out CR 702.5a's enchant, which is not a Parun.Types.Keyword at all, so
   -- there is nothing here for `p` to be asked about.
   Modification.GainEnchant _ -> False

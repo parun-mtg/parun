@@ -4267,7 +4267,7 @@ modificationChildren c modification = case modification of
       CostKeyword.Scavenge -> pure costKeyword
       CostKeyword.Unearth -> pure costKeyword
       CostKeyword.Embalm -> pure costKeyword
-      CostKeyword.Encore -> pure costKeyword
+      CostKeyword.Encore _ -> pure costKeyword
       CostKeyword.Disguise -> pure costKeyword
       CostKeyword.Blitz -> pure costKeyword
       CostKeyword.Harmonize -> pure costKeyword
