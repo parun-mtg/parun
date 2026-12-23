@@ -18,6 +18,7 @@ import qualified Parun.Types.ActOnPermanents as ActOnPermanents
 import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.CoEntering as CoEntering
