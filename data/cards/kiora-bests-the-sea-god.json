@@ -145,46 +145,29 @@
                         }
                       },
                       {
-                        "type": "Prohibit",
+                        "type": "DoesNotUntapNext",
                         "value": {
-                          "affected": {
-                            "type": "Named",
+                          "ref": {
+                            "type": "EachMatching",
                             "value": {
-                              "type": "EachMatching",
-                              "value": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "Not",
-                                    "value": {
-                                      "type": "HasCardType",
-                                      "value": "Land"
-                                    }
-                                  },
-                                  {
-                                    "type": "HeldByBound",
-                                    "value": {
-                                      "holder": "Controller",
-                                      "slot": "target"
-                                    }
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "Not",
+                                  "value": {
+                                    "type": "HasCardType",
+                                    "value": "Land"
                                   }
-                                ]
-                              }
+                                },
+                                {
+                                  "type": "HeldByBound",
+                                  "value": {
+                                    "holder": "Controller",
+                                    "slot": "target"
+                                  }
+                                }
+                              ]
                             }
-                          },
-                          "duration": {
-                            "type": "DuringNextOf",
-                            "value": {
-                              "player": {
-                                "type": "InSlot",
-                                "value": "target"
-                              },
-                              "window": "UntapStep"
-                            }
-                          },
-                          "what": {
-                            "type": "Untap",
-                            "value": "UntapStep"
                           }
                         }
                       }

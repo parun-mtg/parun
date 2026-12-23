@@ -168,12 +168,8 @@
                         "type": "LoseLife",
                         "value": {
                           "player": {
-                            "type": "HolderOfBound",
-                            "value": {
-                              "holder": "Controller",
-                              "hop": "Itself",
-                              "slot": "thatTargetingObject"
-                            }
+                            "type": "InSlot",
+                            "value": "thatPlayer"
                           },
                           "quantity": {
                             "type": "Literal",

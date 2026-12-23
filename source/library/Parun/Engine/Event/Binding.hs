@@ -286,12 +286,23 @@ eventBindingsOver board atEvent gs bearerBecame becameInGraveyard bearer you con
   -- creature's controller", Hooded Blightfang's "that planeswalker"). Each is
   -- bound only for the kind of recipient the event names, and only where the
   -- trigger admits that kind, so a batch naming no recipient binds neither.
+  --
+  -- The damager's CONTROLLER as it dealt the damage, for a bystander: Michiko
+  -- Konda, Truth Seeker's "that player", whoever controls the source by
+  -- resolution. A self-scoped trigger's is the ability's own.
   (TriggerCondition.DealsDamage watched, GameEvent.DamageDealt ev) ->
     let target = DamageEvent.target ev
         (players, permanents) = namesRecipients watched
         player = if players then Recipient.playerOf target else Nothing
         permanent = if permanents then Recipient.objectOf target else Nothing
-     in maybe id Binding.setTriggerPlayer player (maybe id Binding.setBecame permanent (Binding.setCombatDamager (DamageEvent.source ev) (Binding.setEventAmount (DamageEvent.amount ev) Map.empty)))
+        controller = case DamageTrigger.actor watched of
+          ActingPermanent.Self -> Nothing
+          ActingPermanent.Matching _ -> Filter.controller =<< postEventView board atEvent gs (DamageEvent.source ev)
+     in maybe id Binding.setTriggerPlayer player
+          . maybe id Binding.setBecame permanent
+          . maybe id Binding.setDamagersController controller
+          . Binding.setCombatDamager (DamageEvent.source ev)
+          $ Binding.setEventAmount (DamageEvent.amount ev) Map.empty
   -- CR 603.2's "that many" and the "that creature" Binding.became holds, no zone
   -- change: how many counters moved, read off the event's own before/after pair,
   -- and on what. Chandra,
@@ -1533,16 +1544,18 @@ entersBindings board atEvent gs t zc =
 
 -- CR 601.2c / 603.2c: which slots a becomes-targeted trigger binds on every
 -- match (eventBindingSlots' floor) and which only sometimes. Every one binds the
--- targeting object, guaranteed given a match: every GameEvent.BecameTarget
--- carries a source, so unlike a departure's `became` there is no shape of the
--- event that withholds it.
+-- targeting object and, under `triggerPlayer`, its controller as it targeted,
+-- both guaranteed given a match: every GameEvent.BecameTarget carries them, so
+-- unlike a departure's `became` there is no shape of the event that withholds
+-- either.
 --
--- A Self subject binds nothing else: CR 702.21a's "that spell or ability" is
--- the object ward counters and whose controller ward offers the cost to. The
--- TARGETED object is the bearer, already bound as CR 113.7a's source, so it gets
--- no second name. Nor does the controller: Resolve.payerOf reads a slot bound to
--- an object as that object's controller, which is the whole of rule 702.21a's
--- "unless that player pays".
+-- The event's player rather than the object's holder, so a spell countered or
+-- stolen before the trigger resolves changes nothing: ward's "unless that
+-- player pays" (CR 702.21a), Ashenmoor Liege's and Thunderbreak Regent's "that
+-- player". A card saying "its controller" reads the targeting object instead.
+--
+-- A Self subject binds nothing else. The TARGETED object is the bearer, already
+-- bound as CR 113.7a's source, so it gets no second name.
 --
 -- A Matching subject per permanent adds CR 601.2c's "that creature" read by a
 -- bystander: the permanent that became the target, which Cowardice returns to
@@ -1551,38 +1564,40 @@ entersBindings board atEvent gs t zc =
 -- is Diffusion Sliver's "counter that spell or ability unless its controller
 -- pays {2}".
 --
--- A Player subject per occurrence binds only the targeting object, as a Self one
--- does: Amulet of Safekeeping's "counter that spell or ability unless its
--- controller pays {1}". With a PLAYER targeted there is no bearer-shaped slot
--- that would already name it. Dormant Gomazoa's "untap this creature" reads the
+-- A Player subject per occurrence binds nothing else, as a Self one does: Amulet
+-- of Safekeeping's "counter that spell or ability unless its controller pays
+-- {1}". With a PLAYER targeted there is no bearer-shaped slot that would already
+-- name it. Dormant Gomazoa's "untap this creature" reads the
 -- bearer and never this slot; a slot promised but unread is harmless.
 --
--- A OneOrMore batch adds the targeting object's controller, Leyline of
--- Combustion's "that player", and nothing else: CR 603.2c makes the whole
--- announcement the trigger event, so no one permanent it named is the thing the
--- condition is about. The event's player rather than the object's holder, so a
--- spell countered or stolen before the trigger resolves changes nothing; the
--- Leyline scenario's Aethersnatch proves it. The targeting object is what
+-- A OneOrMore batch adds nothing: CR 603.2c makes the whole announcement the
+-- trigger event, so no one permanent it named is the thing the condition is
+-- about. Its "that player" is Leyline of Combustion's, whose scenario's
+-- Aethersnatch proves the event's player is read. The targeting object is what
 -- batchPartition splits a group by.
 becomesTargetedSlots :: BecomesTargetedTrigger.BecomesTargetedTrigger -> (Set.Set SlotName.SlotName, Set.Set SlotName.SlotName)
 becomesTargetedSlots c =
   let subject = BecomesTargetedTrigger.subject c
+      targeting = Set.fromList [Binding.targetingObject, Binding.triggerPlayer]
    in case (BecomesTargetedTrigger.batching c, TargetedSubject.permanentOf subject) of
-        (Batching.OneOrMore, _) -> (Set.fromList [Binding.targetingObject, Binding.triggerPlayer], Set.empty)
-        (Batching.EachOccurrence, Nothing) -> (Set.singleton Binding.targetingObject, Set.empty)
-        (Batching.EachOccurrence, Just ActingPermanent.Self) -> (Set.singleton Binding.targetingObject, Set.empty)
+        (Batching.OneOrMore, _) -> (targeting, Set.empty)
+        (Batching.EachOccurrence, Nothing) -> (targeting, Set.empty)
+        (Batching.EachOccurrence, Just ActingPermanent.Self) -> (targeting, Set.empty)
         (Batching.EachOccurrence, Just (ActingPermanent.Matching _))
-          | Maybe.isJust (TargetedSubject.playerOf subject) -> (Set.singleton Binding.targetingObject, Set.singleton Binding.became)
-          | otherwise -> (Set.fromList [Binding.became, Binding.targetingObject], Set.empty)
+          | Maybe.isJust (TargetedSubject.playerOf subject) -> (targeting, Set.singleton Binding.became)
+          | otherwise -> (Set.insert Binding.became targeting, Set.empty)
 
 -- CR 601.2c / 603.2c: becomesTargetedSlots, stamped off the announcement
 -- eventBindings was reached past.
 becomesTargetedBindings :: BecomesTargetedTrigger.BecomesTargetedTrigger -> BecameTarget.BecameTarget -> Map.Map SlotName.SlotName Binding.Type.Binding
-becomesTargetedBindings c t = Binding.setTargetingObject (BecameTarget.source t) $ case (BecomesTargetedTrigger.batching c, TargetedSubject.permanentOf (BecomesTargetedTrigger.subject c)) of
-  (Batching.OneOrMore, _) -> Binding.setTriggerPlayer (BecameTarget.controller t) Map.empty
-  (Batching.EachOccurrence, Nothing) -> Map.empty
-  (Batching.EachOccurrence, Just ActingPermanent.Self) -> Map.empty
-  (Batching.EachOccurrence, Just (ActingPermanent.Matching _)) -> maybe Map.empty (\x -> Binding.setBecame x Map.empty) (Recipient.objectOf (BecameTarget.targeted t))
+becomesTargetedBindings c t =
+  Binding.setTargetingObject (BecameTarget.source t)
+    . Binding.setTriggerPlayer (BecameTarget.controller t)
+    $ case (BecomesTargetedTrigger.batching c, TargetedSubject.permanentOf (BecomesTargetedTrigger.subject c)) of
+      (Batching.OneOrMore, _) -> Map.empty
+      (Batching.EachOccurrence, Nothing) -> Map.empty
+      (Batching.EachOccurrence, Just ActingPermanent.Self) -> Map.empty
+      (Batching.EachOccurrence, Just (ActingPermanent.Matching _)) -> maybe Map.empty (\x -> Binding.setBecame x Map.empty) (Recipient.objectOf (BecameTarget.targeted t))
 
 -- CR 708.7 through CR 603.2: which slots a turned-face-up trigger binds on
 -- every match (eventBindingSlots' floor) and which only sometimes.
@@ -1978,7 +1993,8 @@ eventBindingSlots cond = case cond of
   -- contributes anything to one.
   TriggerCondition.StateIs _ -> Set.empty
   -- The eventBindings arm's slots: the amount and the damager always, a
-  -- recipient's slot where every recipient the trigger names is of its kind.
+  -- bystander's damager's controller, and a recipient's slot where every
+  -- recipient the trigger names is of its kind.
   TriggerCondition.DealsDamage watched -> fst (damageSlots watched)
   -- CR 120.3's amount for enrage, which Coalhauler Swine's "it deals that much
   -- damage to each player" reads: the same slot CR 615.13's prevention and CR
@@ -2414,7 +2430,8 @@ eventBindingSlotsSometimes cond = case cond of
   _ -> Set.empty
 
 -- CR 603.2 / 120.1: the slots a DealsDamage trigger's eventBindings arm binds,
--- as (always, sometimes). The amount and the damager always; `triggerPlayer`
+-- as (always, sometimes). The amount and the damager always, and the damager's
+-- controller for a bystander, whose match read a view of it; `triggerPlayer`
 -- and `became` always where every recipient the trigger names is a player or
 -- every one a permanent, sometimes where it names both kinds, and never where
 -- it names none.
@@ -2423,6 +2440,7 @@ damageSlots watched =
   let (players, permanents) = namesRecipients watched
    in ( Set.fromList
           ( [Binding.combatDamager, Binding.eventAmount]
+              <> (Monad.guard (DamageTrigger.actor watched /= ActingPermanent.Self) *> [Binding.damagersController])
               <> ( do
                      Monad.guard players
                      Monad.guard (not permanents)

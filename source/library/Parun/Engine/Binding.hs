@@ -1543,7 +1543,7 @@ withAnnouncedTargets aiming =
 
 -- CR 601.2c: the reserved slot under which the SPELL OR ABILITY THAT DID THE
 -- TARGETING is bound -- rule 702.21a's "that spell or ability", which ward
--- counters and whose controller ward offers the cost to. Stamped by
+-- counters; its "that player" is `triggerPlayer`. Stamped by
 -- Parun.Engine.Event.Binding.eventBindings as the trigger is gathered, alongside
 -- `castSpell` and the rest.
 --
@@ -1752,7 +1752,9 @@ attackingPlayer = SlotName.MkSlotName (Text.pack "thatAttackingPlayer")
 -- dealt -- Norn's Decree's "THAT OPPONENT gets a poison counter". Stamped by
 -- Parun.Engine.Event.Binding.eventBindings off each GameEvent.DamageDealt the
 -- condition matched, and one seat per trigger: Parun.Engine.Event.Trigger splits
--- the batch by it, so damagers two players control are two occurrences.
+-- the batch by it, so damagers two players control are two occurrences. A
+-- bystander's DealsDamage binds its one damager's: Michiko Konda, Truth
+-- Seeker's "that player".
 --
 -- Not `attackingPlayer`: a creature can deal combat damage to a player without
 -- attacking (CR 510.1d's blocker, its damage redirected by CR 614.9), and CR

@@ -58,11 +58,28 @@
                         }
                       },
                       {
-                        "type": "DoesNotUntapNext",
+                        "type": "Prohibit",
                         "value": {
-                          "ref": {
-                            "type": "InSlot",
-                            "value": "target"
+                          "affected": {
+                            "type": "Named",
+                            "value": {
+                              "type": "InSlot",
+                              "value": "target"
+                            }
+                          },
+                          "duration": {
+                            "type": "DuringNextOf",
+                            "value": {
+                              "player": {
+                                "type": "Relative",
+                                "value": "You"
+                              },
+                              "window": "UntapStep"
+                            }
+                          },
+                          "what": {
+                            "type": "Untap",
+                            "value": "UntapStep"
                           }
                         }
                       }

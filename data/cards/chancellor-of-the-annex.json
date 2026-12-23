@@ -52,12 +52,8 @@
                         ]
                       },
                       "payer": {
-                        "type": "HolderOfBound",
-                        "value": {
-                          "holder": "Controller",
-                          "hop": "Itself",
-                          "slot": "thatSpell"
-                        }
+                        "type": "InSlot",
+                        "value": "thatPlayer"
                       }
                     }
                   }
@@ -198,12 +194,8 @@
                         ]
                       },
                       "payer": {
-                        "type": "HolderOfBound",
-                        "value": {
-                          "holder": "Controller",
-                          "hop": "Itself",
-                          "slot": "thatSpell"
-                        }
+                        "type": "InSlot",
+                        "value": "thatPlayer"
                       }
                     }
                   }

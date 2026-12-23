@@ -190,6 +190,8 @@ recurring =
       permanent slot verb make match = Reference.noting (\c s -> s {Scope.called = foldMap nounsOf (match c), Scope.kindred = filter (not . Foldable.null . nounsOf) (foldMap Noun.conjuncts (match c)), Scope.whom = theirs slot (foldMap Noun.conjuncts (match c))}) . about [slot] $ Grammar.embed make match (Grammar.after (Grammar.choice [Cost.articled Noun.Permanent, included]) (" " <> verb))
       -- "That player", of a creature an opponent controls.
       theirs slot fs = Monad.guard (Foldable.elem (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)) fs) *> Just (PlayerRef.HolderOfBound Holder.Controller Hop.Itself slot)
+      -- Of one that entered, whoever controls it now (CR 603.2).
+      under = noting (\s -> if Maybe.isJust (Scope.whom s) then s {Scope.whom = Nothing, Scope.person = Just Trigger.thatPlayer} else s)
       another = Noun.filtered (Grammar.before (Reference.self <> " or another ") (Noun.phrase Noun.Permanent Oracle.Filter.Singular))
       -- The source is named whatever it is by then (CR 700.7).
       included =
@@ -260,7 +262,7 @@ recurring =
           Grammar.exactly "you gain life" (life LifeDirection.Gained),
           Grammar.exactly "you lose life" (life LifeDirection.Lost),
           Grammar.exactly "you attack" (TriggerCondition.Attacks (AttackTrigger.Declaration (DeclarationTrigger.MkDeclarationTrigger PlayerRelation.You Nothing TriggerFrequency.EveryTime Nothing))),
-          uncurry (permanent Target.becameSlot "enters") entering,
+          under (uncurry (permanent Target.becameSlot "enters") entering),
           uncurry (apart "enters" enters) entering,
           uncurry (permanent Target.becameSlot "is turned face up") turning,
           departing Trigger.departedPermanent $ uncurry (permanent Target.becameSlot "dies") (fmap (\match c -> Monad.mfilter aboutCreatures (match c)) dying),

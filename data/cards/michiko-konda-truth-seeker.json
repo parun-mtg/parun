@@ -64,12 +64,8 @@
                             "value": []
                           },
                           "players": {
-                            "type": "HolderOfBound",
-                            "value": {
-                              "holder": "Controller",
-                              "hop": "Itself",
-                              "slot": "thatDamager"
-                            }
+                            "type": "InSlot",
+                            "value": "thatDamagersController"
                           },
                           "quantity": {
                             "type": "Literal",

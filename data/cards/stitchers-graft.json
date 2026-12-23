@@ -126,8 +126,7 @@
                           "ref": {
                             "type": "InSlot",
                             "value": "thatFormerHost"
-                          },
-                          "sacrificer": "PermanentController"
+                          }
                         }
                       }
                     ]
