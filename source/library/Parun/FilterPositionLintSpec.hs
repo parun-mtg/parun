@@ -212,6 +212,7 @@ import qualified Parun.Types.LimitUnless as LimitUnless
 import qualified Parun.Types.Lookback as Lookback
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaRestriction as ManaRestriction
 import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.ManaSymbol as ManaSymbol
@@ -1145,6 +1146,30 @@ manaValueComparisons wanted value = case value of
   Value.Null _ -> 0
   Value.Boolean _ -> 0
   Value.Number _ -> 0
+
+-- How many CR 106.6 restrictions admit a spell by its mana value without naming
+-- its {X}, on mana a source could still make: everywhere but in a spell's or a
+-- triggered ability's own effects, whose mana is in the pool once added. An
+-- activated ability inside one of those (a token's, a granted one's) counts.
+sourcedManaValueRestrictions :: Value.Value -> Int
+sourcedManaValueRestrictions =
+  let within sourced value = case value of
+        Value.Object o ->
+          let pairs = Object.unwrap o
+              keyed pair = String.unwrap (Pair.name pair)
+              granted = Foldable.any (\pair -> keyed pair == Text.pack "type" && Foldable.elem (Pair.value pair) (fmap (Value.String . String.MkString . Text.pack) ["Activated", "MayTapForMana"])) pairs
+              below pair
+                | granted || keyed pair == Text.pack "activatedAbilities" = True
+                | Foldable.elem (keyed pair) (fmap Text.pack ["spell", "triggeredAbilities"]) = False
+                | otherwise = sourced
+              offends pair = sourced && keyed pair == Text.pack "casts" && manaValueComparisons (const True) (Pair.value pair) /= 0 && jsonAtoms (Text.pack "VariableSymbol") (Pair.value pair) == 0
+           in Foldable.sum (fmap (\pair -> (if offends pair then 1 else 0) + within (below pair) (Pair.value pair)) pairs)
+        Value.Array a -> Foldable.sum (fmap (within sourced) (Array.unwrap a))
+        Value.String _ -> 0
+        Value.Null _ -> 0
+        Value.Boolean _ -> 0
+        Value.Number _ -> 0
+   in within True
 
 -- A cast ban's conjuncts bounding the mana value from BELOW by its amount
 -- (Lavinia, Azorius Renegade's "mana value greater than the number of ..."):
@@ -3836,6 +3861,26 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "the same atom in a static ability's affected set is an offence" (attachedToBoundCounts (CardSpec.survey planted)) (0, 1)
     Spec.assertBool s (attachedToBoundOffends (CardSpec.survey planted)) "and the lint says so"
     Spec.assertBool s (not (attachedToBoundOffends (CardSpec.survey (S.combinedFace piker)))) "where the ungrafted card is accepted"
+  -- Parun.Engine.Cost.priceXs samples an announced X at the mana values the
+  -- pools' restricted mana names, not those of mana yet to be made: Troyan,
+  -- Gutsy Explorer's and Helga, Skittish Seer's admit any spell with {X}.
+  Spec.it s "CR 106.6 no source restricts its mana by mana value but to admit {X} as well" $ do
+    let offenders = fmap fst (filter (Foldable.any ((/= 0) . sourcedManaValueRestrictions . CardSpec.surveyedEncoding) . snd) pool)
+    Spec.assertEqWith s "no card's source restricts its mana so" (fmap (S.nameOf . Printing.card) offenders) []
+    -- NOT vacuous: Ashling, Rimebound's restriction, a triggered ability's, is
+    -- an offence on Troyan's activated one.
+    ashling <- S.printingOf s registry "Ashling, Rekindled"
+    troyan <- S.printingOf s registry "Troyan, Gutsy Explorer"
+    let face = S.combinedFace troyan
+        rimebound = Filter.Type.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtLeast (Operand.Literal 4))
+        encoded = Codec.encode (Filter.Codec.codec Keyword.Codec.codec) rimebound
+        restricted effect = case effect of
+          Effect.AddMana addition -> Effect.AddMana addition {ManaAddition.restriction = Just (ManaRestriction.onlyCasts rimebound)}
+          _ -> effect
+        doctored = face {Face.activatedAbilities = fmap (\ability -> ability {ActivatedAbility.modal = (ActivatedAbility.modal ability) {Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap (\clause -> clause {Clause.effects = fmap restricted (Clause.effects clause)}) (Mode.clauses mode)}) (Modal.modes (ActivatedAbility.modal ability))}}) (Face.activatedAbilities face)}
+    Spec.assertBool s (Foldable.any ((/= 0) . occurrences encoded . CardSpec.encodeFace) (Card.Type.faces (Printing.card ashling))) "Ashling, Rimebound writes the restriction"
+    Spec.assertBool s (sourcedManaValueRestrictions (CardSpec.encodeFace face) == 0) "Troyan's own is accepted"
+    Spec.assertBool s (sourcedManaValueRestrictions (CardSpec.encodeFace doctored) /= 0) "Ashling's on Troyan's ability is rejected"
   -- CR 601.3a's lookahead (Parun.Engine.Filter.manaValueThresholds) bounds its
   -- sample by the mana value LITERALS a prohibition compares against, so a
   -- player effect comparing a mana value against any other operand would leave
