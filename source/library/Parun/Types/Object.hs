@@ -1089,7 +1089,8 @@ data Object = MkObject
     -- leaver, the sweep supplying it for the creature left behind.
     paired :: Maybe Pairing.Pairing,
     -- | Alchemy's conjured duplicate (Parun.Types.ConjureCards.Duplicate): the
-    -- copiable values the card was conjured with. They are the card's own, so
+    -- copiable values the card was conjured with, where they are not its
+    -- printing's (Parun.Engine.Event.Mint.markDuplicate). They are the card's own, so
     -- NOT per-incarnation: newIncarnation keeps them, as it keeps `source`.
     -- Read through Parun.Engine.Game.copyStampOf, beneath any copy stamp.
     duplicate :: Maybe ProjectedCharacteristics.ProjectedCharacteristics,
