@@ -337,7 +337,7 @@
                                                     "value": {
                                                       "player": {
                                                         "type": "InSlot",
-                                                        "value": "target"
+                                                        "value": "opponent"
                                                       },
                                                       "quantity": {
                                                         "type": "Literal",
@@ -350,7 +350,7 @@
                                             }
                                           ],
                                           "targetSlots": {
-                                            "target": {
+                                            "opponent": {
                                               "filter": {
                                                 "type": "IsPlayer",
                                                 "value": "Opponent"
@@ -376,7 +376,7 @@
                                                         },
                                                         "ref": {
                                                           "type": "InSlot",
-                                                          "value": "target"
+                                                          "value": "damaged"
                                                         }
                                                       }
                                                     ]
@@ -386,7 +386,7 @@
                                             }
                                           ],
                                           "targetSlots": {
-                                            "target": {
+                                            "damaged": {
                                               "pool": {
                                                 "type": "AnyTarget"
                                               }
@@ -402,7 +402,7 @@
                                                   "value": {
                                                     "ref": {
                                                       "type": "InSlot",
-                                                      "value": "target"
+                                                      "value": "destroyed"
                                                     },
                                                     "regenerability": "Regenerable"
                                                   }
@@ -411,7 +411,7 @@
                                             }
                                           ],
                                           "targetSlots": {
-                                            "target": {
+                                            "destroyed": {
                                               "filter": {
                                                 "type": "Or",
                                                 "value": [
