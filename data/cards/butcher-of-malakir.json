@@ -49,18 +49,26 @@
               "permanent": {
                 "type": "Matching",
                 "value": {
-                  "type": "And",
+                  "type": "Or",
                   "value": [
                     {
-                      "type": "HasCardType",
-                      "value": "Creature"
+                      "type": "IsSource"
                     },
                     {
-                      "type": "HeldBy",
-                      "value": {
-                        "holder": "Controller",
-                        "relation": "You"
-                      }
+                      "type": "And",
+                      "value": [
+                        {
+                          "type": "HasCardType",
+                          "value": "Creature"
+                        },
+                        {
+                          "type": "HeldBy",
+                          "value": {
+                            "holder": "Controller",
+                            "relation": "You"
+                          }
+                        }
+                      ]
                     }
                   ]
                 }

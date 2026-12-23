@@ -32,18 +32,26 @@
               "permanent": {
                 "type": "Matching",
                 "value": {
-                  "type": "And",
+                  "type": "Or",
                   "value": [
                     {
-                      "type": "HasSubtype",
-                      "value": "Human"
+                      "type": "IsSource"
                     },
                     {
-                      "type": "HeldBy",
-                      "value": {
-                        "holder": "Controller",
-                        "relation": "You"
-                      }
+                      "type": "And",
+                      "value": [
+                        {
+                          "type": "HasSubtype",
+                          "value": "Human"
+                        },
+                        {
+                          "type": "HeldBy",
+                          "value": {
+                            "holder": "Controller",
+                            "relation": "You"
+                          }
+                        }
+                      ]
                     }
                   ]
                 }

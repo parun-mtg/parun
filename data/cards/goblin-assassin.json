@@ -39,8 +39,16 @@
               "permanent": {
                 "type": "Matching",
                 "value": {
-                  "type": "HasSubtype",
-                  "value": "Goblin"
+                  "type": "Or",
+                  "value": [
+                    {
+                      "type": "IsSource"
+                    },
+                    {
+                      "type": "HasSubtype",
+                      "value": "Goblin"
+                    }
+                  ]
                 }
               }
             }

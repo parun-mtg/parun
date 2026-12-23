@@ -55,8 +55,16 @@
               "permanent": {
                 "type": "Matching",
                 "value": {
-                  "type": "And",
-                  "value": []
+                  "type": "Or",
+                  "value": [
+                    {
+                      "type": "IsSource"
+                    },
+                    {
+                      "type": "And",
+                      "value": []
+                    }
+                  ]
                 }
               }
             }
