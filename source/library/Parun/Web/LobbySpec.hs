@@ -469,7 +469,7 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
       let added = Lobby.update (Lobby.MkAdd (Lobby.MkHere Link.MkYours)) Text.empty (Lobby.update (Lobby.MkAdd Lobby.MkInvited) Text.empty lobby)
           page = Lobby.view added
           removes :: Int
-          removes = Foldable.length (Text.breakOnAll (Text.pack ">Remove<") (Html.toText page))
+          removes = Foldable.length (Text.Extra.breakOnAll ('>' :| "Remove<") (Html.toText page))
           once = Lobby.update (Lobby.MkDrop 2) Text.empty added
           twice = Lobby.update (Lobby.MkDrop 1) Text.empty once
           botGone = Lobby.update (Lobby.MkDrop 0) Text.empty added

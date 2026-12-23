@@ -12,7 +12,6 @@ import qualified Control.Monad as Monad
 import qualified Control.Monad.IO.Class as MonadIO
 import qualified Control.Monad.Trans.Class as Trans
 import qualified Control.Monad.Trans.State.Strict as State
-import qualified Data.Bifunctor as Bifunctor
 import qualified Data.ByteString as ByteString
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -33,6 +32,7 @@ import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
+import qualified Parun.Extra.Encoding as Encoding.Extra
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonSchema.Define as Define
@@ -1108,7 +1108,7 @@ scenarioCase s registry path =
         Spec.assertBool s (ByteString.length (Encoding.encodeUtf8 (Text.pack name)) <= 100) (path <> ": a file name of at most 100 bytes")
         bytes <- ByteString.readFile path
         -- Parsed once, for the schema and the codec both.
-        case Bifunctor.first (Text.pack . show) (Encoding.decodeUtf8' bytes) >>= Common.parse of
+        case Encoding.Extra.decodeUtf8 bytes >>= Common.parse of
           Left problem -> Spec.assertFailure s (path <> ": " <> Text.unpack problem)
           Right value -> do
             Spec.assertEqWith s (path <> ": matches the scenario schema") (Validate.validate scenarioSchema value) []

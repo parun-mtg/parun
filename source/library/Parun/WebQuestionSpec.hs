@@ -25,7 +25,6 @@ import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import qualified Data.Text.Encoding as Encoding
 import qualified Data.Traversable as Traversable
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
@@ -50,6 +49,7 @@ import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Subtype as Engine.Subtype
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Exceptions.PlayedThrough as PlayedThrough
+import qualified Parun.Extra.Encoding as Encoding.Extra
 import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
@@ -693,14 +693,14 @@ spec s registry = Spec.describe s "WebQuestion" $ do
           o <- maybe (Spec.assertFailure s (name <> ": not in view")) pure (Wording.recalled view oid)
           sides <- either (Spec.assertFailure s . show) pure (Card.sidesOf lookUp o)
           pure (sides, Html.toText (Card.sheet Wording.unnamed Map.empty view o (Card.MkReading oid sides True) [] ()))
-        count needle haystack = Foldable.length (Text.breakOnAll (Text.pack needle) haystack)
+        count needle haystack = Foldable.length (Text.Extra.breakOnAll needle haystack)
         drawn name zone adjust faces currents typeLines = do
           (sides, sheet) <- sheetOf name zone adjust
           Spec.assertEqWith s (name <> ": a side per face") (Foldable.length sides) faces
-          Spec.assertEqWith s (name <> ": a card per face") (count "<article class=\"face " sheet) faces
-          Spec.assertEqWith s (name <> ": the current faces marked") (count " current\"><p class=\"face-label\">Current face</p>" sheet) currents
-          Spec.assertEqWith s (name <> ": one Close, after the faces") (count ">Close</button></section>" sheet) 1
-          Spec.assertEqWith s (name <> ": each face's type line") (count "<div class=\"type-line\">" sheet) faces
+          Spec.assertEqWith s (name <> ": a card per face") (count ('<' :| "article class=\"face ") sheet) faces
+          Spec.assertEqWith s (name <> ": the current faces marked") (count (' ' :| "current\"><p class=\"face-label\">Current face</p>") sheet) currents
+          Spec.assertEqWith s (name <> ": one Close, after the faces") (count ('>' :| "Close</button></section>") sheet) 1
+          Spec.assertEqWith s (name <> ": each face's type line") (count ('<' :| "div class=\"type-line\">") sheet) faces
           Foldable.for_ typeLines $ \line -> Spec.assertBool s (Text.isInfixOf (Text.pack ("<div class=\"type-line\">" <> line <> "</div>")) sheet) (name <> ": the type line " <> line)
           Foldable.for_ sides $ \side -> Foldable.for_ (Side.face side) $ \f ->
             Foldable.for_ (Face.manaCost f) $ \c -> Spec.assertBool s (Text.isInfixOf (Html.toText (Web.Mana.cost c)) sheet) (name <> ": " <> Text.unpack (CardName.unwrap (Face.name f)) <> "'s mana cost")
@@ -712,7 +712,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     drawn "Bottomless Pool" Zone.Battlefield (\o -> o {Object.unlockedHalves = Set.singleton RoomHalf.LeftHalf}) 2 1 ["Enchantment \8212 Room"]
     (bears, sheet) <- sheetOf "Grizzly Bears" Zone.Battlefield id
     Spec.assertEqWith s "a one-face card: one side" (fmap Side.standing bears) [Side.MkCurrent]
-    Spec.assertEqWith s "a one-face card: one card, unlabelled" (count "faced" sheet + count "<article" sheet + count "face-label" sheet) 0
+    Spec.assertEqWith s "a one-face card: one card, unlabelled" (count ('f' :| "aced") sheet + count ('<' :| "article") sheet + count ('f' :| "ace-label") sheet) 0
 
   Spec.it s "CR 207.2a the sheet marks reminder text, and none where a face says nothing else" $ do
     let sheetOf name = do
@@ -1277,15 +1277,23 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (button "Your Wall of Fortune 0/4: die 1, showing 2" modifiers) "the first die"
     Spec.assertBool s (button "Your Wall of Fortune 0/4: die 2, showing 2" modifiers) "the second die, showing the same number"
     Spec.assertBool s (button "A rule: the whole roll" modifiers) "the whole roll"
-    let rethrow = shown (Prompt.Rethrow alice S.alice (ThrowResult.DieCameUp 2 :| [ThrowResult.DieCameUp 3]) 1 Nothing)
+    let rethrow = shown (Prompt.Rethrow alice S.alice (fmap ((,) Nothing) (ThrowResult.DieCameUp 2 :| [ThrowResult.DieCameUp 3])) 1 Nothing)
     Spec.assertBool s (Text.isInfixOf (Text.pack "Reroll die 2 of 2, showing 3? The roll: 2, 3.") (Html.content rethrow)) "a reroll names its die and the roll"
     Spec.assertBool s (button "Reroll" rethrow && button "Keep it" rethrow) "a reroll is a yes or no"
-    let reflip = shown (Prompt.Rethrow alice S.alice (ThrowResult.CoinCameUp CoinFace.Tails :| [ThrowResult.CoinCameUp CoinFace.Heads]) 1 Nothing)
+    let reflip = shown (Prompt.Rethrow alice S.alice (fmap ((,) Nothing) (ThrowResult.CoinCameUp CoinFace.Tails :| [ThrowResult.CoinCameUp CoinFace.Heads])) 1 Nothing)
     Spec.assertBool s (Text.isInfixOf (Text.pack "Reflip coin 2 of 2, showing heads? The coins: tails, heads.") (Html.content reflip)) "a reflip names its coin and every coin of its unit"
     Spec.assertBool s (button "Reflip" reflip && button "Keep it" reflip) "a reflip is a yes or no"
-    let kept = shown (Prompt.ChooseCoinResult alice S.alice (CoinFace.Heads :| [CoinFace.Tails]) [[CoinFace.Heads, CoinFace.Tails], [CoinFace.Tails, CoinFace.Tails]] 0)
+    let kept = shown (Prompt.ChooseCoinResult alice S.alice (CoinFace.Heads :| [CoinFace.Tails]) (fmap ((,) Nothing) [[CoinFace.Heads, CoinFace.Tails], [CoinFace.Tails, CoinFace.Tails]]) 0)
     Spec.assertBool s (Text.isInfixOf (Text.pack "Choose the coin to keep. Flip 1 of 2. The flips: heads and tails, tails and tails.") (Html.content kept)) "CR 608.2f a kept coin is chosen beside every flip made at once"
-    let thrownBeside = gs {GameState.scratch = (GameState.scratch gs) {Scratch.thrownBeside = Seq.singleton (ThrownBeside.MkThrownBeside S.bob [ThrowResult.DieCameUp 10])}}
+    let forWall = Just (Recipient.ToObject w1)
+        forBob = Just (Recipient.ToPlayer S.bob)
+        owned = shown (Prompt.ChooseCoinResult alice S.alice (CoinFace.Heads :| [CoinFace.Tails]) [(forWall, [CoinFace.Heads, CoinFace.Tails]), (forBob, [CoinFace.Tails, CoinFace.Tails])] 0)
+    Spec.assertBool s (Text.isInfixOf (Text.pack "The flips: heads and tails (your Wall of Fortune 0/4), tails and tails (Player 2).") (Html.content owned)) "CR 608.2d each flip beside the object or player it is for"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "For your Wall of Fortune 0/4.") (Html.content owned)) "CR 608.2d whom the flip being decided is for"
+    let reflipFor = shown (Prompt.Rethrow alice S.alice ((forWall, ThrowResult.CoinCameUp CoinFace.Tails) :| [(forBob, ThrowResult.CoinCameUp CoinFace.Heads)]) 1 Nothing)
+    Spec.assertBool s (Text.isInfixOf (Text.pack "The coins: tails (your Wall of Fortune 0/4), heads (Player 2).") (Html.content reflipFor)) "CR 608.2d a reflip's coins beside whom each is for"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "For Player 2.") (Html.content reflipFor)) "CR 608.2d whom the coin offered is for"
+    let thrownBeside = gs {GameState.scratch = (GameState.scratch gs) {Scratch.thrownBeside = Seq.singleton (ThrownBeside.MkThrownBeside S.bob [(Nothing, ThrowResult.DieCameUp 10)])}}
         shift = Question.Web.view Wording.unnamed (requestFor thrownBeside (Prompt.AdjustDieRoll alice S.alice (10 :| []) 1 Nothing)) Question.Web.blank
     Spec.assertBool s (Text.isInfixOf (Text.pack "Thrown at the same time by Player 2: 10.") (Html.content shift)) "CR 608.2f a result is adjusted beside another player's"
     let results = shown (Prompt.ChooseDieResult alice S.alice Nothing ((5, S.bob, [], []) :| [(5, S.alice, [Resolve.Common.settledResult RollReading.NaturalResult S.alice 3], [])]))
@@ -2375,7 +2383,7 @@ namedPool cardRoot registry path = do
         R.Array values -> Foldable.concatMap texts values
         R.Object fields -> Foldable.concatMap (texts . snd) fields
         _ -> []
-      named = Set.fromList (fmap Slug.fromText (either (const []) texts (Common.parse (Encoding.decodeUtf8Lenient bytes) >>= Codec.Reply.fromValue)))
+      named = Set.fromList (fmap Slug.fromText (either (const []) texts (Common.parse (Encoding.Extra.decodeUtf8Lenient bytes) >>= Codec.Reply.fromValue)))
   files <- filter (\file -> Set.member (Registry.stemOf file) named) <$> Registry.listRoot cardRoot
   loaded <- traverse (\file -> (,) file . Registry.parseCard <$> ByteString.readFile file) files
   let small = Registry.registryOver cardRoot loaded
@@ -2397,7 +2405,7 @@ scenariosByKind root = do
   byLength <-
     Foldable.foldlM
       ( \found path -> do
-          contents <- Encoding.decodeUtf8Lenient <$> ByteString.readFile path
+          contents <- Encoding.Extra.decodeUtf8Lenient <$> ByteString.readFile path
           pure $! Foldable.foldr (\kind -> Map.insertWith (<>) kind (Set.singleton (Text.length contents, path))) found (kindsIn contents)
       )
       Map.empty
@@ -2425,7 +2433,7 @@ firstUnpooled registry kind paths =
 stopsAbout :: Registry.Registry IO -> Text.Text -> FilePath -> IO [Either Failure.ScenarioFailure Stop.Stop]
 stopsAbout registry kind path = do
   bytes <- ByteString.readFile path
-  case (Load.parse bytes, Common.parse (Encoding.decodeUtf8Lenient bytes) >>= Codec.Reply.fromValue) of
+  case (Load.parse bytes, Common.parse (Encoding.Extra.decodeUtf8Lenient bytes) >>= Codec.Reply.fromValue) of
     (Right scenario, Right raw) -> do
       let entries = Maybe.fromMaybe [] (Protocol.field "timeline" raw >>= Protocol.arrayOf)
           answering entry = (Protocol.field "do" entry >>= Protocol.field "Answer" >>= Protocol.field "prompt") == Just (R.Text kind)
@@ -3038,10 +3046,10 @@ phaseOf stop full = do
   pure (Text.takeWhile (/= '>') markup <> Text.pack ">", Text.takeWhile (/= '"') (snd (Text.Extra.breakOnEnd (Text.pack "href=\"#") markup)))
 
 -- | The prompt kinds a scenario's text names in its answers.
-kindsIn :: (Stack.HasCallStack) => Text.Text -> [Text.Text]
+kindsIn :: Text.Text -> [Text.Text]
 kindsIn contents =
   do
-    (_, found) <- Text.breakOnAll (Text.pack "\"prompt\"") contents
+    (_, found) <- Text.Extra.breakOnAll ('"' :| "prompt\"") contents
     let rest = Text.drop 8 found
     pure (Text.takeWhile (/= '"') (Text.drop 1 (Text.stripStart (Text.drop 1 (Text.stripStart rest)))))
 

@@ -2581,6 +2581,7 @@ library
     Parun.Engine.QuantitySlot
     Parun.Engine.Rad
     Parun.Engine.Recruit
+    Parun.Engine.Referent
     Parun.Engine.Replacement
     Parun.Engine.Replay
     Parun.Engine.Requirement
@@ -2659,8 +2660,11 @@ library
     Parun.ExpirySpec
     Parun.Extra.Builder
     Parun.Extra.BuilderSpec
+    Parun.Extra.Clock
     Parun.Extra.Either
     Parun.Extra.EitherSpec
+    Parun.Extra.Encoding
+    Parun.Extra.EncodingSpec
     Parun.Extra.Exception
     Parun.Extra.ExceptionSpec
     Parun.Extra.Int

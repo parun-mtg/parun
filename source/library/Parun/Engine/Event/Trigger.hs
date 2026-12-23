@@ -1548,6 +1548,10 @@ bearerRecord gs oid ability =
 -- data/scenarios/aggression-moved-in-response-still-destroys-the-creature-it-was-on.json
 -- proves it. Bound unread it would be an object the ability refers to
 -- (arrivalsIfRead). `delayed` is the declarations its arms name.
+--
+-- Not implemented: an ability that names the host by the attachment, Curse of
+-- Chains's "tap enchanted creature", binds none, so CR 609.7a does not offer it
+-- once it has left (#15249).
 hostIfRead :: Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> GameState.GameState -> ObjectId.ObjectId -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Map.Map SlotName.SlotName Binding.Type.Binding
 hostIfRead delayed at bearer ability =
   if maybe True (Set.member Binding.attachedHost) (slotsRead delayed ability)

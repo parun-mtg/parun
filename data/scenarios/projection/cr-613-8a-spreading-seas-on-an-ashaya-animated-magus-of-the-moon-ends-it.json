@@ -1,0 +1,70 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ashaya, Soul of the Wild",
+            "counters": [
+              {
+                "key": {
+                  "type": "PlusOnePlusOne"
+                },
+                "value": 1
+              }
+            ],
+            "label": "ashaya"
+          },
+          {
+            "card": "Magus of the Moon",
+            "label": "magus"
+          },
+          {
+            "card": "Reliquary Tower",
+            "label": "tower"
+          },
+          {
+            "attached": "magus",
+            "card": "Spreading Seas"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 305.7/613.8a Spreading Seas on a Magus of the Moon Ashaya made a land removes its ability before it applies",
+  "note": "Ashaya's effect applies first and makes the Magus a land. The Magus's effect then depends on the Aura's, which removes its ability (CR 305.7, 613.8a), so it never starts.",
+  "timeline": [
+    {
+      "check": {
+        "Subtypes": {
+          "object": "$tower",
+          "subtypes": []
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Subtypes": {
+          "object": "$magus",
+          "subtypes": [
+            "Human",
+            "Island",
+            "Wizard"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

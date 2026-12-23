@@ -19,6 +19,7 @@ import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Dice as Dice
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Replacement as Replacement
+import qualified Parun.Engine.Throwing as Throwing
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.CoinFace as CoinFace
 import qualified Parun.Types.CoinFlipped as CoinFlipped
@@ -28,6 +29,7 @@ import qualified Parun.Types.LandedThrow as LandedThrow
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
 import qualified Parun.Types.StatedFlip as StatedFlip
 import qualified Parun.Types.Throw as Throw
@@ -117,22 +119,23 @@ substitutes candidate = case ReplacementCandidate.controller candidate of
 -- flip showing the same, reflipping either leaving the same flips, `keepCoin`'s
 -- posture; the scenario
 -- coin/cr-705-1-goblin-bookie-is-asked-once-over-krark-s-thumb-s-coins-showing-the-same-face
--- proves it. Where each flip belongs to something (`owned`, Rakdos, the
--- Showstopper's creatures) two flips are always told apart.
+-- proves it. Each flip is beside its member, the object or player it is for
+-- (Rakdos, the Showstopper's creatures): two members' flips are always told
+-- apart, and every question over the coins names whose each is (CR 608.2d).
 -- docs/decisions/what-goblin-bookies-reflip-is.md, says why a reflip is
 -- neither a new flip nor called again.
-flipSettled :: (PlayerId.PlayerId -> NonEmpty.NonEmpty CoinFace.CoinFace -> [Natural.Type.Natural] -> Game.Type.Game (Maybe Natural.Type.Natural)) -> PlayerId.PlayerId -> Bool -> [StatedFlip.StatedFlip] -> [(Throw.Throw, Maybe CoinFace.CoinFace)] -> Game.Type.Game (Game.Type.Game (LandedThrow.LandedThrow [[(CoinFace.CoinFace, Bool, GameEvent.GameEvent)]]))
-flipSettled reflip flipper owned stated flips = do
-  called <- Traversable.for flips $ \(settled, call) -> do
+flipSettled :: (PlayerId.PlayerId -> NonEmpty.NonEmpty (Maybe Recipient.Recipient, CoinFace.CoinFace) -> [Natural.Type.Natural] -> Game.Type.Game (Maybe Natural.Type.Natural)) -> PlayerId.PlayerId -> [StatedFlip.StatedFlip] -> [(Maybe Recipient.Recipient, Throw.Throw, Maybe CoinFace.CoinFace)] -> Game.Type.Game (Game.Type.Game (LandedThrow.LandedThrow [[(CoinFace.CoinFace, Bool, GameEvent.GameEvent)]]))
+flipSettled reflip flipper stated flips = do
+  called <- Traversable.for flips $ \(member, settled, call) -> do
     units <- Traversable.for (Foldable.toList (Throw.units settled)) $ \coins -> do
       call' <- case call of
-        Nothing | Throw.instead settled -> fmap Just (callCoin flipper)
+        Nothing | Throw.instead settled -> fmap Just (Throwing.throwingFor member (callCoin flipper))
         _ -> pure call
       pure (coins, call')
-    pure (Throw.ignored settled, units)
+    pure ((member, Throw.ignored settled), units)
   pure $ do
     landed <- traverse (traverse (traverse (\(coins, call) -> fmap ((,) call) (Monad.replicateM (Natural.toIntSaturating coins) (Game.ask Prompt.FlipCoin))))) called
-    pure (landedCoins reflip flipper owned stated landed)
+    pure (landedCoins reflip flipper stated landed)
 
 -- | CR 705.2's call. The decider is read as the call is made, so CR 724.1's
 -- control is read then.
@@ -141,18 +144,18 @@ callCoin flipper = do
   gs <- State.get
   Game.choose (Prompt.CallCoin (Decide.deciderFor flipper gs) flipper)
 
--- | `flipSettled`'s coins once they have landed: each flip's CR 706.6 ignore
--- and its units, each unit its call and its coins' faces.
-landedCoins :: (PlayerId.PlayerId -> NonEmpty.NonEmpty CoinFace.CoinFace -> [Natural.Type.Natural] -> Game.Type.Game (Maybe Natural.Type.Natural)) -> PlayerId.PlayerId -> Bool -> [StatedFlip.StatedFlip] -> [(Natural.Type.Natural, [(Maybe CoinFace.CoinFace, [CoinFace.CoinFace])])] -> LandedThrow.LandedThrow [[(CoinFace.CoinFace, Bool, GameEvent.GameEvent)]]
-landedCoins reflip flipper owned stated flips =
-  let shown = ThrownBeside.MkThrownBeside flipper . fmap ThrowResult.CoinCameUp
+-- | `flipSettled`'s coins once they have landed: each flip's member, CR 706.6
+-- ignore and units, each unit its call and its coins' faces.
+landedCoins :: (PlayerId.PlayerId -> NonEmpty.NonEmpty (Maybe Recipient.Recipient, CoinFace.CoinFace) -> [Natural.Type.Natural] -> Game.Type.Game (Maybe Natural.Type.Natural)) -> PlayerId.PlayerId -> [StatedFlip.StatedFlip] -> [((Maybe Recipient.Recipient, Natural.Type.Natural), [(Maybe CoinFace.CoinFace, [CoinFace.CoinFace])])] -> LandedThrow.LandedThrow [[(CoinFace.CoinFace, Bool, GameEvent.GameEvent)]]
+landedCoins reflip flipper stated flips =
+  let shown = ThrownBeside.MkThrownBeside flipper . fmap (fmap ThrowResult.CoinCameUp)
       -- Each coin beside everything a card can tell it by.
       coins = do
-        (index, (ignored, units)) <- zip [0 :: Natural.Type.Natural ..] flips
+        ((member, ignored), units) <- flips
         let alike = List.sort (fmap (fmap List.sort) units)
         (call, faces) <- units
         face <- faces
-        pure (face, (if owned then Just index else Nothing, ignored, alike, call, List.sort faces, face))
+        pure ((member, face), (member, ignored, alike, call, List.sort faces, face))
       firstOfEach seen numbered = case numbered of
         [] -> []
         (place, coin) : rest
@@ -162,7 +165,7 @@ landedCoins reflip flipper owned stated flips =
       -- The flips with the coin at this place showing this face.
       reflipped place face =
         let numberUnit at (call, faces) = fmap ((,) call) (Traversable.mapAccumL (\at' old -> (at' + 1, if at' == place then face else old)) at faces)
-            numberFlip at (ignored, units) = fmap ((,) ignored) (Traversable.mapAccumL numberUnit at units)
+            numberFlip at (about, units) = fmap ((,) about) (Traversable.mapAccumL numberUnit at units)
          in snd (Traversable.mapAccumL numberFlip (0 :: Natural.Type.Natural) flips)
       wins = Foldable.any StatedFlip.wins stated
       flipped won = GameEvent.CoinFlipped CoinFlipped.MkCoinFlipped {CoinFlipped.flipper = flipper, CoinFlipped.won = won}
@@ -171,9 +174,9 @@ landedCoins reflip flipper owned stated flips =
       outcome (call, face) = (face, maybe (if wins then Just True else Nothing) (\called -> Just (wins || face == called)) call)
       -- Every unit of every flip, which is what the flipper keeps one coin of.
       thrown = do
-        (_, units) <- flips
+        ((member, _), units) <- flips
         (_, faces) <- units
-        pure faces
+        pure (member, faces)
       keeping place units = case units of
         [] -> pure []
         (call, faces) : rest -> do
@@ -181,32 +184,32 @@ landedCoins reflip flipper owned stated flips =
           fmap ((call, Maybe.fromMaybe face (Coin.statedFace stated)) :) (keeping (place + 1) rest)
       keepingFlips place held = case held of
         [] -> pure []
-        (ignored, units) : rest -> do
+        ((member, ignored), units) : rest -> do
           kept <- keeping place units
           -- Two coins tied for the lowest can be a won flip and a lost one, so
           -- CR 706.6's "the player chooses" is asked of them
           -- (Dice.ignoreLowest), each shown with its flip's event.
-          survivors <- Dice.ignoreLowest flipper (toInteger . resultOfFace . fst) snd (\(face, won) -> (resultOfFace face, flipper, [flipped won], [])) ignored (fmap outcome kept)
-          fmap (survivors :) (keepingFlips (place + List.genericLength units) rest)
+          survivors <- Throwing.throwingFor member $ Dice.ignoreLowest flipper (toInteger . resultOfFace . fst) snd (\(face, won) -> (resultOfFace face, flipper, [flipped won], [])) ignored (fmap outcome kept)
+          fmap ((member, survivors) :) (keepingFlips (place + List.genericLength units) rest)
    in LandedThrow.MkLandedThrow
         { LandedThrow.showing = shown (fmap fst coins),
           LandedThrow.offers = do
             again <- maybe (pure Nothing) (\faces -> reflip flipper faces places) (NonEmpty.nonEmpty (fmap fst coins))
             case again of
-              Nothing -> pure (False, landedCoins reflip flipper owned stated flips)
+              Nothing -> pure (False, landedCoins reflip flipper stated flips)
               Just place -> do
                 face <- Game.ask Prompt.FlipCoin
-                (_, settled) <- LandedThrow.offers (landedCoins reflip flipper owned stated (reflipped place face))
+                (_, settled) <- LandedThrow.offers (landedCoins reflip flipper stated (reflipped place face))
                 pure (True, settled),
           LandedThrow.keep = do
             survivors <- keepingFlips (0 :: Natural.Type.Natural) flips
-            let showing' = shown (Foldable.concatMap (fmap fst) survivors)
-            pure (showing', pure (showing', fmap (fmap (\(face, won) -> (face, wins, flipped won))) survivors))
+            let showing' = shown (Foldable.concatMap (\(member, kept) -> fmap ((,) member . fst) kept) survivors)
+            pure (showing', pure (showing', fmap (fmap (\(face, won) -> (face, wins, flipped won)) . snd) survivors))
         }
 
 -- The face kept of one unit's coins (Krark's Thumb's "ignore one"), the one at
--- this place among everything its flipper threw at once.
-keepCoin :: PlayerId.PlayerId -> [[CoinFace.CoinFace]] -> Natural.Type.Natural -> [CoinFace.CoinFace] -> Game.Type.Game CoinFace.CoinFace
+-- this place among everything its flipper threw at once, each beside its member.
+keepCoin :: PlayerId.PlayerId -> [(Maybe Recipient.Recipient, [CoinFace.CoinFace])] -> Natural.Type.Natural -> [CoinFace.CoinFace] -> Game.Type.Game CoinFace.CoinFace
 keepCoin flipper thrown place faces =
   -- CR 705.1 designates exactly two sides, so the coins that came up carry at
   -- most two distinct answers and every face this prompt is raised with is one a

@@ -1797,7 +1797,7 @@ data CopiableReading
   | -- The stamp is the copiable values.
     Snapshot PC.ProjectedCharacteristics
   | -- The stamp is a set of halves, rebuilt against this object's own
-    -- designations (derivesFromCopiedHalves).
+    -- designations (Game.derivesFromCopiedHalves).
     Rebuilt PC.ProjectedCharacteristics (Maybe (Face.Face Card.Type.Card))
 
 -- The CopiableReading of the object `oid` names.
@@ -1808,7 +1808,7 @@ copiableReadingOf oid gs =
          in case stampedSnapshotOf layered of
               _ | Facing.isFaceDown (Object.facing obj) -> Printed face
               Just stamp
-                | derivesFromCopiedHalves obj stamp -> Rebuilt stamp face
+                | Game.derivesFromCopiedHalves obj stamp -> Rebuilt stamp face
                 | otherwise -> Snapshot stamp
               Nothing -> Printed face
    in case Game.lookupObject oid gs of
@@ -1829,29 +1829,10 @@ lockedHalvesOf oid gs = Maybe.fromMaybe Set.empty $ do
   Monad.guard (Object.zone obj == Zone.Battlefield)
   Card.lockedPositions (Object.unlockedHalves obj) <$> Game.halvesOf oid gs
 
--- CR 709.5 / 709.5c: is this object's copiable rules text a set of HALVES it
--- copied, to be read against its own unlocked designations? The one fork
--- copiableSnapshotOf above makes, so no reader has to know it exists.
---
--- The BATTLEFIELD conjunct is Game.resolveFaceFor's own, which is what makes the
--- two agree: only there do CR 709.5c's designations exist for the subtraction to
--- read, so a card in a graveyard that became a copy of a Room keeps reading the
--- frozen snapshot, which is CR 709.4's combined view of the copied card.
---
--- The second disjunct is a spell cast as one of its stamp's halves, or as its
--- Adventure or Omen half (CR 709.3b, 716.3b, 721.3b): it has only that half's
--- characteristics, which Game.resolveFaceFor hands the seed.
---
--- `obj` is the object as stored, and `snapshot` its stampedSnapshotOf.
-derivesFromCopiedHalves :: Object.Object -> PC.ProjectedCharacteristics -> Bool
-derivesFromCopiedHalves obj snapshot =
-  (Maybe.isJust (PC.halves snapshot) && Object.zone obj == Zone.Battlefield)
-    || Maybe.isJust (Game.copiedHalfOf obj)
-
 -- CR 707.3's raw stamp: what Parun.Engine.Resolve and Parun.Engine.Event.Core wrote to
 -- Binding.copyOf, or a conjured duplicate carries (Game.copyStampOf), before
 -- rule 709.5's question is asked of it. The projection's ONE read of that
--- binding, and only copiableSnapshotOf and derivesFromCopiedHalves
+-- binding, and only copiableSnapshotOf and Game.derivesFromCopiedHalves
 -- above call it; Parun.Engine.Game.copiableOf makes the other read in the
 -- engine, off the object it already holds.
 --
@@ -2846,7 +2827,7 @@ manaCostColors mc = case mc of
 --
 -- Empty of exclusions at every priority window, so outside an entry loop this is
 -- the battlefield. Three layer walks read it -- this module's static-ability gather,
--- its CR 305.7 set-subtype scan and its layer-2 control grants -- which together
+-- its CR 305.7 scan (anySetsLandSubtype) and its layer-2 control grants -- which together
 -- are every place a permanent's own static ability becomes a continuous effect.
 -- All three read that ability list through staticAbilitiesOf, so a copy's rules
 -- text reaches each of them (CR 707.2a). Only the FIRST has an observer: Parun.ReplacementSpec's "a Wood Elemental
@@ -2889,7 +2870,7 @@ prohibitionStands gs source affected =
 -- classification -- one question, asked by each of gatherGiven's static-ability
 -- walks that HAS a CR 113.6 default to fall back on and by the two battlefield
 -- walks beside them
--- (setLandSubtypeEffectsGiven and controlGrants), so a permanent's printed
+-- (textChangeStaticsGiven and controlGrants), so a permanent's printed
 -- ability cannot become a continuous effect through one of those three and not
 -- the others.
 --
@@ -3069,7 +3050,7 @@ data ControlGrant = MkControlGrant
 -- to supply CR 109.5's "you", so a controlGrants that consulted the layers would
 -- be mutually recursive with it. That is why controlNames below reads copiable
 -- values rather than the projection, and why no CR 305.7 gate is applied here.
--- Hoisted for the same reason setLandSubtypeEffects is: `controls` calls
+-- Hoisted because `controls` calls
 -- controllerOf once per battlefield object.
 --
 -- The ability list is staticAbilitiesOf, so a copy's control-granting text is
