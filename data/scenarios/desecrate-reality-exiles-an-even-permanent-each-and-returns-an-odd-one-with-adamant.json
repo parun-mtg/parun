@@ -1,0 +1,238 @@
+{
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Wastes",
+      "label": "w1",
+      "ready": true
+     },
+     {
+      "card": "Wastes",
+      "label": "w2",
+      "ready": true
+     },
+     {
+      "card": "Wastes",
+      "label": "w3",
+      "ready": true
+     },
+     {
+      "card": "Island",
+      "label": "i1",
+      "ready": true
+     },
+     {
+      "card": "Island",
+      "label": "i2",
+      "ready": true
+     },
+     {
+      "card": "Island",
+      "label": "i3",
+      "ready": true
+     },
+     {
+      "card": "Island",
+      "label": "i4",
+      "ready": true
+     }
+    ],
+    "hand": [
+     {
+      "card": "Desecrate Reality",
+      "label": "spell"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "graveyard": [
+     {
+      "card": "Gray Ogre",
+      "label": "ogre"
+     },
+     {
+      "card": "Grizzly Bears",
+      "label": "gybears"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Grizzly Bears",
+      "label": "bbears"
+     },
+     {
+      "card": "Forest",
+      "label": "bforest"
+     },
+     {
+      "card": "Hill Giant",
+      "label": "bgiant"
+     }
+    ],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "carol",
+    "battlefield": [
+     {
+      "card": "Air Elemental",
+      "label": "cair"
+     },
+     {
+      "card": "Goblin Piker",
+      "label": "cpiker"
+     }
+    ],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "description": "CR 601.2c / 202.3: one even-mana-value target per opponent, and three colorless mana spent returns an odd card from your graveyard",
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$spell",
+     "targetsBySlot": {
+      "target#player1": [
+       "$bbears"
+      ],
+      "target#player2": [
+       "$cpiker"
+      ]
+     },
+     "mana": [
+      "$w1",
+      "$w2",
+      "$w3",
+      "$i1",
+      "$i2",
+      "$i3",
+      "$i4"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "carol",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Grizzly Bears",
+     "count": 1,
+     "player": "bob",
+     "zone": "Exile"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Goblin Piker",
+     "count": 1,
+     "player": "carol",
+     "zone": "Exile"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Gray Ogre",
+     "count": 1,
+     "player": "alice",
+     "zone": "Battlefield"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Grizzly Bears",
+     "count": 0,
+     "player": "alice",
+     "zone": "Battlefield"
+    }
+   }
+  }
+ ]
+}

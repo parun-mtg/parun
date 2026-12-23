@@ -1,0 +1,80 @@
+{
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Loyal Drake"
+     },
+     {
+      "card": "Gray Ogre",
+      "label": "cmdr",
+      "ready": true,
+      "commander": true
+     }
+    ],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "description": "CR 903.3d / 603.4: Loyal Drake's Lieutenant trigger draws only with your commander on your battlefield",
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "Attack": []
+   }
+  },
+  {
+   "turn": 1,
+   "step": "EndOfCombat",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Island",
+     "count": 1,
+     "player": "alice",
+     "zone": "Hand"
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,213 @@
+{
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Commodore Guff",
+      "label": "guff",
+      "counters": [
+       {
+        "key": {
+         "type": "Loyalty"
+        },
+        "value": 5
+       }
+      ]
+     },
+     {
+      "card": "Jace Beleren",
+      "label": "jace",
+      "counters": [
+       {
+        "key": {
+         "type": "Loyalty"
+        },
+        "value": 3
+       }
+      ]
+     }
+    ],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Ajani Goldmane",
+      "label": "ajani",
+      "counters": [
+       {
+        "key": {
+         "type": "Loyalty"
+        },
+        "value": 4
+       }
+      ]
+     }
+    ],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "description": "CR 606.3 / 608.2h: Commodore Guff's end-step counter goes on another planeswalker, his +1 makes a Wizard, and his -3 draws and burns X",
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$guff",
+     "ability": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Counters": {
+     "object": "$guff",
+     "kind": {
+      "type": "Loyalty"
+     },
+     "count": 2
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Island",
+     "count": 2,
+     "player": "alice",
+     "zone": "Hand"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Life": {
+     "player": "bob",
+     "life": 18
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Life": {
+     "player": "alice",
+     "life": 20
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "EndStep",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "EndStep",
+   "player": "alice",
+   "check": {
+    "Counters": {
+     "object": "$jace",
+     "kind": {
+      "type": "Loyalty"
+     },
+     "count": 4
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "EndStep",
+   "player": "alice",
+   "check": {
+    "Counters": {
+     "object": "$guff",
+     "kind": {
+      "type": "Loyalty"
+     },
+     "count": 2
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "EndStep",
+   "player": "alice",
+   "check": {
+    "Counters": {
+     "object": "$ajani",
+     "kind": {
+      "type": "Loyalty"
+     },
+     "count": 4
+    }
+   }
+  }
+ ]
+}
