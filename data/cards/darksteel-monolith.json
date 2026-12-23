@@ -1,0 +1,49 @@
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "Indestructible"
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 8
+        }
+      ],
+      "name": "Darksteel Monolith",
+      "oracleText": "Indestructible\nOnce each turn, you may pay {0} rather than pay the mana cost for a colorless spell you cast from your hand.",
+      "playerAbilities": [
+        {
+          "effect": {
+            "type": "PayRatherThanManaCost",
+            "value": {
+              "from": "Hand",
+              "limit": "OnceEachTurn",
+              "spells": {
+                "type": "Measures",
+                "value": {
+                  "comparison": "Exactly",
+                  "measure": "ColorCount",
+                  "operand": {
+                    "type": "Literal",
+                    "value": 0
+                  }
+                }
+              }
+            }
+          },
+          "scope": {
+            "type": "You"
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Artifact"
+        ]
+      }
+    }
+  ]
+}

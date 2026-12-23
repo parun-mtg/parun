@@ -1,0 +1,189 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Variable"
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        }
+      ],
+      "name": "Tempt with Vengeance",
+      "oracleText": "Tempting offer — Create X 1/1 red Elemental creature tokens with haste. Each opponent may create X 1/1 red Elemental creature tokens with haste. For each opponent who does, create X 1/1 red Elemental creature tokens with haste.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "Create",
+                    "value": {
+                      "card": {
+                        "faces": [
+                          {
+                            "colorIndicator": [
+                              "Red"
+                            ],
+                            "keywords": [
+                              {
+                                "type": "Haste"
+                              }
+                            ],
+                            "name": "Elemental Token",
+                            "power": {
+                              "type": "Literal",
+                              "value": 1
+                            },
+                            "toughness": {
+                              "type": "Literal",
+                              "value": 1
+                            },
+                            "typeLine": {
+                              "subtypes": [
+                                "Elemental"
+                              ],
+                              "types": [
+                                "Creature"
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      "quantity": {
+                        "type": "InSlot",
+                        "value": "X"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "effects": [
+                  {
+                    "type": "ForEach",
+                    "value": {
+                      "body": [
+                        {
+                          "type": "Create",
+                          "value": {
+                            "card": {
+                              "faces": [
+                                {
+                                  "colorIndicator": [
+                                    "Red"
+                                  ],
+                                  "keywords": [
+                                    {
+                                      "type": "Haste"
+                                    }
+                                  ],
+                                  "name": "Elemental Token",
+                                  "power": {
+                                    "type": "Literal",
+                                    "value": 1
+                                  },
+                                  "toughness": {
+                                    "type": "Literal",
+                                    "value": 1
+                                  },
+                                  "typeLine": {
+                                    "subtypes": [
+                                      "Elemental"
+                                    ],
+                                    "types": [
+                                      "Creature"
+                                    ]
+                                  }
+                                }
+                              ]
+                            },
+                            "creator": {
+                              "type": "InSlot",
+                              "value": "taker"
+                            },
+                            "quantity": {
+                              "type": "InSlot",
+                              "value": "X"
+                            }
+                          }
+                        },
+                        {
+                          "type": "Create",
+                          "value": {
+                            "card": {
+                              "faces": [
+                                {
+                                  "colorIndicator": [
+                                    "Red"
+                                  ],
+                                  "keywords": [
+                                    {
+                                      "type": "Haste"
+                                    }
+                                  ],
+                                  "name": "Elemental Token",
+                                  "power": {
+                                    "type": "Literal",
+                                    "value": 1
+                                  },
+                                  "toughness": {
+                                    "type": "Literal",
+                                    "value": 1
+                                  },
+                                  "typeLine": {
+                                    "subtypes": [
+                                      "Elemental"
+                                    ],
+                                    "types": [
+                                      "Creature"
+                                    ]
+                                  }
+                                }
+                              ]
+                            },
+                            "quantity": {
+                              "type": "InSlot",
+                              "value": "X"
+                            }
+                          }
+                        }
+                      ],
+                      "ref": {
+                        "type": "Players",
+                        "value": {
+                          "players": {
+                            "type": "EachInSlot",
+                            "value": "thoseWhoMay"
+                          }
+                        }
+                      },
+                      "slot": "taker"
+                    }
+                  }
+                ],
+                "optionality": {
+                  "type": "Optional",
+                  "value": {
+                    "type": "Relative",
+                    "value": "Opponent"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Sorcery"
+        ]
+      }
+    }
+  ]
+}

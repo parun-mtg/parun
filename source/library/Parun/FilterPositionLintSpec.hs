@@ -904,7 +904,7 @@ offersColorless :: Value.Value -> Bool
 offersColorless = (> 0) . occurrences (Value.String (String.MkString (Text.pack "OrColorless")))
 
 -- Whether this encoding offers colorless and reads the choice anywhere but a
--- bare protection or hexproof quality: every reader of Object.chosenColors is
+-- bare protection or hexproof quality: every reader of ObjectChoices.colors is
 -- tagged with a name holding "ChosenColor".
 colorlessOffends :: Value.Value -> Bool
 colorlessOffends value =

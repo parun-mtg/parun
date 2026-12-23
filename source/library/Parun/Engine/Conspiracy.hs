@@ -68,7 +68,7 @@ isFaceDownConspiracy oid gs =
 -- zone, turn it face down and secretly choose a card name", for a conspiracy
 -- its owner has just put there (CR 315.2); CR 702.106f's double agenda chooses
 -- two different names the same way. The names are written to
--- Object.chosenNames, which Filter.HasChosenName reads off the source, so CR
+-- ObjectChoices.names, which Filter.HasChosenName reads off the source, so CR
 -- 702.106d's linked ability sees this choice and no other.
 --
 -- The names are in no seat's view (Parun.Engine.Driver.seated), so a later

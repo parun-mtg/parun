@@ -3,6 +3,7 @@
 module Parun.Json.ObjectSpec where
 
 import qualified Control.Applicative as Applicative
+import qualified Control.Monad as Monad
 import qualified Data.ByteString.Builder as Builder
 import qualified Data.Char as Char
 import qualified Data.Text as Text
@@ -52,6 +53,20 @@ spec s = Spec.describe s "Parun.Json.Object" $ do
 
     Spec.it s "fails with only comma" $ do
       Spec.assertEq s (Zepto.parseMaybe (Object.decode p) (Text.pack "{,}")) Nothing
+
+  Spec.describe s "decodeKeyed" $ do
+    let digits = Applicative.some $ Zepto.satisfy Char.isDigit
+        skip = Monad.void (Zepto.takeWhile Char.isAlpha)
+        p = Object.decodeKeyed skip (\key -> if key == Text.pack "b" then Just digits else Nothing)
+
+    Spec.it s "keeps only the members their key picks a parser for" $ do
+      Spec.assertEq s (Zepto.parseMaybe p (Text.pack "{ \"a\" : x , \"b\" : 2 , \"c\":y }")) . Just $ object [("b", "2")]
+
+    Spec.it s "succeeds with every member passed over" $ do
+      Spec.assertEq s (Zepto.parseMaybe p (Text.pack "{\"a\":x}")) . Just $ object []
+
+    Spec.it s "fails when a picked member's parser does" $ do
+      Spec.assertEq s (Zepto.parseMaybe p (Text.pack "{\"b\":x}")) Nothing
 
   Spec.describe s "encode" $ do
     let b = Builder.integerDec

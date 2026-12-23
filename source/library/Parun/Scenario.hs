@@ -154,6 +154,7 @@ import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.Move as Move
 import qualified Parun.Types.NamesAre as NamesAre
 import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.ObjectView as ObjectView
@@ -1346,19 +1347,20 @@ answerDedicated decider asked =
               announce = do
                 found <- takeForSource gs key named
                 case found of
-                  Just (index, Timed.MkTimed {Timed.entry = Entry.Do verb@(Move.ChooseTargets chosen)}) -> do
-                    knownSlots gs key verb asking chosen
-                    counts <- announceSlots key verb offered chosen
-                    forced <- forcedAnnouncement gs key verb offered chosen counts
-                    Monad.when forced (popAt key index)
-                    pure counts
-                  Just (index, Timed.MkTimed {Timed.entry = Entry.Refuse verb@(Move.ChooseTargets chosen)}) -> do
-                    knownSlots gs key verb asking chosen
-                    everyOffered <- offersAll gs offered chosen
-                    if everyOffered && countsOffered offered chosen
-                      then announceCounts key verb offered chosen
-                      else popAt key index >> announce
-                  Just (_, timed) -> failWith (Failure.MkUnexpectedPrompt key (Timed.entry timed) kind [])
+                  Just (index, timed) -> case Timed.entry timed of
+                    Entry.Do verb@(Move.ChooseTargets chosen) -> do
+                      knownSlots gs key verb asking chosen
+                      counts <- announceSlots key verb offered chosen
+                      forced <- forcedAnnouncement gs key verb offered chosen counts
+                      Monad.when forced (popAt key index)
+                      pure counts
+                    Entry.Refuse verb@(Move.ChooseTargets chosen) -> do
+                      knownSlots gs key verb asking chosen
+                      everyOffered <- offersAll gs offered chosen
+                      if everyOffered && countsOffered offered chosen
+                        then announceCounts key verb offered chosen
+                        else popAt key index >> announce
+                    entry -> failWith (Failure.MkUnexpectedPrompt key entry kind [])
                   Nothing -> unscheduled []
           announce
         -- Keyed by what is resolving, since two "may"s can share a moment: the
@@ -2879,8 +2881,8 @@ renderView gs asked viewIs =
           pid <- needPlayer
           oid <- needObject
           let seen = PlayerView.objectView pid gs oid
-              chosen = foldMap (Foldable.concatMap Map.toAscList . Map.elems . ObjectView.chosenNumberBy) seen
-              own = foldMap (Foldable.concatMap NonEmpty.toList . Map.elems . ObjectView.chosenNumber) seen
+              chosen = foldMap (Foldable.concatMap Map.toAscList . Map.elems . ObjectChoices.numberBy . ObjectView.chosen) seen
+              own = foldMap (Foldable.concatMap NonEmpty.toList . Map.elems . ObjectChoices.number . ObjectView.chosen) seen
           rows <- traverse (\(chooser, n) -> fmap (\l -> ReplyType.Array [ReplyType.Text (Label.unwrap l), ReplyType.Number (toInteger n)]) (labelOf chooser)) chosen
           pure (ReplyType.Array (rows <> fmap (\n -> ReplyType.Array [ReplyType.Null, ReplyType.Number (toInteger n)]) own))
 

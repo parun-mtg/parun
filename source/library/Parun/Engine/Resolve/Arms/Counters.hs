@@ -134,6 +134,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KindStep as KindStep
 import qualified Parun.Types.LandedThrow as LandedThrow
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.LoopPool as LoopPool
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManifestDread as ManifestDread.Type
@@ -354,10 +355,15 @@ putCounters resolving source controller legal chosen put@PutCounters.MkPutCounte
   -- player puts", and Promise of Loyalty's "each player puts", one placement
   -- per iteration. A putter naming nobody, or several where no printing
   -- writes one, puts nothing (Common.oneSeat).
+  --
+  -- One member's part of a loop's placement is put with every other's as the
+  -- pass ends (Common.poolFor), and binds nothing.
   gs <- State.get
   mCause <- traverse (State.gets . Event.resolvingCounterCause) (maybe (Just controller) (Common.oneSeat legal resolving source controller gs) mPutter)
-  placed <- case mCause of
-    Just cause
+  placed <- case (mCause, Scratch.loopPool (GameState.scratch gs)) of
+    (Just cause, Just (LoopPool.Counters earlier)) ->
+      [] <$ State.modify' (Common.setPool (Just (LoopPool.Counters (earlier <> Seq.fromList (fmap (fmap (Map.singleton cause)) placements)))))
+    (Just cause, _)
       | not (Foldable.null placements) -> do
           landed <- Event.simultaneously (Event.putCountersTogether totalAtMost cause placements)
           pure (filter ((> 0) . snd) (zip (fmap fst placements) (fmap Foldable.sum landed)))
@@ -466,7 +472,7 @@ putCounterOfEachKind resolving source controller legal chosen (PutCounterOfEachK
 -- and the names are stamped on the SOURCE, each under its chooser, so a later
 -- clause of the same resolution can read them (Ancient Vendetta, Petra Sphinx,
 -- Conundrum Sphinx's "the name they chose").
--- Object.chosenNames is the same store CR 614.1c's as-enters twin writes
+-- ObjectChoices.names is the same store CR 614.1c's as-enters twin writes
 -- (Parun.Engine.Event's EntryRewrite.ChooseCardNames arm), and
 -- Parun.Engine.Filter's HasChosenName is the one reader on the match side.
 --
@@ -1384,7 +1390,7 @@ proliferate source controller legal targeted =
         Nothing -> do
           outcome <- Event.applyReplacements (ProposedEvent.WouldPerform PlayerInstruction.Proliferate Nothing controller 1)
           Foldable.for_ (outcome >>= Replacement.asPerformed PlayerInstruction.Proliferate) $ \(_, times) ->
-            Monad.replicateM_ (Natural.toIntSaturating times) (Common.proliferateOnce source controller)
+            Common.inTurn (List.genericReplicate times (Common.proliferateOnce source controller))
         Just (AnotherCounter.EachKind (SlotStep.MkSlotStep slot step)) -> do
           gs <- State.get
           let (permanents, players) = inSlot slot

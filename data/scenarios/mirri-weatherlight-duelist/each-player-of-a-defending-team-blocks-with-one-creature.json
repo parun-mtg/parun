@@ -1,0 +1,140 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Mirri, Weatherlight Duelist",
+            "label": "mirri",
+            "ready": true
+          },
+          {
+            "attached": "mirri",
+            "card": "Lure"
+          }
+        ],
+        "name": "alice",
+        "team": 1
+      },
+      {
+        "battlefield": [],
+        "name": "bob",
+        "team": 1
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Grizzly Bears",
+            "label": "c1",
+            "ready": true
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "c2",
+            "ready": true
+          }
+        ],
+        "name": "carol",
+        "team": 2
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Hill Giant",
+            "label": "d1",
+            "ready": true
+          },
+          {
+            "card": "Hill Giant",
+            "label": "d2",
+            "ready": true
+          }
+        ],
+        "name": "dave",
+        "team": 2
+      }
+    ],
+    "sharedTeamTurns": true,
+    "step": "BeginningOfCombat"
+  },
+  "description": "CR 509.1b / 805.10d Mirri: in a team's combined block each opponent blocks with one creature of their own",
+  "note": "Lure asks every creature to block Mirri. Two of carol's are refused, one creature in all is too few (CR 509.1c), and one from each teammate is the maximum.",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$mirri"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseAttackTarget": "$carol"
+      },
+      "player": "alice",
+      "source": "$mirri",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "player": "carol",
+      "refuse": {
+        "Block": {
+          "$c1": [
+            "$mirri"
+          ],
+          "$c2": [
+            "$mirri"
+          ]
+        }
+      },
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "player": "carol",
+      "refuse": {
+        "Block": {
+          "$c1": [
+            "$mirri"
+          ]
+        }
+      },
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Block": {
+          "$c1": [
+            "$mirri"
+          ],
+          "$d1": [
+            "$mirri"
+          ]
+        }
+      },
+      "player": "carol",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Blockers": {
+          "attacker": "$mirri",
+          "blockers": [
+            "$c1",
+            "$d1"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 1
+    }
+  ]
+}

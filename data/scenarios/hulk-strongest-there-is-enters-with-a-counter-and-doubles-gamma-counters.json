@@ -157,20 +157,6 @@
       "turn": 2
     },
     {
-      "do": {
-        "Answer": {
-          "prompt": "OrderForEach",
-          "with": [
-            0,
-            1
-          ]
-        }
-      },
-      "player": "alice",
-      "step": "Upkeep",
-      "turn": 3
-    },
-    {
       "do": "Pass",
       "player": "alice",
       "step": "Upkeep",

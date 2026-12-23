@@ -480,7 +480,7 @@ exiledWatcherSpec s registry =
           Spec.assertEqWith s "CR 603.10a its trigger reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 1
 
 -- CR 607.2d: Zenos yae Galvus's record of the creature it chose
--- (Object.chosenObjects) is what its leave trigger reads, so the chosen
+-- (ObjectChoices.objects) is what its leave trigger reads, so the chosen
 -- creature and a twin matching it in every characteristic are two options
 -- (Parun.Engine.Interchangeable's namedByAnother). No prompt in the pool's
 -- scenarios elides between such a pair, so this asks the classifier directly;

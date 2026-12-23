@@ -284,7 +284,7 @@ data CostComponent keyword
     GainControl (Filter.Filter keyword)
   | -- | CR 702.174a as a cost / Scrapshooter: the paying player chooses an
     -- opponent to promise this gift to, recorded on the object the cost is on in
-    -- Object.chosenPlayers so that CR 400.7d's exception carries it to the
+    -- ObjectChoices.players so that CR 400.7d's exception carries it to the
     -- permanent the spell becomes.
     --
     -- The gift and nothing else: rule 702.174a fixes every word of this cost but

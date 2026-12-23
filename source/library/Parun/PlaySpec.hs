@@ -88,6 +88,7 @@ import qualified Parun.Types.MulliganDecision as MulliganDecision
 import qualified Parun.Types.MulliganOffer as MulliganOffer
 import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayOptions as PlayOptions
@@ -426,7 +427,7 @@ spec s registry = Spec.describe s "Play" $ do
         chosen seed = case played seed of
           Right (_, after) -> do
             chamber <- CastProhibitionSpec.enteredOne board after >>= (\x -> Game.Engine.lookupObject x after)
-            Just (Map.findWithDefault Map.empty Acquisition.Own (Object.chosenNames chamber), Game.Engine.referenceFaces after)
+            Just (Map.findWithDefault Map.empty Acquisition.Own (ObjectChoices.names (Object.chosen chamber)), Game.Engine.referenceFaces after)
           Left _ -> Nothing
         runs = fmap chosen [1 .. 32 :: Word.Word32]
         allowed = Set.fromList (fmap CardName.MkCardName [Text.pack "Goblin Piker", Text.pack "Cancel"])
@@ -468,7 +469,7 @@ spec s registry = Spec.describe s "Play" $ do
         chosen seed = case Identity.runIdentity (Except.runExceptT (State.evalStateT (Engine.runGameAsked answer board (S.cast S.alice oid >> Stack.resolveTop >> Engine.settleForPriority)) (S.seeded seed))) of
           Right (_, after) -> do
             entered <- CastProhibitionSpec.enteredOne board after >>= (\x -> Game.Engine.lookupObject x after)
-            Just (foldMap Map.toList (Map.lookup Acquisition.Own (Object.chosenNames entered)))
+            Just (foldMap Map.toList (Map.lookup Acquisition.Own (ObjectChoices.names (Object.chosen entered))))
           Left _ -> Nothing
         naming name = Just [(S.alice, Set.singleton (CardName.MkCardName (Text.pack name)))]
     Spec.assertEqWith s "each revealed nonland name, and only those" (Set.fromList (fmap chosen [1 .. 32 :: Word.Word32])) (Set.fromList [naming "Goblin Piker", naming "Cancel"])

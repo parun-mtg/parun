@@ -384,7 +384,10 @@ instructionGatePaid runSubgame resolving source controller legal gate = do
 -- Evocation's ruling of 2010-08-15), so once it stands reversed it is offered a
 -- last time with every announcement that adds mana withheld (Cast.castSpellWith's
 -- `bare`), to the same bound: withheld no sooner, since the player may yet mean
--- to pay. The scenarios wild-evocation-casts-*-unpaid-twice prove it.
+-- to pay. That asking also leaves out each answer the spell cannot be cast with,
+-- so a free gift its only target needs is promised
+-- (docs/decisions/whether-a-forced-cast-must-pay-an-optional-cost.md). The
+-- scenarios wild-evocation-casts-*-twice prove it.
 --
 -- `dropped` is the halves offerCast no longer offers.
 offerCastOnce :: Game.Type.Game Result.Result -> Filter.Context -> (ObjectId.ObjectId -> Filter.View -> Bool) -> Set.Set (ObjectId.ObjectId, CardName.CardName) -> [ObjectId.ObjectId] -> PlayerId.PlayerId -> CastObligation.CastObligation -> PermissionVerb.PermissionVerb -> Maybe PlayerId.PlayerId -> CastOffer.CastOffer -> Game.Type.Game OfferOutcome.OfferOutcome
@@ -609,7 +612,7 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
                 -- through. Parun.InvestigateSpec's "CR 118.8c an additional cost
                 -- another effect applies excuses the cast too" proves it.
                 let excused = Foldable.any ((\cost -> Cost.statesHiddenQuality (Cost.plusComponents (Cost.spellAdjustments (Cost.asSpellProjected caster oid proposed) (Cost.announcedRecords cost) Map.empty caster oid proposed) cost)) . CandidateCost.cost) candidates
-                 in Just (oid, name, candidates, excused, admitsAtValue, Cast.manaAnnounceable caster oid candidates proposed)
+                 in Just (oid, name, candidates, excused, admitsAtValue, Cast.announcementNarrows caster oid candidates proposed)
               else Nothing
       -- EVERY object the reference names, each contributing one entry per
       -- castable half (CR 709.3a) -- Shell of the Last Kappa's whole exiled pile
@@ -670,7 +673,7 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
       case optionality of
         CastObligation.Mandatory -> play
         CastObligation.Optional -> mayDo oid name play
-    Just (Right (oid, name, applied, excused, admitsAtValue, adding)) -> do
+    Just (Right (oid, name, applied, excused, admitsAtValue, narrows)) -> do
       let obligation = if excused then CastObligation.Optional else optionality
           cast = do
             stackBefore <- State.gets (TurnRegisters.stack . GameState.turn)
@@ -699,7 +702,7 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
                         PlayerControl.timestamp = stamp
                       }
               _ -> pure ()
-            pure (maybe (OfferOutcome.Reversed oid name (adding && obligation == CastObligation.Mandatory)) (OfferOutcome.Cast oid) spell)
+            pure (maybe (OfferOutcome.Reversed oid name (narrows && obligation == CastObligation.Mandatory)) (OfferOutcome.Cast oid) spell)
       case obligation of
         CastObligation.Mandatory -> cast
         CastObligation.Optional -> mayDo oid name cast
@@ -827,7 +830,7 @@ applyOneEffect runSubgame resolving source controller legal chosen effect = case
   Effect.MakeForetold payload -> Zones.makeForetold resolving source controller legal payload
   Effect.MakeWarped payload -> Zones.makeWarped resolving source controller legal payload
   Effect.Heal payload -> Zones.healArm resolving source controller legal payload
-  Effect.ForEach payload -> Zones.forEach (settleWith runSubgame) applyEffectWith memberOffers (announceWith runSubgame resolving source controller) runSubgame resolving source controller legal chosen payload
+  Effect.ForEach payload -> Zones.forEach (settleWith runSubgame) (Monad.void . Damage.dealBatch runPreventionRiders settleWith runSubgame) applyEffectWith memberOffers (announceWith runSubgame resolving source controller) runSubgame resolving source controller legal chosen payload
   Effect.ForEachNumber payload -> Zones.forEachNumber (settleWith runSubgame) applyLoopBody numberOffers (announceWith runSubgame resolving source controller) runSubgame resolving source controller legal chosen payload
   Effect.Repeat payload -> Zones.repeatArm applyLoopBody (instructionGatePaid runSubgame resolving source controller legal) runSubgame resolving source controller legal chosen payload
   Effect.RepeatIf payload -> Zones.repeatIf applyLoopBody runSubgame resolving source controller legal chosen payload

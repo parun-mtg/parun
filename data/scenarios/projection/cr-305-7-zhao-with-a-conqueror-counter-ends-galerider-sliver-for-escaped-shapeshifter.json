@@ -1,0 +1,101 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Zhao, the Moon Slayer",
+            "counters": [
+              {
+                "key": {
+                  "type": "Named",
+                  "value": "conqueror"
+                },
+                "value": 1
+              }
+            ],
+            "label": "zhao",
+            "ready": true
+          },
+          {
+            "card": "Ashaya, Soul of the Wild",
+            "counters": [
+              {
+                "key": {
+                  "type": "PlusOnePlusOne"
+                },
+                "value": 1
+              }
+            ],
+            "label": "ashaya",
+            "ready": true
+          },
+          {
+            "card": "Galerider Sliver",
+            "label": "sliver",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Escaped Shapeshifter",
+            "label": "shapeshifter",
+            "ready": true
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 305.7/611.3a Zhao strips a Galerider Sliver Ashaya made a land, so Escaped Shapeshifter sees no creature with flying",
+  "note": "The Sliver's effect starts in layer 6, after the layer-4 strip, so Bob's Shapeshifter must read a board where it never applied. Ashaya carries a +1/+1 counter because the strip leaves her a 0/0.",
+  "timeline": [
+    {
+      "check": {
+        "Keywords": {
+          "count": 0,
+          "keyword": {
+            "type": "Flying"
+          },
+          "object": "$shapeshifter"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Keywords": {
+          "count": 0,
+          "keyword": {
+            "type": "Flying"
+          },
+          "object": "$sliver"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Subtypes": {
+          "object": "$sliver",
+          "subtypes": [
+            "Mountain",
+            "Sliver"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

@@ -44,6 +44,7 @@ import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Snapshots as Snapshots
@@ -312,7 +313,7 @@ withoutAnnouncement before entry between closed =
         actionTops <- one (Scratch.actionTops . GameState.scratch)
         loopPicks <- one (Scratch.loopPicks . GameState.scratch)
         choosingLoops <- one (Scratch.choosingLoops . GameState.scratch)
-        pooledLosses <- one (Scratch.pooledLosses . GameState.scratch)
+        loopPool <- one (Scratch.loopPool . GameState.scratch)
         repeatPicks <- one (Bookkeeping.repeatPicks . GameState.bookkeeping)
         revealedTops <- mapOf GameState.revealedTops
         departedThisTurn <- setOf GameState.departedThisTurn
@@ -475,7 +476,7 @@ withoutAnnouncement before entry between closed =
                     Scratch.actionTops = actionTops,
                     Scratch.loopPicks = loopPicks,
                     Scratch.choosingLoops = choosingLoops,
-                    Scratch.pooledLosses = pooledLosses,
+                    Scratch.loopPool = loopPool,
                     Scratch.throwing = throwing,
                     Scratch.rethrowRequested = rethrowRequested,
                     Scratch.thrownBeside = thrownBeside,
@@ -618,7 +619,8 @@ objectsWith before entry between =
 -- keeps each side's own field: CR 508.1f taps or CR 508.1g exerts an attacker,
 -- and the toll's window may tap that same creature for mana (Springleaf Drum's
 -- "Tap an untapped creature you control"). CombatCostSpec's "Reversal at a
--- combat toll" group is the proof. Each field is a whole-value leaf.
+-- combat toll" group is the proof. Each field is a whole-value leaf,
+-- and each of `Object.chosen`'s fields is one too.
 --
 -- `tapped` is a leaf the window's stretches are read for too: where both sides
 -- changed it, the window's kept tap or untap came after the undone side's, so
@@ -667,15 +669,15 @@ objectWith before entry between closed =
         counters <- tally (Object.counters before) (Object.counters entry) (Object.counters closed)
         counterTimestamps <- field Object.counterTimestamps
         attachedTo <- field Object.attachedTo
-        chosenColors <- field Object.chosenColors
-        chosenColorless <- field Object.chosenColorless
-        chosenSubtype <- field Object.chosenSubtype
-        chosenCardType <- field Object.chosenCardType
-        chosenNames <- field Object.chosenNames
-        chosenPlayers <- field Object.chosenPlayers
-        chosenNumber <- field Object.chosenNumber
-        chosenNumberBy <- field Object.chosenNumberBy
-        chosenObjects <- field Object.chosenObjects
+        chosenColors <- field (ObjectChoices.colors . Object.chosen)
+        chosenColorless <- field (ObjectChoices.colorless . Object.chosen)
+        chosenSubtype <- field (ObjectChoices.subtype . Object.chosen)
+        chosenCardType <- field (ObjectChoices.cardType . Object.chosen)
+        chosenNames <- field (ObjectChoices.names . Object.chosen)
+        chosenPlayers <- field (ObjectChoices.players . Object.chosen)
+        chosenNumber <- field (ObjectChoices.number . Object.chosen)
+        chosenNumberBy <- field (ObjectChoices.numberBy . Object.chosen)
+        chosenObjects <- field (ObjectChoices.objects . Object.chosen)
         timestamp <- field Object.timestamp
         face <- field Object.face
         turnedOverAt <- field Object.turnedOverAt
@@ -753,15 +755,18 @@ objectWith before entry between closed =
               Object.counters = counters,
               Object.counterTimestamps = counterTimestamps,
               Object.attachedTo = attachedTo,
-              Object.chosenColors = chosenColors,
-              Object.chosenColorless = chosenColorless,
-              Object.chosenSubtype = chosenSubtype,
-              Object.chosenCardType = chosenCardType,
-              Object.chosenNames = chosenNames,
-              Object.chosenPlayers = chosenPlayers,
-              Object.chosenNumber = chosenNumber,
-              Object.chosenNumberBy = chosenNumberBy,
-              Object.chosenObjects = chosenObjects,
+              Object.chosen =
+                ObjectChoices.MkObjectChoices
+                  { ObjectChoices.colors = chosenColors,
+                    ObjectChoices.colorless = chosenColorless,
+                    ObjectChoices.subtype = chosenSubtype,
+                    ObjectChoices.cardType = chosenCardType,
+                    ObjectChoices.names = chosenNames,
+                    ObjectChoices.players = chosenPlayers,
+                    ObjectChoices.number = chosenNumber,
+                    ObjectChoices.numberBy = chosenNumberBy,
+                    ObjectChoices.objects = chosenObjects
+                  },
               Object.timestamp = timestamp,
               Object.face = face,
               Object.turnedOverAt = turnedOverAt,

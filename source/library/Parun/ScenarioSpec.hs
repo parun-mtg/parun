@@ -1107,18 +1107,18 @@ scenarioCase s registry path =
         -- cabal sdist packs a ustar archive, whose name field holds 100 bytes.
         Spec.assertBool s (ByteString.length (Encoding.encodeUtf8 (Text.pack name)) <= 100) (path <> ": a file name of at most 100 bytes")
         bytes <- ByteString.readFile path
-        case Encoding.Extra.decodeUtf8 bytes of
+        -- Parsed once, for the schema and the codec both.
+        case Encoding.Extra.decodeUtf8 bytes >>= Common.parse of
           Left problem -> Spec.assertFailure s (path <> ": " <> Text.unpack problem)
-          Right contents -> case Common.parse contents of
-            Left problem -> Spec.assertFailure s (path <> ": " <> Text.unpack problem)
-            Right value -> Spec.assertEqWith s (path <> ": matches the scenario schema") (Validate.validate scenarioSchema value) []
-        case Load.parse bytes of
-          Left problem -> Spec.assertFailure s (path <> ": " <> Text.unpack problem)
-          Right scenario -> do
-            result <- Scenario.run registry scenario
-            case result of
-              Left failure -> Spec.assertFailure s (path <> ": " <> Text.unpack (Scenario.Type.description scenario) <> ": " <> S.renderFailure failure)
-              Right _ -> pure ()
+          Right value -> do
+            Spec.assertEqWith s (path <> ": matches the scenario schema") (Validate.validate scenarioSchema value) []
+            case Codec.decode Codec.Scenario.codec value of
+              Left problem -> Spec.assertFailure s (path <> ": " <> Text.unpack problem)
+              Right scenario -> do
+                result <- Scenario.run registry scenario
+                case result of
+                  Left failure -> Spec.assertFailure s (path <> ": " <> Text.unpack (Scenario.Type.description scenario) <> ": " <> S.renderFailure failure)
+                  Right _ -> pure ()
 
 -- One scenario decoded and run, failing the case if it will not decode.
 

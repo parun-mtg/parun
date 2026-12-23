@@ -21,7 +21,7 @@ import qualified Parun.Web.Manabrew.Host as Host
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "WebManabrewHost" $ do
-  let fresh = Host.MkHost {Host.registry = registry, Host.formats = Map.singleton (Text.pack "commander") commander, Host.match = Nothing}
+  let fresh = Host.MkHost {Host.registry = registry, Host.formats = Map.singleton (Text.pack "commander") commander, Host.match = Nothing, Host.unread = []}
       calls host name = Host.call host (Text.pack name)
       ran host name args = fst <$> calls host name args
       failure = either Text.unpack (const "nothing thrown")
@@ -65,6 +65,12 @@ spec s registry = Spec.describe s "WebManabrewHost" $ do
     Spec.assertEqWith s "start" (failure refused) "Nonesuch: no card is named Nonesuch"
     fine <- ran fresh "validate" [match []]
     Spec.assertEqWith s "a playable match" (fmap (at ["valid"]) fine) (Right (Just (Value.boolean True)))
+  Spec.it s "the card pool is read ahead a slice at a time, until none is left" $ do
+    let slices host = do
+          (answer, next) <- calls host "ahead" []
+          fmap ((answer, Foldable.length (Host.unread next)) :) (if answer == Right (Value.boolean True) then slices next else pure [])
+    read' <- slices fresh {Host.unread = replicate 250 (Left Text.empty)}
+    Spec.assertEqWith s "more to read, and how much" read' [(Right (Value.boolean True), 150), (Right (Value.boolean True), 50), (Right (Value.boolean False), 0)]
   Spec.it s "what Parun can't play as asked is refused, not played otherwise" $ do
     let thrown changes = failure <$> ran fresh "start" [match changes]
     reasons <-

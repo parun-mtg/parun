@@ -779,7 +779,7 @@ data Effect card ability
     -- (Parun.Types.KindStep).
     Proliferate (Maybe AnotherCounter.AnotherCounter)
   | -- | CR 201.4 via CR 608.2c: the players the payload's PlayerRef names each
-    -- choose a card name, written to Object.chosenNames on the resolving object
+    -- choose a card name, written to ObjectChoices.names on the resolving object
     -- (Ancient Vendetta, Petra Sphinx). The Filter is CR 201.4a's restriction,
     -- carried to the prompt for the answerer to obey;
     -- Parun.Interpreter.policingCardNames is what judges the answer, the engine

@@ -47,7 +47,6 @@ import qualified Parun.Exceptions.MissingRoot as MissingRoot
 import qualified Parun.Extra.Encoding as Encoding.Extra
 import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Text as Text.Extra
-import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Slug as Slug
@@ -72,9 +71,9 @@ data Registry m = MkRegistry
     cards :: m (Either InvalidCorpus.InvalidCorpus [Card.Card]),
     -- | `cards`, each read only as far as its characteristics
     -- (Parun.Codec.Card.decodeCharacteristics), for a question
-    -- Parun.Engine.Filter.readsCharacteristicsOnly says they answer: CR
-    -- 612.7's, which reads every card. A registry with no cheaper reading
-    -- answers `cards`.
+    -- Parun.Engine.Filter.readsCharacteristicsOnly says they answer, such as
+    -- CR 612.7's or CR 201.4a's, which read every card. A registry with no
+    -- cheaper reading answers `cards`.
     characteristics :: m (Either InvalidCorpus.InvalidCorpus [Card.Card]),
     -- | The pool's cards' printings, which a deck list naming a printing
     -- reads (#4118). Data rather than a lookup in m: the table is read whole
@@ -158,9 +157,16 @@ loadDefault dataRoot = do
   fmap (withCharacteristics root (fmap (fmap parseCharacteristics) files)) (defaultRegistry dataRoot (fmap (fmap parseCard) files))
 
 -- The registry answering `characteristics` from the files given, each parsed
--- by 'parseCharacteristics', as 'registryOver' answers `cards` from its own.
+-- by 'parseCharacteristics', or InvalidCorpus naming each that will not parse.
+-- Two cards owning one name go unreported, unlike in 'registryOver', since the
+-- index that finds them would add seconds in a browser.
 withCharacteristics :: (Applicative m) => FilePath -> [(FilePath, Either Text.Text Card.Card)] -> Registry m -> Registry m
-withCharacteristics root loaded registry = registry {characteristics = cards (registryOver root loaded)}
+withCharacteristics root loaded registry =
+  registry
+    { characteristics = pure $ case unparsed loaded of
+        [] -> Right (Maybe.mapMaybe referenceCard loaded)
+        problems -> Left InvalidCorpus.MkInvalidCorpus {InvalidCorpus.root = root, InvalidCorpus.problems = problems}
+    }
 
 -- The printing table a file holds.
 loadPrintings :: FilePath -> IO (Either Text.Text PrintingTable.PrintingTable)
@@ -268,15 +274,18 @@ slugFor = Slug.fromText . CardName.unwrap
 index :: [(FilePath, Either Text.Text Card.Card)] -> Either [String] (Map.Map Slug.Slug Card.Card)
 index loaded =
   let parsed = Maybe.mapMaybe (\entry -> case entry of (path, Right card) -> Just (path, card); _ -> Nothing) loaded
-      unparsed = Maybe.mapMaybe (\entry -> case entry of (path, Left reason) -> Just (path <> ": " <> Text.unpack reason); _ -> Nothing) loaded
       claimed = claims parsed
       answer claimants = case (Map.toList (owners claimants), Map.toList (alternatives claimants)) of
         ([(_, card)], _) -> Just card
         ([], [(_, card)]) -> Just card
         _ -> Nothing
-   in case unparsed <> ambiguities parsed of
+   in case unparsed loaded <> ambiguities parsed of
         [] -> Right (Map.mapMaybe answer claimed)
         problems -> Left problems
+
+-- Each file that would not parse, with why.
+unparsed :: [(FilePath, Either Text.Text Card.Card)] -> [String]
+unparsed = Maybe.mapMaybe (\entry -> case entry of (path, Left reason) -> Just (path <> ": " <> Text.unpack reason); _ -> Nothing)
 
 -- Who claims one name: the cards owning it and the cards holding it only as an
 -- alternative, each by path, with every face of a path that claims it.
@@ -335,17 +344,17 @@ cardPath root slug = root <> "/" <> Text.unpack (Slug.unwrap slug) <> ".json"
 -- keeping the two apart is what lets a root be read without a filename deciding
 -- what any of it answers for.
 parseCard :: ByteString.ByteString -> Either Text.Text Card.Card
-parseCard = parseWith (Codec.decode Card.codec)
+parseCard = parseWith (Common.parse Monad.>=> Codec.decode Card.codec)
 
 -- 'parseCard' read only as far as Card.decodeCharacteristics reads.
 parseCharacteristics :: ByteString.ByteString -> Either Text.Text Card.Card
 parseCharacteristics = parseWith Card.decodeCharacteristics
 
--- A card file's bytes decoded as UTF-8, parsed as JSON and read by `decode`.
-parseWith :: (Value.Value -> Either Text.Text Card.Card) -> ByteString.ByteString -> Either Text.Text Card.Card
+-- A card file's bytes decoded as UTF-8 and read by `decode`.
+parseWith :: (Text.Text -> Either Text.Text Card.Card) -> ByteString.ByteString -> Either Text.Text Card.Card
 parseWith decode bytes = do
   contents <- Encoding.Extra.decodeUtf8 bytes
-  Common.parse contents >>= decode
+  decode contents
 
 -- The slug a card's file is named for: its face names joined, slugified.
 --

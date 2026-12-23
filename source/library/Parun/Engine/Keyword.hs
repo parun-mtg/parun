@@ -7425,7 +7425,7 @@ offspring cost = paidTokenCopies (Keyword.Offspring cost) (Quantity.Literal 1) [
 --
 -- "The chosen player" is PlayerRef.ChosenPlayerOfBound over CR 113.7a's source
 -- slot, which reads this instance's promise off the permanent's
--- Object.chosenPlayers. Rule 702.174a's cost wrote that field on the SPELL and
+-- ObjectChoices.players. Rule 702.174a's cost wrote that field on the SPELL and
 -- CR 400.7d carries it to the permanent (Parun.Engine.Event.Core.changeZoneAttaching),
 -- which is why the seat survives a move that clears the spell's bindings.
 --

@@ -18,7 +18,7 @@ data Behold keyword = MkBehold
   { count :: Natural.Natural,
     whichObjects :: Filter.Filter keyword,
     -- | CR 601.2h: a subtype of this family the payer chooses before beholding,
-    -- written to Object.chosenSubtype for whichObjects' Filter.HasChosenSubtype
+    -- written to ObjectChoices.subtype for whichObjects' Filter.HasChosenSubtype
     -- and the spell's own to read (Celestial Reunion's "choose a creature type").
     -- A cast cost's alone: on an activation it would overwrite the source's own
     -- choice.

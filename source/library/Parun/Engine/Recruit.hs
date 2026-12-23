@@ -31,6 +31,7 @@ import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Event.Caused as Event
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Create as Event
+import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
@@ -203,5 +204,7 @@ recruit settle pid = do
   -- CR 701.70a's second sentence: one token, and only where a nonland card was
   -- discarded this way. A hand that held only lands, or no cards at all, creates
   -- nothing.
-  Monad.when (Foldable.any nonland moved) $
+  Monad.when (Foldable.any nonland moved) $ do
+    -- CR 603.8: the card is discarded before the token is created.
+    State.modify' Trigger.fileBoards
     Monad.void (Event.createTokens settle pid (NonEmpty.singleton (soldierToken, Nothing, 1)) Nothing TapState.Untapped Map.empty Nothing Set.empty)

@@ -66,13 +66,16 @@ common executable
   import: warnings
   ghc-options:
     -rtsopts
-    -with-rtsopts=-A64m
 
+  -- GHC keeps only the last -with-rtsopts, so each branch gives every option.
   -- The wasm RTS has no threaded way.
-  if !arch(wasm32)
+  if arch(wasm32)
+    ghc-options:
+      -with-rtsopts=-A64m
+  else
     ghc-options:
       -threaded
-      -with-rtsopts=-N
+      "-with-rtsopts=-A64m -N"
 
 -- Every module but the browser glue, in one library so that no layer waits for
 -- another to finish building, and in one directory, since Cabal looks for every
@@ -717,6 +720,8 @@ library
     Parun.Codec.Counter
     Parun.Codec.Counterability
     Parun.Codec.CounterabilitySpec
+    Parun.Codec.CounterCause
+    Parun.Codec.CounterCauseSpec
     Parun.Codec.CounterChange
     Parun.Codec.CounterChangeSpec
     Parun.Codec.CounterDestination
@@ -1363,6 +1368,8 @@ library
     Parun.Codec.LoopOrderSpec
     Parun.Codec.LoopPick
     Parun.Codec.LoopPickSpec
+    Parun.Codec.LoopPool
+    Parun.Codec.LoopPoolSpec
     Parun.Codec.LoopTally
     Parun.Codec.LoopTallySpec
     Parun.Codec.Loyalty
@@ -1549,6 +1556,7 @@ library
     Parun.Codec.NumberGuess
     Parun.Codec.NumberGuessSpec
     Parun.Codec.Object
+    Parun.Codec.ObjectChoices
     Parun.Codec.ObjectCount
     Parun.Codec.ObjectCountSpec
     Parun.Codec.ObjectDamage
@@ -3636,6 +3644,7 @@ library
     Parun.Types.LoopMembers
     Parun.Types.LoopOrder
     Parun.Types.LoopPick
+    Parun.Types.LoopPool
     Parun.Types.LoopTally
     Parun.Types.LoopTrail
     Parun.Types.LossCause
@@ -3753,6 +3762,7 @@ library
     Parun.Types.NumberFloor
     Parun.Types.NumberGuess
     Parun.Types.Object
+    Parun.Types.ObjectChoices
     Parun.Types.ObjectCount
     Parun.Types.ObjectDamage
     Parun.Types.ObjectId

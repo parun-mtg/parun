@@ -31,6 +31,7 @@ import qualified Parun.Engine.Event.Delayed as Event
 import qualified Parun.Engine.Event.Limit as Event
 import qualified Parun.Engine.Event.Move as Event
 import qualified Parun.Engine.Event.Record as Event
+import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Interchangeable.Mentions as Mentions
@@ -567,7 +568,7 @@ resolveSpellWith runSubgame oid = do
 -- rule 702.174b's effect targets nothing, and the one slot it reads is CR 113.7a's
 -- `self`, which Parun.Engine.Cast.castSpell stamps on the spell alongside the
 -- chosen seats -- Resolve.Slots' ChosenPlayerOfBound arm reads
--- Object.chosenPlayers off whatever that slot names.
+-- ObjectChoices.players off whatever that slot names.
 giftOnSpellResolution :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 giftOnSpellResolution runSubgame oid controller = do
   gs <- State.get
@@ -1445,7 +1446,9 @@ orElseLimbs cIdx orElse = NonEmpty.sort (cIdx :| Set.toList (Set.delete cIdx (Or
 -- No drain follows the bracket: a limb putting a land would leave Land
 -- Equilibrium's sacrifice (Resolve.Effect.runEntryEffects) for the next
 -- instruction's; no plain group in data/cards/ (2026-12-23) puts one.
--- Common.observeAction runs because CR 608.2f makes the group one action.
+-- Common.observeAction runs because CR 608.2f makes the group one action, and
+-- Trigger.fileBoards after it, each limb's own filing falling inside the open
+-- bracket.
 -- Unproven: Essence Filter destroying Control Magic gives it something to see,
 -- but its group is the spell's last action.
 --
@@ -1465,7 +1468,7 @@ foldActions settle step =
                 (action, rest) = List.splitAt (Foldable.length limbs) clauses,
             fmap fst action == limbs,
             Foldable.all (plain . snd) action -> do
-              acc2 <- Event.simultaneously (Event.together (Foldable.foldlM step acc action)) <* Common.observeAction settle Nothing
+              acc2 <- Event.simultaneously (Event.together (Foldable.foldlM step acc action)) <* Common.observeAction settle Nothing <* State.modify' Trigger.fileBoards
               go acc2 rest
         next : rest -> step acc next >>= (\x -> go x rest)
       plain limb =

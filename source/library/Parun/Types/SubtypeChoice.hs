@@ -11,7 +11,7 @@ import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 -- | The payload of Parun.Types.ChosenQuality's Subtype arm: which subtypes the
 -- chooser picks one of (CR 205.3), and which choice it is.
 data SubtypeChoice = MkSubtypeChoice
-  { -- | Where in Object.chosenSubtype the choice is written, replacing it and
+  { -- | Where in ObjectChoices.subtype the choice is written, replacing it and
     -- every later one.
     ordinal :: ChoiceOrdinal.ChoiceOrdinal,
     -- | Whether it must differ from the earlier choices (Illusionary Terrain).

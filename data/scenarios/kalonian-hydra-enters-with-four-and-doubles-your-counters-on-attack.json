@@ -15,7 +15,6 @@
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Counters": {"object": "Kalonian Hydra#2", "kind": {"type": "PlusOnePlusOne"}, "count": 4}}},
     {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": ["$hydra"]}},
     {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": "Pass"},
-    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"Answer": {"prompt": "OrderForEach", "with": [0, 1, 2]}}},
     {"turn": 1, "step": "DeclareAttackers", "player": "alice", "check": {"Counters": {"object": "$hydra", "kind": {"type": "PlusOnePlusOne"}, "count": 8}}},
     {"turn": 1, "step": "DeclareAttackers", "player": "alice", "check": {"Counters": {"object": "Kalonian Hydra#2", "kind": {"type": "PlusOnePlusOne"}, "count": 8}}},
     {"turn": 1, "step": "DeclareAttackers", "player": "alice", "check": {"Counters": {"object": "$bears", "kind": {"type": "PlusOnePlusOne"}, "count": 2}}},

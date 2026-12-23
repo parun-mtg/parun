@@ -15,7 +15,7 @@ data SourcePlayer
     HostController
   | -- | CR 607.2d: the source's chosen player, or each of several (PlayerChoice.ChosenPlayer; Sower of Discord).
     Chosen
-  | -- | CR 607.2f: the players whose last choice for the source was its word at this 1-based position (Object.chosenNumberBy; Two Streams Facility).
+  | -- | CR 607.2f: the players whose last choice for the source was its word at this 1-based position (ObjectChoices.numberBy; Two Streams Facility).
     LastChoseWord Natural.Natural
   | -- | CR 508.5: the defending player of the attacking source, or of the attack it was removed from.
     Defending

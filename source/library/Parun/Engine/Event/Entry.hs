@@ -51,6 +51,7 @@ import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.PendingEntryEffect as PendingEntryEffect
@@ -89,7 +90,7 @@ unlinkLostPayments oid gs = case Game.lookupObject oid gs of
           PlayerChoice.OtherChosenPlayers _ -> True
           PlayerChoice.SecretChooser -> True
           PlayerChoice.Targeted {} -> True
-        promises = fmap (Map.filterWithKey (\choice _ -> promise choice)) (Object.chosenPlayers obj)
+        promises = fmap (Map.filterWithKey (\choice _ -> promise choice)) (ObjectChoices.players (Object.chosen obj))
         -- A payment naming no instance was for the spell's own: nothing
         -- grants the other keywords linksCastPayment lists with a part that
         -- functions on the battlefield (CR 400.7b). The scenario
@@ -100,7 +101,7 @@ unlinkLostPayments oid gs = case Game.lookupObject oid gs of
         settled =
           obj
             { Object.paidCosts = paid,
-              Object.chosenPlayers = promises,
+              Object.chosen = (Object.chosen obj) {ObjectChoices.players = promises},
               Object.castUsing = castUsing,
               Object.castInstance = castUsing *> Object.castInstance obj
             }

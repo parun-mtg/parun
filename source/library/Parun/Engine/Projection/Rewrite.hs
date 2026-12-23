@@ -416,8 +416,16 @@ rewriteCard :: [(TextWord.TextWord, TextWord.TextWord)] -> Card.Type.Card -> Car
 rewriteCard pairs = Identity.runIdentity . Children.cardChildren (Identity.Identity . rewriteFace pairs)
 
 -- One pair at a time: the name and type line first, together, since CR 612.2a
--- changes a token's name only where the word is its creature type; then the
--- rest through Parun.Engine.Children's traversal at Identity.
+-- changes a token's name only where the word is its creature type; then its
+-- sixteen families of rules (CR 613.11), as a permanent's own are rewritten,
+-- and the rest through Parun.Engine.Children's traversal at Identity.
+--
+-- Proved for the rules by the scenarios
+-- cr-612-2a-an-evolved-realm-of-koh-s-token-blocks-goblins-and-not-spirits and
+-- cr-612-2a-an-evolved-realm-of-koh-s-token-is-blocked-by-goblins-and-not-spirits
+-- (combat restrictions). The other fifteen are regression fences: no token or
+-- emblem defined in data/cards prints one naming a creature type, a basic land
+-- type or a colour (2026-12-23).
 rewriteFace :: [(TextWord.TextWord, TextWord.TextWord)] -> Face.Face Card.Type.Card -> Face.Face Card.Type.Card
 rewriteFace pairs face =
   let apply1 f (from, to) =
@@ -428,12 +436,15 @@ rewriteFace pairs face =
                     Face.name = rewriteTokenName old new (Face.name f)
                   }
               Nothing -> f
-         in Identity.runIdentity (Children.faceChildren (faceRewrites [(from, to)]) renamed)
+            rules = rewriteRuleAbilities [(from, to)] (Face.ruleAbilities renamed)
+         in Identity.runIdentity (Children.faceChildren (faceRewrites [(from, to)]) (Face.withRuleAbilities rules renamed))
    in Foldable.foldl' apply1 face pairs
 
--- CR 612.1 over a face's children. Left as written, as before this walk was
--- shared: its printed power and toughness, its rule-affecting rows, its costs
--- and permissions.
+-- CR 612.1 over a face's children, but for the sixteen families of rules,
+-- which rewriteFace rewrites.
+--
+-- Unprinted: a token or emblem whose power and toughness, costs, permissions or
+-- enchant ability name a word to change would need those rewritten here.
 faceRewrites :: [(TextWord.TextWord, TextWord.TextWord)] -> Children.FaceChildren Card.Type.Card Identity.Identity
 faceRewrites pair =
   Children.faceLeaves
@@ -461,7 +472,10 @@ faceRewrites pair =
       -- rewritePrintedReplacement itself.
       Children.faceReplacement = Identity.Identity . rewritePrintedReplacement pair,
       Children.faceTriggered = Identity.Identity . rewriteTriggeredAbility pair,
-      Children.faceStatic = Identity.Identity . rewriteStaticAbility pair
+      Children.faceStatic = Identity.Identity . rewriteStaticAbility pair,
+      -- Proved by the scenario
+      -- cr-612-1-an-evolved-eleventh-hour-s-human-token-cheapens-goblins-and-not-doctors.
+      Children.facePlayerStatic = Identity.Identity . rewritePlayerStaticAbility pair
     }
 
 -- CR 612.1 over what a face prints about its own casting: its additional,

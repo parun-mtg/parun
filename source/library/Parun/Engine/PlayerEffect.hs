@@ -587,7 +587,7 @@ affectedBy pid oid name gs =
 --
 -- The SOURCE rides out alongside the effect, and only because CR 601.3a's
 -- quality-bearing prohibitions read it: Null Chamber's "the chosen names" are
--- Object.chosenNames on the permanent that printed the ability, the same
+-- ObjectChoices.names on the permanent that printed the ability, the same
 -- direction Modification.ChosenColor reads a colour. A stored CR 611.2c effect
 -- carries one too -- ActivePlayerEffect.source is the object that resolved -- and
 -- it is what makes Filter.IsSource answerable for Lava Burst's self-naming
@@ -5411,6 +5411,7 @@ prohibitsMore act count pid gs =
         ForbiddenAct.PayToCastOrActivate {} -> False
         ForbiddenAct.BecomeMonarch -> False
         ForbiddenAct.CausedTo {} -> False
+        ForbiddenAct.BlockWithMoreThan _ -> False
    in forbids reaches pid gs
 
 -- CR 119.4b / 601.2h / 602.2b: does an effect say `pid` can't pay life toward
@@ -5433,7 +5434,16 @@ prohibitsPayingLife subject pid gs =
         ForbiddenAct.MoreThanEachTurn {} -> False
         ForbiddenAct.BecomeMonarch -> False
         ForbiddenAct.CausedTo {} -> False
+        ForbiddenAct.BlockWithMoreThan _ -> False
    in forbids reaches pid gs
+
+-- CR 509.1b / 611.2a: the most creatures each effect in force lets `pid` block
+-- with (Mirri, Weatherlight Duelist), for
+-- Parun.Engine.CombatRestriction.playerBlockLimit.
+blockerLimits :: PlayerId.PlayerId -> GameState.GameState -> [Natural.Type.Natural]
+blockerLimits pid gs = do
+  (_, PlayerEffect.Cant (ForbiddenAct.BlockWithMoreThan limit)) <- applying pid gs
+  pure limit
 
 -- CR 609.1 / 101.2: which objects an effect says `pid` can't be caused to
 -- perform `act` on by the spell or ability `cause` names (Tamiyo, Collector of

@@ -106,6 +106,7 @@ import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.Move as Move
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectLink as ObjectLink
 import qualified Parun.Types.ObjectView as ObjectView
@@ -212,7 +213,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
         hidden printing names =
           let (oid, placed) = S.addObjectIn Zone.Command printing S.alice (Setup.emptyGame S.bothPlayers)
               chosen = Map.singleton Acquisition.Own (Map.singleton S.alice (Set.fromList (fmap named names)))
-           in placed {GameState.objects = Map.adjust (\o -> o {Object.facing = Facing.faceDown FaceDownReason.HiddenAgenda, Object.chosenNames = chosen}) oid (GameState.objects placed)}
+           in placed {GameState.objects = Map.adjust (\o -> o {Object.facing = Facing.faceDown FaceDownReason.HiddenAgenda, Object.chosen = (Object.chosen o) {ObjectChoices.names = chosen}}) oid (GameState.objects placed)}
         single = hidden action ["Grizzly Bears"]
         double = hidden bond ["Grizzly Bears", "Runeclaw Bear"]
     Spec.assertEqWith s "bob's view does not move" (snd (leaks other single)) []
@@ -707,8 +708,8 @@ spec s registry = Spec.describe s "PlayerView" $ do
     let (spell, staged) = S.addHandCard killer S.alice (S.landsFor forest S.alice 5 (Setup.emptyGame S.bothPlayers))
         resolved = S.runPure S.identityAnswer (primedMain staged) (S.cast S.alice spell >> Engine.priorityLoop)
         gs = Game.overTurn (\registers -> registers {TurnRegisters.events = Seq.empty}) resolved
-        chosen = fmap Object.chosenSubtype (filter (\o -> (Object.zone o == Zone.Battlefield) && not (Map.null (Object.chosenPlayers o))) (Map.elems (GameState.objects gs)))
-        shown pid g = fmap ObjectView.chosenSubtype (filter (not . Map.null . ObjectView.chosenPlayers) (PlayerView.Type.battlefield (PlayerView.viewFor pid g)))
+        chosen = fmap (ObjectChoices.subtype . Object.chosen) (filter (\o -> (Object.zone o == Zone.Battlefield) && not (Map.null (ObjectChoices.players (Object.chosen o)))) (Map.elems (GameState.objects gs)))
+        shown pid g = fmap (ObjectChoices.subtype . ObjectView.chosen) (filter (not . Map.null . ObjectChoices.players . ObjectView.chosen) (PlayerView.Type.battlefield (PlayerView.viewFor pid g)))
         row =
           PlayerControl.MkPlayerControl
             { PlayerControl.decider = Decider.MkDecider S.bob,
@@ -730,8 +731,8 @@ spec s registry = Spec.describe s "PlayerView" $ do
     mountain <- S.printingOf s registry "Mountain"
     let (spell, staged) = S.addHandCard servant S.alice (S.landsFor mountain S.alice 2 (Setup.emptyGame S.bothPlayers))
         gs = S.runPure S.identityAnswer (primedMain staged) (S.cast S.alice spell >> Engine.priorityLoop)
-        chosen = fmap Object.chosenColors (filter (\o -> (Object.zone o == Zone.Battlefield) && not (Map.null (Object.chosenColors o))) (Map.elems (GameState.objects gs)))
-        shown pid = fmap ObjectView.chosenColors (filter (not . Map.null . ObjectView.chosenColors) (PlayerView.Type.battlefield (PlayerView.viewFor pid gs)))
+        chosen = fmap (ObjectChoices.colors . Object.chosen) (filter (\o -> (Object.zone o == Zone.Battlefield) && not (Map.null (ObjectChoices.colors (Object.chosen o)))) (Map.elems (GameState.objects gs)))
+        shown pid = fmap (ObjectChoices.colors . ObjectView.chosen) (filter (not . Map.null . ObjectChoices.colors . ObjectView.chosen) (PlayerView.Type.battlefield (PlayerView.viewFor pid gs)))
     Spec.assertEqWith s "the Servant chose a colour" (Foldable.length chosen) 1
     Spec.assertEqWith s "alice sees it" (shown S.alice) chosen
     Spec.assertEqWith s "bob sees it" (shown S.bob) chosen
@@ -1441,7 +1442,7 @@ perturbed other pid gs =
               { Object.source = case Object.source obj of
                   Source.OfCard _ -> Source.OfCard printingId
                   source -> source,
-                Object.chosenNames = fmap (fmap (Set.map (const renamed))) (Object.chosenNames obj)
+                Object.chosen = (Object.chosen obj) {ObjectChoices.names = fmap (fmap (Set.map (const renamed))) (ObjectChoices.names (Object.chosen obj))}
               }
    in interned {GameState.objects = Map.mapWithKey swap (GameState.objects interned)}
 

@@ -2109,7 +2109,8 @@ forbiddenBlocks pid declaration gs =
 -- creature attacking any of its players.
 --
 -- Each player's bound is read at their own seat, the defending player CR 509.1a
--- names, and the tightest among them binds the whole block; a pairwise gate is
+-- names, and the tightest among them binds the whole block, except that a bound on
+-- one player counts only their own creatures (playerBlockLimit); a pairwise gate is
 -- read at the attacker's defending player instead (`barredBlocks`), and a
 -- per-attacker bound at the seat that attacker is attacking.
 -- One walk for the whole search: CR 509.1b's pairwise restrictions are decided
@@ -2132,7 +2133,9 @@ blockScopeGiven board pid gs =
                 pure (blocker, attacker)
             )
       barred = Set.union unpiled (CombatRestriction.barredBlocks reaching candidates attackers gs)
-      limit = foldMap (\p -> CombatRestriction.blockLimit (Just p) gs) side
+      limit =
+        foldMap (\p -> CombatRestriction.blockLimit (Just p) gs) side
+          <> foldMap (\(p, theirs) -> CombatRestriction.playerBlockLimit (if side == [p] then Nothing else Just (Set.fromList theirs)) p gs) seats
       most = Map.unionsWith (<>) (fmap (\p -> CombatRestriction.blockedLimits (Just p) (attackersOn p gs) gs) side)
       candidates = Foldable.concatMap snd seats
       -- CR 506.5 read at each blocker's own seat, `limit`'s reading, with the

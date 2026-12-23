@@ -5,58 +5,56 @@
       {
         "battlefield": [
           {
-            "card": "Swamp",
-            "label": "s1"
+            "card": "Hill Giant",
+            "label": "giant"
+          },
+          {
+            "card": "Muscle Sliver",
+            "label": "sliver"
+          },
+          {
+            "card": "Plains",
+            "label": "l0"
+          },
+          {
+            "card": "Island",
+            "label": "l1"
           },
           {
             "card": "Swamp",
-            "label": "s2"
-          },
-          {
-            "card": "Swamp",
-            "label": "s3"
-          },
-          {
-            "card": "Swamp",
-            "label": "s4"
-          },
-          {
-            "card": "Swamp",
-            "label": "s5"
-          },
-          {
-            "card": "Swamp",
-            "label": "s6"
-          },
-          {
-            "card": "Swamp",
-            "label": "s7"
+            "label": "l2"
           },
           {
             "card": "Mountain",
-            "label": "m1"
+            "label": "l3"
+          },
+          {
+            "card": "Forest",
+            "label": "l4"
           },
           {
             "card": "Mountain",
-            "label": "m2"
+            "label": "r1"
           },
           {
             "card": "Mountain",
-            "label": "m3"
+            "label": "r2"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Grizzly Bears",
+            "label": "gybear"
           }
         ],
         "hand": [
           {
-            "card": "Hagra Mauling",
-            "label": "h1"
+            "card": "Rukarumel, Biologist",
+            "label": "ruk"
           },
           {
-            "card": "Hagra Mauling",
-            "label": "h2"
-          },
-          {
-            "card": "Stone Rain",
-            "label": "rain"
+            "card": "Dragon Fodder",
+            "label": "fodder"
           }
         ],
         "library": [
@@ -90,22 +88,12 @@
       {
         "battlefield": [
           {
-            "card": "Forest",
-            "label": "forest"
-          },
-          {
-            "card": "Grizzly Bears",
-            "label": "bears"
-          },
-          {
-            "card": "Hill Giant",
-            "label": "giant"
-          },
-          {
-            "card": "Craw Wurm",
-            "label": "wurm"
+            "card": "Goblin Piker",
+            "label": "piker"
           }
         ],
+        "graveyard": [],
+        "hand": [],
         "library": [
           {
             "card": "Island"
@@ -137,33 +125,20 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 601.2f / 118.7: Hagra Mauling costs {1} less to cast only while no opponent controls a basic land",
-  "note": "While bob controls a Forest the Mauling costs four, so three mana is refused; once Stone Rain destroys the Forest it costs three.",
+  "description": "Rukarumel, Biologist gives the chosen creature type to your Slivers, nontoken creatures and creature cards, not to your other creature tokens",
   "timeline": [
     {
-      "player": "alice",
-      "refuse": {
+      "do": {
         "Cast": {
           "mana": [
-            "$s1",
-            "$s2",
-            "$s3",
+            "$l0",
+            "$l1",
+            "$l2",
+            "$l3",
+            "$l4",
             null
           ],
-          "object": "$h1",
-          "targets": [
-            "$bears"
-          ]
-        }
-      },
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Answer": {
-          "prompt": "ReverseManaAbilities",
-          "with": "Exercises"
+          "object": "$ruk"
         }
       },
       "player": "alice",
@@ -171,12 +146,7 @@
       "turn": 1
     },
     {
-      "do": {
-        "Answer": {
-          "prompt": "ReverseManaAbilities",
-          "with": "Exercises"
-        }
-      },
+      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
@@ -184,8 +154,8 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ReverseManaAbilities",
-          "with": "Exercises"
+          "prompt": "ChooseCreatureType",
+          "with": "Elf"
         }
       },
       "player": "alice",
@@ -196,16 +166,10 @@
       "do": {
         "Cast": {
           "mana": [
-            "$s1",
-            "$s2",
-            "$s3",
-            "$s4",
-            null
+            "$r1",
+            "$r2"
           ],
-          "object": "$h1",
-          "targets": [
-            "$bears"
-          ]
+          "object": "$fodder"
         }
       },
       "player": "alice",
@@ -220,11 +184,67 @@
     },
     {
       "check": {
-        "Count": {
-          "card": "Grizzly Bears",
-          "count": 1,
-          "player": "bob",
-          "zone": "Graveyard"
+        "Subtypes": {
+          "object": "$giant",
+          "subtypes": [
+            "Elf",
+            "Giant"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Subtypes": {
+          "object": "$sliver",
+          "subtypes": [
+            "Elf",
+            "Sliver"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Subtypes": {
+          "object": "$gybear",
+          "subtypes": [
+            "Bear",
+            "Elf"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Subtypes": {
+          "object": "Goblin Token",
+          "subtypes": [
+            "Goblin"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Subtypes": {
+          "object": "$piker",
+          "subtypes": [
+            "Goblin",
+            "Warrior"
+          ]
         }
       },
       "player": "alice",
@@ -233,78 +253,47 @@
     },
     {
       "do": {
-        "Cast": {
+        "Attack": []
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 2
+    },
+    {
+      "do": {
+        "Activate": {
           "mana": [
-            "$m1",
-            "$m2",
-            "$m3",
+            "$l0",
+            "$l1",
+            "$l2",
             null
           ],
-          "object": "$rain",
-          "targets": [
-            "$forest"
-          ]
+          "object": "Rukarumel, Biologist"
         }
       },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1
+      "turn": 3
     },
     {
       "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1
+      "turn": 3
     },
     {
       "check": {
-        "Count": {
-          "card": "Forest",
-          "count": 1,
-          "player": "bob",
-          "zone": "Graveyard"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Cast": {
-          "mana": [
-            "$s5",
-            "$s6",
-            "$s7"
-          ],
-          "object": "$h2",
-          "targets": [
-            "$giant"
+        "Subtypes": {
+          "object": "Sliver Token",
+          "subtypes": [
+            "Elf",
+            "Sliver"
           ]
         }
       },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "check": {
-        "Count": {
-          "card": "Hill Giant",
-          "count": 1,
-          "player": "bob",
-          "zone": "Graveyard"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      "turn": 3
     }
   ]
 }

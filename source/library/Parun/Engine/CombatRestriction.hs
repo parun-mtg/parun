@@ -465,6 +465,14 @@ blockLimit defending gs =
     defending
     gs
 
+-- CR 509.1b / 611.2a: the bounds a player effect puts on how many creatures
+-- `pid` blocks with (Mirri, Weatherlight Duelist), counted over `counting`:
+-- Nothing where `pid` alone declares the block, else the creatures `pid`
+-- controls in a team's combined one (CR 805.10d).
+playerBlockLimit :: Maybe (Set.Set ObjectId.ObjectId) -> PlayerId.PlayerId -> GameState.GameState -> Counted
+playerBlockLimit counting pid gs =
+  foldMap (MkCounted . Map.singleton counting . boundsOf Comparison.AtMost) (PlayerEffect.blockerLimits pid gs)
+
 -- CR 509.1b: how many creatures may block, as the interval every bound in force
 -- leaves. Blocking with NONE is always admitted, whatever the interval: "can't
 -- be blocked except by three or more creatures" (Phyrexian Colossus) forbids
