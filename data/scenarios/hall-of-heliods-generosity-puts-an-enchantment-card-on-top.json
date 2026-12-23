@@ -1,5 +1,5 @@
 {
-  "description": "CR 602.2b, 401.4: {1}{W}, {T}: an enchantment card in alice's graveyard goes on top of her library",
+  "description": "CR 602.2b: {1}{W}, {T}: an enchantment card in alice's graveyard goes on top of her library",
   "note": "A creature card in her graveyard and an enchantment card in bob's are no legal targets.",
   "board": {
     "active": "alice",

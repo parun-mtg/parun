@@ -1,5 +1,5 @@
 {
-  "description": "CR 702.42a, 700.2c, 608.2c: Goblin War Party entwined creates three Goblins, then gives alice's creatures +1/+1 and haste",
+  "description": "CR 702.42a, 608.2c: Goblin War Party entwined creates three Goblins, then gives alice's creatures +1/+1 and haste",
   "note": "The modes happen in printed order, so the new Goblins are pumped too. Bob's creature is not.",
   "board": {
     "active": "alice",
