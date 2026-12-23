@@ -73,7 +73,10 @@ data Search = MkSearch
     outsideTheGame :: Bool,
     -- | How many cards the search may find, or 'Nothing' where the printed
     -- instruction states no count at all -- Extirpate's "all cards", or, beside
-    -- `upTo`, Mana Severance's "any number of land cards".
+    -- `upTo`, Mana Severance's "any number of land cards". Read once per
+    -- searcher, Filter.HeldByRecipient and PlayerRef.Candidate naming them:
+    -- Winds of Abandon's "for each creature exiled this way, its controller
+    -- searches".
     --
     -- A Maybe rather than a Quantity arm: CR 701.23a's find is bounded by what
     -- the zone holds, and "any number" is the ABSENCE of a count rather than a
