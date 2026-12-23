@@ -1708,6 +1708,8 @@ forEachOrder resolving start chooserFor recipients = do
 -- controller (CR 110.2) -- and CR 608.2h's last known information for an object
 -- the board no longer holds, which is reachable rather than defensive (CR
 -- 400.7): Effect.ForEach walks the permanents a destruction already removed.
+-- Read as playerRefPlayers reads it (Slots.controllerAsMoved), so the order and
+-- the printed "its controller" agree about a stolen creature's exiled card.
 -- CR 701.44c asks for the same read by name, and reading it here is what keeps
 -- this and exploreOne agreeing about whose a departed permanent is.
 -- Nothing only where neither answer exists; each caller says what it does with
@@ -1715,7 +1717,7 @@ forEachOrder resolving start chooserFor recipients = do
 recipientSeat :: GameState.GameState -> Recipient.Recipient -> Maybe PlayerId.PlayerId
 recipientSeat gs recipient = case recipient of
   Recipient.ToPlayer pid -> Just pid
-  _ -> Recipient.objectOf recipient >>= \oid -> Projection.controllerWithLastKnown oid gs
+  _ -> Recipient.objectOf recipient >>= \oid -> Slots.controllerAsMoved oid gs
 
 -- CR 701.21a: which player one Effect.Sacrifice instructs, as a pairing rather
 -- than a performance -- the whole sweep goes to Event.sacrificeAll as one CR
