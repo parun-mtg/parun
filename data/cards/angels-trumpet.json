@@ -53,9 +53,9 @@
                   {
                     "effects": [
                       {
-                        "type": "BindObjects",
+                        "type": "Tap",
                         "value": {
-                          "objects": {
+                          "ref": {
                             "type": "EachMatching",
                             "value": {
                               "type": "And",
@@ -93,20 +93,7 @@
                               ]
                             }
                           },
-                          "slot": "tapped"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "effects": [
-                      {
-                        "type": "Tap",
-                        "value": {
-                          "ref": {
-                            "type": "InSlot",
-                            "value": "tapped"
-                          }
+                          "tapped": "tapped"
                         }
                       },
                       {

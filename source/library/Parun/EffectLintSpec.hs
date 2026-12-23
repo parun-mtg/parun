@@ -52,6 +52,7 @@ import qualified Parun.Codec.TargetedSubject as TargetedSubject.Codec
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Children as Children
+import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Mint as Mint
@@ -5748,7 +5749,14 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (CardSpec.anyFace (hiddenMoveCountOffends . CardSpec.survey) (Printing.card confidant))) "the real Dark Confidant is accepted"
     Spec.assertBool s (not ((hiddenMoveCountOffends . CardSpec.survey) face)) "the real Nurturing Pixie is accepted"
     Spec.assertBool s (not (Foldable.null slots)) "Nurturing Pixie binds its unrevealed return"
-    Spec.assertBool s (hiddenMoveCountOffendsIn (CardSpec.cardAuthoredEffects face) (Value.Array (Array.MkArray (fmap asBound slots)))) "the return counted as bound is rejected"
+    Spec.assertBool s (hiddenMoveCountOffendsIn (CardSpec.cardAuthoredEffects face) [] (Value.Array (Array.MkArray (fmap asBound slots)))) "the return counted as bound is rejected"
+    outcome <- S.printingOf s registry "Paradoxical Outcome"
+    let returning = S.combinedFace outcome
+        counts = CardSpec.cardCounts returning
+        rejected = hiddenMoveCountOffendsIn (CardSpec.cardAuthoredEffects returning)
+        asking conjunct count = count {Count.Type.filter = Filter.Type.And [conjunct, Count.Type.filter count]}
+    Spec.assertBool s (not ((hiddenMoveCountOffends . CardSpec.survey) returning)) "the real Paradoxical Outcome's count of cards is accepted"
+    Spec.assertBool s (rejected (fmap (asking (Filter.Type.HasCardType CardType.Creature)) counts) (CardSpec.encodeFace returning)) "and the same count asking a card type is rejected"
 
   -- CR 113.7a / 303.4b / 608.2h, swept over the pool. See standingHostReads.
   Spec.it s "CR 608.2h no resolving ability asks HasAttached of its own source" $ do
@@ -6240,16 +6248,26 @@ spendableUntilUseds card =
 -- CR 400.7j / 608.2h: Scope.OverBound's AsBound reading finds a bound arrival
 -- only in a public zone or where it was revealed (Parun.Engine.Count's
 -- findableAfterMove), so counting one that a MoveToZone put unrevealed into a
--- hand or library always reads nothing; "returned this way" is
--- BoundReading.BeforeMove's last known information (Nurturing Pixie). A move
--- whose ref is a revealed slot's is exempt: Dark Confidant.
+-- hand or library by a characteristic always reads nothing; "returned this way"
+-- is BoundReading.BeforeMove's last known information (Nurturing Pixie). A move
+-- whose ref is a revealed slot's is exempt: Dark Confidant. So is a count of
+-- the CARDS moved, which excludes tokens and asks no characteristic (CR 713.8e):
+-- Paradoxical Outcome.
 hiddenMoveCountOffends :: CardSpec.Surveyed -> Bool
-hiddenMoveCountOffends card = hiddenMoveCountOffendsIn (CardSpec.surveyedAuthoredEffects card) (CardSpec.surveyedEncoding card)
+hiddenMoveCountOffends card = hiddenMoveCountOffendsIn (CardSpec.surveyedAuthoredEffects card) (CardSpec.cardCounts (CardSpec.surveyedFace card)) (CardSpec.surveyedEncoding card)
 
--- hiddenMoveCountOffends over a face's effects and its encoding, which is
--- where a clause condition's Count is reached too.
-hiddenMoveCountOffendsIn :: [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> Value.Value -> Bool
-hiddenMoveCountOffendsIn effects encoded = Foldable.any (\slot -> FilterPositionLintSpec.occurrences (asBound slot) encoded /= 0) (hiddenMoveSlots effects)
+-- hiddenMoveCountOffends over a face's effects, its counts and its encoding,
+-- which is where a clause condition's Count is reached too.
+hiddenMoveCountOffendsIn :: [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> [Count.Type.Count Quantity.Type.Quantity] -> Value.Value -> Bool
+hiddenMoveCountOffendsIn effects counts encoded =
+  let conjuncts f = case f of
+        Filter.Type.And fs -> Foldable.concatMap conjuncts fs
+        _ -> [f]
+      ofCards slot count =
+        Count.Type.scope count == Scope.OverBound BoundReading.AsBound slot
+          && Foldable.elem (Filter.Type.Not Filter.Type.IsToken) (conjuncts (Count.Type.filter count))
+          && Count.countsWithoutCharacteristics (Count.Type.aggregation count) (Count.Type.filter count)
+   in Foldable.any (\slot -> FilterPositionLintSpec.occurrences (asBound slot) encoded > Foldable.length (filter (ofCards slot) counts)) (hiddenMoveSlots effects)
 
 -- The slots a MoveToZone binds to its arrivals in a hidden zone, its ref not
 -- a revealed slot's.

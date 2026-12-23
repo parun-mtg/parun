@@ -26,9 +26,9 @@
               {
                 "effects": [
                   {
-                    "type": "MoveToZone",
+                    "type": "BindObjects",
                     "value": {
-                      "ref": {
+                      "objects": {
                         "type": "EachMatching",
                         "value": {
                           "type": "And",
@@ -44,7 +44,16 @@
                           ]
                         }
                       },
-                      "slot": "exiled",
+                      "slot": "exiled"
+                    }
+                  },
+                  {
+                    "type": "MoveToZone",
+                    "value": {
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "exiled"
+                      },
                       "zone": "Exile"
                     }
                   },

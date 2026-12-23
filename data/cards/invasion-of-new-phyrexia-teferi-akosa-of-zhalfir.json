@@ -317,7 +317,7 @@
                               ]
                             }
                           },
-                          "slot": "tapped"
+                          "slot": "toTap"
                         }
                       },
                       {
@@ -325,8 +325,9 @@
                         "value": {
                           "ref": {
                             "type": "InSlot",
-                            "value": "tapped"
-                          }
+                            "value": "toTap"
+                          },
+                          "tapped": "tapped"
                         }
                       },
                       {

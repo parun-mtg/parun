@@ -83,7 +83,8 @@
                           "ref": {
                             "type": "InSlot",
                             "value": "chosen"
-                          }
+                          },
+                          "tapped": "tapped"
                         }
                       },
                       {
@@ -97,11 +98,11 @@
                             "value": {
                               "power": {
                                 "type": "BoundCount",
-                                "value": "chosen"
+                                "value": "tapped"
                               },
                               "toughness": {
                                 "type": "BoundCount",
-                                "value": "chosen"
+                                "value": "tapped"
                               }
                             }
                           },

@@ -38,7 +38,10 @@
                   {
                     "type": "Destroy",
                     "value": {
-                      "buried": "buried",
+                      "permanents": {
+                        "type": "Died",
+                        "value": "died"
+                      },
                       "ref": {
                         "type": "InSlot",
                         "value": "mountains"
@@ -63,7 +66,7 @@
                               },
                               "scope": {
                                 "type": "OverBound",
-                                "value": "buried"
+                                "value": "died"
                               }
                             }
                           },
@@ -88,7 +91,7 @@
                               },
                               "scope": {
                                 "type": "OverBound",
-                                "value": "buried"
+                                "value": "died"
                               }
                             }
                           },

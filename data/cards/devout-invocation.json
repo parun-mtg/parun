@@ -61,7 +61,8 @@
                       "ref": {
                         "type": "InSlot",
                         "value": "chosen"
-                      }
+                      },
+                      "tapped": "tapped"
                     }
                   },
                   {
@@ -100,7 +101,7 @@
                       },
                       "quantity": {
                         "type": "BoundCount",
-                        "value": "chosen"
+                        "value": "tapped"
                       }
                     }
                   }

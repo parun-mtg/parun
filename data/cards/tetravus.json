@@ -227,8 +227,20 @@
                             "type": "PlusOnePlusOne"
                           },
                           "quantity": {
-                            "type": "BoundCount",
-                            "value": "exiled"
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "And",
+                                "value": []
+                              },
+                              "scope": {
+                                "type": "OverBoundBeforeMove",
+                                "value": "exiled"
+                              }
+                            }
                           },
                           "ref": {
                             "type": "InSlot",

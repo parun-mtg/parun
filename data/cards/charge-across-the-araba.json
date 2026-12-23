@@ -67,12 +67,36 @@
                         "type": "ModifyPowerToughness",
                         "value": {
                           "power": {
-                            "type": "BoundCount",
-                            "value": "returned"
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "And",
+                                "value": []
+                              },
+                              "scope": {
+                                "type": "OverBoundBeforeMove",
+                                "value": "returned"
+                              }
+                            }
                           },
                           "toughness": {
-                            "type": "BoundCount",
-                            "value": "returned"
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "And",
+                                "value": []
+                              },
+                              "scope": {
+                                "type": "OverBoundBeforeMove",
+                                "value": "returned"
+                              }
+                            }
                           }
                         }
                       },
