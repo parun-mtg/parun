@@ -102,7 +102,7 @@
     ],
     "step": "BeginningOfCombat"
   },
-  "description": "CR 601.2f / 702.8a: Ancient Stone Idol costs {1} less for each attacking creature, and dying leaves a Construct",
+  "description": "CR 601.2f: Ancient Stone Idol costs {1} less for each attacking creature, and dying leaves a Construct",
   "note": "Alice's two attackers make the {10} spell cost {8}, exactly her untapped lands; her own creatures count.",
   "timeline": [
     {
