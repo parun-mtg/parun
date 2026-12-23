@@ -2524,7 +2524,10 @@ payGatePaid runSubgame resolving source controller offer legal announced committ
 
 -- payGatePaid's offers made, each payer with the gate offered to them, in the
 -- order given (CR 101.4's APNAP order); `gate` is the offer as printed, whose
--- PayGate.marks the source performs once anybody pays. `joined` is payGatePaid's.
+-- PayGate.marks the source performs once anybody pays. `joined` is payGatePaid's,
+-- run after the offer where it is one player's: a lone payer either pays or does
+-- not, so there is no payment for it to join, and what triggers on not paying
+-- still finds the source its sacrifice takes (Thought Lash).
 payOffers :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> PayOffer.PayOffer -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural) -> Game.Type.Game ()) -> PayGate.PayGate -> [(PlayerId.PlayerId, PayGate.PayGate)] -> Game.Type.Game (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural))
 payOffers runSubgame resolving source controller offer legal joined gate offers = do
   gs <- State.get
@@ -2564,14 +2567,16 @@ payOffers runSubgame resolving source controller offer legal joined gate offers 
         State.modify' (Common.foldPaid resolving paid)
         Foldable.for_ (Map.toAscList (PayGate.marks gate)) $ \(branch, action) ->
           Monad.unless (Foldable.null (selected branch)) (State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed action source Nothing (spentOn branch) (selected branch)))))
-  made <- payRehearsed runSubgame source (\payer -> Common.gateSubject resolving (offerTo payer) gs) False False rehearse (fmap (\act made -> settleUp made *> act (outcomesOf made)) joined) (fmap fst offers)
-  Monad.when (Maybe.isNothing joined) (settleUp made)
+      inside = Monad.guard (Foldable.length offers > 1) *> joined
+  made <- payRehearsed runSubgame source (\payer -> Common.gateSubject resolving (offerTo payer) gs) False False rehearse (fmap (\act made -> settleUp made *> act (outcomesOf made)) inside) (fmap fst offers)
+  Monad.when (Maybe.isNothing inside) (settleUp made)
   -- CR 118.12 / 608.2c: a payment is an action too, and what it ended is over
   -- before the clause it is for. Braids, Arisen Nightmare's scenario
   -- braids-arisen-nightmare-s-opponent-may-sacrifice-the-creature-her-sacrifice-returned
   -- proves it.
   Common.observeAction (settleWith runSubgame) (Just resolving)
   State.modify' Trigger.fileBoards
+  Monad.when (Maybe.isNothing inside) (Foldable.for_ joined ($ outcomesOf made))
   pure (outcomesOf made)
 
 -- CR 805.2 / 118.12: a Jointly gate's one offer to `team`, the players it
