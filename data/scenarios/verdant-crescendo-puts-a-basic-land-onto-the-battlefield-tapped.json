@@ -130,22 +130,6 @@
     {
       "do": {
         "Answer": {
-          "prompt": "Shuffle",
-          "with": [
-            "$i1",
-            "$i2",
-            "$i3",
-            "$i4"
-          ]
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Answer": {
           "prompt": "Search",
           "with": []
         }
@@ -159,10 +143,10 @@
         "Answer": {
           "prompt": "Shuffle",
           "with": [
-            "Mountain",
-            "Mountain#2",
-            "Mountain#3",
-            "Mountain#4"
+            "$i1",
+            "$i2",
+            "$i3",
+            "$i4"
           ]
         }
       },

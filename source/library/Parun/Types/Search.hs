@@ -166,8 +166,9 @@ data Search = MkSearch
     -- this way", finds no card asking after another zone.
     handSlot :: Maybe SlotName.SlotName,
     -- | CR 608.2c: the slot bound to each player whose library this search
-    -- looked through, for Aether Searcher's "If you search your library this
-    -- way, shuffle" printed after a later clause (Effect.Shuffle over it).
+    -- really looked through (CR 101.2), for a later clause's "If you search your
+    -- library this way": Aether Searcher's shuffle (Effect.Shuffle over it),
+    -- Prishe's Wanderings' reflexive.
     librarySlot :: Maybe SlotName.SlotName,
     -- | What no two found cards may share -- Gifts Ungiven's "with different
     -- names" (CR 201.2b), Threats Undetected's "with different powers". A
@@ -182,7 +183,9 @@ data Search = MkSearch
     -- "your library and/or graveyard" -- so the searcher picks which of them to
     -- look through (Parun.Types.Prompt.ChooseSearchZones), or by "and", Ancient
     -- Vendetta's "graveyard, hand, and library", which looks through every one
-    -- (CR 701.23a).
+    -- (CR 701.23a). Its shuffle, where the destination has one, is the printed
+    -- "If you search your library this way, shuffle", which every such card says
+    -- (Parun.EffectLintSpec).
     andOr :: Bool,
     -- | The cards of the library the instruction looks through in place of
     -- the whole (CR 701.23a) -- Assemble the Team's "the top third of your

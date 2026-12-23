@@ -25,6 +25,7 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.OpenSearch as OpenSearch
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerId as PlayerId
@@ -94,6 +95,9 @@ shuffleLibraryExcept leftOut pid = do
   -- so this is defending the invariant rather than fixing a live bug.
   State.modify' (\g -> g {GameState.library = Map.insert pid (Seq.fromList shuffled) (GameState.library g)})
   State.modify' (Reveal.forgetAllShown mixed)
+  -- CR 701.23h: the search of this library ends with its shuffle, and the next
+  -- is a new one.
+  State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.openSearches = Seq.filter ((/= pid) . OpenSearch.owner) (Scratch.openSearches (GameState.scratch g))}})
   State.modify' (Record.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Shuffle pid)))
 
 -- Write a whole new order back to a player's library: CR 701.22a's scry, CR

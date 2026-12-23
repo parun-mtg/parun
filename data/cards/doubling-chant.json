@@ -90,7 +90,14 @@
                       },
                       "slot": "creature"
                     }
-                  },
+                  }
+                ],
+                "optionality": {
+                  "type": "Optional"
+                }
+              },
+              {
+                "effects": [
                   {
                     "type": "MoveToZone",
                     "value": {

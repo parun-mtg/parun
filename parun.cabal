@@ -1557,6 +1557,8 @@ library
     Parun.Codec.OnePerSpec
     Parun.Codec.Onset
     Parun.Codec.OnsetSpec
+    Parun.Codec.OpenSearch
+    Parun.Codec.OpenSearchSpec
     Parun.Codec.Operand
     Parun.Codec.OperandSpec
     Parun.Codec.OptionalCost
@@ -3700,6 +3702,7 @@ library
     Parun.Types.OfferNamedCopy
     Parun.Types.OnePer
     Parun.Types.Onset
+    Parun.Types.OpenSearch
     Parun.Types.Operand
     Parun.Types.OptionalCost
     Parun.Types.OptionalCostSource

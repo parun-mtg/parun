@@ -138,6 +138,7 @@ import qualified Parun.Types.NumberFloor as NumberFloor
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.OpenSearch as OpenSearch
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.OutsideDestination as OutsideDestination
 import qualified Parun.Types.PastRoll as PastRoll
@@ -984,10 +985,19 @@ search settle performManaAbility runSubgame resolving source controller legal (S
           -- (CR 108.2b), which
           -- cr-108-2b-a-token-on-top-of-a-library-is-not-one-of-aven-mindcensor-s-top-four-cards
           -- proves.
+          --
+          -- CR 701.23h: an instruction that continues a search (Tithe's second)
+          -- keeps the portion that search was replaced with.
+          -- claim-jumper-s-second-search-stays-in-aven-mindcensor-s-first-top-four
+          -- proves it.
+          continuing <- State.gets (Foldable.find (\x -> OpenSearch.searcher x == searcher && OpenSearch.owner x == owner) . Scratch.openSearches . GameState.scratch)
+          narrowed <- State.gets $ \g -> case continuing of
+            Just begun -> OpenSearch.portion begun
+            Nothing -> fmap (\n -> Set.fromList (List.genericTake n (Game.cardsIn Zone.Library owner g))) (PlayerEffect.searchPortion searcher g)
           portion <- State.gets $ \g ->
             let library = Game.cardsIn Zone.Library owner g
                 topOf n = Set.fromList (List.genericTake n library)
-                parts = fmap topOf (Maybe.maybeToList printedTop <> Maybe.maybeToList (PlayerEffect.searchPortion searcher g)) <> fmap (Set.intersection (Set.fromList library)) (Maybe.maybeToList (printedAmong g))
+                parts = fmap topOf (Maybe.maybeToList printedTop) <> fmap (Set.intersection (Set.fromList library)) (Maybe.maybeToList narrowed <> Maybe.maybeToList (printedAmong g))
              in if Foldable.null parts then Nothing else Just (List.foldl1' Set.intersection parts)
           let inPortion zone oid = zone /= Zone.Library || maybe True (Set.member oid) portion
           -- The printed "and/or": the searcher picks which of the zones the
@@ -1028,6 +1038,12 @@ search settle performManaAbility runSubgame resolving source controller legal (S
                       pure zone
                   )
               searchedZones = if prohibited then Set.delete Zone.Library chosenZones else chosenZones
+              -- CR 701.23h: a card the search already found answers for no later
+              -- instruction of it, though it stays where it was
+              -- (SearchDestination.Stay). The scenario
+              -- doubling-chant-finds-a-same-named-creature-card-for-each-creature
+              -- proves it.
+              unfound oid = maybe True (Set.notMember oid . OpenSearch.found) continuing
               -- CR 701.23j: "a card THEY own", so the pool is the searcher's,
               -- whoever `owner` names. Read LIVE, the zones' reason above.
               lookOutside = Set.member SearchPlace.OutsideTheGame chosenPlaces
@@ -1087,8 +1103,11 @@ search settle performManaAbility runSubgame resolving source controller legal (S
           Monad.unless (Set.null searchedZones) $ do
             -- CR 701.23a: "whenever [a player] searches their library" (Ob
             -- Nixilis, Unshackled), recorded before the find, so a search that
-            -- finds nothing is still one.
-            Monad.when ownLibrary (State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.SearchLibrary searcher))))
+            -- finds nothing is still one. Not for an instruction continuing a
+            -- search (CR 701.23h):
+            -- clarion-ultimatum-is-one-search-to-archivist-of-oghma and
+            -- tithe-s-two-searches-are-one-to-archivist-of-oghma prove it.
+            Monad.when (ownLibrary && Maybe.isNothing continuing) (State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.SearchLibrary searcher))))
             Monad.when (searcher == owner && Set.member Zone.Library searchedZones) (Cast.castWhileSearching portion (performManaAbility runSubgame) searcher)
             looking <- State.get
             Foldable.for_ (Set.toAscList searchedZones) $ \zone -> Foldable.traverse_ (Event.look searcher) (filter (inPortion zone) (Game.cardsIn zone owner looking))
@@ -1107,7 +1126,7 @@ search settle performManaAbility runSubgame resolving source controller legal (S
                 --
                 -- A card the total refuses even alone is no match: no find
                 -- can hold it (Search.total).
-                let byZone = fmap (\zone -> (zone, filter (\oid -> inPortion zone oid && matches1 searcher gs oid && withinTotal gs [] oid) (Game.cardsIn zone owner gs))) (Set.toAscList searchedZones)
+                let byZone = fmap (\zone -> (zone, filter (\oid -> inPortion zone oid && unfound oid && matches1 searcher gs oid && withinTotal gs [] oid) (Game.cardsIn zone owner gs))) (Set.toAscList searchedZones)
                     matches = Foldable.concatMap snd byZone
                     outsideCopies = Foldable.sum (Map.elems outsideAvailable)
                     -- CR 701.23a bounds an unbounded search by the places: every
@@ -1266,7 +1285,13 @@ search settle performManaAbility runSubgame resolving source controller legal (S
                 -- such card searches a library, so nothing is completed.
                 pure (picked <> List.genericTake room (drop (Foldable.length picked) (described searcher gs (picked <> filler))), outsidePicked)
           Foldable.for_ searchController (State.modify' . Common.popControl searcher . searchControl)
-          pure (searcher, owner, chosenZones, found, foundOutside, exiler)
+          -- CR 701.23h: the search stays open until its library is shuffled
+          -- (Event.shuffleLibraryExcept).
+          let others = Seq.filter (\x -> OpenSearch.searcher x /= searcher || OpenSearch.owner x /= owner)
+              continued = OpenSearch.MkOpenSearch searcher owner narrowed (foldMap OpenSearch.found continuing <> Set.fromList found)
+          Monad.when (Set.member Zone.Library searchedZones) $
+            State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.openSearches = others (Scratch.openSearches (GameState.scratch gs)) Seq.|> continued}})
+          pure (searcher, owner, chosenZones, searchedZones, found, foundOutside, exiler)
         -- Where the cards go is the CARD's instruction, not rule 701.23's;
         -- CR 701.23e says the same of the reveal. The searcher is the
         -- revealer (CR 701.20a), and the cards go in the order the searcher
@@ -1295,7 +1320,7 @@ search settle performManaAbility runSubgame resolving source controller legal (S
         -- cr-614-12-explosive-vegetation-s-second-basic-does-not-count-the-first
         -- proves it.
         before <- State.get
-        (arrivals, fromHand) <- Event.simultaneously . Event.together . fmap (Foldable.fold . reverse . snd) . (\step -> Foldable.foldlM step (Set.empty, []) decisions) $ \(sofar0, acc) (searcher, owner, chosenZones, found, foundOutside, exiler) -> do
+        (arrivals, fromHand) <- Event.simultaneously . Event.together . fmap (Foldable.fold . reverse . snd) . (\step -> Foldable.foldlM step (Set.empty, []) decisions) $ \(sofar0, acc) (searcher, owner, chosenZones, _, found, foundOutside, exiler) -> do
           -- Read HERE rather than when the arm was entered, the reason the
           -- context above is a function of the board: CR 608.2c carries the
           -- clauses out in order, so the slot an earlier clause bound is read
@@ -1333,9 +1358,14 @@ search settle performManaAbility runSubgame resolving source controller legal (S
         -- shuffle" is that condition printed: a searcher who took the
         -- graveyard half alone shuffles nothing.
         --
-        -- Read off chosenZones rather than searchedZones, since CR 101.2's
-        -- prohibition stops the looking and not the card's other
-        -- instructions.
+        -- An unconditional "then shuffle" reads chosenZones rather than
+        -- searchedZones, since CR 101.2's prohibition stops the looking and not
+        -- the card's other instructions
+        -- (cr-101-2-a-prohibited-player-does-not-search-but-still-shuffles).
+        -- Every search of an "and/or" that shuffles prints the condition instead
+        -- (Parun.EffectLintSpec), which a prohibited search does not meet (CR
+        -- 101.3): cr-101-2-whole-card-leonin-arbiter-stops-delivery-moogle-s-library-half-not-its-
+        -- proves it.
         --
         -- ONCE per library, however many searchers read it: the card prints
         -- one "then shuffle" of that library, not one per searcher.
@@ -1362,12 +1392,12 @@ search settle performManaAbility runSubgame resolving source controller legal (S
         -- and, several finds in one library,
         -- cr-107-3a-whole-card-insidious-dreams-discards-two-finds-two-and-stacks-them-in-order
         -- are the proof.
-        let readLibraries =
-              ListUtils.nubOrd
-                (fmap (\(_, owner, _, _, _, _) -> owner) (filter (\(_, _, chosenZones, _, _, _) -> Set.member Zone.Library chosenZones) decisions))
+        let librariesIn zonesOf = ListUtils.nubOrd (fmap (\(_, owner, _, _, _, _, _) -> owner) (filter (Set.member Zone.Library . zonesOf) decisions))
+            searchedLibraries = librariesIn (\(_, _, _, searchedZones, _, _, _) -> searchedZones)
             shuffled
               | not (Common.shufflesAfter destination) = []
-              | otherwise = readLibraries
+              | andOr = searchedLibraries
+              | otherwise = librariesIn (\(_, _, chosenZones, _, _, _, _) -> chosenZones)
             leftOut
               | Maybe.isJust (Common.putsOnTop destination) = Set.fromList arrivals
               | otherwise = Set.empty
@@ -1406,15 +1436,15 @@ search settle performManaAbility runSubgame resolving source controller legal (S
         -- this resolution arms (CR 603.7c), is what arrived.
         Common.bindObjects resolving foundSlot placed
         Common.bindObjects resolving handSlot fromHand
-        -- Search.librarySlot: the owners whose library a searcher chose, the
-        -- shuffle's own condition above, for a Stay search whose "If you
-        -- search your library this way, shuffle" follows a later clause (CR
+        -- Search.librarySlot: the owners whose library a searcher really looked
+        -- through, for a later clause's "if you search your library this way" (CR
         -- 608.2c). The scenarios
-        -- aether-searcher-shuffles-after-casting-a-card-found-in-the-library
-        -- and aether-searcher-does-not-shuffle-after-searching-only-the-hand
-        -- are the proof.
+        -- aether-searcher-shuffles-after-casting-a-card-found-in-the-library,
+        -- aether-searcher-does-not-shuffle-after-searching-only-the-hand and
+        -- prishes-wanderings-under-ashiok-shuffles-but-counters-nothing are the
+        -- proof.
         Foldable.for_ librarySlot $ \slot ->
-          Monad.unless (Foldable.null readLibraries) (State.modify' (Common.bindPlayerSlot resolving slot (Set.fromList readLibraries)))
+          Monad.unless (Foldable.null searchedLibraries) (State.modify' (Common.bindPlayerSlot resolving slot (Set.fromList searchedLibraries)))
 
 -- Exile every card in every graveyard as ONE event (CR 608.2f), so "one or
 -- more cards leave your graveyard" fires once (CR 603.2c). "Every graveyard"

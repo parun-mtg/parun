@@ -99,6 +99,7 @@ import qualified Parun.Codec.OfferCastSpec
 import qualified Parun.Codec.OfferNamedCopySpec
 import qualified Parun.Codec.OnePerSpec
 import qualified Parun.Codec.OnsetSpec
+import qualified Parun.Codec.OpenSearchSpec
 import qualified Parun.Codec.OperandSpec
 import qualified Parun.Codec.OptionalCostSpec
 import qualified Parun.Codec.OptionalDecisionSpec
@@ -212,6 +213,7 @@ spec s = do
   Parun.Codec.OrElseLoopSpec.spec s
   Parun.Codec.OrElseSpec.spec s
   Parun.Codec.OrTappedSpec.spec s
+  Parun.Codec.OpenSearchSpec.spec s
   Parun.Codec.OutsideCardSpec.spec s
   Parun.Codec.OutsideDestinationSpec.spec s
   Parun.Codec.OutsidePickSpec.spec s

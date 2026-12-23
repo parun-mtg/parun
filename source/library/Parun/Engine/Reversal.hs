@@ -325,6 +325,7 @@ withoutAnnouncement before entry between closed =
         thrownBeside <- one (Scratch.thrownBeside . GameState.scratch)
         rerolling <- one (Scratch.rerolling . GameState.scratch)
         pendingShuffles <- one (Scratch.pendingShuffles . GameState.scratch)
+        openSearches <- one (Scratch.openSearches . GameState.scratch)
         replacementAcquisitions <- mapOf (Scratch.replacementAcquisitions . GameState.scratch)
         substituting <- mapOf (Scratch.substituting . GameState.scratch)
         spentReplacements <- one (Scratch.spentReplacements . GameState.scratch)
@@ -425,6 +426,7 @@ withoutAnnouncement before entry between closed =
                     Scratch.thrownBeside = thrownBeside,
                     Scratch.rerolling = rerolling,
                     Scratch.pendingShuffles = pendingShuffles,
+                    Scratch.openSearches = openSearches,
                     Scratch.activating = activating,
                     Scratch.casting = casting,
                     Scratch.replacementAcquisitions = replacementAcquisitions,

@@ -19,6 +19,7 @@ import qualified Parun.Types.FloatingCandidate as FloatingCandidate
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LoopPick as LoopPick
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.OpenSearch as OpenSearch
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Removal as Removal
 import qualified Parun.Types.SlotName as SlotName
@@ -180,6 +181,9 @@ data Scratch = MkScratch
     -- (Parun.Engine.Resolve.Common.runPendingShuffles). Empty at every priority
     -- window.
     pendingShuffles :: !(Seq.Seq PlayerId.PlayerId),
+    -- | CR 701.23h: the searches of libraries this resolution has made, each
+    -- dropped as its library is shuffled. Empty at every priority window.
+    openSearches :: !(Seq.Seq OpenSearch.OpenSearch),
     -- | CR 602.2: the activations under way, innermost first, as each will be
     -- recorded once activated (Parun.Engine.Event.Caused.activating), which
     -- Moved.whileActivating records. Empty outside one. A mana ability's is

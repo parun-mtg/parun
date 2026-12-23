@@ -646,6 +646,7 @@ blankScratch =
       Scratch.thrownBeside = Seq.empty,
       Scratch.rerolling = Set.empty,
       Scratch.pendingShuffles = Seq.empty,
+      Scratch.openSearches = Seq.empty,
       Scratch.activating = [],
       Scratch.casting = [],
       Scratch.replacementAcquisitions = Map.empty,
