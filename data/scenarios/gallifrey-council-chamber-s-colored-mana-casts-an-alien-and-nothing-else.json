@@ -159,15 +159,24 @@
                 },
                 "restriction": {
                   "activations": {
-                    "type": "Or",
+                    "type": "And",
                     "value": [
                       {
-                        "type": "HasSubtype",
-                        "value": "TimeLord"
+                        "type": "Or",
+                        "value": [
+                          {
+                            "type": "HasSubtype",
+                            "value": "TimeLord"
+                          },
+                          {
+                            "type": "HasSubtype",
+                            "value": "Alien"
+                          }
+                        ]
                       },
                       {
-                        "type": "HasSubtype",
-                        "value": "Alien"
+                        "type": "IsInZone",
+                        "value": "Battlefield"
                       }
                     ]
                   },

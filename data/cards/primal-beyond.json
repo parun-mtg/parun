@@ -58,8 +58,17 @@
                           },
                           "restriction": {
                             "activations": {
-                              "type": "HasSubtype",
-                              "value": "Elemental"
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasSubtype",
+                                  "value": "Elemental"
+                                },
+                                {
+                                  "type": "IsInZone",
+                                  "value": "Battlefield"
+                                }
+                              ]
                             },
                             "casts": {
                               "type": "HasSubtype",

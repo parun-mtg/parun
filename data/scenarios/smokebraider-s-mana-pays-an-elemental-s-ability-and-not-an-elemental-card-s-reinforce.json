@@ -1,0 +1,92 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Smokebraider",
+            "label": "smoke",
+            "ready": true
+          },
+          {
+            "card": "Flamekin Brawler",
+            "label": "brawler"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Brighthearth Banneret",
+            "label": "banneret"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 109.2 / 106.6: Smokebraider's mana activates abilities of Elementals, not Brighthearth Banneret's reinforce from hand",
+  "note": "Smokebraider's ruling (2007-10-01). Flamekin Brawler's ability, on the battlefield, takes the same mana.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $banneret",
+            "Activate $brawler",
+            "ActivateManaAbility $smoke"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
