@@ -375,15 +375,18 @@ residents viewOf zone pids gs
 -- CR 608.2h / 113.7a: what was attached to each departed host the filter
 -- anchors its candidates to, as the host's record says it left, each seated on
 -- that host again: CR 704.5m has buried an Aura and CR 704.5n unattached an
--- Equipment by the time a trigger resolves. An attacher still here is read as
--- it is now, one gone too as it last was. A host still on the battlefield is
--- read live, by the residents. The kemba-killed-in-response-* and
--- valduk-killed-in-response-* scenarios prove it.
+-- Equipment by the time a trigger resolves. Each attacher is read as it stood
+-- when the host left (snapshotOverLive): a bestowed Aura has since become a
+-- creature (CR 702.103f), which the hateful-eidolon-* and
+-- valduk-killed-in-response-counts-the-bestowed-* scenarios prove. A host
+-- still on the battlefield is read live, by the residents. The
+-- kemba-killed-in-response-* and valduk-killed-in-response-* scenarios prove
+-- it.
 lastAttached :: ViewOf -> Filter.Context -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> Map.Map ObjectId.ObjectId Filter.View
 lastAttached viewOf context gs predicate =
-  let seated host attacher = fmap (\view -> (attacher, view {Filter.attachedTo = Just (Recipient.ToObject host)})) (orLastZoned viewOf gs attacher)
-      attachers host = foldMap (Set.toList . LastKnown.attached) (Game.lastKnownOf host gs)
-   in Map.fromList (foldMap (\host -> Maybe.mapMaybe (seated host) (attachers host)) (Filter.requiredHosts context predicate))
+  let seated host snapshot = (snapshotOverLive viewOf gs snapshot) {Filter.attachedTo = Just (Recipient.ToObject host), Filter.zone = Just (ObjectSnapshot.zone snapshot)}
+      attachers host = foldMap LastKnown.attached (Game.lastKnownOf host gs)
+   in Map.unions (fmap (\host -> fmap (seated host) (attachers host)) (Set.toList (Filter.requiredHosts context predicate)))
 
 -- CR 108.4 / 110.2: the zones whose objects have controllers, so whose copy of
 -- the zone holds one is a question of control rather than of ownership.
@@ -1834,14 +1837,15 @@ lastKnownView peers oid gs lastKnown =
           Filter.dealtDamageTo = dealtDamageTo oid gs,
           Filter.dealtDamageEarlier = dealtDamageEarlier oid gs,
           -- CR 603.10a: what was attached to it as it left, which the next CR
-          -- 704.5m/n pass clears from the live board before triggers are placed:
-          -- an attacher that has left too read as it last existed (CR 608.2h),
+          -- 704.5m/n pass clears from the live board before triggers are placed,
+          -- each as it stood then (snapshotOverLive), so a bestowed Aura still
+          -- is one (CR 702.103f; the cr-603-10a-hateful-eidolon-* scenarios),
           -- and each seated on this host, so CR 700.9's Host controller compares
           -- against it. Costume Closet's scenario proves both.
           Filter.attachedViews =
             fmap
-              (\attacher -> attacher {Filter.attachedToView = Just (lastKnownView peers oid gs lastKnown)})
-              (Maybe.mapMaybe (orLastKnown peers gs) (Set.toList (LastKnown.attached lastKnown))),
+              (\snapshot -> (snapshotOverLive peers gs snapshot) {Filter.attachedToView = Just (lastKnownView peers oid gs lastKnown)})
+              (Map.elems (LastKnown.attached lastKnown)),
           -- CR 303.4b: the host as it left, the live builder's Object.attachedTo.
           Filter.attachedTo = LastKnown.host lastKnown
         }

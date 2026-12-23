@@ -883,7 +883,7 @@ leaves bindings context before gs bearer you t event =
                      in Foldable.elem departed (Filter.amongCandidates lookedBack (Projection.viewsOf filed) f pool)
               _ -> False
           | otherwise -> maybe False (\view -> Filter.matches lookedBack view f) (Projection.viewWithLastKnown departed gs departed)
-        LeavingPermanent.Attached -> maybe False (Set.member bearer . LastKnown.attached) (Game.lastKnownOf departed gs)
+        LeavingPermanent.Attached -> maybe False (Map.member bearer . LastKnown.attached) (Game.lastKnownOf departed gs)
         LeavingPermanent.Haunted -> Map.lookup bearer (GameState.haunting gs) == Just departed
         LeavingPermanent.Bound slot -> Map.lookup slot (Binding.objectSlots bindings) == Just departed
         LeavingPermanent.Chosen -> Foldable.any (Set.member departed) (Game.choiceWithLastKnown Chosen.Objects (Game.acquisitionOf bearer gs) bearer gs)

@@ -24,6 +24,7 @@ import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PrintingId as PrintingId
@@ -127,7 +128,8 @@ data LastKnown = MkLastKnown
     -- left -- Object.attachedTo with the arrow turned round, swept off the
     -- battlefield by Parun.Engine.Game.attachments as the object ceased. What
     -- "enchanted creature" and "equipped creature" mean once the creature is
-    -- gone.
+    -- gone. Each beside itself as it stood then, since a bestowed Aura stops
+    -- being one as its host leaves (CR 702.103f).
     --
     -- Not a characteristic either (CR 109.3 names "what an Aura enchants" as an
     -- example of what is not one), and not recoverable from anything above, so
@@ -145,7 +147,7 @@ data LastKnown = MkLastKnown
     -- and Fumble scenarios.
     --
     -- Empty for everything nothing was attached to, which is most objects.
-    attached :: !(Set.Set ObjectId.ObjectId),
+    attached :: !(Map.Map ObjectId.ObjectId ObjectSnapshot.ObjectSnapshot),
     -- | CR 303.4b: the object or player it was attached to as it left --
     -- Object.attachedTo, the other direction of `attached` above. What
     -- "enchanted creature" and "enchanted player" mean to an ability whose Aura

@@ -2197,12 +2197,14 @@ eventTriggersGiven scope standing events gs =
       sameGroup = fmap (Map.map (fmap (filter (looksBack . fst)))) perGroup
       -- CR 113.6k / 702.29c: the discarded card, cycled or not, where no standing
       -- scan finds it: in a library a redirect revealed it into (Wheel of Sun and
-      -- Moon), or gone since from the zone it landed in, a commander CR 903.9a
+      -- Moon), in the command zone its owner put it into instead of that library
+      -- (CR 903.9b), or gone since from the zone it landed in, a commander CR 903.9a
       -- moved out of exile. The graveyard is `inGraveyards`' and exile `inExile`'s.
       --
       -- A card nobody saw, Library of Leng's, triggers nothing (CR 603.2f, its
-      -- characteristics being undefined besides: CR 701.9c). The quagnoth-* and
-      -- titanbones-* discard scenarios prove each.
+      -- characteristics being undefined besides: CR 701.9c). The command zone is
+      -- public (CR 400.2). The quagnoth-*, titanbones-* and
+      -- into-the-command-zone discard scenarios prove each.
       --
       -- Abilities come from the PROJECTION or its last known record (CR 613.1
       -- names no zone, CR 608.2h). The controller is the OWNER, CR 113.8's second
@@ -2216,7 +2218,7 @@ eventTriggersGiven scope standing events gs =
                     abilities -> Map.singleton oid (owner, abilities)
                in case Game.lookupObject oid gs of
                     Just obj
-                      | Game.isHiddenZone (Object.zone obj) -> offered (Object.owner obj) (Object.zone obj) (Projection.project oid gs)
+                      | Game.isHiddenZone (Object.zone obj) || Object.zone obj == Zone.Command -> offered (Object.owner obj) (Object.zone obj) (Projection.project oid gs)
                       | otherwise -> Map.empty
                     Nothing -> case Game.lastKnownOf oid gs of
                       Nothing -> Map.empty
@@ -3202,8 +3204,8 @@ whole ability = (TriggeredAbility.condition ability, ability)
 -- The graveyard, the stack, exile and the hand are the four non-battlefield
 -- answers eventTriggers can act on, being the non-battlefield zones this rule
 -- sends it to. The command zone IS scanned too, but by
--- a source CR 114.4 governs rather than this rule, so this function's one Command
--- answer -- CR 309.4c's room ability -- still goes unconsulted.
+-- a source CR 114.4 governs rather than this rule. A discarded card's Command
+-- answer is `discardedCard`'s, CR 903.9b having put it there.
 --
 -- One of the three sentences `functionsIn` above reads, and the only one that
 -- looks at the CONDITION -- so an ability whose effect already names its zone
@@ -3416,9 +3418,10 @@ zonesTriggeredFrom cond =
         -- CR 113.6k's exception: CR 701.9a discards a card from a HAND, so a Self
         -- discard can never trigger from the battlefield, and the zone the card
         -- winds up in is the one the scan meets it in: the graveyard rule 701.9a
-        -- moves it to, or the exile or library a replacement sent it to instead
-        -- (Quagnoth's 2007-05-01 ruling), cycling's included (rule 702.29c's second
-        -- sentence). standingOf's `inGraveyards` and `inExile` and
+        -- moves it to, or the exile, library or command zone (CR 903.9b) a
+        -- replacement sent it to instead (Quagnoth's 2007-05-01 ruling), cycling's
+        -- included (rule 702.29c's second sentence). standingOf's `inGraveyards`
+        -- and `inExile` and
         -- eventTriggersGiven's `discardedCard` serve them, and Parun.TriggerSpec's
         -- Bartered Cow cases go red if this answers the battlefield. For
         -- ExiledForMadness it is the exile rule 702.35a's
@@ -3431,7 +3434,7 @@ zonesTriggeredFrom cond =
         TriggerCondition.Discards discardTrigger -> case DiscardTrigger.subject discardTrigger of
           DiscardSubject.Self
             | DiscardTrigger.way discardTrigger == DiscardWay.ExiledForMadness -> Set.singleton Zone.Exile
-            | otherwise -> Set.fromList [Zone.Graveyard, Zone.Exile, Zone.Library]
+            | otherwise -> Set.fromList [Zone.Graveyard, Zone.Exile, Zone.Library, Zone.Command]
           DiscardSubject.Discarder _ -> battlefield
         -- CR 113.6's default. Infesting Radroach's graveyard is
         -- TriggeredAbility.functionsFrom's.

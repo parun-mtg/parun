@@ -63,27 +63,18 @@
                   {
                     "effects": [
                       {
-                        "type": "ForEach",
+                        "type": "Draw",
                         "value": {
-                          "body": [
-                            {
-                              "type": "Draw",
-                              "value": {
-                                "player": {
-                                  "type": "Relative",
-                                  "value": "You"
-                                },
-                                "quantity": {
-                                  "type": "Literal",
-                                  "value": 1
-                                }
-                              }
-                            }
-                          ],
-                          "individually": true,
-                          "ref": {
-                            "type": "AttachedToBound",
+                          "player": {
+                            "type": "Relative",
+                            "value": "You"
+                          },
+                          "quantity": {
+                            "type": "Count",
                             "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
                               "filter": {
                                 "type": "And",
                                 "value": [
@@ -97,14 +88,30 @@
                                       "holder": "Controller",
                                       "relation": "You"
                                     }
+                                  },
+                                  {
+                                    "type": "IsAttachedTo",
+                                    "value": {
+                                      "type": "Bound",
+                                      "value": {
+                                        "slot": "thatDepartedPermanent"
+                                      }
+                                    }
                                   }
                                 ]
                               },
-                              "slot": "thatDepartedPermanent",
-                              "zone": "Graveyard"
+                              "scope": {
+                                "type": "InZone",
+                                "value": {
+                                  "player": {
+                                    "type": "Relative",
+                                    "value": "AnyPlayer"
+                                  },
+                                  "zone": "Battlefield"
+                                }
+                              }
                             }
-                          },
-                          "slot": "aura"
+                          }
                         }
                       }
                     ]

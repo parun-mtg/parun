@@ -87,8 +87,8 @@ changeZoneEntering :: Settle.Settle -> ObjectId.ObjectId -> Zone.Zone -> Library
 changeZoneEntering settle oid zone position riders under = changeZoneEnteringIn settle Nothing Set.empty Nothing oid oid zone position riders under Nothing
 
 -- changeZoneEntering for ONE MEMBER of a CR 608.2f batch: `asOf` and `batch` are
--- applyReplacementsIn's, and Parun.Engine.Resolve's Effect.MoveToZone arm is the
--- only caller that supplies either. A separate door rather than two more
+-- applyReplacementsIn's, and Parun.Engine.Resolve's Effect.MoveToZone arm and
+-- Parun.Engine.Cloak.cloakTogether are the callers that supply either. A separate door rather than two more
 -- parameters on changeZoneEntering, changeZoneInBatch's shape one door over: the
 -- lone moves have no batch to name. `source` is the instructing effect's, the
 -- source of the CR 611.2e effects the riders' `characteristics` create; the lone

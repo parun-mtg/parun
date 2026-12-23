@@ -3568,7 +3568,7 @@ objectRefObjects legal resolving controller source gs ref = case ref of
     let hosts = objectRefObjects legal resolving controller source gs (ObjectRef.InSlot slot)
         departedWith host
           | Set.member host (GameState.battlefield gs) = Set.empty
-          | otherwise = maybe Set.empty LastKnown.attached (Game.lastKnownOf host gs)
+          | otherwise = maybe Set.empty (Map.keysSet . LastKnown.attached) (Game.lastKnownOf host gs)
         attachedTo host
           | Set.member host (GameState.battlefield gs) = Game.attachments host gs
           | otherwise = departedWith host
