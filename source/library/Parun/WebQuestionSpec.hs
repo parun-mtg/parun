@@ -2304,6 +2304,7 @@ asking kind offer = (requestFor (Setup.emptyGame S.bothPlayers) (Prompt.ChooseAc
 
 -- | Every kind of question the scenario corpus answers has a form of its own,
 -- none falling back to a reply typed as JSON or labelling an option in JSON,
+-- and the engine takes what each form sends (untaken),
 -- but Concede, which the hotseat answers itself: one case per kind
 -- (PromptKind), replaying the kind's shortest scenario, as a rule the
 -- cheapest, to the stops about its first answer to the kind (a stop counts
@@ -2337,7 +2338,9 @@ corpusSpec dataRoot s registry = Spec.describe s "WebQuestion" $ do
       found <- firstOf kind (Map.findWithDefault [] kind byLength)
       case found of
         Nothing -> Spec.assertBool s (Map.notMember kind byLength || Foldable.elem kind poolOnlyKinds) "only poolOnlyKinds lack a scenario that enumerates no pool"
-        Just (path, stops) -> Spec.assertEqWith s "typed" (ListUtils.nubOrd (formless path stops)) []
+        Just (path, stops) -> do
+          Spec.assertEqWith s "typed" (ListUtils.nubOrd (formless path stops)) []
+          Spec.assertEqWith s "not taken" (ListUtils.nubOrd (untaken path stops)) []
   Spec.it s "every kind of question the scenarios answer is a PromptKind" $ do
     byLength <- scan
     Spec.assertEqWith s "unlisted" (Map.keys (Foldable.foldr (Map.delete . Scenario.Prompt.nameOf) byLength [minBound .. maxBound :: PromptKind.PromptKind])) []
@@ -2353,7 +2356,7 @@ corpusSpec dataRoot s registry = Spec.describe s "WebQuestion" $ do
               Just request <- [Protocol.requestFor question]
               pure (Question.kind (Request.question request))
             unasked = if Foldable.elem kind asked then [] else [(kind, path, Text.pack "never asked")]
-        pure (unasked <> formless path stops)
+        pure (unasked <> formless path stops <> untaken path stops)
     Spec.assertEqWith s "typed" (ListUtils.nubOrd (Foldable.concat found)) []
 
 -- | The kinds of question whose every scenario enumerates the card pool:
@@ -2423,6 +2426,43 @@ formless path stops = do
   Monad.guard (Question.kind (Request.question request) /= Text.pack "Concede")
   Monad.guard (Question.Web.answersTyped Wording.unnamed request || Text.isInfixOf (Text.pack "{\"") (Html.content (Question.Web.view Wording.unnamed request Question.Web.blank)))
   pure (Question.kind (Request.question request), path, if Question.Web.answersTyped Wording.unnamed request then Text.pack "typed as JSON" else Text.take 160 (snd (Text.Extra.breakOn (Text.pack "{\"") (Html.content (Question.Web.view Wording.unnamed request Question.Web.blank)))))
+
+-- | Each question but Concede, among the stops, whose form sends a reply the
+-- engine does not take, or sends none: every button that answers, and Done
+-- after each option picked in turn, one that overfills its group passed over.
+untaken :: FilePath -> [Either Failure.ScenarioFailure Stop.Stop] -> [(Text.Text, FilePath, Text.Text)]
+untaken path stops = do
+  Right (Stop.MkBefore _ _ asked) <- stops
+  Just request <- [Protocol.requestFor asked]
+  let question = Request.question request
+      kind = Question.kind question
+      page picked = Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.selected = picked}
+      events picked = Maybe.mapMaybe (Html.handler (Text.pack "click") Seq.empty) (Html.elements (Text.pack "button") (page picked))
+      stepped picked event = Question.Web.step Wording.unnamed request picked event Text.empty
+      overfull picked = Foldable.or (zipWith (\g group -> Natural.length (filter ((== g) . fst) (Set.toList picked)) > Question.Web.most group) [0 ..] (foldMap Question.Web.groups (Question.Web.picker Wording.unnamed request)))
+      next picked event = case stepped picked event of
+        Question.Web.MkPicking now | not (overfull now) -> now
+        _ -> picked
+      start = Question.Web.initial request
+      picks = List.scanl' next start (filter (\event -> case event of Question.Web.MkToggle _ _ -> True; _ -> False) (events start))
+      replies =
+        ListUtils.nubOrd
+          ( do
+              picked <- picks
+              event <- events picked
+              Question.Web.MkReplied reply <- case event of
+                Question.Web.MkAnswer _ -> [stepped picked event]
+                Question.Web.MkSubmit -> [stepped picked event]
+                _ -> []
+              -- A withdrawal is on no offer (Protocol.over).
+              Monad.guard (Just reply /= Question.withdraw question)
+              pure reply
+          )
+      taken reply = Protocol.decodeAnswer (Asked.prompt asked) reply >>= Protocol.onOffer (Question.offer question) (Asked.prompt asked)
+  -- A card's name is typed.
+  Monad.guard (Foldable.notElem kind (fmap Text.pack ["Concede", "ChooseCardName"]))
+  problem <- if Foldable.null replies then [Text.pack "sends nothing"] else fmap (\(reply, why) -> why <> Text.pack ": " <> Common.render (Codec.Reply.toValue reply)) (Maybe.mapMaybe (\reply -> either (Just . (,) reply) (const Nothing) (taken reply)) replies)
+  pure (kind, path, problem)
 
 -- | CR 730.1a: a question a subgame raises says so, in its request and on
 -- the turn bar; the main game's does not.
@@ -3039,6 +3079,56 @@ multiplayerSpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.descr
     Spec.assertBool s (Foldable.all (Text.isInfixOf (Text.pack "You're deciding for Player 3, whom you control.Choose defender.Player 1You") . Html.content . (\request -> Question.Web.view Wording.unnamed request Question.Web.blank)) asked) "the banner and both candidates"
     Spec.assertEqWith s "defender" (Combat.defenders (TurnRegisters.combat (GameState.turn gs))) [S.alice]
 
+-- | The questions whose reply is no flat list of what was picked, each
+-- answered through its form in a scenario played on from a stop
+-- (Scenario.branch).
+shapedSpec :: (Stack.HasCallStack, Monad n) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> n ()
+shapedSpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s "shaped" $ do
+  Spec.it s "CR 701.34a a proliferate takes permanents, players, both or neither" $ do
+    -- Bloom Hulk: Grizzly Bears has two +1/+1 counters, bob two poison counters.
+    let after taps = do
+          (_, gs) <- playedThrough dataRoot s registry "bloom-hulk-proliferates-on-entering" 3 "ChooseProliferate" [taps]
+          pure (Foldable.sum (fmap (Map.findWithDefault 0 CounterKind.PlusOnePlusOne . Object.counters) (GameState.objects gs)), S.playerCounterOf PlayerCounterKind.Poison S.bob gs)
+    neither <- after ["Done"]
+    Spec.assertEqWith s "neither" neither (2, 2)
+    both <- after ["Your Grizzly Bears 4/4 (2 +1/+1 counters)", "Player 2", "Done"]
+    Spec.assertEqWith s "both" both (3, 3)
+    permanent <- after ["Your Grizzly Bears 4/4 (2 +1/+1 counters)", "Done"]
+    Spec.assertEqWith s "the permanent" permanent (3, 2)
+    player <- after ["Player 2", "Done"]
+    Spec.assertEqWith s "the player" player (2, 3)
+
+  Spec.it s "CR 702.22c attackers are put in a band, or left out of one" $ do
+    let named = "combat/cr-702-22i-trap-runner-blocking-one-member-of-a-band-blocks-the-whole-band"
+        banded taps = Combat.bands . TurnRegisters.combat . GameState.turn . snd <$> playedThrough dataRoot s registry named 1 "DeclareBands" [taps]
+        together = ["Your Benalish Hero 1/1 > Band 1", "Your Goblin Piker 2/1 > Band 1", "Done"]
+    both <- banded together
+    Spec.assertEqWith s "one band of two" (fmap Set.size both) [2]
+    neither <- banded ["Done"]
+    Spec.assertEqWith s "no band" neither []
+
+  Spec.it s "CR 702.22c four attackers make two bands, and none of one creature" $ do
+    bears <- S.printingOf s registry "Grizzly Bears"
+    let add (oids, gs) _ = let (oid, gs') = S.addPermanent bears S.alice gs in (oids <> [oid], gs')
+        (attackers, game) = Foldable.foldl' add ([], Setup.emptyGame S.bothPlayers) [1 :: Int .. 4]
+        prompt = Prompt.DeclareBands (Decider.MkDecider S.alice) S.alice attackers
+        request = requestFor game prompt
+        banded = answered prompt request . Set.fromList
+    Spec.assertEqWith s "two bands" (banded [(0, 0), (1, 1), (2, 0), (3, 1)]) (Right (fmap (Set.fromList . fmap (attackers !!)) [[0, 2], [1, 3]]))
+    Spec.assertEqWith s "the second band alone" (banded [(1, 1), (3, 1)]) (Right [Set.fromList (fmap (attackers !!) [1, 3])])
+    Spec.assertEqWith s "a band of one" (Question.Web.step Wording.unnamed request (Set.fromList [(0, 0), (1, 1), (2, 1)]) Question.Web.MkSubmit Text.empty) (Question.Web.MkRefused (Text.pack "Put at least 2 creatures in each band."))
+    Spec.assertEqWith s "one band each" (picking request [Question.Web.MkToggle 0 0, Question.Web.MkToggle 0 1]) (Set.singleton (0, 1))
+
+  Spec.it s "CR 701.56a a time travel adds to one object and removes from another" $ do
+    let named = "time-travel/cr-701-56a-a-counter-goes-onto-the-chosen-permanent-and-comes-off-the-chosen-sus"
+        counts gs = List.sort (Maybe.mapMaybe (Map.lookup CounterKind.Time . Object.counters) (Map.elems (GameState.objects gs)))
+        after taps = counts . snd <$> playedThrough dataRoot s registry named 2 "ChooseTimeTravel" [taps]
+    -- Hill Giant has 3 and Durkwood Baloth 7; the rest, 5, 9 and 11, are on offer to nobody.
+    split <- after ["Your Hill Giant 3/3 (3 time counters) > Add", "Your Durkwood Baloth 5/5 (7 time counters), in exile > Remove", "Done"]
+    Spec.assertEqWith s "one each way" split [4, 5, 6, 9, 11]
+    skipped <- after ["Your Hill Giant 3/3 (3 time counters) > Remove", "Done"]
+    Spec.assertEqWith s "the other left alone" skipped [2, 5, 7, 9, 11]
+
 -- | The scenario named played to the stop at `at`, then on: each question of
 -- the kind answered on the page by tapping the next run of button labels, as
 -- its seat would, the reply read as the engine reads it; every other question
@@ -3076,14 +3166,20 @@ playedThrough dataRoot s registry name at kind taps = do
     _ -> Spec.assertFailure s ("the page answered " <> show (Seq.length shown) <> " of " <> show (Foldable.length taps))
 
 -- | The reply tapping the buttons labelled so, in order, on the request's
--- page builds, the picks each tap leaves carried to the next.
+-- page builds, the picks each tap leaves carried to the next. "Row > Button"
+-- is that button of the row a screen reader names so.
 tapping :: Request.Request -> [String] -> Either Text.Text R.Reply
 tapping request =
   let go picked labels = case labels of
         [] -> Left (Text.pack "no reply")
         label : rest -> do
           let page = Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.selected = picked}
-          event <- maybe (Left (Text.pack ("no button " <> label <> ": ") <> Html.content page)) Right (Html.labelled (Text.pack "button") (Text.pack label) page >>= \path -> Html.handler (Text.pack "click") path page)
+              (row, name) = Text.Extra.breakOn (Text.pack " > ") (Text.pack label)
+              place = case Text.stripPrefix (Text.pack " > ") name of
+                Nothing -> Just page
+                Just _ -> Html.search (\node -> Html.spoken node == row && Text.isPrefixOf (Text.pack "<div class=\"amount-row\"") (Html.toText node)) page >>= \path -> Html.at path page
+              button = Maybe.fromMaybe row (Text.stripPrefix (Text.pack " > ") name)
+          event <- maybe (Left (Text.pack ("no button " <> label <> ": ") <> Html.content page)) Right (place >>= \within -> Html.labelled (Text.pack "button") button within >>= \path -> Html.handler (Text.pack "click") path within)
           case Question.Web.step Wording.unnamed request picked event Text.empty of
             Question.Web.MkReplied reply -> Right reply
             Question.Web.MkPicking now -> go now rest
