@@ -348,9 +348,11 @@ eventBindingsOver board atEvent gs bearerBecame becameInGraveyard bearer you con
   -- through, so "whose was it" and "did it qualify" come from one sample. And
   -- the DAMAGED PLAYER under `triggerPlayer`, Feline Sovereign's "that player
   -- controls". One seat each per member, and one each per trigger:
-  -- `batchPartition` below is what splits the batch by both. No damaged player
-  -- for "to one or more players" (Forth Eorlingas!), whose occurrence spans
-  -- every player the step damaged, so `batchPartition` leaves it whole. No
+  -- `batchPartition` below is what splits the batch by both. For "to one or
+  -- more players" (Forth Eorlingas!), whose occurrence spans every player the
+  -- step damaged, the player joins Binding.damagedPlayers instead, which
+  -- batchBindings unites into Breeches, Brazen Plunderer's "those opponents"
+  -- and `batchPartition` never splits by. No
   -- controller where the filter names none (Witch-king of Angmar), whose
   -- occurrence spans every damager's controller likewise. A damaged battle
   -- (Zurgo and Ojutai's "or battle") goes under `became`, the key
@@ -370,10 +372,11 @@ eventBindingsOver board atEvent gs bearerBecame becameInGraveyard bearer you con
   (TriggerCondition.PermanentsDealDamageToPlayer p, GameEvent.DamageDealt ev) ->
     let damager = DamageEvent.source ev
         whole = PermanentsDealDamageToPlayer.oneOrMorePlayers p
-        damaged = if whole then Nothing else Recipient.playerOf (DamageEvent.target ev)
+        hit = Recipient.playerOf (DamageEvent.target ev)
+        seat = if whole then Binding.setDamagedPlayers . Set.singleton else Binding.setTriggerPlayer
         battle = if whole then Nothing else Recipient.objectOf (DamageEvent.target ev)
         controller = if PermanentsDealDamageToPlayer.anyController p then Nothing else Filter.controller =<< postEventView board atEvent gs damager
-     in maybe id Binding.setTriggerPlayer damaged
+     in maybe id seat hit
           . maybe id Binding.setBecame battle
           . maybe id Binding.setDamagersController controller
           . Binding.setEventAmount (DamageEvent.amount ev)
@@ -1093,7 +1096,7 @@ eventBindingsOver board atEvent gs bearerBecame becameInGraveyard bearer you con
 -- controls" and The Raven's Warning's "that player's hand" name one seat. "Or
 -- battle" adds one per battle hit, keyed by the battle under `became`.
 -- Not for "to one or more players" (Forth Eorlingas!), whose eventBindings arm
--- stamps no damaged player, nor for a filter naming no controller (Witch-king
+-- stamps no `triggerPlayer`, nor for a filter naming no controller (Witch-king
 -- of Angmar), whose arm stamps no controller.
 -- data/scenarios/card-trigger/cr-603-2c-feline-sovereign-triggers-once-per-player-its-cats-hit.json
 -- proves the split, and
@@ -1174,7 +1177,9 @@ batchPartition cond bindings =
 -- so its bindings are the JOIN of what each member it matched contributes, in
 -- log order. Binding.amount ADDS across members -- "that many" counts the batch,
 -- not its first event -- Binding.objects appends, and Binding.kinds adds per
--- kind ("those kinds of counters" are the batch's); every other field keeps
+-- kind ("those kinds of counters" are the batch's). Binding.targets unites under
+-- Binding.damagedPlayers alone, the one slot whose members name different
+-- players of one occurrence; every other slot and field keeps
 -- Binding.mergeBinding's left bias. Called by both gatherers, eventTriggers and delayedPending, with the
 -- per-member eventBindings of every matching member.
 --
@@ -1182,13 +1187,15 @@ batchPartition cond bindings =
 -- exiled from one graveyard in one group are two Moved events.
 batchBindings :: NonEmpty.NonEmpty (Map.Map SlotName.SlotName Binding.Type.Binding) -> Map.Map SlotName.SlotName Binding.Type.Binding
 batchBindings (first :| rest) =
-  let join a b =
-        (Binding.mergeBinding a b)
-          { Binding.Type.amount = Foldable.asum [(+) <$> Binding.Type.amount a <*> Binding.Type.amount b, Binding.Type.amount a, Binding.Type.amount b],
-            Binding.Type.objects = Binding.Type.objects a <> Binding.Type.objects b,
-            Binding.Type.kinds = Foldable.asum [Map.unionWith (+) <$> Binding.Type.kinds a <*> Binding.Type.kinds b, Binding.Type.kinds a, Binding.Type.kinds b]
-          }
-   in Foldable.foldl' (Map.unionWith join) first rest
+  let join slot a b =
+        let merged = Binding.mergeBinding a b
+         in merged
+              { Binding.Type.targets = if slot == Binding.damagedPlayers then Binding.Type.targets a <> Binding.Type.targets b else Binding.Type.targets merged,
+                Binding.Type.amount = Foldable.asum [(+) <$> Binding.Type.amount a <*> Binding.Type.amount b, Binding.Type.amount a, Binding.Type.amount b],
+                Binding.Type.objects = Binding.Type.objects a <> Binding.Type.objects b,
+                Binding.Type.kinds = Foldable.asum [Map.unionWith (+) <$> Binding.Type.kinds a <*> Binding.Type.kinds b, Binding.Type.kinds a, Binding.Type.kinds b]
+              }
+   in Foldable.foldl' (Map.unionWithKey join) first rest
 
 -- CR 509.3b / 509.3d: whether one end of a block is what the pair's Filter
 -- watches, as the event's own board sample shows it (`postEventView`, CR
@@ -2022,8 +2029,8 @@ eventBindingSlots cond = case cond of
   -- three: the trigger event is a whole CR 510.2 step split by both (CR
   -- 603.2c), so they are the seats every member of an occurrence shares. Norn's
   -- Decree's "that opponent" reads the first, Feline Sovereign's "that player"
-  -- the second. The controller alone for "to one or more players", which names
-  -- no one damaged player, and no controller for a filter naming none. The
+  -- the second. "To one or more players" names no one damaged player, so it
+  -- binds them all as a group, and no controller for a filter naming none. The
   -- damagers always, as a group (Zurgo and Ojutai's "those Dragons"), and
   -- their damage's amount (Quartzwood Crasher). Under
   -- "or battle" the damaged player is only sometimes bound
@@ -2035,7 +2042,7 @@ eventBindingSlots cond = case cond of
                  Monad.guard (not (PermanentsDealDamageToPlayer.anyController p))
                  [Binding.damagersController]
              )
-          <> (Monad.guard (not (PermanentsDealDamageToPlayer.oneOrMorePlayers p) && not (PermanentsDealDamageToPlayer.orBattle p)) *> [Binding.triggerPlayer])
+          <> (Monad.guard (not (PermanentsDealDamageToPlayer.orBattle p)) *> [if PermanentsDealDamageToPlayer.oneOrMorePlayers p then Binding.damagedPlayers else Binding.triggerPlayer])
       )
   -- CR 726.2's damaging creature, and CR 727.2's with its controller beside it:
   -- both unconditional given a match, which admits only a creature in the
@@ -2377,7 +2384,7 @@ eventBindingSlotsSometimes cond = case cond of
   -- The damaged player for damage to one, the damaged battle for damage to
   -- one, under "to a player or battle": the arm binds whichever was hit.
   TriggerCondition.PermanentsDealDamageToPlayer p
-    | PermanentsDealDamageToPlayer.orBattle p && not (PermanentsDealDamageToPlayer.oneOrMorePlayers p) -> Set.fromList [Binding.triggerPlayer, Binding.became]
+    | PermanentsDealDamageToPlayer.orBattle p -> if PermanentsDealDamageToPlayer.oneOrMorePlayers p then Set.singleton Binding.damagedPlayers else Set.fromList [Binding.triggerPlayer, Binding.became]
   -- The attacked player under a Related subject a planeswalker also answers
   -- (attacksPlayersAlone). Rigo, Streetwise Mentor reads nothing under it.
   TriggerCondition.Attacks (AttackTrigger.Attacked t)

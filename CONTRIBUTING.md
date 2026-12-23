@@ -18,7 +18,7 @@ builds optimized and runs the whole suite, so locally run the tests a change
 touches. Pass `--enable-optimization` when timing something, a benchmark above
 all.
 
-`cabal build parun` links one executable instead of three, and it reaches the
+`cabal build exe:parun` links one executable instead of three, and it reaches the
 other two: `cabal run parun -- test -p Engine.Trigger` (`-p SUBSTRING` selects
 tests and repeats, `--list` prints what it selects without running it, `--seed
 KEY` replays the order a run's summary names, `--fail-fast` stops at the first

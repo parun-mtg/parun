@@ -2930,6 +2930,7 @@ reservedSlots =
         Binding.entryPutter,
         Binding.combatDamager,
         Binding.combatDamagers,
+        Binding.damagedPlayers,
         Binding.mentoredCreature,
         Binding.exploitedCreature,
         Binding.attachedHost,
