@@ -313,6 +313,7 @@ import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.Planeswalk as Planeswalk
 import qualified Parun.Types.PlayAllowance as PlayAllowance
 import qualified Parun.Types.PlayerActsOn as PlayerActsOn
+import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerInstruction as PlayerInstruction
@@ -6868,7 +6869,13 @@ namesOneSeat player = case player of
   -- One seat or none: baked to Specific, or naming nobody unbaked.
   PlayerRef.AtGrant _ -> True
   -- One seat -- the arm above's answer, one record over.
-  PlayerRef.ChosenPlayerOfBound _ _ -> True
+  PlayerRef.ChosenPlayerOfBound _ choice -> case choice of
+    PlayerChoice.ChosenPlayer _ -> True
+    -- A SET -- several players may have been chosen beside the one named.
+    PlayerChoice.OtherChosenPlayers _ -> False
+    PlayerChoice.Promised _ _ -> True
+    PlayerChoice.SecretChooser -> True
+    PlayerChoice.Targeted _ _ -> True
   -- A SET -- Relative Opponent's answer, and for its reason: CR 508.6 is
   -- a predicate over the table rather than a name for one seat.
   PlayerRef.Attacking _ -> False

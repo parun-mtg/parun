@@ -739,7 +739,8 @@ settlePromises oid gs = case Game.lookupObject oid gs of
            in (settledPaid, Map.union rekeyed unpromised)
         isPromiseOf something key = case key of
           PlayerChoice.Promised g _ -> g == something
-          PlayerChoice.ChosenPlayer -> False
+          PlayerChoice.ChosenPlayer _ -> False
+          PlayerChoice.OtherChosenPlayers _ -> False
           PlayerChoice.SecretChooser -> False
           PlayerChoice.Targeted {} -> False
         (paid', promises') = Foldable.foldl' settle (Object.paidCosts obj, promises) gifts
