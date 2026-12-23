@@ -11,19 +11,17 @@
 #   nix develop .#wasm --command script/build-web.sh
 set -euo pipefail
 out=${1:-dist-web}
-cabal=(wasm32-wasi-cabal --project-file=cabal.wasm.project --builddir=dist-wasm --flags=pedantic)
-"$(dirname "$0")/retry-package-db-race.sh" "${cabal[@]}" build -v1 --enable-optimization exe:parun-web
-wasm=$("${cabal[@]}" list-bin -v0 --enable-optimization exe:parun-web)
+# shellcheck source=script/web-parts.sh
+source "$(dirname "$0")/web-parts.sh"
+build_wasm
 node --check source/web/page.js
 node --check source/web/engine.js
+node --check source/web/data.js
 node --check source/web/sw.js
 rm -rf "$out"
 mkdir -p "$out"
-"$(wasm32-wasi-ghc --print-libdir)/post-link.mjs" -i "$wasm" -o "$out/ghc_wasm_jsffi.js"
-wasm-opt -Oz --strip-debug "$wasm" -o "$out/parun.wasm"
-cp source/web/index.html source/web/style.css source/web/page.js source/web/engine.js source/web/sw.js source/web/manifest.webmanifest source/web/icon.svg source/web/icon.png "$out/"
-cp -r "$BROWSER_WASI_SHIM/dist" "$out/browser_wasi_shim"
-chmod -R u+w "$out"
+put_wasm
+cp source/web/index.html source/web/style.css source/web/page.js source/web/engine.js source/web/data.js source/web/sw.js source/web/manifest.webmanifest source/web/icon.svg source/web/icon.png "$out/"
 # The version and commit the settings menu shows.
 version=$(awk '$1 == "version:" { print $2 }' parun.cabal)
 commit=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)
@@ -35,21 +33,8 @@ sed -i "s|@VERSION@|$version|; s|@COMMIT@|$commit|" "$out/index.html"
 # for a replay.
 staging=$(mktemp -d)
 trap 'rm -rf "$staging"' EXIT
-pack() {
-  local name=$1
-  shift
-  tar --format=ustar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 -cf - "$@" | gzip -9n > "$out/$name.tar.gz"
-}
-find data/cards -name '*.json' | LC_ALL=C sort > "$staging/cards"
-slice=$(( ($(wc -l < "$staging/cards") + 3) / 4 ))
-split -l "$slice" -d -a 1 "$staging/cards" "$staging/slice-"
+bundle_cards
 for k in 0 1 2 3; do
-  touch "$staging/slice-$k"
-  while read -r card; do
-    printf '%s\0' "${card##*/}"
-    cat "$card"
-    printf '\0'
-  done < "$staging/slice-$k" > "$staging/cards-$k.bundle"
   pack "cards-$k" -C "$staging" "cards-$k.bundle"
 done
 pack decks -C "$PWD/data" decks formats
@@ -85,7 +70,8 @@ address() {
 # whole, by a hash of every file in it.
 shim="browser_wasi_shim-$(cat "$out"/browser_wasi_shim/* | sha256sum | cut -c1-16)"
 mv "$out/browser_wasi_shim" "$out/$shim"
-sed -i "s|\"\\./browser_wasi_shim/|\"./$shim/|g" "$out/engine.js"
+sed -i "s|\"\\./browser_wasi_shim/|\"./$shim/|g" "$out/engine.js" "$out/data.js"
+address data.js engine.js
 address parun.wasm engine.js
 for chunk in decks cards-0 cards-1 cards-2 cards-3 rules scenarios; do
   address "$chunk.tar.gz" engine.js

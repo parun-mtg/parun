@@ -263,6 +263,7 @@ import qualified Parun.Web.RouteSpec
 import qualified Parun.Web.ScenarioSpec
 import qualified Parun.Web.SeatSpec
 import qualified Parun.Web.WireSpec
+import qualified Parun.WebManabrewHostSpec
 import qualified Parun.WebManabrewSpec
 import qualified Parun.WebQuestionSpec
 import qualified Parun.ZeptoSpec
@@ -551,6 +552,7 @@ spec s dataRoot reference corpus = do
   Parun.Web.ScenarioSpec.spec s
   Parun.Web.SeatSpec.spec s
   Parun.Web.WireSpec.spec s
+  Parun.WebManabrewHostSpec.spec s registry
   Parun.WebManabrewSpec.spec s registry
   Parun.WebManabrewSpec.corpusSpec dataRoot s registry
   Parun.WebQuestionSpec.spec s registry
