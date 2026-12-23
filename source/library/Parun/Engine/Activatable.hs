@@ -525,7 +525,7 @@ payableCostAtGiven :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] ->
 payableCostAtGiven effects aimable sources board x facts spendable pid srcId gs cost =
   let subject = PaymentSubject.Activating srcId AbilityKind.NonManaAbility (AbilityFacts.name facts) (AbilityFacts.keyword facts) (Cost.announcing cost spendable)
       costClauses = Mana.costClausesFor ManaSpending.AsProduced (Mana.sourceClauses sources) pid subject gs
-   in aimingSomewhere effects (\adjustments -> Cost.plusComponents adjustments (Cost.substituteX x cost)) aimable facts pid srcId gs (\slots adjustments -> let totalled = Cost.plusComponents adjustments (Cost.substituteX x cost) in Cost.canPaySomeCompletionGiven slots subject ManaSpending.AsProduced costClauses sources board pid srcId (Cost.totalManas adjustments) (Cost.statedSubstitutions (Cost.Type.components totalled) slots pid srcId gs) totalled gs)
+   in aimingSomewhere effects (\adjustments -> Cost.plusComponents adjustments (Cost.substituteX x cost)) aimable facts pid srcId gs (\slots adjustments -> let totalled = Cost.plusComponents adjustments (Cost.substituteX x cost) in Cost.canPaySomeCompletionGiven slots subject ManaSpending.AsProduced costClauses sources board pid srcId (Cost.totalManas adjustments) (const (Cost.statedSubstitutions (Cost.Type.components totalled) slots pid srcId gs)) totalled gs)
 
 -- CR 601.2f's totalling asked where CR 601.2c's targets do not exist yet: the
 -- predicate holds if SOME aiming this activation could still take leaves the

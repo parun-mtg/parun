@@ -8,7 +8,7 @@
 -- and not-a-loyalty-ability clauses. `playerChoice` is CR 608.2d's question
 -- beside them, which the mana supply model asks of a mana ability's effects.
 -- `costFillsGraveyard` asks CR 601.2g's question of one cost component for
--- Parun.Engine.Mana.mayFillGraveyardMidPayment.
+-- Parun.Engine.Cost.arriving.
 --
 -- The ability-level half lives here rather than in Parun.Engine.Mana because
 -- Parun.Engine.Projection needs it -- CR 605.1a's classification is half of
@@ -348,7 +348,7 @@ costMovesLibraryCard component = case component of
 -- CR 601.2g: could paying this component of a mana ability's cost put a card
 -- into a graveyard before CR 601.2h pays a cost reading one? Asked of the
 -- component alone, so it over-admits: an empty hand, a token, a permanent
--- another player owns. Parun.Engine.Mana.mayFillGraveyardMidPayment reads it.
+-- another player owns. Parun.Engine.Cost.arriving reads it.
 --
 -- EXHAUSTIVE with no wildcard, costMovesLibraryCard's posture.
 costFillsGraveyard :: CostComponent.CostComponent Keyword.Keyword -> Bool
