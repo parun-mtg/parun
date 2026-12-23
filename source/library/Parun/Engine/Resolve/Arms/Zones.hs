@@ -1047,7 +1047,7 @@ grantPlayFromExile resolving source controller legal (GrantPlayFromExile.MkGrant
             _ -> gs
 
 -- CR 601.3 / 707.12: store a standing permission to cast one copy of the card
--- with each name this resolution chose (CR 201.4, Object.chosenNames on the
+-- with each name this resolution chose (CR 201.4, ObjectChoices.names on the
 -- source), its printing looked up in the Oracle card reference (CR 108.1). The
 -- copy is created outside the game, as CR 707.13's is, each time its holder
 -- has priority (Event.offerOutside), and a cast spends the row. A name the

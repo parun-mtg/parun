@@ -195,6 +195,7 @@ import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.NumberFloor as NumberFloor
 import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.OrTapped as OrTapped
@@ -1235,7 +1236,7 @@ apply settle batch applied batchPrevented candidate event =
       -- it can be elided in the one case those never reach -- an offer of one
       -- member, where nothing is left to decide (CR 102.2's lone opponent).
       --
-      -- Written to Object.chosenPlayers, NOT to the copiable snapshot -- see
+      -- Written to ObjectChoices.players, NOT to the copiable snapshot -- see
       -- EntryRewrite.ChoosePlayer.
       EntryRewrite.ChoosePlayer ordinal relation -> do
         Choice.choosePlayerAs candidate ordinal relation oid
@@ -1245,7 +1246,7 @@ apply settle batch applied batchPrevented candidate event =
       -- ask anything: the card names its controller and one opponent, and CR
       -- 101.4 puts their two simultaneous choices in APNAP order.
       --
-      -- Written to Object.chosenNames, NOT to the copiable snapshot -- see
+      -- Written to ObjectChoices.names, NOT to the copiable snapshot -- see
       -- EntryRewrite.ChooseCardNames.
       EntryRewrite.ChooseCardNames restriction -> do
         gs <- State.get
@@ -5624,30 +5625,33 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
                     -- CR 305.1: who played it as a land, `under` (CR 110.2), the
                     -- one door passing CarryOver.Played being the land play's.
                     Object.landPlayedBy = if carrying == CarryOver.Played && dest == Zone.Battlefield then under else Nothing,
-                    -- CR 400.7d a sixth time, and CR 702.174b is the ability that
-                    -- references it: the opponent the caster chose to pay each
-                    -- instance of rule 702.174a's gift cost, which "the chosen
-                    -- player" then names on the permanent the spell became.
-                    --
-                    -- The field's OTHER writer stamps the permanent itself as it
-                    -- enters (CR 614.1c, Stuffy Doll), and this carry cannot reach
-                    -- that one: a spell that chose nobody carries Nothing, which
-                    -- leaves whatever the entry rewrite wrote.
-                    --
-                    -- BATTLEFIELD ONLY, `paidCosts`' gate and for its reason: rule
-                    -- 400.7d speaks about a permanent, and a countered gift spell
-                    -- becomes a card whose enters trigger never fires.
-                    Object.chosenPlayers = if resolvedOnto then Object.chosenPlayers obj else Map.empty,
-                    -- CR 400.7d a seventh time: the type a cost chose
-                    -- (CostComponent.ChooseQuality), which Caller of the Hunt's
-                    -- characteristic-defining ability reads on the permanent.
-                    -- `chosenPlayers`' gate, and an entry rewrite's choice is
-                    -- written after it, as there.
-                    --
-                    -- Unprinted: another quality a permanent spell's cost
-                    -- chose. Parun.CardSpec's "no permanent card chooses a
-                    -- quality other than a subtype as a cost" keeps it out.
-                    Object.chosenSubtype = if resolvedOnto then Object.chosenSubtype obj else Map.empty,
+                    Object.chosen =
+                      (Object.chosen arriving)
+                        { -- CR 400.7d a sixth time, and CR 702.174b is the ability that
+                          -- references it: the opponent the caster chose to pay each
+                          -- instance of rule 702.174a's gift cost, which "the chosen
+                          -- player" then names on the permanent the spell became.
+                          --
+                          -- The field's OTHER writer stamps the permanent itself as it
+                          -- enters (CR 614.1c, Stuffy Doll), and this carry cannot reach
+                          -- that one: a spell that chose nobody carries Nothing, which
+                          -- leaves whatever the entry rewrite wrote.
+                          --
+                          -- BATTLEFIELD ONLY, `paidCosts`' gate and for its reason: rule
+                          -- 400.7d speaks about a permanent, and a countered gift spell
+                          -- becomes a card whose enters trigger never fires.
+                          ObjectChoices.players = if resolvedOnto then ObjectChoices.players (Object.chosen obj) else Map.empty,
+                          -- CR 400.7d a seventh time: the type a cost chose
+                          -- (CostComponent.ChooseQuality), which Caller of the Hunt's
+                          -- characteristic-defining ability reads on the permanent.
+                          -- `players`' gate, and an entry rewrite's choice is
+                          -- written after it, as there.
+                          --
+                          -- Unprinted: another quality a permanent spell's cost
+                          -- chose. Parun.CardSpec's "no permanent card chooses a
+                          -- quality other than a subtype as a cost" keeps it out.
+                          ObjectChoices.subtype = if resolvedOnto then ObjectChoices.subtype (Object.chosen obj) else Map.empty
+                        },
                     -- CR 123.5 / 400.7m: stickers stay on an object moving to
                     -- a public zone and apply to the new object; a hidden zone
                     -- drops them. Restamped after placeObject (CR 613.7k).

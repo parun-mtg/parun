@@ -8,7 +8,7 @@ import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.SlotName as SlotName
 
--- | Which of an object's chosen players: the key of Object.chosenPlayers, and
+-- | Which of an object's chosen players: the key of ObjectChoices.players, and
 -- what PlayerRef.ChosenPlayerOfBound asks for. Two are never keys: Targeted,
 -- which Parun.Engine.Game.targetedBy reads off the stack, and OtherChosenPlayers,
 -- which reads the ChosenPlayer keys.

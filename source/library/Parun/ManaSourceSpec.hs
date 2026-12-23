@@ -97,6 +97,7 @@ import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.PaymentSubject as PaymentSubject
@@ -515,7 +516,7 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
   Spec.it s "CR 106.6 the acquisition behind a choice does not split the mana baking it" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let (oid, board) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
-        chose acquisition = board {GameState.objects = Map.adjust (\o -> o {Object.acquisition = acquisition, Object.chosenColors = Map.singleton acquisition (Set.singleton Color.Blue)}) oid (GameState.objects board)}
+        chose acquisition = board {GameState.objects = Map.adjust (\o -> o {Object.acquisition = acquisition, Object.chosen = (Object.chosen o) {ObjectChoices.colors = Map.singleton acquisition (Set.singleton Color.Blue)}}) oid (GameState.objects board)}
     Spec.assertEqWith
       s
       "one unit either way"

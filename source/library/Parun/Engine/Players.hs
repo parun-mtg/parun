@@ -357,7 +357,7 @@ namedUncut given gs ref =
         -- ability's own slots hold.
         PlayerRef.AtGrant _ -> Nothing
         -- CR 614.1c / CR 702.174b: the player the object a slot names chose,
-        -- read off Object.chosenPlayers rather than any view -- a choice is a
+        -- read off ObjectChoices.players rather than any view -- a choice is a
         -- record, not a characteristic (CR 707.2) -- through CR 608.2h's
         -- look-back. Parun.CastSpec's Scrapshooter killed in response still has
         -- the promised opponent draw.
@@ -463,7 +463,7 @@ superlative controllerOf' viewOf' chosen roster' gs leading =
    in fmap fst (filter stands tallies)
 
 -- | CR 608.2d: the number each player last chose for the position's source
--- (Object.chosenNumberBy) under the acquisition it reads (CR 607.5), through
+-- (ObjectChoices.numberBy) under the acquisition it reads (CR 607.5), through
 -- CR 608.2h's last known information.
 numbersChosen :: Reads -> GameState.GameState -> Map.Map PlayerId.PlayerId Natural.Natural
 numbersChosen given gs = Maybe.fromMaybe Map.empty (sourceObject given >>= \oid -> Game.choiceWithLastKnown Chosen.NumberBy (acquisitionOf given oid) oid gs)

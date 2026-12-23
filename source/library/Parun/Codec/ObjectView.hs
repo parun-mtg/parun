@@ -2,30 +2,25 @@
 
 module Parun.Codec.ObjectView where
 
-import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Parun.Codec.AbilityView as AbilityView
-import qualified Parun.Codec.Acquisition as Acquisition
 import qualified Parun.Codec.CardName as CardName
-import qualified Parun.Codec.CardType as CardType
 import qualified Parun.Codec.ClassLevel as ClassLevel
-import qualified Parun.Codec.Color as Color
 import qualified Parun.Codec.Cost as Cost
 import qualified Parun.Codec.CounterKind as CounterKind
 import qualified Parun.Codec.Designation as Designation
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.ManaCost as ManaCost
 import qualified Parun.Codec.ModeIndex as ModeIndex
+import qualified Parun.Codec.ObjectChoices as ObjectChoices
 import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.ObjectLink as ObjectLink
-import qualified Parun.Codec.PlayerChoice as PlayerChoice
 import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.Codec.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Codec.Recipient as Recipient
 import qualified Parun.Codec.RoomHalf as RoomHalf
 import qualified Parun.Codec.RoomIndex as RoomIndex
-import qualified Parun.Codec.Subtype as Subtype
 import qualified Parun.Codec.TapState as TapState
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -71,14 +66,6 @@ codec =
       <*> Fields.defaulted "designations" Set.empty (Common.set Designation.codec) ObjectView.designations
       <*> Fields.defaulted "onAdventure" False Common.boolean ObjectView.onAdventure
       <*> Fields.defaulted "ventureRoom" Nothing (Common.maybe RoomIndex.codec) ObjectView.ventureRoom
-      <*> Fields.defaulted "chosenColors" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.set Color.codec))) ObjectView.chosenColors
-      <*> Fields.defaulted "chosenColorless" Map.empty (Common.keySet Acquisition.codec) ObjectView.chosenColorless
-      <*> Fields.defaulted "chosenSubtype" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.nonEmpty Subtype.codec))) ObjectView.chosenSubtype
-      <*> Fields.defaulted "chosenCardType" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.nonEmpty CardType.codec))) ObjectView.chosenCardType
-      <*> Fields.defaulted "chosenNames" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.naturalMap PlayerId.codec (Common.set CardName.codec)))) ObjectView.chosenNames
-      <*> Fields.defaulted "chosenPlayers" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.keyedList (Common.keyValue PlayerChoice.codec PlayerId.codec)))) ObjectView.chosenPlayers
-      <*> Fields.defaulted "chosenNumber" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.nonEmpty Common.natural))) ObjectView.chosenNumber
-      <*> Fields.defaulted "chosenNumberBy" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.naturalMap PlayerId.codec Common.natural))) ObjectView.chosenNumberBy
-      <*> Fields.defaulted "chosenObjects" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.set ObjectId.codec))) ObjectView.chosenObjects
+      <*> Fields.contramap ObjectView.chosen ObjectChoices.fields
       <*> Fields.defaulted "links" Seq.empty (Common.seq ObjectLink.codec) ObjectView.links
       <*> Fields.defaulted "commanderTax" Nothing (Common.maybe (Cost.codec Keyword.codec)) ObjectView.commanderTax

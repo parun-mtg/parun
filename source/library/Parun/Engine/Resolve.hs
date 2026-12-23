@@ -568,7 +568,7 @@ resolveSpellWith runSubgame oid = do
 -- rule 702.174b's effect targets nothing, and the one slot it reads is CR 113.7a's
 -- `self`, which Parun.Engine.Cast.castSpell stamps on the spell alongside the
 -- chosen seats -- Resolve.Slots' ChosenPlayerOfBound arm reads
--- Object.chosenPlayers off whatever that slot names.
+-- ObjectChoices.players off whatever that slot names.
 giftOnSpellResolution :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 giftOnSpellResolution runSubgame oid controller = do
   gs <- State.get

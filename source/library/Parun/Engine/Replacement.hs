@@ -4057,8 +4057,8 @@ entryCounterKinds effect =
         _ -> Set.empty
 
 -- Whether a row's whole work is a choice its entering or attaching object's controller alone
--- makes and the object records (Object.chosenColors, chosenSubtype,
--- chosenCardType, chosenPlayers, chosenNames, chosenNumber) -- `oneSentenceOfChoices`' question.
+-- makes and the object records (ObjectChoices.colors, subtype,
+-- cardType, players, names, number) -- `oneSentenceOfChoices`' question.
 recordsAChoice :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 recordsAChoice effect = case effect of
   ReplacementEffect.EntryR (EntryR.MkEntryR matching rewrite) -> case rewrite of

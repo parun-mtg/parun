@@ -122,7 +122,7 @@ import qualified Parun.Types.Zone as Zone
 -- tag, because CR 107.4h reads the SOURCE (productionTagsGiven) and never the
 -- symbol the effect was written with.
 --
--- CR 607.2d's linked pair is resolved by reading Object.chosenColors off the
+-- CR 607.2d's linked pair is resolved by reading ObjectChoices.colors off the
 -- SOURCE, which is why this takes one: an ability referring to "the chosen
 -- color" means the colour its own object was told to choose. One option, so it
 -- offers no choice; none at all when nothing has been chosen, which for

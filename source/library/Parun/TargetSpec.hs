@@ -120,6 +120,7 @@ import qualified Parun.Types.LifeChange as LifeChange
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PaymentDecision as PaymentDecision
 import qualified Parun.Types.Phase as Phase
@@ -256,7 +257,7 @@ pentarchPaladinSpec s registry = Spec.describe s "Pentarch Paladin" $ do
             (pikerId, g1) = S.addPermanent piker S.bob g0
             (elvesId, g2) = S.addPermanent elves S.bob g1
             (murderId, g3) = S.addHandCard murder S.bob g2
-            chose = g3 {GameState.objects = Map.adjust (\o -> o {Object.chosenColors = Map.singleton Acquisition.Own (Set.singleton chosen)}) paladinId (GameState.objects g3)}
+            chose = g3 {GameState.objects = Map.adjust (\o -> o {Object.chosen = (Object.chosen o) {ObjectChoices.colors = Map.singleton Acquisition.Own (Set.singleton chosen)}}) paladinId (GameState.objects g3)}
         case soleActivatedAbility paladin of
           Nothing -> Spec.assertFailure s "Pentarch Paladin should declare one activated ability" >> pure Nothing
           Just ability -> pure (Just (paladinId, pikerId, elvesId, murderId, S.runPure (aimAtCreature pikerId) chose (Activate.activateAbility S.alice paladinId ability)))

@@ -77,6 +77,7 @@ import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.MulliganDecision as MulliganDecision
 import qualified Parun.Types.MulliganOffer as MulliganOffer
 import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OutsideObject as OutsideObject
 import qualified Parun.Types.OwnershipChange as OwnershipChange
@@ -423,7 +424,7 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
     -- The card-driven proof for Setup.startGameFromCards' hand-written zone
     -- move. Painter's Servant is CAST rather than placed, because CR 614.1c's
     -- colour choice happens only on the entry path (Event.runEntry) -- a
-    -- Servant put straight onto the battlefield has chosenColors = Set.empty and
+    -- Servant put straight onto the battlefield has no ObjectChoices.colors and
     -- this test would assert nothing. S.identityAnswer answers ChooseColor with
     -- white, which is all this needs: WHICH colour it chose does not matter,
     -- only that it chose one.
@@ -473,9 +474,9 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
         -- going in, and the object that carried it is still the same object,
         -- sitting in a library, coming out.
         (Just before, Just rebuilt) -> do
-          Spec.assertBool s (not (Map.null (Object.chosenColors before))) "CR 614.1c: the cast Servant chose a colour as it entered"
+          Spec.assertBool s (not (Map.null (ObjectChoices.colors (Object.chosen before)))) "CR 614.1c: the cast Servant chose a colour as it entered"
           Spec.assertEqWith s "CR 728.2: the rebuilt Servant is the same object, in a library" (Object.zone rebuilt) Zone.Library
-          Spec.assertEqWith s "CR 400.7: the Servant in the library forgot the colour it chose" (Object.chosenColors rebuilt) Map.empty
+          Spec.assertEqWith s "CR 400.7: the Servant in the library forgot the colour it chose" (ObjectChoices.colors (Object.chosen rebuilt)) Map.empty
         (_, Nothing) -> Spec.assertFailure s "the opening draw took the Servant out of the library; raise alice's pool"
         _ -> Spec.assertFailure s "the fixture lost the Servant before the restart"
       _ -> Spec.assertFailure s "Painter's Servant did not reach the battlefield"
