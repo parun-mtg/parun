@@ -78,6 +78,7 @@ import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.PlayerSlot as PlayerSlot
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.ProjectedCharacteristics as PC
@@ -100,7 +101,6 @@ import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.Together as Together
 import qualified Parun.Types.TotalCap as TotalCap
 import qualified Parun.Types.TurnRegisters as TurnRegisters
-import qualified Parun.Types.TurnRole as TurnRole
 import qualified Parun.Types.Untargetable as Untargetable
 import qualified Parun.Types.VariableChoice as VariableChoice
 import qualified Parun.Types.Zone as Zone
@@ -3545,7 +3545,7 @@ targetsChoseDefending source slots chosen gs = case Defender.defendingPlayerOf P
 -- of card data.
 settlesDefendingPlayer :: Filter.Type.Filter keyword -> Bool
 settlesDefendingPlayer predicate = case predicate of
-  Filter.Type.ControlledByRole TurnRole.Defending -> True
+  Filter.Type.ControlledByRole PlayerRole.Defending -> True
   Filter.Type.And conjuncts -> Foldable.any settlesDefendingPlayer conjuncts
   _ -> False
 

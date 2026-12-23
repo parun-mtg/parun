@@ -175,6 +175,7 @@ import qualified Parun.Types.PermissionPool as PermissionPool
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerRef as PlayerRef
+import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.PregameExile as PregameExile
@@ -204,7 +205,6 @@ import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 import qualified Parun.Types.TriggerLimit as TriggerLimit
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnOrdinal as TurnOrdinal
-import qualified Parun.Types.TurnRole as TurnRole
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TurnTally as TurnTally
 import qualified Parun.Types.UntapRestriction as UntapRestriction
@@ -470,7 +470,7 @@ filterNames asking criterion = case criterion of
   Filter.CanHostSubject -> contextNames asking
   Filter.CanAttachToSubject -> contextNames asking
   Filter.HostOfSubjectHasCardType _cardType -> contextNames asking
-  Filter.ControlledByRole TurnRole.Defending -> defending asking
+  Filter.ControlledByRole PlayerRole.Defending -> defending asking
   _ ->
     Const.getConst $
       Children.filterChildren

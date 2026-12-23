@@ -257,6 +257,7 @@ import qualified Parun.Types.PlayerMeasure as PlayerMeasure
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.Pool as Pool
@@ -310,7 +311,6 @@ import qualified Parun.Types.TransformTrigger as TransformTrigger
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
-import qualified Parun.Types.TurnRole as TurnRole
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TurnUpRewrite as TurnUpRewrite
 import qualified Parun.Types.TypeLine as TypeLine
@@ -5906,7 +5906,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- by re-encoding each face with those dropped, and outside a mode's target slot
   -- or a granted combat restriction, by subtracting what each holds.
   Spec.it s "CR 508.5 no card writes ControlledByRole Defending outside a combat restriction, an ability of its own attacking source, a modification of its source's host, a damage trigger, an activation restriction or a target slot" $ do
-    let needle = atomJson (Filter.Type.ControlledByRole TurnRole.Defending)
+    let needle = atomJson (Filter.Type.ControlledByRole PlayerRole.Defending)
         atoms c = occurrences needle (CardSpec.encodeFace c)
         inSlots c =
           Foldable.sum
@@ -5950,7 +5950,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- slot finds it, and `elsewhere` does not -- the position Sensational
     -- Spider-Man writes it in.
     piker <- S.printingOf s registry "Goblin Piker"
-    let buried = Filter.Type.And [Filter.Type.Or [Filter.Type.HasCardType CardType.Creature, Filter.Type.Not (Filter.Type.ControlledByRole TurnRole.Defending)]]
+    let buried = Filter.Type.And [Filter.Type.Or [Filter.Type.HasCardType CardType.Creature, Filter.Type.Not (Filter.Type.ControlledByRole PlayerRole.Defending)]]
         targetSlot = TargetSlot.required Pool.Creatures (Just buried)
         planted =
           (S.combinedFace piker)
@@ -5991,7 +5991,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "and on its host they are accepted" (elsewhere snowblindFace) 0
     Spec.assertEqWith s "and as an anthem they are not" (elsewhere unhosted) (atoms snowblindFace)
     -- Nor in a host static's condition, which no context answers.
-    let defendersLand = Condition.Type.Compares (Compares.MkCompares (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.Type.ControlledByRole TurnRole.Defending) Aggregation.Members)) Comparison.AtLeast (Quantity.Type.Literal 1))
+    let defendersLand = Condition.Type.Compares (Compares.MkCompares (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.Type.ControlledByRole PlayerRole.Defending) Aggregation.Members)) Comparison.AtLeast (Quantity.Type.Literal 1))
         conditioned = snowblindFace {Face.staticAbilities = fmap (\ability -> ability {StaticAbility.condition = Just defendersLand}) (Face.staticAbilities snowblindFace)}
     Spec.assertEqWith s "and in their condition it is not" (elsewhere conditioned) (Foldable.length (Face.staticAbilities snowblindFace))
     -- Six: Veiled Serpent's granted gate carries the atom and is accepted, and the
@@ -6031,7 +6031,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- target slot it names nobody and the choice would need asking (MTGJSON
   -- AtomicCards, 2026-10, no hit).
   Spec.it s "CR 802.2a no card writes ControlledByRole Defending in a target slot but as a conjunct" $ do
-    let needle = atomJson (Filter.Type.ControlledByRole TurnRole.Defending)
+    let needle = atomJson (Filter.Type.ControlledByRole PlayerRole.Defending)
         unsettled c =
           Foldable.length
             ( do
@@ -6046,7 +6046,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- seen.
     yare <- S.printingOf s registry "Yare"
     piker <- S.printingOf s registry "Goblin Piker"
-    let negated = TargetSlot.required Pool.Creatures (Just (Filter.Type.And [Filter.Type.HasCardType CardType.Creature, Filter.Type.Not (Filter.Type.ControlledByRole TurnRole.Defending)]))
+    let negated = TargetSlot.required Pool.Creatures (Just (Filter.Type.And [Filter.Type.HasCardType CardType.Creature, Filter.Type.Not (Filter.Type.ControlledByRole PlayerRole.Defending)]))
         planted =
           (S.combinedFace piker)
             { Face.spell =
@@ -6066,7 +6066,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- AtomicCards, 2026-11-18, no hit), and no other position is proved to fill
   -- Filter.Context.defendingPlayers for a player.
   Spec.it s "CR 508.5 no card writes IsPlayerInRole Defending outside a combat restriction" $ do
-    let needle = atomJson (Filter.Type.IsPlayerInRole TurnRole.Defending)
+    let needle = atomJson (Filter.Type.IsPlayerInRole PlayerRole.Defending)
         atoms c = occurrences needle (CardSpec.encodeFace c)
         elsewhere c = atoms c {Face.combatRestrictions = []}
         -- Only a face whose encoding holds the atom can hold it elsewhere.
@@ -6080,7 +6080,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     troi <- S.printingOf s registry "Cmdr. Troi, Outgoing Empath"
     Spec.assertEqWith s "the Gargoyle's gate carries the atom" (atoms (S.combinedFace gargoyle)) 1
     Spec.assertEqWith s "and nothing outside it does" (elsewhere (S.combinedFace gargoyle)) 0
-    let targetSlot = TargetSlot.required Pool.Players (Just (Filter.Type.And [Filter.Type.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent), Filter.Type.IsPlayerInRole TurnRole.Defending]))
+    let targetSlot = TargetSlot.required Pool.Players (Just (Filter.Type.And [Filter.Type.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent), Filter.Type.IsPlayerInRole PlayerRole.Defending]))
         planted =
           (S.combinedFace piker)
             { Face.spell =

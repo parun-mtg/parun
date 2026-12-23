@@ -36,13 +36,14 @@ import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerRole as PlayerRole
+import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnMarker as TurnMarker
 import qualified Parun.Types.TurnRegisters as TurnRegisters
-import qualified Parun.Types.TurnRole as TurnRole
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TurnTrait as TurnTrait
 
@@ -342,13 +343,20 @@ activePlayers gs =
   let (before, from) = break (== TurnRegisters.activePlayer (GameState.turn gs)) (turnOrder gs)
    in filter (isActive gs) (from <> before)
 
--- | CR 102.1 / 805.4a / 802.2: the players holding a role the turn hands out --
+-- | CR 726.3 / 727.3: the one player who has the designation, if any.
+holderOf :: SoleDesignation.SoleDesignation -> GameState.GameState -> Maybe PlayerId.PlayerId
+holderOf designation gs = case designation of
+  SoleDesignation.Crown crown -> Map.lookup crown (GameState.crowns gs)
+  SoleDesignation.Initiative -> GameState.initiative gs
+
+-- | CR 102.1 / 805.4a / 802.2 / 726.3: the players holding a role --
 -- every defending player, CR 811.4's barred ones included (Parun.Types.Combat's
 -- barred), as Yare's controller chooses among them. Not in APNAP order.
-roleHolders :: TurnRole.TurnRole -> GameState.GameState -> [PlayerId.PlayerId]
+roleHolders :: PlayerRole.PlayerRole -> GameState.GameState -> [PlayerId.PlayerId]
 roleHolders role gs = case role of
-  TurnRole.Active -> activePlayers gs
-  TurnRole.Defending -> let combat = TurnRegisters.combat (GameState.turn gs) in Combat.defenders combat <> Combat.barred combat
+  PlayerRole.Active -> activePlayers gs
+  PlayerRole.Defending -> let combat = TurnRegisters.combat (GameState.turn gs) in Combat.defenders combat <> Combat.barred combat
+  PlayerRole.Holding designation -> Maybe.maybeToList (holderOf designation gs)
 
 -- | CR 500.1: where a step falls in a turn's order. A turn whose phases are
 -- reversed (Topsy Turvy) trades only its beginning and ending phases: its main

@@ -2209,7 +2209,7 @@ observe gs asked check = case check of
     let actual = ProjectedCharacteristics.manaValue (Projection.project oid gs)
     pure (if actual == Just value then Nothing else Just (maybe (Text.pack "no mana value") (Text.pack . show) actual))
   Check.Monarch (Crowned.MkCrowned designation expected) -> do
-    actual <- traverse labelOf (Game.holderOf designation gs)
+    actual <- traverse labelOf (Turn.holderOf designation gs)
     pure (if actual == expected then Nothing else Just (maybe (Text.pack "nobody") Label.unwrap actual))
   -- The projected values (CR 613.4), never the printed card's.
   Check.PowerToughness (PowerToughnessIs.MkPowerToughnessIs ref power toughness) -> do

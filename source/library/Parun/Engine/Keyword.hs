@@ -237,6 +237,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlayersWho as PlayersWho
@@ -293,7 +294,6 @@ import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
-import qualified Parun.Types.TurnRole as TurnRole
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
 import qualified Parun.Types.TurnUpR as TurnUpR
@@ -7248,7 +7248,7 @@ decayedSacrifice =
 -- never a target (CR 115.10a).
 provoke :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 provoke =
-  let slot = TargetSlot.required Pool.Creatures (Just (Filter.ControlledByRole TurnRole.Defending))
+  let slot = TargetSlot.required Pool.Creatures (Just (Filter.ControlledByRole PlayerRole.Defending))
       requirement =
         Effect.RequireBlock
           ( RequireBlock.MkRequireBlock

@@ -597,7 +597,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- this comparison by accident and would be the wrong claim about the rule.
         Quantity.IsMonarch (Crowned.MkCrowned designation ref) -> case playersOf ref of
           Nothing -> Nothing
-          Just pids -> Just (if Foldable.any (\pid -> Game.holderOf designation gs == Just pid) pids then 1 else 0)
+          Just pids -> Just (if Foldable.any (\pid -> Turn.holderOf designation gs == Just pid) pids then 1 else 0)
         -- Tenacious Pup's ruling: a one-time boon is a delayed trigger that goes
         -- away as it fires (DelayedTrigger.expiry Nothing), so every marked
         -- entry still stored is unfired. Summed over the named seats.

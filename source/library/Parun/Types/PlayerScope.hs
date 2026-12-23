@@ -6,9 +6,9 @@ import qualified Data.Set as Set
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 import qualified Parun.Types.AttackedDuring as AttackedDuring
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.Superlative as Superlative
-import qualified Parun.Types.TurnRole as TurnRole
 
 -- | A SET of players, named relative to a perspective: the player-side analogue of
 -- Parun.Types.Affected, and much smaller because CR 109.5 fixes what "you" means.
@@ -58,10 +58,10 @@ data PlayerScope
     -- Its membership is a fact about the BOARD rather than about the two players
     -- being compared, which is why inScope takes a GameState at all.
     Superlative Superlative.Superlative
-  | -- | CR 102.1 / 805.9: the players holding this role, read from the turn --
+  | -- | CR 102.1 / 805.9: the players holding this role, read off the game --
     -- the active players a "the active player" ability chooses one of (Siren's
-    -- Call), or the defending players.
-    InRole TurnRole.TurnRole
+    -- Call), the defending players, or a designation's holder.
+    InRole PlayerRole.PlayerRole
   | -- | CR 303.4b / 508.5 / 607.2d: the player the source names, nobody without a source.
     NamedBySource SourcePlayer.SourcePlayer
   | -- | CR 108.3: the source's owner, nobody where the carrier has no source.

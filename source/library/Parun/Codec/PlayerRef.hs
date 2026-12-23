@@ -12,9 +12,9 @@ import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.PlayerChoice as PlayerChoice
 import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.Codec.PlayerRelation as PlayerRelation
+import qualified Parun.Codec.PlayerRole as PlayerRole
 import qualified Parun.Codec.SlotName as SlotName
 import qualified Parun.Codec.Superlative as Superlative
-import qualified Parun.Codec.TurnRole as TurnRole
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -85,7 +85,7 @@ codec =
       Arm.payload "Superlative" Superlative.codec PlayerRef.Superlative (\x -> case x of PlayerRef.Superlative y -> Just y; _ -> Nothing),
       -- The turn's role holders, which a card writes: Stand or Fall's "for each
       -- defending player".
-      Arm.payload "InRole" TurnRole.codec PlayerRef.InRole (\x -> case x of PlayerRef.InRole y -> Just y; _ -> Nothing),
+      Arm.payload "InRole" PlayerRole.codec PlayerRef.InRole (\x -> case x of PlayerRef.InRole y -> Just y; _ -> Nothing),
       -- A seat beside yours, which a card writes: Barroom Brawl's "the opponent
       -- to your left".
       Arm.payload "Neighbor" Neighbor.codec PlayerRef.Neighbor (\x -> case x of PlayerRef.Neighbor y -> Just y; _ -> Nothing),
