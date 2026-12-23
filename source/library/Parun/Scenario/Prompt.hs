@@ -190,7 +190,6 @@ promptKindOf prompt = case prompt of
   Prompt.ChoosePlayer {} -> PromptKind.ChoosePlayer
   Prompt.ChooseActivePlayer {} -> PromptKind.ChooseActivePlayer
   Prompt.OrderTriggers {} -> PromptKind.OrderTriggers
-  Prompt.OrderDamage {} -> PromptKind.OrderDamage
   Prompt.AllocateDamage {} -> PromptKind.AllocateDamage
   Prompt.ChooseReplacement {} -> PromptKind.ChooseReplacement
   Prompt.ChooseSacrifices {} -> PromptKind.ChooseSacrifices
@@ -214,7 +213,6 @@ promptKindOf prompt = case prompt of
   Prompt.ChoosePlayPermission {} -> PromptKind.ChoosePlayPermission
   Prompt.ChooseHeldPermission {} -> PromptKind.ChooseHeldPermission
   Prompt.OrderCostComponents {} -> PromptKind.OrderCostComponents
-  Prompt.OrderCombatTolls {} -> PromptKind.OrderCombatTolls
   Prompt.OrderComponentCards {} -> PromptKind.OrderComponentCards
   Prompt.ChooseStickerKeeper {} -> PromptKind.ChooseStickerKeeper
   Prompt.ChooseTokenKind {} -> PromptKind.ChooseTokenKind

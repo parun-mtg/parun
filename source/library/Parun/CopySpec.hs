@@ -177,14 +177,12 @@ copyNamed :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 copyNamed wanted p = case p of
   Prompt.ChooseCopyTarget {} -> Just wanted
   Prompt.OrderTriggers _ _ entries -> zipWith const [0 ..] entries
-  Prompt.OrderDamage _ _ events -> zipWith const [0 ..] events
   _ -> S.identityAnswer p
 
 copyNewest :: Prompt.Prompt r -> r
 copyNewest p = case p of
   Prompt.ChooseCopyTarget _ _ _ legal -> newest legal
   Prompt.OrderTriggers _ _ entries -> zipWith const [0 ..] entries
-  Prompt.OrderDamage _ _ events -> zipWith const [0 ..] events
   _ -> S.identityAnswer p
 
 -- Aims a spell's one target slot at ONE PINNED id, whatever else is legal, and
@@ -195,7 +193,6 @@ targeting :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 targeting victim p = case p of
   Prompt.ChooseTargets _ _ _ sets -> Map.map (const (Set.singleton (Recipient.ToCreature victim))) sets
   Prompt.OrderTriggers _ _ entries -> zipWith const [0 ..] entries
-  Prompt.OrderDamage _ _ events -> zipWith const [0 ..] events
   _ -> S.identityAnswer p
 
 settle :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState

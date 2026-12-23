@@ -4,7 +4,7 @@ module Parun.Codec.TurnWindowSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TurnWindow as TurnWindow
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.PlayerId as PlayerId
@@ -17,46 +17,46 @@ import qualified Parun.Types.TurnWindow as TurnWindow
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TurnWindow" $ do
   Spec.it s "AnyTurn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TurnWindow.codec
       TurnWindow.AnyTurn
       " {\"type\":\"AnyTurn\"} "
   Spec.it s "NextTurnOf" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TurnWindow.codec
       (TurnWindow.NextTurnOf (Just (PlayerId.MkPlayerId 3)))
       " {\"type\":\"NextTurnOf\",\"value\":3} "
   Spec.it s "NextTurnOf naming no player" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TurnWindow.codec
       (TurnWindow.NextTurnOf Nothing)
       " {\"type\":\"NextTurnOf\"} "
   Spec.it s "OnTurn carries the settled turn number" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TurnWindow.codec
       (TurnWindow.OnTurn 7)
       " {\"type\":\"OnTurn\",\"value\":7} "
   Spec.it s "OnExtraTurn names the extra turn by its creation stamp" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TurnWindow.codec
       (TurnWindow.OnExtraTurn (Timestamp.MkTimestamp 12))
       " {\"type\":\"OnExtraTurn\",\"value\":12} "
   Spec.it s "InCombatPhase counts the combat phases behind the one it names" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TurnWindow.codec
       (TurnWindow.InCombatPhase 1)
       " {\"type\":\"InCombatPhase\",\"value\":1} "
   Spec.it s "Lapsed names the event group its duration ended in" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TurnWindow.codec
       (TurnWindow.Lapsed (EventGroup.MkEventGroup 5))
       " {\"type\":\"Lapsed\",\"value\":5} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s TurnWindow.codec
+    CommonSpec.assertHasSchema s TurnWindow.codec

@@ -5,7 +5,7 @@ module Parun.Codec.HalfUnlockedSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.HalfUnlocked as HalfUnlocked
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.HalfUnlocked as HalfUnlocked
@@ -18,7 +18,7 @@ spec s = Spec.describe s "Parun.Codec.HalfUnlocked" $ do
   -- and the player are different numbers, so a codec that crossed the two fields
   -- would not round-trip.
   Spec.it s "MkHalfUnlocked, a door that completes the card" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       HalfUnlocked.codec
       ( HalfUnlocked.MkHalfUnlocked
@@ -32,7 +32,7 @@ spec s = Spec.describe s "Parun.Codec.HalfUnlocked" $ do
   -- The flag defaults to nothing: it is REQUIRED, since False is a real answer
   -- (a door that opened but left the other locked) rather than an absence.
   Spec.it s "MkHalfUnlocked, a door that does not" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       HalfUnlocked.codec
       ( HalfUnlocked.MkHalfUnlocked
@@ -43,4 +43,4 @@ spec s = Spec.describe s "Parun.Codec.HalfUnlocked" $ do
           }
       )
       " {\"object\":1,\"actor\":2,\"name\":\"Trapped Entryway\",\"fully\":false} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s HalfUnlocked.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s HalfUnlocked.codec

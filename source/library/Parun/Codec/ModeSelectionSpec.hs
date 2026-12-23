@@ -9,6 +9,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ModeSelection as ModeSelection
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChooseInstead as ChooseInstead
@@ -23,7 +24,7 @@ import qualified Parun.Types.SlotName as SlotName
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ModeSelection" $ do
   Spec.it s "ChooseExactly" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ModeSelection.codec
       (ModeSelection.ChooseExactly 1)
@@ -33,7 +34,7 @@ spec s = Spec.describe s "Parun.Codec.ModeSelection" $ do
   -- what it was before this constructor existed, which is what let every card
   -- file stay as written.
   Spec.it s "ChooseExactlyWithRepeats" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ModeSelection.codec
       (ModeSelection.ChooseExactlyWithRepeats (Quantity.Literal 3))
@@ -42,7 +43,7 @@ spec s = Spec.describe s "Parun.Codec.ModeSelection" $ do
   -- CR 700.2's "Choose one or both --" (data/cards/vandalize.json). Named fields
   -- rather than a two-element list, so the bound a card means is written down.
   Spec.it s "ChooseBetween" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ModeSelection.codec
       (ModeSelection.ChooseBetween (ChooseBetween.MkChooseBetween 1 2))
@@ -50,7 +51,7 @@ spec s = Spec.describe s "Parun.Codec.ModeSelection" $ do
 
   -- CR 700.2d's exception over a range (data/cards/moment-of-reckoning.json).
   Spec.it s "ChooseBetweenWithRepeats" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ModeSelection.codec
       (ModeSelection.ChooseBetweenWithRepeats (ChooseBetween.MkChooseBetween 0 4))
@@ -58,7 +59,7 @@ spec s = Spec.describe s "Parun.Codec.ModeSelection" $ do
 
   -- Widow's Bite (data/cards/widows-bite.json), nesting the tag's own codec.
   Spec.it s "ChooseInstead" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ModeSelection.codec
       (ModeSelection.ChooseInstead (ChooseInstead.MkChooseInstead (Condition.Compares (Compares.MkCompares (Quantity.Literal 1) Comparison.AtLeast (Quantity.Literal 0))) (ModeSelection.ChooseExactly 1) (ModeSelection.ChooseExactly 2)))
@@ -66,7 +67,7 @@ spec s = Spec.describe s "Parun.Codec.ModeSelection" $ do
 
   -- The Ruinous Wrecking Crew (data/cards/the-ruinous-wrecking-crew.json).
   Spec.it s "ChooseUpTo" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ModeSelection.codec
       (ModeSelection.ChooseUpTo (Quantity.InSlot (SlotName.MkSlotName (Text.pack "X"))))
@@ -74,7 +75,7 @@ spec s = Spec.describe s "Parun.Codec.ModeSelection" $ do
 
   -- Shadrix Silverquill (data/cards/shadrix-silverquill.json).
   Spec.it s "ChooseOptionally" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ModeSelection.codec
       (ModeSelection.ChooseOptionally (ModeSelection.ChooseExactly 2))
@@ -82,7 +83,7 @@ spec s = Spec.describe s "Parun.Codec.ModeSelection" $ do
 
   -- Typhoid Mary, Fractured (data/cards/typhoid-mary-fractured.json).
   Spec.it s "ChooseExactlyAtRandom" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ModeSelection.codec
       (ModeSelection.ChooseExactlyAtRandom 1)
@@ -90,13 +91,13 @@ spec s = Spec.describe s "Parun.Codec.ModeSelection" $ do
 
   -- CR 700.2i (data/cards/season-of-loss.json).
   Spec.it s "ChoosePawprintsWithRepeats" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ModeSelection.codec
       (ModeSelection.ChoosePawprintsWithRepeats (ChoosePawprints.MkChoosePawprints 5 (Seq.fromList [1, 2, 3])))
       " {\"type\":\"ChoosePawprintsWithRepeats\",\"value\":{\"most\":5,\"pawprints\":[1,2,3]}} "
 
-  Spec.it s "has a schema" $ Common.assertHasSchema s ModeSelection.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ModeSelection.codec
 
   -- The one invariant Parun.Types.ModeSelection states, enforced by
   -- Parun.Codec.ChooseBetween and reached through this tag.

@@ -5,7 +5,7 @@ module Parun.Codec.MakeForetoldSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.MakeForetold as MakeForetold
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.MakeForetold as MakeForetold
 import qualified Parun.Types.ManaCost as ManaCost
@@ -18,7 +18,7 @@ spec s = Spec.describe s "Parun.Codec.MakeForetold" $ do
   -- CR 702.143d's first sentence alone (The Foretold Soldier), which is what a
   -- card file that omits the cost gets.
   Spec.it s "the cards, with CR 702.143d's cost absent" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       MakeForetold.codec
       MakeForetold.MkMakeForetold
@@ -28,7 +28,7 @@ spec s = Spec.describe s "Parun.Codec.MakeForetold" $ do
       " {\"cards\":{\"type\":\"InSlot\",\"value\":\"foretold\"}} "
   -- Ethereal Valkyrie's "its foretell cost is its mana cost reduced by {2}".
   Spec.it s "the granted cost round-trips when it is stated" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       MakeForetold.codec
       MakeForetold.MkMakeForetold
@@ -37,4 +37,4 @@ spec s = Spec.describe s "Parun.Codec.MakeForetold" $ do
         }
       " {\"cards\":{\"type\":\"InSlot\",\"value\":\"foretold\"},\"manaCostReducedBy\":[{\"type\":\"Generic\",\"value\":2}]} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s MakeForetold.codec
+    CommonSpec.assertHasSchema s MakeForetold.codec

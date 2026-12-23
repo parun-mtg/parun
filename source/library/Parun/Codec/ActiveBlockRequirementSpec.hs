@@ -4,7 +4,7 @@ module Parun.Codec.ActiveBlockRequirementSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ActiveBlockRequirement as ActiveBlockRequirement
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ActiveBlockRequirement as ActiveBlockRequirement
 import qualified Parun.Types.Expiry as Expiry
@@ -21,7 +21,7 @@ spec s = Spec.describe s "Parun.Codec.ActiveBlockRequirement" $ do
   -- of them can be swapped silently, and provoke's "this combat" arms the phase
   -- expiry rather than CR 514.2's cleanup.
   Spec.it s "a creature that must block an attacker" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActiveBlockRequirement.codec
       ActiveBlockRequirement.MkActiveBlockRequirement
@@ -36,7 +36,7 @@ spec s = Spec.describe s "Parun.Codec.ActiveBlockRequirement" $ do
       " {\"source\":1,\"controller\":5,\"timestamp\":2,\"expiry\":{\"type\":\"AtEndOf\",\"value\":{\"type\":\"CombatPhase\"}},\"blocker\":{\"type\":\"Named\",\"value\":3},\"attacker\":{\"type\":\"Named\",\"value\":4},\"arity\":\"EachSubject\"} "
   -- No attacker named, one requirement per attacker any blocker obeys.
   Spec.it s "a requirement naming no attacker" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActiveBlockRequirement.codec
       ActiveBlockRequirement.MkActiveBlockRequirement
@@ -50,4 +50,4 @@ spec s = Spec.describe s "Parun.Codec.ActiveBlockRequirement" $ do
         }
       " {\"source\":1,\"controller\":5,\"timestamp\":2,\"expiry\":{\"type\":\"AtEndOf\",\"value\":{\"type\":\"CombatPhase\"}},\"blocker\":{\"type\":\"Named\",\"value\":3},\"attacker\":null,\"arity\":\"AnySubject\"} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s ActiveBlockRequirement.codec
+    CommonSpec.assertHasSchema s ActiveBlockRequirement.codec

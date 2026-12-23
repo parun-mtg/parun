@@ -8,7 +8,7 @@ import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.FaceSpec as FaceSpec
 import qualified Parun.Codec.ManaUnit as ManaUnit
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.CardType as CardType
@@ -32,7 +32,7 @@ spec s = Spec.describe s "Parun.Codec.ManaUnit" $ do
   -- The mana almost every source makes: no tag, CR 500.5's ordinary retention,
   -- and CR 106.6's restriction absent.
   Spec.it s "plain mana" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaUnit.codec
       ManaUnit.MkManaUnit
@@ -53,7 +53,7 @@ spec s = Spec.describe s "Parun.Codec.ManaUnit" $ do
   -- restriction, CR 607.2d's subtype baked off the source (Pillar of Origins)
   -- and CR 607.2a's last exiled card (Ice Cauldron).
   Spec.it s "snow mana kept until end of turn, spendable only on creature spells" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaUnit.codec
       ManaUnit.MkManaUnit
@@ -72,7 +72,7 @@ spec s = Spec.describe s "Parun.Codec.ManaUnit" $ do
   -- Cultivator Drone's {C} tapped under Piracy: the grant's restriction beside
   -- the producer's, the second written only when set.
   Spec.it s "mana taken under a grant carrying its restriction" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaUnit.codec
       ManaUnit.MkManaUnit
@@ -90,7 +90,7 @@ spec s = Spec.describe s "Parun.Codec.ManaUnit" $ do
       " {\"manaType\":{\"type\":\"Colorless\"},\"tags\":[],\"retention\":\"Ordinary\",\"restriction\":{\"paysCostsContaining\":[{\"type\":\"ColorlessSymbol\"}]},\"moreRestrictions\":[{\"casts\":{\"type\":\"And\",\"value\":[]}}],\"rider\":null,\"sourceChoices\":null} "
   -- Pyromancer's Goggles' red: CR 106.6's third shape, written only when set.
   Spec.it s "mana carrying a spend trigger" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaUnit.codec
       ManaUnit.MkManaUnit
@@ -118,7 +118,7 @@ spec s = Spec.describe s "Parun.Codec.ManaUnit" $ do
       )
   -- Tecutlan, the Searing Rift's red: CR 106.3's producer, written only when set.
   Spec.it s "mana naming its producer" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaUnit.codec
       ManaUnit.MkManaUnit
@@ -135,10 +135,10 @@ spec s = Spec.describe s "Parun.Codec.ManaUnit" $ do
         }
       " {\"manaType\":{\"type\":\"Colored\",\"value\":\"Red\"},\"tags\":[],\"retention\":\"Ordinary\",\"restriction\":null,\"rider\":null,\"sourceChoices\":null,\"producer\":3} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s ManaUnit.codec
+    CommonSpec.assertHasSchema s ManaUnit.codec
   -- An offered unit whose color another player is still to choose (CR 105.4).
   Spec.it s "mana of a color somebody else is to choose" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaUnit.codec
       (ManaUnit.plain ManaType.Colorless) {ManaUnit.undecided = True}

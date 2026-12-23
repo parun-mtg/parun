@@ -5,7 +5,7 @@ module Parun.Codec.TargetRestrictionSpec where
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Affected as Affected
 import qualified Parun.Codec.TargetRestriction as TargetRestriction
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.CardType as CardType
@@ -20,7 +20,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TargetRestriction" $ do
   -- Dense Foliage's "creatures can't be the targets of spells".
   Spec.it s "MkTargetRestriction" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (TargetRestriction.codec Affected.codec)
       ( TargetRestriction.MkTargetRestriction
@@ -35,7 +35,7 @@ spec s = Spec.describe s "Parun.Codec.TargetRestriction" $ do
   -- Karplusan Strider's "this creature can't be the target of blue or black
   -- spells".
   Spec.it s "aimers" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (TargetRestriction.codec Affected.codec)
       ( TargetRestriction.MkTargetRestriction
@@ -50,7 +50,7 @@ spec s = Spec.describe s "Parun.Codec.TargetRestriction" $ do
   -- Standard Bearer's "that player must choose at least one Flagbearer on the
   -- battlefield if able", for spells.
   Spec.it s "stance" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (TargetRestriction.codec Affected.codec)
       ( TargetRestriction.MkTargetRestriction
@@ -65,7 +65,7 @@ spec s = Spec.describe s "Parun.Codec.TargetRestriction" $ do
   -- Wall of Shadows' "can't be the target of spells that can target only
   -- Walls".
   Spec.it s "canTargetOnly" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (TargetRestriction.codec Affected.codec)
       ( TargetRestriction.MkTargetRestriction
@@ -77,4 +77,4 @@ spec s = Spec.describe s "Parun.Codec.TargetRestriction" $ do
           }
       )
       " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}},\"canTargetOnly\":{\"type\":\"HasSubtype\",\"value\":\"Wall\"},\"kind\":\"Spell\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s (TargetRestriction.codec Affected.codec)
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (TargetRestriction.codec Affected.codec)

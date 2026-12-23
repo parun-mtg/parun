@@ -5,7 +5,7 @@ module Parun.Codec.EachCardInExiledPileSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.EachCardInExiledPile as EachCardInExiledPile
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.CardType as CardType
@@ -16,23 +16,23 @@ import qualified Parun.Types.Filter as Filter
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.EachCardInExiledPile" $ do
   Spec.it s "MkEachCardInExiledPile, a pile and a filter" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       EachCardInExiledPile.codec
       EachCardInExiledPile.MkEachCardInExiledPile {EachCardInExiledPile.pile = ExiledPile.OwnAbilities, EachCardInExiledPile.filter = Just (Filter.HasCardType CardType.Creature), EachCardInExiledPile.top = False}
       " {\"pile\":{\"type\":\"OwnAbilities\"},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
   -- The whole pile, which Parun.Types.Filter has no tautological arm to say.
   Spec.it s "MkEachCardInExiledPile, the whole of a named ability's pile" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       EachCardInExiledPile.codec
       EachCardInExiledPile.MkEachCardInExiledPile {EachCardInExiledPile.pile = ExiledPile.OfAbility (AbilityName.MkAbilityName (Text.pack "warden")), EachCardInExiledPile.filter = Nothing, EachCardInExiledPile.top = False}
       " {\"pile\":{\"type\":\"OfAbility\",\"value\":\"warden\"}} "
   -- Parallel Thoughts' "the top card of the pile you exiled".
   Spec.it s "MkEachCardInExiledPile, the top card of the pile" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       EachCardInExiledPile.codec
       EachCardInExiledPile.MkEachCardInExiledPile {EachCardInExiledPile.pile = ExiledPile.OwnAbilities, EachCardInExiledPile.filter = Nothing, EachCardInExiledPile.top = True}
       " {\"pile\":{\"type\":\"OwnAbilities\"},\"top\":true} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s EachCardInExiledPile.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s EachCardInExiledPile.codec

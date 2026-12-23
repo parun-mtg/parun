@@ -12,7 +12,7 @@ import qualified Parun.Codec.CardSpec as CardSpec
 import qualified Parun.Codec.FaceSpec as FaceSpec
 import qualified Parun.Codec.ProjectedCharacteristics as PC
 import qualified Parun.Codec.RuleAbilitiesSpec as RuleAbilitiesSpec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
@@ -334,13 +334,13 @@ minimalCharacteristics =
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ProjectedCharacteristics" $ do
   Spec.it s "MkProjectedCharacteristics, every collection populated, loyalty and characteristicPT omitted at Nothing" $
-    Common.assertCodec s PC.codec testCharacteristics testCharacteristicsJson
+    CommonSpec.assertCodec s PC.codec testCharacteristics testCharacteristicsJson
   Spec.it s "an all-default value omits every optional key" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PC.codec
       minimalCharacteristics
       " {\"names\":[\"Mountain\"],\"cardTypes\":[\"Land\"]} "
   -- CR 205.3a: Elf before Druid, as Llanowar Elves prints them.
   Spec.it s "its printed subtypes in printed order" $
-    Common.assertCodec s PC.codec minimalCharacteristics {PC.printedSubtypes = [Subtype.Elf, Subtype.Druid]} "{\"names\":[\"Mountain\"],\"cardTypes\":[\"Land\"],\"printedSubtypes\":[\"Elf\",\"Druid\"]}"
+    CommonSpec.assertCodec s PC.codec minimalCharacteristics {PC.printedSubtypes = [Subtype.Elf, Subtype.Druid]} "{\"names\":[\"Mountain\"],\"cardTypes\":[\"Land\"],\"printedSubtypes\":[\"Elf\",\"Druid\"]}"

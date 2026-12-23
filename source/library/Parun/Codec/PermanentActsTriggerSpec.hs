@@ -8,6 +8,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PermanentActsTrigger as PermanentActsTrigger
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.Batching as Batching
@@ -22,28 +23,28 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PermanentActsTrigger" $ do
   -- Teferi's Imp: each occurrence writes no batching key.
   Spec.it s "writes no batching for EachOccurrence" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PermanentActsTrigger.codec
       (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed PermanentAction.PhaseOut ActingPermanent.Self Nothing () Nothing) Batching.EachOccurrence)
       " {\"action\":\"PhaseOut\",\"permanent\":{\"type\":\"Self\"}} "
   -- The War Doctor: one or more other permanents.
   Spec.it s "round-trips OneOrMore" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PermanentActsTrigger.codec
       (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed PermanentAction.PhaseOut (ActingPermanent.Matching (Filter.Not Filter.IsSource)) Nothing () Nothing) Batching.OneOrMore)
       " {\"action\":\"PhaseOut\",\"permanent\":{\"type\":\"Matching\",\"value\":{\"type\":\"Not\",\"value\":{\"type\":\"IsSource\"}}},\"batching\":\"OneOrMore\"} "
   -- Nicanzil, Current Conductor: the revealed card's Filter survives the trip.
   Spec.it s "round-trips a revealed-card Filter" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PermanentActsTrigger.codec
       (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed PermanentAction.Explore ActingPermanent.Self (Just (Filter.HasCardType CardType.Land)) () Nothing) Batching.EachOccurrence)
       " {\"action\":\"Explore\",\"permanent\":{\"type\":\"Self\"},\"revealed\":{\"type\":\"HasCardType\",\"value\":\"Land\"}} "
   -- Hibernation's End: the payer's relation survives the trip.
   Spec.it s "round-trips a payer" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PermanentActsTrigger.codec
       (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed PermanentAction.PayCumulativeUpkeep ActingPermanent.Self Nothing () (Just PlayerRelation.You)) Batching.EachOccurrence)
@@ -53,4 +54,4 @@ spec s = Spec.describe s "Parun.Codec.PermanentActsTrigger" $ do
       s
       (Either.isLeft (Codec.decode PermanentActsTrigger.codec =<< Common.parse (Text.pack "{\"action\":\"Explore\",\"permanent\":{\"type\":\"Self\"},\"payer\":\"You\"}")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ Common.assertHasSchema s PermanentActsTrigger.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PermanentActsTrigger.codec

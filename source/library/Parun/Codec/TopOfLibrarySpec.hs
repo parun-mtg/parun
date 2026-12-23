@@ -8,6 +8,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TopOfLibrary as TopOfLibrary
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -22,7 +23,7 @@ spec s = Spec.describe s "Parun.Codec.TopOfLibrary" $ do
   -- CR 401.2's ordered pile read from its head (CR 121.1). Act on Impulse's
   -- literal three.
   Spec.it s "MkTopOfLibrary, both keys" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TopOfLibrary.codec
       ( TopOfLibrary.MkTopOfLibrary
@@ -36,7 +37,7 @@ spec s = Spec.describe s "Parun.Codec.TopOfLibrary" $ do
   -- CR 601.2b's announced X, which is what the depth being a full Quantity buys:
   -- Commune with Lava's "exile the top X cards of your library".
   Spec.it s "MkTopOfLibrary carries the announced X Commune with Lava needs" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TopOfLibrary.codec
       ( TopOfLibrary.MkTopOfLibrary
@@ -49,7 +50,7 @@ spec s = Spec.describe s "Parun.Codec.TopOfLibrary" $ do
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"count\":{\"type\":\"InSlot\",\"value\":\"X\"}} "
   -- Pools of Becoming's "the top three cards of your planar deck" (CR 901.3).
   Spec.it s "MkTopOfLibrary, a side deck" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TopOfLibrary.codec
       ( TopOfLibrary.MkTopOfLibrary
@@ -62,7 +63,7 @@ spec s = Spec.describe s "Parun.Codec.TopOfLibrary" $ do
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"count\":{\"type\":\"Literal\",\"value\":3},\"deck\":\"Planar\"} "
   -- The Temporal Anchor's "that many cards from the bottom of your library".
   Spec.it s "MkTopOfLibrary, the bottom end" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TopOfLibrary.codec
       ( TopOfLibrary.MkTopOfLibrary
@@ -80,4 +81,4 @@ spec s = Spec.describe s "Parun.Codec.TopOfLibrary" $ do
       s
       (Either.isLeft (Common.parse (Text.pack " {\"player\":{\"type\":\"Relative\",\"value\":{\"type\":\"You\"}},\"count\":3} ") >>= Codec.decode TopOfLibrary.codec))
       "expected a decode failure"
-  Spec.it s "has a schema" $ Common.assertHasSchema s TopOfLibrary.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s TopOfLibrary.codec

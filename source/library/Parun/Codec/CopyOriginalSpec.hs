@@ -6,6 +6,7 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CopyOriginal as CopyOriginal
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
@@ -18,27 +19,27 @@ import qualified Parun.Types.SlotName as SlotName
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CopyOriginal" $ do
   Spec.it s "OfObject" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (CopyOriginal.codec Common.text)
       (CopyOriginal.OfObject (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "became"))))
       " {\"type\":\"OfObject\",\"value\":{\"type\":\"InSlot\",\"value\":\"became\"}} "
   Spec.it s "Named" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (CopyOriginal.codec Common.text)
       (CopyOriginal.Named (CardName.MkCardName (Text.pack "Lightning Bolt")))
       " {\"type\":\"Named\",\"value\":\"Lightning Bolt\"} "
   Spec.it s "Defined" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (CopyOriginal.codec Common.text)
       (CopyOriginal.Defined (Text.pack "Missile"))
       " {\"type\":\"Defined\",\"value\":\"Missile\"} "
   Spec.it s "AtRandom" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (CopyOriginal.codec Common.text)
       (CopyOriginal.AtRandom (FromReference.MkFromReference (Filter.HasCardType CardType.Creature) Nothing))
       " {\"type\":\"AtRandom\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s (CopyOriginal.codec Common.text)
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (CopyOriginal.codec Common.text)

@@ -5,7 +5,7 @@ module Parun.Codec.RollDieSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.RollDie as RollDie
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.DiceReading as DiceReading
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -21,7 +21,7 @@ spec s = Spec.describe s "Parun.Codec.RollDie" $ do
   -- CR 706.1a's N, and the slot CR 706.4's later text reads the result from.
   -- The instruction prints no modifier here, so the field is elided.
   Spec.it s "MkRollDie" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       RollDie.codec
       RollDie.MkRollDie
@@ -40,7 +40,7 @@ spec s = Spec.describe s "Parun.Codec.RollDie" $ do
   -- CR 706.2's second sentence: the instruction's own modifier, which an
   -- always-absent optional field would round-trip vacuously.
   Spec.it s "MkRollDie with a modifier" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       RollDie.codec
       RollDie.MkRollDie
@@ -60,7 +60,7 @@ spec s = Spec.describe s "Parun.Codec.RollDie" $ do
   -- form: neither field elides here, and an always-defaulted field would
   -- round-trip vacuously.
   Spec.it s "two dice read for both results" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       RollDie.codec
       RollDie.MkRollDie
@@ -79,7 +79,7 @@ spec s = Spec.describe s "Parun.Codec.RollDie" $ do
   -- CR 706.4's total, Neverwinter Hydra's wire form: the one reading that is
   -- not the elided choice, so it is what a dropped field would lose.
   Spec.it s "X dice read as their total" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       RollDie.codec
       RollDie.MkRollDie
@@ -98,7 +98,7 @@ spec s = Spec.describe s "Parun.Codec.RollDie" $ do
   -- CR 706.1's roller and the players who rolled highest, Chaos Dragon's wire
   -- form: both fields elide everywhere else.
   Spec.it s "each player rolls, the highest bound" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       RollDie.codec
       RollDie.MkRollDie
@@ -117,7 +117,7 @@ spec s = Spec.describe s "Parun.Codec.RollDie" $ do
   -- CR 706.8a's store, Centaur of Attention's wire form: the field elides
   -- everywhere else.
   Spec.it s "five dice stored on the permanent" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       RollDie.codec
       RollDie.MkRollDie
@@ -133,11 +133,11 @@ spec s = Spec.describe s "Parun.Codec.RollDie" $ do
           RollDie.store = Just (SlotName.MkSlotName (Text.pack "self"))
         }
       " {\"count\":{\"type\":\"Literal\",\"value\":5},\"sides\":6,\"slot\":\"result\",\"store\":\"self\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s RollDie.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s RollDie.codec
   -- CR 706.6's kept roll, Berserker's Frenzy's wire form: an always-defaulted
   -- field would round-trip vacuously.
   Spec.it s "two dice ignoring the lower" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       RollDie.codec
       RollDie.MkRollDie

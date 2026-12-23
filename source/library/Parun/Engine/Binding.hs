@@ -1885,9 +1885,9 @@ exploitedCreature = SlotName.MkSlotName (Text.pack "thatExploitedCreature")
 -- well (Parun.Engine.Referent.hostReferredTo): Plasma Caster's ruling judges
 -- its target against the creature equipped then.
 --
--- And an attachment's own trigger that reads it stamps the host it had as it
--- triggered (Parun.Engine.Event.Trigger.hostIfRead): Aggression's "that
--- creature".
+-- And an attachment's own trigger that refers to its host stamps the one it had
+-- as it triggered (Parun.Engine.Event.Trigger.hostIfReferredTo): Aggression's
+-- "that creature".
 attachedHost :: SlotName.SlotName
 attachedHost = SlotName.MkSlotName (Text.pack "thatHost")
 

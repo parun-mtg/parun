@@ -8,6 +8,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Conjure as Conjure
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.Conjure as Conjure
@@ -35,7 +36,7 @@ spec s = Spec.describe s "Parun.Codec.Conjure" $ do
   -- The count elided at one, which is what "conjure a card named Ornithopter"
   -- prints.
   Spec.it s "MkConjure" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Conjure.MkConjure
@@ -52,7 +53,7 @@ spec s = Spec.describe s "Parun.Codec.Conjure" $ do
   -- The other form: a stated count, which has to survive the elision guard, and
   -- the destination arm that is not the default-looking one.
   Spec.it s "MkConjure with a stated count" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Conjure.MkConjure
@@ -69,7 +70,7 @@ spec s = Spec.describe s "Parun.Codec.Conjure" $ do
   -- A printed spellbook: two candidates in the list, which is the only shape
   -- that tells this key from the singular one it replaced.
   Spec.it s "MkConjure over a printed spellbook" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Conjure.MkConjure
@@ -86,7 +87,7 @@ spec s = Spec.describe s "Parun.Codec.Conjure" $ do
   -- The chosen half of the spellbook shape, and the only value of the selection
   -- key that survives the elision guard.
   Spec.it s "MkConjure over a spellbook picked by choice" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Conjure.MkConjure
@@ -102,7 +103,7 @@ spec s = Spec.describe s "Parun.Codec.Conjure" $ do
       " {\"cards\":{\"type\":\"Written\",\"value\":[\"Ponder\",\"Dark Ritual\"]},\"selection\":\"ByChoice\",\"destination\":{\"type\":\"Hand\"}} "
   -- Big Spender's draft: the drafted key survives the elision guard.
   Spec.it s "MkConjure drafted from a spellbook" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Conjure.MkConjure
@@ -119,7 +120,7 @@ spec s = Spec.describe s "Parun.Codec.Conjure" $ do
   -- The other arm of the cards key: a duplicate names an object already in the
   -- game, so the card codec is never reached and the parameter goes unused.
   Spec.it s "MkConjure of a duplicate" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Conjure.MkConjure
@@ -135,7 +136,7 @@ spec s = Spec.describe s "Parun.Codec.Conjure" $ do
       " {\"cards\":{\"type\":\"Duplicate\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}},\"destination\":{\"type\":\"Hand\"}} "
   -- Kari Zev, Crew of Two's "that card": the slot a later clause names.
   Spec.it s "MkConjure bound to a slot" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Conjure.MkConjure
@@ -152,7 +153,7 @@ spec s = Spec.describe s "Parun.Codec.Conjure" $ do
   -- Thendar, the Overminer's "its controller conjures": the key a card writes
   -- only when the conjurer is not CR 109.5's "you".
   Spec.it s "MkConjure with a conjurer other than you" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Conjure.MkConjure
@@ -166,4 +167,4 @@ spec s = Spec.describe s "Parun.Codec.Conjure" $ do
           }
       )
       " {\"cards\":{\"type\":\"Written\",\"value\":[\"Wastes\"]},\"destination\":{\"type\":\"Hand\"},\"conjurer\":{\"type\":\"HolderOfBound\",\"value\":{\"holder\":\"Controller\",\"hop\":\"Itself\",\"slot\":\"land\"}}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

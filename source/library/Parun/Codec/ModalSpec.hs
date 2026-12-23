@@ -11,6 +11,7 @@ import qualified Parun.Codec.ModeSelection as ModeSelection
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ChoosePawprints as ChoosePawprints
 import qualified Parun.Types.Clause as Clause
@@ -55,7 +56,7 @@ fromJson = Codec.decode codec
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Modal" $ do
   Spec.it s "MkModal, rule 702.6a's equip payload" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -72,7 +73,7 @@ spec s = Spec.describe s "Parun.Codec.Modal" $ do
       )
       " {\"modes\":[{\"clauses\":[{\"effects\":[{\"type\":\"Attach\",\"value\":\"target\"}]}],\"targetSlots\":{\"target\":{\"pool\":{\"type\":\"Creatures\"},\"filter\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}}}}}]} "
   Spec.it s "omits a ChooseExactly 1 selection" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -81,7 +82,7 @@ spec s = Spec.describe s "Parun.Codec.Modal" $ do
   -- CR 608.2c: Call Damage Control's shape, a mode declaring only a target
   -- and one instruction the chosen modes share.
   Spec.it s "carries shared clauses" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson

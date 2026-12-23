@@ -8,6 +8,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.LifeTrigger as LifeTrigger
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.Compares as Compares
@@ -26,42 +27,42 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.LifeTrigger" $ do
   -- Vengeful Warchief.
   Spec.it s "FirstTimeEachTurn writes its key" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       LifeTrigger.codec
       (LifeTrigger.MkLifeTrigger LifeDirection.Lost PlayerRelation.You (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Batching.EachOccurrence TriggerFrequency.FirstTimeEachTurn Nothing Nothing Nothing)
       " {\"direction\":\"Lost\",\"player\":\"You\",\"frequency\":\"FirstTimeEachTurn\"} "
   -- Exquisite Blood: every loss, on any turn, once each, so no defaulted key.
   Spec.it s "the defaults write no key" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       LifeTrigger.codec
       (LifeTrigger.MkLifeTrigger LifeDirection.Lost PlayerRelation.Opponent (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Batching.EachOccurrence TriggerFrequency.EveryTime Nothing Nothing Nothing)
       " {\"direction\":\"Lost\",\"player\":\"Opponent\"} "
   -- Synthetic Communal Vigil's "one or more players gain life".
   Spec.it s "OneOrMore writes its key" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       LifeTrigger.codec
       (LifeTrigger.MkLifeTrigger LifeDirection.Gained PlayerRelation.AnyPlayer (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Batching.OneOrMore TriggerFrequency.EveryTime Nothing Nothing Nothing)
       " {\"direction\":\"Gained\",\"player\":\"AnyPlayer\",\"batching\":\"OneOrMore\"} "
   -- Ob Nixilis, Captive Kingpin's "one or more opponents each lose exactly 1 life".
   Spec.it s "an exact amount writes its key" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       LifeTrigger.codec
       (LifeTrigger.MkLifeTrigger LifeDirection.Lost PlayerRelation.Opponent (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Batching.OneOrMore TriggerFrequency.EveryTime (Just 1) Nothing Nothing)
       " {\"direction\":\"Lost\",\"player\":\"Opponent\",\"batching\":\"OneOrMore\",\"exactly\":1} "
   -- Font of Agonies' "whenever you pay life".
   Spec.it s "a cause writes its key" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       LifeTrigger.codec
       (LifeTrigger.MkLifeTrigger LifeDirection.Lost PlayerRelation.You (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Batching.EachOccurrence TriggerFrequency.EveryTime Nothing (Just LifeLossCause.ByPayment) Nothing)
       " {\"direction\":\"Lost\",\"player\":\"You\",\"whichCause\":\"ByPayment\"} "
   -- Wedding Ring's "an opponent who ... during their turn".
   Spec.it s "a playerWho writes its key" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       LifeTrigger.codec
       (LifeTrigger.MkLifeTrigger LifeDirection.Gained PlayerRelation.Opponent (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Batching.EachOccurrence TriggerFrequency.EveryTime Nothing Nothing (Just (Condition.Compares (Compares.MkCompares (Quantity.IsActivePlayer PlayerRef.Candidate) Comparison.AtLeast (Quantity.Literal 1)))))
@@ -76,4 +77,4 @@ spec s = Spec.describe s "Parun.Codec.LifeTrigger" $ do
       s
       (Either.isLeft (Codec.decode LifeTrigger.codec =<< Common.parse (Text.pack "{\"direction\":\"Gained\",\"player\":\"You\",\"whichCause\":\"ByPayment\"}")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ Common.assertHasSchema s LifeTrigger.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s LifeTrigger.codec

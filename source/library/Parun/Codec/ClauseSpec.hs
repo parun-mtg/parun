@@ -12,6 +12,7 @@ import qualified Parun.Codec.Clause as Clause
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.Clause as Clause
@@ -70,7 +71,7 @@ fromJson = Codec.decode codec
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Clause" $ do
   Spec.it s "MkClause with one effect" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -79,7 +80,7 @@ spec s = Spec.describe s "Parun.Codec.Clause" $ do
   -- CR 603.5: an Optional clause is what a printed "may" encodes to, and the key
   -- is emitted only for that value.
   Spec.it s "an Optional clause's optionality key is present" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -88,7 +89,7 @@ spec s = Spec.describe s "Parun.Codec.Clause" $ do
   -- CR 118.12: Tweeze's "If you do" names the ordinal of the clause it hangs
   -- off, and the key is emitted only when there is one.
   Spec.it s "a clause hanging off an earlier one writes the ifTaken key" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -98,7 +99,7 @@ spec s = Spec.describe s "Parun.Codec.Clause" $ do
   -- clause off both halves of an either-or pair, so the key holds every ordinal
   -- it names.
   Spec.it s "a clause hanging off either of two writes both ordinals" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -110,7 +111,7 @@ spec s = Spec.describe s "Parun.Codec.Clause" $ do
   -- against another, and a wire that fused them could not say which. The
   -- chooser is elided here, Twiddle's being the unmarked "you" (CR 405.4).
   Spec.it s "a clause exclusive with a sibling writes the orElse key" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -119,7 +120,7 @@ spec s = Spec.describe s "Parun.Codec.Clause" $ do
   -- CR 118.12a: Mana Leak's "unless its controller pays {3}" is what the
   -- payGate key encodes, and it is emitted only when there is one.
   Spec.it s "a clause carrying a resolution cost writes the key" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -148,7 +149,7 @@ spec s = Spec.describe s "Parun.Codec.Clause" $ do
       " {\"effects\":[{\"type\":\"Counter\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"spell\"}}}],\"payGate\":{\"payer\":{\"type\":\"HolderOfBound\",\"value\":{\"holder\":\"Controller\",\"hop\":\"Itself\",\"slot\":\"spell\"}},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":3}]},\"branch\":\"IfNotPaid\"}} "
   -- CR 701.46a: adapt's "if this permanent has no +1/+1 counters on it".
   Spec.it s "a clause carrying a condition writes the key" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -164,14 +165,14 @@ spec s = Spec.describe s "Parun.Codec.Clause" $ do
       " {\"condition\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"ObjectCounters\",\"value\":{\"type\":\"PlusOnePlusOne\"}},\"comparison\":\"Exactly\",\"threshold\":{\"type\":\"Literal\",\"value\":0}}}} "
   -- CR 608.2f: Goblin Welder's "simultaneously sacrifices ... and returns".
   Spec.it s "a simultaneous clause writes the key" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Clause.MkClause Nothing Nothing Nothing Optionality.Mandatory Nothing True Seq.empty)
       " {\"simultaneous\":true} "
   Spec.it s "an empty clause omits every default field" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson

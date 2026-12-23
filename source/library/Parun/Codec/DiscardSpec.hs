@@ -5,7 +5,7 @@ module Parun.Codec.DiscardSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Discard as Discard
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AnyNumberDiscard as AnyNumberDiscard
 import qualified Parun.Types.AnyNumberMatching as AnyNumberMatching
@@ -27,7 +27,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Discard" $ do
   -- CR 701.9b: the player the slot names discards this many, choosing which.
   Spec.it s "Counted" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Discard.codec
       ( Discard.Counted
@@ -42,14 +42,14 @@ spec s = Spec.describe s "Parun.Codec.Discard" $ do
   -- The card names the set instead, so CR 701.9b's choice does not arise --
   -- Amnesia's "discards all nonland cards".
   Spec.it s "These" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Discard.codec
       (Discard.These (TheseDiscard.MkTheseDiscard (ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone HiddenZone.Hand (ZoneScope.InSlot (SlotName.MkSlotName (Text.pack "target"))) (Just (Filter.Not (Filter.HasCardType CardType.Land))))) Nothing))
       " {\"type\":\"These\",\"value\":{\"cards\":{\"type\":\"EachCardInHiddenZone\",\"value\":{\"zone\":\"Hand\",\"scope\":{\"type\":\"InSlot\",\"value\":\"target\"},\"filter\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}}}}}} "
   -- CR 107.1c: the players the reference names discard any number of matching cards.
   Spec.it s "AnyNumber" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Discard.codec
       ( Discard.AnyNumber
@@ -60,4 +60,4 @@ spec s = Spec.describe s "Parun.Codec.Discard" $ do
             }
       )
       " {\"type\":\"AnyNumber\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"cards\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"}}}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s Discard.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Discard.codec

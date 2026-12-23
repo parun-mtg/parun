@@ -7,7 +7,7 @@ import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ActiveCopy as ActiveCopy
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ActiveCopy as ActiveCopy
 import qualified Parun.Types.CopyCoverage as CopyCoverage
@@ -22,7 +22,7 @@ spec s = Spec.describe s "Parun.Codec.ActiveCopy" $ do
   -- 514.2's AtCleanup. The snapshot is the all-default fixture next door, which
   -- keeps this spec about the row's own keys.
   Spec.it s "two permanents copying one original until end of turn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActiveCopy.codec
       ActiveCopy.MkActiveCopy
@@ -37,7 +37,7 @@ spec s = Spec.describe s "Parun.Codec.ActiveCopy" $ do
       " {\"source\":1,\"timestamp\":2,\"expiry\":{\"type\":\"AtCleanup\"},\"covers\":{\"type\":\"These\",\"value\":[3,4]},\"snapshot\":{\"names\":[\"Mountain\"],\"cardTypes\":[\"Land\"]}} "
   -- CR 731.2i: a merge applied over the row, with its turned-over reading.
   Spec.it s "a merged permanent's row with its turned reading" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActiveCopy.codec
       ActiveCopy.MkActiveCopy
@@ -53,7 +53,7 @@ spec s = Spec.describe s "Parun.Codec.ActiveCopy" $ do
   -- CR 731.2f: a merge over a face-down component applied over the row, with
   -- its reading once every component is face up.
   Spec.it s "a merged permanent's row with its face-up reading" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActiveCopy.codec
       ActiveCopy.MkActiveCopy
@@ -69,7 +69,7 @@ spec s = Spec.describe s "Parun.Codec.ActiveCopy" $ do
   -- Metamorphic Alteration's row, following its source's host, one object of
   -- which a later copy effect took over while the source had timestamp 5.
   Spec.it s "a row following its source's host" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActiveCopy.codec
       ActiveCopy.MkActiveCopy
@@ -83,4 +83,4 @@ spec s = Spec.describe s "Parun.Codec.ActiveCopy" $ do
         }
       " {\"source\":1,\"timestamp\":2,\"expiry\":{\"type\":\"AtCleanup\"},\"covers\":{\"type\":\"SourceHost\",\"value\":{\"3\":5}},\"snapshot\":{\"names\":[\"Mountain\"],\"cardTypes\":[\"Land\"]}} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s ActiveCopy.codec
+    CommonSpec.assertHasSchema s ActiveCopy.codec

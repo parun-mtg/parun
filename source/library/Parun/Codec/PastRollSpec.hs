@@ -4,7 +4,7 @@ module Parun.Codec.PastRollSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PastRoll as PastRoll
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PastRoll as PastRoll
@@ -15,7 +15,7 @@ import qualified Parun.Types.Source as Source
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PastRoll" $ do
   Spec.it s "MkPastRoll" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PastRoll.codec
       ( PastRoll.MkPastRoll
@@ -26,4 +26,4 @@ spec s = Spec.describe s "Parun.Codec.PastRoll" $ do
           }
       )
       " {\"ability\":{\"type\":\"OfCard\",\"value\":2},\"resolution\":5,\"roller\":1,\"total\":7} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s PastRoll.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PastRoll.codec

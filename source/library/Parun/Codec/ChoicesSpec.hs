@@ -7,7 +7,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Choices as Choices
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Choices as Choices.Type
 import qualified Parun.Types.CostOffer as CostOffer.Type
@@ -20,9 +20,9 @@ import qualified Parun.Types.SlotName as SlotName.Type
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Choices" $ do
   Spec.it s "no choices is an empty object" $
-    Common.assertCodec s Choices.codec Choices.Type.none " {} "
+    CommonSpec.assertCodec s Choices.codec Choices.Type.none " {} "
   Spec.it s "targets, modes, X, a cost order and mana sources" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Choices.codec
       Choices.Type.none
@@ -34,7 +34,7 @@ spec s = Spec.describe s "Parun.Codec.Choices" $ do
         }
       " {\"targets\":[\"$bob\"],\"modes\":[1],\"x\":3,\"costOrder\":[1,0],\"mana\":[\"$mountain\",null]} "
   Spec.it s "a cost and what offered it" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Choices.codec
       Choices.Type.none
@@ -43,10 +43,10 @@ spec s = Spec.describe s "Parun.Codec.Choices" $ do
         }
       " {\"cost\":[],\"costOffer\":{\"type\":\"ByNoKeyword\"}} "
   Spec.it s "targets by slot" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Choices.codec
       Choices.Type.none {Choices.Type.targetsBySlot = Map.singleton (SlotName.Type.MkSlotName (Text.pack "victim")) (Seq.singleton (Reference.Type.Labelled (Label.Type.MkLabel (Text.pack "bear"))))}
       " {\"targetsBySlot\":{\"victim\":[\"$bear\"]}} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s Choices.codec
+    CommonSpec.assertHasSchema s Choices.codec

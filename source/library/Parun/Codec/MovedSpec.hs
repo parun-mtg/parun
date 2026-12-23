@@ -7,7 +7,7 @@ import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Moved as Moved
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityFacts as AbilityFacts
 import qualified Parun.Types.AbilityKind as AbilityKind
@@ -30,7 +30,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
   -- CR 400.7's move, with a NEW id on arrival -- the shape that makes the two
   -- ObjectId keys inside the ZoneChange distinguishable.
   Spec.it s "MkMoved, both keys" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Moved.codec
       ( Moved.MkMoved
@@ -55,7 +55,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
   -- CR 713.8's departure: one permanent left and TWO cards arrived, so the
   -- second one rides in `otherArrivals` while `change` names the first.
   Spec.it s "MkMoved, a melded permanent's second arriving card" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Moved.codec
       ( Moved.MkMoved
@@ -80,7 +80,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
   -- CR 701.42a's entry: two cards left exile and ONE permanent arrived, so the
   -- second departure rides in `otherDepartures` while `change` names the first.
   Spec.it s "MkMoved, a meld's second departing card" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Moved.codec
       ( Moved.MkMoved
@@ -105,7 +105,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
   -- CR 608.2n's own move: the one Moved event that carries the flag, which is
   -- also the one shape the defaulted key appears in.
   Spec.it s "MkMoved, CR 608.2n's move during a spell's own resolution" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Moved.codec
       ( Moved.MkMoved
@@ -130,7 +130,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
   -- CR 603.10a's revealed card leaving a hand: the one shape the flag's
   -- defaulted key appears in.
   Spec.it s "MkMoved, CR 603.10a's revealed card leaving a hidden zone" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Moved.codec
       ( Moved.MkMoved
@@ -155,7 +155,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
   -- CR 400.2's card seen arriving: a land put onto the battlefield from a
   -- library, the one shape the flag's defaulted key appears in.
   Spec.it s "MkMoved, CR 400.2's card seen arriving in a public zone" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Moved.codec
       ( Moved.MkMoved
@@ -180,7 +180,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
   -- CR 609.1's cause: a land an opponent's effect destroyed, the one shape the
   -- defaulted key appears in.
   Spec.it s "MkMoved, CR 609.1's move an effect made" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Moved.codec
       ( Moved.MkMoved
@@ -205,7 +205,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
   -- CR 608.2i's arrival as it stood once the move finished, under a
   -- controller and owner who differ.
   Spec.it s "MkMoved, CR 608.2i's arrival as it entered" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Moved.codec
       ( Moved.MkMoved
@@ -241,7 +241,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
       )
   -- CR 701.8a's destruction, a shape the defaulted key appears in.
   Spec.it s "MkMoved, CR 701.8a's destruction" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Moved.codec
       ((Moved.moved (ZoneChange.MkZoneChange (ObjectId.MkObjectId 1) (ObjectId.MkObjectId 2) Zone.Battlefield Zone.Graveyard) ProjectedCharacteristicsSpec.testCharacteristics) {Moved.removal = Just Removal.Destruction})
@@ -252,7 +252,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
   -- CR 110.2a's player putting it onto the battlefield, the defaulted key's one
   -- shape: Arboria's look-back reads it.
   Spec.it s "MkMoved, CR 110.2a's player who put it onto the battlefield" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Moved.codec
       ((Moved.moved (ZoneChange.MkZoneChange (ObjectId.MkObjectId 1) (ObjectId.MkObjectId 2) Zone.Hand Zone.Battlefield) ProjectedCharacteristicsSpec.testCharacteristics) {Moved.putBy = Just (PlayerId.MkPlayerId 1)})
@@ -263,7 +263,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
   -- CR 602.2's activation under way, the one shape the defaulted key appears
   -- in: Market Gnome exiled to pay a craft cost.
   Spec.it s "MkMoved, CR 602.2's move made while activating" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Moved.codec
       ( (Moved.moved (ZoneChange.MkZoneChange (ObjectId.MkObjectId 1) (ObjectId.MkObjectId 2) Zone.Battlefield Zone.Exile) ProjectedCharacteristicsSpec.testCharacteristics)
@@ -282,4 +282,4 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
           <> ",\"otherArrivals\":[],\"whileActivating\":[{\"player\":1,\"ability\":7,\"source\":3,\"kind\":\"NonManaAbility\",\"loyalty\":\"NonLoyaltyAbility\",\"costs\":[\"EveryCost\"]}]}"
       )
-  Spec.it s "has a schema" $ Common.assertHasSchema s Moved.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Moved.codec

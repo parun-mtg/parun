@@ -12,6 +12,13 @@
                   "type": "PlusOnePlusOne"
                 },
                 "value": 2
+              },
+              {
+                "key": {
+                  "type": "Named",
+                  "value": "charge"
+                },
+                "value": 1
               }
             ],
             "label": "omarthis"
@@ -107,7 +114,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Omarthis gets a counter when you counter another colorless creature, and manifests that many cards one at a time",
+  "description": "Omarthis gets a counter when you counter another colorless creature, and manifests a card for each counter of any kind on it, one at a time",
   "timeline": [
     {
       "do": {
@@ -193,7 +200,7 @@
       "check": {
         "Count": {
           "card": "Forest",
-          "count": 5,
+          "count": 4,
           "player": "alice",
           "zone": "Library"
         }

@@ -5,7 +5,7 @@ module Parun.Codec.EntryRestrictionSpec where
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.EntryRestriction as EntryRestriction
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.CardType as CardType
@@ -20,7 +20,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRestriction" $ do
   -- keep the prohibition off a creature spell on the STACK, so this round-trips
   -- them in the position the card actually writes them.
   Spec.it s "MkEntryRestriction" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       EntryRestriction.codec
       ( EntryRestriction.MkEntryRestriction
@@ -28,4 +28,4 @@ spec s = Spec.describe s "Parun.Codec.EntryRestriction" $ do
           (Set.fromList [Zone.Library, Zone.Graveyard])
       )
       " {\"affected\":{\"type\":\"MatchingOffBattlefield\",\"value\":{\"matching\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}},\"origins\":[\"Library\",\"Graveyard\"]} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s EntryRestriction.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s EntryRestriction.codec

@@ -6,7 +6,7 @@ import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.MergeComponent as MergeComponent
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardIdentity as CardIdentity
 import qualified Parun.Types.ComponentCard as ComponentCard
@@ -19,7 +19,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.MergeComponent" $ do
   -- CR 108.2.
   Spec.it s "OfCard" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       MergeComponent.codec
       (MergeComponent.OfCard (ComponentCard.MkComponentCard (PrintingId.MkPrintingId 11) Nothing Nothing))
@@ -27,7 +27,7 @@ spec s = Spec.describe s "Parun.Codec.MergeComponent" $ do
   -- CR 108.3 / 707.2: a card component with its identity and the values it was
   -- conjured with.
   Spec.it s "OfCard, a conjured duplicate with an identity" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       MergeComponent.codec
       (MergeComponent.OfCard (ComponentCard.MkComponentCard (PrintingId.MkPrintingId 18) (Just (CardIdentity.MkCardIdentity 4 (PlayerId.MkPlayerId 1))) (Just ProjectedCharacteristicsSpec.minimalCharacteristics)))
@@ -35,7 +35,7 @@ spec s = Spec.describe s "Parun.Codec.MergeComponent" $ do
   -- CR 111.3 / 731.2d: a DIFFERENT tag on the same payload shape, which is the
   -- whole of what rule 731.2d asks of a component.
   Spec.it s "OfToken" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       MergeComponent.codec
       (MergeComponent.OfToken (PrintingId.MkPrintingId 12))
@@ -43,10 +43,10 @@ spec s = Spec.describe s "Parun.Codec.MergeComponent" $ do
   -- CR 701.42a / 713.5c: the arm whose payload is not a printing at all -- the
   -- combined back face beside the two cards representing the component.
   Spec.it s "OfMeld" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       MergeComponent.codec
       (MergeComponent.OfMeld MeldSource.MkMeldSource {MeldSource.result = PrintingId.MkPrintingId 13, MeldSource.components = ComponentCard.MkComponentCard (PrintingId.MkPrintingId 14) Nothing Nothing :| [ComponentCard.MkComponentCard (PrintingId.MkPrintingId 15) Nothing Nothing]})
       " {\"type\":\"OfMeld\",\"value\":{\"components\":[{\"printing\":14},{\"printing\":15}],\"result\":13}} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s MergeComponent.codec
+    CommonSpec.assertHasSchema s MergeComponent.codec

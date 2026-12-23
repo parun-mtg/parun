@@ -8,6 +8,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Phase as Phase
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.CombatStep as CombatStep
@@ -17,42 +18,42 @@ import qualified Parun.Types.Phase as Phase
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Phase" $ do
   Spec.it s "Beginning" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Phase.codec
       (Phase.Beginning BeginningStep.Upkeep)
       " {\"type\":\"Beginning\",\"value\":\"Upkeep\"} "
   Spec.it s "PrecombatMain" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Phase.codec
       Phase.PrecombatMain
       " {\"type\":\"PrecombatMain\"} "
   Spec.it s "Combat" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Phase.codec
       (Phase.Combat CombatStep.DeclareBlockers)
       " {\"type\":\"Combat\",\"value\":\"DeclareBlockers\"} "
   Spec.it s "PostcombatMain" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Phase.codec
       Phase.PostcombatMain
       " {\"type\":\"PostcombatMain\"} "
   Spec.it s "Ending" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Phase.codec
       (Phase.Ending EndingStep.EndStep)
       " {\"type\":\"Ending\",\"value\":\"EndStep\"} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s Phase.codec
+    CommonSpec.assertHasSchema s Phase.codec
   Spec.describe s "flat" $ do
     Spec.it s "a step is its own name" $
-      Common.assertCodec s Phase.flat (Phase.Combat CombatStep.DeclareBlockers) " \"DeclareBlockers\" "
+      CommonSpec.assertCodec s Phase.flat (Phase.Combat CombatStep.DeclareBlockers) " \"DeclareBlockers\" "
     Spec.it s "a phase with no steps is its own name" $
-      Common.assertCodec s Phase.flat Phase.PostcombatMain " \"PostcombatMain\" "
+      CommonSpec.assertCodec s Phase.flat Phase.PostcombatMain " \"PostcombatMain\" "
     -- Every phase and step, where the literals above are representative: the
     -- names are derived per step type, so two that collided would decode alike.
     Spec.it s "round trips every phase and step, each to its own name" $ do
@@ -66,4 +67,4 @@ spec s = Spec.describe s "Parun.Codec.Phase" $ do
       Spec.assertEq s (traverse (Codec.decode Phase.flat . Codec.encode Phase.flat) phases) (Right phases)
       Spec.assertEq s (Foldable.length (Set.fromList encoded)) (Foldable.length phases)
     Spec.it s "has a schema" $
-      Common.assertHasSchema s Phase.flat
+      CommonSpec.assertHasSchema s Phase.flat

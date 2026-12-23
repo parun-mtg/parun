@@ -10,6 +10,7 @@ import qualified Parun.Codec.Mode as Mode
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ControllerRelation as ControllerRelation
@@ -49,7 +50,7 @@ fromJson = Codec.decode codec
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Mode" $ do
   Spec.it s "MkMode, Bonesplitter's Equip payload" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -61,7 +62,7 @@ spec s = Spec.describe s "Parun.Codec.Mode" $ do
   -- A mode with no clauses or targetSlots is what a card that says nothing
   -- extra means, and it round-trips through the empty object.
   Spec.it s "omits every default field" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson

@@ -8,7 +8,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ActivatedAbilitySourceSpec as ActivatedAbilitySourceSpec
 import qualified Parun.Codec.Source as Source
 import qualified Parun.Codec.TriggeredAbilitySourceSpec as TriggeredAbilitySourceSpec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
@@ -31,7 +31,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Source" $ do
   -- CR 108.
   Spec.it s "OfCard" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Source.codec
       (Source.OfCard (PrintingId.MkPrintingId 2))
@@ -39,7 +39,7 @@ spec s = Spec.describe s "Parun.Codec.Source" $ do
   -- CR 111.3/111.6: a token's characteristics are interned like a card's, so
   -- the payload is the same id and only the tag says it is not a card.
   Spec.it s "OfToken" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Source.codec
       (Source.OfToken (PrintingId.MkPrintingId 3))
@@ -47,7 +47,7 @@ spec s = Spec.describe s "Parun.Codec.Source" $ do
   -- CR 701.42a: a payload of its own rather than a bare id, so this arm alone
   -- carries a list beside the printing every other card-shaped arm names.
   Spec.it s "OfMeld" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Source.codec
       ( Source.OfMeld
@@ -62,14 +62,14 @@ spec s = Spec.describe s "Parun.Codec.Source" $ do
   -- the head of this list instead. A CARD over a TOKEN, so rule 731.2d's
   -- distinction between the two kinds of component survives the wire.
   Spec.it s "OfMerge" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Source.codec
       (Source.OfMerge (ShownComponent.MkShownComponent (MergeComponent.OfCard (ComponentCard.MkComponentCard (PrintingId.MkPrintingId 11) Nothing Nothing)) Nothing Facing.FaceUp :| [ShownComponent.MkShownComponent (MergeComponent.OfToken (PrintingId.MkPrintingId 12)) Nothing Facing.FaceUp]))
       " {\"type\":\"OfMerge\",\"value\":[{\"component\":{\"type\":\"OfCard\",\"value\":{\"printing\":11}}},{\"component\":{\"type\":\"OfToken\",\"value\":12}}]} "
   -- CR 602.
   Spec.it s "OfAbility" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Source.codec
       ( Source.OfAbility
@@ -83,7 +83,7 @@ spec s = Spec.describe s "Parun.Codec.Source" $ do
       " {\"type\":\"OfAbility\",\"value\":{\"source\":5,\"ability\":{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]},\"modal\":{\"modes\":[{}]}}}} "
   -- CR 603.3.
   Spec.it s "OfTrigger" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Source.codec
       ( Source.OfTrigger
@@ -99,7 +99,7 @@ spec s = Spec.describe s "Parun.Codec.Source" $ do
       " {\"type\":\"OfTrigger\",\"value\":{\"source\":6,\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}}} "
   -- CR 114.
   Spec.it s "OfEmblem" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Source.codec
       (Source.OfEmblem (PrintingId.MkPrintingId 4))
@@ -107,7 +107,7 @@ spec s = Spec.describe s "Parun.Codec.Source" $ do
   -- CR 707.10 / 112.1a: the copied spell's printing, which is again the same
   -- payload as OfCard's and again told apart only by the tag.
   Spec.it s "OfSpellCopy" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Source.codec
       (Source.OfSpellCopy (PrintingId.MkPrintingId 7))
@@ -117,7 +117,7 @@ spec s = Spec.describe s "Parun.Codec.Source" $ do
   -- them are why an arm that wrote the other's tag would be a bug rather than a
   -- synonym.
   Spec.it s "OfCardCopy" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Source.codec
       (Source.OfCardCopy (PrintingId.MkPrintingId 8))
@@ -126,7 +126,7 @@ spec s = Spec.describe s "Parun.Codec.Source" $ do
   -- controller instead of a source id. The two arms differ only there, so an
   -- arm writing the other's tag would still have to write the other's key.
   Spec.it s "OfInherentTrigger" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Source.codec
       ( Source.OfInherentTrigger
@@ -137,4 +137,4 @@ spec s = Spec.describe s "Parun.Codec.Source" $ do
       )
       " {\"type\":\"OfInherentTrigger\",\"value\":{\"controller\":1,\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}}} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s Source.codec
+    CommonSpec.assertHasSchema s Source.codec

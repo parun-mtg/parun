@@ -1863,8 +1863,8 @@ millikinBoard millikin cards =
 -- threads State -- Parun.ManaSpec's recordingManaSources' shape.
 recordingOrders :: Prompt.Prompt r -> State.State [[CostComponent.CostComponent Keyword.Keyword]] r
 recordingOrders p = case p of
-  Prompt.OrderCostComponents _ _ _ instructions -> do
-    State.modify' (<> [Foldable.concatMap Foldable.toList instructions])
+  Prompt.OrderCostComponents _ _ parts -> do
+    State.modify' (<> [Foldable.concatMap (Foldable.toList . snd) parts])
     pure (Replay.defaultAnswer p)
   _ -> pure (S.identityAnswer p)
 

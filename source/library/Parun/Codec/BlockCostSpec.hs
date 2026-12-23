@@ -8,7 +8,7 @@ module Parun.Codec.BlockCostSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.BlockCost as BlockCost
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Aggregation as Aggregation
@@ -41,7 +41,7 @@ spec s = Spec.describe s "Parun.Codec.BlockCost" $ do
   -- Oppressive Rays: the subject is what the Aura is attached to, and the cost is
   -- ONE blocker's share (CR 509.1d totals them).
   Spec.it s "MkBlockCost" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       BlockCost.codec
       ( BlockCost.MkBlockCost
@@ -54,7 +54,7 @@ spec s = Spec.describe s "Parun.Codec.BlockCost" $ do
       " {\"perBlocker\":{\"type\":\"Fixed\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":3}]}},\"subject\":{\"type\":\"Attached\"}} "
   -- Hipparion: only blocks of attackers with power 3 or greater cost {1}.
   Spec.it s "MkBlockCost with attackers" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       BlockCost.codec
       ( BlockCost.MkBlockCost
@@ -67,7 +67,7 @@ spec s = Spec.describe s "Parun.Codec.BlockCost" $ do
       " {\"attackers\":{\"type\":\"Measures\",\"value\":{\"measure\":\"Power\",\"comparison\":\"AtLeast\",\"operand\":{\"type\":\"Literal\",\"value\":3}}},\"perBlocker\":{\"type\":\"Fixed\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}},\"subject\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}}} "
   -- Heat Wave: "creatures you control" is read from the source (CR 109.5).
   Spec.it s "MkBlockCost with a Source frame" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       BlockCost.codec
       ( BlockCost.MkBlockCost
@@ -80,7 +80,7 @@ spec s = Spec.describe s "Parun.Codec.BlockCost" $ do
       " {\"attackers\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}},\"frame\":\"Source\",\"perBlocker\":{\"type\":\"Fixed\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}},\"subject\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   -- Archangel of Tithes: CR 611.3a's "as long as this creature is attacking".
   Spec.it s "MkBlockCost with a while" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       BlockCost.codec
       ( BlockCost.MkBlockCost
@@ -105,4 +105,4 @@ spec s = Spec.describe s "Parun.Codec.BlockCost" $ do
           )
       )
       " {\"perBlocker\":{\"type\":\"Fixed\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}},\"subject\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"while\":{\"type\":\"Compares\",\"value\":{\"comparison\":\"AtLeast\",\"measured\":{\"type\":\"Count\",\"value\":{\"aggregation\":{\"type\":\"Members\"},\"filter\":{\"type\":\"And\",\"value\":[{\"type\":\"IsSource\"},{\"type\":\"IsAttacking\"}]},\"scope\":{\"type\":\"InZone\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"},\"zone\":\"Battlefield\"}}}},\"threshold\":{\"type\":\"Literal\",\"value\":1}}}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s BlockCost.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s BlockCost.codec

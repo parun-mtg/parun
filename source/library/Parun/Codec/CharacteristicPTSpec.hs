@@ -4,7 +4,7 @@ module Parun.Codec.CharacteristicPTSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CharacteristicPT as CharacteristicPT
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
@@ -17,7 +17,7 @@ spec s = Spec.describe s "Parun.Codec.CharacteristicPT" $ do
   -- record exists for: both keys are a Quantity, so a fixture with the same
   -- value in each would round-trip a codec that swapped them.
   Spec.it s "MkCharacteristicPT, an asymmetric pair" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CharacteristicPT.codec
       ( CharacteristicPT.MkCharacteristicPT
@@ -26,4 +26,4 @@ spec s = Spec.describe s "Parun.Codec.CharacteristicPT" $ do
           }
       )
       " {\"power\":{\"type\":\"Star\"},\"toughness\":{\"type\":\"Plus\",\"value\":{\"left\":{\"type\":\"Literal\",\"value\":1},\"right\":{\"type\":\"Star\"}}}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s CharacteristicPT.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CharacteristicPT.codec

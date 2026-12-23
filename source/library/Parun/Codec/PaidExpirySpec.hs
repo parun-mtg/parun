@@ -4,7 +4,7 @@ module Parun.Codec.PaidExpirySpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PaidExpiry as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Cost as Cost
@@ -20,7 +20,7 @@ spec s = Spec.describe s "Parun.Codec.PaidExpiry" $ do
   -- CR 116.2c's price and CR 109.5's baked seat. Runtime-only, Parun.Codec.While's
   -- situation: the one thing that serialises this is a DelayedTrigger (CR 603.7b).
   Spec.it s "MkPaidExpiry, every key" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Codec.codec
       ( PaidExpiry.MkPaidExpiry
@@ -30,4 +30,4 @@ spec s = Spec.describe s "Parun.Codec.PaidExpiry" $ do
           }
       )
       " {\"player\":0,\"cost\":{\"mana\":[{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Blue\"}}]},\"resolution\":7} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s Codec.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Codec.codec

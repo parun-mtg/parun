@@ -1,50 +1,43 @@
 {
   "board": {
-    "active": "alice",
+    "active": "bob",
     "seats": [
       {
         "battlefield": [
           {
-            "card": "Grizzly Bears",
-            "label": "a",
-            "ready": true
-          },
-          {
-            "card": "Grizzly Bears",
-            "label": "b",
-            "ready": true
+            "card": "Forest",
+            "label": "f0"
           },
           {
             "card": "Forest",
-            "label": "alice-land2"
+            "label": "f1"
           },
           {
             "card": "Forest",
-            "label": "alice-land3"
+            "label": "f2"
           },
           {
             "card": "Forest",
-            "label": "alice-land4"
+            "label": "f3"
           },
           {
             "card": "Forest",
-            "label": "alice-land5"
+            "label": "f4"
           },
           {
             "card": "Forest",
-            "label": "alice-land6"
+            "label": "f5"
           },
           {
             "card": "Forest",
-            "label": "alice-land7"
+            "label": "f6"
           },
           {
             "card": "Forest",
-            "label": "alice-land8"
+            "label": "f7"
           },
           {
-            "card": "Forest",
-            "label": "alice-land9"
+            "card": "Hill Giant"
           }
         ],
         "hand": [
@@ -76,7 +69,23 @@
         "name": "alice"
       },
       {
-        "battlefield": [],
+        "battlefield": [
+          {
+            "card": "Grizzly Bears",
+            "label": "a",
+            "ready": true
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "b",
+            "ready": true
+          },
+          {
+            "card": "Hill Giant",
+            "ready": true
+          }
+        ],
+        "hand": [],
         "library": [
           {
             "card": "Island"
@@ -102,8 +111,8 @@
     ],
     "step": "BeginningOfCombat"
   },
-  "description": "CR 601.2f: Ancient Stone Idol costs {1} less for each attacking creature, and dying leaves a Construct",
-  "note": "Alice's two attackers make the {10} spell cost {8}, exactly her untapped lands; her own creatures count.",
+  "description": "CR 601.2f: Ancient Stone Idol costs {1} less for each creature an opponent attacks with",
+  "note": "Bob's two attackers make the {10} spell cost {8}, exactly alice's lands; neither player's idle Hill Giant counts. A cheaper cast would leave mana in her pool.",
   "timeline": [
     {
       "do": {
@@ -112,7 +121,7 @@
           "$b"
         ]
       },
-      "player": "alice",
+      "player": "bob",
       "step": "DeclareAttackers",
       "turn": 1
     },
@@ -120,16 +129,28 @@
       "do": {
         "Cast": {
           "mana": [
-            "$alice-land2",
-            "$alice-land3",
-            "$alice-land4",
-            "$alice-land5",
-            "$alice-land6",
-            "$alice-land7",
-            "$alice-land8",
-            "$alice-land9"
+            "$f0",
+            "$f1",
+            "$f2",
+            "$f3",
+            "$f4",
+            "$f5",
+            "$f6",
+            "$f7"
           ],
           "object": "$idol"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "ManaPool",
+          "player": "alice"
         }
       },
       "player": "alice",

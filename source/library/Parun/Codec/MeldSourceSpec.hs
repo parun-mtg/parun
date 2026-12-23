@@ -5,7 +5,7 @@ module Parun.Codec.MeldSourceSpec where
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.MeldSource as MeldSource
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ComponentCard as ComponentCard
 import qualified Parun.Types.MeldSource as MeldSource
@@ -17,7 +17,7 @@ spec s = Spec.describe s "Parun.Codec.MeldSource" $ do
   -- Every id DISTINCT, and the result's is not one of the components', so an
   -- encoder writing either key into the other would be caught.
   Spec.it s "a result and the cards representing it" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       MeldSource.codec
       MeldSource.MkMeldSource
@@ -26,4 +26,4 @@ spec s = Spec.describe s "Parun.Codec.MeldSource" $ do
         }
       " {\"result\":8,\"components\":[{\"printing\":9},{\"printing\":10}]} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s MeldSource.codec
+    CommonSpec.assertHasSchema s MeldSource.codec

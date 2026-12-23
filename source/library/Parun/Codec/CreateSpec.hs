@@ -8,6 +8,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Create as Create
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Create as Create
 import qualified Parun.Types.CreatePart as CreatePart
@@ -42,7 +43,7 @@ spec s = Spec.describe s "Parun.Codec.Create" $ do
   -- CR 111.1 with no rider, no slot and CR 111.2's default creator: two keys,
   -- which is most tokens in the pool.
   Spec.it s "MkCreate, every default elided" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Create.MkCreate
@@ -62,7 +63,7 @@ spec s = Spec.describe s "Parun.Codec.Create" $ do
       " {\"quantity\":{\"type\":\"Literal\",\"value\":2},\"card\":\"Spirit Token\"} "
   -- CR 701.16a: an investigate writes its flag; any other Create elides it.
   Spec.it s "MkCreate, an investigate" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Create.MkCreate
@@ -84,7 +85,7 @@ spec s = Spec.describe s "Parun.Codec.Create" $ do
   -- below were BOTH the three-element form, told apart by JSON TYPE; two named
   -- keys need no such argument.
   Spec.it s "MkCreate, slot alone" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Create.MkCreate
@@ -104,7 +105,7 @@ spec s = Spec.describe s "Parun.Codec.Create" $ do
       " {\"quantity\":{\"type\":\"Literal\",\"value\":1},\"card\":\"Spirit Token\",\"slot\":\"token\"} "
   -- CR 110.5b's riders alone.
   Spec.it s "MkCreate, riders alone" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Create.MkCreate
@@ -125,7 +126,7 @@ spec s = Spec.describe s "Parun.Codec.Create" $ do
   -- CR 111.2's creator alone, the key a card writes when the sentence names
   -- somebody other than "you".
   Spec.it s "MkCreate, a creator other than you" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Create.MkCreate
@@ -144,7 +145,7 @@ spec s = Spec.describe s "Parun.Codec.Create" $ do
       )
       " {\"quantity\":{\"type\":\"Literal\",\"value\":1},\"card\":\"Centaur Token\",\"creator\":{\"type\":\"HolderOfBound\",\"value\":{\"holder\":\"Controller\",\"hop\":\"Itself\",\"slot\":\"victim\"}}} "
   Spec.it s "MkCreate, linked to its source" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Create.MkCreate
@@ -164,7 +165,7 @@ spec s = Spec.describe s "Parun.Codec.Create" $ do
       " {\"quantity\":{\"type\":\"Literal\",\"value\":1},\"card\":\"Tetravite Token\",\"linked\":true} "
   -- The die the token is, alone (Pippa, Duchess of Dice).
   Spec.it s "MkCreate, a token that is a die" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Create.MkCreate
@@ -185,7 +186,7 @@ spec s = Spec.describe s "Parun.Codec.Create" $ do
   -- The objects lending their triggered abilities, alone (The Book of Vile
   -- Darkness).
   Spec.it s "MkCreate, a token with the triggered abilities of the exiled cards" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Create.MkCreate
@@ -206,7 +207,7 @@ spec s = Spec.describe s "Parun.Codec.Create" $ do
   -- CR 701.53a's keyword action performed several times (Glissa, Herald of
   -- Predation).
   Spec.it s "MkCreate, tokens made one at a time" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Create.MkCreate
@@ -226,7 +227,7 @@ spec s = Spec.describe s "Parun.Codec.Create" $ do
       " {\"quantity\":{\"type\":\"Literal\",\"value\":2},\"card\":\"Incubator Token\",\"individually\":true} "
   -- CR 608.2f's several kinds in one action (Bestial Menace).
   Spec.it s "MkCreate, two kinds of token" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Create.MkCreate
@@ -256,4 +257,4 @@ spec s = Spec.describe s "Parun.Codec.Create" $ do
   Spec.it s "rejects also beside triggeredAbilitiesOf" $ refuses ",\"triggeredAbilitiesOf\":{\"type\":\"InSlot\",\"value\":\"exiled\"}"
   Spec.it s "rejects also beside characteristics" $ refuses ",\"riders\":{\"characteristics\":[{\"type\":\"ChosenColor\",\"value\":\"Replace\"}]}"
   Spec.it s "rejects also beside attachedTo" $ refuses ",\"riders\":{\"attachedTo\":{\"type\":\"Specified\",\"value\":\"target\"}}"
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

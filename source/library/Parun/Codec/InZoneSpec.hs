@@ -8,6 +8,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.InZone as InZone
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -23,7 +24,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.InZone" $ do
   -- CR 400.1: the battlefield is shared, so Relative AnyPlayer is what most counts say.
   Spec.it s "MkInZone, both keys" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       InZone.codec
       (InZone.MkInZone {InZone.zone = Zone.Battlefield, InZone.player = PlayerRef.Relative PlayerRelation.AnyPlayer})
@@ -31,7 +32,7 @@ spec s = Spec.describe s "Parun.Codec.InZone" $ do
   -- CR 400.1's per-player half: a graveyard is one player's, so every reference
   -- naming players is a question that zone can answer.
   Spec.it s "a per-player zone takes any reference" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       InZone.codec
       (InZone.MkInZone {InZone.zone = Zone.Graveyard, InZone.player = PlayerRef.Relative PlayerRelation.Opponent})
@@ -68,4 +69,4 @@ spec s = Spec.describe s "Parun.Codec.InZone" $ do
       s
       (decodes " {\"zone\":{\"type\":\"Hand\"},\"player\":{\"type\":\"InSlot\",\"value\":\"target\"}} ")
       "and so is a hand"
-  Spec.it s "has a schema" $ Common.assertHasSchema s InZone.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s InZone.codec

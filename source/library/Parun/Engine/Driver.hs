@@ -223,7 +223,6 @@ subjectOf prompt = case prompt of
   Prompt.ChoosePlayer _ pid _ _ -> Just pid
   Prompt.ChooseActivePlayer _ pid _ -> Just pid
   Prompt.OrderTriggers _ pid _ -> Just pid
-  Prompt.OrderDamage _ pid _ -> Just pid
   Prompt.AllocateDamage _ pid _ _ -> Just pid
   Prompt.ChooseReplacement _ pid _ -> Just pid
   Prompt.ChooseDredge _ pid _ _ -> Just pid
@@ -254,8 +253,7 @@ subjectOf prompt = case prompt of
   Prompt.ChooseCost _ pid _ _ _ _ -> Just pid
   Prompt.ChoosePlayPermission _ pid _ _ -> Just pid
   Prompt.ChooseHeldPermission _ pid _ _ -> Just pid
-  Prompt.OrderCostComponents _ pid _ _ -> Just pid
-  Prompt.OrderCombatTolls _ pid _ -> Just pid
+  Prompt.OrderCostComponents _ pid _ -> Just pid
   Prompt.OrderComponentCards _ pid _ _ -> Just pid
   Prompt.ChooseStickerKeeper _ pid _ -> Just pid
   Prompt.ChooseTokenKind _ pid _ _ -> Just pid
@@ -438,7 +436,6 @@ deciderOf prompt = case prompt of
   Prompt.ChoosePlayer decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseActivePlayer decider _ _ -> Just (Decider.unwrap decider)
   Prompt.OrderTriggers decider _ _ -> Just (Decider.unwrap decider)
-  Prompt.OrderDamage decider _ _ -> Just (Decider.unwrap decider)
   Prompt.AllocateDamage decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseReplacement decider _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseSacrifices decider _ _ _ _ _ -> Just (Decider.unwrap decider)
@@ -455,8 +452,7 @@ deciderOf prompt = case prompt of
   Prompt.ChooseCost decider _ _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChoosePlayPermission decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseHeldPermission decider _ _ _ -> Just (Decider.unwrap decider)
-  Prompt.OrderCostComponents decider _ _ _ -> Just (Decider.unwrap decider)
-  Prompt.OrderCombatTolls decider _ _ -> Just (Decider.unwrap decider)
+  Prompt.OrderCostComponents decider _ _ -> Just (Decider.unwrap decider)
   Prompt.OrderComponentCards decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseStickerKeeper decider _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseTokenKind decider _ _ _ -> Just (Decider.unwrap decider)

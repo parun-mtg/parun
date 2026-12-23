@@ -9,6 +9,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.JsonSchema.Define as Define
 import qualified Parun.JsonSchema.Validate as Validate
 import qualified Parun.Spec as Spec
@@ -67,10 +68,10 @@ flatIsValid t = Foldable.null . Validate.validate (Define.run (Codec.schema flat
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.JsonCodec.Arm" $ do
   Spec.it s "round trips a nullary arm" $
-    Common.assertCodec s codec Plain " {\"type\":\"Plain\"} "
+    CommonSpec.assertCodec s codec Plain " {\"type\":\"Plain\"} "
 
   Spec.it s "round trips a payload arm" $
-    Common.assertCodec s codec (Sized 2) " {\"type\":\"Sized\",\"value\":2} "
+    CommonSpec.assertCodec s codec (Sized 2) " {\"type\":\"Sized\",\"value\":2} "
 
   Spec.it s "names the type in an unknown tag's error" $
     Spec.assertEq
@@ -87,17 +88,17 @@ spec s = Spec.describe s "Parun.JsonCodec.Arm" $ do
   -- The shape 'Arm.optionalPayload' exists for: BOTH forms decode under one
   -- tag, unlike 'payload', which rejects the value-absent one.
   Spec.it s "round trips an optional-payload arm with and without a value" $ do
-    Common.assertCodec s codec (Loose (Just 2)) " {\"type\":\"Loose\",\"value\":2} "
-    Common.assertCodec s codec (Loose Nothing) " {\"type\":\"Loose\"} "
+    CommonSpec.assertCodec s codec (Loose (Just 2)) " {\"type\":\"Loose\",\"value\":2} "
+    CommonSpec.assertCodec s codec (Loose Nothing) " {\"type\":\"Loose\"} "
 
   -- Every constructor, not a representative one: the whole point of 'Arm.enum'
   -- is that the arm list IS @[minBound ..]@, so the exhaustive assertion is the
   -- one that would catch a derivation covering only part of the type.
   Spec.it s "enum round trips every constructor as its bare name" $ do
-    Common.assertEnumCodec s flatCodec
-    Common.assertCodec s flatCodec First " \"First\" "
-    Common.assertCodec s flatCodec Middle " \"Middle\" "
-    Common.assertCodec s flatCodec Last " \"Last\" "
+    CommonSpec.assertEnumCodec s flatCodec
+    CommonSpec.assertCodec s flatCodec First " \"First\" "
+    CommonSpec.assertCodec s flatCodec Middle " \"Middle\" "
+    CommonSpec.assertCodec s flatCodec Last " \"Last\" "
 
   -- The object form every enum wrote before #2171, so older documents load.
   Spec.it s "enum still reads the tagged-object form" $
@@ -108,7 +109,7 @@ spec s = Spec.describe s "Parun.JsonCodec.Arm" $ do
 
   -- Both spellings are valid, since the decoder reads both.
   Spec.it s "enum's schema admits both spellings" $ do
-    Common.assertMatchesSchema s flatCodec Middle
+    CommonSpec.assertMatchesSchema s flatCodec Middle
     Spec.assertEq s (flatIsValid " {\"type\":\"Middle\"} ") (Right True)
     Spec.assertEq s (flatIsValid " \"Absent\" ") (Right False)
 
@@ -142,25 +143,25 @@ spec s = Spec.describe s "Parun.JsonCodec.Arm" $ do
       (Either.isLeft (Codec.decode partialCodec (Codec.encode partialCodec (Sized 1))))
       "expected the unmatched encoding to fail to decode"
     -- The arms it DOES name are unaffected.
-    Common.assertCodec s partialCodec Plain " {\"type\":\"Plain\"} "
+    CommonSpec.assertCodec s partialCodec Plain " {\"type\":\"Plain\"} "
 
   Spec.it s "encodes through the arm the tag function names, not the first arm that matches" $ do
     Spec.assertEq s (Common.render (Codec.encode crossedCodec (Sized 1))) (Text.pack "{}")
     -- Same arm list, right tag function: the value the scan would have found.
-    Common.assertCodec s codec (Sized 1) " {\"type\":\"Sized\",\"value\":1} "
+    CommonSpec.assertCodec s codec (Sized 1) " {\"type\":\"Sized\",\"value\":1} "
 
-  Spec.it s "enum has a schema" $ Common.assertHasSchema s flatCodec
+  Spec.it s "enum has a schema" $ CommonSpec.assertHasSchema s flatCodec
 
   Spec.describe s "keyed" $ do
     Spec.it s "writes a nullary arm as its bare tag" $
-      Common.assertCodec s keyedCodec Plain " \"Plain\" "
+      CommonSpec.assertCodec s keyedCodec Plain " \"Plain\" "
 
     Spec.it s "writes a payload arm as an object keyed by its tag" $
-      Common.assertCodec s keyedCodec (Sized 2) " {\"Sized\":2} "
+      CommonSpec.assertCodec s keyedCodec (Sized 2) " {\"Sized\":2} "
 
     Spec.it s "reads an optional-payload arm in both shapes" $ do
-      Common.assertCodec s keyedCodec (Loose (Just 2)) " {\"Loose\":2} "
-      Common.assertCodec s keyedCodec (Loose Nothing) " \"Loose\" "
+      CommonSpec.assertCodec s keyedCodec (Loose (Just 2)) " {\"Loose\":2} "
+      CommonSpec.assertCodec s keyedCodec (Loose Nothing) " \"Loose\" "
 
     Spec.it s "rejects a payload arm written bare" $
       Spec.assertBool
@@ -181,10 +182,10 @@ spec s = Spec.describe s "Parun.JsonCodec.Arm" $ do
         "expected a decode failure"
 
     Spec.it s "has a schema" $
-      Common.assertHasSchema s keyedCodec
+      CommonSpec.assertHasSchema s keyedCodec
 
   Spec.it s "has a schema" $
-    Common.assertHasSchema s codec
+    CommonSpec.assertHasSchema s codec
 
 tagOf :: Example -> String
 tagOf x = case x of

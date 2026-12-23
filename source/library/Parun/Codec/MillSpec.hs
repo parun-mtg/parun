@@ -5,7 +5,7 @@ module Parun.Codec.MillSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Mill as Mill
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Filter as Filter
@@ -21,13 +21,13 @@ spec s = Spec.describe s "Parun.Codec.Mill" $ do
   -- Every mill in the pool but rule 729.1's looks back at nothing, so the tally
   -- key is absent here and present below.
   Spec.it s "MkMill, no tally: the key is omitted" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Mill.codec
       (Mill.MkMill (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 3) Nothing Nothing)
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":3}} "
   Spec.it s "MkMill, CR 729.1's tally: the key is written" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Mill.codec
       ( Mill.MkMill
@@ -40,7 +40,7 @@ spec s = Spec.describe s "Parun.Codec.Mill" $ do
   -- CR 701.17c's slot, which Midnight Tilling writes and the tally-carrying
   -- printing does not: the two keys are independent.
   Spec.it s "MkMill, CR 701.17c's slot: the key is written" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Mill.codec
       ( Mill.MkMill
@@ -50,4 +50,4 @@ spec s = Spec.describe s "Parun.Codec.Mill" $ do
           (Just (SlotName.MkSlotName (Text.pack "milled")))
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":4},\"slot\":\"milled\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s Mill.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Mill.codec

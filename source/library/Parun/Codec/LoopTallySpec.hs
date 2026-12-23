@@ -5,7 +5,7 @@ module Parun.Codec.LoopTallySpec where
 import qualified Data.Map.Strict as Map
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.LoopTally as LoopTally
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.LoopTally as LoopTally
 import qualified Parun.Types.ObjectId as ObjectId
@@ -15,7 +15,7 @@ import qualified Parun.Types.Timestamp as Timestamp
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.LoopTally" $ do
   Spec.it s "MkLoopTally, just restarted" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       LoopTally.codec
       ( LoopTally.MkLoopTally
@@ -30,7 +30,7 @@ spec s = Spec.describe s "Parun.Codec.LoopTally" $ do
       " {} "
 
   Spec.it s "MkLoopTally, every measure begun" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       LoopTally.codec
       ( LoopTally.MkLoopTally

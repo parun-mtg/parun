@@ -11,6 +11,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Search as Search
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
@@ -37,7 +38,7 @@ spec s = Spec.describe s "Parun.Codec.Search" $ do
   -- differ. Every other producer in the pool says the same ref twice, and a
   -- codec that swapped them would round-trip those unnoticed.
   Spec.it s "MkSearch, every key but selection" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Search.codec
       ( Search.MkSearch
@@ -72,7 +73,7 @@ spec s = Spec.describe s "Parun.Codec.Search" $ do
   -- rewrite. "zones" is the same shape: absent means the library alone, which is
   -- what every card file written before Delivery Moogle says.
   Spec.it s "an absent upTo, zones, outsideTheGame, andOr, descriptions, counters, differentIn, exactly and selection take their defaults and are not written back" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Search.codec
       ( Search.MkSearch
@@ -105,7 +106,7 @@ spec s = Spec.describe s "Parun.Codec.Search" $ do
   -- states none at all, which is a null on the wire rather than an absent key.
   -- Round-tripped explicitly because nothing else forces a case for it.
   Spec.it s "a null quantity is \"all\", and round-trips as null" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Search.codec
       ( Search.MkSearch
@@ -136,7 +137,7 @@ spec s = Spec.describe s "Parun.Codec.Search" $ do
       " {\"searcher\":{\"type\":\"Relative\",\"value\":\"You\"},\"owner\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":null,\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"destination\":\"Exile\"} "
   -- Enigma Sphinx Avatar's "chosen at random", the one non-default selection.
   Spec.it s "a random selection round-trips" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Search.codec
       ( Search.MkSearch
@@ -174,7 +175,7 @@ spec s = Spec.describe s "Parun.Codec.Search" $ do
   -- Protean Hulk's "any number of creature cards with total mana value 6 or
   -- less" (CR 608.2d).
   Spec.it s "a total round-trips" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Search.codec
       ( Search.MkSearch
@@ -211,7 +212,7 @@ spec s = Spec.describe s "Parun.Codec.Search" $ do
       [True, True, True, True, True, True, False]
   -- Myriad Landscape's "that share a land type" (CR 205.3i).
   Spec.it s "a sharing round-trips" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Search.codec
       ( Search.MkSearch
@@ -252,4 +253,4 @@ spec s = Spec.describe s "Parun.Codec.Search" $ do
       "each doctored search is refused"
       (fmap (\(quantity, destination) -> Either.isLeft (Codec.decode Search.codec =<< Common.parse (Text.pack ("{\"searcher\":{\"type\":\"Relative\",\"value\":\"You\"},\"owner\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":" <> quantity <> ",\"filter\":{\"type\":\"And\",\"value\":[]},\"destination\":" <> destination <> "}")))) [("{\"type\":\"Literal\",\"value\":2}", "{\"Beneath\":2}"), ("null", "{\"Beneath\":2}"), ("{\"type\":\"Literal\",\"value\":2}", "\"Top\""), ("{\"type\":\"Literal\",\"value\":1}", "{\"Beneath\":2}")])
       [True, True, False, False]
-  Spec.it s "has a schema" $ Common.assertHasSchema s Search.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Search.codec

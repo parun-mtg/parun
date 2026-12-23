@@ -5,7 +5,7 @@ module Parun.Codec.PermanentCandidateSpec where
 import qualified Data.Sequence as Seq
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PermanentCandidate as PermanentCandidate
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Filter as Filter
@@ -47,7 +47,7 @@ effect =
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PermanentCandidate" $ do
   Spec.it s "the first instance of an ability" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PermanentCandidate.codec
       PermanentCandidate.MkPermanentCandidate
@@ -60,7 +60,7 @@ spec s = Spec.describe s "Parun.Codec.PermanentCandidate" $ do
   -- CR 702.136b: the SECOND instance of an equal ability on one source is a
   -- different identity, and the ordinal is the only field that says so.
   Spec.it s "the second instance of the same ability" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PermanentCandidate.codec
       PermanentCandidate.MkPermanentCandidate
@@ -71,4 +71,4 @@ spec s = Spec.describe s "Parun.Codec.PermanentCandidate" $ do
         }
       " {\"source\":4,\"provenance\":\"Minted\",\"effect\":{\"type\":\"ZoneChangeR\",\"value\":{\"matching\":{\"whenDestination\":\"Graveyard\"},\"destination\":\"Exile\"}},\"ordinal\":1} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s PermanentCandidate.codec
+    CommonSpec.assertHasSchema s PermanentCandidate.codec

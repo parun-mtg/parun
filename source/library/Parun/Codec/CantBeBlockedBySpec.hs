@@ -4,7 +4,7 @@ module Parun.Codec.CantBeBlockedBySpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CantBeBlockedBy as CantBeBlockedBy
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.CantBeBlockedBy as CantBeBlockedBy
@@ -23,7 +23,7 @@ spec s = Spec.describe s "Parun.Codec.CantBeBlockedBy" $ do
   -- so the fixture makes them differ on purpose: only an asymmetric case catches
   -- a codec that barred the attackers from themselves.
   Spec.it s "MkCantBeBlockedBy, unless elided" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CantBeBlockedBy.codec
       ( CantBeBlockedBy.MkCantBeBlockedBy
@@ -37,7 +37,7 @@ spec s = Spec.describe s "Parun.Codec.CantBeBlockedBy" $ do
       )
       " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"blockers\":{\"type\":\"Measures\",\"value\":{\"measure\":\"Power\",\"comparison\":\"GreaterThan\",\"operand\":{\"type\":\"OfSource\",\"value\":\"Power\"}}}} "
   Spec.it s "MkCantBeBlockedBy, read from the source" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CantBeBlockedBy.codec
       ( CantBeBlockedBy.MkCantBeBlockedBy
@@ -51,7 +51,7 @@ spec s = Spec.describe s "Parun.Codec.CantBeBlockedBy" $ do
       )
       " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"blockers\":{\"type\":\"Measures\",\"value\":{\"measure\":\"Power\",\"comparison\":\"LessThan\",\"operand\":{\"type\":\"OfSource\",\"value\":\"Power\"}}},\"frame\":\"Source\"} "
   Spec.it s "MkCantBeBlockedBy, with an amount" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CantBeBlockedBy.codec
       ( CantBeBlockedBy.MkCantBeBlockedBy
@@ -64,4 +64,4 @@ spec s = Spec.describe s "Parun.Codec.CantBeBlockedBy" $ do
           }
       )
       " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}},\"blockers\":{\"type\":\"Measures\",\"value\":{\"measure\":\"Power\",\"comparison\":\"LessThan\",\"operand\":{\"type\":\"EnclosingAmount\"}}},\"amount\":{\"type\":\"Literal\",\"value\":3}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s CantBeBlockedBy.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CantBeBlockedBy.codec

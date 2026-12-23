@@ -5,7 +5,7 @@ module Parun.Codec.RevealSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Reveal as Reveal
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.HiddenZone as HiddenZone
@@ -24,7 +24,7 @@ spec s = Spec.describe s "Parun.Codec.Reveal" $ do
   -- CR 701.20a on its own, which is every printing but Wild Evocation: the slot
   -- key is absent rather than null.
   Spec.it s "MkReveal, slot elided" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Reveal.codec
       ( Reveal.MkReveal
@@ -36,7 +36,7 @@ spec s = Spec.describe s "Parun.Codec.Reveal" $ do
       " {\"ref\":{\"type\":\"RandomCard\",\"value\":{\"zone\":\"Hand\",\"player\":{\"type\":\"InSlot\",\"value\":\"thatPlayer\"}}}} "
   -- Wild Evocation's reveal, whose later clauses name what it showed.
   Spec.it s "MkReveal, slot written" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Reveal.codec
       ( Reveal.MkReveal
@@ -48,7 +48,7 @@ spec s = Spec.describe s "Parun.Codec.Reveal" $ do
       " {\"ref\":{\"type\":\"RandomCard\",\"value\":{\"zone\":\"Hand\",\"player\":{\"type\":\"InSlot\",\"value\":\"thatPlayer\"}}},\"slot\":\"revealed\"} "
   -- Prophecy's reveal of an opponent's library, carried out by its controller.
   Spec.it s "MkReveal, revealer written" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Reveal.codec
       ( Reveal.MkReveal
@@ -58,4 +58,4 @@ spec s = Spec.describe s "Parun.Codec.Reveal" $ do
           }
       )
       " {\"ref\":{\"type\":\"TopOfLibrary\",\"value\":{\"player\":{\"type\":\"InSlot\",\"value\":\"target\"},\"count\":{\"type\":\"Literal\",\"value\":1}}},\"revealer\":{\"type\":\"Relative\",\"value\":\"You\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s Reveal.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Reveal.codec

@@ -5,7 +5,7 @@ module Parun.Codec.ExchangeValuesSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ExchangeValues as ExchangeValues
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.ExchangeValues as ExchangeValues
@@ -18,7 +18,7 @@ import qualified Parun.Types.SlotName as SlotName
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ExchangeValues" $ do
   Spec.it s "MkExchangeValues" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ExchangeValues.codec
       ( ExchangeValues.MkExchangeValues
@@ -29,7 +29,7 @@ spec s = Spec.describe s "Parun.Codec.ExchangeValues" $ do
       )
       " {\"one\":{\"type\":\"LifeTotal\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"other\":{\"type\":\"Toughness\",\"value\":{\"type\":\"InSlot\",\"value\":\"self\"}}} "
   Spec.it s "with a duration" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ExchangeValues.codec
       ( ExchangeValues.MkExchangeValues
@@ -39,4 +39,4 @@ spec s = Spec.describe s "Parun.Codec.ExchangeValues" $ do
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfCombat\"},\"one\":{\"type\":\"Power\",\"value\":{\"type\":\"InSlot\",\"value\":\"self\"}},\"other\":{\"type\":\"Power\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s ExchangeValues.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ExchangeValues.codec

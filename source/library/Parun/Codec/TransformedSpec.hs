@@ -9,7 +9,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
 import qualified Parun.Codec.Transformed as Transformed
 import qualified Parun.Extra.Text as Text.Extra
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
@@ -44,7 +44,7 @@ spec s = Spec.describe s "Parun.Codec.Transformed" $ do
   -- to it. Both carry non-default values here, so the round trip is over a
   -- written pair rather than over the omission the case below asserts.
   Spec.it s "MkTransformed carries the sampled characteristics" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Transformed.codec
       ( Transformed.MkTransformed
@@ -66,7 +66,7 @@ spec s = Spec.describe s "Parun.Codec.Transformed" $ do
   -- This one leaves the CR 603.10 axes at their defaults, so it is also where the
   -- two keys are asserted ABSENT from the encoding.
   Spec.it s "MkTransformed, a permanent with no name" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Transformed.codec
       ( Transformed.MkTransformed
@@ -78,4 +78,4 @@ spec s = Spec.describe s "Parun.Codec.Transformed" $ do
           }
       )
       ("{\"object\":2,\"characteristics\":" <> noNamesJson <> "}")
-  Spec.it s "has a schema" $ Common.assertHasSchema s Transformed.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Transformed.codec

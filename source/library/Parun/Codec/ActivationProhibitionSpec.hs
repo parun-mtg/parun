@@ -6,7 +6,7 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ActivationProhibition as ActivationProhibition
 import qualified Parun.Codec.Filter as Filter.Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
@@ -22,7 +22,7 @@ spec s = Spec.describe s "Parun.Codec.ActivationProhibition" $ do
   -- Arrest's second clause (CR 602.5 / CR 101.2), which names no kind, so the
   -- criteria are absent -- the wire form data/cards/arrest.json writes.
   Spec.it s "MkActivationProhibition, no kind named" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActivationProhibition.codec
       ( ActivationProhibition.MkActivationProhibition
@@ -33,7 +33,7 @@ spec s = Spec.describe s "Parun.Codec.ActivationProhibition" $ do
       " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   -- Realmbreaker's Grasp's "unless they're mana abilities", which names one.
   Spec.it s "MkActivationProhibition, a named kind" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActivationProhibition.codec
       ( ActivationProhibition.MkActivationProhibition
@@ -45,7 +45,7 @@ spec s = Spec.describe s "Parun.Codec.ActivationProhibition" $ do
   -- CR 116.2d: Volrath's Curse names the ability its own ignore refers to, and
   -- names it on all three of the rows that one sentence declares.
   Spec.it s "MkActivationProhibition, a named ability" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActivationProhibition.codec
       ( ActivationProhibition.MkActivationProhibition
@@ -56,7 +56,7 @@ spec s = Spec.describe s "Parun.Codec.ActivationProhibition" $ do
       " {\"affected\":{\"type\":\"Attached\"},\"name\":\"this effect\"} "
   -- Serra Bestiary's "with {T} in their costs".
   Spec.it s "MkActivationProhibition, a named cost" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActivationProhibition.codec
       ( ActivationProhibition.MkActivationProhibition
@@ -65,4 +65,4 @@ spec s = Spec.describe s "Parun.Codec.ActivationProhibition" $ do
           Nothing
       )
       " {\"affected\":{\"type\":\"Attached\"},\"criteria\":{\"whichCost\":\"WithTapSymbol\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s ActivationProhibition.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ActivationProhibition.codec

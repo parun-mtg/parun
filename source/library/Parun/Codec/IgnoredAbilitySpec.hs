@@ -5,7 +5,7 @@ module Parun.Codec.IgnoredAbilitySpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.IgnoredAbility as IgnoredAbility
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Expiry as Expiry
@@ -20,7 +20,7 @@ spec s = Spec.describe s "Parun.Codec.IgnoredAbility" $ do
   -- could be confused with anything -- and CR 514.2's AtCleanup is what every
   -- printed producer arms.
   Spec.it s "a player ignoring one of a permanent's abilities until end of turn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       IgnoredAbility.codec
       IgnoredAbility.MkIgnoredAbility
@@ -31,4 +31,4 @@ spec s = Spec.describe s "Parun.Codec.IgnoredAbility" $ do
         }
       " {\"player\":1,\"source\":7,\"ability\":\"search ban\",\"expiry\":{\"type\":\"AtCleanup\"}} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s IgnoredAbility.codec
+    CommonSpec.assertHasSchema s IgnoredAbility.codec

@@ -4,7 +4,7 @@ module Parun.Codec.AfterObjectTurnSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AfterObjectTurn as AfterObjectTurn
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AfterObjectTurn as AfterObjectTurn
 import qualified Parun.Types.ObjectId as ObjectId
@@ -13,7 +13,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AfterObjectTurn" $ do
   -- Runtime-only, Parun.Codec.AfterTurnSpec's reason.
   Spec.it s "MkAfterObjectTurn, both keys" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AfterObjectTurn.codec
       ( AfterObjectTurn.MkAfterObjectTurn
@@ -22,4 +22,4 @@ spec s = Spec.describe s "Parun.Codec.AfterObjectTurn" $ do
           }
       )
       " {\"object\":5,\"turn\":7} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s AfterObjectTurn.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AfterObjectTurn.codec

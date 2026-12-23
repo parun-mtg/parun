@@ -91,7 +91,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 122.1c, 615.13: one shield counter's prevention applies to both blockers' simultaneous damage, asking nothing",
-  "note": "Alice's Hill Giant attacks with one shield counter and both of bob's creatures block it. An unscheduled OrderDamage prompt would fail the run.",
+  "note": "Alice's Hill Giant attacks with one shield counter and both of bob's creatures block it. An unscheduled prompt would fail the run.",
   "timeline": [
     {
       "do": {

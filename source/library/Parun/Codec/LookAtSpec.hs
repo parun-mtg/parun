@@ -5,7 +5,7 @@ module Parun.Codec.LookAtSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.LookAt as LookAt
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LookAt as LookAt
@@ -20,7 +20,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.LookAt" $ do
   -- Into the Wilds' "look at the top card of your library".
   Spec.it s "MkLookAt" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       LookAt.codec
       ( LookAt.MkLookAt
@@ -31,7 +31,7 @@ spec s = Spec.describe s "Parun.Codec.LookAt" $ do
       " {\"ref\":{\"type\":\"TopOfLibrary\",\"value\":{\"count\":{\"type\":\"Literal\",\"value\":1},\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}},\"slot\":\"looked\"} "
   -- A non-default looker is written out; nothing in the pool has one yet.
   Spec.it s "MkLookAt, a named looker" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       LookAt.codec
       ( LookAt.MkLookAt
@@ -40,4 +40,4 @@ spec s = Spec.describe s "Parun.Codec.LookAt" $ do
           (PlayerRef.Relative PlayerRelation.Opponent)
       )
       " {\"looker\":{\"type\":\"Relative\",\"value\":\"Opponent\"},\"ref\":{\"type\":\"TopOfLibrary\",\"value\":{\"count\":{\"type\":\"Literal\",\"value\":1},\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}},\"slot\":\"looked\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s LookAt.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s LookAt.codec

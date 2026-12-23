@@ -5,6 +5,7 @@ module Parun.Codec.TurnUpRSpec where
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TurnUpR as TurnUpR
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CounterKind as CounterKind
@@ -22,7 +23,7 @@ spec s = Spec.describe s "Parun.Codec.TurnUpR" $ do
   -- Bubble Smuggler's clause, the shape a CARD writes: no `requiring`, so the row
   -- applies down every road CR 614.1e reaches, and the field stays off the wire.
   Spec.it s "MkTurnUpR" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (TurnUpR.codec Common.text Common.text)
       ( TurnUpR.MkTurnUpR
@@ -39,7 +40,7 @@ spec s = Spec.describe s "Parun.Codec.TurnUpR" $ do
   -- megamorph arm builds: CR 702.37b's counter, conditional on CR 702.37e's
   -- procedure having paid the megamorph cost; see #987.
   Spec.it s "megamorph's baked requiring (CR 702.37b)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (TurnUpR.codec Common.text Common.text)
       ( TurnUpR.MkTurnUpR
@@ -52,4 +53,4 @@ spec s = Spec.describe s "Parun.Codec.TurnUpR" $ do
           }
       )
       " {\"matching\":{\"type\":\"IsSource\"},\"requiring\":\"Morph\",\"paying\":{\"mana\":[{\"type\":\"Generic\",\"value\":4}]},\"rewrite\":{\"type\":\"WithCounters\",\"value\":[{\"kind\":{\"type\":\"PlusOnePlusOne\"},\"count\":{\"type\":\"Literal\",\"value\":1}}]}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s (TurnUpR.codec Common.text Common.text)
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (TurnUpR.codec Common.text Common.text)

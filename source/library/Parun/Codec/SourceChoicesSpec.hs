@@ -8,7 +8,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.SourceChoices as SourceChoices
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.CardName as CardName
@@ -23,7 +23,7 @@ import qualified Parun.Types.Timestamp as Timestamp
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.SourceChoices" $ do
   Spec.it s "nothing chosen" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       SourceChoices.codec
       SourceChoices.MkSourceChoices
@@ -37,7 +37,7 @@ spec s = Spec.describe s "Parun.Codec.SourceChoices" $ do
         }
       " {} "
   Spec.it s "a name, a colour, a subtype, a card type, a number and a resolution" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       SourceChoices.codec
       SourceChoices.MkSourceChoices
@@ -51,4 +51,4 @@ spec s = Spec.describe s "Parun.Codec.SourceChoices" $ do
         }
       " {\"names\":{\"4\":[\"Lightning Bolt\",\"Shock\"]},\"colors\":[\"Red\"],\"subtype\":[\"Goblin\",\"Elf\"],\"cardType\":[\"Creature\",\"Land\"],\"number\":5,\"acquisition\":{\"type\":\"Copied\",\"value\":3},\"resolution\":6} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s SourceChoices.codec
+    CommonSpec.assertHasSchema s SourceChoices.codec

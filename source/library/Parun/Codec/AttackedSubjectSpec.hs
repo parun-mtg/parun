@@ -10,6 +10,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AttackedSubject as AttackedSubject
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 import qualified Parun.Types.AttackedSubject as AttackedSubject
@@ -33,21 +34,21 @@ spec s =
           "expected a decode failure"
    in Spec.describe s "Parun.Codec.AttackedSubject" $ do
         Spec.it s "Related" $
-          Common.assertCodec s AttackedSubject.codec (AttackedSubject.Related PlayerRelation.You (Set.singleton AttackTargetKind.OfPlayer)) " {\"type\":\"Related\",\"value\":{\"relation\":\"You\"}} "
+          CommonSpec.assertCodec s AttackedSubject.codec (AttackedSubject.Related PlayerRelation.You (Set.singleton AttackTargetKind.OfPlayer)) " {\"type\":\"Related\",\"value\":{\"relation\":\"You\"}} "
         Spec.it s "Related with a planeswalker" $
-          Common.assertCodec s AttackedSubject.codec (AttackedSubject.Related PlayerRelation.AnyPlayer (Set.fromList [AttackTargetKind.OfPlayer, AttackTargetKind.OfPlaneswalker])) " {\"type\":\"Related\",\"value\":{\"kinds\":[\"OfPlayer\",\"OfPlaneswalker\"],\"relation\":\"AnyPlayer\"}} "
+          CommonSpec.assertCodec s AttackedSubject.codec (AttackedSubject.Related PlayerRelation.AnyPlayer (Set.fromList [AttackTargetKind.OfPlayer, AttackTargetKind.OfPlaneswalker])) " {\"type\":\"Related\",\"value\":{\"kinds\":[\"OfPlayer\",\"OfPlaneswalker\"],\"relation\":\"AnyPlayer\"}} "
         Spec.it s "rejects a battle" $ rejects "{\"type\":\"Related\",\"value\":{\"kinds\":[\"OfPlayer\",\"OfBattle\"],\"relation\":\"AnyPlayer\"}}"
         Spec.it s "rejects no kind" $ rejects "{\"type\":\"Related\",\"value\":{\"kinds\":[],\"relation\":\"AnyPlayer\"}}"
         Spec.it s "NamedBySource Enchanted" $
-          Common.assertCodec s AttackedSubject.codec (AttackedSubject.NamedBySource SourcePlayer.Enchanted) " {\"type\":\"NamedBySource\",\"value\":{\"type\":\"Enchanted\"}} "
+          CommonSpec.assertCodec s AttackedSubject.codec (AttackedSubject.NamedBySource SourcePlayer.Enchanted) " {\"type\":\"NamedBySource\",\"value\":{\"type\":\"Enchanted\"}} "
         Spec.it s "NamedBySource Chosen" $
-          Common.assertCodec s AttackedSubject.codec (AttackedSubject.NamedBySource SourcePlayer.Chosen) " {\"type\":\"NamedBySource\",\"value\":{\"type\":\"Chosen\"}} "
+          CommonSpec.assertCodec s AttackedSubject.codec (AttackedSubject.NamedBySource SourcePlayer.Chosen) " {\"type\":\"NamedBySource\",\"value\":{\"type\":\"Chosen\"}} "
         Spec.it s "Source" $
-          Common.assertCodec s AttackedSubject.codec AttackedSubject.Source " {\"type\":\"Source\"} "
+          CommonSpec.assertCodec s AttackedSubject.codec AttackedSubject.Source " {\"type\":\"Source\"} "
         Spec.it s "PlayerWho" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             AttackedSubject.codec
             (AttackedSubject.PlayerWho (Condition.Compares (Compares.MkCompares (Quantity.IsMonarch (Crowned.MkCrowned SoleDesignation.Initiative PlayerRef.Candidate)) Comparison.AtLeast (Quantity.Literal 1))))
             " {\"type\":\"PlayerWho\",\"value\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"IsMonarch\",\"value\":{\"crown\":\"Initiative\",\"player\":{\"type\":\"Candidate\"}}},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":1}}}} "
-        Spec.it s "has a schema" $ Common.assertHasSchema s AttackedSubject.codec
+        Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AttackedSubject.codec

@@ -4,7 +4,7 @@ module Parun.Codec.FloatingCandidateSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.FloatingCandidate as FloatingCandidate
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.FloatingCandidate as FloatingCandidate
 import qualified Parun.Types.ObjectId as ObjectId
@@ -15,7 +15,7 @@ spec s = Spec.describe s "Parun.Codec.FloatingCandidate" $ do
   -- The two fields are DISTINCT here, so an encoder that swapped them could not
   -- pass: both are naturals, and equal ones would round trip either way.
   Spec.it s "a floating identity" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       FloatingCandidate.codec
       FloatingCandidate.MkFloatingCandidate
@@ -24,4 +24,4 @@ spec s = Spec.describe s "Parun.Codec.FloatingCandidate" $ do
         }
       " {\"source\":3,\"timestamp\":8} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s FloatingCandidate.codec
+    CommonSpec.assertHasSchema s FloatingCandidate.codec

@@ -7,7 +7,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.DamageEvent as DamageEvent
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
@@ -31,7 +31,7 @@ spec s = Spec.describe s "Parun.Codec.DamageEvent" $ do
   -- deal-time reads, CR 105.2's colors and CR 201.2a's names are all set away
   -- from their defaults for the same reason.
   Spec.it s "MkDamageEvent, dealt to a player" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       DamageEvent.codec
       DamageEvent.MkDamageEvent
@@ -65,7 +65,7 @@ spec s = Spec.describe s "Parun.Codec.DamageEvent" $ do
   -- CR 120.10's excess, CR 400.1's zone, CR 115.1's targets and CR 120.3's recipient card types
   -- and controller, and CR 615.12's unpreventable, are away from their defaults.
   Spec.it s "MkDamageEvent, dealt to a planeswalker, with lifelink" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       DamageEvent.codec
       DamageEvent.MkDamageEvent
@@ -97,7 +97,7 @@ spec s = Spec.describe s "Parun.Codec.DamageEvent" $ do
   -- Every dealtBy* rider at its default, which is what an event carrying none
   -- of them means.
   Spec.it s "an all-default value omits every optional key" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       DamageEvent.codec
       DamageEvent.MkDamageEvent

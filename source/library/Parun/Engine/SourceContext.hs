@@ -78,6 +78,8 @@ framedWith viewOf choices source gs context =
   (withChoices choices context)
     { -- CR 901.12c: a planar source's "you" is the planar team.
       Filter.youIsTeam = Plane.readsYouAsTeam source gs,
+      -- CR 801.11: a neighbor is found among the players in range.
+      Filter.seated = Players.seats (Filter.perspective context >>= \you -> Plane.rangePerspective source you gs) gs,
       -- CR 608.2h / 113.7a: a source that has left still names the host it
       -- had as it left.
       Filter.sourceAttachedTo = Game.hostWithLastKnown source gs,

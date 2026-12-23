@@ -27,15 +27,18 @@ import qualified Parun.Types.Modal as Modal.Type
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 
--- | CR 303.4b / 301.5a: does this activated ability, or a delayed ability it
--- arms, refer to what its source is attached to? Bonesplitter's equip names the
--- Equipment and its target alone (CR 702.6a); Armor of Faith says "enchanted
--- creature". `delayed` is the declarations its arms name. The scenarios
--- cr-609-7a-an-equip-ability-does-not-refer-to-the-creature-it-would-leave and
+-- | CR 303.4b / 301.5a: does this activated or triggered ability, or a delayed
+-- ability it arms, refer to what its source is attached to? Bonesplitter's equip
+-- names the Equipment and its target alone (CR 702.6a); Armor of Faith says
+-- "enchanted creature". A trigger condition naming it is enough, the ability on
+-- the stack having the whole text (CR 603.3): Stab Wound's "enchanted creature's
+-- controller". `delayed` is the declarations its arms name. The scenarios
+-- cr-609-7a-an-equip-ability-does-not-refer-to-the-creature-it-would-leave,
 -- cr-609-7a-a-delayed-trigger-does-not-refer-to-the-creature-its-equipment-was-on
+-- and cr-609-7a-an-aura-s-trigger-refers-to-the-departed-creature-it-enchanted
 -- prove it.
-hostReferredTo :: Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Bool
-hostReferredTo delayed = Monoid.getAny . activatedAnswer Mentions.refersToHost delayed
+hostReferredTo :: Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> Either (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> Bool
+hostReferredTo delayed = Monoid.getAny . either (activatedAnswer Mentions.refersToHost delayed) (triggeredAnswer Mentions.refersToHost delayed)
 
 -- | CR 201.5a: the object that granted this activated or triggered ability,
 -- where the ability or a delayed ability it arms refers to it. Compulsory

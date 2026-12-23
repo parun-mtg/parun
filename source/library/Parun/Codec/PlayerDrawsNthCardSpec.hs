@@ -4,7 +4,7 @@ module Parun.Codec.PlayerDrawsNthCardSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PlayerDrawsNthCard as PlayerDrawsNthCard
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Compares as Compares
@@ -25,7 +25,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerDrawsNthCard" $ do
   -- Underworld Dreams' shape read from the other side: WHICH draw of the turn
   -- fires the ability, not how many cards are drawn.
   Spec.it s "MkPlayerDrawsNthCard, both keys" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PlayerDrawsNthCard.codec
       ( PlayerDrawsNthCard.MkPlayerDrawsNthCard
@@ -39,14 +39,14 @@ spec s = Spec.describe s "Parun.Codec.PlayerDrawsNthCard" $ do
       " {\"player\":{\"type\":\"You\"},\"nth\":2} "
   -- Teferi, Hero of Dominaria's emblem: every draw, so no key.
   Spec.it s "no ordinal writes no key" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PlayerDrawsNthCard.codec
       (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.Related PlayerRelation.You) Nothing Nothing False Nothing)
       " {\"player\":{\"type\":\"You\"}} "
   -- Wiretapping: the first draw of each of your draw steps.
   Spec.it s "a step writes its StepBegins" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PlayerDrawsNthCard.codec
       ( PlayerDrawsNthCard.MkPlayerDrawsNthCard
@@ -67,23 +67,23 @@ spec s = Spec.describe s "Parun.Codec.PlayerDrawsNthCard" $ do
       " {\"player\":{\"type\":\"You\"},\"nth\":1,\"within\":{\"phase\":{\"type\":\"Beginning\",\"value\":\"DrawStep\"},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}}}} "
   -- Orcish Bowmasters: every draw but the drawer's own draw-step draw.
   Spec.it s "the draw-step exemption writes its flag" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PlayerDrawsNthCard.codec
       (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.Related PlayerRelation.Opponent) Nothing Nothing True Nothing)
       " {\"player\":{\"type\":\"Opponent\"},\"exceptFirstInDrawStep\":true} "
   -- Psychic Possession: the player the Aura enchants (CR 303.4b).
   Spec.it s "a source-named drawer writes its scope" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PlayerDrawsNthCard.codec
       (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.NamedBySource SourcePlayer.Enchanted) Nothing Nothing False Nothing)
       " {\"player\":{\"type\":\"NamedBySource\",\"value\":{\"type\":\"Enchanted\"}}} "
   -- Wedding Ring's "an opponent who ... during their turn".
   Spec.it s "a playerWho writes its key" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PlayerDrawsNthCard.codec
       (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.Related PlayerRelation.Opponent) Nothing Nothing False (Just (Condition.Compares (Compares.MkCompares (Quantity.IsActivePlayer PlayerRef.Candidate) Comparison.AtLeast (Quantity.Literal 1)))))
       " {\"player\":{\"type\":\"Opponent\"},\"playerWho\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"IsActivePlayer\",\"value\":{\"type\":\"Candidate\"}},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":1}}}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s PlayerDrawsNthCard.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PlayerDrawsNthCard.codec

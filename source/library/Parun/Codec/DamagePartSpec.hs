@@ -5,7 +5,7 @@ module Parun.Codec.DamagePartSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.DamagePart as DamagePart
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.DamagePart as DamagePart
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -16,7 +16,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DamagePart" $ do
   -- One recipient description and the amount each of its recipients gets.
   Spec.it s "MkDamagePart" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       DamagePart.codec
       ( DamagePart.MkDamagePart
@@ -25,4 +25,4 @@ spec s = Spec.describe s "Parun.Codec.DamagePart" $ do
           }
       )
       " {\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"quantity\":{\"type\":\"Literal\",\"value\":4}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s DamagePart.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s DamagePart.codec

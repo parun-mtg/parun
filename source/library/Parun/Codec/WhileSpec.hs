@@ -4,7 +4,7 @@ module Parun.Codec.WhileSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.While as While
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
@@ -20,7 +20,7 @@ spec s = Spec.describe s "Parun.Codec.While" $ do
   -- CR 611.2b's baked seat and the condition it is checked as. Runtime-only:
   -- the one thing that serialises this is a DelayedTrigger (CR 603.7b).
   Spec.it s "MkWhile, both keys" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       While.codec
       ( While.MkWhile
@@ -33,7 +33,7 @@ spec s = Spec.describe s "Parun.Codec.While" $ do
       " {\"player\":0,\"condition\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Literal\",\"value\":0},\"comparison\":\"Exactly\",\"threshold\":{\"type\":\"Literal\",\"value\":0}}}} "
   -- CR 611.2b: a duration armed during a resolution that has yet to begin it.
   Spec.it s "MkWhile, unbegun" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       While.codec
       ( While.MkWhile
@@ -46,7 +46,7 @@ spec s = Spec.describe s "Parun.Codec.While" $ do
       " {\"player\":0,\"condition\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Literal\",\"value\":0},\"comparison\":\"Exactly\",\"threshold\":{\"type\":\"Literal\",\"value\":0}}},\"unbegun\":7} "
   -- CR 514.2: "until end of turn, for as long as" (Temporal Aperture).
   Spec.it s "MkWhile, until end of turn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       While.codec
       ( While.MkWhile
@@ -57,4 +57,4 @@ spec s = Spec.describe s "Parun.Codec.While" $ do
           }
       )
       " {\"player\":0,\"condition\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Literal\",\"value\":0},\"comparison\":\"Exactly\",\"threshold\":{\"type\":\"Literal\",\"value\":0}}},\"limit\":\"UntilEndOfTurn\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s While.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s While.codec

@@ -459,7 +459,7 @@ data GameEvent
   | -- | CR 701.3d: an Aura, Equipment or Fortification BECAME UNATTACHED from
     -- the object or player it was attached to. BecameAttached's mirror, emitted
     -- by every route rule 701.3d lists -- Parun.Types.BecameUnattached enumerates
-    -- them, and Parun.Engine.Event.Caused.unattach is the funnel.
+    -- them and names the recorders.
     --
     -- Not emitted by Parun.Engine.Phasing, which is CR 702.26j, the same fence
     -- BecameAttached carries.

@@ -768,10 +768,8 @@ isNontraditional card =
 -- "for each" groups (Parun.Engine.Resolve), CR 601.2h's cost components and the
 -- combat tolls beside them (Parun.Engine.Cost), and the arrangement of a melded
 -- permanent's component cards and CR 401.4 / 404.3's arrivals
--- (Parun.Engine.Event.Core). Not every ordering prompt:
--- Prompt.OrderDamage spells this body out inline in
--- Parun.Engine.Replacement.askOne, and Prompt.Shuffle -- the sibling branch of the
--- CR 401.4 site named above -- answers with object ids and goes through
+-- (Parun.Engine.Event.Core). Not every ordering prompt: Prompt.Shuffle -- the
+-- sibling branch of the CR 401.4 site named above -- answers with object ids and goes through
 -- honourShuffle instead.
 permute :: [a] -> [Natural.Type.Natural] -> [a]
 permute xs order =
@@ -4808,9 +4806,8 @@ hostAsLastExisted bearer gs = do
   pure host
 
 -- CR 400.7's zone change itself, whatever its ends -- the exhaustive case its
--- readers share (arrivalIn, enteredBattlefieldChange, diedChange,
--- Event.Trigger's becameInPublicZone), so a new GameEvent constructor is
--- classified once rather than in each of them.
+-- readers share (arrivalIn, enteredBattlefieldChange, diedChange), so a
+-- new GameEvent constructor is classified once rather than in each of them.
 movedChange :: GameEvent.GameEvent -> Maybe ZoneChange.ZoneChange
 movedChange event = case event of
   GameEvent.Moved (Moved.MkMoved change _ _ _ _ _ _ _ _ _ _ _) -> Just change

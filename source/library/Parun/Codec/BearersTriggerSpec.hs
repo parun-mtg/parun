@@ -4,7 +4,7 @@ module Parun.Codec.BearersTriggerSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.BearersTrigger as BearersTrigger
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.BearersTrigger as BearersTrigger
 import qualified Parun.Types.CardType as CardType
@@ -17,7 +17,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.BearersTrigger" $ do
   -- Harmonic Prodigy's "a triggered ability of a Shaman or another Wizard".
   Spec.it s "MkBearersTrigger" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       BearersTrigger.codec
       ( BearersTrigger.MkBearersTrigger
@@ -29,7 +29,7 @@ spec s = Spec.describe s "Parun.Codec.BearersTrigger" $ do
       " {\"bearers\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"triggering\":\"AnAdditionalTime\"} "
   -- Nowhere to Run's "ward abilities of those creatures don't trigger".
   Spec.it s "MkBearersTrigger abilities" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       BearersTrigger.codec
       ( BearersTrigger.MkBearersTrigger
@@ -40,4 +40,4 @@ spec s = Spec.describe s "Parun.Codec.BearersTrigger" $ do
       )
       " {\"abilities\":{\"type\":\"OfFamily\",\"value\":\"Ward\"},\"bearers\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"triggering\":\"NoTrigger\"} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s BearersTrigger.codec
+    CommonSpec.assertHasSchema s BearersTrigger.codec

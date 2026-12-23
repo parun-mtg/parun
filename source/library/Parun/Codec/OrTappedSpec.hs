@@ -4,7 +4,7 @@ module Parun.Codec.OrTappedSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.OrTapped as OrTapped
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
@@ -20,13 +20,13 @@ import qualified Parun.Types.WithCounters as WithCounters
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.OrTapped" $ do
   Spec.it s "MkOrTapped, unless elided (Razorgrass Field)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       OrTapped.codec
       (OrTapped.MkOrTapped {OrTapped.price = EntryPrice.PayLife 3, OrTapped.unless = Nothing, OrTapped.counters = Nothing})
       " {\"price\":{\"type\":\"PayLife\",\"value\":3}} "
   Spec.it s "MkOrTapped, unless written (Fortified Beachhead)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       OrTapped.codec
       ( OrTapped.MkOrTapped
@@ -40,7 +40,7 @@ spec s = Spec.describe s "Parun.Codec.OrTapped" $ do
       )
       " {\"price\":{\"type\":\"PayLife\",\"value\":3},\"unless\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Literal\",\"value\":1},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":1}}}} "
   Spec.it s "MkOrTapped, counters written (Dragon's Disciple)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       OrTapped.codec
       ( OrTapped.MkOrTapped
@@ -50,4 +50,4 @@ spec s = Spec.describe s "Parun.Codec.OrTapped" $ do
           }
       )
       " {\"price\":{\"type\":\"Reveal\",\"value\":{\"type\":\"HasSubtype\",\"value\":\"Dragon\"}},\"counters\":[{\"kind\":{\"type\":\"PlusOnePlusOne\"},\"count\":{\"type\":\"Literal\",\"value\":1}}]} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s OrTapped.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s OrTapped.codec

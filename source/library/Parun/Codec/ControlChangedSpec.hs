@@ -4,7 +4,7 @@ module Parun.Codec.ControlChangedSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ControlChanged as ControlChanged
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ControlChanged as ControlChanged
 import qualified Parun.Types.ObjectId as ObjectId
@@ -17,7 +17,7 @@ spec s = Spec.describe s "Parun.Codec.ControlChanged" $ do
   -- symmetric fixture would round-trip a codec that reported the change
   -- backwards.
   Spec.it s "MkControlChanged, every key" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ControlChanged.codec
       ( ControlChanged.MkControlChanged
@@ -27,4 +27,4 @@ spec s = Spec.describe s "Parun.Codec.ControlChanged" $ do
           }
       )
       " {\"object\":1,\"before\":0,\"after\":1} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s ControlChanged.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ControlChanged.codec

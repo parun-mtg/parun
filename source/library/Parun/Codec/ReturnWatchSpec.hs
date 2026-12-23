@@ -4,7 +4,7 @@ module Parun.Codec.ReturnWatchSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ReturnWatch as ReturnWatch
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.EntryLink as EntryLink
@@ -19,7 +19,7 @@ spec s = Spec.describe s "Parun.Codec.ReturnWatch" $ do
   -- CR 610.3 as Glorious Protector prints it: a creature exiled from the
   -- battlefield, watching the permanent whose ability exiled it.
   Spec.it s "a watch on a permanent, returning to the battlefield" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ReturnWatch.codec
       ReturnWatch.MkReturnWatch
@@ -32,7 +32,7 @@ spec s = Spec.describe s "Parun.Codec.ReturnWatch" $ do
   -- The zone is recorded rather than assumed, so a move out of another zone
   -- round trips as the zone it came from (CR 610.3's "previous zone").
   Spec.it s "a watch on a card that came from a graveyard" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ReturnWatch.codec
       ReturnWatch.MkReturnWatch
@@ -43,4 +43,4 @@ spec s = Spec.describe s "Parun.Codec.ReturnWatch" $ do
         }
       " {\"ending\":{\"type\":\"Leaves\",\"value\":7},\"zone\":\"Graveyard\",\"link\":{\"source\":7,\"resolution\":8},\"putter\":1} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s ReturnWatch.codec
+    CommonSpec.assertHasSchema s ReturnWatch.codec

@@ -72,7 +72,9 @@ data ForEach effect = MkForEach
     -- exile the top card of their library multiple times at the same time".
     -- Diminishing Returns' draws are another, by CR 121.2 -- cards are
     -- drawn one at a time -- and Thieves' Auction a third, each player
-    -- choosing from what the player before left.
+    -- choosing from what the player before left. So are casts (CR 608.2g),
+    -- proved by the scenario
+    -- guff-rewrites-history-casts-each-spell-as-its-own-event.
     --
     -- The False is proved by the scenario cr-603-6a-608-2f-every-mirror-match-token-sees-every-other-one-enter
     -- (data/scenarios/combat-cost) and by the scenario

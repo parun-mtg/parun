@@ -5,7 +5,7 @@ module Parun.Codec.CardArrivedInSpec where
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CardArrivedIn as CardArrivedIn
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardArrivedIn as CardArrivedIn
 import qualified Parun.Types.WhichTurn as WhichTurn
@@ -17,7 +17,7 @@ spec s = Spec.describe s "Parun.Codec.CardArrivedIn" $ do
   -- Dimir Strandcatcher, so the key is absent from the wire form rather than
   -- present and empty.
   Spec.it s "MkCardArrivedIn, no exclusion" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CardArrivedIn.codec
       (CardArrivedIn.MkCardArrivedIn {CardArrivedIn.to = Zone.Graveyard, CardArrivedIn.excluding = Set.empty, CardArrivedIn.turn = WhichTurn.ThisTurn})
@@ -26,16 +26,16 @@ spec s = Spec.describe s "Parun.Codec.CardArrivedIn" $ do
   -- a Zone, so only a case whose destination and exclusion differ catches a
   -- codec that read one out of the other.
   Spec.it s "MkCardArrivedIn, an excluded origin" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CardArrivedIn.codec
       (CardArrivedIn.MkCardArrivedIn {CardArrivedIn.to = Zone.Graveyard, CardArrivedIn.excluding = Set.singleton Zone.Battlefield, CardArrivedIn.turn = WhichTurn.ThisTurn})
       " {\"excluding\":[\"Battlefield\"],\"to\":\"Graveyard\"} "
   -- Ephara, God of the Polis's "last turn".
   Spec.it s "MkCardArrivedIn, last turn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CardArrivedIn.codec
       (CardArrivedIn.MkCardArrivedIn {CardArrivedIn.to = Zone.Battlefield, CardArrivedIn.excluding = Set.empty, CardArrivedIn.turn = WhichTurn.LastTurn})
       " {\"to\":\"Battlefield\",\"turn\":\"LastTurn\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s CardArrivedIn.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CardArrivedIn.codec

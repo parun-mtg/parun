@@ -4,7 +4,7 @@ module Parun.Codec.MentoredSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Mentored as Mentored
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Mentored as Mentored
 import qualified Parun.Types.ObjectId as ObjectId
@@ -15,7 +15,7 @@ spec s = Spec.describe s "Parun.Codec.Mentored" $ do
   -- differently on purpose: only an asymmetric case catches a codec that
   -- credited the wrong creature.
   Spec.it s "MkMentored, both keys" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Mentored.codec
       ( Mentored.MkMentored
@@ -24,4 +24,4 @@ spec s = Spec.describe s "Parun.Codec.Mentored" $ do
           }
       )
       " {\"mentor\":1,\"mentored\":2} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s Mentored.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Mentored.codec

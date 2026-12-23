@@ -11,6 +11,7 @@ import qualified Parun.Codec.ActivatedAbility as ActivatedAbility
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
@@ -78,7 +79,7 @@ fromJson = Codec.decode codec
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ActivatedAbility" $ do
   Spec.it s "MkActivatedAbility, rule 702.6a's equip ability" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -110,7 +111,7 @@ spec s = Spec.describe s "Parun.Codec.ActivatedAbility" $ do
   -- CR 602.2b: a choice printed inside the activation cost, Bullseye, Death
   -- Dealer's shape, rides `costChoices` beside the shared cost.
   Spec.it s "MkActivatedAbility with a cost choice" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -131,7 +132,7 @@ spec s = Spec.describe s "Parun.Codec.ActivatedAbility" $ do
       " {\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":3}],\"components\":[{\"type\":\"TapThis\"}]},\"costChoices\":[[{\"mana\":[],\"components\":[{\"type\":\"PayLife\",\"value\":{\"type\":\"Fixed\",\"value\":2}}]},{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}]],\"modal\":{\"modes\":[{}]}} "
   -- CR 113.6g: Gogo, Master of Mimicry's "This ability can't be copied".
   Spec.it s "MkActivatedAbility that can't be copied" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -153,7 +154,7 @@ spec s = Spec.describe s "Parun.Codec.ActivatedAbility" $ do
   -- CR 602.5's conjunction, in the JSON: two clauses in printed order, which is
   -- the shape a single tagged object could not hold.
   Spec.it s "MkActivatedAbility, Kongming's Contraptions' two clauses" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -179,7 +180,7 @@ spec s = Spec.describe s "Parun.Codec.ActivatedAbility" $ do
   -- round-trip it, since Parun.Codec.GameState reaches this codec through
   -- Parun.Codec.Object.
   Spec.it s "the keyword an ability was minted from round-trips" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -201,7 +202,7 @@ spec s = Spec.describe s "Parun.Codec.ActivatedAbility" $ do
   -- CR 117.1b: no rider is the default for nearly every ability, so the key
   -- stays out of the JSON.
   Spec.it s "an unrestricted ability omits the restrictions key, and an absent key decodes to none" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -223,7 +224,7 @@ spec s = Spec.describe s "Parun.Codec.ActivatedAbility" $ do
   -- CR 107.3c: Soul Foundry's "X is the mana value of that card" is the key's
   -- producer; Nothing stays out of the JSON, as above.
   Spec.it s "an ability's defined X round-trips" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
@@ -244,7 +245,7 @@ spec s = Spec.describe s "Parun.Codec.ActivatedAbility" $ do
       " {\"cost\":{\"mana\":null},\"definedX\":{\"quantity\":{\"type\":\"Literal\",\"value\":2}},\"modal\":{\"modes\":[{}]}} "
   -- CR 115.10a: Lodestone Bauble's "a player", chosen as it is announced.
   Spec.it s "an ability's announced player choice round-trips" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       toJson
       fromJson

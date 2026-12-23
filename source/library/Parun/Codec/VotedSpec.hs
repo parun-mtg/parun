@@ -7,7 +7,7 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
 import qualified Parun.Codec.Voted as Voted
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Ballot as Ballot
 import qualified Parun.Types.BallotChoice as BallotChoice
@@ -24,7 +24,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Voted" $ do
   -- CR 701.38b's object choice, shown to every player in a two-player game.
   Spec.it s "MkVoted, an object ballot" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Voted.codec
       ( Voted.MkVoted
@@ -52,7 +52,7 @@ spec s = Spec.describe s "Parun.Codec.Voted" $ do
       )
   -- CR 701.38b's word choice, shown to its voter alone.
   Spec.it s "MkVoted, a word ballot" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Voted.codec
       ( Voted.MkVoted
@@ -63,7 +63,7 @@ spec s = Spec.describe s "Parun.Codec.Voted" $ do
       "{\"ballot\":{\"voter\":2,\"choice\":{\"type\":\"ForWord\",\"value\":\"truth\"}},\"audience\":[2]}"
   -- CR 701.38b's player choice.
   Spec.it s "MkVoted, a player ballot" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Voted.codec
       ( Voted.MkVoted
@@ -72,4 +72,4 @@ spec s = Spec.describe s "Parun.Codec.Voted" $ do
           }
       )
       "{\"ballot\":{\"voter\":0,\"choice\":{\"type\":\"ForPlayer\",\"value\":2}},\"audience\":[0]}"
-  Spec.it s "has a schema" $ Common.assertHasSchema s Voted.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Voted.codec

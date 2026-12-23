@@ -7,7 +7,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.EnteringTogether as EnteringTogether
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CandidateId as CandidateId
 import qualified Parun.Types.EnteringTogether as EnteringTogether
@@ -22,7 +22,7 @@ spec s = Spec.describe s "Parun.Codec.EnteringTogether" $ do
   -- CR 613.7m: a moved card and a token, in arrival order; only the token waits
   -- for its CR 111.2 entry event.
   Spec.it s "a batch mid-action" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       EnteringTogether.codec
       EnteringTogether.MkEnteringTogether
@@ -35,7 +35,7 @@ spec s = Spec.describe s "Parun.Codec.EnteringTogether" $ do
       " {\"arrivals\":[7,4],\"minted\":[4],\"creators\":[1]} "
   -- CR 614.1a: a token row's controller chose to copy object 9 instead.
   Spec.it s "a batch a token replacement answered for" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       EnteringTogether.codec
       EnteringTogether.empty
@@ -47,7 +47,7 @@ spec s = Spec.describe s "Parun.Codec.EnteringTogether" $ do
       " {\"substitutions\":[{\"by\":{\"type\":\"OfFloating\",\"value\":{\"source\":3,\"timestamp\":8}},\"decision\":\"Exercises\",\"copied\":9}]} "
   -- CR 614.1a: a token row's controller chose the second token kind it offers.
   Spec.it s "a batch a token replacement offering kinds answered for" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       EnteringTogether.codec
       EnteringTogether.empty
@@ -59,7 +59,7 @@ spec s = Spec.describe s "Parun.Codec.EnteringTogether" $ do
       " {\"substitutions\":[{\"by\":{\"type\":\"OfFloating\",\"value\":{\"source\":3,\"timestamp\":8}},\"decision\":\"Exercises\",\"kind\":1}]} "
   -- CR 616.1: player 1 applied the row of object 3 to this action's tokens.
   Spec.it s "a batch whose token creation a replacement was applied to" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       EnteringTogether.codec
       EnteringTogether.empty
@@ -70,6 +70,6 @@ spec s = Spec.describe s "Parun.Codec.EnteringTogether" $ do
         }
       " {\"creationOrder\":{\"1\":[{\"type\":\"OfFloating\",\"value\":{\"source\":3,\"timestamp\":8}}]}} "
   Spec.it s "an empty batch" $
-    Common.assertCodec s EnteringTogether.codec EnteringTogether.empty " {} "
+    CommonSpec.assertCodec s EnteringTogether.codec EnteringTogether.empty " {} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s EnteringTogether.codec
+    CommonSpec.assertHasSchema s EnteringTogether.codec

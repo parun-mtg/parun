@@ -10,7 +10,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PayGate as PayGate
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.Cost as Cost
@@ -54,7 +54,7 @@ spec s = Spec.describe s "Parun.Codec.PayGate" $ do
   -- off the same slot the Counter effect names (CR 109.4), and the cost it
   -- offers.
   Spec.it s "MkPayGate, Mana Leak's clause" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PayGate.codec
       manaLeak
@@ -62,7 +62,7 @@ spec s = Spec.describe s "Parun.Codec.PayGate" $ do
   -- CR 118.12's other branch, Merfolk Seer's: the same three keys, and only the
   -- branch differs.
   Spec.it s "MkPayGate, Merfolk Seer's clause" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PayGate.codec
       manaLeak {PayGate.branch = PayBranch.IfPaid Nothing}
@@ -70,7 +70,7 @@ spec s = Spec.describe s "Parun.Codec.PayGate" $ do
   -- CR 118.12's mandatory limb, Standstill's, and the shared offer, Don't Make
   -- a Sound's second clause -- the two keys that are elided everywhere else.
   Spec.it s "MkPayGate, Standstill's mandatory sacrifice" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PayGate.codec
       manaLeak {PayGate.branch = PayBranch.IfPaid Nothing, PayGate.obligation = PayObligation.Mandatory}
@@ -79,14 +79,14 @@ spec s = Spec.describe s "Parun.Codec.PayGate" $ do
   -- other key the four cases above elide. Rakshasa's Disdain's is a Count over a
   -- graveyard; a Literal is enough to prove the key round-trips.
   Spec.it s "MkPayGate, a cost multiplied by a quantity" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PayGate.codec
       manaLeak {PayGate.perEach = Just (Quantity.Literal 2)}
       " {\"payer\":{\"type\":\"HolderOfBound\",\"value\":{\"holder\":\"Controller\",\"hop\":\"Itself\",\"slot\":\"spell\"}},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":3}]},\"branch\":\"IfNotPaid\",\"perEach\":{\"type\":\"Literal\",\"value\":2}} "
   -- CR 107.3f's X, chosen as the ability resolves: Flameblast Dragon's.
   Spec.it s "MkPayGate, an X chosen during resolution" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PayGate.codec
       manaLeak {PayGate.x = Just (GateX.Chosen (SlotName.MkSlotName (Text.pack "x")) Nothing)}
@@ -94,7 +94,7 @@ spec s = Spec.describe s "Parun.Codec.PayGate" $ do
   -- CR 118.6's described cost, Flash's: no mana part of its own, and a basis
   -- naming the slot whose object's mana cost it is.
   Spec.it s "MkPayGate, a cost described in terms of another object's mana cost" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PayGate.codec
       manaLeak
@@ -111,20 +111,20 @@ spec s = Spec.describe s "Parun.Codec.PayGate" $ do
   -- CR 118.12's "something else" as a disjunction, Torment of Venom's: the
   -- first option under `cost`, the rest under `orCosts`, in printed order.
   Spec.it s "MkPayGate, a choice of two costs" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PayGate.codec
       manaLeak {PayGate.cost = CostChoice.MkCostChoice (Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 3]), Cost.components = []} :| [Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = [CostComponent.PayLife (CostAmount.Fixed 3)]}])}
       " {\"payer\":{\"type\":\"HolderOfBound\",\"value\":{\"holder\":\"Controller\",\"hop\":\"Itself\",\"slot\":\"spell\"}},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":3}]},\"orCosts\":[{\"mana\":[],\"components\":[{\"type\":\"PayLife\",\"value\":{\"type\":\"Fixed\",\"value\":3}}]}],\"branch\":\"IfNotPaid\"} "
   Spec.it s "MkPayGate, a clause hanging off an earlier clause's offer" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PayGate.codec
       manaLeak {PayGate.branch = PayBranch.IfPaid Nothing, PayGate.offeredAt = Just (ClauseIndex.MkClauseIndex 0)}
       " {\"payer\":{\"type\":\"HolderOfBound\",\"value\":{\"holder\":\"Controller\",\"hop\":\"Itself\",\"slot\":\"spell\"}},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":3}]},\"branch\":\"IfPaid\",\"offeredAt\":0} "
   -- CR 702.24a's mint: the act the source performs on each outcome.
   Spec.it s "MkPayGate, an offer whose outcomes the source performs acts by" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PayGate.codec
       manaLeak {PayGate.marks = Map.fromList [(PayBranch.IfPaid Nothing, PermanentAction.PayCumulativeUpkeep), (PayBranch.IfNotPaid, PermanentAction.DeclineCumulativeUpkeep)]}
@@ -137,7 +137,7 @@ spec s = Spec.describe s "Parun.Codec.PayGate" $ do
       "expected a decode failure"
   -- CR 805.2: one offer to a team, My Forces Are Innumerable's.
   Spec.it s "MkPayGate, one payment by the players named together" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PayGate.codec
       manaLeak {PayGate.grouping = PayerGrouping.Jointly}
@@ -159,4 +159,4 @@ spec s = Spec.describe s "Parun.Codec.PayGate" $ do
       s
       (Either.isLeft (Codec.decode PayGate.codec (Value.object [Value.pair "payer" (Value.object [Value.pair "type" (Value.text (Text.pack "HolderOfBound")), Value.pair "value" (Value.object [Value.pair "holder" (Value.object [Value.pair "type" (Value.text (Text.pack "Controller"))]), Value.pair "hop" (Value.object [Value.pair "type" (Value.text (Text.pack "Itself"))]), Value.pair "slot" (Value.text (Text.pack "spell"))])]), Value.pair "cost" (Value.object [Value.pair "mana" (Value.array [])])])))
       "expected a decode failure"
-  Spec.it s "has a schema" $ Common.assertHasSchema s PayGate.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PayGate.codec

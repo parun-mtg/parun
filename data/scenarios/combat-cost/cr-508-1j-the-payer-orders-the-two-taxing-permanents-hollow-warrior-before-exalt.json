@@ -47,7 +47,7 @@
       "player": "alice",
       "do": {
         "Answer": {
-          "prompt": "OrderCombatTolls",
+          "prompt": "OrderCostComponents",
           "with": [
             1,
             0

@@ -12,7 +12,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.LastKnown as LastKnown
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
 import qualified Parun.Codec.TriggeredAbilitySourceSpec as TriggeredAbilitySourceSpec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.AloneAmong as AloneAmong
@@ -89,7 +89,7 @@ spec s = Spec.describe s "Parun.Codec.LastKnown" $ do
   -- exactly what the whole fold loses -- an encoder writing one where the other
   -- belongs would round trip against equal values.
   Spec.it s "what an object was, with an attachment" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       LastKnown.codec
       LastKnown.MkLastKnown
@@ -193,7 +193,7 @@ spec s = Spec.describe s "Parun.Codec.LastKnown" $ do
   -- most objects have neither, so the absent case is written out rather than left
   -- to the case above.
   Spec.it s "an object that was attached to nothing, carried no counters and chose no name" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       LastKnown.codec
       LastKnown.MkLastKnown
@@ -252,4 +252,4 @@ spec s = Spec.describe s "Parun.Codec.LastKnown" $ do
           <> ",\"zone\":\"Stack\"} "
       )
   Spec.it s "has a schema" $
-    Common.assertHasSchema s LastKnown.codec
+    CommonSpec.assertHasSchema s LastKnown.codec

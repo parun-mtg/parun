@@ -5,7 +5,7 @@ module Parun.Codec.CastingRestrictionSpec where
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CastingRestriction as CastingRestriction
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastingRestriction as CastingRestriction
@@ -37,7 +37,7 @@ spec s = Spec.describe s "Parun.Codec.CastingRestriction" $ do
   -- Rally the Troops' "only during the declare attackers step" (CR 500.1), cast
   -- by the DEFENDING player, so its scope is every turn.
   Spec.it s "DuringPhase, Rally the Troops' declare attackers step on any turn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastingRestriction.codec
       ( CastingRestriction.DuringPhase
@@ -50,7 +50,7 @@ spec s = Spec.describe s "Parun.Codec.CastingRestriction" $ do
   -- Necrologia's "only during your end step" (CR 512.1, CR 109.5): a different
   -- window AND a different scope, so neither key is defaulted past.
   Spec.it s "DuringPhase, Necrologia's own end step" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastingRestriction.codec
       ( CastingRestriction.DuringPhase
@@ -63,7 +63,7 @@ spec s = Spec.describe s "Parun.Codec.CastingRestriction" $ do
   -- The third scope, and a whole-phase window: no card prints it on a CAST yet,
   -- so this is the codec's own coverage of the axis the arm gained.
   Spec.it s "DuringPhase, a whole-phase window on an opponent's turn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastingRestriction.codec
       ( CastingRestriction.DuringPhase
@@ -75,20 +75,20 @@ spec s = Spec.describe s "Parun.Codec.CastingRestriction" $ do
       " {\"type\":\"DuringPhase\",\"value\":{\"window\":{\"type\":\"CombatPhase\"},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"Opponent\"}}}} "
   -- Siren's Call's "during an opponent's turn" (CR 102.1).
   Spec.it s "DuringTurn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastingRestriction.codec
       (CastingRestriction.DuringTurn (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.Opponent)))
       " {\"type\":\"DuringTurn\",\"value\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"Opponent\"}}} "
   -- Serra Avenger's "your first, second, or third turns of the game" (CR 601.3).
   Spec.it s "NotDuringFirstTurns" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastingRestriction.codec
       (CastingRestriction.NotDuringFirstTurns 3)
       " {\"type\":\"NotDuringFirstTurns\",\"value\":3} "
   Spec.it s "AttackedThisStep" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastingRestriction.codec
       CastingRestriction.AttackedThisStep
@@ -96,28 +96,28 @@ spec s = Spec.describe s "Parun.Codec.CastingRestriction" $ do
   -- Curtain of Light's "only during combat after blockers are declared"
   -- (CR 506.8b).
   Spec.it s "AfterBlockersDeclared" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastingRestriction.codec
       CastingRestriction.AfterBlockersDeclared
       " {\"type\":\"AfterBlockersDeclared\"} "
   -- Jabari's Influence's "only after combat" (CR 506.8, 506.8d).
   Spec.it s "AfterCombat" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastingRestriction.codec
       CastingRestriction.AfterCombat
       " {\"type\":\"AfterCombat\"} "
   -- Blood Frenzy's "only before the combat damage step" (CR 506.8, 506.8d).
   Spec.it s "BeforeStep" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastingRestriction.codec
       (CastingRestriction.BeforeStep (Phase.Combat CombatStep.CombatDamage))
       " {\"type\":\"BeforeStep\",\"value\":{\"type\":\"Combat\",\"value\":\"CombatDamage\"}} "
   -- Panic's "during combat before blockers are declared" (CR 506.8b, 506.8c).
   Spec.it s "DuringCombatBefore" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastingRestriction.codec
       (CastingRestriction.DuringCombatBefore CombatStep.DeclareBlockers)
@@ -125,7 +125,7 @@ spec s = Spec.describe s "Parun.Codec.CastingRestriction" $ do
   -- CR 601.3 over a fact about the game: Illusory Angel's "Cast this spell only
   -- if you've cast another spell this turn".
   Spec.it s "OnlyIf, Illusory Angel's another spell this turn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastingRestriction.codec
       ( CastingRestriction.OnlyIf
@@ -140,21 +140,21 @@ spec s = Spec.describe s "Parun.Codec.CastingRestriction" $ do
       " {\"type\":\"OnlyIf\",\"value\":{\"type\":\"Compares\",\"value\":{\"comparison\":\"AtLeast\",\"measured\":{\"type\":\"SpellsCast\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}},\"threshold\":{\"type\":\"Literal\",\"value\":1}}}} "
   -- Haakon, Stromgald Scourge's "but not from anywhere else" (CR 113.6f).
   Spec.it s "OnlyFrom" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastingRestriction.codec
       (CastingRestriction.OnlyFrom Zone.Graveyard)
       " {\"type\":\"OnlyFrom\",\"value\":\"Graveyard\"} "
   -- Soul Burn's "Spend only black and/or red mana on X" (CR 601.2h).
   Spec.it s "SpendOnlyOnX" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastingRestriction.codec
       (CastingRestriction.SpendOnlyOnX (XConfinement.EachAs (ManaSymbol.Hybrid (Hybrid.MkHybrid (ManaType.Colored Color.Black) (ManaType.Colored Color.Red)))))
       " {\"type\":\"SpendOnlyOnX\",\"value\":{\"type\":\"EachAs\",\"value\":{\"type\":\"Hybrid\",\"value\":{\"left\":{\"type\":\"Colored\",\"value\":\"Black\"},\"right\":{\"type\":\"Colored\",\"value\":\"Red\"}}}}} "
   -- Emblazoned Golem's colored mana, at most one of each color (CR 601.2h).
   Spec.it s "SpendOnlyOnX OneOfEachColor" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastingRestriction.codec
       (CastingRestriction.SpendOnlyOnX XConfinement.OneOfEachColor)
@@ -162,10 +162,10 @@ spec s = Spec.describe s "Parun.Codec.CastingRestriction" $ do
   -- Myr Superion's "Spend only mana produced by creatures to cast this spell"
   -- (CR 601.2h).
   Spec.it s "SpendOnly" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastingRestriction.codec
       (CastingRestriction.SpendOnly (ManaSpecification.ProducedBy (Set.singleton (ProductionTag.CardType CardType.Creature))))
       " {\"type\":\"SpendOnly\",\"value\":{\"type\":\"ProducedBy\",\"value\":[{\"CardType\":\"Creature\"}]}} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s CastingRestriction.codec
+    CommonSpec.assertHasSchema s CastingRestriction.codec

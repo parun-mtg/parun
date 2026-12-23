@@ -28,7 +28,7 @@ Outside the engine, the spec sits next to the module it covers
 that layer, and exposes
 `spec :: (Applicative m, Monad n) => Spec.Spec m n -> n ()` built from
 `Parun.Spec` --- codec specs need `(Monad m, Monad n)`, since
-`Common.assertJson` binds. Wire it into the `spec` function in `Parun.Test`.
+`CommonSpec.assertJson` binds. Wire it into the `spec` function in `Parun.Test`.
 Shipping the specs as exposed modules is deliberate: `Parun.Spec` is base-only,
 so they cost essentially nothing and stay runnable by any consumer.
 
