@@ -30,180 +30,170 @@
               {
                 "effects": [
                   {
-                    "type": "ForEach",
+                    "type": "Create",
                     "value": {
-                      "body": [
-                        {
-                          "type": "Create",
-                          "value": {
-                            "card": {
-                              "faces": [
-                                {
-                                  "activatedAbilities": [
+                      "card": {
+                        "faces": [
+                          {
+                            "activatedAbilities": [
+                              {
+                                "cost": {
+                                  "components": [
                                     {
-                                      "cost": {
-                                        "components": [
-                                          {
-                                            "type": "SacrificeThis"
-                                          }
-                                        ],
-                                        "mana": [
-                                          {
-                                            "type": "Generic",
-                                            "value": 2
-                                          }
-                                        ]
-                                      },
-                                      "modal": {
-                                        "modes": [
-                                          {
-                                            "clauses": [
-                                              {
-                                                "effects": [
-                                                  {
-                                                    "type": "Draw",
-                                                    "value": {
-                                                      "player": {
-                                                        "type": "Relative",
-                                                        "value": "You"
-                                                      },
-                                                      "quantity": {
-                                                        "type": "Literal",
-                                                        "value": 1
-                                                      }
-                                                    }
-                                                  }
-                                                ]
-                                              }
-                                            ]
-                                          }
-                                        ]
-                                      }
+                                      "type": "SacrificeThis"
                                     }
                                   ],
-                                  "name": "Clue Token",
-                                  "typeLine": {
-                                    "subtypes": [
-                                      "Clue"
-                                    ],
-                                    "types": [
-                                      "Artifact"
-                                    ]
-                                  }
-                                }
-                              ]
-                            },
-                            "creator": {
-                              "type": "InSlot",
-                              "value": "player"
-                            },
-                            "investigate": true,
-                            "quantity": {
-                              "type": "Plus",
-                              "value": {
-                                "left": {
-                                  "type": "Literal",
-                                  "value": 1
+                                  "mana": [
+                                    {
+                                      "type": "Generic",
+                                      "value": 2
+                                    }
+                                  ]
                                 },
-                                "right": {
-                                  "type": "Negate",
-                                  "value": {
-                                    "type": "AtMost",
-                                    "value": {
-                                      "limits": [
+                                "modal": {
+                                  "modes": [
+                                    {
+                                      "clauses": [
                                         {
-                                          "type": "Literal",
-                                          "value": 1
-                                        }
-                                      ],
-                                      "quantity": {
-                                        "type": "Plus",
-                                        "value": {
-                                          "left": {
-                                            "type": "Count",
-                                            "value": {
-                                              "aggregation": {
-                                                "type": "Greatest",
-                                                "value": {
-                                                  "type": "Count",
-                                                  "value": {
-                                                    "aggregation": {
-                                                      "type": "Members"
-                                                    },
-                                                    "filter": {
-                                                      "type": "And",
-                                                      "value": [
-                                                        {
-                                                          "type": "HasCardType",
-                                                          "value": "Creature"
-                                                        },
-                                                        {
-                                                          "type": "HeldByRecipient",
-                                                          "value": "Controller"
-                                                        }
-                                                      ]
-                                                    },
-                                                    "scope": {
-                                                      "type": "InZone",
-                                                      "value": {
-                                                        "player": {
-                                                          "type": "Relative",
-                                                          "value": "AnyPlayer"
-                                                        },
-                                                        "zone": "Battlefield"
-                                                      }
-                                                    }
-                                                  }
-                                                }
-                                              },
-                                              "filter": {
-                                                "type": "And",
-                                                "value": []
-                                              },
-                                              "scope": {
-                                                "type": "OverPlayers",
-                                                "value": {
+                                          "effects": [
+                                            {
+                                              "type": "Draw",
+                                              "value": {
+                                                "player": {
                                                   "type": "Relative",
-                                                  "value": "AnyPlayer"
+                                                  "value": "You"
+                                                },
+                                                "quantity": {
+                                                  "type": "Literal",
+                                                  "value": 1
                                                 }
                                               }
                                             }
-                                          },
-                                          "right": {
-                                            "type": "Negate",
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              }
+                            ],
+                            "name": "Clue Token",
+                            "typeLine": {
+                              "subtypes": [
+                                "Clue"
+                              ],
+                              "types": [
+                                "Artifact"
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      "creator": {
+                        "type": "Relative",
+                        "value": "AnyPlayer"
+                      },
+                      "investigate": true,
+                      "quantity": {
+                        "type": "Plus",
+                        "value": {
+                          "left": {
+                            "type": "Literal",
+                            "value": 1
+                          },
+                          "right": {
+                            "type": "Negate",
+                            "value": {
+                              "type": "AtMost",
+                              "value": {
+                                "limits": [
+                                  {
+                                    "type": "Literal",
+                                    "value": 1
+                                  }
+                                ],
+                                "quantity": {
+                                  "type": "Plus",
+                                  "value": {
+                                    "left": {
+                                      "type": "Count",
+                                      "value": {
+                                        "aggregation": {
+                                          "type": "Greatest",
+                                          "value": {
+                                            "type": "Count",
                                             "value": {
-                                              "type": "Count",
-                                              "value": {
-                                                "aggregation": {
-                                                  "type": "Members"
-                                                },
-                                                "filter": {
-                                                  "type": "And",
-                                                  "value": [
-                                                    {
-                                                      "type": "HasCardType",
-                                                      "value": "Creature"
-                                                    },
-                                                    {
-                                                      "type": "HeldByBound",
-                                                      "value": {
-                                                        "holder": "Controller",
-                                                        "slot": "player"
-                                                      }
-                                                    }
-                                                  ]
-                                                },
-                                                "scope": {
-                                                  "type": "InZone",
-                                                  "value": {
-                                                    "player": {
-                                                      "type": "Relative",
-                                                      "value": "AnyPlayer"
-                                                    },
-                                                    "zone": "Battlefield"
+                                              "aggregation": {
+                                                "type": "Members"
+                                              },
+                                              "filter": {
+                                                "type": "And",
+                                                "value": [
+                                                  {
+                                                    "type": "HasCardType",
+                                                    "value": "Creature"
+                                                  },
+                                                  {
+                                                    "type": "HeldByRecipient",
+                                                    "value": "Controller"
                                                   }
+                                                ]
+                                              },
+                                              "scope": {
+                                                "type": "InZone",
+                                                "value": {
+                                                  "player": {
+                                                    "type": "Relative",
+                                                    "value": "AnyPlayer"
+                                                  },
+                                                  "zone": "Battlefield"
                                                 }
                                               }
+                                            }
+                                          }
+                                        },
+                                        "filter": {
+                                          "type": "And",
+                                          "value": []
+                                        },
+                                        "scope": {
+                                          "type": "OverPlayers",
+                                          "value": {
+                                            "type": "Relative",
+                                            "value": "AnyPlayer"
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "right": {
+                                      "type": "Negate",
+                                      "value": {
+                                        "type": "Count",
+                                        "value": {
+                                          "aggregation": {
+                                            "type": "Members"
+                                          },
+                                          "filter": {
+                                            "type": "And",
+                                            "value": [
+                                              {
+                                                "type": "HasCardType",
+                                                "value": "Creature"
+                                              },
+                                              {
+                                                "type": "HeldByRecipient",
+                                                "value": "Controller"
+                                              }
+                                            ]
+                                          },
+                                          "scope": {
+                                            "type": "InZone",
+                                            "value": {
+                                              "player": {
+                                                "type": "Relative",
+                                                "value": "AnyPlayer"
+                                              },
+                                              "zone": "Battlefield"
                                             }
                                           }
                                         }
@@ -215,17 +205,7 @@
                             }
                           }
                         }
-                      ],
-                      "ref": {
-                        "type": "Players",
-                        "value": {
-                          "players": {
-                            "type": "Relative",
-                            "value": "AnyPlayer"
-                          }
-                        }
-                      },
-                      "slot": "player"
+                      }
                     }
                   },
                   {
