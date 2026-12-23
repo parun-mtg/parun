@@ -61,6 +61,7 @@
                       {
                         "type": "Sacrifice",
                         "value": {
+                          "permanents": "sacrificed",
                           "ref": {
                             "type": "InSlot",
                             "value": "target"
@@ -98,7 +99,7 @@
                           ],
                           "ref": {
                             "type": "InSlot",
-                            "value": "target"
+                            "value": "sacrificed"
                           },
                           "slot": "victim"
                         }

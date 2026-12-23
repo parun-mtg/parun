@@ -931,7 +931,8 @@ recordLoopPick pick gs = gs {GameState.scratch = (GameState.scratch gs) {Scratch
 -- seat that was asked, pickCounted's; nobody for a pick made at random.
 --
 -- CR 608.2d: a seat is offered only what `offered` says the instruction can act
--- on. A random pick is not narrowed (Tyrant of Discord's ruling).
+-- on. A random pick is not narrowed (Tyrant of Discord's and Metzali, Tower of
+-- Triumph's rulings).
 chosenPermanents :: Members -> AnyNumberOf.AnyNumberOf -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> ChosenPermanents.ChosenPermanents -> Game.Type.Game (Maybe PlayerId.PlayerId, [ObjectId.ObjectId])
 chosenPermanents offered purpose legal resolving controller source choice = do
   gs <- boardOf offered
@@ -1141,7 +1142,7 @@ canEnter resolving source controller legal entry target g =
 -- filters the answer rather than trusting it.
 --
 -- `offered` is the calling opcode's, read by every arm that asks a player to
--- choose;
+-- choose and by OneAmong's draw;
 -- `forKind`, the counter kind the pick is for, by the chosen OneAmong arm alone
 -- (Prompt.ChoosePermanent's, Exotic Pets).
 askingObjects ::
@@ -1176,8 +1177,15 @@ askingObjects offered forKind resolving source controller legal chosen ref =
         -- Zack Fair" is the controller's pick instead (CR 608.2d), unasked at one,
         -- and a pool holding a face-down exiled card is offered by pile (Target.onePiled):
         -- the scenario "CR 406.4 Mind Raker names bob's face-down pile" proves it.
+        --
+        -- `offered` narrows the pool for a draw too: one instruction both picks and
+        -- acts (Haphazard Bombardment's 2018-04-27 and Chaos Defiler's 2022-10-07
+        -- rulings). A card choosing at random in an instruction of its own
+        -- (Metzali, Tower of Triumph) writes ChoosePermanents, whose draw
+        -- chosenPermanents leaves whole.
         ObjectRef.OneAmong selection inner -> do
-          pool <- askingObjects offered Nothing resolving source controller legal chosen inner
+          named <- askingObjects offered Nothing resolving source controller legal chosen inner
+          pool <- fmap (\gs -> possibleAmong offered gs named) (boardOf offered)
           Maybe.maybeToList <$> case selection of
             CardSelection.AtRandom -> Game.drawAmong Prompt.RandomObject pool
             CardSelection.ByChoice -> Target.onePiled source Seq.empty (\decider who candidates -> Prompt.ChoosePermanent decider who source candidates Seq.empty forKind) controller pool
@@ -3007,7 +3015,8 @@ causable act performer resolving source controller gs candidates = case PlayerEf
 -- CR 101.2 / 608.2d: may this resolution have `act` performed on `oid`? By the
 -- player the act's rule names: a permanent's controller sacrifices it (CR
 -- 701.21a), a card's owner discards it (CR 701.9a), and an effect's controller
--- exiles (Event.exileProhibited).
+-- exiles (Event.exileProhibited). A destruction asks only the permanent (CR
+-- 702.12b).
 mayBeActedOn :: CausedAct.CausedAct -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 mayBeActedOn act resolving source controller oid gs =
   let by performer = not (Foldable.null (causable act performer resolving source controller gs [oid]))
@@ -3015,6 +3024,7 @@ mayBeActedOn act resolving source controller oid gs =
         CausedAct.Discard -> Foldable.all (by . Object.owner) (Game.lookupObject oid gs)
         CausedAct.Sacrifice -> not (ObjectRestriction.prohibited RestrictedAction.Sacrifice oid gs) && Foldable.all by (Projection.controllerOf oid gs)
         CausedAct.Exile -> by controller
+        CausedAct.Destroy -> Event.destructible oid gs
 
 -- CR 608.2d / 701.21a: may this resolution have the player its instruction
 -- addresses (sacrificerFor) sacrifice `oid`? Only a permanent that player

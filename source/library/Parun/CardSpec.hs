@@ -2570,18 +2570,23 @@ cardHandsDeclarationToDefender card =
 -- Unprinted: an exile some other player's spell or ability can't cause you to
 -- perform:
 -- Parun.Engine.Event.Caused.exileProhibited
--- takes the exiling effect's controller for the player who exiles.
-cardForbidsAnothersExile :: Face.Face Card.Type.Card -> Bool
-cardForbidsAnothersExile card =
+-- takes the exiling effect's controller for the player who exiles. Or a
+-- destruction, which nothing asks after.
+cardForbidsUnreadCausing :: Face.Face Card.Type.Card -> Bool
+cardForbidsUnreadCausing card =
   let rows =
         fmap PlayerStaticAbility.effect (Face.playerAbilities card <> grantedPlayerAbilities card)
           <> do
             Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ _ effect) <- cardAuthoredEffects card
             pure effect
-      anothers effect = case effect of
-        PlayerEffect.Cant (ForbiddenAct.CausedTo causing) -> ForbiddenCausing.act causing == CausedAct.Exile && ForbiddenCausing.cause causing /= PlayerScope.Related PlayerRelation.You
+      unread effect = case effect of
+        PlayerEffect.Cant (ForbiddenAct.CausedTo causing) -> case ForbiddenCausing.act causing of
+          CausedAct.Discard -> False
+          CausedAct.Sacrifice -> False
+          CausedAct.Exile -> ForbiddenCausing.cause causing /= PlayerScope.Related PlayerRelation.You
+          CausedAct.Destroy -> True
         _ -> False
-   in Foldable.any anothers rows
+   in Foldable.any unread rows
 
 -- The CR 106.6 restrictions a face's CR 602.2 grants to tap another player's
 -- permanents for mana carry (Piracy), Nothing for an unrestricted grant.
@@ -8733,18 +8738,20 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (cardSplitsIndexedCosts card {Card.Type.faces = NonEmpty.zipWith ($) (choosing :| [id]) (Card.Type.faces card)})) "the choice on Alive alone is accepted"
     Spec.assertBool s (cardSplitsIndexedCosts card {Card.Type.faces = fmap choosing (Card.Type.faces card)}) "the choice on both halves is rejected"
   -- CR 701.13a: the engine takes an effect's controller for who exiles.
-  Spec.it s "no card forbids an exile another player's spell or ability causes" $ do
-    Spec.assertEqWith s "no exile forbidden of another's cause" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardForbidsAnothersExile . snd) pool)) []
+  Spec.it s "no card forbids an exile another player's spell or ability causes, or any destruction" $ do
+    Spec.assertEqWith s "no exile forbidden of another's cause" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardForbidsUnreadCausing . snd) pool)) []
     master <- S.printingOf s registry "The Master, Multiplied"
     let face = S.combinedFace master
-        opponents effect = case effect of
-          PlayerEffect.Cant (ForbiddenAct.CausedTo causing) -> PlayerEffect.Cant (ForbiddenAct.CausedTo causing {ForbiddenCausing.cause = PlayerScope.Related PlayerRelation.Opponent})
-          other -> other
-        doctored = face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.effect = opponents (PlayerStaticAbility.effect ability)}) (Face.playerAbilities face)}
-    Spec.assertBool s (not (cardForbidsAnothersExile face)) "The Master, Multiplied's own abilities are accepted"
-    Spec.assertBool s (cardForbidsAnothersExile doctored) "the same row over an opponent's abilities is rejected"
+        doctoredBy change =
+          let changed effect = case effect of
+                PlayerEffect.Cant (ForbiddenAct.CausedTo causing) -> PlayerEffect.Cant (ForbiddenAct.CausedTo (change causing))
+                other -> other
+           in face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.effect = changed (PlayerStaticAbility.effect ability)}) (Face.playerAbilities face)}
+    Spec.assertBool s (not (cardForbidsUnreadCausing face)) "The Master, Multiplied's own abilities are accepted"
+    Spec.assertBool s (cardForbidsUnreadCausing (doctoredBy (\causing -> causing {ForbiddenCausing.cause = PlayerScope.Related PlayerRelation.Opponent}))) "the same row over an opponent's abilities is rejected"
+    Spec.assertBool s (cardForbidsUnreadCausing (doctoredBy (\causing -> causing {ForbiddenCausing.act = CausedAct.Destroy}))) "the same row over a destruction is rejected"
     sigarda <- S.printingOf s registry "Sigarda, Host of Herons"
-    Spec.assertBool s (not (cardForbidsAnothersExile (S.combinedFace sigarda))) "Sigarda's sacrifice is accepted"
+    Spec.assertBool s (not (cardForbidsUnreadCausing (S.combinedFace sigarda))) "Sigarda's sacrifice is accepted"
   -- Unprinted: a cast limit counted from now outside a resolution's "this
   -- turn", or baked by card data: the corpus half.
   Spec.it s "no card counts a cast limit from now outside a resolution" $ do

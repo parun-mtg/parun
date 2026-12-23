@@ -39,6 +39,7 @@
                       {
                         "type": "ChoosePermanents",
                         "value": {
+                          "act": "Destroy",
                           "permanents": {
                             "filter": {
                               "type": "And",
