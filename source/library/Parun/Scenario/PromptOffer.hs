@@ -76,6 +76,7 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardTally as CardTally
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CheckAnswer as CheckAnswer
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.CoinFace as CoinFace
@@ -401,7 +402,7 @@ offerOf namer gs prompt = case prompt of
   Prompt.ChooseCompanion _ _ companions -> choosing namer prompt "options" Nothing [("entries", R.Array (fmap (R.Text . outsideName gs) (NonEmpty.toList companions) <> [R.Text (Text.pack "No companion")]))] (orNone companions)
   Prompt.ChooseRoom _ _ source rooms -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList rooms)
   Prompt.ChooseHalf _ _ source names -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList names)
-  Prompt.ChooseLegend _ _ candidates -> choosing namer prompt "options" Nothing [] (NonEmpty.toList candidates)
+  Prompt.ChooseLegend _ _ candidates earlier -> choosing namer prompt "options" Nothing [("earlier", checkAnswers namer earlier)] (NonEmpty.toList candidates)
   Prompt.ChooseAttackTarget _ _ attacker targets -> choosing namer prompt "options" (Just attacker) [] (NonEmpty.toList targets)
   Prompt.ChooseEnlist _ _ source candidates -> choosing namer prompt "options" (Just source) [] (orNone candidates)
   Prompt.ChooseEncode _ _ source candidates -> choosing namer prompt "options" (Just source) [] (orNone candidates)
@@ -414,7 +415,7 @@ offerOf namer gs prompt = case prompt of
   Prompt.ChooseManaType _ _ source types -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList types)
   Prompt.ChooseCardType _ _ source types -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList types)
   Prompt.ChooseOpponent _ _ source _ players -> choosing namer prompt "players" (Just source) [] (NonEmpty.toList players)
-  Prompt.ChooseProtector _ _ source players -> choosing namer prompt "players" (Just source) [] (NonEmpty.toList players)
+  Prompt.ChooseProtector _ _ source players earlier -> choosing namer prompt "players" (Just source) [("earlier", checkAnswers namer earlier)] (NonEmpty.toList players)
   Prompt.ChoosePlayer _ _ source players -> choosing namer prompt "players" (Just source) [] (NonEmpty.toList players)
   Prompt.ChooseActivePlayer _ _ players -> choosing namer prompt "players" Nothing [] (NonEmpty.toList players)
   -- CR 101.4b: the objects earlier choosers chose, beside who chose them.
@@ -468,7 +469,7 @@ offerOf namer gs prompt = case prompt of
   Prompt.ChooseMutateSide _ _ source onto -> choosing namer prompt "options" (Just source) [("onto", object namer onto)] [MutateSide.Over, MutateSide.Under]
   Prompt.ChooseBuyback _ _ source cost -> choosing namer prompt "options" (Just source) [("cost", payment namer cost)] [BuybackDecision.BuysBack, BuybackDecision.Declines]
   Prompt.ChooseEntwine _ _ source cost -> choosing namer prompt "options" (Just source) [("cost", payment namer cost)] [EntwineDecision.Entwines, EntwineDecision.Declines]
-  Prompt.ReturnCommander _ _ source -> choosing namer prompt "options" (Just source) [] [CommandZoneDecision.Returns, CommandZoneDecision.Leaves]
+  Prompt.ReturnCommander _ _ source earlier -> choosing namer prompt "options" (Just source) [("earlier", checkAnswers namer earlier)] [CommandZoneDecision.Returns, CommandZoneDecision.Leaves]
   Prompt.ChooseLandOrNonland _ _ source -> choosing namer prompt "options" (Just source) [] [Just LandOrNonland.Land, Just LandOrNonland.Nonland, Nothing]
   -- Each a yes or no, with what the seat decides about.
   Prompt.ChooseCommandZoneOfferFirst _ _ source -> choosing namer prompt "options" (Just source) [] yesOrNo
@@ -766,6 +767,17 @@ payerAnswers namer =
         PayerAnswer.Declined chosen -> if Set.null chosen then Nothing else Just (Nothing, chosen)
         PayerAnswer.Paid cost taken -> Just (Just cost, taken)
    in Reply.encode (Reply.seqOf (Reply.pairOf Reply.player (Reply.maybeOf (Reply.pairOf (Reply.maybeOf (Reply.viaCodec (Codec.Cost.codec Codec.Keyword.codec))) (Reply.setOf Reply.object))))) namer . fmap (fmap paid)
+
+-- | CR 101.4b: each earlier answer of one state-based action check beside who
+-- gave it.
+checkAnswers :: Reply.Namer -> Seq.Seq (PlayerId.PlayerId, CheckAnswer.CheckAnswer) -> R.Reply
+checkAnswers namer =
+  let player = Reply.encode Reply.player namer
+      spelled answer = case answer of
+        CheckAnswer.KeptLegend kept lost -> [("kept", object namer kept), ("lost", Reply.encode (Reply.setOf Reply.object) namer lost)]
+        CheckAnswer.ChoseProtector battle protector -> [("battle", object namer battle), ("protector", player protector)]
+        CheckAnswer.AnsweredCommander commander decision -> [("commander", object namer commander), ("decision", R.Text (Text.pack (show decision)))]
+   in R.Array . fmap (\(pid, answer) -> R.Array [player pid, fields (spelled answer)]) . Foldable.toList
 
 -- | A prompt's source where it has one, what else the seat is told, and
 -- under @key@ its items: the options `choosing` spells, or under @"order"@

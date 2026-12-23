@@ -8,6 +8,7 @@ import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Game as Game
@@ -84,7 +85,7 @@ offerCommandZone zc = do
   case Commander.commandZoneOffer zc gs of
     Nothing -> pure (zc, Nothing)
     Just owner -> do
-      decision <- Game.choose (Prompt.ReturnCommander (Decide.deciderFor owner gs) owner (ZoneChange.departed zc))
+      decision <- Game.choose (Prompt.ReturnCommander (Decide.deciderFor owner gs) owner (ZoneChange.departed zc) Seq.empty)
       pure $ case decision of
         CommandZoneDecision.Leaves -> (zc, Nothing)
         CommandZoneDecision.Returns -> case Commander.commandZoneComponent (ZoneChange.departed zc) gs of

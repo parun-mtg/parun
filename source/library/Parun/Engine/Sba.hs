@@ -13,7 +13,6 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
-import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Archenemy as Archenemy
 import qualified Parun.Engine.AttachRestriction as AttachRestriction
@@ -42,6 +41,7 @@ import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Prepare as Prepare
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
+import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Engine.Saga as Saga
 import qualified Parun.Engine.Snapshot as Snapshot
@@ -52,6 +52,7 @@ import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CheckAnswer as CheckAnswer
 import qualified Parun.Types.CommandZoneDecision as CommandZoneDecision
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DamageEvent as DamageEvent
@@ -629,8 +630,9 @@ legendGroups pcs gs =
       -- lists cannot carry different controllers.
       ListUtils.nubOrd (Maybe.mapMaybe toGroup (Map.toList byKey))
 
--- CR 704.5j: ask one same-named group's controller which to keep, and return the
--- rest -- the permanents this pass must put into their OWNERS' graveyards.
+-- CR 704.5j: ask one same-named group's controller which to keep, answering it
+-- beside the rest -- the permanents this pass must put into their OWNERS'
+-- graveyards.
 --
 -- Asks but does not move, and that separation is the rule rather than tidiness.
 -- CR 704.3 performs every applicable state-based action simultaneously, so the
@@ -645,10 +647,29 @@ legendGroups pcs gs =
 -- Asked through Game.chooseAmong, FILTERED, NOT TRUSTED: an answer naming a
 -- permanent outside the group would otherwise bury the whole group. A group
 -- always holds two or more (legendGroups), so one is always kept.
-chooseLegendVictims :: (PlayerId.PlayerId, NonEmpty.NonEmpty ObjectId.ObjectId) -> Game.Type.Game [ObjectId.ObjectId]
-chooseLegendVictims (controller, candidates) = do
-  kept <- Game.chooseAmong Prompt.ChooseLegend controller (NonEmpty.toList candidates)
-  pure (filter ((/= kept) . Just) (NonEmpty.toList candidates))
+chooseLegend :: PlayerId.PlayerId -> NonEmpty.NonEmpty ObjectId.ObjectId -> Seq.Seq (PlayerId.PlayerId, CheckAnswer.CheckAnswer) -> Game.Type.Game (Maybe CheckAnswer.CheckAnswer)
+chooseLegend controller candidates earlier = do
+  kept <- Game.chooseAmong (\decider who offered -> Prompt.ChooseLegend decider who offered earlier) controller (NonEmpty.toList candidates)
+  pure (fmap (\oid -> CheckAnswer.KeptLegend oid (Set.fromList (NonEmpty.filter (/= oid) candidates))) kept)
+
+-- CR 101.4 / 805.6: one state-based action check's questions, each beside the
+-- player it is asked of, put player by player: the active player answers every
+-- one of theirs before the next player answers any, and each is told what the
+-- questions before it were answered (CR 101.4b). A player's own stay in the
+-- order given, which CR 101.4c leaves to them but nothing can tell apart: all
+-- are judged on the board the check began on, and nothing between them reveals
+-- anything. The active team names its players' order: the scenario
+-- cr-805-6-the-active-team-orders-its-state-based-choices proves it.
+askInTurn :: [(PlayerId.PlayerId, Seq.Seq (PlayerId.PlayerId, CheckAnswer.CheckAnswer) -> Game.Type.Game (Maybe CheckAnswer.CheckAnswer))] -> Seq.Seq (PlayerId.PlayerId, CheckAnswer.CheckAnswer) -> Game.Type.Game (Seq.Seq (PlayerId.PlayerId, CheckAnswer.CheckAnswer))
+askInTurn questions answered = do
+  gs <- State.get
+  let put pid earlier question = maybe earlier (\answer -> earlier Seq.|> (pid, answer)) <$> question earlier
+      theirs pid = fmap snd (filter ((== pid) . fst) questions)
+  Event.inActiveTeamOrder
+    (\_ _ -> True)
+    (Replacement.bySeat gs Just (ListUtils.nubOrd (fmap fst questions)))
+    (\pid earlier -> Foldable.foldlM (put pid) earlier (theirs pid))
+    answered
 
 -- CR 704.5k asks how long each permanent has "had the world supertype", and
 -- world-ness is DERIVED (layer 4, CR 613.1d) while the clock must be STORED -- so
@@ -918,7 +939,7 @@ checkOnce instead = do
       watermark = Natural.length (TurnRegisters.events (GameState.turn gs))
       -- CR 704.5j, from the SAME pre-pass state as every classification above.
       -- Deliberately NOT filtered against the buries below: see
-      -- chooseLegendVictims for why a member that is dying anyway must stay on
+      -- chooseLegend for why a member that is dying anyway must stay on
       -- the ballot.
       legendsToResolve = legendGroups pcs gs
       -- CR 704.5k, from the SAME pre-pass state, for the same CR 704.3 reason.
@@ -1009,23 +1030,45 @@ checkOnce instead = do
         Monad.guard (Battle.needsProtector (Game.teams gs) pc controller (Game.stillPlaying gs) (Battle.isBeingAttacked oid gs) (Object.protector =<< Game.lookupObject oid gs))
         pure (oid, pc, controller)
       undefended = Maybe.mapMaybe undefendedOne onBattlefield
-  -- CR 704.5j: the legend rule is one of the state-based actions that ASK --
-  -- CR 310.11's protector re-choice, CR 704.5u's sectors and CR 903.9a's offer
-  -- below are the others -- and all ask BEFORE anything below moves, so every
-  -- choice is made against the state this pass began in (CR 704.3's simultaneity).
-  legendVictims <- fmap Foldable.concat (traverse chooseLegendVictims legendsToResolve)
-  -- CR 704.5x / 704.5y: another state-based action that ASKS, in the same window
-  -- and for the same reason as the legend rule above. A battle for which no player
-  -- can be chosen joins the put-into-graveyard batch below, which is what the
-  -- second sentence of each of those rules, and of CR 310.11, says.
+  -- The state-based actions that ASK: CR 704.5j's legend rule, CR 704.5x and
+  -- 704.5y's protectors, CR 704.5u's sectors and CR 903.9a's offer of the command
+  -- zone. All ask BEFORE anything below moves, so every choice is made against the
+  -- state this pass began in (CR 704.3's simultaneity), and all in ONE turn order
+  -- (askInTurn), since CR 101.4 has a player make every choice required of them
+  -- before the next makes any.
   --
-  -- A battle this pass is ALSO about to move is still asked, which CR 704.3 is
-  -- what settles: the actions are simultaneous, so neither is conditioned on the
-  -- other having been skipped. The stamp is then erased by Object.newIncarnation
-  -- when the move lands, so the cost is a decision-log entry rather than a wrong
-  -- board -- the same posture chooseLegendVictims takes toward a member that CR
-  -- 704.5f is burying anyway.
-  redesignated <- traverse (\(oid, pc, controller) -> fmap ((,) oid) (Battle.designateProtector pc controller oid)) undefended
+  -- CR 702.158c sets one order of its own: a space sculptor's controller assigns
+  -- sectors after everybody without one, so theirs wait for a second round:
+  -- docs/decisions/when-a-space-sculptors-controller-makes-its-other-state-based-choices.md.
+  --
+  -- A permanent this pass is ALSO about to move is still asked about: the actions
+  -- are simultaneous, so neither is conditioned on the other having been skipped.
+  -- A protector's stamp is then erased by Object.newIncarnation when the move
+  -- lands. A commander offered the command zone is in a graveyard or in exile
+  -- already, and every batch below moves things OFF the battlefield.
+  --
+  -- data/scenarios/sba-order/ proves the order.
+  let (sectorsFirst, sectorsLast) = SpaceSculptor.owed pcs gs
+      askLegend (pid, candidates) = (pid, chooseLegend pid candidates)
+      askProtector (oid, pc, controller) = (controller, fmap (fmap (CheckAnswer.ChoseProtector oid)) . Battle.designateProtector pc controller oid)
+      askSector (pid, oid) = (pid, const (Nothing <$ SpaceSculptor.assign Event.recordEvent pid oid))
+      askCommander (owner, oid) = (owner, fmap (Just . CheckAnswer.AnsweredCommander oid) . Game.choose . Prompt.ReturnCommander (Decide.deciderFor owner gs) owner oid)
+  answers <-
+    fmap snd . Foldable.toList
+      <$> ( askInTurn (fmap askLegend legendsToResolve <> fmap askProtector undefended <> fmap askSector sectorsFirst <> fmap askCommander (Commander.returnable (Event.unscannedSbaEvents gs) gs)) Seq.empty
+              >>= askInTurn (fmap askSector sectorsLast)
+          )
+  let legendVictims = do
+        CheckAnswer.KeptLegend _ lost <- answers
+        Set.toList lost
+      protectors = Map.fromList $ do
+        CheckAnswer.ChoseProtector oid protector <- answers
+        pure (oid, protector)
+      redesignated = fmap (\(oid, _, _) -> (oid, Map.lookup oid protectors)) undefended
+      returningCommanders = do
+        CheckAnswer.AnsweredCommander oid CommandZoneDecision.Returns <- answers
+        pure oid
+      sectored = not (Foldable.null sectorsFirst && Foldable.null sectorsLast)
   -- The chosen protectors are stamped BEFORE the batch below moves anything, so a
   -- battle that found one is not also read as one that did not. Not a zone change
   -- and not an event: CR 310.9a's designation is a mark on the object, and neither
@@ -1037,25 +1080,6 @@ checkOnce instead = do
   State.modify' $ \g ->
     let marked = Map.keys (Map.filter Object.attachedInDefiance (GameState.objects g))
      in g {GameState.objects = Foldable.foldl' (flip (Map.adjust (\o -> o {Object.attachedInDefiance = False}))) (GameState.objects g) marked}
-  -- CR 704.5u: another state-based action that ASKS, in the same window and for
-  -- the same reason as the legend rule: each creature in no sector, while a
-  -- space sculptor is on the battlefield, is given one by its controller. Lives
-  -- in Parun.Engine.SpaceSculptor with the rest of rule 702.158.
-  sectored <- SpaceSculptor.assign Event.recordEvent pcs gs
-  -- CR 903.9a: another state-based action that asks, in the same window and for
-  -- the same reason as those above -- a commander that reached a graveyard or
-  -- exile since the last check, offered to its owner for the command zone.
-  --
-  -- Asked before anything below moves, so the offer is made against the board this
-  -- pass began in. A commander that is ALSO about to be moved by the batch below
-  -- cannot arise: rule 903.9a only reaches objects already in a graveyard or in
-  -- exile, and every batch below moves things OFF the battlefield.
-  returningCommanders <-
-    fmap Maybe.catMaybes . Traversable.for (Commander.returnable (Event.unscannedSbaEvents gs) gs) $ \(owner, oid) -> do
-      decision <- Game.choose (Prompt.ReturnCommander (Decide.deciderFor owner gs) owner oid)
-      pure $ case decision of
-        CommandZoneDecision.Returns -> Just oid
-        CommandZoneDecision.Leaves -> Nothing
   -- CR 310.11's second sentence: "if no player can be chosen this way, the battle
   -- is put into its owner's graveyard". NOT EXERCISED by any test, and no board
   -- can exercise it: CR 310.9a's two branches are the whole candidate rule, and
@@ -1066,7 +1090,11 @@ checkOnce instead = do
   -- permanent (CR 800.4a). Kept because the alternative is a battle that sits at
   -- no protector forever, re-asked and unanswerable every pass.
   let undefendable = Maybe.mapMaybe (\(oid, picked) -> if Maybe.isNothing picked then Just oid else Nothing) redesignated
-      buried = ListUtils.nubOrd (toGraveyard <> legendVictims <> worldLosers <> supersededRoles <> unattachedAuras <> undefendable <> routed <> unassembled)
+      -- CR 616.1: where the batches below ask what replaces a member's move,
+      -- destruction or sacrifice, they ask in APNAP order. The cr-616-1 scenarios
+      -- in data/scenarios/sba-order/ prove it.
+      inTurn = Replacement.bySeat gs (\oid -> Projection.controllerOfGiven grants oid gs)
+      buried = inTurn (ListUtils.nubOrd (toGraveyard <> legendVictims <> worldLosers <> supersededRoles <> unattachedAuras <> undefendable <> routed <> unassembled))
       -- CR 104.3 / 810.8a: a player an effect says can't lose the game stays
       -- in, life, library and poison where they are. Asked of the pre-pass
       -- board for CR 704.3's reason, so a Platinum Angel this same pass buries
@@ -1094,7 +1122,7 @@ checkOnce instead = do
   -- sacrifice, umbra armor's destruction of its Aura -- runs with the losses'
   -- below.
   queued <- State.gets (Seq.length . (StoredEffects.pendingReplacementEffects . GameState.stored))
-  standing <- Event.destructionsStanding gs DestructionCause.ByRule Regenerability.Regenerable (filter (\item -> Foldable.notElem item buried) toDestroy)
+  standing <- Event.destructionsStanding gs DestructionCause.ByRule Regenerability.Regenerable (inTurn (filter (\item -> Foldable.notElem item buried) toDestroy))
   replaced <- State.gets (Seq.length . (StoredEffects.pendingReplacementEffects . GameState.stored))
   -- CR 104.3 / 614.1a: each loss is offered to the replacements that watch it
   -- BEFORE anything below moves, in REVERSE of `leaving` -- the order the
@@ -1214,7 +1242,7 @@ checkOnce instead = do
   -- The funnel's own existence check stays live, which is what drops a Saga some
   -- other action this pass already moved (CR 614.7's shape, destroyInBatch's third
   -- reader).
-  Event.sacrificeInBatch Settle.none gs told
+  Event.sacrificeInBatch Settle.none gs (Replacement.bySeat gs (Just . fst) told)
   -- CR 104.2a/800.4a: the losers whose loss stood leave together (CR 704.3).
   -- Departure.leaveAll is monadic for CR 800.4a's fourth clause, which is why
   -- this is a statement rather than another binding in the `let`.

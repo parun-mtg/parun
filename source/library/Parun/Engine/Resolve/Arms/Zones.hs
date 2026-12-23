@@ -1795,7 +1795,9 @@ mill settle resolving source controller legal (Mill.MkMill ref quantity mTally m
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
       -- An illegal slot (CR 608.2b) or a reference naming nobody mills nothing.
-      millers = Slots.playerRefPlayers legal resolving source controller gs ref
+      -- In APNAP order (CR 616.1): the scenario
+      -- cr-616-1-two-players-mills-are-replaced-in-turn-order proves it.
+      millers = Replacement.bySeat gs Just (Slots.playerRefPlayers legal resolving source controller gs ref)
       -- The number each miller is INSTRUCTED to mill, before CR 614.1a has had a
       -- say and before CR 701.17b's library is looked at. PER MILLER
       -- (evaluateForRecipient), off the one pre-effect `gs`, so a seat milling
@@ -2414,7 +2416,9 @@ gainLife settle resolving source controller legal (PlayerQuantity.MkPlayerQuanti
       named = Slots.playerRefPlayers legal resolving source controller gs ref
       -- A player PlayerRef.Together names twice gains twice as much as ONE
       -- event (Angel of Destiny's ruling), not twice.
-      gainers = ListUtils.nubOrd named
+      -- In APNAP order (CR 616.1): the scenario
+      -- cr-616-1-two-players-life-gains-are-replaced-in-turn-order proves it.
+      gainers = Replacement.bySeat gs Just (ListUtils.nubOrd named)
       times pid = toInteger (Foldable.length (filter (== pid) named))
   Event.simultaneously . Foldable.for_ gainers $ \pid ->
     case fmap (* times pid) (Common.evaluateForRecipient viewOf context gs resolving source pid quantity) of

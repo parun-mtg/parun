@@ -1564,7 +1564,7 @@ withinOffer prompt chosen = case prompt of
   Prompt.Type.ChooseRoom _ _ _ rooms -> Foldable.elem chosen rooms
   Prompt.Type.ChooseHalf _ _ _ names -> Foldable.elem chosen names
   Prompt.Type.ChooseWord _ _ _ offered -> Foldable.elem chosen offered
-  Prompt.Type.ChooseLegend _ _ objects -> Foldable.elem chosen objects
+  Prompt.Type.ChooseLegend _ _ objects _ -> Foldable.elem chosen objects
   Prompt.Type.ChooseAttackTarget _ _ _ targets -> Foldable.elem chosen targets
   Prompt.Type.ChooseEnlist _ _ _ objects -> Foldable.all (\y -> Foldable.elem y objects) chosen
   Prompt.Type.ChooseEncode _ _ _ objects -> Foldable.all (\y -> Foldable.elem y objects) chosen
@@ -1581,7 +1581,7 @@ withinOffer prompt chosen = case prompt of
   Prompt.Type.ChooseCardType _ _ _ types -> Foldable.elem chosen types
   Prompt.Type.ChooseColor _ _ _ colors -> Foldable.elem chosen colors
   Prompt.Type.ChooseDesignation _ _ _ sectors -> Foldable.elem chosen sectors
-  Prompt.Type.ChooseProtector _ _ _ players -> Foldable.elem chosen players
+  Prompt.Type.ChooseProtector _ _ _ players _ -> Foldable.elem chosen players
   Prompt.Type.ChooseActivePlayer _ _ players -> Foldable.elem chosen players
   Prompt.Type.ChooseExilesFromGraveyard _ _ _ cards _ -> Foldable.all (\y -> Foldable.elem y cards) chosen
   Prompt.Type.ChooseMaterials _ _ _ objects _ _ -> Foldable.all (\y -> Foldable.elem y objects) chosen

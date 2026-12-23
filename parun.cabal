@@ -3102,6 +3102,7 @@ library
     Parun.Types.CharacteristicColors
     Parun.Types.CharacteristicPT
     Parun.Types.Check
+    Parun.Types.CheckAnswer
     Parun.Types.ChoiceDistinct
     Parun.Types.ChoiceOfCounters
     Parun.Types.ChoiceOrdinal
