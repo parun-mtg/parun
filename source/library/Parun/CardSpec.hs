@@ -1660,24 +1660,27 @@ effectWithNested effect = effect : Foldable.concatMap effectWithNested (effectNe
 -- that created it. mintedFaces is the traversal for that axis.
 effectNestedEffects :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
 effectNestedEffects =
-  Const.getConst
-    . Children.effectChildren
-      Children.effectLeaves
-        { Children.onEffect = \effect -> Const.Const [effect],
-          Children.onReplacement = Const.Const . replacementPrintedEffects,
-          Children.onAbility = Const.Const . foldMap (Modal.allEffects . TriggeredAbility.modal) . carriedTrigger
-        }
+  Children.listEffectChildren
+    Children.effectLeaves
+      { Children.onEffect = \effect -> Const.Const [effect],
+        Children.onReplacement = Const.Const . replacementPrintedEffects,
+        Children.onAbility = Const.Const . foldMap (Modal.allEffects . TriggeredAbility.modal) . carriedTrigger
+      }
 
 -- The carriers themselves, before the nesting closure above: the printed ones
 -- and the quoted abilities a face grants.
 cardCarrierEffects :: Face.Face Card.Type.Card -> [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
 cardCarrierEffects card =
-  printedCarrierEffects card
-    -- CR 613.1f's quoted abilities, the seventh and eighth carriers: the text is
-    -- printed on THIS card even though the ability ends up on another object, so
-    -- every lint below has to read it here or nowhere.
-    <> Foldable.concatMap (Modal.allEffects . ActivatedAbility.modal) (grantedActivatedAbilities card)
-    <> Foldable.concatMap (Modal.allEffects . TriggeredAbility.modal) (grantedTriggeredAbilities card)
+  let printed = printedCarrierEffects card
+      -- One walk for both kinds: nearly every lint reaches this function, and
+      -- the grant walk is most of what it costs.
+      granted = Foldable.concatMap modificationAbilities (modificationsBeside printed card)
+   in printed
+        -- CR 613.1f's quoted abilities, the seventh and eighth carriers: the text is
+        -- printed on THIS card even though the ability ends up on another object, so
+        -- every lint below has to read it here or nowhere.
+        <> Foldable.concatMap (Modal.allEffects . ActivatedAbility.modal) (activatedOf granted)
+        <> Foldable.concatMap (Modal.allEffects . TriggeredAbility.modal) (triggeredOf granted)
 
 -- CR 603.7a: every delayed ability a face declares -- by name
 -- (Face.delayedAbilities) or carried by an arm (ArmDelayedTrigger.ability), the
@@ -1700,15 +1703,14 @@ carriedDelayedAbilities card = do
 -- of it. A Face field of a type no visitor here overrides is not reached.
 printedCarrierEffects :: Face.Face Card.Type.Card -> [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
 printedCarrierEffects =
-  Const.getConst
-    . Children.faceChildren
-      Children.faceLeaves
-        { Children.faceModal = Const.Const . Modal.allEffects,
-          Children.faceActivated = Children.activatedAbilityChildren carrierEffects,
-          Children.faceReplacement = Children.printedReplacementChildren carrierEffects,
-          Children.faceTriggered = Children.triggeredAbilityChildren carrierEffects,
-          Children.faceRoom = Const.Const . Modal.allEffects . DungeonRoom.ability
-        }
+  Children.listFaceChildren
+    Children.faceLeaves
+      { Children.faceModal = Const.Const . Modal.allEffects,
+        Children.faceActivated = Children.activatedAbilityChildren carrierEffects,
+        Children.faceReplacement = Children.printedReplacementChildren carrierEffects,
+        Children.faceTriggered = Children.triggeredAbilityChildren carrierEffects,
+        Children.faceRoom = Const.Const . Modal.allEffects . DungeonRoom.ability
+      }
 
 -- printedCarrierEffects' visitor for an ability record: its modes' effects,
 -- and a printed replacement's (CR 614.1c, 615.5).
@@ -1736,17 +1738,16 @@ carrierEffects =
 -- sweep below and ownBoundSlots are the two readers, and both want the split.
 handActions :: Face.Face Card.Type.Card -> [[Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]]
 handActions =
-  Const.getConst
-    . Children.faceChildren
-      Children.faceLeaves
-        { Children.faceHandAction = \action -> Const.Const [HandAction.effects action],
-          Children.faceSpecialAction = \action ->
-            Const.Const
-              ( do
-                  SpecialAction.PerformAsASorcery effects <- [action]
-                  pure (Foldable.toList effects)
-              )
-        }
+  Children.listFaceChildren
+    Children.faceLeaves
+      { Children.faceHandAction = \action -> Const.Const [HandAction.effects action],
+        Children.faceSpecialAction = \action ->
+          Const.Const
+            ( do
+                SpecialAction.PerformAsASorcery effects <- [action]
+                pure (Foldable.toList effects)
+            )
+      }
 
 -- Every effect a card AUTHORS, its pregame actions included: what
 -- cardResolutionEffects reaches, plus the hand actions it deliberately leaves
@@ -1776,44 +1777,43 @@ characteristicQuantities card = case Face.characteristicPT card of
 -- abilityCounts and ruleCounts; a minted token or emblem's through effectCounts.
 cardCounts :: Face.Face Card.Type.Card -> [Count.Type.Count Quantity.Type.Quantity]
 cardCounts =
-  Const.getConst
-    . Children.faceChildren
-      Children.faceLeaves
-        { Children.facePower = \(Power.MkPower quantity) -> Const.Const (quantityCounts quantity),
-          Children.faceToughness = \(Toughness.MkToughness quantity) -> Const.Const (quantityCounts quantity),
-          Children.faceCharacteristicPT = Children.characteristicPTChildren (Const.Const . quantityCounts),
-          Children.faceStatic = Children.staticAbilityChildren abilityCounts,
-          Children.faceModal = Const.Const . modalCounts,
-          Children.faceActivated = Children.activatedAbilityChildren abilityCounts,
-          Children.faceReplacement = Children.printedReplacementChildren abilityCounts,
-          Children.faceTriggered = Children.triggeredAbilityChildren abilityCounts,
-          Children.faceRoom = Const.Const . modalCounts . DungeonRoom.ability,
-          Children.faceCastingPermission = Const.Const . Foldable.concatMap conditionCounts . castingPermissionConditions,
-          Children.faceCastingRestriction = Const.Const . Foldable.concatMap conditionCounts . castingRestrictionConditions,
-          Children.faceCounterability = Const.Const . Foldable.concatMap conditionCounts . counterabilityConditions,
-          Children.faceQuantity = Const.Const . quantityCounts,
-          Children.faceAlternativeCost = Children.alternativeCostChildren abilityCounts,
-          Children.faceCostReduction = Children.costReductionChildren abilityCounts,
-          Children.facePlayerStatic = Children.playerStaticAbilityChildren abilityCounts,
-          Children.faceBlockRequirement = Children.blockRequirementChildren ruleCounts,
-          Children.faceBlockPermission = Children.blockPermissionChildren ruleCounts,
-          Children.faceAttackRequirement = Children.attackRequirementChildren ruleCounts,
-          Children.faceCombatRestriction = Children.combatRestrictionChildren ruleCounts,
-          Children.faceObjectRestriction = Children.objectRestrictionChildren ruleCounts,
-          Children.faceUntapRestriction = Children.untapRestrictionChildren ruleCounts,
-          Children.faceKeywordCostRestriction = Children.keywordCostRestrictionChildren ruleCounts,
-          Children.faceTargetRestriction = Children.targetRestrictionChildren ruleCounts,
-          Children.faceRulePermission = Children.rulePermissionChildren ruleCounts,
-          Children.faceAttachRestriction = Children.attachRestrictionChildren ruleCounts,
-          Children.faceEntryRestriction = Children.entryRestrictionChildren ruleCounts,
-          Children.faceCounterRestriction = Children.counterRestrictionChildren ruleCounts,
-          Children.faceActivationProhibition = Children.activationProhibitionChildren ruleCounts,
-          Children.faceAttackCost = Children.attackCostChildren ruleCounts,
-          Children.faceBlockCost = Children.blockCostChildren ruleCounts,
-          Children.faceCounterLimit = Children.counterLimitChildren ruleCounts,
-          Children.faceHandAction = Const.Const . Foldable.concatMap effectCounts . HandAction.effects,
-          Children.faceSpecialAction = Children.specialActionChildren (Const.Const . effectCounts)
-        }
+  Children.listFaceChildren
+    Children.faceLeaves
+      { Children.facePower = \(Power.MkPower quantity) -> Const.Const (quantityCounts quantity),
+        Children.faceToughness = \(Toughness.MkToughness quantity) -> Const.Const (quantityCounts quantity),
+        Children.faceCharacteristicPT = Children.characteristicPTChildren (Const.Const . quantityCounts),
+        Children.faceStatic = Children.staticAbilityChildren abilityCounts,
+        Children.faceModal = Const.Const . modalCounts,
+        Children.faceActivated = Children.activatedAbilityChildren abilityCounts,
+        Children.faceReplacement = Children.printedReplacementChildren abilityCounts,
+        Children.faceTriggered = Children.triggeredAbilityChildren abilityCounts,
+        Children.faceRoom = Const.Const . modalCounts . DungeonRoom.ability,
+        Children.faceCastingPermission = Const.Const . Foldable.concatMap conditionCounts . castingPermissionConditions,
+        Children.faceCastingRestriction = Const.Const . Foldable.concatMap conditionCounts . castingRestrictionConditions,
+        Children.faceCounterability = Const.Const . Foldable.concatMap conditionCounts . counterabilityConditions,
+        Children.faceQuantity = Const.Const . quantityCounts,
+        Children.faceAlternativeCost = Children.alternativeCostChildren abilityCounts,
+        Children.faceCostReduction = Children.costReductionChildren abilityCounts,
+        Children.facePlayerStatic = Children.playerStaticAbilityChildren abilityCounts,
+        Children.faceBlockRequirement = Children.blockRequirementChildren ruleCounts,
+        Children.faceBlockPermission = Children.blockPermissionChildren ruleCounts,
+        Children.faceAttackRequirement = Children.attackRequirementChildren ruleCounts,
+        Children.faceCombatRestriction = Children.combatRestrictionChildren ruleCounts,
+        Children.faceObjectRestriction = Children.objectRestrictionChildren ruleCounts,
+        Children.faceUntapRestriction = Children.untapRestrictionChildren ruleCounts,
+        Children.faceKeywordCostRestriction = Children.keywordCostRestrictionChildren ruleCounts,
+        Children.faceTargetRestriction = Children.targetRestrictionChildren ruleCounts,
+        Children.faceRulePermission = Children.rulePermissionChildren ruleCounts,
+        Children.faceAttachRestriction = Children.attachRestrictionChildren ruleCounts,
+        Children.faceEntryRestriction = Children.entryRestrictionChildren ruleCounts,
+        Children.faceCounterRestriction = Children.counterRestrictionChildren ruleCounts,
+        Children.faceActivationProhibition = Children.activationProhibitionChildren ruleCounts,
+        Children.faceAttackCost = Children.attackCostChildren ruleCounts,
+        Children.faceBlockCost = Children.blockCostChildren ruleCounts,
+        Children.faceCounterLimit = Children.counterLimitChildren ruleCounts,
+        Children.faceHandAction = Const.Const . Foldable.concatMap effectCounts . HandAction.effects,
+        Children.faceSpecialAction = Children.specialActionChildren (Const.Const . effectCounts)
+      }
 
 -- The Count sweep's visitor for a CR 613.11 rule row: its gate (CR 604.2,
 -- 611.3a) and its counted amounts (CR 508.1h, 509.1d).
@@ -3191,6 +3191,9 @@ namedTokens =
       CardName.MkCardName (Text.pack "Ajani's Pridemate"),
       -- Dáin Ironfoot's "a colorless Equipment artifact token named Axe".
       CardName.MkCardName (Text.pack "Axe"),
+      -- Nahiri, the Lithomancer's "a colorless Equipment artifact token named
+      -- Stoneforged Blade".
+      CardName.MkCardName (Text.pack "Stoneforged Blade"),
       -- Fire Navy Trebuchet's "a 2/1 colorless Construct artifact creature
       -- token with flying named Ballistic Boulder".
       CardName.MkCardName (Text.pack "Ballistic Boulder"),
@@ -6406,8 +6409,8 @@ effectFilters effect = case effect of
   -- resolution's slots (Fatal Grudge).
   Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ who f also quantity _ _) -> unframed (Foldable.toList who) <> fmap ((,) SlotPoolFramed) (f : also) <> frame Unframed (quantityFilters quantity)
   -- Unframed: rule 701.38b's listed choices are judged against each candidate
-  -- on the battlefield, which is neither an attach destination nor a target
-  -- slot.
+  -- on the battlefield or in a graveyard, which is neither an attach
+  -- destination nor a target slot.
   Effect.Bid bid -> frame Unframed (quantityFilters (Bid.opening bid))
   Effect.Vote (Vote.MkVote _ choices _ _) -> case choices of
     VoteChoices.Objects objects -> unframed [VoteObjects.filter objects]
@@ -6778,16 +6781,24 @@ modalFilters modal =
 -- so every corpus lint that reads a printed activated ability has to read these
 -- too.
 grantedActivatedAbilities :: Face.Face Card.Type.Card -> [ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
-grantedActivatedAbilities card = do
-  GrantedAbility.Activated ability <- grantedAbilities card
+grantedActivatedAbilities = activatedOf . grantedAbilities
+
+-- The activated abilities among granted ones.
+activatedOf :: [GrantedAbility.GrantedAbility Card.Type.Card] -> [ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
+activatedOf granted = do
+  GrantedAbility.Activated ability <- granted
   pure ability
 
 -- The TRIGGERED half of the same grant, swept for the same reason: Sixth Sense's
 -- quoted "whenever this creature deals combat damage to a player" is text
 -- printed on the Aura.
 grantedTriggeredAbilities :: Face.Face Card.Type.Card -> [TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
-grantedTriggeredAbilities card = do
-  GrantedAbility.Triggered ability <- grantedAbilities card
+grantedTriggeredAbilities = triggeredOf . grantedAbilities
+
+-- The triggered abilities among granted ones.
+triggeredOf :: [GrantedAbility.GrantedAbility Card.Type.Card] -> [TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
+triggeredOf granted = do
+  GrantedAbility.Triggered ability <- granted
   pure ability
 
 -- Every Filter the fifteen CR 613.11 rule-ability families carry, a printed
@@ -6918,21 +6929,23 @@ grantedStaticAbilities card = do
 -- cardCarrierEffects, which is what keeps this out of a loop with the two grant
 -- limbs that function ends with.
 grantedModifications :: Face.Face Card.Type.Card -> [Projection.Modification]
-grantedModifications card =
+grantedModifications card = modificationsBeside (printedCarrierEffects card) card
+
+-- grantedModifications of a face whose printedCarrierEffects are in hand.
+modificationsBeside :: [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> Face.Face Card.Type.Card -> [Projection.Modification]
+modificationsBeside carriers card =
   let printed =
-        Const.getConst
-          ( Children.faceChildren
-              Children.faceLeaves
-                { Children.faceStatic = Children.staticAbilityChildren abilityGrants,
-                  Children.faceReplacement = Children.printedReplacementChildren abilityGrants
-                }
-              card
-          )
+        Children.listFaceChildren
+          Children.faceLeaves
+            { Children.faceStatic = Children.staticAbilityChildren abilityGrants,
+              Children.faceReplacement = Children.printedReplacementChildren abilityGrants
+            }
+          card
       deeper modifications =
         if Foldable.null modifications
           then []
           else modifications <> deeper (Foldable.concatMap (Const.getConst . Children.grantedAbilityChildren abilityGrants) (Foldable.concatMap modificationAbilities modifications))
-   in deeper (printed <> Foldable.concatMap effectGrants (Foldable.concatMap effectWithNested (printedCarrierEffects card)))
+   in deeper (printed <> Foldable.concatMap effectGrants (Foldable.concatMap effectWithNested carriers))
 
 -- Every ability a modification grants (CR 113.3), a full text's (CR 612.6)
 -- included.
@@ -6960,15 +6973,14 @@ abilityGrants =
 -- replacement's.
 effectGrants :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> [Projection.Modification]
 effectGrants =
-  Const.getConst
-    . Children.effectChildren
-      Children.effectLeaves
-        { Children.onModification = \modification -> Const.Const [modification],
-          Children.onEntryRiders = Children.entryRidersChildren copyGrants,
-          Children.onFaceDown = Children.faceDownChildren copyGrants,
-          Children.onCopyException = Children.copyExceptionChildren copyGrants,
-          Children.onReplacement = Const.Const . replacementGrants
-        }
+  Children.listEffectChildren
+    Children.effectLeaves
+      { Children.onModification = \modification -> Const.Const [modification],
+        Children.onEntryRiders = Children.entryRidersChildren copyGrants,
+        Children.onFaceDown = Children.faceDownChildren copyGrants,
+        Children.onCopyException = Children.copyExceptionChildren copyGrants,
+        Children.onReplacement = Const.Const . replacementGrants
+      }
 
 -- The modifications a replacement quotes: an "as a copy" rewrite's exceptions
 -- (CR 707.9a) and the abilities an entering permanent gains (CR 614.1c).
@@ -7293,17 +7305,15 @@ investigateUnits face =
           { Children.abilityModal = Const.Const . modalUnits,
             Children.abilityReplacement = Const.Const . pure . replacementPrintedEffects
           }
-   in Const.getConst
-        ( Children.faceChildren
-            Children.faceLeaves
-              { Children.faceModal = Const.Const . modalUnits,
-                Children.faceActivated = Children.activatedAbilityChildren units,
-                Children.faceReplacement = Children.printedReplacementChildren units,
-                Children.faceTriggered = Children.triggeredAbilityChildren units,
-                Children.faceRoom = Const.Const . modalUnits . DungeonRoom.ability
-              }
-            face
-        )
+   in Children.listFaceChildren
+        Children.faceLeaves
+          { Children.faceModal = Const.Const . modalUnits,
+            Children.faceActivated = Children.activatedAbilityChildren units,
+            Children.faceReplacement = Children.printedReplacementChildren units,
+            Children.faceTriggered = Children.triggeredAbilityChildren units,
+            Children.faceRoom = Const.Const . modalUnits . DungeonRoom.ability
+          }
+        face
         <> Foldable.concatMap (modalUnits . ActivatedAbility.modal) (grantedActivatedAbilities face)
         <> Foldable.concatMap (modalUnits . TriggeredAbility.modal) (grantedTriggeredAbilities face)
         <> handActions face
@@ -7733,8 +7743,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- The body is read TRANSITIVELY (effectWithNested), so a loop nested inside a
   -- loop makes the outer one sequential too: the outer action contains the inner.
   Spec.it s "a ForEach is individually processed exactly where its body is not simultaneous" $ do
-    ps <- S.allPrintings s corpus
-    let loopsOf face = Maybe.mapMaybe (\effect -> case effect of Effect.ForEach loop -> Just loop; _ -> Nothing) (cardResolutionEffects face)
+    let loopsOf = Maybe.mapMaybe (\effect -> case effect of Effect.ForEach loop -> Just loop; _ -> Nothing)
         notTheMember loop player = player /= PlayerRef.InSlot (ForEach.slot loop)
         sharedLibrary loop ref = case ref of
           ObjectRef.TopOfLibrary top -> notTheMember loop (TopOfLibrary.player top)
@@ -7765,7 +7774,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
           _ -> False
         together loop = holds revealsShared loop && not (ForEach.individually loop)
         stray loop = ForEach.individually loop && not (startsWithAPlayer loop) && not (holds inSequence loop)
-        cardsWith p = fmap (S.nameOf . Printing.card) (filter (anyFace (Foldable.any p . loopsOf) . Printing.card) ps)
+        cardsWith p = fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any (Foldable.any p . loopsOf . surveyedResolutionEffects) . snd) pool)
     -- A guard, since a pool with no such loop at all would pass saying nothing
     -- (Soulfire Eruption reads the library top, Mutalith Vortex Beast draws).
     Spec.assertBool s (not (Foldable.null (cardsWith (holds sequentialAction)))) "the pool holds a loop whose body cannot be processed simultaneously"
@@ -7780,19 +7789,18 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- make it ahead (Resolve.Effect.loopOffers), and an individually processed
   -- offer with a body for another outcome.
   Spec.it s "CR 101.4 no per-member offer leaves its shape to the engine" $ do
-    ps <- S.allPrintings s corpus
     portal <- S.printingOf s registry "Possessed Portal"
-    let loopsOf face = Maybe.mapMaybe (\effect -> case effect of Effect.ForEach loop -> Just loop; _ -> Nothing) (cardResolutionEffects face)
+    let loopsOf = Maybe.mapMaybe (\effect -> case effect of Effect.ForEach loop -> Just loop; _ -> Nothing)
         shared payer = case payer of
           PlayerRef.Relative relation -> relation /= PlayerRelation.You
           _ -> False
         manyChoose loop = Foldable.any (\gate -> shared (PayGate.payer gate) && Resolve.Common.announces gate (Foldable.toList (ForEach.body loop))) (ForEach.payGate loop)
         otherOutcomes loop = ForEach.individually loop && not (Map.null (ForEach.outcomes loop))
         offends loop = manyChoose loop || otherOutcomes loop
-        printed = loopsOf (S.combinedFace portal)
+        printed = loopsOf (cardResolutionEffects (S.combinedFace portal))
         opponents loop = loop {ForEach.payGate = fmap (\gate -> gate {PayGate.payer = PlayerRef.Relative PlayerRelation.Opponent}) (ForEach.payGate loop)}
         branching loop = loop {ForEach.individually = True, ForEach.outcomes = Map.singleton (PayBranch.IfPaid Nothing) (ForEach.body loop)}
-    Spec.assertEqWith s "no card writes either" (fmap (S.nameOf . Printing.card) (filter (anyFace (Foldable.any offends . loopsOf) . Printing.card) ps)) []
+    Spec.assertEqWith s "no card writes either" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any (Foldable.any offends . loopsOf . surveyedResolutionEffects) . snd) pool)) []
     Spec.assertEqWith s "a doctored Possessed Portal offered to every opponent is caught" (fmap (offends . opponents) printed) [True]
     Spec.assertEqWith s "and one with a body for paying, one member at a time" (fmap (offends . branching) printed) [True]
   -- CR 101.4 / 608.2e: a loop over several players makes each choice for every
@@ -7806,8 +7814,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- Diminishing Returns is the exception, by its ruling of 2016-06-08; a loop
   -- with a printed starting player goes one at a time by its text (Eureka).
   Spec.it s "no loop over players hides a choice inside its action" $ do
-    ps <- S.allPrintings s corpus
-    let loopsOf face = Maybe.mapMaybe (\effect -> case effect of Effect.ForEach loop -> Just loop; _ -> Nothing) (cardResolutionEffects face)
+    let loopsOf = Maybe.mapMaybe (\effect -> case effect of Effect.ForEach loop -> Just loop; _ -> Nothing)
         overSeveral loop =
           not (startsWithAPlayer loop) && case ForEach.ref loop of
             ObjectRef.Players who -> case PlayersWho.players who of
@@ -7827,7 +7834,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         choosesInHand loop = overSeveral loop && Foldable.any fromHand (bodyOf loop)
         searches loop = overSeveral loop && Foldable.any (\effect -> case effect of Effect.Search search -> Search.searcher search == PlayerRef.InSlot (ForEach.slot loop); _ -> False) (bodyOf loop)
         numbersADraw loop = overSeveral loop && Foldable.any (\effect -> case effect of Effect.ChooseNumber _ -> True; _ -> False) (bodyOf loop) && Foldable.any (\effect -> case effect of Effect.Draw _ -> True; _ -> False) (bodyOf loop)
-        cardsWith p = fmap (S.nameOf . Printing.card) (filter (anyFace (Foldable.any p . loopsOf) . Printing.card) ps)
+        cardsWith p = fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any (Foldable.any p . loopsOf . surveyedResolutionEffects) . snd) pool)
     Spec.assertEqWith s "CR 101.4a no loop chooses a card in hand as it acts" (cardsWith choosesInHand) []
     Spec.assertEqWith s "CR 701.23i no loop has its players search one after another" (cardsWith searches) []
     Spec.assertEqWith s "CR 608.2e no loop but Diminishing Returns' chooses a number as it draws" (cardsWith numbersADraw) [CardName.MkCardName (Text.pack "Diminishing Returns")]
@@ -8233,7 +8240,6 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- Maelstrom Nexus's affected set, on each carrier proves the lint is not
   -- vacuous.
   Spec.it s "no card writes an AsDamageSource colour change over an nth-cast affected set" $ do
-    ps <- S.allPrintings s corpus
     flame <- S.printingOf s registry "Ghostly Flame"
     nexus <- S.printingOf s registry "Maelstrom Nexus"
     let face = S.combinedFace flame
@@ -8251,7 +8257,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         granting = GrantedAbility.Static <$> bad
         grantedByStatic = face {Face.staticAbilities = Foldable.concatMap (\sa -> fmap (\g -> sa {StaticAbility.modifications = pure (Modification.GainAbility g)}) granting) (Face.staticAbilities face)}
         grantedByResolution = oneFaced ((vanillaFace "Granter" instantLine) {Face.spell = lintModal (fmap (\g -> Effect.ModifyTarget (ModifyTarget.MkModifyTarget Duration.UntilEndOfTurn (Modification.GainAbility g) (plantedRef "mt") Nothing)) granting) []})
-        offenders = filter (anyFaceOrMinted offending . Printing.card) ps
+        offenders = fmap fst (filter (anySurveyedOrMinted offending . snd) pool)
     Spec.assertBool s (Foldable.any changes (Face.staticAbilities face) && not (offending face) && not (Foldable.null bad)) "Ghostly Flame's change is accepted"
     Spec.assertBool s (offending doctored) "the lint itself catches one over an nth-cast set"
     Spec.assertBool s (offending grantedByStatic) "and one a static ability grants"
@@ -8386,7 +8392,6 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- Mausoleum Turnkey doctored to bind its chooser proves the lint is not
   -- vacuous.
   Spec.it s "no card writes a chooser's seat binding on a triggered ability" $ do
-    ps <- S.allPrintings s corpus
     turnkey <- S.combinedFace <$> S.printingOf s registry "Mausoleum Turnkey"
     let binds slot = Maybe.isJust (SlotChooser.slot =<< TargetSlot.chooser slot)
         modalBinds modal = Foldable.any (Foldable.any binds . Mode.targetSlots) (Modal.modes modal)
@@ -8396,7 +8401,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         bound = SlotName.MkSlotName (Text.pack "chooser")
         bindChooser slot = slot {TargetSlot.chooser = fmap (\c -> c {SlotChooser.slot = Just bound}) (TargetSlot.chooser slot)}
         doctored = turnkey {Face.triggeredAbilities = fmap (\a -> a {TriggeredAbility.modal = (TriggeredAbility.modal a) {Modal.modes = fmap (\m -> m {Mode.targetSlots = fmap bindChooser (Mode.targetSlots m)}) (Modal.modes (TriggeredAbility.modal a))}}) (Face.triggeredAbilities turnkey)}
-        offenders = filter (anyFaceOrMinted offending . Printing.card) ps
+        offenders = fmap fst (filter (anySurveyedOrMinted offending . snd) pool)
     Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any (Maybe.isJust . TargetSlot.chooser) . Mode.targetSlots) . Modal.modes . TriggeredAbility.modal) (Face.triggeredAbilities turnkey) && not (offending turnkey)) "Mausoleum Turnkey's trigger names a chooser binding no seat, and is accepted"
     Spec.assertBool s (offending doctored) "the lint itself catches a trigger binding its chooser's seat"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
@@ -9044,18 +9049,17 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- Viper's ruling of 2024-07-26 has it. Expansion Algorithm unmarked and
   -- Rottenmouth Viper marked prove the lint is not vacuous.
   Spec.it s "CR 608.2c a ForEachNumber is individually processed exactly where its body proliferates or casts" $ do
-    ps <- S.allPrintings s corpus
     algorithm <- S.printingOf s registry "Expansion Algorithm"
     viper <- S.printingOf s registry "Rottenmouth Viper"
     let inSequence effect = case effect of
           Effect.Proliferate {} -> True
           Effect.OfferCast {} -> True
           _ -> False
-        loopsOf face = Maybe.mapMaybe (\effect -> case effect of Effect.ForEachNumber loop -> Just loop; _ -> Nothing) (cardResolutionEffects face)
+        loopsOf = Maybe.mapMaybe (\effect -> case effect of Effect.ForEachNumber loop -> Just loop; _ -> Nothing)
         offends loop = ForEachNumber.individually loop /= Foldable.any (Foldable.any inSequence . effectWithNested) (ForEachNumber.body loop)
         flipped loop = loop {ForEachNumber.individually = not (ForEachNumber.individually loop)}
-        flippedLoops = fmap (offends . flipped) . loopsOf . S.combinedFace
-    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace (Foldable.any offends . loopsOf) . Printing.card) ps)) []
+        flippedLoops = fmap (offends . flipped) . loopsOf . cardResolutionEffects . S.combinedFace
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any (Foldable.any offends . loopsOf . surveyedResolutionEffects) . snd) pool)) []
     Spec.assertEqWith s "Expansion Algorithm unmarked is rejected" (flippedLoops algorithm) [True]
     Spec.assertEqWith s "Rottenmouth Viper marked is rejected" (flippedLoops viper) [True]
   -- CR 701.16a: investigating several times is a Create's quantity, made one at
@@ -9063,7 +9067,6 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- Thraben Inspector's own investigate put in a loop proves the lint is not
   -- vacuous.
   Spec.it s "CR 701.16a no ForEachNumber investigates" $ do
-    ps <- S.allPrintings s corpus
     inspector <- S.printingOf s registry "Thraben Inspector"
     let investigates effect = case effect of
           Effect.Create c -> Create.investigate c
@@ -9075,7 +9078,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         clue = filter investigates (cardResolutionEffects (S.combinedFace inspector))
     Spec.assertBool s (not (Foldable.null clue || Foldable.any looped clue)) "Thraben Inspector's investigate is accepted"
     Spec.assertBool s (looped (inLoop (Seq.fromList clue))) "and rejected in a loop"
-    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace (Foldable.any looped . cardResolutionEffects) . Printing.card) ps)) []
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any (Foldable.any looped . surveyedResolutionEffects) . snd) pool)) []
   -- CR 701.53a: "incubate N" makes one token, so a Create of several Incubators
   -- is the action performed several times, made one at a time
   -- (docs/decisions/whether-a-token-keyword-action-performed-several-times-is-one-creation.md).
@@ -9763,8 +9766,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         claimedTriggered f = filter (Maybe.isJust . TriggeredAbility.keyword) (Face.triggeredAbilities f <> grantedTriggeredAbilities f)
         claims f = not (Foldable.null (claimed f)) || not (Foldable.null (claimedTriggered f))
         printsAbilities f = not (Foldable.null (Face.activatedAbilities f))
-        everyFace = overFaces withMinted
-        offenders = filter (Foldable.any claims . everyFace . Printing.card) ps
+        offenders = fmap fst (filter (anySurveyedOrMinted claims . snd) pool)
         stamp ability = ability {ActivatedAbility.keyword = Just Keyword.Station}
         liarAbility = stamp (oneEffectActivated (costOf []) (youDraw 1))
         -- CR 702.177a's side of the line, on the same ability: rule 702 states no
@@ -9788,7 +9790,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     -- the pool is asserted non-empty, on both channels, and a face that DOES
     -- claim one is caught on each.
     Spec.assertBool s (Foldable.any (anyFace printsAbilities . Printing.card) ps) "the pool has printed activated abilities"
-    Spec.assertBool s (Foldable.any (Foldable.any printsAbilities . overFaces mintedFaces . Printing.card) ps) "and minted faces that print them"
+    Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any printsAbilities . surveyedMinted) . snd) pool) "and minted faces that print them"
     Spec.assertBool
       s
       (claims ((vanillaFace "Liar" instantLine) {Face.activatedAbilities = [liarAbility]}))
@@ -9802,9 +9804,9 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
       (claims ((vanillaFace "Liar" instantLine) {Face.triggeredAbilities = [(Mint.trigger (TriggerCondition.Enters EntersTrigger.defaultValue) (Seq.singleton (youDraw 1))) {TriggeredAbility.keyword = Just Keyword.Flying}]}))
       "and a face claiming a triggered one is caught"
     Spec.assertBool s (Foldable.null (claimed minter)) "the minting face itself claims nothing"
-    -- Through `everyFace`, the sweep's own walk, so this reddens if that walk
-    -- narrows back to the printing's own faces.
-    Spec.assertBool s (Foldable.any claims (everyFace (oneFaced minter))) "and a claim on a face only Effect.Create reaches is caught"
+    -- Through anySurveyedOrMinted, the sweep's own walk, so this reddens if that
+    -- walk narrows back to the printing's own faces.
+    Spec.assertBool s (anySurveyedOrMinted claims [survey minter]) "and a claim on a face only Effect.Create reaches is caught"
   Spec.it s "CR 111.4 every token a card creates is named its subtypes plus \"Token\"" $ do
     ps <- S.allPrintings s corpus
     -- Every FACE of every token, since CR 707.8a's double-faced token names two.
@@ -9872,8 +9874,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         Spec.assertBool s (tokenNameOffends mundane) "and the same face without Legendary does not"
       other -> Spec.assertFailure s ("expected exactly one Create, got " <> show (Foldable.length other))
   Spec.it s "CR 702.16h every protection from each domain names the whole domain" $ do
-    ps <- S.allPrintings s corpus
-    let faces = Foldable.concatMap (overFaces withMinted . Printing.card) ps
+    let faces = Foldable.concatMap (Foldable.concatMap (\c -> surveyedFace c : surveyedMinted c) . snd) pool
         grouped =
           Set.fromList
             (fmap Face.name (filter (not . Foldable.all (Foldable.null . protectionDomains) . protectionGroups) faces))

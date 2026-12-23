@@ -1,0 +1,108 @@
+{
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Stormsurge Kraken",
+      "label": "kraken",
+      "ready": true
+     }
+    ],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Hill Giant",
+      "label": "giant",
+      "ready": true
+     }
+    ],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "description": "CR 611.3a: without your commander, Stormsurge Kraken has neither the bonus nor the trigger",
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$kraken",
+     "power": 5,
+     "toughness": 5
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "Attack": [
+     "$kraken"
+    ]
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareBlockers",
+   "player": "bob",
+   "do": {
+    "Block": {
+     "$giant": [
+      "$kraken"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "EndOfCombat",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Island",
+     "count": 0,
+     "player": "alice",
+     "zone": "Hand"
+    }
+   }
+  }
+ ]
+}

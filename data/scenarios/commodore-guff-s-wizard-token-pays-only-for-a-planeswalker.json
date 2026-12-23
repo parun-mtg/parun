@@ -1,0 +1,161 @@
+{
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Commodore Guff",
+      "label": "guff",
+      "counters": [
+       {
+        "key": {
+         "type": "Loyalty"
+        },
+        "value": 5
+       }
+      ]
+     },
+     {
+      "card": "Island",
+      "label": "i1",
+      "ready": true
+     },
+     {
+      "card": "Island",
+      "label": "i2",
+      "ready": true
+     }
+    ],
+    "hand": [
+     {
+      "card": "Shock",
+      "label": "shock"
+     },
+     {
+      "card": "Jace Beleren",
+      "label": "jace"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "description": "CR 106.6: the Wizard token's mana casts a planeswalker spell and nothing else",
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$guff",
+     "ability": 0
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Wizard Token",
+     "count": 1,
+     "player": "alice",
+     "zone": "Battlefield"
+    }
+   }
+  },
+  {
+   "turn": 3,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "refuse": {
+    "Cast": {
+     "object": "$shock",
+     "targets": [
+      "$bob"
+     ],
+     "mana": [
+      "Wizard Token"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 3,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$jace",
+     "mana": [
+      "$i1",
+      "$i2",
+      "Wizard Token"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 3,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 3,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Jace Beleren",
+     "count": 1,
+     "player": "alice",
+     "zone": "Battlefield"
+    }
+   }
+  }
+ ]
+}

@@ -6202,7 +6202,10 @@ exploreOne settle resolving oid = do
               grow pid
               asked <- State.get
               decision <- Game.choose (Prompt.ChooseExplore (Decide.deciderFor pid asked) pid oid top)
-              Monad.when (decision == OptionalDecision.Exercises) (Event.changeZone settle top Zone.Graveyard)
+              Monad.when (decision == OptionalDecision.Exercises) $ do
+                -- CR 603.8: the counter is on it before the card moves.
+                State.modify' Trigger.fileBoards
+                Event.changeZone settle top Zone.Graveyard
           -- The card as it was revealed (Nicanzil, Current Conductor's ruling
           -- of 2023-11-10), the snapshot Event.revealResolving showed.
           pure (Just (Revealed.MkRevealed pid top RevealCause.Ordinary (Projection.projectShown top after)))
@@ -6213,6 +6216,13 @@ exploreOne settle resolving oid = do
       -- library revealed no card, so the explore was of neither a land card nor
       -- a nonland card.
       State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Explore oid revealed Nothing [])))
+
+-- Steps an instruction performs one after another (CR 701.34a, 701.44d,
+-- 701.50c), the board filed between them for CR 603.4 and CR 603.8 --
+-- between-instructions' cr-701-* scenarios prove it. The last one's is filed as
+-- the instruction ends (Resolve.Effect.applyEffectWith).
+inTurn :: [Game.Type.Game ()] -> Game.Type.Game ()
+inTurn = Foldable.sequence_ . List.intersperse (State.modify' Trigger.fileBoards)
 
 -- CR 701.50d: one permanent's connive N. Rule 701.50a's bare connive is this
 -- with N of one, so there is no second road.
@@ -6273,7 +6283,9 @@ conniveOne settle proposed oid = Monad.when (proposed > 0) $ do
         grown = Natural.length (filter nonland moved)
     -- CR 701.50d: one counter per nonland card discarded, CR 122.6 through the
     -- one counter funnel, as exploreOne's grow.
-    Monad.when (grown > 0) $
+    Monad.when (grown > 0) $ do
+      -- CR 603.8: the cards are discarded before the counters go on.
+      State.modify' Trigger.fileBoards
       Monad.void (Event.putCounters (CounterCause.ByEffect pid) oid CounterKind.PlusOnePlusOne grown)
     -- CR 701.50f: the permanent connives once the whole of rule 701.50d is done,
     -- so this comes after every step above and fires even where they were
@@ -6338,8 +6350,8 @@ asOneControlEffect before gs =
 
 -- What an action's events end, return or start a clock on, observed before the
 -- next action reads the board (CR 608.2c), and what a cost paid on resolution
--- does (Resolve.Effect.payOffers), or each part of one paid outside a resolution
--- (Cost.payInOrder). Nothing while an event is open
+-- does (Resolve.Effect.payOffers, loopOffers), or each part of one paid outside a
+-- resolution (Cost.payInOrder). Nothing while an event is open
 -- (Event.eventOpen): the members of one action act simultaneously (CR 608.2f),
 -- so a board partway through never exists, and whoever closes the event
 -- observes. data/scenarios's four the-fall-of-lord-konda-* Control Magic

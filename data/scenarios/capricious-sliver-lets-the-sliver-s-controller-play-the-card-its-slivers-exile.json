@@ -1,0 +1,123 @@
+{
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Capricious Sliver",
+      "label": "cap",
+      "ready": true
+     },
+     {
+      "card": "Metallic Sliver",
+      "label": "metal",
+      "ready": true
+     }
+    ],
+    "hand": [],
+    "library": [
+     {
+      "card": "Mountain"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [],
+    "hand": [],
+    "library": [
+     {
+      "card": "Forest"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "description": "CR 613.1f / 601.3b: a Sliver Capricious Sliver lends its trigger exiles its controller's top card, which they may play this turn",
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "Attack": [
+     "$metal"
+    ]
+   }
+  },
+  {
+   "turn": 1,
+   "step": "EndOfCombat",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Mountain",
+     "count": 1,
+     "player": "alice",
+     "zone": "Exile"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "EndOfCombat",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Forest",
+     "count": 0,
+     "player": "bob",
+     "zone": "Exile"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PostcombatMain",
+   "player": "alice",
+   "do": {
+    "PlayLand": "Mountain"
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PostcombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Mountain",
+     "count": 1,
+     "player": "alice",
+     "zone": "Battlefield"
+    }
+   }
+  }
+ ]
+}

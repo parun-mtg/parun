@@ -15,7 +15,7 @@ data OfferOutcome
   | -- | CR 601.2i: this card was cast, and became this spell.
     Cast ObjectId.ObjectId ObjectId.ObjectId
   | -- | CR 601.2 / 734.1: the cast of this card's half of this name was
-    -- reversed. True where an effect forces it and its announcement could have
-    -- added mana (Parun.Engine.Cast.manaAnnounceable).
+    -- reversed. True where an effect forces it and a last asking could offer
+    -- less (Parun.Engine.Cast.announcementNarrows).
     Reversed ObjectId.ObjectId CardName.CardName Bool
   deriving (Eq, Ord, Show)

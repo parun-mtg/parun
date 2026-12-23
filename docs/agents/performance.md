@@ -22,3 +22,17 @@ the incidents behind them are in git history.
   case that walks the whole pool, time it as CI does before the push: `cabal
   run --enable-optimization --builddir=DIR parun -- test --timeout=60s -p
   PATTERN`, DIR outside the checkout.
+
+- GHC keeps only the last `-with-rtsopts`, so one flag carries every option;
+  `parun +RTS --info` prints what the binary was linked with, and `+RTS -s`
+  says how much of a run is collection.
+
+- A walk over card data called from the test layer, which is `-O0`, pays for
+  every dictionary it is passed. Give it a monomorphic entry point in the
+  optimized module (`Children.listFaceChildren`) and check it is faster: GHC
+  specialized that one only under a `SPECIALIZE` pragma. Compiling the test
+  layer at `-O1` instead cost a rebuild 140 seconds to save a run 21
+  (2026-12-23, four cores).
+
+- A pool-wide lint reads `CardSpec.surveyedPool`'s shared walks, never
+  `cardAuthoredEffects` or `mintedFaces` of its own over every card.

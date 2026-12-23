@@ -1,0 +1,189 @@
+{
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Goblin Piker",
+      "label": "p1",
+      "ready": true
+     },
+     {
+      "card": "Gray Ogre",
+      "label": "p2",
+      "ready": true
+     }
+    ],
+    "hand": [],
+    "library": [
+     {
+      "card": "Grizzly Bears"
+     },
+     {
+      "card": "Mountain"
+     },
+     {
+      "card": "Mountain"
+     },
+     {
+      "card": "Mountain"
+     },
+     {
+      "card": "Mountain"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Cunning Rhetoric"
+     },
+     {
+      "card": "Jace Beleren",
+      "label": "jace",
+      "counters": [
+       {
+        "key": {
+         "type": "Loyalty"
+        },
+        "value": 3
+       }
+      ]
+     },
+     {
+      "card": "Swamp",
+      "label": "s1",
+      "ready": true
+     },
+     {
+      "card": "Swamp",
+      "label": "s2",
+      "ready": true
+     }
+    ],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "description": "CR 508.3d / 609.4b: one trigger for an attack on you and your planeswalker exiles the attacker's top card, castable with any color",
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "Attack": [
+     "$p1",
+     "$p2"
+    ]
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseAttackTarget",
+     "with": [
+      "Player",
+      "bob"
+     ],
+     "source": "$p1"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseAttackTarget",
+     "with": [
+      "Planeswalker",
+      "$jace"
+     ],
+     "source": "$p2"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "EndOfCombat",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Grizzly Bears",
+     "count": 1,
+     "player": "alice",
+     "zone": "Exile"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "EndOfCombat",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Mountain",
+     "count": 0,
+     "player": "alice",
+     "zone": "Exile"
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": {
+    "Cast": {
+     "object": "Grizzly Bears",
+     "mana": [
+      "$s1",
+      "$s2"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 2,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "check": {
+    "Count": {
+     "card": "Grizzly Bears",
+     "count": 1,
+     "player": "bob",
+     "zone": "Battlefield"
+    }
+   }
+  }
+ ]
+}

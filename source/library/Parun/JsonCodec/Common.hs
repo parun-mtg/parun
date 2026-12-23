@@ -78,9 +78,24 @@ render = Text.pack . Builder.toString . Value.encode
 -- | 'Value.decode' already consumes the blanks around a document, so this only
 -- has to pin the end of input and adapt the error to the codec's channel.
 parse :: Text.Text -> Either Text.Text Value.Value
-parse input = case Zepto.parse (Value.decode <* Zepto.endOfInput) input of
+parse = parseAs Value.decode
+
+-- | A whole document read by this parser, its error adapted as 'parse' does.
+parseAs :: Zepto.Parser a -> Text.Text -> Either Text.Text a
+parseAs p input = case Zepto.parse (p <* Zepto.endOfInput) input of
   Left e -> Left $ Text.pack e
   Right value -> Right value
+
+-- | 'parse', the objects in the array under this top-level key keeping only the
+-- members these keys name. The rest are passed over ('Value.skip'), which
+-- costs far less than reading them.
+parseKeeping :: Text.Text -> Set.Set Text.Text -> Text.Text -> Either Text.Text Value.Value
+parseKeeping under kept =
+  let blanks p = Array.decodeBlanks *> p <* Array.decodeBlanks
+      keyed = fmap Value.Object . Object.decodeKeyed Value.skip
+      element = keyed (\key -> if Set.member key kept then Just Value.decode else Nothing)
+      member key = Just (if key == under then Value.Array <$> Array.decode (blanks element) else Value.decode)
+   in parseAs (blanks (keyed member))
 
 -- Extraction -----------------------------------------------------------------
 

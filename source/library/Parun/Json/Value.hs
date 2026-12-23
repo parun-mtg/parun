@@ -2,6 +2,7 @@
 
 module Parun.Json.Value where
 
+import qualified Control.Monad as Monad
 import qualified Data.ByteString.Builder as Builder
 import qualified Data.Text as Text
 import qualified Parun.Decimal as Decimal
@@ -66,6 +67,35 @@ decodeBare = do
     Just '[' -> Array <$> Array.decode decode
     Just '{' -> Object <$> Object.decode decode
     Just _ -> Number <$> Number.decode
+
+-- | Passes over a value with no blanks before it, building nothing: far cheaper
+-- than 'decode', and it takes whatever 'decode' does. It checks only that
+-- strings and brackets close, so it also takes some text that is no value.
+skip :: Zepto.Parser ()
+skip = do
+  c <- Zepto.peekChar
+  case c of
+    Just '"' -> Zepto.anyChar *> skipString
+    Just '[' -> Zepto.anyChar *> skipNested 1
+    Just '{' -> Zepto.anyChar *> skipNested 1
+    _ -> Monad.void decodeBare
+
+-- | The rest of a string, its opening quote read.
+skipString :: Zepto.Parser ()
+skipString = do
+  c <- Zepto.takeWhile (\x -> x /= '"' && x /= '\\') *> Zepto.anyChar
+  Monad.when (c == '\\') (Zepto.anyChar *> skipString)
+
+-- | The rest of an array or object, up to where this many brackets close.
+skipNested :: Int -> Zepto.Parser ()
+skipNested depth = do
+  c <- Zepto.takeWhile (\x -> x /= '"' && x /= '[' && x /= ']' && x /= '{' && x /= '}') *> Zepto.anyChar
+  case c of
+    '"' -> skipString *> skipNested depth
+    _
+      | c == '[' || c == '{' -> skipNested (depth + 1)
+      | depth > 1 -> skipNested (depth - 1)
+      | otherwise -> pure ()
 
 encode :: Value -> Builder.Builder
 encode v = case v of

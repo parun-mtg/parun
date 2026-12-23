@@ -1,0 +1,158 @@
+{
+ "board": {
+  "active": "alice",
+  "step": "Upkeep",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Skittering Cicada",
+      "label": "cicada",
+      "ready": true
+     },
+     {
+      "card": "Island",
+      "label": "i1",
+      "ready": true
+     },
+     {
+      "card": "Island",
+      "label": "i2",
+      "ready": true
+     },
+     {
+      "card": "Island",
+      "label": "i3",
+      "ready": true
+     },
+     {
+      "card": "Island",
+      "label": "i4",
+      "ready": true
+     },
+     {
+      "card": "Forest",
+      "label": "f1",
+      "ready": true
+     },
+     {
+      "card": "Forest",
+      "label": "f2",
+      "ready": true
+     }
+    ],
+    "hand": [
+     {
+      "card": "Hedron Archive",
+      "label": "arch"
+     },
+     {
+      "card": "Grizzly Bears",
+      "label": "bears"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "description": "CR 702.8a / 202.3: colorless spells gain flash, a green creature spell does not, and casting a colorless one gives the Cicada trample and +X/+X",
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "refuse": {
+    "Cast": {
+     "object": "$bears",
+     "mana": [
+      "$f1",
+      "$f2",
+      null
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$arch",
+     "mana": [
+      "$i1",
+      "$i2",
+      "$i3",
+      "$i4",
+      null
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$cicada",
+     "power": 6,
+     "toughness": 6
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "check": {
+    "Keywords": {
+     "object": "$cicada",
+     "keyword": {
+      "type": "Trample"
+     },
+     "count": 1
+    }
+   }
+  }
+ ]
+}

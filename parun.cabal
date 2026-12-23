@@ -66,13 +66,16 @@ common executable
   import: warnings
   ghc-options:
     -rtsopts
-    -with-rtsopts=-A64m
 
+  -- GHC keeps only the last -with-rtsopts, so each branch gives every option.
   -- The wasm RTS has no threaded way.
-  if !arch(wasm32)
+  if arch(wasm32)
+    ghc-options:
+      -with-rtsopts=-A64m
+  else
     ghc-options:
       -threaded
-      -with-rtsopts=-N
+      "-with-rtsopts=-A64m -N"
 
 -- Every module but the browser glue, in one library so that no layer waits for
 -- another to finish building, and in one directory, since Cabal looks for every

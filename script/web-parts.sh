@@ -14,8 +14,9 @@ put_wasm() {
   "$(wasm32-wasi-ghc --print-libdir)/post-link.mjs" -i "$wasm" -o "$out/ghc_wasm_jsffi.js"
   wasm-opt -Oz --strip-debug "$wasm" -o "$out/parun.wasm"
   cp -r "$BROWSER_WASI_SHIM/dist" "$out/browser_wasi_shim"
+  # The Nix store's directories are read-only, and cp -r keeps their modes.
+  chmod -R u+w "$out/browser_wasi_shim"
   cp "$BROWSER_WASI_SHIM/LICENSE-MIT" "$out/browser_wasi_shim/"
-  chmod -R u+w "$out"
 }
 
 # An archive in $out, reproducibly packed: its name, then tar's arguments.
