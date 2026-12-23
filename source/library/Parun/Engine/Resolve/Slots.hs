@@ -573,7 +573,7 @@ riderSlots riders =
    in joinSlots [attacked, blocked, hosted, foldMap oneSlot (EntryRiders.countersOf riders)]
 
 -- The slots a PlayerRef reads. InSlot, HolderOfBound, OwnersOfExiledBy,
--- ChosenPlayerOfBound and Attacking name one at arity One, EachInSlot,
+-- ChosenPlayerOfBound, RelativeToBound and Attacking name one at arity One, EachInSlot,
 -- EachPlayerExcept and EachOpponentExcept one at arity Many, and HoldersOfBound
 -- each of its slots at arity Many; the rest name
 -- none, and the arms below carry the reason for each arity that is not
@@ -585,6 +585,8 @@ playerRefSlots ref = case ref of
   PlayerRef.EachPlayerExcept slot -> Map.singleton slot SlotArity.Many
   -- CR 702.116a's excluded seat, read the same way.
   PlayerRef.EachOpponentExcept slot -> Map.singleton slot SlotArity.Many
+  -- Read at arity one: a slot naming several players is no one perspective.
+  PlayerRef.RelativeToBound _ slot -> Map.singleton slot SlotArity.One
   PlayerRef.Relative _ -> Map.empty
   PlayerRef.InSlot slot -> Map.singleton slot SlotArity.One
   -- Read at arity MANY, which is the whole of what parts it from the arm above.

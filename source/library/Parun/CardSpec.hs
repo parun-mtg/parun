@@ -7753,6 +7753,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
               PlayerRef.Relative PlayerRelation.You -> False
               PlayerRef.Relative _ -> True
               PlayerRef.EachPlayerExcept _ -> True
+              PlayerRef.RelativeToBound relation _ -> relation /= PlayerRelation.You
               _ -> False
             _ -> False
         fromHand effect =
