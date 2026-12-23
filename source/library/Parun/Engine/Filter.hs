@@ -2950,14 +2950,14 @@ attachedAnchored :: Anchor.Anchor nested -> Maybe (Context -> Recipient.Recipien
 attachedAnchored anchor =
   let objectHost answer = maybe False answer . Recipient.objectOf
    in case anchor of
-        Anchor.Source -> Just (\context -> objectHost (\host -> source context == Just host))
-        Anchor.Evaluated -> Just (\context -> objectHost (\host -> evaluated context == Just host))
+        Anchor.Source -> Just (\context -> objectHost (\host -> Set.member host (anchoredHosts context anchor)))
+        Anchor.Evaluated -> Just (\context -> objectHost (\host -> Set.member host (anchoredHosts context anchor)))
         Anchor.Bound Nothing slot ->
           Just
             ( \context attachment -> case (Recipient.objectOf attachment, Recipient.playerOf attachment) of
                 (Just host, _) ->
                   Map.notMember slot (slotControllers context)
-                    || Set.member host (Map.findWithDefault Set.empty slot (slotObjects context))
+                    || Set.member host (anchoredHosts context anchor)
                 (Nothing, Just pid) -> Set.member pid (Map.findWithDefault Set.empty slot (slotPlayers context))
                 (Nothing, Nothing) -> False
             )
@@ -2973,6 +2973,29 @@ attachedAnchored anchor =
         Anchor.Spliced _ -> Nothing
         -- Mana is no host.
         Anchor.SpentMana -> Nothing
+
+-- CR 301.5a / 303.4b: the objects every match of this filter is attached to one
+-- of. Only a conjunct requires that: under an Or or a Not a candidate can match
+-- attached to nothing, so no other atom names a host.
+requiredHosts :: Context -> Filter.Filter keyword -> Set.Set ObjectId.ObjectId
+requiredHosts context filter_ = case filter_ of
+  Filter.And filters -> foldMap (requiredHosts context) filters
+  Filter.IsAttachedTo anchor -> anchoredHosts context anchor
+  _ -> Set.empty
+
+-- The objects attachedAnchored compares a candidate's host with. Its Nothing
+-- arms name none, and nor does a slot nobody filled.
+anchoredHosts :: Context -> Anchor.Anchor nested -> Set.Set ObjectId.ObjectId
+anchoredHosts context anchor = case anchor of
+  Anchor.Source -> foldMap Set.singleton (source context)
+  Anchor.Evaluated -> foldMap Set.singleton (evaluated context)
+  Anchor.Bound Nothing slot -> Map.findWithDefault Set.empty slot (slotObjects context)
+  Anchor.Bound (Just _) _ -> Set.empty
+  Anchor.AnyObject {} -> Set.empty
+  Anchor.YourCommander -> Set.empty
+  Anchor.Host -> Set.empty
+  Anchor.Spliced _ -> Set.empty
+  Anchor.SpentMana -> Set.empty
 
 -- CR 702.95b: is a candidate's partner the anchored object -- the match's
 -- source, or the object a slot of this resolution holds (CR 608.2c), read off
@@ -3841,8 +3864,9 @@ matches context view predicate = case predicate of
   -- CR 701.3a / 301.5a: IsSource's comparison in the other direction -- the
   -- candidate's HOST against the anchored object, rather than the candidate
   -- itself. A live read of Object.attachedTo, so an Equipment unequipped by CR
-  -- 704.5n stops matching at once. Vacuously False where the candidate is
-  -- attached to nothing, and where nothing fills the anchor.
+  -- 704.5n stops matching at once, but in a count, which seats the attachers of
+  -- a departed host on it again (Count.lastAttached). Vacuously False where the
+  -- candidate is attached to nothing, and where nothing fills the anchor.
   Filter.IsAttachedTo anchor -> case (attachedTo view, attachedAnchored anchor) of
     (Just host, Just anchored) -> anchored context host
     _ -> False
