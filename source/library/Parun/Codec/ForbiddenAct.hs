@@ -5,6 +5,7 @@ module Parun.Codec.ForbiddenAct where
 import qualified Parun.Codec.AbilityKind as AbilityKind
 import qualified Parun.Codec.ForbiddenCausing as ForbiddenCausing
 import qualified Parun.Codec.ForbiddenPayment as ForbiddenPayment
+import qualified Parun.Codec.LifeLossCause as LifeLossCause
 import qualified Parun.Codec.LimitedAct as LimitedAct
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
@@ -19,6 +20,7 @@ codec =
           (,)
             <$> Fields.required "act" LimitedAct.codec fst
             <*> Fields.required "count" Common.natural snd
+      loss = Fields.object $ Fields.defaulted "whichCause" Nothing (Common.maybe LifeLossCause.codec) id
       payment =
         Fields.object $
           (,)
@@ -27,7 +29,7 @@ codec =
    in Arm.tagged
         tagOf
         [ Arm.nullary "GainLife" ForbiddenAct.GainLife,
-          Arm.nullary "LoseLife" ForbiddenAct.LoseLife,
+          Arm.payload "LoseLife" loss ForbiddenAct.LoseLife (\x -> case x of ForbiddenAct.LoseLife y -> Just y; _ -> Nothing),
           Arm.payload "MoreThanEachTurn" limit (uncurry ForbiddenAct.MoreThanEachTurn) (\x -> case x of ForbiddenAct.MoreThanEachTurn y z -> Just (y, z); _ -> Nothing),
           Arm.payload "PayToCastOrActivate" payment (uncurry ForbiddenAct.PayToCastOrActivate) (\x -> case x of ForbiddenAct.PayToCastOrActivate y z -> Just (y, z); _ -> Nothing),
           Arm.nullary "BecomeMonarch" ForbiddenAct.BecomeMonarch,
@@ -37,7 +39,7 @@ codec =
 tagOf :: ForbiddenAct.ForbiddenAct -> String
 tagOf x = case x of
   ForbiddenAct.GainLife -> "GainLife"
-  ForbiddenAct.LoseLife -> "LoseLife"
+  ForbiddenAct.LoseLife {} -> "LoseLife"
   ForbiddenAct.MoreThanEachTurn {} -> "MoreThanEachTurn"
   ForbiddenAct.PayToCastOrActivate {} -> "PayToCastOrActivate"
   ForbiddenAct.BecomeMonarch -> "BecomeMonarch"

@@ -2713,7 +2713,7 @@ playerEffectChildren c effect = case effect of
       (\f -> PlayerEffect.Cant (ForbiddenAct.PayToCastOrActivate (ForbiddenPayment.Sacrificing f) which)) <$> playerFilter c criterion
     ForbiddenAct.PayToCastOrActivate ForbiddenPayment.PayingLife _ -> pure effect
     ForbiddenAct.GainLife -> pure effect
-    ForbiddenAct.LoseLife -> pure effect
+    ForbiddenAct.LoseLife _ -> pure effect
     ForbiddenAct.MoreThanEachTurn {} -> pure effect
     ForbiddenAct.BecomeMonarch -> pure effect
     ForbiddenAct.CausedTo (ForbiddenCausing.MkForbiddenCausing act cause kind matching) ->

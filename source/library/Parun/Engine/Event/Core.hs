@@ -4606,7 +4606,7 @@ resolveLifeLossSpent settle asOf spent cause pid n =
     else do
       live <- State.get
       let board = Foldable.asum [asOf, EnclosingEvent.board <$> Snapshots.enclosingEvent (GameState.snapshots live)]
-      if PlayerEffect.prohibitsLosingLife pid (Maybe.fromMaybe live board)
+      if PlayerEffect.prohibitsLosingLife cause pid (Maybe.fromMaybe live board)
         then pure 0
         else do
           outcome <- applyReplacementsIn settle board Set.empty spent (ProposedEvent.WouldLoseLife cause pid n)
