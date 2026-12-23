@@ -42,6 +42,7 @@ import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Condition as Condition
+import qualified Parun.Engine.CostAdjustments as CostAdjustments.Engine
 import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
@@ -117,6 +118,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.HexproofExemption as HexproofExemption
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword.Type
+import qualified Parun.Types.KeywordCostChange as KeywordCostChange
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KeywordRiderGrant as KeywordRiderGrant
 import qualified Parun.Types.LandAllowance as LandAllowance
@@ -2307,23 +2309,42 @@ specialActionCostAdjustments action pid oid gs =
 
 -- CR 601.2f: the adjustments that apply to the cost `family`'s keyword offers
 -- `pid` casting `oid` -- `modifierAdjustments` over the rows whose subject is
--- CostSubject.KeywordCosts of that family and whose criterion matches the
--- spell (Memory Crystal's buyback costs). Parun.Codec.CostModifier refuses a
--- target, an ordinal and a count, so none is asked.
+-- CostSubject.KeywordCosts of that family (Memory Crystal's buyback costs).
+-- Parun.Codec.CostModifier refuses a target and an ordinal, so neither is asked.
 keywordCostAdjustments :: KeywordFamily.KeywordFamily -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
-keywordCostAdjustments family pid oid gs =
+keywordCostAdjustments family pid = keywordCostAdjustmentsGiven (applying pid) family pid
+
+-- keywordCostAdjustments, and an activation's too (CR 602.2b), given the effect
+-- list: activationCostAdjustmentsGiven's contract.
+keywordCostAdjustmentsGiven :: (GameState.GameState -> [(RowSource.RowSource, PlayerEffect.PlayerEffect)]) -> KeywordFamily.KeywordFamily -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
+keywordCostAdjustmentsGiven effects family pid oid gs =
   let reaches source modifier =
         CostModifier.subject modifier == CostSubject.KeywordCosts family
           && matchesObjectFor pid source (CostModifier.matching modifier) oid gs
    in modifierAdjustments
         ( do
-            (source, PlayerEffect.ModifyCost modifier) <- applying pid gs
+            (source, PlayerEffect.ModifyCost modifier) <- effects gs
             Monad.guard (reaches source modifier)
             pure (source, modifier)
         )
         (\_ _ -> False)
         (\_ _ -> 0)
         (perEachCount pid oid gs)
+
+-- CR 601.2f: those adjustments as a change to the cost `keyword` offers, for a
+-- payment pricing it within a cost holding `beside` generic mana of its own.
+-- Parun.Codec.CostModifier admits generic mana alone.
+keywordCostChange :: (GameState.GameState -> [(RowSource.RowSource, PlayerEffect.PlayerEffect)]) -> Maybe Keyword.Type.Keyword -> Natural.Type.Natural -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> KeywordCostChange.KeywordCostChange
+keywordCostChange effects keyword beside pid oid gs = case Keyword.familyOf =<< keyword of
+  Nothing -> KeywordCostChange.none
+  Just family ->
+    let adjustments = keywordCostAdjustmentsGiven effects family pid oid gs
+        generic amounts = Foldable.sum (fmap CostAdjustments.Engine.genericIn amounts)
+     in KeywordCostChange.MkKeywordCostChange
+          { KeywordCostChange.more = generic (CostAdjustments.increases adjustments),
+            KeywordCostChange.less = generic (fmap AppliedReduction.amount (CostAdjustments.reductions adjustments)),
+            KeywordCostChange.beside = beside
+          }
 
 -- CR 601.2f, once for every subject (CR 602.2b): the adjustments the given
 -- modifiers make, every one of them already known to reach the payment. `aims`
@@ -2375,7 +2396,10 @@ modifierAdjustments rows aims counted each =
             do
               (_, modifier, _) <- applying'
               CostChange.AtLeast floor_ <- [CostModifier.change modifier]
-              pure floor_
+              pure floor_,
+          -- keywordCostChange's, which the two gathers holding a keyword's cost
+          -- lay on.
+          CostAdjustments.keywordCost = KeywordCostChange.none
         }
 
 -- CR 613.11 / 601.2f: the ModifyCost rows that reach `pid` casting `oid` --
@@ -2393,8 +2417,8 @@ spellCostRows pid oid gs =
         -- activationCostAdjustmentsGiven below (#90).
         CostSubject.Activations _ -> False
         CostSubject.SpecialActions _ -> False
-        -- Memory Crystal's, which reaches the keyword's cost alone
-        -- (keywordCostAdjustments).
+        -- Memory Crystal's and Catalyst Stone's, which reach the keyword's cost
+        -- alone (keywordCostAdjustments, keywordCostChange).
         CostSubject.KeywordCosts _ -> False
    in do
         (source, PlayerEffect.ModifyCost modifier) <- applying pid gs
@@ -2820,7 +2844,12 @@ activationCostAdjustmentsGiven effects pid targets facts srcId gs =
         | Foldable.any Keyword.reducesByManaCostOnEntry (AbilityFacts.keyword facts) && matchesObjectFrom (liveSource (Just srcId)) (Filter.Type.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.to = Zone.Battlefield, EnteredZone.from = Set.empty, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False}) srcId gs =
             fmap (\manaCost -> AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost (filter (/= ManaSymbol.Variable) (ManaCost.unwrap manaCost))) 0 Nothing) (Maybe.maybeToList (PC.manaCost (Projection.project srcId gs)))
         | otherwise = []
-   in gathered {CostAdjustments.reductions = ruleReduction <> CostAdjustments.reductions gathered}
+   in gathered
+        { CostAdjustments.reductions = ruleReduction <> CostAdjustments.reductions gathered,
+          -- Auriok Steelshaper's equip costs. The cost adjusted is the one paid
+          -- alone, an alternative one (Kíli the Resourceful's {0}) included.
+          CostAdjustments.keywordCost = keywordCostChange (const effects) (AbilityFacts.keyword facts) 0 pid srcId gs
+        }
 
 -- CR 601.3b: may `pid` begin to cast `oid` as though it had flash (Vedalken
 -- Orrery)? By CR 702.8a that means "any time you could cast an instant", which CR

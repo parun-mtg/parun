@@ -53,14 +53,12 @@
                 }
               },
               "matching": {
-                "type": "Paid",
-                "value": {
-                  "type": "OfFamily",
-                  "value": "Dash"
-                }
+                "type": "And",
+                "value": []
               },
               "subject": {
-                "type": "Spells"
+                "type": "KeywordCosts",
+                "value": "Dash"
               }
             }
           },

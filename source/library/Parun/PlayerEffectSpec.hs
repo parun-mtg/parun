@@ -123,6 +123,7 @@ import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Hybrid as Hybrid
 import qualified Parun.Types.HybridPhyrexian as HybridPhyrexian
+import qualified Parun.Types.KeywordCostChange as KeywordCostChange
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaSymbol as ManaSymbol
@@ -219,7 +220,8 @@ adjustments increases reductions =
     { CostAdjustments.increases = increases,
       CostAdjustments.reductions = fmap (\reduction -> AppliedReduction.MkAppliedReduction reduction 0 Nothing) reductions,
       CostAdjustments.components = [],
-      CostAdjustments.floors = []
+      CostAdjustments.floors = [],
+      CostAdjustments.keywordCost = KeywordCostChange.none
     }
 
 -- `adjustments` with every reduction CONFINED to the coloured mana paid, which

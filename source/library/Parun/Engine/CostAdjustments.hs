@@ -9,10 +9,12 @@ module Parun.Engine.CostAdjustments where
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Maybe as Maybe
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.ManaFilter as ManaFilter
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AppliedReduction as AppliedReduction
 import qualified Parun.Types.CostAdjustments as CostAdjustments
+import qualified Parun.Types.KeywordCostChange as KeywordCostChange
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
@@ -42,7 +44,8 @@ noAdjustments =
     { CostAdjustments.increases = [],
       CostAdjustments.reductions = [],
       CostAdjustments.components = [],
-      CostAdjustments.floors = []
+      CostAdjustments.floors = [],
+      CostAdjustments.keywordCost = KeywordCostChange.none
     }
 
 -- CR 601.2f: the reductions a CANDIDATE COST brings with it
@@ -54,8 +57,57 @@ plusReductions :: [AppliedReduction.AppliedReduction] -> CostAdjustments.CostAdj
 plusReductions extra adjustments =
   adjustments {CostAdjustments.reductions = CostAdjustments.reductions adjustments <> extra}
 
+-- CR 107.4b: how much GENERIC mana a cost states.
+genericIn :: ManaCost.ManaCost -> Natural.Type.Natural
+genericIn = Foldable.sum . fmap costGenericOf . ManaCost.unwrap
+
+-- genericIn's per-symbol half, enumerated rather than defaulted so that a new
+-- CR 107.4 symbol has to say whether it is generic.
+costGenericOf :: ManaSymbol.ManaSymbol -> Natural.Type.Natural
+costGenericOf symbol = case symbol of
+  ManaSymbol.Generic n -> n
+  ManaSymbol.OfType _ -> 0
+  -- CR 107.4e: a colour/colour hybrid is paid with one mana of a stated
+  -- type, so it is no part of the generic component.
+  ManaSymbol.Hybrid {} -> 0
+  -- A monocolored hybrid's {2} half IS generic mana once CR 601.2b's
+  -- nonhybrid equivalent names it, and a symbol still spelled {2/R} is one
+  -- CR 601.2b has NOT named -- Flame Javelin's own ruling. Every road into
+  -- this function now totals a cost CR 601.2b has already completed, so the
+  -- arm is a total function's and not a live case.
+  ManaSymbol.MonocoloredHybrid _ -> 0
+  -- CR 107.4f makes this a COLOURED symbol whose other half is life.
+  ManaSymbol.Phyrexian _ -> 0
+  -- CR 107.4f's hybrid Phyrexian symbol is coloured twice over and generic
+  -- not at all: neither of its three ways is generic mana.
+  ManaSymbol.HybridPhyrexian _ -> 0
+  -- CR 107.4h: generic reductions don't affect {S} costs, which is why it
+  -- is not spelled Generic 1. The one arm where this function and
+  -- reducingGenericOf part company; the Adjustments case "CR 107.4h a
+  -- generic reduction does not affect an {S} in the cost" proves this side.
+  ManaSymbol.Snow -> 0
+  -- {X} is no part of the generic component: CR 107.3 makes it a value a
+  -- player announces, and CR 601.2b's announcement precedes rule 601.2f, so
+  -- a cost being TOTALLED never carries one. LIVE rather than unreachable
+  -- all the same -- grantedForetellCost applies rule 702.143d's reduction
+  -- to a PRINTED mana cost ahead of any announcement, so an {X} card an
+  -- effect foretold (Blaze) carries its symbol through here untouched and
+  -- announces it at the cast.
+  ManaSymbol.Variable -> 0
+  -- A confined X is laid on after every reduction (Cost.confineX), so
+  -- none reaches it; here and below it is left untouched.
+  --
+  -- Unprinted: assist (CR 702.132a) beside a confined X, which would let the
+  -- chosen player pay it; Parun.CardSpec's "no card has assist and spends only
+  -- some mana on X" keeps it out of card data.
+  ManaSymbol.ConfinedX _ -> 0
+
 -- The arithmetic half, pure and board-free.
 --
+-- 0. First, what effects do to the KEYWORD'S COST within the cost
+--    (Parun.Types.KeywordCostChange): its increase, then its reduction off what
+--    generic mana that part has, never off the rest
+--    (docs/decisions/whether-a-discount-on-a-keywords-cost-reaches-the-rest-of-the-total.md).
 -- 1. Every INCREASE is added to the cost, its generic part to the generic
 --    component and its typed symbols after the printed ones (CR 601.2f's order,
 --    and Thalia's own ruling: increases first, then reductions).
@@ -97,39 +149,6 @@ applyAdjustments :: CostAdjustments.CostAdjustments -> ManaCost.ManaCost -> Mana
 applyAdjustments adjustments cost =
   let increases = CostAdjustments.increases adjustments
       reductions = CostAdjustments.reductions adjustments
-      costGenericOf symbol = case symbol of
-        ManaSymbol.Generic n -> n
-        ManaSymbol.OfType _ -> 0
-        -- CR 107.4e: a colour/colour hybrid is paid with one mana of a stated
-        -- type, so it is no part of the generic component.
-        ManaSymbol.Hybrid {} -> 0
-        -- A monocolored hybrid's {2} half IS generic mana once CR 601.2b's
-        -- nonhybrid equivalent names it, and a symbol still spelled {2/R} is one
-        -- CR 601.2b has NOT named -- Flame Javelin's own ruling. Every road into
-        -- this function now totals a cost CR 601.2b has already completed, so the
-        -- arm is a total function's and not a live case.
-        ManaSymbol.MonocoloredHybrid _ -> 0
-        -- CR 107.4f makes this a COLOURED symbol whose other half is life.
-        ManaSymbol.Phyrexian _ -> 0
-        -- CR 107.4f's hybrid Phyrexian symbol is coloured twice over and generic
-        -- not at all: neither of its three ways is generic mana.
-        ManaSymbol.HybridPhyrexian _ -> 0
-        -- CR 107.4h: generic reductions don't affect {S} costs, which is why it
-        -- is not spelled Generic 1. The one arm where this function and
-        -- reducingGenericOf part company; the Adjustments case "CR 107.4h a
-        -- generic reduction does not affect an {S} in the cost" proves this side.
-        ManaSymbol.Snow -> 0
-        -- {X} is no part of the generic component: CR 107.3 makes it a value a
-        -- player announces, and CR 601.2b's announcement precedes rule 601.2f, so
-        -- a cost being TOTALLED never carries one. LIVE rather than unreachable
-        -- all the same -- grantedForetellCost applies rule 702.143d's reduction
-        -- to a PRINTED mana cost ahead of any announcement, so an {X} card an
-        -- effect foretold (Blaze) carries its symbol through here untouched and
-        -- announces it at the cast.
-        ManaSymbol.Variable -> 0
-        -- A confined X is laid on after every reduction (Cost.confineX), so
-        -- none reaches it; here and below it is left untouched.
-        ManaSymbol.ConfinedX _ -> 0
       -- The REDUCTION's generic amount, two functions rather than one because CR
       -- 118.7g makes the two sides read an {S} differently. Every other arm
       -- agrees with costGenericOf's, and agreeing is not sharing.
@@ -230,6 +249,13 @@ applyAdjustments adjustments cost =
       raise (ManaCost.MkManaCost printed) =
         let symbols = printed <> Foldable.concatMap ManaCost.unwrap increases
          in canonical (Foldable.sum (fmap costGenericOf symbols)) (filter isTyped symbols)
+      -- Point 0. The mana beside the keyword's cost is out of its reduction's
+      -- reach.
+      changeKeywordCost (ManaCost.MkManaCost symbols) =
+        let change = CostAdjustments.keywordCost adjustments
+            grown = Foldable.sum (fmap costGenericOf symbols) + KeywordCostChange.more change
+            beside = min grown (KeywordCostChange.beside change)
+         in canonical (beside + Natural.minusSaturating (Natural.minusSaturating grown beside) (KeywordCostChange.less change)) (filter isTyped symbols)
       -- ONE reduction, with the floor and the coloured-mana confinement its own
       -- effect states.
       reduce (ManaCost.MkManaCost symbols) reduction =
@@ -277,4 +303,4 @@ applyAdjustments adjustments cost =
             present = generic + Natural.length typed
             required = Foldable.maximum (0 : CostAdjustments.floors adjustments)
          in canonical (if present >= required then generic else generic + (required - present)) typed
-   in floorTotal (Foldable.foldl' reduce (raise cost) reductions)
+   in floorTotal (Foldable.foldl' reduce (raise (changeKeywordCost cost)) reductions)

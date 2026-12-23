@@ -53,12 +53,13 @@ import qualified Parun.Types.TurnOrdinal as TurnOrdinal.Type
 -- a target count or a `perEach` -- Trinisphere, a floor on every spell, is the
 -- one printing (MTGJSON atomic text "costs? less than", 2026-12-12).
 --
--- Unprinted: a keyword's cost changed other than by a generic reduction of
--- buyback's with no floor or confinement, or reading a target, an ordinal or a
--- count. MTGJSON atomic text "costs (you pay )?cost", 2026-12-18, finds Memory
--- Crystal; flashback's and dash's (Catalyst Stone, Warbringer) are alternative
--- costs, the whole cost, so Spells under Filter.Paid; Exiled Doomsayer's morph
--- is a SpecialActions.
+-- Unprinted: a keyword's cost changed other than by generic mana with no floor
+-- or confinement, or only for some objects, or reading a target or an ordinal,
+-- or of a keyword besides those listed. Scryfall o:/costs( you pay| your
+-- opponents pay)? cost/, 2026-12-23, finds Memory Crystal, Catalyst Stone,
+-- Warbringer, Henzie "Toolbox" Torre, Auriok Steelshaper and two un-cards worded
+-- as it is; Exiled Doomsayer's morph and Inquisitive Glimmer's unlock costs are
+-- SpecialActions.
 codec :: Codec.Codec CostModifier.CostModifier
 codec =
   let check modifier = case (CostModifier.perEach modifier, CostModifier.countedAgainst modifier) of
@@ -88,18 +89,20 @@ codec =
       specialActionCheck modifier
         | Maybe.isJust (CostModifier.onlyNth modifier) || Maybe.isJust (CostModifier.whichTargets modifier) || Maybe.isJust (CostModifier.perTarget modifier) = Left (Text.pack "CostModifier: a special action has no targets and no ordinal")
         | otherwise = additionCheck modifier
-      keywordCostCheck family modifier = case CostModifier.change modifier of
-        CostChange.Type.Reduce reduction
-          | family == KeywordFamily.Buyback,
-            Foldable.all isGeneric (ManaCost.unwrap (AppliedReduction.amount reduction)),
-            AppliedReduction.atLeast reduction == 0,
-            Maybe.isNothing (AppliedReduction.reducesOnly reduction),
-            Maybe.isNothing (CostModifier.onlyNth modifier),
-            Maybe.isNothing (CostModifier.whichTargets modifier),
-            Maybe.isNothing (CostModifier.perTarget modifier),
-            Maybe.isNothing (CostModifier.perEach modifier) ->
-              Right modifier
-        _ -> Left (Text.pack "CostModifier: no card changes a keyword's cost other than by a plain generic reduction of buyback's, counting nothing")
+      keywordCostCheck family modifier
+        | Foldable.elem family [KeywordFamily.Blitz, KeywordFamily.Buyback, KeywordFamily.Dash, KeywordFamily.Equip, KeywordFamily.Flashback],
+          plainGeneric (CostModifier.change modifier),
+          CostModifier.matching modifier == Filter.Type.And [],
+          Maybe.isNothing (CostModifier.onlyNth modifier),
+          Maybe.isNothing (CostModifier.whichTargets modifier),
+          Maybe.isNothing (CostModifier.perTarget modifier) =
+            Right modifier
+        | otherwise = Left (Text.pack "CostModifier: no card changes a keyword's cost other than by plain generic mana, for every object, reading no target or ordinal")
+      plainGeneric change = case change of
+        CostChange.Type.Reduce reduction -> Foldable.all isGeneric (ManaCost.unwrap (AppliedReduction.amount reduction)) && AppliedReduction.atLeast reduction == 0 && Maybe.isNothing (AppliedReduction.reducesOnly reduction)
+        CostChange.Type.Increase amount -> Foldable.all isGeneric (ManaCost.unwrap amount)
+        CostChange.Type.Add _ -> False
+        CostChange.Type.AtLeast _ -> False
       isGeneric symbol = case symbol of
         ManaSymbol.Generic _ -> True
         _ -> False

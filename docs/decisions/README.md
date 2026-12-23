@@ -229,6 +229,7 @@ exist and on an entry the index misses.
 - [A reveal as you draw is not the draw](a-reveal-as-you-draw-is-not-the-draw.md)
 - [Whether assigning no combat damage beats assigning toughness](whether-assigning-no-combat-damage-beats-assigning-toughness.md)
 - [Whether a total cost of {0} opens a mana window](whether-a-total-cost-of-0-opens-a-mana-window.md)
+- [Whether a discount on a keyword's cost reaches the rest of the total](whether-a-discount-on-a-keywords-cost-reaches-the-rest-of-the-total.md)
 - [Whether a permanent's counters are divided among simultaneous damage](whether-a-permanents-counters-are-divided-among-simultaneous-damage.md)
 - [Whether a ceiling divided across recipients meets damage a replacement adds](whether-a-ceiling-divided-across-recipients-meets-damage-a-replacement-adds.md)
 - [Camouflage's piles are block requirements](camouflages-piles-are-block-requirements.md)

@@ -26,14 +26,12 @@
                 }
               },
               "matching": {
-                "type": "Paid",
-                "value": {
-                  "type": "OfFamily",
-                  "value": "Flashback"
-                }
+                "type": "And",
+                "value": []
               },
               "subject": {
-                "type": "Spells"
+                "type": "KeywordCosts",
+                "value": "Flashback"
               }
             }
           },
@@ -55,14 +53,12 @@
                 ]
               },
               "matching": {
-                "type": "Paid",
-                "value": {
-                  "type": "OfFamily",
-                  "value": "Flashback"
-                }
+                "type": "And",
+                "value": []
               },
               "subject": {
-                "type": "Spells"
+                "type": "KeywordCosts",
+                "value": "Flashback"
               }
             }
           },

@@ -3903,6 +3903,14 @@ plainAlternativeCosts keywords =
         _ -> Nothing
    in Maybe.mapMaybe costOf (Set.toAscList keywords)
 
+-- CR 118.9: the cost a spell cast for this keyword pays in place of its mana
+-- cost, of the keywords whose costs an effect changes (Catalyst Stone, Warbringer,
+-- Henzie "Toolbox" Torre; Parun.Codec.CostModifier's list).
+alternativeCostOf :: Keyword.Keyword -> Maybe (Cost.Cost Keyword.Keyword)
+alternativeCostOf keyword =
+  let alone = Set.singleton keyword
+   in Maybe.listToMaybe (flashbackCosts alone <> fmap snd (plainAlternativeCosts alone))
+
 -- CR 702.190a: does this CR 601.2b tag name the one alternative cost that brings
 -- a casting window of its own -- "any time you could cast an instant during your
 -- declare blockers step"? Parun.Engine.Cast.windowedCandidates asks it of each

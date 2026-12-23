@@ -201,6 +201,7 @@ import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.Keyword as Keyword.Type
+import qualified Parun.Types.KeywordCostChange as KeywordCostChange
 import qualified Parun.Types.KeywordCostPart as KeywordCostPart
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.LibraryPosition as LibraryPosition
@@ -690,7 +691,7 @@ withOptionalAdditions pid oid gs candidate =
         _ -> gs
       paying sofar (addition, reduction) =
         sofar
-          { CandidateCost.cost = plusComponents (CostAdjustments.MkCostAdjustments [] [] (fmap (\component -> (CostAddition.scale addition, component)) (CostAddition.components addition)) []) (CandidateCost.cost sofar),
+          { CandidateCost.cost = plusComponents (CostAdjustments.MkCostAdjustments [] [] (fmap (\component -> (CostAddition.scale addition, component)) (CostAddition.components addition)) [] KeywordCostChange.none) (CandidateCost.cost sofar),
             CandidateCost.reductions = CandidateCost.reductions sofar <> [reduction],
             CandidateCost.entersWith = CandidateCost.entersWith sofar <> Maybe.maybeToList (CostAddition.entersWith addition)
           }
@@ -1771,7 +1772,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
 -- additional cost is the cost reducer, so a re-read after CR 601.2h's sacrifice
 -- costs a mana more.
 total :: PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword
-total pid oid cost gs = totalWith (spellAdjustments (asSpellProjected pid oid gs) (announcedRecords cost) Map.empty pid oid gs) cost
+total pid oid cost gs = totalWith (spellAdjustments (asSpellProjected pid oid gs) cost Map.empty pid oid gs) cost
 
 -- CR 601.2f's increases and reductions for a SPELL being cast: the ones CARDS
 -- generate (Parun.Engine.PlayerEffect, plus the spell's own text and its
@@ -1787,16 +1788,26 @@ total pid oid cost gs = totalWith (spellAdjustments (asSpellProjected pid oid gs
 -- change (PlayerEffect.perTargetCount); empty for a caller standing before CR
 -- 601.2c, where neither applies.
 --
--- `announced` is the records the cost being totalled will bind
--- (announcedRecords), which the spell's own sentence may also read
--- (selfReductions).
+-- `cost` is the cost being totalled, its hybrid symbols as printed and its X
+-- bound on the spell once announced:
+-- the records it will bind (announcedRecords) are what the spell's own sentence
+-- may also read (selfReductions), and its generic mana past the cast-for
+-- keyword's own cost is what a change to that cost leaves alone
+-- (PlayerEffect.keywordCostChange). The scenarios
+-- catalyst-stone-takes-nothing-off-a-kicker and henzie-s-discount-reaches-*
+-- prove the latter.
 --
 -- `spell` is asSpellProjected's answer on `gs`, which a caller reading the spell
 -- several times on one board projects once (#9713).
-spellAdjustments :: PC.ProjectedCharacteristics -> Set.Set SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
-spellAdjustments spell announced aiming pid oid gs =
+spellAdjustments :: PC.ProjectedCharacteristics -> Cost.Cost Keyword.Type.Keyword -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
+spellAdjustments spell cost aiming pid oid gs =
   let adjustments = PlayerEffect.spellCostAdjustments (Set.unions (Map.elems aiming)) pid oid gs
-      self = selfReductions spell announced aiming pid oid gs
+      self = selfReductions spell (announcedRecords cost) aiming pid oid gs
+      -- CR 107.3a: the X announced is the X of the keyword's cost.
+      castUsing = Object.castUsing =<< Game.lookupObject oid gs
+      announcedX = Maybe.fromMaybe 0 (Binding.amountOf Binding.variableX . Object.bindings =<< Game.lookupObject oid gs)
+      genericIn = maybe 0 (CostAdjustments.Engine.genericIn . Mana.substituteX announcedX) . Cost.mana
+      beside = Natural.minusSaturating (genericIn cost) (maybe 0 genericIn (Keyword.alternativeCostOf =<< castUsing))
       withSelf =
         adjustments
           { CostAdjustments.reductions =
@@ -1818,7 +1829,8 @@ spellAdjustments spell announced aiming pid oid gs =
               CostAdjustments.components adjustments
                 <> do
                   (CostDirection.More, _, components) <- self
-                  fmap ((,) CostScale.Once) components
+                  fmap ((,) CostScale.Once) components,
+            CostAdjustments.keywordCost = PlayerEffect.keywordCostChange (PlayerEffect.applying pid) castUsing beside pid oid gs
           }
    in case commanderTax spell pid oid gs of
         Nothing -> withSelf
@@ -2285,11 +2297,11 @@ confineX confinement x adjustments untotalled totalled = case confinement of
 -- proves it.
 splitX :: Maybe XConfinement.XConfinement -> Natural.Type.Natural -> CostAdjustments.CostAdjustments -> ManaCost.ManaCost -> ManaCost.ManaCost -> [(ManaCost.ManaCost, ManaCost.ManaCost)]
 splitX confinement x adjustments untotalled totalled =
-  let generic = Foldable.sum . fmap genericOf . ManaCost.unwrap
+  let generic = CostAdjustments.Engine.genericIn
       -- Both without the floors: Trinisphere's "additional mana" is paid with
       -- any mana, so it is no part of X.
       unfloored = adjustments {CostAdjustments.floors = []}
-      increased = CostAdjustments.Engine.applyAdjustments unfloored {CostAdjustments.reductions = []} untotalled
+      increased = CostAdjustments.Engine.applyAdjustments unfloored {CostAdjustments.reductions = [], CostAdjustments.keywordCost = (CostAdjustments.keywordCost unfloored) {KeywordCostChange.less = 0}} untotalled
       reduced = Natural.minusSaturating (generic increased) (generic (CostAdjustments.Engine.applyAdjustments unfloored untotalled))
       onX = min (generic totalled) (Natural.minusSaturating x reduced)
       typesOf symbol = foldMap (\(demand, _, _) -> foldMap Mana.demandTypes demand) (Mana.waysOf symbol)
@@ -2321,7 +2333,7 @@ paidSplits paid (rest, onX) =
   let isConfined symbol = case symbol of
         ManaSymbol.ConfinedX _ -> True
         _ -> False
-      generic = Foldable.sum . fmap genericOf . ManaCost.unwrap
+      generic = CostAdjustments.Engine.genericIn
       (confined, others) = List.partition isConfined (ManaCost.unwrap paid)
       substituted = Natural.minusSaturating (generic rest + generic onX) (generic paid)
       unconfined n = (withoutMana (ManaSymbol.Generic 0) n paid, ManaCost.MkManaCost [ManaSymbol.Generic n])
@@ -9768,29 +9780,7 @@ chooseSource covered cost pid candidates withdrawn gs = do
 -- is one symbol two mana pay rather than a generic component, and rule 702.132a
 -- names the component.
 genericMana :: Cost.Cost Keyword.Type.Keyword -> Natural.Type.Natural
-genericMana cost = Foldable.sum (fmap genericOf (foldMap ManaCost.unwrap (Cost.mana cost)))
-
--- genericMana's per-symbol half, enumerated rather than defaulted so that a new
--- CR 107.4 symbol has to say whether it is generic.
-genericOf :: ManaSymbol.ManaSymbol -> Natural.Type.Natural
-genericOf symbol = case symbol of
-  ManaSymbol.Generic n -> n
-  ManaSymbol.OfType _ -> 0
-  ManaSymbol.Hybrid _ -> 0
-  ManaSymbol.MonocoloredHybrid _ -> 0
-  ManaSymbol.Phyrexian _ -> 0
-  ManaSymbol.HybridPhyrexian _ -> 0
-  -- CR 107.4h's {S} demands mana from a snow source, which is a fact about
-  -- where the mana came from rather than a generic component.
-  ManaSymbol.Snow -> 0
-  -- CR 107.3: {X} is already the announced value by the time a total cost is
-  -- read (`substituteX`), so this arm is the UNannounced symbol and counts for
-  -- nothing rather than guessing one.
-  ManaSymbol.Variable -> 0
-  -- Unprinted: assist (CR 702.132a) beside a confined X, which would let the
-  -- chosen player pay it; Parun.CardSpec's "no card has assist and spends only
-  -- some mana on X" keeps it out of card data.
-  ManaSymbol.ConfinedX _ -> 0
+genericMana = maybe 0 CostAdjustments.Engine.genericIn . Cost.mana
 
 -- CR 702.132a's first three sentences: before the caster activates mana
 -- abilities they may choose another player, and that player then has a chance to
@@ -9853,7 +9843,7 @@ assistable :: PC.ProjectedCharacteristics -> PaymentSubject.PaymentSubject -> Pl
 assistable spell subject pid oid gs manaCost
   | not (Map.member Keyword.Type.Assist (PC.keywords spell)) = manaCost
   | otherwise =
-      let generic = Foldable.sum (fmap genericOf (ManaCost.unwrap manaCost))
+      let generic = CostAdjustments.Engine.genericIn manaCost
           pays helper n = canPaySomeCompletion Map.empty subject ManaSpending.AsProduced helper oid pure (\_ mc -> [(mc, [])]) (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) []) gs
           capacity helper = Natural.length (takeWhile (pays helper) [1 .. generic])
           best = Foldable.maximum (0 : fmap capacity (filter (/= pid) (Game.stillPlaying gs)))
