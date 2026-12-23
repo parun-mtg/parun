@@ -1,0 +1,69 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Yixlid Jailer",
+            "ready": true
+          },
+          {
+            "card": "Necrotic Ooze",
+            "ready": true
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Prodigal Sorcerer"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 613.8b Necrotic Ooze beside an older Yixlid Jailer has no ability of a creature card in a graveyard",
+  "note": "The Ooze's effect waits for the Jailer's, which changes what it gives. necrotic-ooze-has-the-activated-abilities-of-creature-cards-in-every-graveyard.json is the Ooze without the Jailer.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

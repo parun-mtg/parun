@@ -22,7 +22,7 @@ ECC has 153 whole card names; no meld cards. The census counted 31 missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/ecc/` holds only
+None was committed: decks are optional, so `data/decks/sets/ecc/` held only
 the set list, 153 names.
 
 ## How it went

@@ -20,7 +20,7 @@ BNG has 165 card names; 29 were in the pool, 136 missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/bng/` holds only
+None was committed: decks are optional, so `data/decks/sets/bng/` held only
 the set list, 165 names.
 
 ## How it went

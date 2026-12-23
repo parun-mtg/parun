@@ -1342,6 +1342,8 @@ library
     Parun.Codec.LoopMembersSpec
     Parun.Codec.LoopPick
     Parun.Codec.LoopPickSpec
+    Parun.Codec.LoopTally
+    Parun.Codec.LoopTallySpec
     Parun.Codec.Loyalty
     Parun.Codec.LoyaltyClause
     Parun.Codec.LoyaltyClauseSpec
@@ -2510,6 +2512,7 @@ library
     Parun.Engine.Ledger
     Parun.Engine.Limit
     Parun.Engine.LinkReaders
+    Parun.Engine.LoopTally
     Parun.Engine.Loyalty
     Parun.Engine.Mana
     Parun.Engine.ManaAbility
@@ -2729,6 +2732,7 @@ library
     Parun.Oracle.Filter
     Parun.Oracle.Keyword
     Parun.Oracle.Normalise
+    Parun.Oracle.Predefined
     Parun.Oracle.Predicate
     Parun.Oracle.Prose
     Parun.Oracle.Replacement
@@ -3547,6 +3551,7 @@ library
     Parun.Types.Looked
     Parun.Types.LoopMembers
     Parun.Types.LoopPick
+    Parun.Types.LoopTally
     Parun.Types.LoopTrail
     Parun.Types.LossCause
     Parun.Types.Loyalty

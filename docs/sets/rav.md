@@ -22,7 +22,7 @@ lands and "if {C} was spent" each had a pool sibling.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/rav/` holds only
+None was committed: decks are optional, so `data/decks/sets/rav/` held only
 the set list, 291 names.
 
 ## How it went

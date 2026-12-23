@@ -1,0 +1,122 @@
+1 Abomination
+1 Alabaster Potion
+1 Ali Baba
+1 Amrou Kithkin
+1 Amulet of Kroog
+1 Angry Mob
+1 Apprentice Wizard
+1 Ashes to Ashes
+1 Ashnod's Battle Gear
+1 Backfire
+1 Ball Lightning
+1 Battering Ram
+1 Bird Maiden
+1 Black Mana Battery
+1 Blight
+1 Blood Lust
+1 Blue Mana Battery
+1 Bog Imp
+1 Brainwash
+1 Bronze Tablet
+1 Brothers of Fire
+1 Carnivorous Plant
+1 Carrion Ants
+1 Cave People
+1 Circle of Protection: Artifacts
+1 Clay Statue
+1 Clockwork Avian
+1 Colossus of Sardia
+1 Coral Helm
+1 Cosmic Horror
+1 Crimson Manticore
+1 Cursed Rack
+1 Cyclopean Mummy
+1 Detonate
+1 Diabolic Machine
+1 Divine Transformation
+1 Durkwood Boars
+1 Elder Land Wurm
+1 Elven Riders
+1 Energy Tap
+1 Erosion
+1 Eternal Warrior
+1 Fellwar Stone
+1 Fissure
+1 Flood
+1 Fortified Area
+1 Gaseous Form
+1 Ghost Ship
+1 Giant Strength
+1 Giant Tortoise
+1 Goblin Rock Sled
+1 Grapeshot Catapult
+1 Greed
+1 Green Mana Battery
+1 Hurr Jackal
+1 Immolation
+1 Inferno
+1 Ironclaw Orcs
+1 Junún Efreet
+1 Killer Bees
+1 Kismet
+1 Land Leeches
+1 Land Tax
+1 Leviathan
+1 Lost Soul
+1 Mana Clash
+1 Marsh Gas
+1 Marsh Viper
+1 Mind Bomb
+1 Mishra's Factory
+1 Morale
+1 Murk Dwellers
+1 Nafs Asp
+1 Oasis
+1 Osai Vultures
+1 Piety
+1 Pikemen
+1 Pit Scorpion
+1 Pradesh Gypsies
+1 Psionic Entity
+1 Pyrotechnics
+1 Radjan Spirit
+1 Rag Man
+1 Rebirth
+1 Red Mana Battery
+1 Relic Bind
+1 Sandstorm
+1 Seeker
+1 Segovian Leviathan
+1 Shapeshifter
+1 Sindbad
+1 Sisters of the Flame
+1 Spirit Link
+1 Spirit Shackle
+1 Strip Mine
+1 Sunken City
+1 Sylvan Library
+1 Tawnos's Wand
+1 Tawnos's Weaponry
+1 Tempest Efreet
+1 Tetravus
+1 The Brute
+1 Time Elemental
+1 Triskelion
+1 Tundra Wolves
+1 Twiddle
+1 Uncle Istvan
+1 Untamed Wilds
+1 Urza's Avenger
+1 Vampire Bats
+1 Venom
+1 Visions
+1 Wall of Dust
+1 Wall of Spears
+1 Whirling Dervish
+1 White Mana Battery
+1 Winds of Change
+1 Winter Blast
+1 Word of Binding
+1 Xenic Poltergeist
+1 Yotian Soldier
+1 Zephyr Falcon

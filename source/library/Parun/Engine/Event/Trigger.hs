@@ -553,8 +553,7 @@ standingOf gs =
       -- not one, so no layer-2 effect (CR 613.1b) has an emblem to move.
       --
       -- Abilities come from the emblem's own card, which is the whole of it (CR
-      -- 114.3) -- no projection is involved, which is the posture
-      -- Projection.gatherGiven's emblem walk takes for its static half: an emblem
+      -- 114.3) -- no projection is involved: an emblem
       -- is not a creature, so the pool's CR 613.1f removers never reach it.
       -- CR 902.6 gives the vanguard card the same owner-is-controller answer CR
       -- 114.2 gives an emblem, so the two share this line as well: rule 902.6's

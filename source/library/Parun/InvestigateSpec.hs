@@ -44,6 +44,7 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.LoopTally as LoopTally
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -59,7 +60,6 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.Subtype as Subtype
-import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
@@ -509,23 +509,23 @@ randomRevealSpec s registry =
                 Spec.assertEqWith s "bob showed the Wraith" (revealed after) [(S.bob, ["Bog Wraith"])]
               _ -> Spec.assertFailure s "fixture should give alice one attacker and bob none"
             _ -> Spec.assertFailure s "four printings"
-        -- CR 104.4b, GameSpec's lastChoiceSpec one effect over: being asked for
+        -- CR 104.4b, GameSpec's sinceQuestionSpec one effect over: being asked for
         -- randomness is not being offered a CHOICE, so the ask must go through
-        -- Game.ask and leave Bookkeeping.lastChoice alone -- otherwise a loop
+        -- Game.ask and leave Bookkeeping.sinceQuestion alone -- otherwise a loop
         -- containing a random reveal would look interruptible and
         -- Departure.checkMandatoryLoop could never call it a draw. Driven through
         -- Resolve.applyEffect rather than combat because declaring attackers is
-        -- itself a choice and would stamp the field either way.
+        -- itself a choice and would restart the tally either way.
         Spec.it s "CR 104.4b a random reveal is not an optional action" $ do
           piker <- S.printingOf s registry "Goblin Piker"
           wraith <- S.printingOf s registry "Bog Wraith"
           maiden <- S.printingOf s registry "Bird Maiden"
           let base = Foldable.foldl' (\g p -> snd (S.addHandCard p S.bob g)) (Setup.emptyGame S.bothPlayers) [piker, wraith, maiden]
-              gs = base {GameState.bookkeeping = (GameState.bookkeeping base) {Bookkeeping.lastChoice = Timestamp.MkTimestamp 0}}
+              gs = S.runningFor 7 base
               effect = Effect.Reveal (Reveal.MkReveal (ObjectRef.RandomCard (RandomCard.MkRandomCard HiddenZone.Hand (PlayerRef.Relative PlayerRelation.Opponent) (Filter.Type.And []) (Quantity.Type.Literal 1))) Nothing Nothing)
               after = S.runPure (rolling 1) gs (Resolve.applyEffect S.noSource S.noSource S.alice Map.empty Map.empty effect)
           Spec.assertEqWith s "the roll was honoured here too" (revealed after) [(S.bob, ["Bog Wraith"])]
-          Spec.assertEqWith s "and nobody was recorded as having been offered a choice" (Bookkeeping.lastChoice (GameState.bookkeeping after)) (Timestamp.MkTimestamp 0)
+          Spec.assertEqWith s "and nobody was recorded as having been offered a choice" (LoopTally.longest (Bookkeeping.sinceQuestion (GameState.bookkeeping after))) 7
 
 -- Wild Evocation is the card: {5}{R} Enchantment, "At the beginning of each
 -- player's upkeep, that player reveals a card at random from their hand. If it's

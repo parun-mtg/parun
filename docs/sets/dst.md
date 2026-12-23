@@ -24,7 +24,7 @@ DST has 165 whole card names from 165 `normal` printings; the census counted
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/dst/` holds only
+None was committed: decks are optional, so `data/decks/sets/dst/` held only
 the set list, 165 names.
 
 ## How it went

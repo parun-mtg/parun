@@ -287,10 +287,11 @@ create settle resolving source controller legal chosen (Create.MkCreate quantity
             Common.creatingIntoCombat mAttack mBlocked (Event.createTokens settle creating (NonEmpty.singleton (Common.bakeTokenCharacteristics (Quantity.evaluateFor viewOf context gs resolving source) (EntryRiders.characteristics frozen) written, Nothing)) shown (Integer.toNaturalSaturating n) (EntryRiders.tapped entry) (EntryRiders.counters frozen) mAttached (Common.resolvingMarks resolving gs))
       _ -> pure []
   -- CR 701.16a: each Clue asked for is one investigate by its creator, in
-  -- APNAP order, so "investigate twice" is two. No scenario sees the count
-  -- past the first: MTGJSON's cards reading "whenever you investigate" or
-  -- "investigated" (2026-12-04) are Erdwal Illuminator, which reads only the
-  -- first, and Wernog, Rider's Chaplain, which counts players.
+  -- APNAP order; "investigate twice" is two instructions (CR 608.2c). No
+  -- scenario sees the count past the first: MTGJSON's cards reading "whenever
+  -- you investigate" or "investigated" (2026-12-04) are Erdwal Illuminator,
+  -- which reads only the first, and Wernog, Rider's Chaplain, which counts
+  -- players.
   Monad.when investigate . Foldable.for_ creators $ \creating ->
     case Common.evaluateForRecipient viewOf context gs resolving source creating quantity of
       Just n | n > 0 -> Monad.replicateM_ (Integer.toIntSaturating n) (State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Investigate creating))))
@@ -2057,12 +2058,13 @@ forbidAttack resolving source controller legal (ForbidAttack.MkForbidAttack dura
        in gs1 {GameState.stored = (GameState.stored gs1) {StoredEffects.attackProhibitions = stored <> StoredEffects.attackProhibitions (GameState.stored gs1)}}
 
 forbidBeingBlocked :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ForbidBeingBlocked.ForbidBeingBlocked -> Game.Type.Game ()
-forbidBeingBlocked resolving source controller legal (ForbidBeingBlocked.MkForbidBeingBlocked duration f barred) =
+forbidBeingBlocked resolving source controller legal (ForbidBeingBlocked.MkForbidBeingBlocked duration f barred allowed) =
   -- CR 509.1b / 611.2c: store ONE row for the class, ForbidAttack's Matching
   -- arm and for its reasons -- not enumerated, so a creature that enters after
   -- this resolution is inside it; bound players baked now; CR 109.5's
   -- controller stored. Read at
-  -- Parun.Engine.CombatRestriction.storedEvasions, never by a projection.
+  -- Parun.Engine.CombatRestriction.storedEvasions, or at its blockedLimits
+  -- where the row allows some blockers; never by a projection.
   State.modify' $ \gs -> case Expiry.arm (Just resolving) legal controller source duration gs of
     -- CR 611.2b: the duration never started, so nothing is stored.
     Nothing -> gs
@@ -2075,7 +2077,8 @@ forbidBeingBlocked resolving source controller legal (ForbidBeingBlocked.MkForbi
                 ActiveEvasion.timestamp = ts,
                 ActiveEvasion.expiry = expiry,
                 ActiveEvasion.affected = Common.storedClass legal resolving controller source gs f,
-                ActiveEvasion.blockers = Common.storedClass legal resolving controller source gs barred
+                ActiveEvasion.blockers = Common.storedClass legal resolving controller source gs barred,
+                ActiveEvasion.allowed = allowed
               }
        in gs1 {GameState.stored = (GameState.stored gs1) {StoredEffects.evasions = stored : StoredEffects.evasions (GameState.stored gs1)}}
 

@@ -1,0 +1,30 @@
+Name: Mandurang
+
+6 Island
+6 Mountain
+6 Swamp
+1 Blood Lust
+1 Braingeyser
+2 Carrion Ants
+2 Celestial Prism
+3 Cursed Land
+4 Dancing Scimitar
+4 Giant Strength
+2 Jayemdae Tome
+1 Mox Jet
+1 Mox Ruby
+1 Mox Sapphire
+4 Ornithopter
+4 Unholy Strength
+4 Unstable Mutation
+4 Will-o'-the-Wisp
+4 Zephyr Falcon
+
+Sideboard
+3 Blue Elemental Blast
+3 Bog Wraith
+2 Deathgrip
+2 Flashfires
+1 Gloom
+1 Lifetap
+3 Red Elemental Blast

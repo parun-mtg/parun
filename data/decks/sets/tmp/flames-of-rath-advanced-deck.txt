@@ -1,0 +1,33 @@
+Name: Flames of Rath - Advanced Deck
+
+4 Dwarven Ruins
+3 Gemstone Mine
+12 Mountain
+2 Reflecting Pool
+2 Scabland
+1 Undiscovered Paradise
+3 Ball Lightning
+2 Disenchant
+2 Earthquake
+2 Fireball
+3 Fireblast
+2 Furnace of Rath
+2 Hammer of Bogardan
+4 Incinerate
+2 Jokulhaups
+4 Kindle
+2 Lightning Elemental
+1 Repentance
+4 Steel Golem
+1 Thran Tome
+2 Thunderbolt
+
+Sideboard
+1 Boil
+2 Disenchant
+2 Divine Offering
+2 Earthquake
+2 Havoc
+1 Jester's Cap
+1 Phyrexian Furnace
+4 Pyroblast

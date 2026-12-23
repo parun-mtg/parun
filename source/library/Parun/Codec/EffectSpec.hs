@@ -2463,7 +2463,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
     Common.assertCodec
       s
       codec
-      (Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked Duration.UntilEndOfTurn (Filter.HasCardType CardType.Creature) (Filter.HasCardType CardType.Creature)))
+      (Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked Duration.UntilEndOfTurn (Filter.HasCardType CardType.Creature) (Filter.HasCardType CardType.Creature) 0))
       " {\"type\":\"ForbidBeingBlocked\",\"value\":{\"duration\":{\"type\":\"UntilEndOfTurn\"},\"affected\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"blockers\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   Spec.it s "WaiveRule" $
     Common.assertCodec

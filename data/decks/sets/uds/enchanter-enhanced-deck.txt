@@ -1,0 +1,33 @@
+Name: Enchanter - Enhanced Deck
+
+3 Adarkar Wastes
+2 Drifting Meadow
+18 Island
+1 Plains
+3 Brilliant Halo
+4 Counterspell
+3 Disenchant
+1 Ertai, Wizard Adept
+2 Forbid
+3 Metathran Elite
+3 Miscalculation
+4 Mother of Runes
+1 Rayne, Academy Chancellor
+2 Thieving Magpie
+1 Time Spiral
+3 Tradewind Rider
+3 Whispers of the Muse
+1 Wrath of God
+2 Zephid's Embrace
+
+Sideboard
+2 Chill
+2 Clear
+1 Disenchant
+1 Douse
+2 Light of Day
+1 Miscalculation
+1 Oath of Lieges
+2 Sacred Ground
+2 Wasteland
+1 Wrath of God

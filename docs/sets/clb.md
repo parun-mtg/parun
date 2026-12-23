@@ -26,7 +26,7 @@ planeswalkers, so it read the text of none of the 31.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/clb/` holds only
+None was committed: decks are optional, so `data/decks/sets/clb/` held only
 the set list, 651 names, each two-faced card by its joined name.
 
 ## How it went

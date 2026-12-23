@@ -1,0 +1,20 @@
+Name: Centaur Shaman
+
+11 Forest
+11 Swamp
+2 Birds of Paradise
+4 Carrion Ants
+3 Cockatrice
+4 Cursed Land
+2 Dark Ritual
+4 Onulet
+3 Paralyze
+2 Pestilence
+2 Stream of Life
+4 Wanderlust
+4 Warp Artifact
+4 Whirling Dervish
+
+Sideboard
+2 Deathgrip
+2 Lifeforce

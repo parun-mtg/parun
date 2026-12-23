@@ -1,0 +1,24 @@
+Name: Brian Hacker - White Weenie
+
+17 Plains
+1 Aura of Silence
+4 Cataclysm
+3 Disenchant
+4 Empyrial Armor
+3 Nomads en-Kor
+3 Paladin en-Vec
+4 Soltari Monk
+4 Soltari Priest
+1 Soltari Visionary
+4 Soul Warden
+4 Tithe
+4 Warrior en-Kor
+4 White Knight
+
+Sideboard
+3 Abeyance
+2 Armageddon
+3 Aura of Silence
+3 Cursed Scroll
+1 Disenchant
+3 Spirit Link

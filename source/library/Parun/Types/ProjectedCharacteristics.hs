@@ -245,6 +245,13 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     -- A resolution's stored grant is not recorded here, for
     -- grantedStaticAbilities' reason.
     grantedRuleAbilities :: RuleAbilities.RuleAbilities,
+    -- | CR 113.12 / 613.1f: the static abilities a grant to a fixed set gave the
+    -- object -- a resolution's, or an ability sticker's (CR 123.7) -- kept only so
+    -- that the object is known to have them (Parun.Engine.Count.characteristicsHaveAnyAbility).
+    -- Their effects are gathered off the grant itself, never off this list.
+    storedStaticAbilities :: [StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Card)],
+    -- | storedStaticAbilities for rule abilities.
+    storedRuleAbilities :: RuleAbilities.RuleAbilities,
     -- | CR 116.2: the special actions this object's rules text grants -- the
     -- axis Parun.Types.Face.specialActions carries. Copiable because CR 707.2
     -- names rules text among the copiable values and CR 707.2a copies the

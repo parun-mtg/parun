@@ -29,7 +29,7 @@ printings; the set list holds the 285. The census counted 224 missing: 197
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/eld/` holds only
+None was committed: decks are optional, so `data/decks/sets/eld/` held only
 the set list, 285 names.
 
 ## How it went

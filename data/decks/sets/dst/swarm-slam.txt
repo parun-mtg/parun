@@ -1,0 +1,24 @@
+Name: Swarm & Slam
+
+16 Forest
+8 Plains
+1 Arrest
+4 Echoing Courage
+4 Gold Myr
+2 Infested Roothold
+1 Myr Matrix
+2 One Dozen Eyes
+2 Pteron Ghost
+1 Pulse of the Tangle
+1 Purge
+2 Raise the Alarm
+2 Spawning Pit
+1 Stir the Pride
+3 Tangle Golem
+2 Tangle Spider
+1 Tel-Jilad Archers
+2 Tel-Jilad Outrider
+1 Test of Faith
+1 Thunderstaff
+2 Viridian Shaman
+1 Wirefly Hive

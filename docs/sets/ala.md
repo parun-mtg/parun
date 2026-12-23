@@ -21,7 +21,7 @@ ALA has 234 whole card names. The census counted 171 missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/ala/` holds only
+None was committed: decks are optional, so `data/decks/sets/ala/` held only
 the set list, 234 names.
 
 ## How it went

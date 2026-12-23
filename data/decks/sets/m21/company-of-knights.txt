@@ -1,0 +1,26 @@
+Name: Company of Knights
+
+10 Mountain
+9 Plains
+1 Temple of Triumph
+4 Wind-Scarred Crag
+1 Acclaimed Contender
+2 Ardenvale Tactician // Dizzying Swoop
+2 Basri's Acolyte
+1 Basri's Lieutenant
+2 Burning-Yard Trainer
+1 Dub
+1 Embercleave
+3 Fireborn Knight
+1 Grasping Giant
+1 Haktos the Unscarred
+2 Infuriate
+3 Inspiring Veteran
+2 Pacifism
+2 Rimrock Knight // Boulder Rush
+2 Scorching Dragonfire
+2 Short Sword
+3 Venerable Knight
+2 Weaselback Redcap
+1 Worthy Knight
+2 Youthful Knight

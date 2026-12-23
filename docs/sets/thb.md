@@ -30,7 +30,7 @@ set list holds the 273. The census counted 227 missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/thb/` holds only
+None was committed: decks are optional, so `data/decks/sets/thb/` held only
 the set list, 273 names.
 
 ## How it went

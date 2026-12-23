@@ -1,0 +1,398 @@
+1 Abhorrent Overlord
+1 Aetherling
+1 Ajani Steadfast
+1 Ajani, Mentor of Heroes
+1 Akoum Warrior // Akoum Teeth
+1 Akroan Crusader
+1 Alive // Well
+1 Alpha Authority
+1 Anax and Cymede
+1 Anchor to the Aether
+1 Aqueous Form
+1 Archaeomancer
+1 Archangel of Thune
+1 Archway Angel
+1 Ardenvale Tactician // Dizzying Swoop
+1 Armed // Dangerous
+1 Artful Maneuver
+1 Artisan of Forms
+1 Ash Zealot
+1 Ashen Rider
+1 Ashiok, Nightmare Weaver
+1 Aspect of Hydra
+1 Assemble the Legion
+1 Athreos, God of Passage
+1 Audacity
+1 Aurelia's Fury
+1 Avatar of the Resolute
+1 Azorius Charm
+1 Azorius Guildgate
+1 Bala Ged Recovery // Bala Ged Sanctuary
+1 Baleful Eidolon
+1 Bane of Bala Ged
+1 Basilica Screecher
+1 Bassara Tower Archer
+1 Behold the Beyond
+1 Bident of Thassa
+1 Bile Blight
+1 Blackbloom Rogue // Blackbloom Bog
+1 Blood Baron of Vizkopa
+1 Blood Scrivener
+1 Bloodfire Enforcers
+1 Bloodtithe Harvester
+1 Boon Satyr
+1 Boros Guildgate
+1 Boros Reckoner
+1 Boulder Salvo
+1 Boundary Lands Ranger
+1 Bounding Krasis
+1 Brineborn Cutthroat
+1 Bring to Light
+1 Brood Monitor
+1 Burning Anger
+1 Call the Gatewatch
+1 Cartel Aristocrat
+1 Catacomb Sifter
+1 Cavern Lampad
+1 Celestial Archon
+1 Chained to the Rocks
+1 Chandra, Flamecaller
+1 Chasm Skulker
+1 Chromanticore
+1 Clear Shot
+1 Cloudfin Raptor
+1 Clutch of Currents
+1 Commune with the Gods
+1 Compulsory Rest
+1 Conclave Naturalists
+1 Consider
+1 Coordinated Assault
+1 Counterflux
+1 Courier's Briefcase
+1 Crackdown Construct
+1 Cruel Revival
+1 Crumble to Dust
+1 Crush of Tentacles
+1 Crypt Incursion
+1 Dark Betrayal
+1 Dark Deal
+1 Dark Petition
+1 Darksteel Ingot
+1 Day's Undoing
+1 Destructive Revelry
+1 Devour Flesh
+1 Dictate of Erebos
+1 Dictate of Heliod
+1 Dimir Guildgate
+1 Dinrova Horror
+1 Disciple of Phenax
+1 District Guide
+1 Domri Rade
+1 Down // Dirty
+1 Draconic Roar
+1 Dragon Mantle
+1 Dragon-Style Twins
+1 Dragonlord Atarka
+1 Dragonlord Dromoka
+1 Dragonlord Kolaghan
+1 Dragonlord Ojutai
+1 Dragonlord Silumgar
+1 Dramatic Reversal
+1 Dreadbore
+1 Dreadhound
+1 Dreg Mangler
+1 Eidolon of Rhetoric
+1 Elspeth, Sun's Champion
+1 Enter the Infinite
+1 Ephara, God of the Polis
+1 Epic Experiment
+1 Erebos, God of the Dead
+1 Essence Scatter
+1 Evangel of Heliod
+1 Evolving Wilds
+1 Expedite
+1 Experiment One
+1 Exquisite Firecraft
+1 Extricator of Sin // Extricator of Flesh
+1 Fall of the Hammer
+1 Fallaji Archaeologist
+1 Fanatic of Mogis
+1 Far // Away
+1 Fell Stinger
+1 Fiendslayer Paladin
+1 Fight with Fire
+1 Fleecemane Lion
+1 Flitterstep Eidolon
+1 Fog
+1 Frostburn Weird
+1 Furious Rise
+1 Garruk, Apex Predator
+1 Garruk, Caller of Beasts
+1 Gate Colossus
+1 Gatebreaker Ram
+1 Gates Ablaze
+1 Gateway Plaza
+1 Gather the Pack
+1 Ghirapur Gearcrafter
+1 Ghor-Clan Rampager
+1 Ghostblade Eidolon
+1 Gideon, Ally of Zendikar
+1 Gift of Orzhova
+1 Give // Take
+1 Gladecover Scout
+1 Gnarlback Rhino
+1 Goblin Heelcutter
+1 Goblin Rabblemaster
+1 Golgari Guildgate
+1 Goreclaw, Terror of Qal Sisma
+1 Growing Ranks
+1 Gruul Guildgate
+1 Guild Summit
+1 Gurmag Angler
+1 Gust of Wind
+1 Hallowed Moonlight
+1 Halo Scarab
+1 Haven of the Spirit Dragon
+1 Heart-Piercer Manticore
+1 Heliod's Pilgrim
+1 Heliod, God of the Sun
+1 Hero of Iroas
+1 Hero of Leina Tower
+1 Hidden Strings
+1 Hissing Quagmire
+1 Honored Hydra
+1 Hopeful Eidolon
+1 Hornet Nest
+1 Humble Defector
+1 Hunter's Prowess
+1 Hushwing Gryff
+1 Illness in the Ranks
+1 Illusory Angel
+1 Imperious Oligarch
+1 Imposing Sovereign
+1 Ingenious Skaab
+1 Iroas, God of Victory
+1 Izzet Guildgate
+1 Jace, Architect of Thought
+1 Jace, Memory Adept
+1 Jace, Vryn's Prodigy // Jace, Telepath Unbound
+1 Jarad's Orders
+1 Jhessian Thief
+1 Jwari Disruption // Jwari Ruins
+1 Kabira Takedown // Kabira Plateau
+1 Karametra, God of Harvests
+1 Keening Apparition
+1 Keepsake Gorgon
+1 Keranos, God of Storms
+1 Khalni Ambush // Khalni Territory
+1 Kiora's Follower
+1 Kiora, the Crashing Wave
+1 Knight of the White Orchid
+1 Knightly Valor
+1 Kozilek's Return
+1 Kraul Harpooner
+1 Kruphix, God of Horizons
+1 Kytheon, Hero of Akros // Gideon, Battle-Forged
+1 Labyrinth Champion
+1 Lagonna-Band Trailblazer
+1 Leafcrown Dryad
+1 Legion Loyalist
+1 Lifebane Zombie
+1 Liliana Vess
+1 Liliana of the Dark Realms
+1 Liliana, Heretical Healer // Liliana, Defiant Necromancer
+1 Limits of Solidarity
+1 Linvala, the Preserver
+1 Lotleth Troll
+1 Lotus-Eye Mystics
+1 Loxodon Smiter
+1 Lumbering Falls
+1 Lyev Skyknight
+1 Makindi Sliderunner
+1 Martial Glory
+1 Master of Waves
+1 Maze's End
+1 Medomai the Ageless
+1 Mentor of the Meek
+1 Miming Slime
+1 Mistcutter Hydra
+1 Mizzium Mortars
+1 Mizzium Skin
+1 Mogis's Warhound
+1 Mogis, God of Slaughter
+1 Monastery Swiftspear
+1 Murmuring Mystic
+1 Nantuko Husk
+1 Narset Transcendent
+1 Natural State
+1 Needle Spires
+1 Nemesis of Mortals
+1 Nessian Asp
+1 Niblis of Frost
+1 Nighthowler
+1 Nightveil Specter
+1 Nimbus Naiad
+1 Nissa's Pilgrimage
+1 Nissa, Vastwood Seer // Nissa, Sage Animist
+1 Nissa, Voice of Zendikar
+1 Nivix Cyclops
+1 Notion Thief
+1 Nylea's Disciple
+1 Nylea, God of the Hunt
+1 Nyx Weaver
+1 Oath of Chandra
+1 Oath of Gideon
+1 Oath of Jace
+1 Oath of Liliana
+1 Oath of Nissa
+1 Ob Nixilis Reignited
+1 Ob Nixilis's Cruelty
+1 Opal Lake Gatekeepers
+1 Open the Armory
+1 Ordeal of Purphoros
+1 Orzhov Guildgate
+1 Outpost Siege
+1 Ovalchase Daredevil
+1 Painful Truths
+1 Part the Waterveil
+1 Pelakka Predation // Pelakka Caverns
+1 Phalanx Leader
+1 Phalanx Tactics
+1 Pharika, God of Affliction
+1 Phenax, God of Deception
+1 Pia and Kiran Nalaar
+1 Pilgrim's Eye
+1 Polukranos, World Eater
+1 Possessed Skaab
+1 Priest of the Blood Rite
+1 Profit // Loss
+1 Progenitor Mimic
+1 Protect // Serve
+1 Pulse of Murasa
+1 Purphoros's Emissary
+1 Purphoros, God of the Forge
+1 Pyromancer's Assault
+1 Quicken
+1 Radiant Flames
+1 Rakdos Guildgate
+1 Rakdos's Return
+1 Rapid Hybridization
+1 Read the Bones
+1 Reckless Bushwhacker
+1 Render Silent
+1 Reprisal
+1 Rescue from the Underworld
+1 Retraction Helix
+1 Returned Centaur
+1 Reverent Hunter
+1 Rimrock Knight // Boulder Rush
+1 Rogue's Passage
+1 Rubblebelt Raiders
+1 Ruinous Path
+1 Ruric Thar, the Unbowed
+1 Sage's Reverie
+1 Sanitarium Skeleton
+1 Sarkhan Unbroken
+1 Savage Punch
+1 Scab-Clan Berserker
+1 Scatter to the Winds
+1 Scion of Ugin
+1 Scourge of Valkas
+1 Scytheclaw Raptor
+1 Secure the Wastes
+1 Seed Guardian
+1 Seismic Stomp
+1 Sejiri Shelter // Sejiri Glacier
+1 Selesnya Charm
+1 Selesnya Guildgate
+1 Shamanic Revelation
+1 Shambling Vent
+1 Shipbreaker Kraken
+1 Shoulder to Shoulder
+1 Sidisi, Undead Vizier
+1 Sight Beyond Sight
+1 Silence
+1 Silkwrap
+1 Silumgar Butcher
+1 Silumgar Sorcerer
+1 Silundi Vision // Silundi Isle
+1 Simic Guildgate
+1 Sin Collector
+1 Sire of Insanity
+1 Skylasher
+1 Skyreaping
+1 Skyrider Elf
+1 Smash to Smithereens
+1 Soulflayer
+1 Spawning Bed
+1 Sphere of Safety
+1 Sphinx of Magosi
+1 Sphinx's Tutelage
+1 Spirit of the Labyrinth
+1 Stab Wound
+1 Stain the Mind
+1 Stampeding Elk Herd
+1 Starfield of Nyx
+1 Stasis Snare
+1 Steam Augury
+1 Steward of Solidarity
+1 Stoneshock Giant
+1 Stormbreath Dragon
+1 Stormchaser Mage
+1 Stormtide Leviathan
+1 Sungrace Pegasus
+1 Supernatural Stamina
+1 Swift Reckoning
+1 Swift Warkite
+1 Sylvan Caryatid
+1 Sylvan Primordial
+1 Syndicate Messenger
+1 Tah-Crop Skirmisher
+1 Tasigur, the Golden Fang
+1 Temporal Trespass
+1 Tenth District Legionnaire
+1 Thassa, God of the Sea
+1 The Chain Veil
+1 The Great Aurora
+1 Thopter Engineer
+1 Thunderclap Wyvern
+1 Tidebinder Mage
+1 Toil // Trouble
+1 Tome Scour
+1 Tomebound Lich
+1 Tormented Hero
+1 Touch of Moonglove
+1 Tragic Arrogance
+1 Treasure Cruise
+1 Triplicate Spirits
+1 Turn // Burn
+1 Ubul Sar Gatekeepers
+1 Ultimate Price
+1 Undead Butler
+1 Unexpected Results
+1 Unflinching Courage
+1 Unravel the Aether
+1 Urban Evolution
+1 Urborg, Tomb of Yawgmoth
+1 Valakut Awakening // Valakut Stoneforge
+1 Void Shatter
+1 Void Winnower
+1 Voyaging Satyr
+1 Wandering Fumarole
+1 War Oracle
+1 Wear // Tear
+1 Whip of Erebos
+1 Whisperwood Elemental
+1 Wild Slash
+1 Windrider Patrol
+1 Wingsteed Rider
+1 Witch's Mark
+1 Woodland Wanderer
+1 Worst Fears
+1 Xathrid Necromancer
+1 Xenagos, God of Revels
+1 Xenagos, the Reveler
+1 Zendikar Incarnate
+1 Zephyr Winder
+1 Zulaport Cutthroat
+1 Zurgo Bellstriker

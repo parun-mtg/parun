@@ -23,7 +23,7 @@ counted 109 missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/mbs/` holds only
+None was committed: decks are optional, so `data/decks/sets/mbs/` held only
 the set list, 150 names.
 
 ## How it went

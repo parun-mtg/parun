@@ -106,46 +106,75 @@
                         }
                       },
                       {
-                        "type": "ModifyTarget",
+                        "type": "ForEach",
                         "value": {
-                          "duration": {
-                            "type": "Indefinite"
-                          },
-                          "modification": {
-                            "type": "GainAbility",
-                            "value": {
-                              "type": "Rules",
+                          "body": [
+                            {
+                              "type": "Prohibit",
                               "value": {
-                                "untapRestrictions": [
-                                  {
-                                    "affected": {
-                                      "type": "Matching",
-                                      "value": {
-                                        "type": "IsSource"
-                                      }
-                                    },
-                                    "while": {
-                                      "type": "Compares",
-                                      "value": {
-                                        "comparison": "AtLeast",
-                                        "measured": {
-                                          "type": "ObjectCounters",
-                                          "value": {
-                                            "type": "Named",
-                                            "value": "paralyzation"
+                                "affected": {
+                                  "type": "Named",
+                                  "value": {
+                                    "type": "InSlot",
+                                    "value": "paralyzed"
+                                  }
+                                },
+                                "duration": {
+                                  "type": "ForAsLongAs",
+                                  "value": {
+                                    "type": "Compares",
+                                    "value": {
+                                      "comparison": "AtLeast",
+                                      "measured": {
+                                        "type": "Count",
+                                        "value": {
+                                          "aggregation": {
+                                            "type": "Members"
+                                          },
+                                          "filter": {
+                                            "type": "And",
+                                            "value": [
+                                              {
+                                                "type": "IsBound",
+                                                "value": "paralyzed"
+                                              },
+                                              {
+                                                "type": "HasCounters",
+                                                "value": {
+                                                  "kind": {
+                                                    "type": "Named",
+                                                    "value": "paralyzation"
+                                                  }
+                                                }
+                                              }
+                                            ]
+                                          },
+                                          "scope": {
+                                            "type": "InZone",
+                                            "value": {
+                                              "player": {
+                                                "type": "Relative",
+                                                "value": "AnyPlayer"
+                                              },
+                                              "zone": "Battlefield"
+                                            }
                                           }
-                                        },
-                                        "threshold": {
-                                          "type": "Literal",
-                                          "value": 1
                                         }
+                                      },
+                                      "threshold": {
+                                        "type": "Literal",
+                                        "value": 1
                                       }
                                     }
                                   }
-                                ]
+                                },
+                                "what": {
+                                  "type": "Untap",
+                                  "value": "UntapStep"
+                                }
                               }
                             }
-                          },
+                          ],
                           "ref": {
                             "type": "EachMatching",
                             "value": {
@@ -161,7 +190,8 @@
                                 }
                               ]
                             }
-                          }
+                          },
+                          "slot": "paralyzed"
                         }
                       },
                       {

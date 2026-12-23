@@ -6611,7 +6611,7 @@ effectFilters effect = case effect of
     frame Unframed (durationFilters duration) <> restrictedFilters affected <> fmap ((,) StoredClassFramed) (Maybe.maybeToList (aimedAt >>= AimedAt.permanents))
   -- ForbidAttack's Matching arm, read at
   -- Parun.Engine.CombatRestriction.storedEvasions.
-  Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked duration f barred) -> frame Unframed (durationFilters duration) <> [(StoredClassFramed, f), (StoredBlockersFramed, barred)]
+  Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked duration f barred _) -> frame Unframed (durationFilters duration) <> [(StoredClassFramed, f), (StoredBlockersFramed, barred)]
   -- The class as ForbidBeingBlocked's, matched at Parun.Engine.RulePermission.granted.
   Effect.WaiveRule (WaiveRule.MkWaiveRule duration f _ while) -> frame Unframed (durationFilters duration <> foldMap conditionFilters while) <> [(StoredClassFramed, f)]
   -- A defender naming players carries no Filter; one naming permanents is an
@@ -7213,6 +7213,41 @@ investigateMisflagged face =
         _ -> Nothing
       makesClue token = Foldable.any (Foldable.elem Subtype.Clue . TypeLine.subtypes . Face.typeLine) (Card.Type.faces token)
    in Foldable.sum (fmap abilities (filter says paragraphs)) /= Foldable.length (filter (not . Foldable.null) flagged) || not (Foldable.all (Foldable.all makesClue) flagged)
+
+-- CR 205.1a / 205.1b: does a face write the type change one of its Oracle
+-- paragraphs prints in the wrong mode? Read off each "becomes", "is" or "are"
+-- followed by creature types and "creature": where the paragraph says "still"
+-- or "in addition to", neither those types nor the creature card type may
+-- replace (docs/decisions/a-still-a-land-artifact-creature-keeps-its-creature-types.md);
+-- else "becomes a Bird artifact creature" replaces creature types alone, and
+-- "becomes a Gargoyle creature" card types too. The first creature type named
+-- carries the replacing, the rest adding to it (Phyrexian Totem).
+typeChangeMisset :: Face.Face Card.Type.Card -> Bool
+typeChangeMisset face =
+  let modifications = grantedModifications face
+      typeWords = Map.fromList (Maybe.mapMaybe (\m -> case m of Modification.CreatureSubtype _ subtype -> Just (Subtype.subtypeWord subtype, subtype); _ -> Nothing) modifications)
+      wrote mode subtype = Foldable.elem (Modification.CreatureSubtype mode subtype) modifications
+      wroteCreature mode = Foldable.elem (Modification.CardType mode CardType.Creature) modifications
+      bare = Text.dropAround (not . Char.isAlpha)
+      -- The words from a verb up to the "creature" it sets, with the verb.
+      settings ws = case ws of
+        verb : rest
+          | Foldable.elem verb (fmap Text.pack ["become", "becomes", "is", "are"]),
+            (set, _ : _) <- break (\w -> Foldable.elem (bare w) (fmap Text.pack ["creature", "creatures"])) rest,
+            Foldable.all (not . Text.isSuffixOf (Text.pack ".")) set ->
+              (verb, set) : settings rest
+          | otherwise -> settings rest
+        [] -> []
+      offends paragraph =
+        let retains = Foldable.any (\phrase -> Text.isInfixOf (Text.pack phrase) paragraph) ["still a", "still land", "in addition to"]
+            wrong (verb, set) = case Maybe.mapMaybe (\w -> Map.lookup (bare w) typeWords) set of
+              [] -> False
+              named@(first : _)
+                | retains -> Foldable.any (wrote ChangeMode.Replace) named || wroteCreature ChangeMode.Replace
+                | not (Text.isPrefixOf (Text.pack "become") verb) -> False
+                | otherwise -> wrote ChangeMode.InAddition first || (Foldable.notElem (Text.pack "artifact") set && wroteCreature ChangeMode.InAddition)
+         in Foldable.any wrong (settings (Text.words paragraph))
+   in Foldable.any offends (Text.lines (maybe Text.empty Normalise.withoutReminders (Face.oracleText face)))
 
 -- The effects of each ability or mode a face prints, one list per Oracle
 -- paragraph it is written in, or per numeral of a chapter line: each mode of its spell, rooms and printed and
@@ -8863,6 +8898,37 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (investigateMisflagged (S.combinedFace blink))) "Blink's chapters I and III, one line, are accepted"
     Spec.assertBool s (investigateMisflagged (onlyChapterOne (S.combinedFace blink))) "Blink with only chapter I flagged is rejected"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace investigateMisflagged . Printing.card) ps)) []
+  -- CR 205.1a / 205.1b: a "becomes a Bird artifact creature" replaces creature
+  -- types, a "still a land" keeps them, and a plain "becomes a Gargoyle
+  -- creature" replaces card types too. Two cards' own rulings keep the creature
+  -- types their wording would replace: Jade Statue's of 2013-09-20 and Kenku
+  -- Artificer's of 2022-06-10. Three cards rewritten in the other mode prove
+  -- the lint is not vacuous.
+  Spec.it s "CR 205.1a/205.1b no card sets the types it becomes in the wrong mode" $ do
+    ps <- S.allPrintings s corpus
+    let ruled = Set.fromList (fmap Text.pack ["Jade Statue", "Kenku Artificer"])
+        remode mode modification = case modification of
+          Modification.CreatureSubtype _ subtype -> Modification.CreatureSubtype mode subtype
+          Modification.CardType _ cardType -> Modification.CardType mode cardType
+          other -> other
+        reshape mode effect = case effect of
+          Effect.ModifyTarget m -> Effect.ModifyTarget m {ModifyTarget.modification = remode mode (ModifyTarget.modification m)}
+          other -> other
+        clauses mode = fmap (\clause -> clause {Clause.effects = fmap (reshape mode) (Clause.effects clause)})
+        modal mode m = m {Modal.modes = fmap (\x -> x {Mode.clauses = clauses mode (Mode.clauses x)}) (Modal.modes m)}
+        doctor mode face =
+          face
+            { Face.activatedAbilities = fmap (\ability -> ability {ActivatedAbility.modal = modal mode (ActivatedAbility.modal ability)}) (Face.activatedAbilities face),
+              Face.triggeredAbilities = fmap (\ability -> ability {TriggeredAbility.modal = modal mode (TriggeredAbility.modal ability)}) (Face.triggeredAbilities face)
+            }
+        caught name mode = do
+          card <- S.printingOf s registry name
+          Spec.assertBool s (not (typeChangeMisset (S.combinedFace card))) (name <> " is accepted")
+          Spec.assertBool s (typeChangeMisset (doctor mode (S.combinedFace card))) (name <> " in the other mode is rejected")
+    caught "Azorius Keyrune" ChangeMode.InAddition
+    caught "Opal Guardian" ChangeMode.InAddition
+    caught "Stalking Stones" ChangeMode.Replace
+    Spec.assertEqWith s "only the ruled exceptions" (Set.fromList (fmap (CardName.unwrap . S.nameOf . Printing.card) (filter (anyFace typeChangeMisset . Printing.card) ps))) ruled
   -- CR 407.3: only an ante card adds a card to the ante or changes a card's
   -- owner, and CR 407.4 makes Effect.Ante the only road into the ante: a
   -- MoveToZone into the ante has no player to check ownership against.

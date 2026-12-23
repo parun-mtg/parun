@@ -89,7 +89,7 @@ shuffleLibraryExcept leftOut pid = do
             [] -> ([], oid)
       shuffled = snd (Traversable.mapAccumL refill mixed whole)
   -- modify' rather than putting `gs` back: it was read before the prompt, and a
-  -- prompt may write state -- Game.choose writes Bookkeeping.lastChoice. This one
+  -- prompt may write state -- Game.choose writes Bookkeeping.sinceQuestion. This one
   -- does not (Prompt.Shuffle is bare, being randomness rather than a choice),
   -- so this is defending the invariant rather than fixing a live bug.
   State.modify' (\g -> g {GameState.library = Map.insert pid (Seq.fromList shuffled) (GameState.library g)})

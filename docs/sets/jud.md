@@ -22,7 +22,7 @@ JUD has 143 whole card names. The census counted 110 missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/jud/` holds only
+None was committed: decks are optional, so `data/decks/sets/jud/` held only
 the set list, 143 names.
 
 ## How it went

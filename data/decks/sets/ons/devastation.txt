@@ -1,0 +1,28 @@
+Name: Devastation
+
+13 Forest
+2 Forgotten Cave
+9 Mountain
+2 Tranquil Thicket
+1 Aether Charge
+2 Barkhide Mauler
+1 Battering Craghorn
+2 Chain of Plasma
+1 Charging Slateback
+1 Cryptic Gateway
+3 Elvish Pioneer
+1 Erratic Explosion
+3 Explosive Vegetation
+1 Krosan Groundshaker
+1 Naturalize
+1 Primal Boost
+1 Shaleskin Bruiser
+1 Snapping Thragg
+3 Snarling Undorak
+1 Solar Blast
+1 Tephraderm
+1 Thunder of Hooves
+1 Towering Baloth
+1 Venomspout Brackus
+3 Wirewood Elf
+3 Wirewood Savage

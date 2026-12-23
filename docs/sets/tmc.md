@@ -27,7 +27,7 @@ set list holds the 117, the split card by MTGJSON's joined name (Double Jump
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/tmc/` holds only
+None was committed: decks are optional, so `data/decks/sets/tmc/` held only
 the set list, 117 names.
 
 ## How it went

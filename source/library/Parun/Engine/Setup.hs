@@ -59,6 +59,7 @@ import qualified Parun.Types.History as History
 import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Limits as Limits
+import qualified Parun.Types.LoopTally as LoopTally
 import qualified Parun.Types.LoopTrail as LoopTrail
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Object as Object
@@ -252,10 +253,9 @@ gameWith settings order =
 -- CR 728.1 / 730.2: what a restarted game and a subgame carry of `from`'s
 -- bookkeeping -- the id, printing and timestamp supplies, so every object the
 -- new game mints gets an id above every old one, and the caches keyed by them.
--- CR 104.4b: the new game is its own and starts owing nobody a choice, so
--- lastChoice is the INHERITED supply rather than zero, which the supply is not:
--- a copied marker would have the subgame draw itself on entry for events at
--- another level.
+-- CR 104.4b: the new game is its own and starts owing nobody a choice, so its
+-- loop tallies are the blank ones: copied, they would have the subgame draw
+-- itself on entry for events at another level.
 inheritedBookkeeping :: Bookkeeping.Bookkeeping -> Bookkeeping.Bookkeeping
 inheritedBookkeeping from =
   Game.blankBookkeeping
@@ -267,8 +267,7 @@ inheritedBookkeeping from =
       Bookkeeping.lookedUp = Bookkeeping.lookedUp from,
       Bookkeeping.referenceNames = Bookkeeping.referenceNames from,
       Bookkeeping.referenceCards = Bookkeeping.referenceCards from,
-      Bookkeeping.fellShort = Bookkeeping.fellShort from,
-      Bookkeeping.lastChoice = Bookkeeping.nextTimestamp from
+      Bookkeeping.fellShort = Bookkeeping.fellShort from
     }
 
 -- CR 100.6a / 800.2: the match a game built from nothing is the first game of,
@@ -1919,9 +1918,9 @@ funnelBack finalSub parent =
                 Bookkeeping.nextTimestamp = max (Bookkeeping.nextTimestamp (GameState.bookkeeping parent)) (Bookkeeping.nextTimestamp (GameState.bookkeeping finalSub)),
                 -- CR 104.4b: the subgame's events are not a stretch during which the
                 -- parent's players could not act -- they were playing the subgame.
-                -- Cleared to the merged supply so the main game resumes owing nobody a
-                -- choice, rather than inheriting a gap the subgame ran up.
-                Bookkeeping.lastChoice = max (Bookkeeping.nextTimestamp (GameState.bookkeeping parent)) (Bookkeeping.nextTimestamp (GameState.bookkeeping finalSub))
+                -- Restarted, so the main game resumes owing nobody a choice.
+                Bookkeeping.sinceQuestion = LoopTally.empty,
+                Bookkeeping.sinceChoice = LoopTally.empty
               },
           GameState.match =
             (GameState.match parent)
