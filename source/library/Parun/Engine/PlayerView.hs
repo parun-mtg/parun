@@ -45,6 +45,7 @@ import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.HandSight as HandSight
 import qualified Parun.Types.History as History
 import qualified Parun.Types.InherentTriggerSource as InherentTriggerSource
 import qualified Parun.Types.LastKnown as LastKnown
@@ -73,6 +74,7 @@ import qualified Parun.Types.ReturnWatch as ReturnWatch
 import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.ShownComponent as ShownComponent
+import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Types.TapState as TapState
@@ -178,15 +180,12 @@ seatView pid gs seat = do
       }
 
 -- | CR 400.2: the cards in `seat`'s hand that `pid` cannot see now but saw
--- there earlier in this game: revealed (CR 701.20a), looked at (CR 701.20e) or
--- put there in the open, as what they are now (CR 400.7). Read newest event
--- first, up to the latest card to leave that hand unseen, which may be any
--- card known before it: only what `pid` witnessed and that a hidden card left
--- reach the answer, never which one it was.
---
--- Not implemented: a card seen only through an effect that logs no event, a
--- standing one (Telepathy) or control of its owner (CR 724.4), is not
--- remembered once that ends (#14451).
+-- there earlier in this game: revealed (CR 701.20a), looked at (CR 701.20e),
+-- put there in the open or shown by what logs no event (Snapshots.handSights),
+-- as what they are now (CR 400.7). Read newest event first, up to the latest
+-- card to leave that hand unseen, which may be any card known before it: only
+-- what `pid` witnessed or saw and that a hidden card left reach the answer,
+-- never which one it was.
 knownHand :: PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> [ObjectView.ObjectView]
 knownHand pid gs seat =
   let held = Game.zoneMembers Zone.Hand seat gs
@@ -194,9 +193,14 @@ knownHand pid gs seat =
       newestFirst = foldMap (Foldable.toList . Seq.reverse) (Turn.eventsThisTurn gs : fmap PastTurn.events (Foldable.toList (Seq.reverse (History.pastTurns (GameState.history gs)))))
       -- An owner no record gives may be this seat.
       ofSeat oid = maybe True (== seat) (Game.liveOrLastKnown Object.owner LastKnown.owner oid gs)
-      -- `sought` are the cards no newer event has settled.
+      sights = Map.mapMaybe (Map.lookup pid) (Map.restrictKeys (Snapshots.handSights (GameState.snapshots gs)) unseen)
+      sighted = fmap HandSight.characteristics . Map.restrictKeys sights
+      -- `sought` are the cards nothing newer has settled.
       go known sought events = case events of
         logged : older
+          | later <- Map.keysSet (Map.filter ((> LoggedEvent.group logged) . HandSight.before) (Map.restrictKeys sights sought)),
+            not (Set.null later) ->
+              go (Map.union known (sighted later)) (Set.difference sought later) events
           | not (Set.null sought) ->
               let saw = Visibility.witnessed pid logged == Visibility.Type.Visible
                   showing oid characteristics
@@ -215,7 +219,7 @@ knownHand pid gs seat =
                     GameEvent.LeftTheGame left
                       | not saw && LeftTheGame.from left == Zone.Hand && ofSeat (LeftTheGame.object left) -> known
                     _ -> go known sought older
-        _ -> known
+        _ -> Map.union known (sighted sought)
       -- As it arrived, so a hidden change to it since is not shown; a melded
       -- permanent's later cards (CR 713.8), which the move does not snapshot,
       -- by their copiable values.

@@ -169,7 +169,7 @@ data GameState = MkGameState
     -- a later turn (CR 603.7), and CR 400.7 never reuses an id.
     cardsPlayed :: Map.Map ObjectId.ObjectId PlayerId.PlayerId,
     -- | CR 401.6: each library's top card as the last settle found it revealed
-    -- to every player by a player effect (Event.settleRevealedTops).
+    -- to every player by a player effect (Event.settleShown).
     revealedTops :: Map.Map PlayerId.PlayerId ObjectId.ObjectId,
     -- | CR 801.2c: the players who have left the game since this turn began,
     -- whose seats still count toward range of influence until the next turn

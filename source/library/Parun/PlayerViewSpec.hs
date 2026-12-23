@@ -1157,6 +1157,67 @@ spec s registry = Spec.describe s "PlayerView" $ do
       Spec.assertEqWith s "alice" (List.sort (namesKnown S.alice gs)) ["Hill Giant", "Shock"]
       Spec.assertEqWith s "carol" (knownTo S.carol gs) []
       Spec.assertEqWith s "the Island alice drew unseen, to bob" (fmap SeatView.knownHand (seatOf S.alice (PlayerView.viewFor S.bob gs))) (Just [])
+    -- Alice's Telepathy shows bob's Giant and Shock until his Demystify.
+    let telepathy =
+          played
+            ( (stock S.alice) {Seat.battlefield = Seq.singleton (S.settled "telepathy" "Telepathy")}
+                :| [ (stock S.bob)
+                       { Seat.hand = Seq.fromList [S.aliased "demystify" (S.cardSetup "Demystify"), S.aliased "mists" (S.cardSetup "Reach Through Mists"), S.aliased "giant" (S.cardSetup "Hill Giant"), S.aliased "shock" (S.cardSetup "Shock")],
+                         Seat.library = Seq.fromList [S.cardSetup "Lava Axe", S.cardSetup "Island"],
+                         Seat.battlefield = Seq.singleton (S.settled "leashling" "Leashling"),
+                         Seat.manaPool = [ManaType.Colored Color.White, blue]
+                       },
+                     stock S.carol
+                   ]
+            )
+        demystify = [acting S.alice Move.Pass, acting S.bob (S.castAction (S.aliasRef "demystify") Choices.none), acting S.bob Move.Pass]
+        reach = [acting S.alice Move.Pass, acting S.bob (S.castAction (S.aliasRef "mists") Choices.none), acting S.bob Move.Pass]
+    Spec.it s "CR 701.20a the cards Telepathy showed, to every player, once it is destroyed" $ do
+      before <- telepathy []
+      Spec.assertEqWith s "seen while it stands, so not also remembered" (fmap Foldable.length (seenNow S.alice before), knownTo S.alice before) (Just 4, [])
+      gs <- telepathy demystify
+      Spec.assertEqWith s "none seen now" (seenNow S.alice gs) (Just [])
+      Foldable.for_ [S.alice, S.carol] $ \pid ->
+        Spec.assertEqWith s "the three left are known" (List.sort (namesKnown pid gs)) ["Hill Giant", "Reach Through Mists", "Shock"]
+      Spec.assertEqWith s "as the cards in the hand" (Set.fromList (fmap ObjectView.object (knownTo S.alice gs))) (Set.fromList (Game.zoneMembers Zone.Hand S.bob gs))
+      other <- S.printingOf s registry "Mindslaver"
+      Spec.assertEqWith s "as they were seen, whatever changed unseen since" (knownTo S.alice (perturbed other S.alice gs)) (knownTo S.alice gs)
+    Spec.it s "CR 400.2 a card drawn under Telepathy is known once it is destroyed, and one drawn after is not" $ do
+      drawnBefore <- telepathy (reach <> demystify)
+      drawnAfter <- telepathy (demystify <> reach)
+      Spec.assertEqWith s "drawn before" (List.sort (namesKnown S.alice drawnBefore)) ["Hill Giant", "Lava Axe", "Shock"]
+      Spec.assertEqWith s "drawn after" (List.sort (namesKnown S.alice drawnAfter)) ["Hill Giant", "Shock"]
+      Spec.assertEqWith s "the control: three cards held either way" (fmap (Foldable.length . Game.zoneMembers Zone.Hand S.bob) [drawnBefore, drawnAfter]) [3, 3]
+    Spec.it s "CR 400.2 / 401.2 a card put back unseen after Telepathy leaves nothing known, whichever it was" $ do
+      giant <- telepathy (demystify <> puttingBack "$giant")
+      shock <- telepathy (demystify <> puttingBack "$shock")
+      Spec.assertEqWith s "only what came since is known" (fmap (namesKnown S.alice) [giant, shock]) [["Leashling"], ["Leashling"]]
+      Spec.assertEqWith s "one card and another, alike" (knownTo S.alice giant) (knownTo S.alice shock)
+    -- Alice's Mindslaver has her play bob's turn 2, on which she puts his Bears
+    -- back with Leashling: a move only the two of them see whole.
+    Spec.it s "CR 724.4 the cards seen by controlling their owner, to the controller alone, once the turn ends" $ do
+      let slaver =
+            S.board
+              ( (stock S.alice) {Seat.battlefield = Seq.singleton (S.settled "slaver" "Mindslaver"), Seat.manaPool = [blue, blue, blue, blue]}
+                  :| [ (stock S.bob)
+                         { Seat.hand = Seq.fromList [S.aliased "bears" (S.cardSetup "Grizzly Bears"), S.aliased "giant" (S.cardSetup "Hill Giant")],
+                           Seat.battlefield = Seq.singleton (S.settled "leashling" "Leashling")
+                         },
+                       stock S.carol
+                     ]
+              )
+              S.alice
+              S.precombatMain
+          script =
+            S.turn 1 [acting S.alice (S.activateAction (S.aliasRef "slaver") Choices.none {Choices.targets = Just [S.seatRef S.bob]})]
+              <> S.turn 2 [acting S.alice (choosing "ChooseCardInHand" "$bears"), acting S.alice (S.activateAction (S.aliasRef "leashling") Choices.none)]
+          throughTurn number = do
+            now <- State.gets (TurnRegisters.turnNumber . GameState.turn)
+            Monad.when (now <= number) (Engine.runStep *> throughTurn number)
+      gs <- S.play s registry slaver script (throughTurn 2)
+      Spec.assertEqWith s "none seen now" (seenNow S.alice gs) (Just [])
+      Spec.assertEqWith s "alice knows the hand she played" (List.sort (namesKnown S.alice gs)) ["Hill Giant", "Island", "Leashling"]
+      Spec.assertEqWith s "carol only the card returned in the open" (namesKnown S.carol gs) ["Leashling"]
     Spec.it s "CR 800.4a / 730.4a a hidden card leaving the game from another hand leaves this one known, and from this one nothing" $ do
       built <-
         S.buildBoardOrFail s registry $
