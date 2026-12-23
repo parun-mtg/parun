@@ -1,1 +1,0 @@
-Overload (CR 702.96a) changes the text of the spell; the data holds both texts in one.
