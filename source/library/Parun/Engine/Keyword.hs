@@ -6888,13 +6888,14 @@ bushidoHalf condition n =
 -- ("the tapped creature"), bound at the arming to the creature the cost tapped.
 -- CR 611.2d freezes it as the ability resolves, so a creature that has since
 -- changed power still pumps by what it is worth then rather than at declaration.
+-- A power below zero adds zero (CR 107.1b).
 enlistReflexive :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 enlistReflexive =
   let effect =
         Effect.ModifyTarget
           ( ModifyTarget.MkModifyTarget
               Duration.UntilEndOfTurn
-              (Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot Binding.tappedPermanent (Quantity.Measure Measure.Power))) (Quantity.Literal 0)))
+              (Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (Quantity.Arithmetic (Arithmetic.NonNegative (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot Binding.tappedPermanent (Quantity.Measure Measure.Power))))) (Quantity.Literal 0)))
               (ObjectRef.EachMatching Filter.IsSource)
               Nothing
           )
