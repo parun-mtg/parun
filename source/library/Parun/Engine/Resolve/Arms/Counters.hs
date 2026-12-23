@@ -1855,7 +1855,9 @@ gainPlayerCounters resolving source controller legal gain = do
   gs <- State.get
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
-      recipients = Slots.playerRefPlayers legal resolving source controller gs (PlayerCounters.player gain)
+      -- In APNAP order (CR 616.1): the scenario
+      -- cr-616-1-two-players-poison-counters-are-replaced-in-turn-order proves it.
+      recipients = Replacement.bySeat gs Just (Slots.playerRefPlayers legal resolving source controller gs (PlayerCounters.player gain))
   -- CR 122 / 107.14: the amount is read per recipient off the one pre-effect
   -- `gs`, then CR 122.6's funnel, a placement per recipient holding every
   -- kind (CR 608.2f), in one batch, so a counter-scaling replacement gets its

@@ -60,6 +60,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastRepetition as CastRepetition
+import qualified Parun.Types.CheckAnswer as CheckAnswer
 import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.CounterGrouping as CounterGrouping
 import qualified Parun.Types.CounterHolder as CounterHolder
@@ -248,15 +249,19 @@ needsProtector teams pc controller playing attacked designated = case designated
 -- Asked through Game.chooseAmong, over the players within the controller's range
 -- (CR 801.5a): the range-of-influence scenario "CR 801.5a a Siege's protector is
 -- chosen only from opponents within range" proves the cut.
+--
+-- `earlier` is what the players asked before in the same check answered (CR
+-- 101.4b), empty as the battle enters.
 designateProtector ::
   PC.ProjectedCharacteristics ->
   PlayerId.PlayerId ->
   ObjectId.ObjectId ->
+  Seq.Seq (PlayerId.PlayerId, CheckAnswer.CheckAnswer) ->
   Game.Type.Game (Maybe PlayerId.PlayerId)
-designateProtector pc controller oid = do
+designateProtector pc controller oid earlier = do
   gs <- State.get
   Game.chooseAmong
-    (\decider asked -> Prompt.ChooseProtector decider asked oid)
+    (\decider asked offered -> Prompt.ChooseProtector decider asked oid offered earlier)
     controller
     (protectorCandidates (Game.teams gs) pc controller (Players.table (Just controller) gs))
 

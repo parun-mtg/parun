@@ -1,0 +1,123 @@
+{
+  "description": "CR 101.4, 101.4b, 903.9a: two commanders dying together are offered the command zone in turn order",
+  "note": "Alice's commander is the older object and it is bob's turn, so arrival order and turn order disagree.",
+  "board": {
+    "active": "bob",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Isamaru, Hound of Konda",
+            "label": "isamaru",
+            "commander": true,
+            "damage": 2
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Rograkh, Son of Rohgahh",
+            "label": "rograkh",
+            "commander": true,
+            "damage": 1
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "do": {
+        "Answer": {
+          "prompt": "ReturnCommander",
+          "with": "Leaves"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ReturnCommander",
+            "offer": {
+              "source": "Isamaru, Hound of Konda",
+              "earlier": [
+                [
+                  "bob",
+                  {
+                    "commander": "Rograkh, Son of Rohgahh",
+                    "decision": "Leaves"
+                  }
+                ]
+              ],
+              "options": [
+                "Returns",
+                "Leaves"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ReturnCommander",
+          "with": "Returns"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "check": {
+        "View": {
+          "of": "Asked",
+          "is": [
+            [
+              "bob",
+              "ReturnCommander"
+            ],
+            [
+              "alice",
+              "ReturnCommander"
+            ]
+          ]
+        }
+      }
+    }
+  ],
+  "final": [
+    {
+      "Count": {
+        "player": "alice",
+        "zone": "Command",
+        "card": "Isamaru, Hound of Konda",
+        "count": 1
+      }
+    },
+    {
+      "Count": {
+        "player": "bob",
+        "zone": "Graveyard",
+        "card": "Rograkh, Son of Rohgahh",
+        "count": 1
+      }
+    }
+  ]
+}

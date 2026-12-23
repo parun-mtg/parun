@@ -164,7 +164,7 @@ subjectOf prompt = case prompt of
   Prompt.ChooseFromOutsideTheGame _ pid _ _ _ -> Just pid
   Prompt.ChooseRoom _ pid _ _ -> Just pid
   Prompt.ChooseHalf _ pid _ _ -> Just pid
-  Prompt.ChooseLegend _ pid _ -> Just pid
+  Prompt.ChooseLegend _ pid _ _ -> Just pid
   Prompt.DeclareAttackers _ pid _ -> Just pid
   Prompt.ChooseAttackTarget _ pid _ _ -> Just pid
   Prompt.DeclareBands _ pid _ -> Just pid
@@ -197,7 +197,7 @@ subjectOf prompt = case prompt of
   Prompt.ChooseSplice _ pid _ _ -> Just pid
   Prompt.ChooseAssistant _ pid _ _ -> Just pid
   Prompt.ChooseAssistAmount _ pid _ _ -> Just pid
-  Prompt.ReturnCommander _ pid _ -> Just pid
+  Prompt.ReturnCommander _ pid _ _ -> Just pid
   Prompt.ChooseCommandZoneOfferFirst _ pid _ -> Just pid
   Prompt.ChooseLibraryEnd _ pid _ _ -> Just pid
   Prompt.ArrangeLibraryArrivals _ pid _ _ -> Just pid
@@ -219,7 +219,7 @@ subjectOf prompt = case prompt of
   Prompt.ChooseCardName _ pid _ _ _ -> Just pid
   Prompt.ChooseGuess _ pid _ _ -> Just pid
   Prompt.ChooseOpponent _ pid _ _ _ -> Just pid
-  Prompt.ChooseProtector _ pid _ _ -> Just pid
+  Prompt.ChooseProtector _ pid _ _ _ -> Just pid
   Prompt.ChoosePlayer _ pid _ _ -> Just pid
   Prompt.ChooseActivePlayer _ pid _ -> Just pid
   Prompt.OrderTriggers _ pid _ -> Just pid
@@ -375,7 +375,7 @@ deciderOf prompt = case prompt of
   Prompt.ChooseFromOutsideTheGame decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseRoom decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseHalf decider _ _ _ -> Just (Decider.unwrap decider)
-  Prompt.ChooseLegend decider _ _ -> Just (Decider.unwrap decider)
+  Prompt.ChooseLegend decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.DeclareAttackers decider _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseAttackTarget decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.DeclareBands decider _ _ -> Just (Decider.unwrap decider)
@@ -404,7 +404,7 @@ deciderOf prompt = case prompt of
   Prompt.ChooseAssistant decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseAssistAmount decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseKicker decider _ _ _ _ _ -> Just (Decider.unwrap decider)
-  Prompt.ReturnCommander decider _ _ -> Just (Decider.unwrap decider)
+  Prompt.ReturnCommander decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseCommandZoneOfferFirst decider _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseLibraryEnd decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ArrangeLibraryArrivals decider _ _ _ -> Just (Decider.unwrap decider)
@@ -434,7 +434,7 @@ deciderOf prompt = case prompt of
   Prompt.ChooseCardName decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseGuess decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseOpponent decider _ _ _ _ -> Just (Decider.unwrap decider)
-  Prompt.ChooseProtector decider _ _ _ -> Just (Decider.unwrap decider)
+  Prompt.ChooseProtector decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChoosePlayer decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseActivePlayer decider _ _ -> Just (Decider.unwrap decider)
   Prompt.OrderTriggers decider _ _ -> Just (Decider.unwrap decider)

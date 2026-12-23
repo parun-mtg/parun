@@ -1697,7 +1697,7 @@ form naming request texts picked focused typed =
           | Just shown <- Request.view request,
             Just (asked, yes, no) <- yesOrNo shown request ->
               Html.element (Text.pack "h2") [] (Mana.rich asked)
-                : fmap nudge (if kind == "ChooseToPay" then filter (not . Text.isPrefixOf (Text.pack "Cost:")) (Offer.told naming shown Text.empty offer) else [])
+                : fmap nudge (if kind == "ChooseToPay" then filter (not . Text.isPrefixOf (Text.pack "Cost:")) (Offer.told naming shown Text.empty offer) else answeredBefore naming shown (Request.question request))
                   <> [Element.el "div" ["passes"] [] [primary (MkAnswer (R.Text (Text.pack (fst yes)))) (Text.pack (snd yes)), button (MkAnswer (R.Text (Text.pack (fst no)))) (Text.pack (snd no))]]
         kind
           | Just shown <- Request.view request,
@@ -1732,7 +1732,7 @@ form naming request texts picked focused typed =
                           ]
                       )
                       (amongCards shown (fmap fst labelled))
-                      <> fmap nudge (Maybe.maybeToList sorting')
+                      <> fmap nudge (answeredBefore naming shown (Request.question request) <> Maybe.maybeToList sorting')
                       -- Cards the seat can't tell apart share a button, for the first.
                       <> let choices = do
                                (option : _, named', count) <- collapsed (Maybe.isJust . Offer.objectOf) labelled
@@ -2026,6 +2026,14 @@ comboNudges matching shown =
 -- | A field to type a number into, answering with it.
 numberInput :: Html.Html Event
 numberInput = Html.element (Text.pack "input") [Attribute.MkProperty (Text.pack "placeholder") (Text.pack "Another number"), Attribute.MkProperty (Text.pack "inputmode") (Text.pack "numeric"), Attribute.MkProperty (Text.pack "data-clear") Text.empty, Attribute.MkOn (Text.pack "change") MkTyped] []
+
+-- | CR 101.4b: what the same state-based action check's earlier questions were
+-- answered, for a question of one.
+answeredBefore :: Naming.Naming -> PlayerView.PlayerView -> Question.Question -> [Text.Text]
+answeredBefore naming shown question =
+  if Foldable.elem (Text.unpack (Question.kind question)) ["ChooseLegend", "ChooseProtector", "ReturnCommander"]
+    then Offer.told naming shown Text.empty (Question.offer question)
+    else []
 
 -- | A yes-or-no question's heading and its answers' tags and labels, yes
 -- first.

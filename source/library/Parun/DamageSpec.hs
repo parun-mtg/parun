@@ -625,7 +625,7 @@ sbaBase = Setup.emptyGame S.bothPlayers
 -- decides which legend survives, rather than the order Sba enumerates them.
 keepsLegend :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 keepsLegend wanted p = case p of
-  Prompt.ChooseLegend _ _ candidates ->
+  Prompt.ChooseLegend _ _ candidates _ ->
     if Foldable.elem wanted (NonEmpty.toList candidates) then wanted else NonEmpty.head candidates
   _ -> S.identityAnswer p
 

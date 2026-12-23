@@ -87,7 +87,7 @@ judged asked =
           Prompt.ChooseTaps _ _ _ TapState.Tapped candidates count -> Just (cheapest count candidates gs)
           Prompt.ChooseBlight _ _ _ candidates -> Just (Foldable.minimumBy (Ord.comparing (worthOf gs)) candidates)
           Prompt.ChooseBolster _ _ _ candidates -> Just (dearest candidates gs)
-          Prompt.ChooseLegend _ _ candidates -> Just (dearest candidates gs)
+          Prompt.ChooseLegend _ _ candidates _ -> Just (dearest candidates gs)
           Prompt.ChooseCopyTarget _ _ _ candidates -> Just (fmap (\some -> dearest some gs) (NonEmpty.nonEmpty candidates))
           Prompt.ChooseCardInGraveyard _ pid _ candidates _ -> Just (prized pid candidates gs)
           Prompt.ChooseCardFromAmong _ pid _ candidates -> Just (prized pid candidates gs)

@@ -20,6 +20,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardTally as CardTally
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastFromZone as CastFromZone
+import qualified Parun.Types.CheckAnswer as CheckAnswer
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.CoinFace as CoinFace
 import qualified Parun.Types.Color as Color
@@ -505,8 +506,9 @@ data Prompt r where
   -- instruction naming every admitted half.
   ChooseHalf :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty CardName.CardName -> Prompt CardName.CardName
   -- | CR 704.5j: which of two or more same-named legendary permanents its
-  -- controller keeps, one prompt per name. Never elided.
-  ChooseLegend :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty ObjectId.ObjectId -> Prompt ObjectId.ObjectId
+  -- controller keeps, one prompt per name. Never elided. The Seq is what the
+  -- same check's earlier questions were answered (CR 101.4b).
+  ChooseLegend :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty ObjectId.ObjectId -> Seq.Seq (PlayerId.PlayerId, CheckAnswer.CheckAnswer) -> Prompt ObjectId.ObjectId
   -- | CR 508.1a: which of the legal attackers attack; what each attacks is
   -- ChooseAttackTarget's step (CR 508.1b).
   DeclareAttackers :: Decider.Decider -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Prompt [ObjectId.ObjectId]
@@ -688,8 +690,9 @@ data Prompt r where
   -- amount.
   ChooseAssistAmount :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Natural.Natural -> Prompt Natural.Natural
   -- | CR 903.9a: whether the owner returns their commander from a graveyard or
-  -- exile; declining leaves it until it moves there afresh.
-  ReturnCommander :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Prompt CommandZoneDecision.CommandZoneDecision
+  -- exile; declining leaves it until it moves there afresh. The Seq is
+  -- ChooseLegend's, empty for CR 903.9b's offer.
+  ReturnCommander :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Seq.Seq (PlayerId.PlayerId, CheckAnswer.CheckAnswer) -> Prompt CommandZoneDecision.CommandZoneDecision
   -- | CR 616.1e / 903.9b: whether the affected object's controller applies the
   -- owner's command-zone offer ahead of the other applicable replacement effects;
   -- asked only when that controller is not the owner.
@@ -811,8 +814,9 @@ data Prompt r where
   ChooseOpponent :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe PlayerChoice.PlayerChoice -> NonEmpty.NonEmpty PlayerId.PlayerId -> Prompt PlayerId.PlayerId
   -- | CR 310.9a: which player protects the battle, chosen by its controller as
   -- it enters and again under CR 310.11's state-based action; the candidates
-  -- are Parun.Engine.Battle.protectorCandidates.
-  ChooseProtector :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty PlayerId.PlayerId -> Prompt PlayerId.PlayerId
+  -- are Parun.Engine.Battle.protectorCandidates. The Seq is ChooseLegend's,
+  -- empty as the battle enters.
+  ChooseProtector :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty PlayerId.PlayerId -> Seq.Seq (PlayerId.PlayerId, CheckAnswer.CheckAnswer) -> Prompt PlayerId.PlayerId
   -- | CR 614.1c with CR 614.12a: which player the entering permanent's
   -- controller chooses (Stuffy Doll), or an entering Aura enchants (CR
   -- 303.4f; Curse of Death's Hold), or, at resolution, which player a

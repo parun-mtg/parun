@@ -3767,9 +3767,9 @@ opponentsOf you gs = filter (areOpponents gs you) (stillPlaying gs)
 -- first, then each nonactive team in turn order, each team's players together.
 --
 -- A loop's choices (Parun.Engine.Resolve.Arms.Zones.forEach), draws
--- (Event.inDrawOrder), simultaneous as-enters effects (Event.orderEntries) and
--- a damage batch's CR 616.1 choices (Event.settleThreads) ask the team its
--- order instead. Event.settleLosses' life losses settle in seat
+-- (Event.inDrawOrder), simultaneous as-enters effects (Event.orderEntries), a
+-- damage batch's CR 616.1 choices (Event.settleThreads) and a state-based action
+-- check's questions (Parun.Engine.Sba.askInTurn) ask the team its order instead. Event.settleLosses' life losses settle in seat
 -- order, a choice of no one's:
 -- docs/decisions/how-teammates-life-floors-share-one-damage-event.md.
 --

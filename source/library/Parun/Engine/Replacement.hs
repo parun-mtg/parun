@@ -6014,6 +6014,14 @@ apnapRank order gs de = maybe (Foldable.length order) (seatOf order) (chooserOf 
 seatOf :: [PlayerId.PlayerId] -> PlayerId.PlayerId -> Int
 seatOf order pid = Maybe.fromMaybe (Foldable.length order) (List.elemIndex pid order)
 
+-- CR 101.4 / 616.1: these in the APNAP order of the seat each one's choices
+-- are, the given order kept within a seat. A team sharing a turn goes in seat
+-- order (CR 805.6, Game.apnapOrder).
+bySeat :: GameState.GameState -> (a -> Maybe PlayerId.PlayerId) -> [a] -> [a]
+bySeat gs seat =
+  let order = Game.apnapOrder gs
+   in List.sortOn (maybe (Foldable.length order) (seatOf order) . seat)
+
 -- Ask one chooser for the order of the positions their shields are contested
 -- over, and splice the answer back into the batch.
 --

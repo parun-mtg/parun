@@ -38,6 +38,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 
@@ -98,22 +99,15 @@ settle = do
   pure acted
 
 -- CR 704.5u: with a permanent with space sculptor on the battlefield, each
--- creature in no sector is given one by its controller -- first every such
--- controller who controls no sculptor, then every other (CR 702.158c), each
--- group in APNAP order (CR 101.4). Every creature is its controller's own
--- prompt: three candidates, never elided.
+-- creature in no sector beside the controller who gives it one: those of the
+-- controllers who control no sculptor, then the others' (CR 702.158c).
 --
 -- Judged against the pre-pass board `pcs` and `gs` like every other
--- classification in Parun.Engine.Sba.checkOnce (CR 704.3), and asked before
--- anything there moves, the legend rule's posture. Each answer is stamped as it
--- is given, so a player choosing later sees the sectors chosen before them,
--- which is what choosing in turn is for. `record` is the CR 603.2 event funnel,
--- Parun.Engine.Event.Record.recordEvent, passed in because that module calls `lapse`.
---
--- Reports whether anyone was asked: a creature no seat controls asks nobody, and
--- reporting it would keep CR 704.3's loop from coming to rest.
-assign :: (GameEvent.GameEvent -> GameState.GameState -> GameState.GameState) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> Game.Type.Game Bool
-assign record pcs gs =
+-- classification in Parun.Engine.Sba.checkOnce (CR 704.3), which asks. A
+-- creature no seat controls asks nobody, and is not listed: reporting it would
+-- keep CR 704.3's loop from coming to rest.
+owed :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> ([(PlayerId.PlayerId, ObjectId.ObjectId)], [(PlayerId.PlayerId, ObjectId.ObjectId)])
+owed pcs gs =
   let field = Set.toList (GameState.battlefield gs)
       sculptors = filter (\oid -> Projection.hasKeywordGiven pcs Keyword.SpaceSculptor oid gs) field
       isCreature oid = maybe False (Set.member CardType.Creature . PC.cardTypes) (Map.lookup oid pcs)
@@ -122,16 +116,18 @@ assign record pcs gs =
       grants = Projection.controlGrants gs
       controllerOf oid = Projection.controllerOfGiven grants oid gs
       sculpting = Set.fromList (Maybe.mapMaybe controllerOf sculptors)
-      (others, sculptorControllers) = List.partition (\x -> Set.notMember x sculpting) (Game.apnapOrder gs)
-      order = others <> sculptorControllers
-      theirs pid = filter (\oid -> controllerOf oid == Just pid) waiting
-      stamp oid sector g =
-        record
-          (GameEvent.BecameDesignated (BecameDesignated.MkBecameDesignated sector oid))
-          g {GameState.objects = Map.adjust (\o -> o {Object.designations = Set.insert sector (Object.designations o)}) oid (GameState.objects g)}
-   in do
-        Foldable.for_ order $ \pid ->
-          Foldable.for_ (theirs pid) $ \oid -> do
-            picked <- Game.chooseAmong (\decider who -> Prompt.ChooseDesignation decider who oid) pid (NonEmpty.toList Sector.sectors)
-            Foldable.for_ picked (State.modify' . stamp oid)
-        pure (not (Foldable.all (Foldable.null . theirs) order))
+   in List.partition (\(pid, _) -> Set.notMember pid sculpting) (Maybe.mapMaybe (\oid -> fmap (\pid -> (pid, oid)) (controllerOf oid)) waiting)
+
+-- CR 704.5u: `pid` gives this creature a sector. Every creature is its own
+-- prompt: three candidates, never elided. The answer is stamped as it is given,
+-- so a player choosing later sees the sectors chosen before them (CR 101.4b).
+-- `record` is the CR 603.2 event funnel, Parun.Engine.Event.Record.recordEvent,
+-- passed in because that module calls `lapse`.
+assign :: (GameEvent.GameEvent -> GameState.GameState -> GameState.GameState) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
+assign record pid oid = do
+  picked <- Game.chooseAmong (\decider who -> Prompt.ChooseDesignation decider who oid) pid (NonEmpty.toList Sector.sectors)
+  Foldable.for_ picked $ \sector ->
+    State.modify' $ \g ->
+      record
+        (GameEvent.BecameDesignated (BecameDesignated.MkBecameDesignated sector oid))
+        g {GameState.objects = Map.adjust (\o -> o {Object.designations = Set.insert sector (Object.designations o)}) oid (GameState.objects g)}
