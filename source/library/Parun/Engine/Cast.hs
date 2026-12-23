@@ -5561,7 +5561,7 @@ castProposed perform offerSpending pid oid sid printedFace castFrom preparedFor 
                   -- Binding.fromChoices is the same writer CR 601.2c's record
                   -- stamps the object with below, so the offer and the
                   -- announcement's record cannot spell one X two ways -- which
-                  -- is what makes CR 608.2b's re-check (Resolve.stillLegal, off
+                  -- is what makes CR 608.2b's re-check (Target.stillLegalAmong, off
                   -- Object.bindings) re-derive the same set.
                   --
                   -- The COUNT reads the same announcement through its own

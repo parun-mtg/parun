@@ -52,8 +52,8 @@
                             "type": "ChosenCardFromAmong",
                             "value": {
                               "chooser": {
-                                "type": "Relative",
-                                "value": "Opponent"
+                                "type": "InSlot",
+                                "value": "opponent"
                               },
                               "filter": {
                                 "type": "And",
@@ -84,7 +84,18 @@
                       }
                     ]
                   }
-                ]
+                ],
+                "targetSlots": {
+                  "opponent": {
+                    "filter": {
+                      "type": "IsPlayer",
+                      "value": "Opponent"
+                    },
+                    "pool": {
+                      "type": "Players"
+                    }
+                  }
+                }
               }
             ]
           }
