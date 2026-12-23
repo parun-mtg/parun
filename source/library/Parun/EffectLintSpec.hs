@@ -6625,8 +6625,6 @@ standingSourceReaders =
     <> ["Erg Raiders"]
     -- Its ruling exiles the token once Sauron has left.
     <> ["Sauron, the Necromancer"]
-    -- Whether a melding card that has left is still controlled (gap #14849).
-    <> ["Gisela, the Broken Blade", "Graf Rats", "Hanweir Battlements", "Mishra, Claimed by Gix", "Titania, Voice of Gaea", "Urza, Lord Protector", "Vanille, Cheerful l'Cie"]
 
 -- Every last known read of the source in an encoding as the battlefield count
 -- standingSourceReads rejects.
