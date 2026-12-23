@@ -252,6 +252,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "a star nothing defines" (refused [CardType.Creature] (Just "*") "Flying") (Just (Text.pack "power/toughness: a star no ability defines, or a number one does"))
     Spec.assertEqWith s "a spell's instructions on a permanent" (refused [CardType.Artifact] Nothing "Draw a card.") (Just (Text.pack "text: an ability a card of its types does not have"))
     Spec.assertEqWith s "a static ability on a spell" (refused [CardType.Sorcery] Nothing "Creatures you control get +1/+1.") (Just (Text.pack "text: an ability a card of its types does not have"))
+    Spec.assertEqWith s "text overload changes" (refused [CardType.Sorcery] Nothing "Target player discards two cards.\nOverload {1}{B}") (Just (Text.pack "text: overload changes it"))
     let flying = Ability.Keywords [Keyword.Flying]
         haste = Ability.Keywords [Keyword.Haste]
     Spec.assertEqWith s "a passage read two ways" (Reading.one (Text.pack "x", [flying, haste])) (Left (Text.pack "read two ways: x"))
