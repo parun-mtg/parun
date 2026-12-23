@@ -1,0 +1,79 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Doubling Cube",
+            "label": "doubling1",
+            "ready": true
+          },
+          {
+            "card": "Mana Reflection",
+            "label": "mana1",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Wurmcoil Engine",
+            "label": "spell"
+          },
+          {
+            "card": "Darksteel Colossus",
+            "label": "spell1"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "manaPool": "RRRRR",
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 701.10f / 106.12b a Doubling Cube tapped under Mana Reflection makes six red out of five",
+  "note": "The Cube's {3} leaves two red, and Mana Reflection has it add four. What the Cube could make at most is counted at that rate.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $spell",
+            "ActivateManaAbility $doubling1"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
