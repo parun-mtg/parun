@@ -97,7 +97,13 @@
                           }
                         }
                       }
-                    ]
+                    ],
+                    "ifTaken": {
+                      "type": "AnyTaken",
+                      "value": [
+                        0
+                      ]
+                    }
                   }
                 ]
               }
@@ -107,13 +113,7 @@
         {
           "condition": {
             "type": "Leaves",
-            "value": {
-              "destinations": [
-                {
-                  "zone": "Graveyard"
-                }
-              ]
-            }
+            "value": {}
           },
           "modal": {
             "modes": [
