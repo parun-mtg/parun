@@ -3293,6 +3293,9 @@ namedTokens =
       -- Replicating Ring's "eight colorless snow artifact tokens named
       -- Replicated Ring".
       CardName.MkCardName (Text.pack "Replicated Ring"),
+      -- Toggo, Goblin Weaponsmith's "a colorless Equipment artifact token named
+      -- Rock".
+      CardName.MkCardName (Text.pack "Rock"),
       -- CR 111.10m's Royal Role (Besotted Knight).
       CardName.MkCardName (Text.pack "Royal"),
       -- Preston Garvey, Minuteman's "create a green Aura enchantment token named
