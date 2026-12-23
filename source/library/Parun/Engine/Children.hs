@@ -3770,7 +3770,7 @@ storedLeaves =
 
 -- | A replacement or prevention effect in force's children (CR 614.1a, 615.1a).
 activeReplacementChildren :: (Applicative f) => StoredChildren f -> ActiveReplacement.ActiveReplacement -> f ActiveReplacement.ActiveReplacement
-activeReplacementChildren c (ActiveReplacement.MkActiveReplacement effect source controller timestamp expiry uses origin condition rider slots choices) =
+activeReplacementChildren c (ActiveReplacement.MkActiveReplacement effect source controller timestamp expiry uses origin spellExile condition rider slots choices) =
   ActiveReplacement.MkActiveReplacement
     <$> storedReplacement c effect
     <*> storedObject c source
@@ -3779,6 +3779,7 @@ activeReplacementChildren c (ActiveReplacement.MkActiveReplacement effect source
     <*> expiryChildren c expiry
     <*> pure uses
     <*> pure origin
+    <*> pure spellExile
     <*> traverse (storedCondition c) condition
     <*> traverse (preventionRiderChildren c) rider
     <*> traverseSlots c (traverseSet (storedRecipient c)) slots

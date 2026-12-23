@@ -5,34 +5,22 @@
       {
         "battlefield": [
           {
-            "card": "Conclave Mentor",
-            "label": "mentor"
+            "card": "Rhythm of the Wild",
+            "label": "rhythm"
           },
           {
             "card": "Hill Giant",
             "label": "giant"
-          },
-          {
-            "card": "Swamp",
-            "label": "s1"
-          },
-          {
-            "card": "Swamp",
-            "label": "s2"
-          },
-          {
-            "card": "Swamp",
-            "label": "s3"
           }
         ],
         "graveyard": [
           {
-            "card": "Thunder-Thrash Elder",
-            "label": "g0"
+            "card": "Rescuer Sphinx",
+            "label": "sphinx"
           },
           {
-            "card": "Barkhide Troll",
-            "label": "g1"
+            "card": "Grizzly Bears",
+            "label": "bears"
           }
         ],
         "hand": [
@@ -47,12 +35,25 @@
           },
           {
             "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
           }
         ],
+        "manaPool": "BBB",
         "name": "alice"
       },
       {
         "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
           {
             "card": "Island"
           },
@@ -65,17 +66,12 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 616.1 / 614.16: Barkhide Troll returned beside Thunder-Thrash Elder and applied first enters with two counters, before the Elder devours Conclave Mentor",
-  "note": "Victimize returns both after alice sacrifices Hill Giant. The Mentor's row scales the counter the Troll enters with. The control applies the Elder first, so the Troll enters with one.",
+  "description": "CR 614.12 / 702.136a: Grizzly Bears returned beside a Rescuer Sphinx that returns Rhythm of the Wild still get the riot counter, and no order is asked",
+  "note": "Rhythm of the Wild's ruling (2019-05-03) covers any nontoken creature entering as it leaves. The Sphinx moves first.",
   "timeline": [
     {
       "do": {
         "Cast": {
-          "mana": [
-            "$s1",
-            "$s2",
-            "$s3"
-          ],
           "object": "$victimize"
         }
       },
@@ -92,10 +88,8 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ChooseSacrifices",
-          "with": [
-            "$giant"
-          ]
+          "prompt": "ChooseReplacement",
+          "with": 0
         }
       },
       "player": "alice",
@@ -105,11 +99,8 @@
     {
       "do": {
         "Answer": {
-          "prompt": "OrderEntries",
-          "with": [
-            1,
-            0
-          ]
+          "prompt": "ChooseRevealOnEntry",
+          "with": "$rhythm"
         }
       },
       "player": "alice",
@@ -119,10 +110,19 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ChooseAnyNumberToSacrifice",
-          "with": [
-            "$mentor"
-          ]
+          "prompt": "ChooseRiot",
+          "with": "Exercises"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseRiot",
+          "with": "Exercises"
         }
       },
       "player": "alice",
@@ -146,11 +146,25 @@
     {
       "check": {
         "Counters": {
+          "count": 1,
+          "kind": {
+            "type": "PlusOnePlusOne"
+          },
+          "object": "Grizzly Bears"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Counters": {
           "count": 2,
           "kind": {
             "type": "PlusOnePlusOne"
           },
-          "object": "Barkhide Troll"
+          "object": "Rescuer Sphinx"
         }
       },
       "player": "alice",

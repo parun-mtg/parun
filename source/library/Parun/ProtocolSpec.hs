@@ -155,6 +155,7 @@ import qualified Parun.Types.SearchPlace as SearchPlace
 import qualified Parun.Types.Seat as Seat
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SpellExile as SpellExile
 import qualified Parun.Types.Staged as Staged
 import qualified Parun.Types.StoredResult as StoredResult
 import qualified Parun.Types.Subtype as Subtype
@@ -510,7 +511,8 @@ spec s registry = Spec.describe s "Protocol" $ do
         came who face = GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = who, DieResult.result = face, DieResult.reading = RollReading.NaturalResult}
         carried who face = R.Object [(Text.pack "thrower", Reply.encode Reply.player Protocol.namer who), (Text.pack "events", R.Array [Reply.encode (Reply.viaCodec Codec.GameEvent.codec) Protocol.namer (came who face)])]
         ballot = BallotChoice.ForWord . SlotName.MkSlotName . Text.pack
-        tapped = ReplacementEntry.MkReplacementEntry looked (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.EntersTapState TapState.Tapped)))
+        tapped = ReplacementEntry.MkReplacementEntry looked (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.EntersTapState TapState.Tapped))) Nothing
+        exiled = ReplacementEntry.MkReplacementEntry looked (ReplacementEntry.effect tapped) . Just
         hit = DamageEvent.MkDamageEvent o7 (Recipient.ToPlayer S.bob) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing DamageKind.Noncombat False
         hidden = GameEvent.Looked (Looked.MkLooked S.bob looked (Projection.project looked gs) (Set.singleton S.bob))
         hillGiant = CardName.MkCardName (Text.pack "Hill Giant")
@@ -518,6 +520,7 @@ spec s registry = Spec.describe s "Protocol" $ do
         hand = HandActionIndex.MkHandActionIndex
         shape = EntryOption.MkEntryOption 1 6 Set.empty Set.empty Set.empty
     Spec.assertEqWith s "CR 616.1 a replacement by its source and Oracle text" (offered (Prompt.ChooseReplacement alice S.alice [tapped, tapped])) (Right ([0, 1], entries (replicate 2 (R.Object [(Text.pack "source", PromptOffer.object Protocol.namer looked), (Text.pack "text", R.Text (Text.pack "Hill Giant enters tapped."))]))))
+    Spec.assertEqWith s "CR 702.88a / 716.3d rebound's exile and an Adventure's by name" (offered (Prompt.ChooseReplacement alice S.alice [exiled SpellExile.Adventure, exiled SpellExile.Rebound])) (Right ([0, 1], entries (fmap (\name -> R.Object [(Text.pack "source", PromptOffer.object Protocol.namer looked), (Text.pack "text", R.Text (Text.pack name))]) ["Adventure", "Rebound"])))
     Spec.assertEqWith s "CR 614.1c an entry option as its shape" (fmap (fmap (fmap (fmap (Codec.decode Codec.EntryOption.codec . Codec.Reply.toValue)) . (>>= arrayOf))) (offered (Prompt.ChooseEntryOption alice S.alice o7 [shape]))) (Right ([0], Just [Right shape]))
     Spec.assertEqWith s "CR 603.7b an event the seat saw, and null for one it did not" (offered (Prompt.ChooseDelayedTriggerEvent alice S.alice o7 (GameEvent.DamageDealt hit :| [hidden]))) (Right ([0, 1], entries [Reply.encode (Reply.viaCodec Codec.GameEvent.codec) Protocol.namer (GameEvent.DamageDealt hit), R.Null]))
     Spec.assertEqWith s "CR 706.2b a modifier by its object and its die's result and place, null for none" (offered (Prompt.ChooseRollModifier alice S.alice ((Just o7, Just (1, 3)) :| [(Nothing, Nothing)]))) (Right ([0, 1], entries [R.Object [(Text.pack "source", PromptOffer.object Protocol.namer o7), (Text.pack "result", R.Number 3), (Text.pack "place", R.Number 1)], R.Object [(Text.pack "source", R.Null), (Text.pack "result", R.Null), (Text.pack "place", R.Null)]]))

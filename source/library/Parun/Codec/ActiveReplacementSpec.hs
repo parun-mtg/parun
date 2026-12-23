@@ -83,6 +83,7 @@ spec s = Spec.describe s "Parun.Codec.ActiveReplacement" $ do
           ActiveReplacement.expiry = Expiry.AtCleanup,
           ActiveReplacement.uses = Uses.Unlimited,
           ActiveReplacement.origin = ReplacementOrigin.Other,
+          ActiveReplacement.spellExile = Nothing,
           ActiveReplacement.condition = Nothing,
           ActiveReplacement.rider = Nothing,
           ActiveReplacement.slots = Map.empty,
@@ -111,6 +112,7 @@ spec s = Spec.describe s "Parun.Codec.ActiveReplacement" $ do
           ActiveReplacement.expiry = Expiry.Never,
           ActiveReplacement.uses = Uses.Once,
           ActiveReplacement.origin = ReplacementOrigin.SelfReplacement,
+          ActiveReplacement.spellExile = Nothing,
           ActiveReplacement.condition =
             Just (Condition.Compares (Compares.MkCompares (Quantity.Measure Measure.Power) Comparison.AtLeast (Quantity.Literal 7))),
           ActiveReplacement.rider =

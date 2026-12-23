@@ -361,14 +361,14 @@ entryAttachmentFor :: PlayerId.PlayerId -> ObjectId.ObjectId -> Recipient.Recipi
 entryAttachmentFor player subject destination gs = attachmentFor subject destination (enteringUnder player subject gs)
 
 -- CR 110.2a / 303.4f: `gs` with `subject` controlled by `player`, the player it
--- is entering under. A card outside the battlefield and the stack has no
--- controller (CR 109.4) and Projection.controllerOf answers its owner, but the
--- question asked of it before it enters is about the permanent it will be: CR
--- 109.5's "you" on its enchant ability, and CR 702.16k's "Auras that player
--- controls". A hypothetical board for those reads, never written back.
+-- is entering under, and on the battlefield, since the question asked of it before
+-- it enters is about the permanent it will be: CR 109.5's "you" on its enchant
+-- ability, CR 702.16k's "Auras that player controls", and what an effect on
+-- permanents makes of it, an Equipment (Dan Lewis) or a creature (March of the
+-- Machines). A hypothetical board for those reads, never written back.
+-- docs/decisions/whether-a-returned-aura-is-judged-as-the-permanent-it-will-be.md.
 enteringUnder :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-enteringUnder player subject gs =
-  gs {GameState.objects = Map.adjust (\obj -> obj {Object.enteredUnder = Just player}) subject (GameState.objects gs)}
+enteringUnder player = Game.arrivingUnder (Just player)
 
 -- `gs` with `subject` showing the face it will enter with, so CR 303.4f's
 -- offer reads the permanent it will be: CR 712.11a's back face for a move the

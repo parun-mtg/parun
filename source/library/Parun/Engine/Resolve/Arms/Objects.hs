@@ -1400,6 +1400,7 @@ replace resolving source controller legal (Replace.MkReplace duration uses origi
                       ActiveReplacement.expiry = expiry,
                       ActiveReplacement.uses = uses,
                       ActiveReplacement.origin = origin,
+                      ActiveReplacement.spellExile = Nothing,
                       -- CR 614.1: the clause's printed "if" rides the row and
                       -- is asked as the event would happen, never latched here
                       -- (see Parun.Types.ActiveReplacement).
@@ -1847,6 +1848,7 @@ skipPhase resolving source controller legal (SkipPhase.MkSkipPhase ref selector 
                     ActiveReplacement.expiry = expiry,
                     ActiveReplacement.uses = uses,
                     ActiveReplacement.origin = ReplacementOrigin.Other,
+                    ActiveReplacement.spellExile = Nothing,
                     -- No clause: CR 614.10a's skip states none (see
                     -- Parun.Types.ActiveReplacement).
                     ActiveReplacement.condition = Nothing,

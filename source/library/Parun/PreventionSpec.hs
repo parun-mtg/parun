@@ -188,6 +188,7 @@ leylineShape src ts =
       ActiveReplacement.expiry = Expiry.Never,
       ActiveReplacement.uses = Uses.Unlimited,
       ActiveReplacement.origin = ReplacementOrigin.Other,
+      ActiveReplacement.spellExile = Nothing,
       ActiveReplacement.condition = Nothing,
       ActiveReplacement.rider = Nothing,
       ActiveReplacement.slots = Map.empty,

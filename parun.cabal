@@ -2073,6 +2073,8 @@ library
     Parun.Codec.SpeedDecreaseSpec
     Parun.Codec.SpellCast
     Parun.Codec.SpellCastSpec
+    Parun.Codec.SpellExile
+    Parun.Codec.SpellExileSpec
     Parun.Codec.SpellTally
     Parun.Codec.SpellTallySpec
     Parun.Codec.SpellWasCast
@@ -4051,6 +4053,7 @@ library
     Parun.Types.SpecialAction
     Parun.Types.SpeedDecrease
     Parun.Types.SpellCast
+    Parun.Types.SpellExile
     Parun.Types.SpellTally
     Parun.Types.SpellWasCast
     Parun.Types.SpellWasCopied

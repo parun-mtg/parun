@@ -214,8 +214,10 @@ import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SetPowerToughness as SetPowerToughness
 import qualified Parun.Types.SkipWindow as SkipWindow
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SourceChoices as SourceChoices
+import qualified Parun.Types.SpellExile as SpellExile
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Throw as Throw
 import qualified Parun.Types.ThrowKind as ThrowKind
@@ -335,6 +337,7 @@ collect affecting keeps sources floating =
             -- which puts it outside the self-replacement class -- so this
             -- segment is never CR 616.1a's, whatever it replaces.
             ReplacementCandidate.origin = ReplacementOrigin.Other,
+            ReplacementCandidate.spellExile = Nothing,
             -- CR 615.5, built rather than copied: the additional effect is
             -- printed on the ability (DamageR.riders) and the environment it
             -- runs in is read off the live board (see `printedRider`).
@@ -375,6 +378,7 @@ collect affecting keeps sources floating =
             -- ability, so this is the one segment that can carry a
             -- self-replacement, and the row itself says whether it does.
             ReplacementCandidate.origin = ActiveReplacement.origin active,
+            ReplacementCandidate.spellExile = ActiveReplacement.spellExile active,
             -- CR 615.5, copied off the row rather than looked up later: the row
             -- may be dropped by the very application that fires the rider
             -- (`setShield` drops a shield reduced to 0).
@@ -442,6 +446,7 @@ collect affecting keeps sources floating =
             ReplacementCandidate.controller = Projection.controllerOf src sources,
             ReplacementCandidate.lifetime = Nothing,
             ReplacementCandidate.origin = ReplacementOrigin.Other,
+            ReplacementCandidate.spellExile = Nothing,
             ReplacementCandidate.rider = Nothing,
             ReplacementCandidate.slots = Map.empty,
             ReplacementCandidate.choices = baked
@@ -536,7 +541,7 @@ collect affecting keeps sources floating =
             Condition.holds
               (Projection.viewAsEntering Projection.fullView sources)
               (Projection.framedBySlots sources (ActiveReplacement.slots active) (Projection.framedWith (ActiveReplacement.choices active) (ActiveReplacement.source active) sources (Projection.sourceContext sources (Just (ActiveReplacement.controller active)) (ActiveReplacement.source active))))
-              (Projection.boardAsEntering sources)
+              (Projection.boardJudging (ActiveReplacement.effect active) sources)
               (ActiveReplacement.source active)
               condition
       -- `keeps` before a permanent's row's CR 611.3a clause, which is the
@@ -2343,6 +2348,24 @@ candidateContext gs candidate =
         then base {Filter.holderMatches = \matchContext pid f -> Count.playerMatches (Projection.viewAsEntering Projection.fullView gs) matchContext (Projection.boardAsEntering gs) f pid}
         else base
 
+-- CR 614.12 / 608.2h: the number an entry row's amount comes to for `oid`, over
+-- Projection.boardAsEntering. An amount that is its own source's (Master
+-- Biomancer's power) reads what the source last was where an entry of the same
+-- event took it (Game.withEntryDeparted), any other the board as it is. Proved
+-- by the scenario
+-- cr-614-4-thunder-thrash-elder-devouring-master-biomancer-still-enters-with-its-counters.
+entryAmount :: Count.ViewOf -> GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> ObjectId.ObjectId -> Quantity.Type.Quantity -> Maybe Integer
+entryAmount viewOf gs candidate oid quantity =
+  let source = ReplacementCandidate.source candidate
+      ofItself = case quantity of
+        Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield _)) criterion _) -> Filter.confinedToSource criterion
+        _ -> False
+      board = Projection.boardAsEntering gs
+      lasting = case Snapshots.boardAsEntryBegan (GameState.snapshots gs) of
+        Just began | ofItself && Maybe.isNothing (Game.lookupObject source gs) && Set.member source (GameState.battlefield began) -> Game.putBack (Set.singleton source) began board
+        _ -> board
+   in Quantity.evaluate viewOf (candidateContext gs candidate) lasting oid quantity
+
 -- CR 614.16: whether a token row's "an effect would create" reaches `lot`: a
 -- lot made as CR 118.12's cost is no effect's (Library of Leng's ruling, "costs
 -- aren't effects"), while one another replacement appended is. The
@@ -3411,6 +3434,10 @@ interchangeable gs candidates =
       distinguishing c =
         ( ReplacementCandidate.effect c,
           ReplacementCandidate.lifetime c,
+          -- CR 616.1e: rebound's exile of a spell and its Adventure's are one
+          -- effect but for what follows. Proved by the cr-616-1e-stomp-exiled-*
+          -- scenarios.
+          ReplacementCandidate.spellExile c,
           if readsApplier (ReplacementCandidate.effect c)
             then ReplacementCandidate.controller c
             else Nothing,
@@ -3741,11 +3768,13 @@ outsideCount quantity = case quantity of
 -- leave or enter, confined likewise; a count of players records only what its
 -- aggregation reads (a life total); a fact of the turn or of the cast no entry
 -- changes (whose turn it is, a kicker paid, a spell cast, attackers declared)
--- records nothing; any other quantity, or a count of anything else, records
--- every pool.
+-- records nothing, nor do life totals and life changes, which a condition reads
+-- as the event began (Game.lifeAsEntryBegan); any other quantity, or a count of
+-- anything else, records every pool.
 conditionAccess :: Condition.Type.Condition -> EntryAccess
 conditionAccess =
-  Const.getConst
+  (\access -> access {records = Set.delete LifeTotals (records access)})
+    . Const.getConst
     . Children.conditionChildren
       Children.conditionLeaves
         { Children.conditionQuantity = Const.Const . quantityAccess,
@@ -3771,6 +3800,7 @@ quantityAccess quantity =
         Quantity.Type.AttackersDeclaredThisTurn _ -> nested
         Quantity.Type.AttackersDeclaredThisCombat -> nested
         Quantity.Type.LifeTotal _ -> mempty {records = Set.singleton LifeTotals}
+        Quantity.Type.LifeChanged _ -> mempty {records = Set.singleton LifeTotals}
         -- Every other quantity is read as reading every pool, the answer that asks.
         _ -> seeingEverything
 
@@ -3890,7 +3920,7 @@ entryMembers gs arriving seated =
   let outside = outsideReaches gs arriving
       alone (oid, seat) =
         let own = entryMemberAccess gs seat oid
-            rows = if outside then fmap fst (outsideRows arriving kinds oid (boardEntering gs arriving seat oid)) else []
+            rows = if outside then (let board = boardEntering gs arriving seat oid in fmap fst (outsideRows arriving kinds board oid board)) else []
             kinds = foldMap (entryCounterKinds . fst) (ownEntryRows gs oid)
             pools = foldMap (entryAccess outsideCount gs seat oid . ReplacementCandidate.effect) rows
          in ( oid,
@@ -3938,19 +3968,21 @@ boardEntering gs arriving seat oid =
 -- The rows of anything but the arriving objects that apply to `oid` as it
 -- enters `board` (`boardEntering`), each with the counters it puts there, or
 -- makes of one, by kind. `kinds` are those its own rows could place, which with
--- the outside rows' are what a counter-scaling row is offered.
-outsideRows :: Set.Set ObjectId.ObjectId -> Set.Set (CounterKind.CounterKind Keyword.Type.Keyword) -> ObjectId.ObjectId -> GameState.GameState -> [(ReplacementCandidate.ReplacementCandidate, Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) (Maybe Integer))]
-outsideRows arriving kinds oid board =
-  let affecting = Projection.replacementsAffecting board
+-- the outside rows' are what a counter-scaling row is offered. `lastly` answers
+-- for what has left `board` (CR 608.2h).
+outsideRows :: Set.Set ObjectId.ObjectId -> Set.Set (CounterKind.CounterKind Keyword.Type.Keyword) -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState -> [(ReplacementCandidate.ReplacementCandidate, Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) (Maybe Integer))]
+outsideRows arriving kinds lastly oid board =
+  let affecting = Projection.replacementsEntering board
       theirs candidate = case ReplacementCandidate.identity candidate of
         CandidateId.OfPermanent _ -> not (Set.member (ReplacementCandidate.source candidate) arriving)
         CandidateId.OfFloating _ -> True
-      rowsOn on = filter theirs (applicable affecting Nothing on (ProposedEvent.WouldEnter oid))
+      rowsOn on = filter theirs (applicable affecting (Game.withEntryDeparted on) on (ProposedEvent.WouldEnter oid))
       entries = rowsOn board
       offered = Map.fromSet (const (1 :: Natural.Type.Natural)) (kinds <> foldMap (entryCounterKinds . ReplacementCandidate.effect) entries)
       countered = board {GameState.scratch = (GameState.scratch board) {Scratch.enteringCounters = Map.singleton oid (Map.singleton Nothing offered)}}
       -- Event.Counters.placeEntryCounters' reading.
-      evaluated candidate = Quantity.evaluate (Projection.viewAsEntering Projection.viewWithLastKnownAnywhere board) (candidateContext board candidate) (Projection.boardAsEntering board) oid
+      viewOf x = Projection.viewAsEntering Projection.viewWithLastKnownAnywhere (if Maybe.isJust (Game.lookupObject x board) then board else lastly) x
+      evaluated candidate = entryAmount viewOf board candidate oid
       placing candidate = case ReplacementCandidate.effect candidate of
         ReplacementEffect.EntryR (EntryR.MkEntryR _ rewrite) -> fmap (evaluated candidate) (rewriteCounters rewrite)
         ReplacementEffect.CounterR (CounterR.MkCounterR pat scaling _) ->
@@ -3960,18 +3992,22 @@ outsideRows arriving kinds oid board =
 
 -- Whether an access can change what `outsideRows` answers: one permanent it
 -- takes put into a graveyard, or stripped of its counters, or all of them
--- (Master Biomancer sacrificed, or without its counters).
+-- (Master Biomancer without its counters). What a permanent's own rows do
+-- outlasts it.
 outsideChanged :: Set.Set ObjectId.ObjectId -> Set.Set (CounterKind.CounterKind Keyword.Type.Keyword) -> ObjectId.ObjectId -> GameState.GameState -> EntryAccess -> Bool
 outsideChanged arriving kinds oid board access =
-  let answer on = fmap (Bifunctor.first ReplacementCandidate.identity) (outsideRows arriving kinds oid on)
+  let answer on = fmap (Bifunctor.first ReplacementCandidate.identity) (outsideRows arriving kinds board oid on)
       now = answer board
-      died subjects = Foldable.foldr toGraveyard board (subjects :: [ObjectId.ObjectId])
+      -- As Event.runEntry has it, so a row of what died still applies
+      -- (Projection.replacementsEntering).
+      begun = Game.beginEntryEvent (Set.delete oid arriving) oid board
+      died subjects = Foldable.foldr toGraveyard begun (subjects :: [ObjectId.ObjectId])
       toGraveyard subject g = case Game.lookupObject subject g of
         Nothing -> g
         Just obj ->
-          let left = Game.removeFromZones subject g
+          let (fresh, left) = Game.freshObjectId (Game.removeFromZones subject g)
               card = (Object.newIncarnation obj) {Object.zone = Zone.Graveyard}
-           in Game.insertIntoZone Zone.Graveyard LibraryPosition.defaultValue (Object.owner obj) subject left {GameState.objects = Map.insert subject card (GameState.objects left)}
+           in Game.insertIntoZone Zone.Graveyard LibraryPosition.defaultValue (Object.owner obj) fresh left {GameState.objects = Map.insert fresh card (Map.delete subject (GameState.objects left))}
       stripped subjects = board {GameState.objects = Foldable.foldr (Map.adjust (\obj -> obj {Object.counters = Map.empty})) (GameState.objects board) (subjects :: [ObjectId.ObjectId])}
       changes act subjects =
         let there = Foldable.toList (Set.difference subjects arriving)
@@ -4083,12 +4119,13 @@ recordsAChoice effect = case effect of
 
 -- What a candidate looks like to the player being asked (#74): its source and
 -- the effect that distinguishes it from another of the same source. A
--- projection, not a computation -- the candidate already carries both.
+-- projection, not a computation -- the candidate already carries each.
 entryOf :: ReplacementCandidate.ReplacementCandidate -> ReplacementEntry.ReplacementEntry
 entryOf c =
   ReplacementEntry.MkReplacementEntry
     { ReplacementEntry.source = ReplacementCandidate.source c,
-      ReplacementEntry.effect = ReplacementCandidate.effect c
+      ReplacementEntry.effect = ReplacementCandidate.effect c,
+      ReplacementEntry.spellExile = ReplacementCandidate.spellExile c
     }
 
 -- Total index into a list, with a fallback.
@@ -6636,6 +6673,7 @@ installTurnSkips entry gs =
                   ActiveReplacement.expiry = Expiry.AtCleanup,
                   ActiveReplacement.uses = Uses.Once,
                   ActiveReplacement.origin = ReplacementOrigin.Other,
+                  ActiveReplacement.spellExile = Nothing,
                   -- No clause: the skip is unconditional (see
                   -- Parun.Types.ActiveReplacement).
                   ActiveReplacement.condition = Nothing,
@@ -6675,8 +6713,8 @@ installTurnSkips entry gs =
 -- create the continuous effect, and CR 614.15 scopes a self-replacement to an
 -- effect of a RESOLVING spell replacing that spell's own effect. So CR 616.1a
 -- buckets neither these nor Rest in Peace, and CR 616.1e is the step that applies.
-installSpellMoveRow :: Zone.Zone -> Bool -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> (Timestamp.Timestamp, GameState.GameState)
-installSpellMoveRow destination shuffling spellId caster gs =
+installSpellMoveRow :: Maybe SpellExile.SpellExile -> Zone.Zone -> Bool -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> (Timestamp.Timestamp, GameState.GameState)
+installSpellMoveRow spellExile destination shuffling spellId caster gs =
   let (ts, gs1) = Game.freshTimestamp gs
       active =
         ActiveReplacement.MkActiveReplacement
@@ -6717,6 +6755,7 @@ installSpellMoveRow destination shuffling spellId caster gs =
             ActiveReplacement.expiry = Expiry.Never,
             ActiveReplacement.uses = Uses.Once,
             ActiveReplacement.origin = ReplacementOrigin.Other,
+            ActiveReplacement.spellExile = spellExile,
             -- No clause: each rule's own condition is a fact finishSpell has
             -- already read before minting the row (see
             -- Parun.Types.ActiveReplacement).
@@ -6733,7 +6772,7 @@ installSpellMoveRow destination shuffling spellId caster gs =
 -- resolves". Its condition is the designation Parun.Engine.Cast.stampBoughtBack
 -- wrote.
 installBuybackReturn :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> (Timestamp.Timestamp, GameState.GameState)
-installBuybackReturn = installSpellMoveRow Zone.Hand False
+installBuybackReturn = installSpellMoveRow Nothing Zone.Hand False
 
 -- CR 702.88a's static ability: "if this spell was cast from your hand, instead of
 -- putting it into your graveyard as it resolves, exile it".
@@ -6744,14 +6783,14 @@ installBuybackReturn = installSpellMoveRow Zone.Hand False
 -- says THIS row is what moved the card, CR 614.6 leaving an outraced rule 702.88a
 -- nothing to apply.
 installReboundExile :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> (Timestamp.Timestamp, GameState.GameState)
-installReboundExile = installSpellMoveRow Zone.Exile False
+installReboundExile = installSpellMoveRow (Just SpellExile.Rebound) Zone.Exile False
 
 -- CR 716.3d's first sentence: "Instead of putting a spell that was cast as an
 -- Adventure into its owner's graveyard as it resolves, its controller exiles it."
 -- Its second sentence -- the permission on the exiled card -- is finishSpell's,
 -- armed off `rowApplied` the way rule 702.88a's delayed ability is.
 installAdventureExile :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> (Timestamp.Timestamp, GameState.GameState)
-installAdventureExile = installSpellMoveRow Zone.Exile False
+installAdventureExile = installSpellMoveRow (Just SpellExile.Adventure) Zone.Exile False
 
 -- CR 721.3d: "As an Omen spell resolves, its controller shuffles it into its
 -- owner's library instead of putting it into its owner's graveyard as it
@@ -6759,7 +6798,7 @@ installAdventureExile = installSpellMoveRow Zone.Exile False
 -- Nexus of Fate's -- which is what keeps the shuffle from happening on an order
 -- that sent the card somewhere other than a library.
 installOmenShuffle :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> (Timestamp.Timestamp, GameState.GameState)
-installOmenShuffle = installSpellMoveRow Zone.Library True
+installOmenShuffle = installSpellMoveRow Nothing Zone.Library True
 
 -- CR 614.3 / 614.6: is the row installSpellMoveRow minted at `ts` what moved the
 -- card? `consume` deletes a spent Uses.Once row, so a row still standing is one
@@ -6815,6 +6854,7 @@ floatingRow origin src controller slots effect gs =
             ActiveReplacement.expiry = Expiry.Never,
             ActiveReplacement.uses = Uses.Once,
             ActiveReplacement.origin = origin,
+            ActiveReplacement.spellExile = Nothing,
             ActiveReplacement.condition = Nothing,
             ActiveReplacement.rider = Nothing,
             ActiveReplacement.slots = fmap (Set.singleton . Recipient.ToObject) slots,

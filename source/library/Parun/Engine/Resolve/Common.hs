@@ -2135,6 +2135,7 @@ installDamageRow resolving targets slots controller source duration kind rewrite
               -- OWN resolution deals, which none of these rows does -- not even
               -- one whose CR 609.7a choice happened to land on this very source.
               ActiveReplacement.origin = ReplacementOrigin.Other,
+              ActiveReplacement.spellExile = Nothing,
               -- No clause: the prevention opcodes carry no printed "if" (see
               -- Parun.Types.ActiveReplacement).
               ActiveReplacement.condition = Nothing,

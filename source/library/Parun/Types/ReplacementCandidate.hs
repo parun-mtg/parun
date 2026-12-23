@@ -17,6 +17,7 @@ import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.ReplacementOrigin as ReplacementOrigin
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SourceChoices as SourceChoices
+import qualified Parun.Types.SpellExile as SpellExile
 import qualified Parun.Types.Uses as Uses
 
 -- | One replacement effect instance as the CR 616.1 loop sees it: what it does,
@@ -60,6 +61,9 @@ data ReplacementCandidate = MkReplacementCandidate
     -- "the other will remain until another occurrence can be skipped").
     lifetime :: Maybe (Expiry.Expiry, Uses.Uses),
     origin :: ReplacementOrigin.ReplacementOrigin,
+    -- | CR 702.88a / 716.3d: copied off a FLOATING row
+    -- (Parun.Types.ActiveReplacement); Nothing for a permanent's.
+    spellExile :: Maybe SpellExile.SpellExile,
     -- | CR 615.5's additional effect, from whichever of the two segments carries
     -- one: copied off a FLOATING row, or built by
     -- Parun.Engine.Replacement.collect from a permanent's DamageR.riders, whose

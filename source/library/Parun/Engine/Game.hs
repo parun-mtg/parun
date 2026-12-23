@@ -618,6 +618,7 @@ blankSnapshots =
       Snapshots.heldBoards = [],
       Snapshots.boardAsCast = Map.empty,
       Snapshots.enclosingEvent = Nothing,
+      Snapshots.boardAsEntryBegan = Nothing,
       Snapshots.unbegunRows = Nothing,
       Snapshots.waitingPeriods = Map.empty,
       Snapshots.handSights = Map.empty
@@ -1548,8 +1549,8 @@ arrivingUnder under oid gs = case lookupObject oid gs of
 -- instruction of the event under way took off the battlefield
 -- (EnclosingEvent.departed) put back: their effects existed before the event, so
 -- an entry or damage it contains is subject to them. Nothing where there are
--- none. What a batch mate's own entry takes (devour) is not among them, each
--- member's replacements being applied in turn (CR 616.1g). The scenarios
+-- none. What an entry of the event itself takes (devour) is
+-- withEntryDeparted's. The scenarios
 -- goblin-welder-sacrificing-orb-of-dreams-returns-an-artifact-tapped and
 -- goblin-welder-sacrificing-an-animated-worms-of-the-earth-returns-no-artifact-land
 -- prove it.
@@ -1558,19 +1559,72 @@ withDeparted gs = do
   enclosing <- Snapshots.enclosingEvent (GameState.snapshots gs)
   let departed = EnclosingEvent.departed enclosing
   Monad.guard (not (Set.null departed))
-  pure
-    gs
-      { GameState.battlefield = Set.union departed (GameState.battlefield gs),
-        GameState.objects = Map.union (GameState.objects gs) (Map.restrictKeys (GameState.objects (EnclosingEvent.board enclosing)) departed)
-      }
+  pure (putBack departed (EnclosingEvent.board enclosing) gs)
+
+-- `gs` with these permanents of an earlier board back on the battlefield.
+putBack :: Set.Set ObjectId.ObjectId -> GameState.GameState -> GameState.GameState -> GameState.GameState
+putBack departed board gs =
+  gs
+    { GameState.battlefield = Set.union departed (GameState.battlefield gs),
+      GameState.objects = Map.union (GameState.objects gs) (Map.restrictKeys (GameState.objects board) departed)
+    }
+
+-- CR 614.4 / 614.17a: withDeparted's board with what the entries of the event
+-- under way have themselves taken off the battlefield (a devour, Rescuer
+-- Sphinx's return) back as well, for everything entering in that event. Nothing
+-- where they took nothing.
+-- docs/decisions/whether-an-entry-s-effects-outlast-what-the-same-event-removes.md.
+withEntryDeparted :: GameState.GameState -> Maybe GameState.GameState
+withEntryDeparted gs = do
+  began <- Snapshots.boardAsEntryBegan (GameState.snapshots gs)
+  let taken = Set.filter (\oid -> Maybe.isNothing (lookupObject oid gs)) (GameState.battlefield began)
+  Monad.guard (not (Set.null taken))
+  pure (putBack taken began (eventBoard gs))
+
+-- CR 614.12: note the board the event of `oid`'s entry began on
+-- (Snapshots.boardAsEntryBegan), where no earlier entry of the event has.
+beginEntryEvent :: Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+beginEntryEvent batch oid gs = case Snapshots.boardAsEntryBegan (GameState.snapshots gs) of
+  Just _ -> gs
+  Nothing -> gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.boardAsEntryBegan = Just gs {GameState.battlefield = Set.difference (GameState.battlefield gs) (Set.insert oid batch)}}}
+
+-- CR 608.2f: the event is over, unless this is only a move inside a running
+-- entry (a devour's sacrifice) or one call of an action's several
+-- (Parun.Engine.Event.Record.together).
+endEntryEvent :: GameState.GameState -> GameState.GameState
+endEntryEvent gs =
+  let scratch = GameState.scratch gs
+   in if Map.null (Scratch.enteringSubjects scratch) && Maybe.isNothing (Scratch.enteringTogether scratch) && Maybe.isNothing (Scratch.arrivals scratch)
+        then gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.boardAsEntryBegan = Nothing}}
+        else gs
+
+-- CR 614.12: `gs` with the life totals, and the life changes on record, of
+-- the board the event's first entry began on, which is what an entry's
+-- condition reads: Lakeside Shack's ruling (2024-09-20) uses the totals from
+-- before a shock land beside it is paid for. An amount reads them live.
+-- docs/decisions/whether-an-entry-s-effects-outlast-what-the-same-event-removes.md.
+-- Proved by the cr-614-12-lakeside-shack-* and -mounted-dreadknight-* scenarios
+-- in data/scenarios/entry-replacement.
+lifeAsEntryBegan :: GameState.GameState -> GameState.GameState
+lifeAsEntryBegan gs = case Snapshots.boardAsEntryBegan (GameState.snapshots gs) of
+  Just began
+    | not (Map.null (Scratch.enteringSubjects (GameState.scratch gs))) ->
+        let (earlier, since) = Seq.splitAt (Seq.length (TurnRegisters.events (GameState.turn began))) (TurnRegisters.events (GameState.turn gs))
+            changesLife logged = Foldable.any (\direction -> Maybe.isJust (lifeChangeOf direction (LoggedEvent.event logged))) [LifeDirection.Gained, LifeDirection.Lost]
+            restored now before = now {Player.life = Player.life before}
+         in gs
+              { GameState.players = Map.union (Map.intersectionWith restored (GameState.players gs) (GameState.players began)) (GameState.players gs),
+                GameState.turn = (GameState.turn gs) {TurnRegisters.events = earlier <> Seq.filter (not . changesLife) since}
+              }
+  _ -> gs
 
 -- CR 614.12a / 614.17a: the board what an entry asks is judged on while its
--- loop runs: withDeparted's, the live one where nothing departed or nothing is
--- entering. The cr-614-17a-goblin-welder-* scenarios prove it.
+-- loop runs: withEntryDeparted's or withDeparted's, the live one where nothing
+-- departed or nothing is entering. The cr-614-17a-goblin-welder-* scenarios prove it.
 entryBoard :: GameState.GameState -> GameState.GameState
 entryBoard gs
   | Map.null (Scratch.enteringSubjects (GameState.scratch gs)) = gs
-  | otherwise = eventBoard gs
+  | otherwise = Maybe.fromMaybe (eventBoard gs) (withEntryDeparted gs)
 
 -- CR 614.4 / 615.12: the board what damage asks is judged on: withDeparted's,
 -- the live one where nothing departed.

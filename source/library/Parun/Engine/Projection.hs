@@ -25,6 +25,7 @@ import qualified Data.Monoid as Monoid
 import qualified Data.Ord as Ord
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.AbilityZone as AbilityZone
 import qualified Parun.Engine.Battle as Battle
@@ -3873,6 +3874,18 @@ boardAsEntering gs =
    in if Set.null entering
         then gs
         else returned {GameState.battlefield = Set.difference (GameState.battlefield gs) entering, GameState.objects = cards}
+
+-- CR 614.12: the board a replacement row's condition is judged on:
+-- boardAsEntering's, and for an entry row boardJudgingEntry's.
+boardJudging :: ReplacementEffect.ReplacementEffect card ability effect -> GameState.GameState -> GameState.GameState
+boardJudging effect = case effect of
+  ReplacementEffect.EntryR _ -> boardJudgingEntry
+  _ -> boardAsEntering
+
+-- CR 614.12: the board a condition on an entry is judged on: boardAsEntering's,
+-- with the life totals the event began on (Game.lifeAsEntryBegan).
+boardJudgingEntry :: GameState.GameState -> GameState.GameState
+boardJudgingEntry = Game.lifeAsEntryBegan . boardAsEntering
 
 -- CR 614.12 / 113.6: `base` for a determination made while an entry loop runs.
 -- A running loop's subject is materialized but not on the battlefield, so its
@@ -7798,7 +7811,7 @@ replacementsOfGiven pcs zone oid gs =
 --
 -- CR 614.12: a card-authored condition reads the board an entering permanent
 -- would arrive on, which holds neither the permanent itself nor the ones arriving
--- beside it -- boardAsEntering -- and the view is viewAsEntering's: the
+-- beside it -- boardJudging -- and the view is viewAsEntering's: the
 -- permanent's own characteristics are exactly what CR 614.12 asks to be read "as
 -- it would exist on the battlefield", and its static abilities reach no other
 -- permanent the condition reads.
@@ -7828,7 +7841,7 @@ printedRowLives oid gs pr =
         _ -> context
    in case PrintedReplacement.condition pr of
         Nothing -> True
-        Just cond -> Condition.holds (viewAsEntering fullView gs) (entryX (sourceContext gs (View.controllerOf oid gs) oid)) (boardAsEntering gs) oid cond
+        Just cond -> Condition.holds (viewAsEntering fullView gs) (entryX (sourceContext gs (View.controllerOf oid gs) oid)) (boardJudging (PrintedReplacement.effect pr) gs) oid cond
 
 -- CR 113.6b: does this printed replacement row function from `zone`?
 -- functionsFromZone's twin for rows, with the same empty-set reading -- a row
@@ -8132,6 +8145,23 @@ intrinsicReplacementsOf announcedX phyrexianLifePaid castUsing pc =
     -- rule 715.3b substitutes for it on a Saga with read ahead -- minted off the
     -- same projection as CR 306.5b's, and lost the same way.
     <> Saga.entryReplacementsOf pc
+
+-- CR 614.4: replacementsAffecting for an entry, with the rows of what the
+-- event's own entries took off the battlefield, and those it gave others (riot
+-- from Rhythm of the Wild). A row still there without them keeps its live CR
+-- 611.3a clause, so a condition reads the board as each entry applies:
+-- Blackcleave Cliffs once Dryad Arbor is devoured.
+-- docs/decisions/whether-an-entry-s-effects-outlast-what-the-same-event-removes.md.
+-- Proved by the cr-614-12-rescuer-sphinx-* and cr-614-4-* scenarios in
+-- data/scenarios/entry-replacement.
+replacementsEntering :: GameState.GameState -> [AffectingRow]
+replacementsEntering gs =
+  let live = replacementsAffecting (Game.eventBoard gs)
+      standing = Map.fromListWith (flip (<>)) (fmap (\(lives, row) -> (row, [lives])) live)
+      rejudged now (lives, row) = case Map.lookup row now of
+        Just (judged : later) -> (Map.insert row later now, (judged, row))
+        _ -> (now, (lives, row))
+   in maybe live (snd . Traversable.mapAccumL rejudged standing . replacementsAffecting) (Game.withEntryDeparted gs)
 
 -- One row replacementsAffecting answers: whether its CR 611.3a clause holds,
 -- and its source, provenance and effect.

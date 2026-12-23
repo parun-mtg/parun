@@ -17,6 +17,7 @@ import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.ReplacementOrigin as ReplacementOrigin
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SourceChoices as SourceChoices
+import qualified Parun.Types.SpellExile as SpellExile
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.Uses as Uses
 
@@ -77,6 +78,9 @@ data ActiveReplacement = MkActiveReplacement
     expiry :: Expiry.Expiry,
     uses :: Uses.Uses,
     origin :: ReplacementOrigin.ReplacementOrigin,
+    -- | CR 702.88a / 716.3d: which rule exiles a resolving spell by this row
+    -- (Parun.Engine.Replacement.installSpellMoveRow); Nothing on every other row.
+    spellExile :: Maybe SpellExile.SpellExile,
     -- | The printed "if" the installing clause carried (Parun.Types.Replace's own
     -- field), travelling with the row rather than gating whether it was
     -- installed. CR 614.1: a replacement effect is not locked in ahead of time,

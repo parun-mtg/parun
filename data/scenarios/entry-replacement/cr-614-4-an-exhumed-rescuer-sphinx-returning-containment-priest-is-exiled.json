@@ -5,22 +5,14 @@
       {
         "battlefield": [
           {
-            "card": "Imposing Sovereign",
-            "label": "sovereign"
-          },
-          {
-            "card": "Swamp",
-            "label": "s1"
-          },
-          {
-            "card": "Swamp",
-            "label": "s2"
+            "card": "Containment Priest",
+            "label": "priest"
           }
         ],
         "graveyard": [
           {
-            "card": "Thunder-Thrash Elder",
-            "label": "elder"
+            "card": "Rescuer Sphinx",
+            "label": "sphinx"
           }
         ],
         "hand": [
@@ -35,18 +27,25 @@
           },
           {
             "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
           }
         ],
+        "manaPool": "BB",
         "name": "alice"
       },
       {
-        "graveyard": [
-          {
-            "card": "Grizzly Bears",
-            "label": "bears"
-          }
-        ],
         "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
           {
             "card": "Island"
           },
@@ -59,16 +58,12 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 616.1 / 101.4: Thunder-Thrash Elder exhumed on its controller's turn applies first in APNAP order and devours Imposing Sovereign, so an opponent's Grizzly Bears enter untapped",
-  "note": "The pair of the board where bob is active.",
+  "description": "CR 614.4 / 616.1: an exhumed Rescuer Sphinx returning Containment Priest as it enters is still exiled",
+  "note": "Alice applies the Sphinx's own effect first, so the Priest is in her hand when its effect applies.",
   "timeline": [
     {
       "do": {
         "Cast": {
-          "mana": [
-            "$s1",
-            "$s2"
-          ],
           "object": "$exhume"
         }
       },
@@ -91,10 +86,19 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ChooseAnyNumberToSacrifice",
-          "with": [
-            "$sovereign"
-          ]
+          "prompt": "ChooseReplacement",
+          "with": 0
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseRevealOnEntry",
+          "with": "$priest"
         }
       },
       "player": "alice",
@@ -103,12 +107,27 @@
     },
     {
       "check": {
-        "Tapped": {
-          "object": "Grizzly Bears",
-          "tapped": false
+        "Count": {
+          "card": "Containment Priest",
+          "count": 1,
+          "player": "alice",
+          "zone": "Hand"
         }
       },
-      "player": "bob",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Rescuer Sphinx",
+          "count": 1,
+          "player": "alice",
+          "zone": "Exile"
+        }
+      },
+      "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
     }
