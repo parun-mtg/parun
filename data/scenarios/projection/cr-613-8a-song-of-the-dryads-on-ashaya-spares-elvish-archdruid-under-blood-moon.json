@@ -1,0 +1,50 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ashaya, Soul of the Wild",
+            "label": "ashaya"
+          },
+          {
+            "card": "Elvish Archdruid"
+          },
+          {
+            "card": "Llanowar Elves",
+            "label": "elves"
+          },
+          {
+            "card": "Blood Moon"
+          },
+          {
+            "attached": "ashaya",
+            "card": "Song of the Dryads"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 305.7/613.8a Song of the Dryads removes Ashaya's ability, so Elvish Archdruid is no land and Blood Moon leaves its bonus",
+  "note": "Ashaya's effect never starts, so no creature becomes a land. The scenario without Song has the Archdruid lose its ability.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$elves",
+          "power": 2,
+          "toughness": 2
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

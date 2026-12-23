@@ -431,8 +431,7 @@ isBestowed gs oid = maybe False Object.bestowed (Game.lookupObject oid gs)
 -- -- rather than by building a slot's whole candidate set. A slot carrying a
 -- Filter does reach stillAdmitted, by that function's fallthrough, and reads the
 -- same pre-pass board there: what neither path may do is `gather` PER Aura, which
--- is the O(permanents^3) shape Projection.hs's `liveGiven` comment warns about,
--- one level down.
+-- is O(permanents^3).
 --
 -- CR 303.4d's first clause -- an Aura can't enchant itself -- is the `oid == self`
 -- arm. Unreachable in this pool, written anyway because it costs one comparison.

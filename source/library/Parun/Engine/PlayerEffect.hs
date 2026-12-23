@@ -387,7 +387,7 @@ printedRows gs =
   let -- Hoisted out of the walk exactly as Projection.gather hoists it: an
       -- inlined call would recompute the whole game's LandSubtype Replace list once
       -- per permanent.
-      setEffs = Projection.setLandSubtypeEffects gs
+      anySetter = Projection.anySetsLandSubtype gs
       -- Hoisted for the same reason, and a thunk until a permanent that actually
       -- has a player ability forces it -- so the ordinary board pays nothing for
       -- the CR 604.2 question below.
@@ -432,10 +432,10 @@ printedRows gs =
             -- permanent animated into a land at layer 4 is reached (Ashaya on
             -- Thalia, under Blood Moon).
             let kept = filter (\ability -> not (removed (PlayerStaticAbility.name ability) oid)) abilities
-             in if Projection.liveAfterLayers setEffs oid gs && not (Foldable.null kept)
+             in if Projection.liveAfterLayers anySetter oid gs && not (Foldable.null kept)
                   then
                     -- CR 612.1's word swap over the permanent's own text, computed
-                    -- HERE rather than hoisted beside setEffs above, exactly as
+                    -- HERE rather than hoisted beside anySetter above, exactly as
                     -- Parun.Engine.CombatRestriction.restricted computes it:
                     -- readerTextChanges folds the whole continuous-effect list,
                     -- and the empty case above has already turned away every

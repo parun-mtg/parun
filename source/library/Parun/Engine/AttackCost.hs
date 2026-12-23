@@ -84,7 +84,7 @@ costsOn :: ObjectId.ObjectId -> AttackTarget.AttackTarget -> GameState.GameState
 costsOn attacker target gs =
   let -- Hoisted out of the walk as CombatRestriction.restricted hoists them, and
       -- both unforced until some permanent actually declares a cost.
-      setEffs = Projection.setLandSubtypeEffects gs
+      anySetter = Projection.anySetsLandSubtype gs
       removed = Projection.abilityRemoval gs
       -- CR 613.11 puts these effects after every layer, so the subject set is
       -- read against the FULL projection rather than a partial one.
@@ -102,10 +102,10 @@ costsOn attacker target gs =
           -- The same two ability losses CombatRestriction.restricted asks
           -- about: CR 305.7's basic-land subtype set, and CR 604.2 against a
           -- CR 613.1f layer-6 removal. CR 613.11 / 601.2f put this after every
-          -- layer, which is why the CR 305.7 gate is liveAfterLayers rather
-          -- than liveGiven -- the same reason `view` above is the full
+          -- layer, which is why the CR 305.7 gate is liveAfterLayers, read
+          -- off the finished projection -- the same reason `view` above is the full
           -- projection.
-          if Projection.liveAfterLayers setEffs source gs
+          if Projection.liveAfterLayers anySetter source gs
             && not (removed source)
             then
               -- CR 612.1 over the source's own text, CombatRestriction.gathered's
