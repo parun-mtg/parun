@@ -52,18 +52,6 @@
                   {
                     "effects": [
                       {
-                        "type": "ChoosePlayer",
-                        "value": {
-                          "scope": {
-                            "type": "NamedBySource",
-                            "value": {
-                              "type": "Defending"
-                            }
-                          },
-                          "slot": "defender"
-                        }
-                      },
-                      {
                         "type": "MoveToZone",
                         "value": {
                           "ref": {
@@ -71,7 +59,7 @@
                             "value": {
                               "chooser": {
                                 "type": "BoundInSlot",
-                                "value": "defender"
+                                "value": "thatPlayer"
                               },
                               "filter": {
                                 "type": "And",

@@ -2420,8 +2420,10 @@ chooseTargets reader pid oid source seed x slots sets = do
 --
 -- A relation's offer is Players.chooserOffer rather than Players.named, for CR
 -- 801.5c alone: a seat outside the controller's range (CR 801.5a) chooses only
--- where nobody in the relation is in range. Either way a seat that has left (CR
--- 104.3a) neither chooses nor is counted towards eliding the question. The
+-- where nobody in the relation is in range. A seat that has left (CR
+-- 104.3a) never chooses: a relation passes it over, and one a reference names
+-- is replaced (CR 800.4g, Players.standIns), proved by the scenario
+-- cr-800-4g-pandemonium-s-target-and-may-pass-to-another-opponent. The
 -- range is Plane.rangePerspective of `source` (CR 113.7's, not the stack object
 -- `oid`), so a planar source's reaches the whole table (CR 801.18), proved by
 -- data/scenarios/planechase/grand-ossuary-a-seat-outside-the-planar-controller-s-range-chooses-and-divides.json.
@@ -2441,7 +2443,9 @@ chooserSeats controller source seed chooser gs =
    in case chooser of
         Nothing -> [controller]
         Just (PlayerRef.Relative r) -> Players.chooserOffer controller gs r
-        Just ref -> Maybe.fromMaybe [] (Players.named given gs ref)
+        Just ref -> case Players.named given {Players.reaches = const True} gs ref of
+          Just [seat] | Foldable.notElem seat (Game.stillPlaying gs) -> Players.standIns controller seat gs
+          _ -> Maybe.fromMaybe [] (Players.named given gs ref)
 
 -- CR 601.2c / 608.2b: the seat that announced each slot whose chooser binds one
 -- (`seats`, from chooseTargets), bound under that name, so CR 608.2b re-judges

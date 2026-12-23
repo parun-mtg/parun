@@ -925,14 +925,11 @@ oneSeat legal resolving source controller gs ref = case Slots.playerRefPlayers l
 --
 -- The REASSIGNMENT is rule 800.4g's, and it is a choice rather than a fallback
 -- to the controller: the object's controller picks the substitute, narrowed to
--- another opponent where the departed chooser was one of theirs (CR 801.5c's
--- nearest one where none is in range) and widened back to the whole table where
--- no opponent is left. "Another" needs no exclusion of its own,
--- Game.stillPlaying having already dropped the seat that left. The departure
+-- another opponent where the departed chooser was one of theirs
+-- (Players.standIns). The departure
 -- scenario "CR 801.5c a departed opponent's choice goes to the nearest opponent
 -- out of range" proves the range half.
 --
--- The ask is Parun.Engine.Players.chooseOne, every "choose a player" site's.
 -- The chooser reference is read through decidersOf, so a departed chooser is
 -- still named here and replaced.
 --
@@ -943,12 +940,11 @@ oneSeat legal resolving source controller gs ref = case Slots.playerRefPlayers l
 -- Parun.DepartureSpec's "CR 800.4g a departed player's choice is made by another
 -- opponent" is what proves the reassignment.
 --
--- The two PLURAL askers are not routed here at all, whatever a card writes into
--- them: Parun.Types.Optionality's asker (CR 603.5, Resolve.exercises) and
--- Parun.Types.OrElse's chooser (CR 608.2d, Resolve.chosenBranch and
--- villainousPass) both go through apnapPlayersOf above, which answers a SET off
--- Game.stillPlaying and so has already dropped a departed seat rather than
--- reassigning its answer.
+-- The PLURAL askers -- Parun.Types.Optionality's (CR 603.5, Resolve.exercises)
+-- and Parun.Types.OrElse's (CR 608.2d, Resolve.chosenBranch and
+-- villainousPass) -- name their seats through apnapDecidersOf and hand each
+-- departed one's answer over through the same Players.answering. Only the answer
+-- moves: the seat bound as accepting or facing is still the one named.
 
 -- CR 101.4b: the picks made so far in the enclosing loop that this seat knows
 -- of, each beside its chooser: Scratch.loopPicks less another player's secret
@@ -1095,16 +1091,7 @@ askedChooser resolving source controller legal ref = do
   gs <- State.get
   case (ref, decidersOf legal resolving source controller gs ref) of
     (PlayerRef.Relative relation, _) -> Players.chooseOne controller source Nothing (Players.chooserOffer controller gs relation)
-    (_, [named])
-      | Foldable.elem named (Game.stillPlaying gs) -> pure (Just named)
-      | otherwise ->
-          let -- CR 801.5a: a player the controller chooses is one in range.
-              opponents = Players.chooserOffer controller gs PlayerRelation.Opponent
-              candidates =
-                if Game.areOpponents gs controller named && not (Foldable.null opponents)
-                  then opponents
-                  else Players.offer controller gs PlayerRelation.AnyPlayer
-           in Players.chooseOne controller source Nothing candidates
+    (_, [named]) -> Players.answering controller source named
     _ -> pure Nothing
 
 -- CR 701.3a for several movers going to one destination together. CR 613.7m:
@@ -1517,14 +1504,17 @@ chosenCardsInGraveyard offered legal resolving controller source (ChosenCardInGr
     Chooser.TheControllerInEach ->
       fmap (fmap snd . Foldable.toList) . Foldable.foldlM (\made pid -> pick made controller (offerable (Slots.graveyardCardsOf context gs pid filter_))) Seq.empty $
         Target.zoneScopePlayers (Plane.rangePerspective source controller gs) (Just controller) legal scope gs
-    -- TheController's read with ONE chooser out of a slot. Through
-    -- playerRefPlayers so the slot is read as every other is (CR 608.2b):
-    -- an unfilled, illegal, non-player or many-valued slot names nobody,
-    -- and nobody asked is nothing moved (CR 101.3).
+    -- TheController's read with ONE chooser out of a slot, CR 800.4g's
+    -- substitute for a departed one (askedChooser): an unfilled, illegal,
+    -- non-player or many-valued slot names nobody, and nobody asked is nothing
+    -- moved (CR 101.3). An empty pool asks for no substitute. The departure
+    -- scenario
+    -- cr-800-4g-a-dead-defending-player-s-choice-for-o-kagachi-is-made-by-another-opponent
+    -- proves it.
     Chooser.BoundInSlot slot ->
-      case Slots.playerRefPlayers legal resolving source controller gs (PlayerRef.InSlot slot) of
-        [pid] -> ask pid (offerable (graveyardCards context legal source controller gs scope filter_))
-        _ -> pure []
+      case offerable (graveyardCards context legal source controller gs scope filter_) of
+        [] -> pure []
+        pool -> askedChooser resolving source controller legal (PlayerRef.InSlot slot) >>= maybe (pure []) (\pid -> ask pid pool)
 
 -- The seats an ObjectRef.ChosenCardInHand asks -- and an
 -- ObjectRef.RandomCard reads -- in APNAP order. One list, not a chooser
@@ -1635,85 +1625,89 @@ playersWho viewOf context gs who = filter (\pid -> Foldable.all (\f -> Count.pla
 -- CR 120.1 lets damage go to one, so DealDamage's InSlot arm must name something
 -- no ObjectId can.
 objectRefRecipients :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> ObjectRef.ObjectRef -> [Recipient.Recipient]
-objectRefRecipients legal resolving controller source gs ref = case ref of
-  ObjectRef.InSlot slot -> case Slots.slotGroup slot resolving gs of
-    -- A group is objects; a player is something only a TARGET slot can hold.
-    Just group -> fmap Recipient.ToObject (Foldable.toList group)
-    Nothing -> Slots.legalMany slot legal
-  ObjectRef.EachMatching _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
-  ObjectRef.EachCardInGraveyard {} -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
-  ObjectRef.EachCardInYourHand -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
-  ObjectRef.EachCardInHiddenZone _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
-  ObjectRef.EachCard _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
-  ObjectRef.EachCardInExiledPile _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
-  ObjectRef.EachCardEncodedOnSource {} -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
-  ObjectRef.TopOfLibrary {} -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
-  ObjectRef.TopOfLibraryUntil {} -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
-  ObjectRef.TopOfGraveyard _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
-  ObjectRef.EachSpell _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
-  ObjectRef.EachAbility _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
-  ObjectRef.EachOnStack _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
-  -- CR 120.3a: a player is a damage recipient, at whatever width the
-  -- reference has -- "each player" (CR 102.1), "each opponent" (CR 102.2,
-  -- 109.5), the seat Stuffy Doll chose (CR 614.12a), Deflecting Palm's
-  -- HolderOfBound -- in APNAP order (CR 608.2f), so CR 801.10's range and CR 102.1's departed seat are cut
-  -- where every other reference cuts them. Parun.RangeOfInfluenceSpec's and
-  -- Parun.DepartureSpec's Fanatic of Mogis prove both, and
-  -- the scenario
-  -- range-of-influence/cr-801-10-a-chosen-player-outside-the-controller-s-range-is-dealt-no-damage the chosen seat. The player Filter
-  -- narrows them as the sweep beside it is read, as the effect executes (CR
-  -- 608.2h): Disorder's "each player who controls a white creature", proved by
-  -- the scenario
-  -- cr-608-2c-disorder-deals-damage-to-each-player-who-controls-a-white-creature.
-  -- The Condition narrows them at the same moment, PlayerRef.Candidate read as
-  -- each: Outpace Oblivion's "each player who doesn't have max speed" (CR
-  -- 702.179e), proved by the scenario
-  -- outpace-oblivion-deals-two-to-each-player-without-max-speed.
-  ObjectRef.Players (PlayersWho.MkPlayersWho playerRef who whose) ->
-    let context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
-        viewOf = Slots.effectViewOf resolving source legal gs
-        holdsFor pid = Foldable.all (Condition.holds viewOf context gs source . Condition.forCandidate pid) whose
-     in fmap Recipient.ToPlayer (filter holdsFor (playersWho viewOf context gs who (apnapPlayersOf playerRef legal resolving source controller gs)))
-  -- No recipients: the answer needs the chooser asked, which askingObjects does.
-  ObjectRef.ChosenCardInGraveyard {} -> []
-  ObjectRef.ChosenCardInHand {} -> []
-  ObjectRef.ChosenCardFromAmong {} -> []
-  -- A read rather than a question, so the sweep above answers it -- and objects
-  -- only, a group never holding a player.
-  ObjectRef.EachCardFromAmong {} -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
-  -- No recipients, for the same reason.
-  ObjectRef.RandomCard _ -> []
-  ObjectRef.RandomCardInGraveyard _ -> []
-  ObjectRef.OneAmong _ _ -> []
-  ObjectRef.ChosenPermanents _ -> []
-  -- A read, so the sweep answers it.
-  ObjectRef.AttachedToBound _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
-  ObjectRef.HostOfBound _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
-  -- CR 120.3a: the attacked player is a damage recipient, and the attacked
-  -- permanent is named by its own CR 115.4 tag, as Damage.combatRecipient names it.
-  ObjectRef.AttackedBy slot ->
-    let attacked target = case target of
-          AttackTarget.OfPlayer pid -> Recipient.ToPlayer pid
-          AttackTarget.OfPlaneswalker oid -> Recipient.ToPlaneswalker oid
-          AttackTarget.OfBattle oid -> Recipient.ToBattle oid
-     in fmap attacked (Slots.attackedBy legal resolving controller source gs slot)
-  -- CR 120.1 / 608.2h: the latest of this turn's damage to the resolving
-  -- controller whose source the Filter admits as it dealt the damage
-  -- (Filter.dealtByView), and who controlled that source then: a spell's last
-  -- known information once it has left the stack. Cut to the controller's
-  -- table (CR 801.10) like every player a resolution names.
-  ObjectRef.LastDamagerController by ->
-    let context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
-        admitted dealt = Filter.matches context (Filter.dealtByView dealt) by
-        latest = Maybe.listToMaybe (reverse (filter admitted (Count.damageThisTurn ((== Just controller) . Game.damagedPlayer) gs)))
-        reached = Players.reaches (Slots.resolutionReads legal resolving source controller gs)
-     in fmap Recipient.ToPlayer (filter reached (Maybe.maybeToList (latest >>= DamageEvent.dealtByController)))
-  -- A read, so the sweep answers it.
-  ObjectRef.DamageSourcesThisTurn _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
-  -- A read, so the sweep answers it.
-  ObjectRef.FromAnywhere _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
-  -- Each ref's recipients in the order written, one named twice named once.
-  ObjectRef.AllOf refs -> ListUtils.nubOrd (Foldable.concatMap (objectRefRecipients legal resolving controller source gs) refs)
+objectRefRecipients legal resolving controller source gs ref =
+  let reached = Players.reaches (Slots.resolutionReads legal resolving source controller gs)
+   in case ref of
+        ObjectRef.InSlot slot -> case Slots.slotGroup slot resolving gs of
+          -- A group is objects; a player is something only a TARGET slot can hold.
+          Just group -> fmap Recipient.ToObject (Foldable.toList group)
+          -- CR 102.1 / 801.10: a player who has left, or is out of range, is dealt
+          -- nothing, as ObjectRef.Players cuts them. The departure scenario
+          -- cr-120-1-fate-unraveler-deals-nothing-to-a-player-who-has-left proves it.
+          Nothing -> filter (Foldable.all reached . Recipient.playerOf) (Slots.legalMany slot legal)
+        ObjectRef.EachMatching _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
+        ObjectRef.EachCardInGraveyard {} -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
+        ObjectRef.EachCardInYourHand -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
+        ObjectRef.EachCardInHiddenZone _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
+        ObjectRef.EachCard _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
+        ObjectRef.EachCardInExiledPile _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
+        ObjectRef.EachCardEncodedOnSource {} -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
+        ObjectRef.TopOfLibrary {} -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
+        ObjectRef.TopOfLibraryUntil {} -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
+        ObjectRef.TopOfGraveyard _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
+        ObjectRef.EachSpell _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
+        ObjectRef.EachAbility _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
+        ObjectRef.EachOnStack _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
+        -- CR 120.3a: a player is a damage recipient, at whatever width the
+        -- reference has -- "each player" (CR 102.1), "each opponent" (CR 102.2,
+        -- 109.5), the seat Stuffy Doll chose (CR 614.12a), Deflecting Palm's
+        -- HolderOfBound -- in APNAP order (CR 608.2f), so CR 801.10's range and CR 102.1's departed seat are cut
+        -- where every other reference cuts them. Parun.RangeOfInfluenceSpec's and
+        -- Parun.DepartureSpec's Fanatic of Mogis prove both, and
+        -- the scenario
+        -- range-of-influence/cr-801-10-a-chosen-player-outside-the-controller-s-range-is-dealt-no-damage the chosen seat. The player Filter
+        -- narrows them as the sweep beside it is read, as the effect executes (CR
+        -- 608.2h): Disorder's "each player who controls a white creature", proved by
+        -- the scenario
+        -- cr-608-2c-disorder-deals-damage-to-each-player-who-controls-a-white-creature.
+        -- The Condition narrows them at the same moment, PlayerRef.Candidate read as
+        -- each: Outpace Oblivion's "each player who doesn't have max speed" (CR
+        -- 702.179e), proved by the scenario
+        -- outpace-oblivion-deals-two-to-each-player-without-max-speed.
+        ObjectRef.Players (PlayersWho.MkPlayersWho playerRef who whose) ->
+          let context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
+              viewOf = Slots.effectViewOf resolving source legal gs
+              holdsFor pid = Foldable.all (Condition.holds viewOf context gs source . Condition.forCandidate pid) whose
+           in fmap Recipient.ToPlayer (filter holdsFor (playersWho viewOf context gs who (apnapPlayersOf playerRef legal resolving source controller gs)))
+        -- No recipients: the answer needs the chooser asked, which askingObjects does.
+        ObjectRef.ChosenCardInGraveyard {} -> []
+        ObjectRef.ChosenCardInHand {} -> []
+        ObjectRef.ChosenCardFromAmong {} -> []
+        -- A read rather than a question, so the sweep above answers it -- and objects
+        -- only, a group never holding a player.
+        ObjectRef.EachCardFromAmong {} -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
+        -- No recipients, for the same reason.
+        ObjectRef.RandomCard _ -> []
+        ObjectRef.RandomCardInGraveyard _ -> []
+        ObjectRef.OneAmong _ _ -> []
+        ObjectRef.ChosenPermanents _ -> []
+        -- A read, so the sweep answers it.
+        ObjectRef.AttachedToBound _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
+        ObjectRef.HostOfBound _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
+        -- CR 120.3a: the attacked player is a damage recipient, and the attacked
+        -- permanent is named by its own CR 115.4 tag, as Damage.combatRecipient names it.
+        ObjectRef.AttackedBy slot ->
+          let attacked target = case target of
+                AttackTarget.OfPlayer pid -> Recipient.ToPlayer pid
+                AttackTarget.OfPlaneswalker oid -> Recipient.ToPlaneswalker oid
+                AttackTarget.OfBattle oid -> Recipient.ToBattle oid
+           in filter (Foldable.all reached . Recipient.playerOf) (fmap attacked (Slots.attackedBy legal resolving controller source gs slot))
+        -- CR 120.1 / 608.2h: the latest of this turn's damage to the resolving
+        -- controller whose source the Filter admits as it dealt the damage
+        -- (Filter.dealtByView), and who controlled that source then: a spell's last
+        -- known information once it has left the stack. Cut to the controller's
+        -- table (CR 801.10) like every player a resolution names.
+        ObjectRef.LastDamagerController by ->
+          let context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
+              admitted dealt = Filter.matches context (Filter.dealtByView dealt) by
+              latest = Maybe.listToMaybe (reverse (filter admitted (Count.damageThisTurn ((== Just controller) . Game.damagedPlayer) gs)))
+           in fmap Recipient.ToPlayer (filter reached (Maybe.maybeToList (latest >>= DamageEvent.dealtByController)))
+        -- A read, so the sweep answers it.
+        ObjectRef.DamageSourcesThisTurn _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
+        -- A read, so the sweep answers it.
+        ObjectRef.FromAnywhere _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
+        -- Each ref's recipients in the order written, one named twice named once.
+        ObjectRef.AllOf refs -> ListUtils.nubOrd (Foldable.concatMap (objectRefRecipients legal resolving controller source gs) refs)
 
 -- The order for a per-object batch -- CR 608.2f's, and CR 701.44d's, which say
 -- the same thing about the PRIMARY key: APNAP first, reading a player recipient
@@ -4007,7 +4001,33 @@ conjuredName card = Face.name (NonEmpty.head (Card.Type.faces card))
 --
 -- An EMPTY clause is not impossible, for the reason clauseIsInert gives.
 clauseIsImpossible :: Feasibility.Feasibility -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
-clauseIsImpossible asked resolving source controller legal gs clause =
+clauseIsImpossible = clauseIsImpossibleBarring (const False)
+
+-- clauseIsImpossible for one seat a "may" is put to, read with that seat alone
+-- as its accepter. Where the seat has left the game, whoever answers for it (CR
+-- 800.4g) can't choose what only it could do -- its own draw, search or token --
+-- so an instruction for the departed to carry out is impossible too: the
+-- departure scenario
+-- cr-608-2d-a-dead-defending-player-s-own-draw-is-offered-to-nobody.
+--
+-- Not a tap, which falls to the controller
+-- (docs/decisions/whether-another-player-may-choose-a-departed-players-tap.md).
+clauseIsImpossibleFor :: PlayerId.PlayerId -> Feasibility.Feasibility -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
+clauseIsImpossibleFor seat asked resolving source controller legal gs =
+  let accepting = Map.insert Binding.mayPlayers (Set.singleton (Recipient.ToPlayer seat)) legal
+      departed pid = Foldable.notElem pid (Game.stillPlaying gs)
+      doers effect = case effect of
+        Effect.Tap _ -> []
+        _ -> Slots.effectPlayerRefs effect
+      gone ref = case decidersOf accepting resolving source controller gs ref of
+        [] -> False
+        named -> Foldable.all departed named
+      barred effect = departed seat && Foldable.any gone (doers effect)
+   in clauseIsImpossibleBarring barred asked resolving source controller accepting gs
+
+-- clauseIsImpossible, with the instructions `barred` admits impossible as well.
+clauseIsImpossibleBarring :: (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool) -> Feasibility.Feasibility -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
+clauseIsImpossibleBarring barred asked resolving source controller legal gs clause =
   let effects = Foldable.toList (Clause.effects clause)
       definedBefore = List.scanl (\defined effect -> Set.union defined (Slots.boundSlots effect)) Set.empty effects
       readsOnly defined ref = case ref of
@@ -4024,7 +4044,7 @@ clauseIsImpossible asked resolving source controller legal gs clause =
         let refs = actedOn effect
          in not (Foldable.null refs) && Foldable.all (Map.null . Slots.playerRefSlots) (Slots.effectPlayerRefs effect) && Foldable.all (readsOnly defined) refs
       weighed = zip definedBefore effects
-      noneCanHappen = Foldable.all (effectIsImpossible asked resolving source controller legal gs . snd) :: [(Set.Set SlotName.SlotName, Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))] -> Bool
+      noneCanHappen = Foldable.all ((\effect -> barred effect || effectIsImpossible asked resolving source controller legal gs effect) . snd) :: [(Set.Set SlotName.SlotName, Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))] -> Bool
       independent = filter (\(defined, effect) -> not (dependent defined effect)) weighed
       acting = filter (not . onlyChooses . snd) weighed
       actsOnChosen defined = Foldable.any (Foldable.any (\slot -> Set.member slot defined) . Map.keys . Slots.objectRefSlots) . actedOn
@@ -4767,9 +4787,9 @@ effectIsImpossible asked resolving source controller legal gs effect =
               named = case ref of
                 ObjectRef.ChosenPermanents choice -> Slots.chosenCandidates legal resolving controller source gs choice
                 ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard chooser scope filter_ _ _ _) -> case chooser of
-                  Chooser.BoundInSlot slot -> case Slots.playerRefPlayers legal resolving source controller gs (PlayerRef.InSlot slot) of
-                    [_] -> graveyardCards context legal source controller gs scope filter_
-                    _ -> []
+                  Chooser.BoundInSlot slot
+                    | namesChooser legal resolving source controller gs (PlayerRef.InSlot slot) -> graveyardCards context legal source controller gs scope filter_
+                    | otherwise -> []
                   Chooser.TheController -> graveyardCards context legal source controller gs scope filter_
                   Chooser.EachInScope -> graveyardCards context legal source controller gs scope filter_
                   Chooser.TheControllerInEach -> graveyardCards context legal source controller gs scope filter_

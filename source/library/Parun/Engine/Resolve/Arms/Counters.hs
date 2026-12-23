@@ -63,6 +63,7 @@ import qualified Parun.Engine.MoveDuration as MoveDuration
 import qualified Parun.Engine.Phasing as Phasing
 import qualified Parun.Engine.Planechase as Planechase
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
+import qualified Parun.Engine.Players as Players
 import qualified Parun.Engine.Populate as Populate
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
@@ -517,7 +518,10 @@ chooseCardName resolving source controller legal (ChooseCardName.MkChooseCardNam
   -- reference, the registry the interpreter holds (CR 108.1,
   -- Parun.Interpreter.lookingUpCards), so a card the host loads no file for is
   -- one randomness cannot name. Discord's scenarios prove the draw.
-  let ask made chooser = do
+  --
+  -- CR 800.4g: another player names a card for one who has left.
+  let ask made named = Players.answering controller source named >>= maybe (pure made) (askSeat made)
+      askSeat made chooser = do
         g <- State.get
         picked <- case (selection, confined) of
           (CardSelection.ByChoice, Nothing) -> fmap Just (Game.choose (Prompt.ChooseCardName (Decide.deciderFor chooser g) chooser source restriction made) >>= Game.lookUpChosenName)
@@ -2093,8 +2097,10 @@ bindLeaders resolving source controller legal (BindLeaders.MkBindLeaders among m
 -- The tapper is the player the instruction tells to tap (CR 608.2c), Power
 -- Sink's "they"; the power-sink scenario against Icewrought Sentry proves it.
 --
--- Implementation-defined: a tapper naming nobody, or several, credits the
--- controller.
+-- A tapper who has left the game credits the controller
+-- (docs/decisions/whether-another-player-may-choose-a-departed-players-tap.md).
+--
+-- Implementation-defined: so does a tapper naming nobody, or several.
 tap :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Tap.Tap -> Game.Type.Game ()
 tap resolving source controller legal (Tap.MkTap ref mTapped mTapper) = do
   gs <- State.get
