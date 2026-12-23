@@ -103,6 +103,10 @@
                           "kind": {
                             "type": "PlusOnePlusOne"
                           },
+                          "putter": {
+                            "type": "InSlot",
+                            "value": "first"
+                          },
                           "quantity": {
                             "type": "Literal",
                             "value": 2

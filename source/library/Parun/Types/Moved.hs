@@ -98,8 +98,9 @@ data Moved = MkMoved
     whileActivating :: [AbilityWasActivated.AbilityWasActivated],
     -- | CR 110.2a / 116.2a / 608.3a: the player who put the object onto the
     -- battlefield -- the player the effect instructed, else the controller of
-    -- the effect putting it (CR 608.2c), the player playing it as a land, or
-    -- the controller of the permanent spell resolving (Arboria's ruling of
+    -- the effect putting it (CR 608.2c), the player playing it as a land, the
+    -- creator of a token (CR 111.2) or the conjurer of a card, or the
+    -- controller of the permanent spell resolving (Arboria's ruling of
     -- 2022-12-08: who put it, not under whose control it entered). Nothing for
     -- any other destination.
     putBy :: Maybe PlayerId.PlayerId

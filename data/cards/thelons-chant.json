@@ -113,12 +113,8 @@
                                 "type": "Players",
                                 "value": {
                                   "players": {
-                                    "type": "HolderOfBound",
-                                    "value": {
-                                      "holder": "Controller",
-                                      "hop": "Itself",
-                                      "slot": "became"
-                                    }
+                                    "type": "InSlot",
+                                    "value": "thatPutter"
                                   }
                                 }
                               }
@@ -144,12 +140,8 @@
                         "mana": []
                       },
                       "payer": {
-                        "type": "HolderOfBound",
-                        "value": {
-                          "holder": "Controller",
-                          "hop": "Itself",
-                          "slot": "became"
-                        }
+                        "type": "InSlot",
+                        "value": "thatPutter"
                       }
                     }
                   }
