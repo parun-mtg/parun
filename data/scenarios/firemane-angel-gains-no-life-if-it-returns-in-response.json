@@ -170,7 +170,7 @@
         }
       },
       "player": "alice",
-      "step": "Draw",
+      "step": "PrecombatMain",
       "turn": 1
     }
   ]

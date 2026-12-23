@@ -164,7 +164,7 @@
         }
       },
       "player": "alice",
-      "step": "Draw",
+      "step": "PrecombatMain",
       "turn": 1
     },
     {
@@ -177,7 +177,7 @@
         }
       },
       "player": "alice",
-      "step": "Draw",
+      "step": "PrecombatMain",
       "turn": 1
     }
   ]

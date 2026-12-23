@@ -100,7 +100,8 @@
             "$i1",
             "$i2",
             "$i3",
-            "$i4"
+            "$i4",
+            null
           ],
           "object": "$stc"
         }
@@ -172,10 +173,7 @@
           "mana": [
             "$p0"
           ],
-          "object": "$answer",
-          "targets": [
-            "Grizzly Bears"
-          ]
+          "object": "$answer"
         }
       },
       "player": "bob",
