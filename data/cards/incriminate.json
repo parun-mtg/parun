@@ -28,11 +28,14 @@
                       "act": "Sacrifice",
                       "permanents": {
                         "chooser": {
-                          "type": "HolderOfBound",
+                          "type": "HoldersOfBound",
                           "value": {
                             "holder": "Controller",
                             "hop": "Itself",
-                            "slot": "first"
+                            "slots": [
+                              "first",
+                              "second"
+                            ]
                           }
                         },
                         "filter": {
