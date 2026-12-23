@@ -287,7 +287,9 @@ seatArea naming marks board own s =
       ends = Card.pointedAt board (object marks)
       apart o = picking o || Set.member (ObjectView.object o) ends
       looks = Html.toText . Html.without Card.identifying . tileOf
-      seen o = (looks o, List.sort (fmap looks (ridersOf o)))
+      -- Two printings are two cards to a player (Printing.identity), though
+      -- their tiles look the same.
+      seen o = (looks o, ObjectView.printed o, List.sort (fmap (\x -> (looks x, ObjectView.printed x)) (ridersOf o)))
       alike a b = not (Foldable.any apart (a : b : ridersOf a <> ridersOf b)) && seen a == seen b
       group objects = case objects of
         [] -> []

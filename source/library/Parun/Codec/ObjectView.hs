@@ -17,6 +17,7 @@ import qualified Parun.Codec.ObjectChoices as ObjectChoices
 import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.ObjectLink as ObjectLink
 import qualified Parun.Codec.PlayerId as PlayerId
+import qualified Parun.Codec.PrintedCard as PrintedCard
 import qualified Parun.Codec.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Codec.Recipient as Recipient
 import qualified Parun.Codec.RoomHalf as RoomHalf
@@ -35,7 +36,7 @@ import qualified Parun.Types.ObjectView as ObjectView
 -- spell or ability on the stack with a target; `merged` lists a hidden
 -- component as null; `beneathCopy` is omitted for anything but a permanent a
 -- copy effect changed; `printedPowerToughness` for anything but a noncreature
--- permanent printing both; it, `modes`, `links` and each chosen field are omitted when empty,
+-- permanent printing both; it, `printed`, `modes`, `links` and each chosen field are omitted when empty,
 -- Parun.Codec.Object's keys and shapes otherwise.
 codec :: Codec.Codec ObjectView.ObjectView
 codec =
@@ -54,6 +55,7 @@ codec =
       <*> Fields.defaulted "printedPowerToughness" Nothing (Common.maybe (Common.tuple Common.integer Common.integer)) ObjectView.printedPowerToughness
       <*> Fields.defaulted "merged" Seq.empty (Common.seq (Common.maybe CardName.codec)) ObjectView.merged
       <*> Fields.defaulted "beneathCopy" Nothing (Common.maybe CardName.codec) ObjectView.beneathCopy
+      <*> Fields.defaulted "printed" Seq.empty (Common.seq PrintedCard.codec) ObjectView.printed
       <*> Fields.required "foretellCostReduction" (Common.maybe ManaCost.codec) ObjectView.foretellCostReduction
       <*> Fields.required "ability" (Common.maybe AbilityView.codec) ObjectView.ability
       <*> Fields.required "targets" (Common.list Recipient.codec) ObjectView.targets

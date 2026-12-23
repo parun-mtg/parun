@@ -4546,6 +4546,12 @@ details.log[open] + .log-recent {
   padding: 0 1em;
 }
 
+/* Which printing the printed text is of. */
+.printing {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
 .out-of-date {
   font-size: 0.88rem;
   color: var(--muted);

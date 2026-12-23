@@ -29,6 +29,7 @@ import qualified Parun.Web.Card as Web.Card
 import qualified Parun.Web.Clock as Web.Clock
 import qualified Parun.Web.Ending as Ending
 import qualified Parun.Web.Log as Log
+import qualified Parun.Web.Printed as Printed
 import qualified Parun.Web.Question as Web.Question
 import qualified Parun.Web.Side as Side
 
@@ -126,21 +127,21 @@ seatNamed :: PlayerId.PlayerId -> Seat -> Bool
 seatNamed seat state = handed state || (Set.size (yours state) > 1 && Set.member seat (yours state))
 
 -- | Card `object`'s text as the request's board shows it, `pinned` if
--- tapped rather than previewed.
-readingOf :: (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Request.Request -> ObjectId.ObjectId -> Bool -> Maybe Web.Card.Reading
-readingOf lookUp request object pinned = do
+-- tapped rather than previewed, its printed text among `texts`.
+readingOf :: Printed.Texts -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Request.Request -> ObjectId.ObjectId -> Bool -> Maybe Web.Card.Reading
+readingOf texts lookUp request object pinned = do
   shown <- Request.view request
   o <- Wording.recalled shown object
-  pure (Web.Card.MkReading object (either (Web.Card.unprinted . pure . Text.pack . Exception.displayException) id (Web.Card.sidesOf lookUp o)) pinned Nothing)
+  pure (Web.Card.MkReading object (either (Web.Card.unprinted . pure . Text.pack . Exception.displayException) id (Web.Card.sidesOf texts lookUp o)) pinned Nothing)
 
 -- | The card the screen last drawn read, as `request`'s board shows it,
 -- while that board still shows it (Web.Question.replaced), in the view its
 -- reader picked.
-readOn :: (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Request.Request -> Seat -> Maybe Web.Card.Reading
-readOn lookUp request state = do
+readOn :: Printed.Texts -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Request.Request -> Seat -> Maybe Web.Card.Reading
+readOn texts lookUp request state = do
   (old, screen) <- onScreen state
   r <- Web.Question.reading (Web.Question.replaced old request screen)
-  fmap (\again -> again {Web.Card.choice = Web.Card.choice r}) (readingOf lookUp request (Web.Card.object r) (Web.Card.pinned r))
+  fmap (\again -> again {Web.Card.choice = Web.Card.choice r}) (readingOf texts lookUp request (Web.Card.object r) (Web.Card.pinned r))
 
 -- | The page's state with the screen last drawn reading `r` instead, or
 -- with only that drawn where none was.
@@ -173,14 +174,16 @@ data Heeded
 -- Every other tap is dropped, so none answers a question the seat has not
 -- seen. Gives the page's state after, its watched board drawn afresh where
 -- a tap was handled, and what the taps ask beyond it.
-heed :: (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> [Web.Question.Event] -> Seat -> (Seat, [Heeded])
-heed lookUp events start =
+heed :: Printed.Texts -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> [Web.Question.Event] -> Seat -> (Seat, [Heeded])
+heed texts lookUp events start =
   let step (state, asks) event =
         let handled after more = (after {watched = Nothing}, asks <> more)
          in case event of
-              Web.Question.MkRead object -> handled (reread (current state >>= \request -> readingOf lookUp request object True) state) []
+              Web.Question.MkRead object -> handled (reread (current state >>= \request -> readingOf texts lookUp request object True) state) []
               Web.Question.MkClose -> handled (reread Nothing state) []
               Web.Question.MkSwitch v -> handled (switched v state) []
+              -- The board drawn afresh reads the texts come since (readOn).
+              Web.Question.MkPrintedTexts -> handled state []
               Web.Question.MkLevel l -> handled state {level = l} []
               Web.Question.MkConcede -> handled state {conceding = Foldable.foldr Set.insert (conceding state) (facing state)} (MkConcedes <$> Maybe.maybeToList (facing state))
               Web.Question.MkHome -> handled state [MkGoesHome]

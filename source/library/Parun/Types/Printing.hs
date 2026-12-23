@@ -6,6 +6,7 @@ import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 
 data Printing = MkPrinting
   { card :: Card.Card,
@@ -21,11 +22,16 @@ data Printing = MkPrinting
     -- (The Prismatic Piper), Nothing for every other card. Not copiable (CR
     -- 607.5a), so Parun.Engine.Commander.chosenColorOf reads it off the
     -- commander alone.
-    chosenColor :: Maybe Color.Color
+    chosenColor :: Maybe Color.Color,
+    -- | Which printing it is, Nothing for a token, an emblem or a card made by
+    -- name alone. Not a characteristic (CR 109.3) and not copiable (CR 707.2):
+    -- no rule reads it, but two printings are two options to a player
+    -- (docs/decisions/whether-two-printings-of-a-card-are-one-option.md).
+    identity :: Maybe PrintingIdentity.PrintingIdentity
   }
   deriving (Eq, Ord, Show)
 
--- | A printing with no lights, nothing circled and no colour chosen, which is
--- every card but an Attraction, Cryptic Spires and The Prismatic Piper.
+-- | A card made by name alone: no lights, nothing circled, no colour chosen
+-- and no printing in particular.
 ofCard :: Card.Card -> Printing
-ofCard c = MkPrinting {card = c, lights = Set.empty, circled = Set.empty, chosenColor = Nothing}
+ofCard c = MkPrinting {card = c, lights = Set.empty, circled = Set.empty, chosenColor = Nothing, identity = Nothing}

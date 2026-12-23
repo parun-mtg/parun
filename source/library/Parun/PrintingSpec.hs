@@ -1,0 +1,265 @@
+{-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
+-- Covers Parun.Types.Printing's identity end to end: a deck list's printing
+-- through Parun.DeckList, a saved state, Parun.Engine.Interchangeable,
+-- Parun.Engine.PlayerView, Parun.Legality, Parun.Play.Search and the web
+-- client's sheet, and data/printed-texts.json, which Parun.PrintedTexts reads.
+module Parun.PrintingSpec where
+
+import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Bifunctor as Bifunctor
+import qualified Data.Either as Either
+import qualified Data.Foldable as Foldable
+import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
+import qualified Data.List.NonEmpty as NonEmpty
+import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
+import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
+import qualified Parun.Codec.GameState as Codec.GameState
+import qualified Parun.Codec.PlayerView as Codec.PlayerView
+import qualified Parun.DeckList as DeckList
+import qualified Parun.Engine.Cost as Cost
+import qualified Parun.Engine.Engine as Engine
+import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.PlayerView as PlayerView
+import qualified Parun.Engine.Setup as Setup
+import qualified Parun.Extra.Text as Text.Extra
+import qualified Parun.JsonCodec.Codec as Codec
+import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.Legality as Legality
+import qualified Parun.Play.Search as Search
+import qualified Parun.Play.Wording as Wording
+import qualified Parun.PrintedTexts as PrintedTexts
+import qualified Parun.Registry as Registry
+import qualified Parun.Scenario as Scenario
+import qualified Parun.Scenario.Load as Load
+import qualified Parun.Spec as Spec
+import qualified Parun.Support as S
+import qualified Parun.Types.Bookkeeping as Bookkeeping
+import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.Color as Color
+import qualified Parun.Types.DataRoot as DataRoot
+import qualified Parun.Types.Deck as Deck
+import qualified Parun.Types.Face as Face
+import qualified Parun.Types.FaceDownReason as FaceDownReason
+import qualified Parun.Types.Facing as Facing
+import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaNarrowing as ManaNarrowing
+import qualified Parun.Types.ManaSpending as ManaSpending
+import qualified Parun.Types.ManaSymbol as ManaSymbol
+import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.MeldSource as MeldSource
+import qualified Parun.Types.MergeComponent as MergeComponent
+import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.ObjectView as ObjectView
+import qualified Parun.Types.PaymentSubject as PaymentSubject
+import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PlayerView as PlayerView.Type
+import qualified Parun.Types.PrintedCard as PrintedCard
+import qualified Parun.Types.PrintedTexts as PrintedTexts.Type
+import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.PrintingEntry as PrintingEntry
+import qualified Parun.Types.PrintingIdentity as PrintingIdentity
+import qualified Parun.Types.PrintingTable as PrintingTable
+import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.SeatView as SeatView
+import qualified Parun.Types.ShownComponent as ShownComponent
+import qualified Parun.Types.Source as Source
+import qualified Parun.Types.Violation as Violation
+import qualified Parun.Web.Board as Board
+import qualified Parun.Web.Card as Web.Card
+import qualified Parun.Web.Html as Html
+import qualified Parun.Web.Printed as Printed
+import qualified Parun.Web.Replay as Web.Replay
+import qualified Parun.Web.Side as Side
+
+at :: String -> String -> PrintingIdentity.PrintingIdentity
+at set number = PrintingIdentity.MkPrintingIdentity (Text.pack set) (Text.pack number)
+
+-- A physical card as a view names it.
+physical :: String -> PrintingIdentity.PrintingIdentity -> PrintedCard.PrintedCard
+physical = PrintedCard.MkPrintedCard . CardName.MkCardName . Text.pack
+
+spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> Registry.Registry IO -> n ()
+spec s dataRoot registry = Spec.describe s "Printing" $ do
+  let lea = at "LEA" "161"
+      a25 = at "A25" "141"
+      deckOf text = DeckList.parse registry (Text.pack text) >>= either (S.brokenCorpus s) (either (Spec.assertFailure s . show) pure . DeckList.sound)
+      printingAt name identity = (\p -> p {Printing.identity = Just identity}) <$> S.printingOf s registry name
+      lookUpIn printings n = Right (Foldable.find (Foldable.any ((== n) . Face.name) . Card.faces) (fmap Printing.card printings)) :: Either () (Maybe Card.Card)
+      viewOf seat oid gs = maybe (Spec.assertFailure s "not in view") pure (Wording.recalled (PlayerView.viewFor seat gs) oid)
+      sidesIn texts printings o = either (Spec.assertFailure s . show) pure (Web.Card.sidesOf texts (lookUpIn printings) o)
+      -- The printed view's sides, each its name and text.
+      printedIn = Maybe.mapMaybe (\side -> fmap ((,) (Text.unpack (Side.name side)) . fmap Text.unpack) (Side.textIn Side.MkPrinted side))
+      empty = Setup.emptyGame S.bothPlayers
+      -- What each window offers as alice pays {G} with only these cards in hand.
+      offered printings =
+        let (ids, gs) = Foldable.foldl' (\(oids, g) p -> let (oid, g') = S.addHandCard p S.alice g in (oids <> [oid], g')) ([], empty) printings
+            noting :: Prompt.Prompt r -> State.State [[ObjectId.ObjectId]] r
+            noting p = case p of
+              Prompt.ChooseManaSource _ _ _ candidates _ -> do
+                State.modify' (<> [NonEmpty.toList candidates])
+                pure (Just (NonEmpty.head candidates))
+              _ -> pure (S.identityAnswer p)
+            green = ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Green)]
+            paying = Cost.payMana S.manaPerformer (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced S.alice green
+         in (ids, State.execState (Engine.runGame noting gs paying) [])
+
+  Spec.it s "a deck's Lightning Bolts from LEA and A25 survive parse, render and a saved state, each with its own words" $ do
+    deck <- deckOf "4 Lightning Bolt (LEA) 161\n2 Lightning Bolt (A25) 141\n1 Lightning Bolt\n"
+    let bare = fst <$> Map.lookup (Text.pack "Lightning Bolt") (Registry.firstPrinted registry)
+        text = DeckList.render registry Nothing deck
+        counted = Map.fromList (fmap (Bifunctor.first Printing.identity) (Map.toList (Deck.cards deck)))
+    Spec.assertEqWith s "three printings" counted (Map.fromList [(Just lea, 4), (Just a25, 2), (bare, 1)])
+    Spec.assertEqWith s "a suffix for each but the bare name's" (List.sort (filter (not . Text.null) (Text.lines text))) (fmap Text.pack ["1 Lightning Bolt", "2 Lightning Bolt (A25) 141", "4 Lightning Bolt (LEA) 161"])
+    again <- deckOf (Text.unpack text)
+    Spec.assertEqWith s "read back" again deck
+    let bolts = Map.keys (Deck.cards deck)
+        (ids, gs) = Foldable.foldl' (\(oids, g) p -> let (oid, g') = S.addHandCard p S.alice g in (oids <> [oid], g')) ([], empty) bolts
+        codec = Codec.GameState.codec (Either.fromRight Nothing . lookUpIn bolts)
+        saved = Common.render (Codec.encode codec gs)
+    Spec.assertBool s (not (Text.isInfixOf (Text.pack "\"Inline\"") saved)) "a saved state names its cards"
+    restored <- either (Spec.assertFailure s . Text.unpack) pure (Common.parse saved >>= Codec.decode codec)
+    Spec.assertBool s (restored == gs) "the state, saved and read back"
+    texts <- PrintedTexts.load (PrintedTexts.pathIn dataRoot) >>= either (Spec.assertFailure s . Text.unpack) pure
+    said <- traverse (\oid -> viewOf S.alice oid restored >>= sidesIn (Printed.MkHeld texts) bolts) ids
+    Spec.assertBool s (Foldable.elem [("Lightning Bolt", ["Lightning Bolt does 3 damage to one target."])] (fmap printedIn said)) ("LEA's: " <> show (fmap printedIn said))
+    Spec.assertBool s (Foldable.elem [("Lightning Bolt", ["Lightning Bolt deals 3 damage to target creature or player."])] (fmap printedIn said)) ("A25's: " <> show (fmap printedIn said))
+
+    -- Fire // Ice: APC records each half's own text; F06 records none.
+    fire <- S.printingOf s registry "Fire"
+    let facesAt identity = do
+          let printing = fire {Printing.identity = Just identity}
+              (oid, g) = S.addHandCard printing S.alice empty
+          o <- viewOf S.alice oid g
+          fmap printedIn (sidesIn (Printed.MkHeld texts) [printing] o)
+    halves <- facesAt (at "APC" "128")
+    Spec.assertEqWith s "each half's" halves [("Fire", ["Fire deals 2 damage divided as you choose among any number of target creatures and/or players."]), ("Ice", ["Tap target permanent.", "Draw a card."])]
+    unrecorded <- facesAt (at "F06" "12a")
+    Spec.assertEqWith s "none recorded, said so" unrecorded (fmap (\half -> (half, ["No printed text is recorded for this printing."])) ["Fire", "Ice"])
+
+    -- The two data files agree: each text's printing is one the table names,
+    -- with an entry for each of its card's faces, naming a text.
+    let table = PrintingTable.printings (Registry.printings registry)
+        size = Seq.length (PrintedTexts.Type.texts texts)
+        broken = do
+          (set, byNumber) <- Map.toList (PrintedTexts.Type.printings texts)
+          (number, faces) <- Map.toList byNumber
+          let expected = fmap (Foldable.length . Text.Extra.splitOn (' ' :| "// ") . PrintingEntry.card) (Map.lookup set table >>= Map.lookup number)
+              sound = expected == Just (Foldable.length faces) && Foldable.all (Foldable.all (\n -> toInteger n < toInteger size)) faces
+          if sound then [] else [(set, number)]
+    Spec.assertEqWith s "one date" (PrintedTexts.Type.date texts) (PrintingTable.date (Registry.printings registry))
+    Spec.assertEqWith s "every text's printing in the table, face for face" broken []
+
+  -- docs/decisions/whether-two-printings-of-a-card-are-one-option.md
+  Spec.it s "two printings of a card in a hand are two offers, and two copies of one are one" $ do
+    old <- printingAt "Elvish Spirit Guide" (at "ALL" "89")
+    new <- printingAt "Elvish Spirit Guide" (at "DMR" "157")
+    let (_, once) = offered [old, old]
+        (mixed, each) = offered [old, new]
+    Spec.assertEqWith s "copies of one" (fmap Foldable.length once) [1]
+    Spec.assertEqWith s "one of each" (fmap List.sort each) [List.sort mixed]
+
+  Spec.it s "a table shares one tile among permanents of one printing alone" $ do
+    old <- printingAt "Mountain" (at "LEA" "292")
+    new <- printingAt "Mountain" (at "A25" "247")
+    let tiled printings =
+          let gs = Foldable.foldl' (\g p -> snd (S.addPermanent p S.alice g)) empty printings
+           in Text.isInfixOf (Text.pack "\x00d7\&2") (Html.toText (Board.view Wording.unnamed Web.Replay.readOnly Map.empty (PlayerView.viewFor S.alice gs)))
+    Spec.assertEqWith s "two of one, one of each" (tiled [old, old], tiled [old, new]) (True, False)
+
+  Spec.it s "CR 100.2a four of a card counts it across its printings" $ do
+    deck <- deckOf "3 Lightning Bolt (LEA) 161\n2 Lightning Bolt (A25) 141\n"
+    Spec.assertEqWith s "five" (Legality.copiesAtMost Nothing (const False) (Just 4) Deck.cards deck) [Violation.TooManyCopies Nothing (CardName.MkCardName (Text.pack "Lightning Bolt")) 5 4]
+
+  Spec.it s "a bot infers a deck from a card shown, whichever printing of it was" $ do
+    old <- printingAt "Lightning Bolt" lea
+    new <- printingAt "Lightning Bolt" a25
+    bears <- S.printingOf s registry "Grizzly Bears"
+    let burn = Deck.fromCards (Map.fromList [(old, 4), (bears, 1)])
+        plain = Deck.fromCards (Map.singleton bears 5)
+    Spec.assertEqWith s "the weights" (fmap fst (Search.posterior ((1, burn) :| [(1, plain)]) (Map.singleton new 1))) (1 :| [0])
+    Spec.assertEqWith s "what is left of it" (Search.remainder (Deck.cards burn) (Map.singleton new 1)) (Map.fromList [(old, 3), (bears, 1)])
+
+  Spec.it s "CR 400.2 / 708.5 a face-down permanent's printing reaches its controller alone, and a hand card's its owner alone" $ do
+    tracker <- printingAt "Ainok Tracker" (at "KTK" "96")
+    bolt <- printingAt "Lightning Bolt" lea
+    let (oid, placed) = S.addPermanent tracker S.alice empty
+        (held, gs) = S.addHandCard bolt S.alice placed {GameState.objects = Map.adjust (\o -> o {Object.facing = Facing.faceDown FaceDownReason.Morphed}) oid (GameState.objects placed)}
+    mine <- viewOf S.alice oid gs
+    theirs <- viewOf S.bob oid gs
+    inHand <- viewOf S.alice held gs
+    Spec.assertEqWith s "alice" (ObjectView.printed mine, ObjectView.printed inHand) (Seq.singleton (physical "Ainok Tracker" (at "KTK" "96")), Seq.singleton (physical "Lightning Bolt" lea))
+    Spec.assertEqWith s "bob" (ObjectView.printed theirs) Seq.empty
+    let sent = Common.render (Codec.encode Codec.PlayerView.codec (PlayerView.viewFor S.bob gs))
+    Spec.assertBool s (not (Foldable.any (\x -> Text.isInfixOf (Text.pack x) sent) ["KTK", "LEA"])) "no part of bob's view says either"
+    Spec.assertEqWith s "nor his view of her hand" (fmap SeatView.hand (Foldable.find ((== S.alice) . SeatView.player) (PlayerView.Type.seats (PlayerView.viewFor S.bob gs)))) (Just [])
+
+  Spec.it s "CR 707.2 a Clone copying Serra Angel is Clone's cardboard, and a token is none" $ do
+    (_, decoded) <- Load.loadFile (Load.rootIn dataRoot <> "/mirrormind-crown-on-a-clone-makes-copies-of-what-the-clone-copies.json")
+    scenario <- either (Spec.assertFailure s . Text.unpack) pure decoded
+    final <- Scenario.run registry scenario >>= either (Spec.assertFailure s . Text.unpack . Scenario.render) pure
+    -- The scenario makes its cards by name; say which printing each is.
+    let bookkeeping = GameState.bookkeeping final
+        gs = final {GameState.bookkeeping = bookkeeping {Bookkeeping.printings = fmap (\p -> if S.nameOf (Printing.card p) == CardName.MkCardName (Text.pack "Clone") then p {Printing.identity = Just (at "10E" "73")} else p) (Bookkeeping.printings bookkeeping)}}
+        permanents = PlayerView.Type.battlefield (PlayerView.viewFor S.bob gs)
+        clones = filter ((== Just (CardName.MkCardName (Text.pack "Clone"))) . ObjectView.beneathCopy) permanents
+        tokens = filter (\o -> maybe False (isToken . Object.source) (Game.lookupObject (ObjectView.object o) gs)) permanents
+        texts = Printed.MkHeld (PrintedTexts.Type.MkPrintedTexts Text.empty (Map.singleton (Text.pack "10E") (Map.singleton (Text.pack "73") [Just 0])) (Seq.singleton (Text.pack "As Clone comes into play")))
+    clone <- S.printingOf s registry "Clone"
+    angel <- S.printingOf s registry "Serra Angel"
+    sides <- traverse (sidesIn texts [clone, angel]) clones
+    Spec.assertEqWith s "printed" (fmap printedIn sides) [[("Clone", ["As Clone comes into play"])]]
+    Spec.assertEqWith s "while its Oracle text is the Angel's" (fmap (fmap (Text.unpack . Side.name) . filter (Maybe.isJust . Side.textIn Side.MkOracle)) sides) [["Serra Angel"]]
+    Spec.assertBool s (not (Foldable.null tokens) && Foldable.all (Seq.null . ObjectView.printed) tokens) "tokens have no printing"
+    plain <- traverse (sidesIn texts [clone, angel]) tokens
+    Spec.assertBool s (Foldable.all (Foldable.notElem Side.MkPrinted . Web.Card.views) plain) "nor a Printed view"
+
+  Spec.it s "CR 713.8 / 731.2 a melded or merged permanent is each of its physical cards" $ do
+    bolt <- printingAt "Lightning Bolt" lea
+    bears <- printingAt "Grizzly Bears" (at "LEA" "201")
+    let (oid, placed) = S.addPermanent bears S.alice empty
+        (boltId, one) = Game.intern bolt placed
+        (bearsId, two) = Game.intern bears one
+        (tokenId, three) = Game.intern (Printing.ofCard (Printing.card bears)) two
+        sourced source = three {GameState.objects = Map.adjust (\o -> o {Object.source = source o}) oid (GameState.objects three)}
+        shown facing component = ShownComponent.MkShownComponent component Nothing facing
+        down = Facing.faceDown FaceDownReason.Morphed
+        melded = sourced (\o -> Source.OfMeld (MeldSource.MkMeldSource tokenId (Game.componentCardOf o boltId :| [Game.componentCardOf o bearsId])))
+        merged facing = sourced (\o -> Source.OfMerge (shown Facing.FaceUp (MergeComponent.OfCard (Game.componentCardOf o bearsId)) :| [shown Facing.FaceUp (MergeComponent.OfToken tokenId), shown facing (MergeComponent.OfCard (Game.componentCardOf o boltId))]))
+        printedTo :: PlayerId.PlayerId -> GameState.GameState -> IO [PrintedCard.PrintedCard]
+        printedTo seat gs = Foldable.toList . ObjectView.printed <$> viewOf seat (oid :: ObjectId.ObjectId) gs
+        both = [physical "Grizzly Bears" (at "LEA" "201"), physical "Lightning Bolt" lea]
+    printedTo S.bob melded >>= \got -> Spec.assertEqWith s "melded" got (reverse both)
+    printedTo S.bob (merged Facing.FaceUp) >>= \got -> Spec.assertEqWith s "merged, the token none" got both
+    printedTo S.alice (merged down) >>= \got -> Spec.assertEqWith s "a face-down one beneath, to its controller" got both
+    printedTo S.bob (merged down) >>= \got -> Spec.assertEqWith s "and to nobody else" got (take 1 both)
+
+  Spec.it s "a sheet says its printed text is coming, or did not load, and never Oracle text in its place" $ do
+    bolt <- printingAt "Lightning Bolt" lea
+    let (oid, gs) = S.addHandCard bolt S.alice empty
+    o <- viewOf S.alice oid gs
+    coming <- sidesIn Printed.MkComing [bolt] o
+    failed <- sidesIn Printed.MkFailed [bolt] o
+    Spec.assertEqWith s "coming" (printedIn coming) [("Lightning Bolt", ["Loading the printed text\x2026"])]
+    Spec.assertEqWith s "failed" (printedIn failed) [("Lightning Bolt", ["The printed text didn't load. Choose Printed again to retry."])]
+    let reading = Web.Card.MkReading oid coming True (Just Side.MkPrinted)
+        html = Html.toText (Web.Card.sheet Wording.unnamed Map.empty (PlayerView.viewFor S.alice gs) o reading [] Just Nothing)
+        has needle = Text.isInfixOf (Text.pack needle) html
+    Spec.assertBool s (has "aria-pressed=\"true\">Printed</button>") "the third button"
+    Spec.assertBool s (has ">LEA 161</p>") ("its printing: " <> Text.unpack html)
+    Spec.assertBool s (not (has "any target")) "no Oracle text"
+
+-- A token's source.
+isToken :: Source.Source -> Bool
+isToken source = case source of
+  Source.OfToken _ -> True
+  _ -> False

@@ -191,6 +191,7 @@ import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Log as Log
 import qualified Parun.Web.Mana as Web.Mana
 import qualified Parun.Web.Patch as Patch
+import qualified Parun.Web.Printed as Printed
 import qualified Parun.Web.Question as Question.Web
 import qualified Parun.Web.Replay as Replay
 import qualified Parun.Web.Side as Side
@@ -699,7 +700,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
               view = PlayerView.viewFor S.alice gs
               lookUp n = Right (if Foldable.any ((== n) . Face.name) (Card.Type.faces card) then Just card else Nothing) :: Either () (Maybe Card.Type.Card)
           o <- maybe (Spec.assertFailure s (name <> ": not in view")) pure (Wording.recalled view oid)
-          sides <- either (Spec.assertFailure s . show) pure (Card.sidesOf lookUp o)
+          sides <- either (Spec.assertFailure s . show) pure (Card.sidesOf Printed.MkComing lookUp o)
           pure (sides, Html.toText (Card.sheet Wording.unnamed Map.empty view o (Card.MkReading oid sides True Nothing) [] (const ()) ()))
         count needle haystack = Foldable.length (Text.Extra.breakOnAll needle haystack)
         drawn name zone adjust faces currents typeLines = do
@@ -730,7 +731,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
               view = PlayerView.viewFor S.alice gs
               lookUp n = Right (if Foldable.any ((== n) . Face.name) (Card.Type.faces card) then Just card else Nothing) :: Either () (Maybe Card.Type.Card)
           o <- maybe (Spec.assertFailure s (name <> ": not in view")) pure (Wording.recalled view oid)
-          sides <- either (Spec.assertFailure s . show) pure (Card.sidesOf lookUp o)
+          sides <- either (Spec.assertFailure s . show) pure (Card.sidesOf Printed.MkComing lookUp o)
           pure (\stale -> Html.toText (Card.sheet Wording.unnamed Map.empty view o (Card.MkReading oid (fmap (\side -> side {Side.outOfDate = stale}) sides) True Nothing) [] (const ()) ()))
         says name sheet wanted = Spec.assertBool s (Text.isInfixOf (Text.pack wanted) sheet) (name <> ": " <> wanted <> " in " <> Text.unpack sheet)
         unmarked name sheet = do

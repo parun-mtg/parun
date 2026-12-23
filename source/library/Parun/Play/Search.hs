@@ -167,7 +167,7 @@ inferred meta = MkPrior $ \memory viewer gs owner ->
         then ownList memory viewer gs owner
         else do
           deck <- Generator.weighted (posterior meta shown)
-          rest <- Generator.shuffle (spread (Map.differenceWith (\k s -> if k > s then Just (k - s) else Nothing) (Deck.cards deck) shown) <> spread loosened)
+          rest <- Generator.shuffle (spread (remainder (Deck.cards deck) shown) <> spread loosened)
           whole <- Generator.shuffle (spread (Deck.cards deck))
           pure (dealtAs gs (zip dealtOnto (rest <> foldMap (NonEmpty.toList . NonEmpty.cycle) (NonEmpty.nonEmpty whole))))
 
@@ -239,6 +239,24 @@ seen memory viewer gs owner =
       Map.findWithDefault Map.empty owner (loose memory)
     ]
 
+-- | These cards by which card they are, whichever printing of it each is: a
+-- deck the viewer imagines need not name the printings it met.
+byCard :: Map.Map Printing.Printing Natural.Type.Natural -> Map.Map Printing.Printing Natural.Type.Natural
+byCard = Map.mapKeysWith (+) (\printing -> printing {Printing.identity = Nothing})
+
+-- | A deck's cards less those shown, each the very printing where the deck
+-- has it, else another of the same card.
+remainder :: Map.Map Printing.Printing Natural.Type.Natural -> Map.Map Printing.Printing Natural.Type.Natural -> Map.Map Printing.Printing Natural.Type.Natural
+remainder cards shown =
+  let minus :: Map.Map Printing.Printing Natural.Type.Natural -> Map.Map Printing.Printing Natural.Type.Natural -> Map.Map Printing.Printing Natural.Type.Natural
+      minus = Map.differenceWith (\k s -> if k > s then Just (k - s) else Nothing)
+      take' (left, owed) printing n =
+        let key = printing {Printing.identity = Nothing}
+            taken = min n (Map.findWithDefault 0 key owed)
+         in (minus left (Map.singleton printing taken), Map.adjust (\n' -> Natural.minusSaturating n' taken) key owed)
+      rest = minus cards shown
+   in fst (Map.foldlWithKey' take' (rest, byCard (minus shown cards)) rest)
+
 -- | The printing behind a card object.
 printingOf :: Object.Object -> GameState.GameState -> Maybe Printing.Printing
 printingOf object gs = case Object.source object of
@@ -255,7 +273,8 @@ posterior meta shown =
       choose n k = if k > n then 0 else toRational (div (Foldable.product [n - k + 1 .. n]) (Foldable.product [1 .. k]))
       likelihood deck =
         let ways = choose (Foldable.sum (Deck.cards deck)) (Foldable.sum shown)
-         in if ways == 0 then 0 else Foldable.product (fmap (\(printing, k) -> choose (Map.findWithDefault 0 printing (Deck.cards deck)) k) (Map.toList shown)) / ways
+            listed = byCard (Deck.cards deck)
+         in if ways == 0 then 0 else Foldable.product (fmap (\(printing, k) -> choose (Map.findWithDefault 0 printing listed) k) (Map.toList (byCard shown))) / ways
       normalised weights =
         let total = Foldable.sum (fmap fst weights)
          in if total == 0 then Nothing else Just (fmap (Bifunctor.first (/ total)) weights)

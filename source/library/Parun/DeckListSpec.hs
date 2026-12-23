@@ -171,7 +171,7 @@ spec s dataRoot = Spec.describe s "Parun.DeckList" $ do
     $ \registry -> do
       deck <- deckOf s "slashed" registry "1 SP//dr, Piloted by Peni\n"
       Spec.assertEqWith s "the one card" (entriesOf (Deck.cards deck)) [(Text.pack "SP//dr, Piloted by Peni", 1)]
-      again <- deckOf s "slashed-again" registry (Text.unpack (DeckList.render (Registry.printings registry) Nothing deck))
+      again <- deckOf s "slashed-again" registry (Text.unpack (DeckList.render registry Nothing deck))
       Spec.assertEqWith s "and its render parses back" again deck
 
   -- A joined name whose halves are two cards names no one card. Without this
@@ -250,7 +250,7 @@ spec s dataRoot = Spec.describe s "Parun.DeckList" $ do
     . withPool dataRoot "round-trip"
     $ \registry -> do
       deck <- deckOf s "round-trip" registry "4 Goblin Piker\n1 Blossom-Blessed Angel\n\nSideboard\n2 Wax // Wane\n"
-      let text = DeckList.render (Registry.printings registry) Nothing deck
+      let text = DeckList.render registry Nothing deck
       Spec.assertBool s (Text.isInfixOf (Text.pack "2 Wax // Wane") text) ("the printed spelling: " <> show text)
       again <- deckOf s "round-trip-again" registry (Text.unpack text)
       Spec.assertEqWith s "the same deck" again deck
@@ -271,7 +271,7 @@ spec s dataRoot = Spec.describe s "Parun.DeckList" $ do
       listed <- listedOf s registry "Format: Limited\n4 Goblin Piker\n"
       Spec.assertEqWith s "lowercased, as a format file is named" (DeckList.format listed) (Just (1, Text.pack "limited"))
       Spec.assertEqWith s "and no card is read from it" (DeckList.problems listed) []
-      again <- listedOf s registry (Text.unpack (DeckList.render (Registry.printings registry) (Just (Text.pack "limited")) (DeckList.deck listed)))
+      again <- listedOf s registry (Text.unpack (DeckList.render registry (Just (Text.pack "limited")) (DeckList.deck listed)))
       Spec.assertEqWith s "the same format" (fmap snd (DeckList.format again)) (Just (Text.pack "limited"))
       Spec.assertEqWith s "and the same deck" (DeckList.deck again) (DeckList.deck listed)
 
@@ -357,7 +357,7 @@ spec s dataRoot = Spec.describe s "Parun.DeckList" $ do
       Spec.assertEqWith s "the conspiracies" (entriesOf (Deck.conspiracies deck)) [(Text.pack "Goblin Piker", 6)]
       Spec.assertEqWith s "the dungeons" (fmap named (Set.toList (Deck.dungeons deck))) [CardName.MkCardName (Text.pack "Goblin Piker")]
       Spec.assertEqWith s "the vanguard" (fmap named (Deck.vanguard deck)) (Just (CardName.MkCardName (Text.pack "Wax//Wane")))
-      again <- deckOf s "sections-again" registry (Text.unpack (DeckList.render (Registry.printings registry) Nothing deck))
+      again <- deckOf s "sections-again" registry (Text.unpack (DeckList.render registry Nothing deck))
       Spec.assertEqWith s "the same deck" again deck
 
   -- CR 902.1: one vanguard card.
@@ -374,7 +374,7 @@ spec s dataRoot = Spec.describe s "Parun.DeckList" $ do
     $ \registry -> do
       deck <- deckOf s "printing" registry "Attraction Deck\n2 Bumper Cars (UNF) 202a\n1 Bumper Cars (unf) 202f\n4 Goblin Piker (M10) 146\n"
       Spec.assertEqWith s "two printings, each lit as printed" (attractionLights deck) [(Set.fromList [2, 3, 6], 2), (Set.fromList [4, 5, 6], 1), (Set.empty, 4)]
-      let text = DeckList.render (Registry.printings registry) Nothing deck
+      let text = DeckList.render registry Nothing deck
       Spec.assertBool s (Text.isInfixOf (Text.pack "1 Bumper Cars (UNF) 202f\n") text) ("the suffix: " <> show text)
       Spec.assertBool s (Text.isInfixOf (Text.pack "4 Goblin Piker\n") text) ("no suffix where nothing is lit: " <> show text)
       again <- deckOf s "printing-again" registry (Text.unpack text)
@@ -405,7 +405,7 @@ spec s dataRoot = Spec.describe s "Parun.DeckList" $ do
       let tightrope = Text.pack "Eldrazi Guacamole Tightrope"
       Spec.assertEqWith s "the sheets, in order" (fmap StickerSheet.name (Foldable.toList (Deck.stickerSheets deck))) [tightrope, tightrope, Text.pack "Slimy Burrito Illusion", tightrope]
       Spec.assertEqWith s "and the deck" (entriesOf (Deck.cards deck)) [(Text.pack "Goblin Piker", 4)]
-      let text = DeckList.render (Registry.printings registry) Nothing deck
+      let text = DeckList.render registry Nothing deck
       Spec.assertBool s (Text.isInfixOf (Text.pack "\nStickers\n2 Eldrazi Guacamole Tightrope\n1 Slimy Burrito Illusion\n1 Eldrazi Guacamole Tightrope\n") text) ("in order: " <> show text)
       again <- deckOf s "stickers-again" registry (Text.unpack text)
       Spec.assertEqWith s "the same deck" again deck
@@ -419,7 +419,7 @@ spec s dataRoot = Spec.describe s "Parun.DeckList" $ do
       deck <- deckOf s "draft-notes" registry "4 Goblin Piker\n\nDraft Notes\n3 Goblin Piker\n0 Goblin Piker\n"
       Spec.assertEqWith s "the notes, in order" (Deck.draftNotes deck) (Map.singleton (CardName.MkCardName (Text.pack "Goblin Piker")) (Seq.fromList [DraftNote.Number 3, DraftNote.Number 0]))
       Spec.assertEqWith s "and the deck" (entriesOf (Deck.cards deck)) [(Text.pack "Goblin Piker", 4)]
-      let text = DeckList.render (Registry.printings registry) Nothing deck
+      let text = DeckList.render registry Nothing deck
       Spec.assertBool s (Text.isInfixOf (Text.pack "\nDraft Notes\n3 Goblin Piker\n0 Goblin Piker\n") text) ("in order: " <> show text)
       again <- deckOf s "draft-notes-again" registry (Text.unpack text)
       Spec.assertEqWith s "the same deck" again deck
@@ -434,7 +434,7 @@ spec s dataRoot = Spec.describe s "Parun.DeckList" $ do
       Spec.assertEqWith s "the exiled cards, by name" (fmap entriesOf (Deck.exiledBeforeGame deck)) (Map.singleton (named "Goblin Piker") [(Text.pack "Wax//Wane", 2)])
       Spec.assertEqWith s "and the deck" (entriesOf (Deck.cards deck)) [(Text.pack "Goblin Piker", 4)]
       Spec.assertEqWith s "and the sideboard after it" (entriesOf (Deck.sideboard deck)) [(Text.pack "Goblin Piker", 1)]
-      let text = DeckList.render (Registry.printings registry) Nothing deck
+      let text = DeckList.render registry Nothing deck
       Spec.assertBool s (Text.isInfixOf (Text.pack "\nExiled with Goblin Piker\n2 Wax // Wane\n") text) ("its own section: " <> show text)
       again <- deckOf s "exiled-with-again" registry (Text.unpack text)
       Spec.assertEqWith s "the same deck" again deck
@@ -458,7 +458,7 @@ spec s dataRoot = Spec.describe s "Parun.DeckList" $ do
               (named "Cogwork Tracker", Seq.singleton (DraftNote.Player (PlayerId.MkPlayerId 1)))
             ]
         )
-      let text = DeckList.render (Registry.printings registry) Nothing deck
+      let text = DeckList.render registry Nothing deck
       Spec.assertBool s (Text.isInfixOf (Text.pack "\nDraft Notes\nCogwork Tracker {player: 2}\nPaliano Vanguard {type: Goblin}\nRegicide {color: R}\nRegicide {color: U}\nRegicide {color: B}\nSmuggler Captain {name: Goblin Piker}\n") text) ("one a line: " <> show text)
       again <- deckOf s "draft-notes-braced-again" registry (Text.unpack text)
       Spec.assertEqWith s "the same deck" again deck
@@ -518,7 +518,7 @@ spec s dataRoot = Spec.describe s "Parun.DeckList" $ do
     $ \registry -> do
       deck <- deckOf s "circled" registry "1 Cryptic Spires {circled: W U}\n2 Cryptic Spires {circled: r b}\n"
       Spec.assertEqWith s "two printings, each circling its pair" (List.sort (fmap (Bifunctor.first Printing.circled) (Map.toList (Deck.cards deck)))) [(Set.fromList [Color.White, Color.Blue], 1), (Set.fromList [Color.Black, Color.Red], 2)]
-      let text = DeckList.render (Registry.printings registry) Nothing deck
+      let text = DeckList.render registry Nothing deck
       Spec.assertEqWith s "one line each" text (Text.pack "2 Cryptic Spires {circled: B R}\n1 Cryptic Spires {circled: W U}\n")
       again <- deckOf s "circled-again" registry (Text.unpack text)
       Spec.assertEqWith s "the same deck" again deck
@@ -529,7 +529,7 @@ spec s dataRoot = Spec.describe s "Parun.DeckList" $ do
     $ \registry -> do
       deck <- deckOf s "chosen" registry "4 Goblin Piker\n\nCommander\nThe Prismatic Piper {color: g}\n"
       Spec.assertEqWith s "chosen green" (fmap Printing.chosenColor (Map.keys (Deck.commander deck))) [Just Color.Green]
-      let text = DeckList.render (Registry.printings registry) Nothing deck
+      let text = DeckList.render registry Nothing deck
       Spec.assertBool s (Text.isInfixOf (Text.pack "\nCommander\n1 The Prismatic Piper {color: G}\n") text) ("the choice: " <> show text)
       again <- deckOf s "chosen-again" registry (Text.unpack text)
       Spec.assertEqWith s "the same deck" again deck
@@ -540,7 +540,7 @@ spec s dataRoot = Spec.describe s "Parun.DeckList" $ do
     $ \registry -> do
       deck <- deckOf s "two-pipers" registry "4 Goblin Piker\n\nCommander\n2 The Prismatic Piper {color: r}\n"
       Spec.assertEqWith s "two red Pipers" (Map.toList (Map.mapKeys Printing.chosenColor (Deck.commander deck))) [(Just Color.Red, 2)]
-      let text = DeckList.render (Registry.printings registry) Nothing deck
+      let text = DeckList.render registry Nothing deck
       Spec.assertBool s (Text.isInfixOf (Text.pack "\nCommander\n2 The Prismatic Piper {color: R}\n") text) ("the count: " <> show text)
       again <- deckOf s "two-pipers-again" registry (Text.unpack text)
       Spec.assertEqWith s "the same deck" again deck

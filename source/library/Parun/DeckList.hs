@@ -51,6 +51,7 @@ import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingEntry as PrintingEntry
+import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.PrintingTable as PrintingTable
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.StickerSheet as StickerSheet
@@ -152,8 +153,8 @@ explain near problem =
         HalvesDisagree n name -> at n <> Text.pack "the halves of " <> CardName.unwrap name <> Text.pack " are different cards"
         FormatRepeated n name -> at n <> Text.pack "the format is already named, so not " <> name
         FormatDisagrees n named asked -> at n <> Text.pack "the list names the format " <> named <> Text.pack ", not " <> asked
-        NoSuchPrinting n set number -> at n <> Text.pack "nothing is printed at " <> suffix (set, number)
-        PrintingDisagrees n name set number -> at n <> Text.pack "the printing at " <> suffix (set, number) <> Text.pack " is not " <> CardName.unwrap name
+        NoSuchPrinting n set number -> at n <> Text.pack "nothing is printed at " <> suffix (PrintingIdentity.MkPrintingIdentity set number)
+        PrintingDisagrees n name set number -> at n <> Text.pack "the printing at " <> suffix (PrintingIdentity.MkPrintingIdentity set number) <> Text.pack " is not " <> CardName.unwrap name
         VanguardRepeated n name -> at n <> Text.pack "the list already brings a vanguard, so not " <> CardName.unwrap name
         NoSuchStickerSheet n name -> at n <> Text.pack "no sticker sheet is named " <> name
         BadAnnotation n content -> at n <> Text.pack "not a choice and its colours: {" <> content <> Text.singleton '}'
@@ -359,7 +360,7 @@ formatFor asked listed = case (asked, format listed) of
 -- name), the section the lines after it belong to, the format the list is
 -- for, or a count and the printing -- or, in the Stickers section, the sticker sheet -- it names, or,
 -- in the Draft Notes section, a card's draft notes (`noteOf`).
-lineOf :: (Monad m) => Registry.Registry m -> Map.Map Text.Text PrintingEntry.PrintingEntry -> (Natural.Natural, Section, Text.Text) -> m (Either InvalidCorpus.InvalidCorpus (Natural.Natural, Either Problem Line))
+lineOf :: (Monad m) => Registry.Registry m -> Map.Map Text.Text (PrintingIdentity.PrintingIdentity, PrintingEntry.PrintingEntry) -> (Natural.Natural, Section, Text.Text) -> m (Either InvalidCorpus.InvalidCorpus (Natural.Natural, Either Problem Line))
 lineOf registry first (number, within, raw) =
   let trimmed = Text.strip raw
    in if Text.null trimmed
@@ -602,41 +603,46 @@ printingNamed text = case List.reverse (Text.words text) of
 
 -- The printing a line means of the card its name resolved to: the one at the
 -- set code and collector number it names, else the first the table holds of
--- the card (Registry.firstPrinted), else the card with no lights.
+-- the card (Registry.firstPrinted), else the card and no printing of it.
 --
 -- The printing at a suffix must be of the line's card, by Parun.Ingest.cardKey,
 -- the key MTGJSON names it by.
-printingOf :: PrintingTable.PrintingTable -> Map.Map Text.Text PrintingEntry.PrintingEntry -> Natural.Natural -> CardName.CardName -> Maybe (Text.Text, Text.Text) -> Card.Card -> Either Problem Printing.Printing
+printingOf :: PrintingTable.PrintingTable -> Map.Map Text.Text (PrintingIdentity.PrintingIdentity, PrintingEntry.PrintingEntry) -> Natural.Natural -> CardName.CardName -> Maybe (Text.Text, Text.Text) -> Card.Card -> Either Problem Printing.Printing
 printingOf table first number name at card =
-  let lit entry = (Printing.ofCard card) {Printing.lights = PrintingEntry.lights entry}
+  let being (identity, entry) = (Printing.ofCard card) {Printing.lights = PrintingEntry.lights entry, Printing.identity = Just identity}
    in case at of
-        Nothing -> Right (maybe (Printing.ofCard card) lit (Map.lookup (Ingest.cardKey card) first))
+        Nothing -> Right (maybe (Printing.ofCard card) being (Map.lookup (Ingest.cardKey card) first))
         Just (set, collector) -> case Map.lookup set (PrintingTable.printings table) >>= Map.lookup collector of
           Nothing -> Left (NoSuchPrinting number set collector)
           Just entry
             | PrintingEntry.card entry /= Ingest.cardKey card -> Left (PrintingDisagrees number name set collector)
-            | otherwise -> Right (lit entry)
+            | otherwise -> Right (being (PrintingIdentity.MkPrintingIdentity set collector, entry))
 
--- The set code and collector number a printing is written with: the first the
--- table holds of its card with its lights. Nothing for a printing with no
--- lights, which every printing of its card shares, and for one the table
--- does not hold, which is written as its bare name.
-suffixFor :: PrintingTable.PrintingTable -> Printing.Printing -> Maybe (Text.Text, Text.Text)
-suffixFor table printing
-  | Set.null (Printing.lights printing) = Nothing
-  | otherwise =
-      Maybe.listToMaybe
-        ( do
-            (set, byNumber) <- Map.toAscList (PrintingTable.printings table)
-            (collector, entry) <- Map.toAscList byNumber
-            Monad.guard (PrintingEntry.card entry == Ingest.cardKey (Printing.card printing))
-            Monad.guard (PrintingEntry.lights entry == Printing.lights printing)
-            pure (set, collector)
-        )
+-- The printing a line names after its card: the one it is, unless its bare
+-- name already brings that one. A printing with lights that says no identity,
+-- as a scenario's may, is written as the first the table holds of its card
+-- with them.
+suffixFor :: Registry.Registry m -> Printing.Printing -> Maybe PrintingIdentity.PrintingIdentity
+suffixFor registry printing =
+  let key = Ingest.cardKey (Printing.card printing)
+      bare = fmap fst (Map.lookup key (Registry.firstPrinted registry))
+   in case Printing.identity printing of
+        Just identity -> if bare == Just identity then Nothing else Just identity
+        Nothing
+          | Set.null (Printing.lights printing) -> Nothing
+          | otherwise ->
+              Maybe.listToMaybe
+                ( do
+                    (set, byNumber) <- Map.toAscList (PrintingTable.printings (Registry.printings registry))
+                    (collector, entry) <- Map.toAscList byNumber
+                    Monad.guard (PrintingEntry.card entry == key)
+                    Monad.guard (PrintingEntry.lights entry == Printing.lights printing)
+                    pure (PrintingIdentity.MkPrintingIdentity set collector)
+                )
 
--- A set code and collector number as a line's suffix writes them.
-suffix :: (Text.Text, Text.Text) -> Text.Text
-suffix (set, number) = Text.singleton '(' <> set <> Text.pack ") " <> number
+-- A printing as a line's suffix writes it.
+suffix :: PrintingIdentity.PrintingIdentity -> Text.Text
+suffix (PrintingIdentity.MkPrintingIdentity set number) = Text.singleton '(' <> set <> Text.pack ") " <> number
 
 -- The card a deck list's name means.
 --
@@ -691,18 +697,19 @@ halvesOf name =
         Just halves -> fmap CardName.MkCardName halves
 
 -- | A deck as a deck list, headed by the format it is for if any, each
--- printing with lights named by its set code and collector number in
--- `table` and followed by the choices made for it, which `parse` reads back.
+-- printing but the one its bare name brings named by its set code and
+-- collector number (`suffixFor`) and followed by the choices made for it,
+-- which `parse` reads back through the same registry.
 -- A companion is written in the sideboard it is brought in.
 --
 -- Sorted by the line written, so the text is a fact about the deck rather than
 -- about the order a Map enumerates its structural keys in. Sticker sheets are
 -- the exception, written in their order (`assemble`), and so are a name's
 -- draft notes, one line per note (`noteOf`).
-render :: PrintingTable.PrintingTable -> Maybe Text.Text -> Deck.Deck -> Text.Text
-render table header listed =
+render :: Registry.Registry m -> Maybe Text.Text -> Deck.Deck -> Text.Text
+render registry header listed =
   let entries m = fmap line (List.sortOn snd (fmap (\(printing, count) -> (count, writtenAt printing)) (Map.toList m)))
-      writtenAt printing = written (Printing.card printing) <> foldMap ((Text.singleton ' ' <>) . suffix) (suffixFor table printing) <> foldMap (Text.singleton ' ' <>) (annotationsFor printing)
+      writtenAt printing = written (Printing.card printing) <> foldMap ((Text.singleton ' ' <>) . suffix) (suffixFor registry printing) <> foldMap (Text.singleton ' ' <>) (annotationsFor printing)
       line (count, name) = Text.pack (show count) <> Text.singleton ' ' <> name
       braced name kind value = name <> Text.pack (" {" <> kind <> ": ") <> value <> Text.singleton '}'
       noteLine name noted = case noted of

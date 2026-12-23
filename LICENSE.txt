@@ -20,6 +20,7 @@ material owned by others that Parun ships or derives from:
 
 - Card names, Oracle text and the Magic: The Gathering Comprehensive Rules
   (data/cards/, data/comprehensive-rules.txt and the text derived from them)
+  and the text printed on cards (data/printed-texts.json)
   are the property of Wizards of the Coast LLC and its licensors.
 
 - Magic: The Gathering and related names are trademarks of Wizards of the
@@ -30,8 +31,8 @@ material owned by others that Parun ships or derives from:
   approved/endorsed by Wizards. Portions of the materials used are property
   of Wizards of the Coast. ©Wizards of the Coast LLC.
 
-- data/printings.json and data/legalities.json are derived from MTGJSON,
-  used under the MIT License:
+- data/printings.json, data/printed-texts.json and data/legalities.json are
+  derived from MTGJSON, used under the MIT License:
 
   Copyright © 2018-Present Zachary Halpern
 
