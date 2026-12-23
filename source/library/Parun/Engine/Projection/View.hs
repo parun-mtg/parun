@@ -51,6 +51,7 @@ import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.BlockStatus as BlockStatus
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChangeWord as ChangeWord
 import qualified Parun.Types.CharacteristicColors as CharacteristicColors
@@ -453,11 +454,7 @@ printedHasAnyAbility activated face =
         || not (Foldable.null (Face.playerAbilities face))
         || Face.ruleAbilities face /= mempty
         || not (Foldable.null (Face.specialActions face))
-        || not (Foldable.null (Face.costReductions face))
-        || not (Foldable.null (Face.alternativeCosts face))
-        || not (Foldable.null (Face.additionalCosts face))
-        || not (Foldable.null (Face.additionalCostChoices face))
-        || not (Foldable.null (Face.optionalCosts face))
+        || Face.castingCosts face /= CastingCosts.none
         || not (Foldable.null (Face.enchant face))
         || not (Foldable.null (Face.castingPermissions face))
         || not (Foldable.null (Face.castingRestrictions face))
@@ -1346,8 +1343,8 @@ withoutExceptedAbility pc exception = case exception of
     GrantedAbility.Rules rules -> pc {PC.ruleAbilities = withoutRuleAbilities rules (PC.ruleAbilities pc)}
     GrantedAbility.Replacement replacement -> pc {PC.replacementEffects = deleteLast replacement (PC.replacementEffects pc)}
     GrantedAbility.Player player -> pc {PC.playerAbilities = deleteLast player (PC.playerAbilities pc)}
-    GrantedAbility.SelfCostReduction reduction -> pc {PC.costReductions = deleteLast reduction (PC.costReductions pc)}
-    GrantedAbility.SelfAlternativeCost alternative -> pc {PC.alternativeCosts = deleteLast alternative (PC.alternativeCosts pc)}
+    GrantedAbility.SelfCostReduction reduction -> pc {PC.castingCosts = (PC.castingCosts pc) {CastingCosts.costReductions = deleteLast reduction (CastingCosts.costReductions (PC.castingCosts pc))}}
+    GrantedAbility.SelfAlternativeCost alternative -> pc {PC.castingCosts = (PC.castingCosts pc) {CastingCosts.alternativeCosts = deleteLast alternative (CastingCosts.alternativeCosts (PC.castingCosts pc))}}
     GrantedAbility.SelfSpendManaAsThough clause -> pc {PC.grantedSpendManaAsThough = deleteLast clause (PC.grantedSpendManaAsThough pc)}
   -- Settled into GainAbility before it is recorded (settleCopyException).
   CopyException.GainThisAbility -> pc
@@ -1514,11 +1511,11 @@ applyCopyException this own snapshot exception = case exception of
     -- copy exception grants one (MTGJSON 2026-08-23, `except ... has "This
     -- spell costs`, no hit).
     GrantedAbility.SelfCostReduction reduction ->
-      snapshot {PC.costReductions = PC.costReductions snapshot <> [reduction]}
+      snapshot {PC.castingCosts = (PC.castingCosts snapshot) {CastingCosts.costReductions = CastingCosts.costReductions (PC.castingCosts snapshot) <> [reduction]}}
     -- Into the COPIABLE list, the Static arm's reason. Unproven: no card in
     -- data/cards/ writes a copy exception granting one.
     GrantedAbility.SelfAlternativeCost alternative ->
-      snapshot {PC.alternativeCosts = PC.alternativeCosts snapshot <> [alternative]}
+      snapshot {PC.castingCosts = (PC.castingCosts snapshot) {CastingCosts.alternativeCosts = CastingCosts.alternativeCosts (PC.castingCosts snapshot) <> [alternative]}}
     -- No face prints this permission, so there is no copiable list to put it
     -- in; it is recorded as granted. Unproven: no card in data/cards/ writes a
     -- copy exception granting one.
@@ -1879,11 +1876,7 @@ wipedFace :: PC.ProjectedCharacteristics -> Face.Face card -> Face.Face card
 wipedFace spell face
   | Set.member AbilityKind.NonManaAbility (PC.lostAbilities spell) =
       face
-        { Face.additionalCosts = [],
-          Face.additionalCostChoices = [],
-          Face.optionalCosts = [],
-          Face.alternativeCosts = [],
-          Face.costReductions = [],
+        { Face.castingCosts = CastingCosts.none,
           Face.castingRestrictions = [],
           Face.maximumX = []
         }
@@ -2290,11 +2283,7 @@ noCharacteristics =
       PC.lethalDamage = Set.empty,
       PC.notesExiled = False,
       -- CR 601.2b / 601.2f: no card, so no printed costs either.
-      PC.additionalCosts = [],
-      PC.additionalCostChoices = [],
-      PC.optionalCosts = [],
-      PC.alternativeCosts = [],
-      PC.costReductions = [],
+      PC.castingCosts = CastingCosts.none,
       PC.castingRestrictions = [],
       PC.grantedCostReductions = [],
       PC.grantedAlternativeCosts = [],
@@ -2529,11 +2518,7 @@ baseCharacteristics printed oid gs = case printed of
               -- CR 707.2: the cast-time costs printed in the rules text, copiable
               -- with it, so a card carrying a copy stamp or a conjured
               -- duplicate's values is cast with them (Game.castingFaceOf).
-              PC.additionalCosts = Face.additionalCosts face,
-              PC.additionalCostChoices = Face.additionalCostChoices face,
-              PC.optionalCosts = Face.optionalCosts face,
-              PC.alternativeCosts = Face.alternativeCosts face,
-              PC.costReductions = Face.costReductions face,
+              PC.castingCosts = Face.castingCosts face,
               PC.castingRestrictions = Face.castingRestrictions face,
               -- CR 613.1's starting point, before layer 6 has run.
               PC.grantedCostReductions = [],
@@ -2753,11 +2738,7 @@ withMergedAbilities donor base =
       -- one of its abilities too, so a duplicate of the merged permanent owes
       -- every component's. data/scenarios/conjure's "CR 702.140e a duplicate
       -- of a mutated Headless Skaab" proves it.
-      PC.additionalCosts = PC.additionalCosts base <> PC.additionalCosts donor,
-      PC.additionalCostChoices = PC.additionalCostChoices base <> PC.additionalCostChoices donor,
-      PC.optionalCosts = PC.optionalCosts base <> PC.optionalCosts donor,
-      PC.alternativeCosts = PC.alternativeCosts base <> PC.alternativeCosts donor,
-      PC.costReductions = PC.costReductions base <> PC.costReductions donor,
+      PC.castingCosts = PC.castingCosts base <> PC.castingCosts donor,
       PC.castingRestrictions = PC.castingRestrictions base <> PC.castingRestrictions donor
     }
 

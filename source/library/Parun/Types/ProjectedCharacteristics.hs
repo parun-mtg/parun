@@ -12,6 +12,7 @@ import qualified Parun.Types.AlternativeCost as AlternativeCost
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.ChangeWord as ChangeWord
@@ -23,8 +24,6 @@ import qualified Parun.Types.CombatDamageOption as CombatDamageOption
 import qualified Parun.Types.ControllerGrant as ControllerGrant
 import qualified Parun.Types.CopyException as CopyException
 import qualified Parun.Types.Copyability as Copyability
-import qualified Parun.Types.CostChoice as CostChoice
-import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.Defense as Defense
@@ -39,7 +38,6 @@ import qualified Parun.Types.LethalDamage as LethalDamage
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.Modal as Modal
-import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
@@ -422,32 +420,20 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     -- (Modification.NotesExiled)? Not copiable (CR 707.2): the static ability
     -- writing it is.
     notesExiled :: Bool,
-    -- | CR 707.2 / 601.2b: the printed additional costs the copiable face
-    -- carries (Face.additionalCosts), read by Game.castingFaceOf.
-    additionalCosts :: [CostComponent.CostComponent Keyword.Keyword],
-    -- | CR 707.2 / 601.2b: the additional costs offering a choice
-    -- (Face.additionalCostChoices), read by Game.castingFaceOf.
-    additionalCostChoices :: [CostChoice.CostChoice],
-    -- | CR 707.2 / 118.8b: the printed optional costs (Face.optionalCosts), read
-    -- by Game.castingFaceOf.
-    optionalCosts :: [OptionalCost.OptionalCost],
-    -- | CR 707.2 / 118.9: the printed alternative costs (Face.alternativeCosts),
-    -- read by Game.castingFaceOf.
-    alternativeCosts :: [AlternativeCost.AlternativeCost],
-    -- | CR 707.2 / 601.2f: the printed reductions of its own cost
-    -- (Face.costReductions), read by Game.castingFaceOf.
-    costReductions :: [CostReduction.CostReduction],
+    -- | CR 707.2 / 601.2f: the copiable face's own (Face.castingCosts), read by
+    -- Game.castingFaceOf.
+    castingCosts :: CastingCosts.CastingCosts,
     -- | CR 707.2 / 601.3: the printed restrictions on casting it
     -- (Face.castingRestrictions), read by Game.castingFaceOf.
     castingRestrictions :: [CastingRestriction.CastingRestriction],
     -- | CR 613.1f / 601.2f: the reductions of its own cost layer 6 GRANTED the
     -- object (Richlau, Headmaster's perpetual "This spell costs {1} less to
-    -- cast"). Apart from costReductions for grantedPlayerAbilities' reason: that
-    -- list is copiable and read off Game.castingFaceOf, and a grant is neither.
+    -- cast"). Apart from castingCosts for grantedPlayerAbilities' reason: that
+    -- record is copiable and read off Game.castingFaceOf, and a grant is neither.
     grantedCostReductions :: [CostReduction.CostReduction],
     -- | CR 613.1f / 118.9: the alternative costs layer 6 GRANTED the object
     -- (Mine Security's perpetual "You may pay {0} rather than pay this spell's
-    -- mana cost"), apart from alternativeCosts for grantedCostReductions' reason.
+    -- mana cost"), apart from castingCosts for grantedCostReductions' reason.
     grantedAlternativeCosts :: [AlternativeCost.AlternativeCost],
     -- | CR 613.1f / 609.4b: the permissions about the mana spent to cast it that
     -- layer 6 GRANTED the object (Tome of the Infinite's perpetual "You may

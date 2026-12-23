@@ -42,6 +42,7 @@ import qualified Parun.Types.AffectedUnless as AffectedUnless
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.Compares as Compares
@@ -427,7 +428,7 @@ unsaid face passages =
       keywords = Set.fromList (Foldable.concatMap (\a -> case a of Ability.Keywords ks -> fmap Meaning.keyword ks; _ -> []) first)
       parts = Set.fromList (Foldable.concatMap (\a -> case a of Ability.Static x -> Meaning.partsOf x; _ -> []) first)
       -- Whatever no passage could say.
-      rest = Face.withRuleAbilities mempty face {Face.power = Nothing, Face.toughness = Nothing, Face.loyalty = Nothing, Face.defense = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.enchant = [], Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.replacementEffects = [], Face.playerAbilities = [], Face.staticAbilities = [], Face.counterability = Counterability.Counterable, Face.additionalCosts = [], Face.additionalCostChoices = [], Face.optionalCosts = [], Face.characteristicPT = Nothing}
+      rest = Face.withRuleAbilities mempty face {Face.power = Nothing, Face.toughness = Nothing, Face.loyalty = Nothing, Face.defense = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.enchant = [], Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.replacementEffects = [], Face.playerAbilities = [], Face.staticAbilities = [], Face.counterability = Counterability.Counterable, Face.castingCosts = (Face.castingCosts face) {CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = []}, Face.characteristicPT = Nothing}
    in Monad.guard whole
         *> ( fmap (Text.pack . show) (filter silent (held face))
                <> fmap Text.pack (Set.toList (Set.difference (Set.map Meaning.keyword (Map.keysSet (Face.keywords face))) keywords))

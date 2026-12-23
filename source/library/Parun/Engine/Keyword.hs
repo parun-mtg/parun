@@ -60,6 +60,7 @@ import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastRepetition as CastRepetition
 import qualified Parun.Types.CastWindow as CastWindow
+import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.Casualty as Casualty
 import qualified Parun.Types.CeilingSpan as CeilingSpan
@@ -4043,7 +4044,7 @@ bestowCosts keywords =
 -- CR 601.2f: the reductions a spell's own KEYWORDS apply to its own cost, in
 -- ascending keyword order -- the keyword-borne half of what Parun.Types.CostReduction
 -- carries for a card that prints the sentence out (Thrasta, Tempest's Roar).
--- Parun.Engine.Cost.selfReductions folds these in beside Face.costReductions and
+-- Parun.Engine.Cost.selfReductions folds these in beside CastingCosts.costReductions and
 -- evaluates each Quantity there, at CR 601.2f, which is what locks the count in.
 --
 -- Both arms are rule-702 sentences reduced to one shape -- {1} off once per thing
@@ -7647,17 +7648,13 @@ spiritToken =
               Face.enchant = [],
               Face.counterability = Counterability.Counterable,
               Face.copyability = Copyability.Copyable,
-              Face.additionalCosts = [],
-              Face.additionalCostChoices = [],
-              Face.optionalCosts = [],
+              Face.castingCosts = CastingCosts.none,
               Face.modeCosts = Map.empty,
               Face.modeChooser = PlayerRelation.You,
               Face.maximumX = [],
               Face.minimumX = 0,
               Face.definedX = Nothing,
               Face.chosenPlayer = Nothing,
-              Face.alternativeCosts = [],
-              Face.costReductions = [],
               Face.playerAbilities = [],
               Face.blockRequirements = [],
               Face.blockPermissions = [],
@@ -7907,17 +7904,13 @@ servoToken =
               Face.enchant = [],
               Face.counterability = Counterability.Counterable,
               Face.copyability = Copyability.Copyable,
-              Face.additionalCosts = [],
-              Face.additionalCostChoices = [],
-              Face.optionalCosts = [],
+              Face.castingCosts = CastingCosts.none,
               Face.modeCosts = Map.empty,
               Face.modeChooser = PlayerRelation.You,
               Face.maximumX = [],
               Face.minimumX = 0,
               Face.definedX = Nothing,
               Face.chosenPlayer = Nothing,
-              Face.alternativeCosts = [],
-              Face.costReductions = [],
               Face.playerAbilities = [],
               Face.blockRequirements = [],
               Face.blockPermissions = [],
@@ -8131,17 +8124,13 @@ tokenCard name typeLine colors stats abilities =
               Face.enchant = [],
               Face.counterability = Counterability.Counterable,
               Face.copyability = Copyability.Copyable,
-              Face.additionalCosts = [],
-              Face.additionalCostChoices = [],
-              Face.optionalCosts = [],
+              Face.castingCosts = CastingCosts.none,
               Face.modeCosts = Map.empty,
               Face.modeChooser = PlayerRelation.You,
               Face.maximumX = [],
               Face.minimumX = 0,
               Face.definedX = Nothing,
               Face.chosenPlayer = Nothing,
-              Face.alternativeCosts = [],
-              Face.costReductions = [],
               Face.playerAbilities = [],
               Face.blockRequirements = [],
               Face.blockPermissions = [],

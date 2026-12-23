@@ -83,6 +83,7 @@ import qualified Parun.Types.CardAbilities as CardAbilities
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastWindow as CastWindow
+import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChangeWord as ChangeWord
@@ -3044,11 +3045,7 @@ withRulesTextStrip oid gs pc =
           PC.playerAbilities = [],
           PC.ruleAbilities = mempty,
           PC.specialActions = [],
-          PC.additionalCosts = [],
-          PC.additionalCostChoices = [],
-          PC.optionalCosts = [],
-          PC.alternativeCosts = [],
-          PC.costReductions = [],
+          PC.castingCosts = CastingCosts.none,
           PC.castingRestrictions = []
         }
 

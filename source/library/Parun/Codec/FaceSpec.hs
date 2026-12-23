@@ -40,6 +40,7 @@ import qualified Parun.Types.CandidateScope as CandidateScope
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.CharacteristicColors as CharacteristicColors
@@ -214,17 +215,13 @@ baseFace =
       Face.attackCosts = [],
       Face.blockCosts = [],
       Face.counterLimits = [],
-      Face.additionalCosts = [],
-      Face.additionalCostChoices = [],
-      Face.optionalCosts = [],
+      Face.castingCosts = CastingCosts.none,
       Face.modeCosts = Map.empty,
       Face.modeChooser = PlayerRelation.You,
       Face.maximumX = [],
       Face.minimumX = 0,
       Face.definedX = Nothing,
       Face.chosenPlayer = Nothing,
-      Face.alternativeCosts = [],
-      Face.costReductions = [],
       Face.mulliganActions = [],
       Face.openingHandActions = [],
       Face.gameStartActions = [],
@@ -276,17 +273,13 @@ minimalFace =
       Face.enchant = [],
       Face.counterability = Counterability.Counterable,
       Face.copyability = Copyability.Copyable,
-      Face.additionalCosts = [],
-      Face.additionalCostChoices = [],
-      Face.optionalCosts = [],
+      Face.castingCosts = CastingCosts.none,
       Face.modeCosts = Map.empty,
       Face.modeChooser = PlayerRelation.You,
       Face.maximumX = [],
       Face.minimumX = 0,
       Face.definedX = Nothing,
       Face.chosenPlayer = Nothing,
-      Face.alternativeCosts = [],
-      Face.costReductions = [],
       Face.playerAbilities = [],
       Face.blockRequirements = [],
       Face.blockPermissions = [],
@@ -362,17 +355,18 @@ populatedFace =
       Face.attackCosts = [AttackCost.MkAttackCost Affected.Attached (PerCreature.Fixed (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) [])) (AttackCostScope.Protecting (Set.singleton AttackTargetKind.OfPlayer)) Nothing],
       Face.blockCosts = [BlockCost.MkBlockCost Affected.Attached (PerCreature.Fixed (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 3])) [])) Nothing PairwiseFrame.Counterpart Nothing],
       Face.counterLimits = [CounterLimit.MkCounterLimit CounterKind.Age 7],
-      Face.additionalCosts = [CostComponent.TapThis],
-      Face.additionalCostChoices = [],
-      Face.optionalCosts = [],
+      Face.castingCosts =
+        CastingCosts.none
+          { CastingCosts.additionalCosts = [CostComponent.TapThis],
+            CastingCosts.alternativeCosts = [AlternativeCost.MkAlternativeCost Nothing (Cost.MkCost (Just (ManaCost.MkManaCost [])) []) Nothing],
+            CastingCosts.costReductions = [CostReduction.MkCostReduction (ManaCost.MkManaCost [ManaSymbol.Generic 3]) [] (Quantity.Literal 1) Nothing Nothing False CostDirection.Less]
+          },
       Face.modeCosts = Map.empty,
       Face.modeChooser = PlayerRelation.You,
       Face.maximumX = [Quantity.Measure Measure.ManaValue],
       Face.minimumX = 1,
       Face.definedX = Nothing,
       Face.chosenPlayer = Nothing,
-      Face.alternativeCosts = [AlternativeCost.MkAlternativeCost Nothing (Cost.MkCost (Just (ManaCost.MkManaCost [])) []) Nothing],
-      Face.costReductions = [CostReduction.MkCostReduction (ManaCost.MkManaCost [ManaSymbol.Generic 3]) [] (Quantity.Literal 1) Nothing Nothing False CostDirection.Less],
       Face.counterability = Counterability.CantBeCountered Nothing,
       Face.copyability = Copyability.Copyable,
       Face.mulliganActions = [HandAction.MkHandAction Nothing [Effect.ExileHandThenDraw]],
@@ -527,16 +521,16 @@ spec s = Spec.describe s "Parun.Codec.Face" $ do
       Spec.assertEq s (Face.blockCosts <$> decodeFace v) (Right [])
     Spec.it s "additionalCosts (CR 118.8) defaults to the empty list" $ do
       v <- CommonSpec.assertJson s baseFaceJson
-      Spec.assertEq s (Face.additionalCosts <$> decodeFace v) (Right [])
+      Spec.assertEq s (CastingCosts.additionalCosts . Face.castingCosts <$> decodeFace v) (Right [])
     Spec.it s "additionalCostChoices (CR 118.8) defaults to the empty list" $ do
       v <- CommonSpec.assertJson s baseFaceJson
-      Spec.assertEq s (Face.additionalCostChoices <$> decodeFace v) (Right [])
+      Spec.assertEq s (CastingCosts.additionalCostChoices . Face.castingCosts <$> decodeFace v) (Right [])
     Spec.it s "alternativeCosts (CR 118.9) defaults to the empty list" $ do
       v <- CommonSpec.assertJson s baseFaceJson
-      Spec.assertEq s (Face.alternativeCosts <$> decodeFace v) (Right [])
+      Spec.assertEq s (CastingCosts.alternativeCosts . Face.castingCosts <$> decodeFace v) (Right [])
     Spec.it s "costReductions (CR 601.2f) defaults to the empty list" $ do
       v <- CommonSpec.assertJson s baseFaceJson
-      Spec.assertEq s (Face.costReductions <$> decodeFace v) (Right [])
+      Spec.assertEq s (CastingCosts.costReductions . Face.castingCosts <$> decodeFace v) (Right [])
     -- The registry-backed pair lives in Parun.CodecIntegrationSpec, which can
     -- reach real Printings; this layer cannot.
     Spec.it s "counterability (CR 113.6g) defaults to Counterable" $ do
@@ -758,28 +752,28 @@ spec s = Spec.describe s "Parun.Codec.Face" $ do
         s
         encodeFace
         decodeFace
-        baseFace {Face.additionalCosts = [CostComponent.TapThis]}
+        baseFace {Face.castingCosts = (Face.castingCosts baseFace) {CastingCosts.additionalCosts = [CostComponent.TapThis]}}
         (CommonSpec.withMembers baseFaceJson "\"additionalCosts\":[{\"type\":\"TapThis\"}]")
     Spec.it s "additionalCostChoices" $
       CommonSpec.assertJsonCodec
         s
         encodeFace
         decodeFace
-        baseFace {Face.additionalCostChoices = [CostChoice.MkCostChoice (Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.TapThis] :| [Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) []])]}
+        baseFace {Face.castingCosts = (Face.castingCosts baseFace) {CastingCosts.additionalCostChoices = [CostChoice.MkCostChoice (Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.TapThis] :| [Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) []])]}}
         (CommonSpec.withMembers baseFaceJson "\"additionalCostChoices\":[[{\"components\":[{\"type\":\"TapThis\"}],\"mana\":[]},{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}]]")
     Spec.it s "alternativeCosts" $
       CommonSpec.assertJsonCodec
         s
         encodeFace
         decodeFace
-        baseFace {Face.alternativeCosts = [AlternativeCost.MkAlternativeCost Nothing (Cost.MkCost (Just (ManaCost.MkManaCost [])) []) Nothing]}
+        baseFace {Face.castingCosts = (Face.castingCosts baseFace) {CastingCosts.alternativeCosts = [AlternativeCost.MkAlternativeCost Nothing (Cost.MkCost (Just (ManaCost.MkManaCost [])) []) Nothing]}}
         (CommonSpec.withMembers baseFaceJson "\"alternativeCosts\":[{\"cost\":{\"mana\":[]}}]")
     Spec.it s "costReductions" $
       CommonSpec.assertJsonCodec
         s
         encodeFace
         decodeFace
-        baseFace {Face.costReductions = [CostReduction.MkCostReduction (ManaCost.MkManaCost [ManaSymbol.Generic 3]) [] (Quantity.Literal 1) Nothing Nothing False CostDirection.Less]}
+        baseFace {Face.castingCosts = (Face.castingCosts baseFace) {CastingCosts.costReductions = [CostReduction.MkCostReduction (ManaCost.MkManaCost [ManaSymbol.Generic 3]) [] (Quantity.Literal 1) Nothing Nothing False CostDirection.Less]}}
         (CommonSpec.withMembers baseFaceJson "\"costReductions\":[{\"amount\":[{\"type\":\"Generic\",\"value\":3}],\"perEach\":{\"type\":\"Literal\",\"value\":1}}]")
     Spec.it s "counterability" $
       CommonSpec.assertJsonCodec

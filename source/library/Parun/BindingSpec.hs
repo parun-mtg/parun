@@ -13,6 +13,7 @@ import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.Copyability as Copyability
 import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.Face as Face
@@ -78,11 +79,7 @@ sampleSnapshot =
       PC.loyaltyIsToughness = False,
       PC.lethalDamage = Set.empty,
       PC.notesExiled = False,
-      PC.additionalCosts = [],
-      PC.additionalCostChoices = [],
-      PC.optionalCosts = [],
-      PC.alternativeCosts = [],
-      PC.costReductions = [],
+      PC.castingCosts = CastingCosts.none,
       PC.castingRestrictions = [],
       PC.grantedCostReductions = [],
       PC.grantedAlternativeCosts = [],

@@ -444,6 +444,7 @@ library
     Parun.Codec.CastFromZone
     Parun.Codec.CastFromZoneSpec
     Parun.Codec.Casting
+    Parun.Codec.CastingCosts
     Parun.Codec.CastingPermission
     Parun.Codec.CastingPermissionSpec
     Parun.Codec.CastingRestriction
@@ -3117,6 +3118,7 @@ library
     Parun.Types.CastFrom
     Parun.Types.CastFromZone
     Parun.Types.Casting
+    Parun.Types.CastingCosts
     Parun.Types.CastingPermission
     Parun.Types.CastingRestriction
     Parun.Types.CastObligation

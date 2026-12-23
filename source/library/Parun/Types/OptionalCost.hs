@@ -8,7 +8,7 @@ import qualified Parun.Types.Keyword as Keyword
 
 -- | CR 118.8b / 601.2b: an optional additional cost, announced as how many
 -- times it is paid -- a keyword's (Parun.Engine.Keyword.optionalCost: kicker,
--- squad) or one a face prints (Parun.Types.Face.optionalCosts: Taste of
+-- squad) or one a face prints (Parun.Types.CastingCosts.optionalCosts: Taste of
 -- Paradise's "you may pay {1}{G} any number of times").
 --
 -- MONOMORPHIC in the keyword, Parun.Types.CostChoice's reason.
