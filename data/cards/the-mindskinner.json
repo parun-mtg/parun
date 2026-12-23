@@ -52,6 +52,7 @@
           "effect": {
             "type": "DamageR",
             "value": {
+              "eachSource": true,
               "matching": {
                 "whatSource": {
                   "type": "HeldBy",
@@ -77,7 +78,7 @@
                     },
                     "quantity": {
                       "type": "InSlot",
-                      "value": "thatMuch"
+                      "value": "thatDamage"
                     }
                   }
                 }

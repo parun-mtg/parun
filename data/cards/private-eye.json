@@ -118,7 +118,7 @@
                       "value": "Detective"
                     },
                     "pool": {
-                      "type": "Creatures"
+                      "type": "Permanents"
                     }
                   }
                 }

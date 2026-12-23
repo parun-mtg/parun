@@ -17,7 +17,8 @@ import qualified Parun.Types.Prevention as Prevention
 --
 -- `amounts` is Parun.Codec.DamagePrevented.amountsCodec, a count per recipient
 -- within each source, canonical and with a count of 0 sayable -- CR 615.12's
--- inert application is exactly that entry.
+-- inert application is exactly that entry. `offered` is the same map over the
+-- damage met rather than stopped.
 --
 -- `rider` is 'Fields.required' over 'Common.maybe' rather than defaulted, the
 -- posture Parun.Codec.Combat takes: the absent case is an explicit null.
@@ -27,4 +28,5 @@ codec =
     Prevention.MkPrevention
       <$> Fields.required "by" CandidateId.codec Prevention.by
       <*> Fields.required "amounts" DamagePrevented.amountsCodec Prevention.amounts
+      <*> Fields.required "offered" DamagePrevented.amountsCodec Prevention.offered
       <*> Fields.required "rider" (Common.maybe PreventionRider.codec) Prevention.rider

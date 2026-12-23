@@ -138,7 +138,7 @@ boggartPranksterSpec s registry =
         Prompt.DeclareAttackers _ _ ids -> filter (\oid -> Foldable.elem oid (fmap fst plan)) ids
         Prompt.ChooseAttackTarget _ _ oid options ->
           Maybe.fromMaybe (NonEmpty.head options) (Foldable.find (\t -> List.lookup oid plan == Just t) (NonEmpty.toList options))
-        Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter (== Recipient.ToCreature aim) . snd) sets
+        Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter (== Recipient.ToObject aim) . snd) sets
         _ -> S.aggressiveAnswer p
       atBlockers = S.runToStep (Phase.Combat CombatStep.DeclareBlockers)
       sentAt gs = Combat.Type.attackers (TurnRegisters.combat (GameState.turn gs))

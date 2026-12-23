@@ -41,6 +41,12 @@ data DamageR effect = MkDamageR
     -- row's controller is asked as it applies, unless CR 614.9 makes the
     -- redirection do nothing, and declining leaves the event standing.
     -- Elided when False, `riders`' posture.
-    optional :: Bool
+    optional :: Bool,
+    -- | Whether the text says "if a source [or a creature] would deal damage"
+    -- (Nine Lives) rather than "if damage would be dealt" (Phantom Wurm): then
+    -- `riders` run once for each source of one simultaneous batch, not once
+    -- (docs/decisions/how-many-times-a-preventions-additional-effect-runs.md).
+    -- Elided when False, `riders`' posture.
+    eachSource :: Bool
   }
   deriving (Eq, Ord, Show)

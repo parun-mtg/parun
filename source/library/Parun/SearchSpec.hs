@@ -56,6 +56,7 @@ import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Concession as Concession
+import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Deck as Deck
@@ -745,6 +746,49 @@ spec s registry =
           Spec.assertEqWith s "asked in every seed" (Foldable.length taken) 24
           Spec.assertBool s (Foldable.length (filter (== OptionalDecision.Exercises) taken) >= 18) ("taken three times in four: " <> show taken)
 
+        Spec.it s "CR 601.2b the tactical policy announces the greatest X its mana pays" $ do
+          gs <- castingAtLife s registry ["Blaze"] (replicate 5 "Mountain") [] 20
+          announced <- tactically s gs (\_ prompt answer -> case prompt of Prompt.ChooseX {} -> Just answer; _ -> Nothing)
+          Spec.assertBool s (Foldable.any (not . Foldable.null) announced) "Blaze cast in some seed"
+          Spec.assertEqWith s "4 whenever asked" (Foldable.concat announced) (XDecision.Announces 4 <$ Foldable.concat announced)
+
+        Spec.it s "CR 601.2d the tactical policy divides damage to destroy the creatures it can" $ do
+          let named = Just . Set.singleton . CardName.MkCardName . Text.pack
+              dividedAmong creatures = do
+                gs <- castingAtLife s registry ["Arc Lightning"] (replicate 3 "Mountain") creatures 20
+                Foldable.concat <$> tactically s gs (\world prompt answer -> case prompt of Prompt.ChooseDivision {} -> Just (Map.mapKeys (fmap (\oid -> ProjectedCharacteristics.names (Projection.project oid world)) . Recipient.objectOf) answer); _ -> Nothing)
+          both <- dividedAmong ["Elvish Mystic", "Grizzly Bears"]
+          Spec.assertBool s (not (Foldable.null both)) "divided in some seed"
+          Spec.assertEqWith s "1 to the Elvish Mystic and 2 to the Grizzly Bears" both (Map.fromList [(named "Elvish Mystic", 1), (named "Grizzly Bears", 2)] <$ both)
+          one <- dividedAmong ["Hill Giant", "Grizzly Bears"]
+          Spec.assertBool s (not (Foldable.null one)) "divided beside a Hill Giant in some seed"
+          Spec.assertEqWith s "2 to the Grizzly Bears it destroys, not to the Hill Giant it cannot" one (Map.fromList [(named "Hill Giant", 1), (named "Grizzly Bears", 2)] <$ one)
+
+        Spec.it s "CR 608.2d the tactical policy returns its own permanent worth least, a tapped land and not the one asking" $ do
+          let returnedTo hand lands = do
+                gs <- castingAtLife s registry hand lands [] 20
+                Foldable.concat <$> tactically s gs (\world prompt answer -> case prompt of Prompt.ChoosePermanent {} -> Just (ProjectedCharacteristics.names (Projection.project answer world), fmap Object.tapped (Engine.Game.lookupObject answer world)); _ -> Nothing)
+              plains tapped = (Set.singleton (CardName.MkCardName (Text.pack "Plains")), Just tapped)
+          skyfisher <- returnedTo ["Kor Skyfisher"] ["Craw Wurm", "Plains", "Plains", "Plains"]
+          Spec.assertEqWith s "a tapped Plains to Kor Skyfisher in every seed" skyfisher (replicate 24 (plains TapState.Tapped))
+          garrison <- returnedTo ["Boros Garrison"] ["Plains"]
+          Spec.assertEqWith s "the Plains to Boros Garrison in every seed" garrison (replicate 24 (plains TapState.Untapped))
+          wurm <- returnedTo ["Shivan Wurm"] (["Grizzly Bears", "Forest"] <> replicate 4 "Mountain")
+          Spec.assertEqWith s "the Grizzly Bears to Shivan Wurm in every seed" wurm (replicate 24 (Set.singleton (CardName.MkCardName (Text.pack "Grizzly Bears")), Just TapState.Untapped))
+
+        Spec.it s "CR 601.2h the tactical policy taps a Blood token and discards before sacrificing it, so no activation is reversed" $ do
+          gs <- castingAtLife s registry ["Voldaren Epicure", "Mountain", "Mountain"] ["Mountain", "Mountain"] [] 20
+          ordered <- Foldable.concat <$> tactically s gs (\_ prompt answer -> case prompt of Prompt.OrderCostComponents _ _ _ components -> Just (fmap (List.genericIndex components) answer); _ -> Nothing)
+          Spec.assertBool s (not (Foldable.null ordered)) "a Blood activated in some seed"
+          Spec.assertEqWith s "the sacrifice last" (fmap (take 1 . reverse) ordered) ([CostComponent.SacrificeThis] <$ ordered)
+
+        Spec.it s "CR 603.3b the tactical policy has Hero of Bladehold's tokens made before its battle cry resolves" $ do
+          let stocked seat = seat {Seat.library = Seq.fromList (replicate 5 (S.cardSetup "Plains"))}
+          built <- Staged.state <$> S.buildBoardOrFail s registry (S.board (stocked (S.battlefield S.alice [S.settled "hero" "Hero of Bladehold"]) :| [stocked (S.battlefield S.bob [])]) S.alice S.precombatMain)
+          let gs = built {GameState.turn = (GameState.turn built) {TurnRegisters.priority = Just S.alice}}
+          lives <- tactically s gs (\world _ _ -> fmap Player.life (Map.lookup S.bob (GameState.players world)))
+          Spec.assertEqWith s "7 damage in every seed" (fmap (Foldable.minimum . (20 :)) lives) (13 <$ lives)
+
         Spec.it s "CR 701.9b the search bot discards a prompt it does not search by its playouts' policy, the land beyond the sixth" $ do
           gs <- castingAtLife s registry ["Grizzly Bears", "Forest", "Craw Wurm"] (replicate 6 "Forest") [] 20
           let hand = handIds gs S.alice
@@ -1056,9 +1100,9 @@ atEndWith s registry permanents = do
         _ -> Spec.assertFailure s "Alice is asked to act, an activation offered"
   first (State.runStateT Engine.resumePriority gs)
 
--- The search bot's budget unless told otherwise, by `method`.
+-- The search bot's budget unless told otherwise, by `method`, with finals.
 convinced :: SearchMethod.SearchMethod -> SearchBudget.SearchBudget
-convinced method = PlayOptions.budget {SearchBudget.method = method}
+convinced method = PlayOptions.budget {SearchBudget.finals = 2, SearchBudget.method = method}
 
 -- The rest of the turn played on from `gs`'s priority decision
 -- (Engine.resumePriority), every seat the tactical policy, in 24 seeds: what

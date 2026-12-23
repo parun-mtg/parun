@@ -1,0 +1,101 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Darksteel Myr",
+            "counters": [
+              {
+                "key": {
+                  "type": "Shield"
+                },
+                "value": 2
+              }
+            ],
+            "label": "myr",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Excruciator",
+            "label": "ex",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker",
+            "ready": true
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 122.1c, 615.12, 615.13: one shield counter's application spans an unpreventable and a preventable hit, preventing only the latter",
+  "note": "Alice's indestructible Darksteel Myr attacks with two shield counters and is blocked by bob's Excruciator (7, unpreventable) and Goblin Piker (2). Only the 7 is dealt, one counter comes off, and nobody is asked an order.",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$myr"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Block": {
+          "$ex": [
+            "$myr"
+          ],
+          "$piker": [
+            "$myr"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            [
+              "$ex",
+              "$myr",
+              7
+            ]
+          ],
+          "of": "DamageDealt"
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Counters": {
+          "count": 1,
+          "kind": {
+            "type": "Shield"
+          },
+          "object": "$myr"
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    }
+  ]
+}

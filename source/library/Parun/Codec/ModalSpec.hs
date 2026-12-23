@@ -62,7 +62,7 @@ spec s = Spec.describe s "Parun.Codec.Modal" $ do
       ( Modal.MkModal
           ( Seq.singleton
               ( Mode.MkMode
-                  (Seq.singleton (Clause.MkClause Nothing Nothing Nothing Optionality.Mandatory Nothing (Seq.singleton (Effect.Attach (SlotName.MkSlotName (Text.pack "target"))))))
+                  (Seq.singleton (Clause.MkClause Nothing Nothing Nothing Optionality.Mandatory Nothing False (Seq.singleton (Effect.Attach (SlotName.MkSlotName (Text.pack "target"))))))
                   (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Creatures (Just (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)))))
               )
           )
@@ -89,7 +89,7 @@ spec s = Spec.describe s "Parun.Codec.Modal" $ do
           (Seq.singleton (Mode.MkMode Seq.empty (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Creatures Nothing))))
           (ModeSelection.ChooseExactly 1)
           ModeMemory.NoMemory
-          (Seq.singleton (Clause.MkClause Nothing Nothing Nothing Optionality.Mandatory Nothing (Seq.singleton (Effect.Attach (SlotName.MkSlotName (Text.pack "target"))))))
+          (Seq.singleton (Clause.MkClause Nothing Nothing Nothing Optionality.Mandatory Nothing False (Seq.singleton (Effect.Attach (SlotName.MkSlotName (Text.pack "target"))))))
       )
       " {\"modes\":[{\"targetSlots\":{\"target\":{\"pool\":{\"type\":\"Creatures\"}}}}],\"shared\":[{\"effects\":[{\"type\":\"Attach\",\"value\":\"target\"}]}]} "
   -- CR 700.2's non-modal payload is a single Mode: a modal PAYLOAD has at

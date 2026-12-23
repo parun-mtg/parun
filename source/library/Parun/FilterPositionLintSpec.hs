@@ -5057,6 +5057,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                                   PayGate.marks = Map.empty
                                 }
                           )
+                          False
                           (Seq.singleton (Effect.Sacrifice SacrificeEffect.MkSacrificeEffect {SacrificeEffect.ref = ObjectRef.InSlot slot, SacrificeEffect.sacrificer = Sacrificer.EffectController, SacrificeEffect.sacrificed = Nothing, SacrificeEffect.permanents = Nothing}))
                       )
                   )

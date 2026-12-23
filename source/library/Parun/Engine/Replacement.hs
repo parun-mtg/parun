@@ -482,7 +482,8 @@ collect affecting keeps sources floating =
                   },
               DamageR.rewrite = DamageRewrite.PreventAll,
               DamageR.riders = Seq.empty,
-              DamageR.optional = False
+              DamageR.optional = False,
+              DamageR.eachSource = False
             }
       -- CR 614.1: a replacement effect is not locked in ahead of time, so the
       -- printed "if" the installing clause carried is asked HERE rather than at
@@ -582,7 +583,8 @@ printedRider src you re = case re of
               PreventionRider.controller = controller,
               PreventionRider.source = src,
               PreventionRider.kind = Nothing,
-              PreventionRider.obligation = RiderObligation.Mandatory
+              PreventionRider.obligation = RiderObligation.Mandatory,
+              PreventionRider.eachSource = DamageR.eachSource damageR
             }
   _ -> Nothing
 
@@ -843,8 +845,8 @@ unspent rewrite = case rewrite of
   -- time is `ceilingLeft`'s, which Event.loop refuses at 0.
   DamageRewrite.PreventUpTo _ _ -> True
   DamageRewrite.PreventHalf _ -> True
-  -- CR 122.1c's prevention is spent by the COUNTER going away, not by a number on
-  -- the row: Projection.shieldOf mints it only while a counter is there, so a
+  -- CR 122.1c's prevention is spent by the COUNTER going away, once the batch is
+  -- settled (`shieldsApplied`), not by a number on the row: Projection.shieldOf mints it only while a counter is there, so a
   -- shield spent to nothing is gone from the gathered list rather than present and
   -- refused here.
   DamageRewrite.PreventRemovingShieldCounter -> True
@@ -924,7 +926,7 @@ applies viewOf grants gs event candidate = matchesPrinted viewOf gs event candid
 reaches :: [Projection.ControlGrant] -> GameState.GameState -> ProposedEvent.ProposedEvent -> ReplacementCandidate.ReplacementCandidate -> Bool
 reaches grants gs event candidate = case (reachOf gs candidate, ReplacementCandidate.effect candidate) of
   (Nothing, _) -> True
-  (Just _, ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _))
+  (Just _, ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _ _))
     | prevents rewrite || redirects rewrite -> True
   (Just you, _) ->
     let (objects, players) = affected event
@@ -1059,7 +1061,7 @@ matchesPrinted viewOf gs event candidate =
         -- CR 614.17's prohibition is asked HERE and not in an inert application,
         -- which is the asymmetry `redirectable` below derives: a redirection a
         -- card forbids is not applicable, so it never reaches CR 616.1's choice.
-        (ReplacementEffect.DamageR (DamageR.MkDamageR pat rewrite _ _), ProposedEvent.WouldDealDamage de) ->
+        (ReplacementEffect.DamageR (DamageR.MkDamageR pat rewrite _ _ _), ProposedEvent.WouldDealDamage de) ->
           matchesDamagePattern viewOf gs (candidateContext gs candidate) pat de
             && unspent rewrite
             && admitsRecipient src rewrite de
@@ -1561,9 +1563,9 @@ resizes gs candidate rewrite n = case rewrite of
 -- wildcard defaulting to True would silently apply such a rewrite always.
 --
 -- The GameState is `applies`' own, which for a CR 608.2f batch is the PRE-BATCH
--- board rather than the live one (see `applicable`). Immaterial today -- every
--- WouldEnter reaches here from Event.runEntry, which passes no `asOf` -- but a
--- batched entry would read the designation and the card off a frozen board.
+-- board rather than the live one (see `applicable`), but for a WouldEnter the
+-- live one with what left in the same event put back (Event.withDeparted), so
+-- the designation and the card are read live.
 admitsEntry :: GameState.GameState -> ObjectId.ObjectId -> EntryRewrite.EntryRewrite ability effect -> Bool
 admitsEntry gs oid rewrite = case rewrite of
   EntryRewrite.AsCopy _ -> True
@@ -2799,7 +2801,7 @@ readsApplier re = case re of
   -- is one prevention, the other order two. An OPTIONAL row reads it too:
   -- Event.apply asks the candidate's controller its "you may", ZoneChangeR's
   -- answer.
-  ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ optional) -> optional || computedAmount rewrite
+  ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ optional _) -> optional || computedAmount rewrite
   -- CR 701.19a acts on the creature being destroyed and names no player; an
   -- instead-effect, umbra armor's destruction of its Aura among them, runs as
   -- the row's controller (CR 109.5), GameLossR's answer, and so does a
@@ -3163,7 +3165,7 @@ readsSource effect = case effect of
   ReplacementEffect.EntryR (EntryR.MkEntryR matching (EntryRewrite.InOrder _ rewrites)) -> Foldable.any (readsSource . ReplacementEffect.EntryR . EntryR.MkEntryR matching) rewrites
   ReplacementEffect.EntryR {} -> False
   -- A computed scaling reads the source (computedScaling); nothing else here does.
-  ReplacementEffect.DamageR (DamageR.MkDamageR _ (DamageRewrite.Scale scaling) _ _) -> computedScaling scaling
+  ReplacementEffect.DamageR (DamageR.MkDamageR _ (DamageRewrite.Scale scaling) _ _ _) -> computedScaling scaling
   ReplacementEffect.DamageR {} -> False
   -- CR 702.89a's "destroy this Aura" and Crackling Emergence's "sacrifice this
   -- Aura" act on the row's own source, so two such Auras on one permanent leave
@@ -4398,9 +4400,21 @@ isRow floating active =
 --
 -- Only a prevention that prevented some damage spends the row: CR 609.7b /
 -- 615.12's shield preventing none is not used up, and `preventionBy` records
--- that application at 0. `consume` is a no-op for a row with no use count.
+-- that application at 0. `consume` is a no-op for a row with no use count. A
+-- shield counter comes off either way, so shieldsApplied answers those.
 spendPrevented :: [Prevention.Prevention] -> Game.Type.Game ()
 spendPrevented = Foldable.traverse_ (consume . Prevention.by) . filter (Foldable.any (Foldable.any (> 0)) . Prevention.amounts)
+
+-- CR 122.1c: the permanents whose shield counters' prevention effect a settled
+-- damage batch applied, inertly or not, each once however many events it met
+-- (docs/decisions/whether-one-shield-counter-covers-two-simultaneous-hits.md).
+shieldsApplied :: [Prevention.Prevention] -> Set.Set ObjectId.ObjectId
+shieldsApplied preventions = Set.fromList $ do
+  prevention <- preventions
+  CandidateId.OfPermanent permanent <- [Prevention.by prevention]
+  ReplacementEffect.DamageR damageR <- [PermanentCandidate.effect permanent]
+  Monad.guard (DamageR.rewrite damageR == DamageRewrite.PreventRemovingShieldCounter)
+  pure (PermanentCandidate.source permanent)
 
 -- CR 615.7: write back what is left of a shield after it prevented some damage,
 -- and drop the row entirely once nothing is -- a row that can prevent nothing is
@@ -4495,7 +4509,7 @@ remainingOf rewrite = case rewrite of
 -- no wildcard.
 partialCoverage :: GameState.GameState -> Allowances -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe Natural.Type.Natural
 partialCoverage gs allowances candidate event = case (ReplacementCandidate.effect candidate, event) of
-  (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _), ProposedEvent.WouldDealDamage de) -> case rewrite of
+  (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _ _), ProposedEvent.WouldDealDamage de) -> case rewrite of
     DamageRewrite.RedirectNext remaining dest ->
       let covered = min remaining (maybe (DamageEvent.amount de) mostOf (Map.lookup (ReplacementCandidate.identity candidate) allowances))
        in if Maybe.isJust (redirectDestination gs candidate de dest) && covered < DamageEvent.amount de
@@ -4671,10 +4685,10 @@ prevents rewrite = case rewrite of
   DamageRewrite.HealSourceFirst -> False
 
 -- CR 615.12: applied to damage that CAN'T be prevented, does this rewrite still
--- spend what `contestedResource` counts? The rule's middle and last sentences
--- disagree by rewrite, which is why this is not `prevents`: CR 122.1c's counter
--- is an ADDITIONAL effect and comes off either way ("any additional effects they
--- have will take place"), where CR 615.7's stored amount is an "existing damage
+-- spend what `allocations` or `contestedResource` counts? The rule's middle and
+-- last sentences disagree by rewrite, which is why this is not `prevents`: Rock
+-- Hydra's counters are an ADDITIONAL effect and come off either way ("any
+-- additional effects they have will take place"), where CR 615.7's stored amount is an "existing damage
 -- prevention shield" and is explicitly not reduced.
 --
 -- Must agree arm for arm with Parun.Engine.Event.Step.applyInertly, which is where the
@@ -4686,7 +4700,9 @@ prevents rewrite = case rewrite of
 -- build here.
 spentInertly :: Rewrite -> Bool
 spentInertly rewrite = case rewrite of
-  DamageRewrite.PreventRemovingShieldCounter -> True
+  -- CR 122.1c's counter comes off for the batch (`shieldsApplied`) rather than
+  -- for an event, so nothing contends for it.
+  DamageRewrite.PreventRemovingShieldCounter -> False
   -- Rock Hydra's ruling: the counters go for damage that can't be prevented.
   DamageRewrite.PreventRemovingCounters _ -> True
   DamageRewrite.PreventNext _ -> False
@@ -5042,7 +5058,7 @@ redirectable viewOf gs de = not (Foldable.any (\(src, pat) -> matchesDamagePatte
 -- `prevents`, which this delegates to.
 inertPrevention :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe Rewrite
 inertPrevention gs candidate event = case (ReplacementCandidate.effect candidate, event) of
-  (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _), ProposedEvent.WouldDealDamage de)
+  (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _ _), ProposedEvent.WouldDealDamage de)
     | prevents rewrite && not (preventable (Projection.viewsOf gs) gs de) ->
         Just rewrite
   _ -> Nothing
@@ -5064,6 +5080,9 @@ inertPrevention gs candidate event = case (ReplacementCandidate.effect candidate
 -- ask is not the one the classification was made against -- `applyInertly` has
 -- run in between.
 --
+-- What the event OFFERED is recorded beside it, which an inert application's
+-- rider still reads ("remove that many"; Parun.Types.Prevention.offered).
+--
 -- ZERO is therefore a load-bearing amount, and the two consumers in
 -- Parun.Engine.Damage read it differently. The CR 615.5 rider queue takes every
 -- entry, the rule owing the rider nothing about how much was prevented; CR
@@ -5076,7 +5095,7 @@ inertPrevention gs candidate event = case (ReplacementCandidate.effect candidate
 -- module carries is discharged by `prevents` above, which the guard delegates to.
 preventionBy :: Maybe Rewrite -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe ProposedEvent.ProposedEvent -> Maybe Prevention.Prevention
 preventionBy inert candidate before after = case (ReplacementCandidate.effect candidate, before) of
-  (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _), ProposedEvent.WouldDealDamage de)
+  (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _ _), ProposedEvent.WouldDealDamage de)
     | prevents rewrite ->
         let was = DamageEvent.amount de
             -- The event that did not happen prevented all of it (CR 615.6).
@@ -5100,6 +5119,7 @@ preventionBy inert candidate before after = case (ReplacementCandidate.effect ca
                       -- Zero on the CR 615.12 path, which `applyInertly` makes
                       -- exact: it hands the event back whole, so `now` is `was`.
                       Prevention.amounts = Map.singleton (DamageEvent.source de) (Map.singleton (DamageEvent.target de) (was - now)),
+                      Prevention.offered = Map.singleton (DamageEvent.source de) (Map.singleton (DamageEvent.target de) was),
                       -- CR 615.5's additional effect, carried out of the loop
                       -- so a caller that CAN run effects finds it. Copied, not
                       -- inspected: this module never asks what the rider is.
@@ -5168,9 +5188,9 @@ printedBy candidate = case candidate of
 -- some of the damage WAS prevented -- and a batch of only inert ones sums to 0,
 -- which Parun.Engine.Damage's record then leaves out.
 --
--- Only the AMOUNTS are summed. CR 615.5's rider is a property of the INSTANCE,
--- and the key already fixes the instance, so every entry merged here carries the
--- same rider and taking either side is taking the same value.
+-- Only the two amounts are summed. CR 615.5's rider is a property of the
+-- INSTANCE, and the key already fixes the instance, so every entry merged here
+-- carries the same rider and taking either side is taking the same value.
 --
 -- The SOURCE is not keyed on either: it is the OUTER key of the collapsed amount,
 -- beside the recipients within it, so one application covering two sources --
@@ -5183,28 +5203,25 @@ printedBy candidate = case candidate of
 -- was recorded" the one record holding both.
 groupPreventions :: [Prevention.Prevention] -> [Prevention.Prevention]
 groupPreventions ps =
-  let merge (a1, r1) (a2, _) = (Map.unionWith (Map.unionWith (+)) a1 a2, r1)
+  let merge (a1, o1, r1) (a2, o2, _) = (Map.unionWith (Map.unionWith (+)) a1 a2, Map.unionWith (Map.unionWith (+)) o1 o2, r1)
       keyed =
         Map.fromListWith
           merge
-          (fmap (\p -> (Prevention.by p, (Prevention.amounts p, Prevention.rider p))) ps)
-      rebuild (by, (amounts, rider)) =
-        Prevention.MkPrevention {Prevention.by = by, Prevention.amounts = amounts, Prevention.rider = rider}
+          (fmap (\p -> (Prevention.by p, (Prevention.amounts p, Prevention.offered p, Prevention.rider p))) ps)
+      rebuild (by, (amounts, offered, rider)) =
+        Prevention.MkPrevention {Prevention.by = by, Prevention.amounts = amounts, Prevention.offered = offered, Prevention.rider = rider}
    in fmap rebuild (Map.toAscList keyed)
 
 -- CR 615.7: when two or more applicable sources would deal damage to a shielded
 -- recipient at the same time, that recipient chooses which damage the shield
--- prevents. CR 101.4c generalizes it to every prevention a simultaneous batch can
--- exhaust -- CR 122.1c's shield counters are the second such shape -- since the
--- player owes both events a CR 616.1 choice and "if no order is specified, the
--- player chooses the order".
+-- prevents. CR 101.4c generalizes it to every row a simultaneous batch can
+-- exhaust, since the player owes both events a CR 616.1 choice and "if no order
+-- is specified, the player chooses the order".
 --
--- Asked as an ORDER over the contested events for the resources counted in
--- WHOLE EVENTS or applications -- CR 122.1c's shield counters, CR 614.3's use
--- count -- because a pick repeated is an order there: such a row covers a whole
--- event or none of it, which nobody may decline or divide. The countdowns
--- counted in POINTS are divisible, and `allocations` asks those as an
--- allocation instead.
+-- Asked as an ORDER over the contested events for a supply counted in
+-- applications -- what an "If you can't" row's effects draw on -- because a pick
+-- repeated is an order there. The countdowns counted in POINTS are divisible, and
+-- `allocations` asks those as an allocation instead.
 --
 -- CR 616.1's APNAP clause is honoured here too, and over the WHOLE batch rather
 -- than only over the shield questions: `byApnap` groups the batch by chooser
@@ -5531,7 +5548,7 @@ allocationSupply gs candidate rewrite = case rewrite of
 -- rewrites some other class of event.
 damageRewriteOf :: ReplacementCandidate.ReplacementCandidate -> Maybe Rewrite
 damageRewriteOf candidate = case ReplacementCandidate.effect candidate of
-  ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _) -> Just rewrite
+  ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _ _) -> Just rewrite
   _ -> Nothing
 
 -- The indexed batch entries one candidate admits, CR 615.12's filter included.
@@ -5581,7 +5598,7 @@ type Passage = (CandidateId.CandidateId, DamageEvent.DamageEvent)
 -- offers it, and Event.loop records it as applied (CR 614.5).
 ceilingLeft :: GameState.GameState -> Tally -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe Natural.Type.Natural
 ceilingLeft gs (earlier, _) candidate event = case (ReplacementCandidate.effect candidate, event) of
-  (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _), ProposedEvent.WouldDealDamage de) -> case rewrite of
+  (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _ _), ProposedEvent.WouldDealDamage de) -> case rewrite of
     DamageRewrite.PreventUpTo span_ quantity ->
       let ceiling_ = Integer.toNaturalSaturating (rowQuantity gs candidate quantity)
           recipients byRecipient = case span_ of
@@ -5618,7 +5635,7 @@ ceilingLeft gs (earlier, _) candidate event = case (ReplacementCandidate.effect 
 -- Just 0 is still offered: it prevents the whole event.
 floorLeft :: Tally -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe Natural.Type.Natural
 floorLeft (_, passed) candidate event = case (ReplacementCandidate.effect candidate, event) of
-  (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _), ProposedEvent.WouldDealDamage de) -> case rewrite of
+  (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _ _), ProposedEvent.WouldDealDamage de) -> case rewrite of
     DamageRewrite.PreventAllBut surviving ->
       let through =
             Foldable.sum
@@ -5669,7 +5686,7 @@ halfLeft rounding (earlier, passed) candidate de =
 -- elsewhere (Blood of the Martyr) was not let through, so it counts 0.
 passageBy :: ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe ProposedEvent.ProposedEvent -> Maybe Passage
 passageBy candidate before after = case (ReplacementCandidate.effect candidate, before) of
-  (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ optional), ProposedEvent.WouldDealDamage de)
+  (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ optional _), ProposedEvent.WouldDealDamage de)
     | tallied rewrite || takesWhole rewrite || optional ->
         Just (ReplacementCandidate.identity candidate, de {DamageEvent.amount = maybe 0 DamageEvent.amount (Monad.mfilter ((== DamageEvent.target de) . DamageEvent.target) (after >>= asDamageEvent))})
   _ -> Nothing
@@ -5833,16 +5850,15 @@ askOne batch (pid, positions) = do
           moved = Map.fromList (zip positions permuted)
       pure (fmap (\(i, e) -> Map.findWithDefault e i moved) (zip [0 ..] batch))
 
--- The batch positions one chooser's whole-event resources -- CR 122.1c's shield
--- counters, what an "If you can't" row's effects draw on -- have to be ordered
--- across, one entry per chooser, in CR 616.1's APNAP order.
+-- The batch positions one chooser's whole-event resources -- what an "If you
+-- can't" row's effects draw on -- have to be ordered across, one entry per
+-- chooser, in CR 616.1's APNAP order.
 --
 -- A resource is CONTESTED when it admits two or more of the batch's events (CR
 -- 615.7) and cannot cover all of them -- the comparison being made in the unit
--- its OWN rule counts, which `contestedResource` below supplies: whole events
--- for CR 122.1c's shield counters, runs for an "If you can't" row. One
--- large enough to cover the lot takes all of it whatever the order, so there is
--- nothing to ask.
+-- its OWN rule counts, which `contestedResource` below supplies. One large enough
+-- to cover the lot takes all of it whatever the order, so there is nothing to
+-- ask.
 --
 -- Several shields contribute ONE question per CHOOSER, over the union of what
 -- they contest: the order the batch is settled in is a single fact about the
@@ -5859,13 +5875,9 @@ askOne batch (pid, positions) = do
 -- a shortcut: a CR 615.7 shield prevents none of an unpreventable event and is
 -- not reduced by it, so every order of a batch of them leads to the same board
 -- and there is nothing for the shielded player to decide. `spentInertly` is where
--- that stops being true -- CR 122.1c's counter comes off whether or not the
--- damage could be prevented, so an unpreventable event competes for it exactly as
--- a preventable one does. Filtered per EVENT rather than per batch, so a batch
+-- that stops being true. Filtered per EVENT rather than per batch, so a batch
 -- mixing preventable and unpreventable damage still asks about the part the
--- shield's own resource is contested over -- which a narrowed clause reaches: an
--- Excruciator and an ordinary creature hitting one shielded permanent at once is
--- exactly that batch.
+-- shield's own resource is contested over.
 contested :: GameState.GameState -> [DamageThread] -> [(PlayerId.PlayerId, [Natural.Type.Natural])]
 contested gs threads =
   let indexed :: [(Natural.Type.Natural, DamageThread)]
@@ -5883,7 +5895,7 @@ contested gs threads =
       -- the rule's own unit: the pool is exhausted by everything it admits, not
       -- by one seat's share of it.
       contestedBy candidate = Maybe.fromMaybe [] $ do
-        (left, demand) <- contestedResource gs candidate
+        (left, demand) <- contestedResource candidate
         case hitsOf viewOf grants gs indexed candidate of
           hits@(_ : _ : _)
             | left < demand (fmap snd hits) ->
@@ -5904,25 +5916,23 @@ contested gs threads =
         (\(pid, positions) -> (pid, Set.toAscList (Set.fromList positions)))
         (List.sortOn (seatOf (Game.apnapOrder gs) . fst) (Map.toList merged))
 
--- CR 122.1c / 101.4c: a row that a batch can exhaust in WHOLE EVENTS or
--- applications, as the pair (what it has left, what a set of events would demand
--- of it). Nothing for an effect no batch can run out of, and Nothing for the two
--- countdowns counted in POINTS, which `allocations` divides instead.
+-- CR 101.4c: a row that a batch can exhaust in WHOLE EVENTS or applications, as
+-- the pair (what it has left, what a set of events would demand of it). Nothing
+-- for an effect no batch can run out of, and Nothing for the two countdowns
+-- counted in POINTS, which `allocations` divides instead.
 --
 -- The units are the rules' own and not interchangeable. CR 615.7's shield
 -- "counts only the amount of damage; the number of events or sources dealing it
 -- doesn't matter", so an ORDER cannot express its answer and `allocations`
--- asks it. CR 122.1c's pair prevents a whole event per counter whatever its
--- amount, so its unit is events -- and what it has left is a number on the
--- PERMANENT rather than on the row, which is why this reads the board.
+-- asks it.
 --
 -- A CLASSIFICATION of effects -- what SHAPE an effect has, never which effect it
 -- is -- in the same genre as bucketOf and readsApplier above. One arm per
 -- constructor, no wildcard, so a new rewrite a batch can exhaust breaks the
 -- build here rather than silently going unasked about.
-contestedResource :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> Maybe (Natural.Type.Natural, [DamageEvent.DamageEvent] -> Natural.Type.Natural)
-contestedResource gs candidate = case ReplacementCandidate.effect candidate of
-  ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _) -> case rewrite of
+contestedResource :: ReplacementCandidate.ReplacementCandidate -> Maybe (Natural.Type.Natural, [DamageEvent.DamageEvent] -> Natural.Type.Natural)
+contestedResource candidate = case ReplacementCandidate.effect candidate of
+  ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _ _) -> case rewrite of
     -- CR 615.7's own shield, and Harm's Way's counted redirection beside it
     -- ("Harm's Way will redirect just 2 of that damage ... You choose which 2
     -- damage is redirected" -- its Oracle rulings; the CR states the counted
@@ -5934,10 +5944,9 @@ contestedResource gs candidate = case ReplacementCandidate.effect candidate of
     DamageRewrite.RedirectNext _ _ -> Nothing
     -- Rock Hydra's counters go one per 1 damage, so `allocations` divides them.
     DamageRewrite.PreventRemovingCounters _ -> Nothing
-    -- CR 122.1c: one counter per application, so a batch of n events demands n
-    -- of them, and the permanent's counters are the supply.
-    DamageRewrite.PreventRemovingShieldCounter ->
-      Just (Projection.counterCount CounterKind.Shield (ReplacementCandidate.source candidate) gs, Int.toNaturalSaturating . Foldable.length)
+    -- CR 122.1c: one application covers every event of the batch for one counter
+    -- (`shieldsApplied`), so the order cannot matter.
+    DamageRewrite.PreventRemovingShieldCounter -> Nothing
     -- Fog is unlimited for its duration, so there is nothing to allocate: it
     -- prevents every event it admits and the order cannot matter.
     DamageRewrite.PreventAll -> Nothing

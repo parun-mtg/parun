@@ -878,7 +878,7 @@ engineOnlyArmOffends replacement = case replacement of
   -- "to you"), it just may not name one by id. The REWRITE's destination is the
   -- same split one field over -- DamageRewrite.RedirectMatching describes and is
   -- printed (Pariah), a Fixed DamageRewrite.Redirect names and is swept.
-  ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern rewrite _ _) ->
+  ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern rewrite _ _ _) ->
     Maybe.isJust (DamagePattern.whichRecipient damagePattern) || Maybe.isJust (DamagePattern.whichSource damagePattern) || engineMintedDamage rewrite
   -- CR 122.1c's destruction half is engine-minted for the same reason its damage
   -- half is, so the sweep reaches it through this arm rather than through a lint
@@ -1054,7 +1054,7 @@ oneUseDamageEffects :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbili
 oneUseDamageEffects effect = case effect of
   Effect.Replace replace
     | Replace.uses replace == Uses.Once,
-      ReplacementEffect.DamageR (DamageR.MkDamageR _ (DamageRewrite.RunEffects effects ifCant) _ _) <- Replace.effect replace ->
+      ReplacementEffect.DamageR (DamageR.MkDamageR _ (DamageRewrite.RunEffects effects ifCant) _ _ _) <- Replace.effect replace ->
         Foldable.toList (effects <> ifCant)
   _ -> []
 
@@ -1183,7 +1183,7 @@ isTurnUpR replacement = case replacement of
 -- that gains a riders field of its own must be classified here.
 riderWithoutPreventionOffends :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 riderWithoutPreventionOffends replacement = case replacement of
-  ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite riders _) -> not (Foldable.null riders) && not (preventsDamage rewrite)
+  ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite riders _ _) -> not (Foldable.null riders) && not (preventsDamage rewrite)
   ReplacementEffect.CounterR {} -> False
   ReplacementEffect.CounterLossR {} -> False
   -- CR 614.1a's "instead exile it and ...": a redirect's riders are part of
@@ -1221,7 +1221,7 @@ riderWithoutPreventionOffends replacement = case replacement of
 -- pool's optional row.
 optionalDamageOffends :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 optionalDamageOffends replacement = case replacement of
-  ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite riders optional) ->
+  ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite riders optional _) ->
     let actsUnasked = case rewrite of
           DamageRewrite.PreventNext _ -> True
           DamageRewrite.PreventRemovingShieldCounter -> True
@@ -2921,7 +2921,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         clauseFace gate optionality =
           (CardSpec.vanillaFace "Planted" CardSpec.instantLine)
             { Face.spell =
-                Mint.oneModeOf Map.empty (Seq.fromList [Mint.mandatory (Seq.singleton destruction), Clause.MkClause Nothing Nothing Nothing optionality gate Seq.empty])
+                Mint.oneModeOf Map.empty (Seq.fromList [Mint.mandatory (Seq.singleton destruction), Clause.MkClause Nothing Nothing Nothing optionality gate False Seq.empty])
             }
         payerFace ref = clauseFace (Just (PayGate.MkPayGate ref PayerGrouping.Severally (CostChoice.MkCostChoice (Cost.Type.MkCost Nothing [] :| [])) Nothing PayBranch.IfNotPaid PayObligation.Optional Nothing Nothing Nothing mempty)) Optionality.Mandatory
         askerFace ref = clauseFace Nothing (Optionality.Optional ref MayPass.AllSeatsFirst)
@@ -4591,23 +4591,23 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- which is the sweep's own input either way.
     let printed = CardSpec.cardReplacementEffects (S.combinedFace fog)
         bakeRecipient replacement = case replacement of
-          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern rewrite riders optional) ->
-            ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern {DamagePattern.whichRecipient = Just (Recipient.ToPlayer (PlayerId.MkPlayerId 1))} rewrite riders optional)
+          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern rewrite riders optional eachSource) ->
+            ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern {DamagePattern.whichRecipient = Just (Recipient.ToPlayer (PlayerId.MkPlayerId 1))} rewrite riders optional eachSource)
           other -> other
         bakeShield replacement = case replacement of
-          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders optional) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern (DamageRewrite.PreventNext 4) riders optional)
+          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders optional eachSource) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern (DamageRewrite.PreventNext 4) riders optional eachSource)
           other -> other
         bakeCounterShield replacement = case replacement of
-          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders optional) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern DamageRewrite.PreventRemovingShieldCounter riders optional)
+          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders optional eachSource) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern DamageRewrite.PreventRemovingShieldCounter riders optional eachSource)
           other -> other
         bakeRedirect replacement = case replacement of
-          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders optional) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern (DamageRewrite.Redirect (RedirectDestination.Fixed (Recipient.ToCreature (ObjectId.MkObjectId 7)))) riders optional)
+          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders optional eachSource) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern (DamageRewrite.Redirect (RedirectDestination.Fixed (Recipient.ToCreature (ObjectId.MkObjectId 7)))) riders optional eachSource)
           other -> other
         redirectToController replacement = case replacement of
-          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders optional) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern (DamageRewrite.Redirect (RedirectDestination.ControllerOf DamageDirection.DealtBy)) riders optional)
+          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders optional eachSource) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern (DamageRewrite.Redirect (RedirectDestination.ControllerOf DamageDirection.DealtBy)) riders optional eachSource)
           other -> other
         printRedirect replacement = case replacement of
-          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders optional) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern (DamageRewrite.RedirectMatching Filter.Type.IsHostOfSource) riders optional)
+          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders optional eachSource) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern (DamageRewrite.RedirectMatching Filter.Type.IsHostOfSource) riders optional eachSource)
           other -> other
     Spec.assertBool s (Foldable.any isDamageR printed) "setup: Fog prints a damage replacement to bake"
     Spec.assertBool s (not (Foldable.any engineOnlyOffends printed)) "the real Fog names no recipient and counts nothing"
@@ -4696,7 +4696,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     capridor <- S.printingOf s registry "Stormwild Capridor"
     let printed = CardSpec.cardReplacementEffects (S.combinedFace capridor)
         unprevent replacement = case replacement of
-          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders optional) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern (DamageRewrite.Scale (Scaling.Multiply 2)) riders optional)
+          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders optional eachSource) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern (DamageRewrite.Scale (Scaling.Multiply 2)) riders optional eachSource)
           other -> other
     Spec.assertBool s (Foldable.any hasRider printed) "setup: the Capridor prints a rider to move"
     Spec.assertBool s (not (Foldable.any riderWithoutPreventionOffends printed)) "the real Capridor hangs it off a prevention"
@@ -5887,8 +5887,8 @@ controllerOfDealtToOffends card =
       objectsOnly what who = Maybe.isJust what && Maybe.isNothing who
       rowOffends matching destination = toDamaged destination && not (objectsOnly (DamagePattern.whatRecipient matching) (DamagePattern.whoRecipient matching))
       replacementOffends replacement = case replacement of
-        ReplacementEffect.DamageR (DamageR.MkDamageR matching (DamageRewrite.Redirect destination) _ _) -> rowOffends matching destination
-        ReplacementEffect.DamageR (DamageR.MkDamageR matching (DamageRewrite.RedirectNext _ destination) _ _) -> rowOffends matching destination
+        ReplacementEffect.DamageR (DamageR.MkDamageR matching (DamageRewrite.Redirect destination) _ _ _) -> rowOffends matching destination
+        ReplacementEffect.DamageR (DamageR.MkDamageR matching (DamageRewrite.RedirectNext _ destination) _ _ _) -> rowOffends matching destination
         _ -> False
       effectOffends effect = case effect of
         Effect.RedirectDamage redirect ->

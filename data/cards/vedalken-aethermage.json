@@ -78,7 +78,7 @@
                       "value": "Sliver"
                     },
                     "pool": {
-                      "type": "Creatures"
+                      "type": "Permanents"
                     }
                   }
                 }

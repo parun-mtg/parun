@@ -28,3 +28,4 @@ codec effectCodec =
       <*> Fields.required "rewrite" (DamageRewrite.codec effectCodec) DamageR.rewrite
       <*> Fields.defaulted "riders" Seq.empty (Common.seq effectCodec) DamageR.riders
       <*> Fields.defaulted "optional" False Common.boolean DamageR.optional
+      <*> Fields.defaulted "eachSource" False Common.boolean DamageR.eachSource

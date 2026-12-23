@@ -28,17 +28,22 @@ import qualified Parun.Types.Recipient as Recipient
 -- RECIPIENT. CR 615.13 counts one application however many simultaneous events
 -- and sources it covered, so the sources are the outer KEYS rather than part of
 -- the grouping key (see Parun.Engine.Replacement.groupPreventions): Comeuppance
--- stopping two attackers at once is one prevention with two sources. A source's
--- inner sum is CR 615.5's "that much" for that source, since the rider runs once
--- per source (Parun.Engine.Resolve.Effect.runPreventionRider); the inner map keeps
--- the reading a trigger scoped to one recipient needs ("damage that would be
--- dealt to YOU", Selfless Squire). The CR 120.1 source and the recipient are both
--- read off the event as PROPOSED: rule 615.13 watches "damage that WOULD be dealt
--- [and] is prevented", so the event as offered is the one it describes, and the
--- CR 616.1 loop's own answer is the SURVIVING event, from which a caller cannot
--- tell a prevented 3 from an event that was never proposed. An entry may be 0:
--- CR 615.12's inert application is on this map at 0 so that its rider still
--- queues.
+-- stopping two attackers at once is one prevention with two sources, and its
+-- rider reads each one's share (Parun.Engine.Resolve.Effect.preventionRuns). The
+-- inner map keeps the reading a trigger scoped to one recipient needs ("damage
+-- that would be dealt to YOU", Selfless Squire). The CR 120.1 source and the
+-- recipient are both read off the event as PROPOSED: rule 615.13 watches "damage
+-- that WOULD be dealt [and] is prevented", so the event as offered is the one it
+-- describes, and the CR 616.1 loop's own answer is the SURVIVING event, from
+-- which a caller cannot tell a prevented 3 from an event that was never proposed.
+-- An entry may be 0: CR 615.12's inert application is on this map at 0 so that
+-- its rider still queues.
+--
+-- `offered` is the damage this instance was applied to, prevented or not, under
+-- the same keys: CR 615.5's "prevent that damage and remove that many", which CR
+-- 615.12 has happen in full for damage that can't be prevented (Polukranos,
+-- Unchained's ruling), where "for each 1 damage prevented this way" reads
+-- `amounts`.
 --
 -- `rider` is CR 615.5's additional effect, carried off the applying row so it
 -- outlives it -- a CR 615.7 shield spent to 0 is dropped in the very application
@@ -49,6 +54,7 @@ import qualified Parun.Types.Recipient as Recipient
 data Prevention = MkPrevention
   { by :: CandidateId.CandidateId,
     amounts :: Map.Map ObjectId.ObjectId (Map.Map Recipient.Recipient Natural.Natural),
+    offered :: Map.Map ObjectId.ObjectId (Map.Map Recipient.Recipient Natural.Natural),
     rider :: Maybe PreventionRider.PreventionRider
   }
   deriving (Eq, Ord, Show)

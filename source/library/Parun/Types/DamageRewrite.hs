@@ -91,16 +91,16 @@ data DamageRewrite effect
     -- minted rather than printed, and a rule's own removal is not a card's
     -- additional effect.
     --
-    -- Prevents the WHOLE event for one counter, whatever its amount: unlike CR
-    -- 615.7's PreventNext below, rule 122.1c counts events rather than damage, so
-    -- one shield counter covers one damage event of any size.
+    -- Prevents every simultaneous event for one counter, whatever the amount
+    -- (docs/decisions/whether-one-shield-counter-covers-two-simultaneous-hits.md),
+    -- unlike CR 615.7's PreventNext below, which counts damage.
     PreventRemovingShieldCounter
   | -- | CR 615.1a / Rock Hydra: the row's own permanent pays one counter of this
     -- kind for each 1 damage prevented, and pays it for damage that can't be
     -- prevented too (its ruling; CR 615.12).
     --
-    -- Not PreventRemovingShieldCounter: rule 122.1c counts events, which an
-    -- order divides, and this counts damage, which only a division can
+    -- Not PreventRemovingShieldCounter: that costs one counter however much is
+    -- prevented, and this counts damage, which has to be divided
     -- (Parun.Engine.Replacement.allocations;
     -- docs/decisions/whether-a-permanents-counters-are-divided-among-simultaneous-damage.md).
     PreventRemovingCounters (CounterKind.CounterKind Keyword.Keyword)
