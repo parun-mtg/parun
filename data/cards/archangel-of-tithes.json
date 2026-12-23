@@ -14,7 +14,13 @@
               ]
             }
           },
-          "scope": "ControllerAndPlaneswalkers",
+          "scope": {
+            "type": "Protecting",
+            "value": [
+              "OfPlayer",
+              "OfPlaneswalker"
+            ]
+          },
           "subject": {
             "type": "Matching",
             "value": {
