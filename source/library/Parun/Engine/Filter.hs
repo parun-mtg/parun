@@ -1634,9 +1634,10 @@ data Context = MkContext
     designee :: SoleDesignation.SoleDesignation -> Maybe PlayerId.PlayerId,
     -- CR 800.5 / 103.1: the players still in the game in seating order, each
     -- seated to the left of the one before and the first to the left of the
-    -- last, for ControllerRelation.Neighbor. Filled by contextIn, and cut to the
-    -- perspective's range by SourceContext.framedWith (CR 801.11); empty, every
-    -- Neighbor names nobody.
+    -- last, for ControllerRelation.Neighbor. Filled by contextIn, uncut
+    -- by range: what an out-of-range neighbor controls is itself out of range
+    -- (CR 801.2d), which the filter's reader cuts. Empty, every Neighbor names
+    -- nobody.
     seated :: [PlayerId.PlayerId],
     -- The player the surrounding effect is CURRENTLY BEING APPLIED TO, for the
     -- atom that asks (HeldByRecipient) --
@@ -2413,12 +2414,13 @@ neighborOfAnchor context neighbor anchor =
    in named >>= neighborOf (teams context) (seated context) neighbor
 
 -- | CR 800.5 / 103.1: the nearest player to one side of @from@ standing in the
--- neighbor's relation to them, over the seats given: the players still in the
--- game and in range (CR 801.11, Players.seats), in seating order. A departed
--- seat is passed over
+-- neighbor's relation to them, over the players still in the game in seating
+-- order. A departed seat is passed over
 -- (docs/decisions/whether-the-player-to-your-left-closes-up-over-a-seat-that-emptied.md),
 -- and so is one outside the relation
 -- (docs/decisions/whether-the-opponent-to-your-left-passes-over-a-teammate.md).
+-- One out of range is not, and the caller drops it
+-- (docs/decisions/whether-a-neighbor-out-of-range-is-passed-over.md).
 -- Nothing where @from@ is not seated, or nobody else stands in the relation.
 neighborOf :: Teams.Teams -> [PlayerId.PlayerId] -> Neighbor.Neighbor -> PlayerId.PlayerId -> Maybe PlayerId.PlayerId
 neighborOf roster seats neighbor from = case break (== from) seats of

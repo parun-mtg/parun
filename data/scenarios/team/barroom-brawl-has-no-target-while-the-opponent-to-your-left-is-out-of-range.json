@@ -72,8 +72,8 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 801.11: Barroom Brawl's opponent to your left is the nearest one in your range",
-  "note": "The board of barroom-brawl-passes-over-the-teammate-to-your-left at range 1. carol is out of alice's range, so the spell sees only dave, on alice's other side: alice may fight his creatures, and he is offered the copy.",
+  "description": "CR 801.4: Barroom Brawl has no second target while the opponent to your left is out of range",
+  "note": "The board of barroom-brawl-passes-over-the-teammate-to-your-left at range 1. The opponent to alice's left is carol, out of her range; dave, in range on alice's other side, does not stand in (docs/decisions/whether-a-neighbor-out-of-range-is-passed-over.md).",
   "timeline": [
     {
       "player": "alice",
@@ -94,7 +94,8 @@
       "turn": 1
     },
     {
-      "do": {
+      "player": "alice",
+      "refuse": {
         "Cast": {
           "object": "$brawl",
           "targetsBySlot": {
@@ -107,34 +108,6 @@
           }
         }
       },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "ChooseOptional": "Declines"
-      },
-      "player": "dave",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "check": {
-        "Count": {
-          "card": "Elvish Mystic",
-          "count": 0,
-          "player": "dave",
-          "zone": "Battlefield"
-        }
-      },
-      "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
     }
