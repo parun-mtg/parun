@@ -212,6 +212,7 @@
           "is": {
             "kind": "ChooseTargets",
             "offer": {
+              "source": "Lightning Helix#2",
               "slots": [
                 [
                   "target",
@@ -233,8 +234,7 @@
                     ]
                   ]
                 ]
-              ],
-              "source": "Lightning Helix#2"
+              ]
             }
           },
           "of": "Prompt"
