@@ -4,6 +4,7 @@ module Parun.Codec.EnteringTogether where
 
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
+import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Codec.CandidateId as CandidateId.Codec
 import qualified Parun.Codec.ObjectId as ObjectId.Codec
@@ -26,6 +27,7 @@ codec =
       <*> Fields.defaulted "minted" Seq.empty (Common.seq ObjectId.Codec.codec) EnteringTogether.minted
       <*> Fields.defaulted "substitutions" Map.empty (Common.keyedList substitution) EnteringTogether.substitutions
       <*> Fields.defaulted "creationOrder" Map.empty (Common.naturalMap PlayerId.Codec.codec (Common.seq CandidateId.Codec.codec)) EnteringTogether.creationOrder
+      <*> Fields.defaulted "creators" Set.empty (Common.set PlayerId.Codec.codec) EnteringTogether.creators
 
 -- | One row's answer, keyed by the row.
 substitution :: Codec.Codec (CandidateId.CandidateId, (OptionalDecision.OptionalDecision, Maybe ObjectId.ObjectId, Natural.Natural))

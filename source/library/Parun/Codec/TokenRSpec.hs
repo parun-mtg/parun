@@ -39,22 +39,38 @@ spec s = Spec.describe s "Parun.Codec.TokenR" $ do
       s
       codec
       ( TokenR.MkTokenR
-          { TokenR.matching = TokenPattern.MkTokenPattern {TokenPattern.whose = ControllerRelation.Related PlayerRelation.You, TokenPattern.whatToken = Filter.And [], TokenPattern.effectsOnly = False, TokenPattern.firstEachTurn = False},
+          { TokenR.matching = TokenPattern.MkTokenPattern {TokenPattern.creator = ControllerRelation.Related PlayerRelation.AnyPlayer, TokenPattern.whose = ControllerRelation.Related PlayerRelation.You, TokenPattern.whatToken = Filter.And [], TokenPattern.effectsOnly = False, TokenPattern.firstEachTurn = False},
             TokenR.scaling = Just (Scaling.Multiply 2),
             TokenR.plus = Nothing,
+            TokenR.underYourControl = False,
             TokenR.optional = False
           }
       )
       " {\"matching\":{\"whose\":{\"type\":\"You\"}},\"scaling\":{\"type\":\"Multiply\",\"value\":2}} "
+  -- CR 616.1b: Crafty Cutpurse takes the tokens an opponent would have.
+  Spec.it s "a change of control" $
+    Common.assertCodec
+      s
+      codec
+      ( TokenR.MkTokenR
+          { TokenR.matching = TokenPattern.MkTokenPattern {TokenPattern.creator = ControllerRelation.Related PlayerRelation.AnyPlayer, TokenPattern.whose = ControllerRelation.Related PlayerRelation.Opponent, TokenPattern.whatToken = Filter.And [], TokenPattern.effectsOnly = False, TokenPattern.firstEachTurn = False},
+            TokenR.scaling = Nothing,
+            TokenR.plus = Nothing,
+            TokenR.underYourControl = True,
+            TokenR.optional = False
+          }
+      )
+      " {\"matching\":{\"whose\":{\"type\":\"Opponent\"}},\"underYourControl\":true} "
   -- CR 614.1a: Queen Allenal of Ruadach appends a token and scales nothing.
   Spec.it s "an append with no scaling" $
     Common.assertCodec
       s
       codec
       ( TokenR.MkTokenR
-          { TokenR.matching = TokenPattern.MkTokenPattern {TokenPattern.whose = ControllerRelation.Related PlayerRelation.You, TokenPattern.whatToken = Filter.HasCardType CardType.Creature, TokenPattern.effectsOnly = False, TokenPattern.firstEachTurn = False},
+          { TokenR.matching = TokenPattern.MkTokenPattern {TokenPattern.creator = ControllerRelation.Related PlayerRelation.AnyPlayer, TokenPattern.whose = ControllerRelation.Related PlayerRelation.You, TokenPattern.whatToken = Filter.HasCardType CardType.Creature, TokenPattern.effectsOnly = False, TokenPattern.firstEachTurn = False},
             TokenR.scaling = Nothing,
             TokenR.plus = Just (TokenPlus.One soldier),
+            TokenR.underYourControl = False,
             TokenR.optional = False
           }
       )
@@ -65,9 +81,10 @@ spec s = Spec.describe s "Parun.Codec.TokenR" $ do
       s
       codec
       ( TokenR.MkTokenR
-          { TokenR.matching = TokenPattern.MkTokenPattern {TokenPattern.whose = ControllerRelation.Related PlayerRelation.You, TokenPattern.whatToken = Filter.And [], TokenPattern.effectsOnly = False, TokenPattern.firstEachTurn = False},
+          { TokenR.matching = TokenPattern.MkTokenPattern {TokenPattern.creator = ControllerRelation.Related PlayerRelation.AnyPlayer, TokenPattern.whose = ControllerRelation.Related PlayerRelation.You, TokenPattern.whatToken = Filter.And [], TokenPattern.effectsOnly = False, TokenPattern.firstEachTurn = False},
             TokenR.scaling = Nothing,
             TokenR.plus = Just (TokenPlus.ThatMany soldier),
+            TokenR.underYourControl = False,
             TokenR.optional = False
           }
       )
@@ -78,9 +95,10 @@ spec s = Spec.describe s "Parun.Codec.TokenR" $ do
       s
       codec
       ( TokenR.MkTokenR
-          { TokenR.matching = TokenPattern.MkTokenPattern {TokenPattern.whose = ControllerRelation.Related PlayerRelation.You, TokenPattern.whatToken = Filter.HasCardType CardType.Artifact, TokenPattern.effectsOnly = False, TokenPattern.firstEachTurn = False},
+          { TokenR.matching = TokenPattern.MkTokenPattern {TokenPattern.creator = ControllerRelation.Related PlayerRelation.AnyPlayer, TokenPattern.whose = ControllerRelation.Related PlayerRelation.You, TokenPattern.whatToken = Filter.HasCardType CardType.Artifact, TokenPattern.effectsOnly = False, TokenPattern.firstEachTurn = False},
             TokenR.scaling = Nothing,
             TokenR.plus = Just (TokenPlus.Instead (TokenKinds.OneOf (soldier :| []))),
+            TokenR.underYourControl = False,
             TokenR.optional = False
           }
       )
@@ -91,9 +109,10 @@ spec s = Spec.describe s "Parun.Codec.TokenR" $ do
       s
       codec
       ( TokenR.MkTokenR
-          { TokenR.matching = TokenPattern.MkTokenPattern {TokenPattern.whose = ControllerRelation.Related PlayerRelation.You, TokenPattern.whatToken = Filter.HasCardType CardType.Artifact, TokenPattern.effectsOnly = False, TokenPattern.firstEachTurn = False},
+          { TokenR.matching = TokenPattern.MkTokenPattern {TokenPattern.creator = ControllerRelation.Related PlayerRelation.AnyPlayer, TokenPattern.whose = ControllerRelation.Related PlayerRelation.You, TokenPattern.whatToken = Filter.HasCardType CardType.Artifact, TokenPattern.effectsOnly = False, TokenPattern.firstEachTurn = False},
             TokenR.scaling = Nothing,
             TokenR.plus = Just (TokenPlus.Instead (TokenKinds.EachOf (soldier :| []))),
+            TokenR.underYourControl = False,
             TokenR.optional = False
           }
       )
@@ -104,9 +123,10 @@ spec s = Spec.describe s "Parun.Codec.TokenR" $ do
       s
       codec
       ( TokenR.MkTokenR
-          { TokenR.matching = TokenPattern.MkTokenPattern {TokenPattern.whose = ControllerRelation.Related PlayerRelation.You, TokenPattern.whatToken = Filter.And [], TokenPattern.effectsOnly = False, TokenPattern.firstEachTurn = True},
+          { TokenR.matching = TokenPattern.MkTokenPattern {TokenPattern.creator = ControllerRelation.Related PlayerRelation.AnyPlayer, TokenPattern.whose = ControllerRelation.Related PlayerRelation.You, TokenPattern.whatToken = Filter.And [], TokenPattern.effectsOnly = False, TokenPattern.firstEachTurn = True},
             TokenR.scaling = Nothing,
             TokenR.plus = Just (TokenPlus.InsteadCopies (Filter.HasCardType CardType.Creature)),
+            TokenR.underYourControl = False,
             TokenR.optional = True
           }
       )

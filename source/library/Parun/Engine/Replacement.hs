@@ -948,7 +948,7 @@ affected event = case event of
   ProposedEvent.WouldPutCounters _ oid _ -> ([oid], [])
   ProposedEvent.WouldLoseCountersToDamage oid _ _ -> ([oid], [])
   ProposedEvent.WouldPutPlayerCounters _ pid _ -> ([], [pid])
-  ProposedEvent.WouldCreateTokens pid _ -> ([], [pid])
+  ProposedEvent.WouldCreateTokens _ controller _ -> ([], [controller])
   ProposedEvent.WouldBeginPhase _ pid -> ([], [pid])
   ProposedEvent.WouldTurnFaceUp oid _ -> ([oid], [])
   ProposedEvent.WouldBecomeAttached oid -> ([oid], [])
@@ -1112,15 +1112,19 @@ matchesPrinted viewOf gs event candidate =
             && matchesController gs candidate (CounterPattern.whose pat) oid
             && matchesFiltered viewOf gs candidate (CounterPattern.onWhat pat) oid
             && (src /= oid || Filter.confinedToSource (CounterPattern.onWhat pat))
-        -- CR 109.5: "under YOUR control" -- the tokens' controller against the
-        -- candidate's "you". No producer today names an opponent here.
+        -- CR 109.5 / 111.2: "under YOUR control" and "if YOU would create" --
+        -- the tokens' controller and their creator, each against the
+        -- candidate's "you". The scenario
+        -- crafty-cutpurse-leaves-the-opponent-the-creator-for-if-you-would-create
+        -- proves the two apart.
         --
         -- And WHAT is being created (Queen Allenal of Ruadach's "creature
         -- tokens"): "one or more" is ANY lot matching, each judged off what the
         -- creating effect gives its token (CR 111.3) since none is minted yet.
         -- An effects-only row skips a cost's lot (reachesLot).
-        (ReplacementEffect.TokenR (TokenR.MkTokenR pat _ _ _), ProposedEvent.WouldCreateTokens pid lots) ->
-          matchesPlayer gs candidate (TokenPattern.whose pat) pid
+        (ReplacementEffect.TokenR (TokenR.MkTokenR pat _ _ _ _), ProposedEvent.WouldCreateTokens creator controller lots) ->
+          matchesPlayer gs candidate (TokenPattern.creator pat) creator
+            && matchesPlayer gs candidate (TokenPattern.whose pat) controller
             -- CR 614.1a's "the first time ... each turn" (Mirrormind Crown): any
             -- earlier creation of the player's spends it, one the row declined,
             -- was not there for or that created nothing included (Esix, Fractal
@@ -1130,8 +1134,8 @@ matchesPrinted viewOf gs event candidate =
             -- is still its first time. The scenario
             -- mirrormind-crown-under-hallowed-moonlight-reaches-every-token-of-multiversal-incursion
             -- proves it.
-            && not (TokenPattern.firstEachTurn pat && Game.wouldCreateTokensThisTurn pid gs)
-            && Foldable.any (\lot -> reachesLot pat lot && matchesTokenLot gs (candidateContext gs candidate) (TokenPattern.whatToken pat) pid lot) lots
+            && not (TokenPattern.firstEachTurn pat && Game.wouldCreateTokensThisTurn creator gs)
+            && Foldable.any (\lot -> reachesLot pat lot && matchesTokenLot gs (candidateContext gs candidate) (TokenPattern.whatToken pat) controller lot) lots
         -- CR 614.1b / 500.11: a skip intercepts a step, phase or turn
         -- BEGINNING, and names exactly which one -- and, for a player-scoped
         -- skip, whose.
@@ -2331,8 +2335,8 @@ reachesLot pat lot = not (TokenPattern.effectsOnly pat) || TokenLot.byEffect lot
 
 -- A lot's token is judged off the characteristics the creating effect gives it
 -- (CR 111.3) -- its given text, or for CR 707.1's copy token the copiable values
--- it takes (CR 707.2). The controller is the event's player (CR 111.2), which is
--- what lets a lot say "under your control" on the Filter axis too.
+-- it takes (CR 707.2). The controller is the one the event would create it
+-- under, which is what lets a lot say "under your control" on the Filter axis too.
 --
 -- NOT as it would exist on the battlefield: CR 614.12 reads that for the
 -- replacements of CR 614.1c-d, which modify how a permanent enters, and a token
@@ -2567,7 +2571,9 @@ bucketOfEffect re = case re of
   ReplacementEffect.DestructionR _ -> ReplacementBucket.Other
   ReplacementEffect.CounterR {} -> ReplacementBucket.Other
   ReplacementEffect.CounterLossR {} -> ReplacementBucket.Other
-  ReplacementEffect.TokenR {} -> ReplacementBucket.Other
+  ReplacementEffect.TokenR r
+    | TokenR.underYourControl r -> ReplacementBucket.ControlOnEntry
+    | otherwise -> ReplacementBucket.Other
   -- CR 616.1b-d are all about entering the battlefield; turning face up is not,
   -- so CR 616.1e -- for the copy rewrite too, since CR 616.1c's copy is one made
   -- "as it enters the battlefield".
@@ -2813,8 +2819,10 @@ readsApplier re = case re of
   -- created FOR rides the EVENT, not the candidate, so Doubling Season doubles
   -- the same player's tokens whoever's row applies, CounterR's answer.
   -- CR 109.5: an optional row asks its controller, and a copying one reads
-  -- its Filter against the candidate's Context (copiesPermanent).
-  ReplacementEffect.TokenR r -> Foldable.any computedScaling (TokenR.scaling r) || TokenR.optional r || copiesPermanent r
+  -- its Filter against the candidate's Context (copiesPermanent). CR 616.1b:
+  -- one taking control hands the tokens to its controller, UnderControlOf's
+  -- answer.
+  ReplacementEffect.TokenR r -> Foldable.any computedScaling (TokenR.scaling r) || TokenR.optional r || TokenR.underYourControl r || copiesPermanent r
   -- CR 702.37b via CR 614.1e: the counter kind and count are the effect's own
   -- fields and they land on the object the event already named, which is
   -- WithCounters' answer one event class over. The inner sum is cased so each
@@ -3987,7 +3995,7 @@ affectedChooserOf gs event = case event of
   -- CR 616.1's affected player is the one the event happens to, which for a
   -- counter put on a PLAYER is that player -- not the one putting it.
   ProposedEvent.WouldPutPlayerCounters _ pid _ -> Just pid
-  ProposedEvent.WouldCreateTokens pid _ -> Just pid
+  ProposedEvent.WouldCreateTokens _ controller _ -> Just controller
   -- CR 616.1's "affected player": a step, phase or turn beginning affects no
   -- object, so the player whose turn it is chooses among applicable skips.
   ProposedEvent.WouldBeginPhase _ pid -> Just pid
@@ -6343,9 +6351,9 @@ asLifeGain event = case event of
   ProposedEvent.WouldCounter {} -> Nothing
   ProposedEvent.WouldPlaneswalk {} -> Nothing
 
-asTokens :: ProposedEvent.ProposedEvent -> Maybe (PlayerId.PlayerId, Seq.Seq TokenLot.TokenLot)
+asTokens :: ProposedEvent.ProposedEvent -> Maybe (PlayerId.PlayerId, PlayerId.PlayerId, Seq.Seq TokenLot.TokenLot)
 asTokens event = case event of
-  ProposedEvent.WouldCreateTokens pid lots -> Just (pid, lots)
+  ProposedEvent.WouldCreateTokens creator controller lots -> Just (creator, controller, lots)
   ProposedEvent.WouldChangeZone {} -> Nothing
   ProposedEvent.WouldEnter _ -> Nothing
   ProposedEvent.WouldDealDamage _ -> Nothing

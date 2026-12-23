@@ -22,7 +22,8 @@ codec :: Codec.Codec TokenPattern.TokenPattern
 codec =
   Fields.object $
     TokenPattern.MkTokenPattern
-      <$> Fields.defaulted "whose" defaultWhose ControllerRelation.codec TokenPattern.whose
+      <$> Fields.defaulted "creator" defaultWhose ControllerRelation.codec TokenPattern.creator
+      <*> Fields.defaulted "whose" defaultWhose ControllerRelation.codec TokenPattern.whose
       -- CR 111.1: elided is ANY token -- Doubling Season's "one or more tokens".
       <*> Fields.defaulted "whatToken" (Filter.And []) (Filter.codec Keyword.codec) TokenPattern.whatToken
       <*> Fields.defaulted "effectsOnly" False Common.boolean TokenPattern.effectsOnly

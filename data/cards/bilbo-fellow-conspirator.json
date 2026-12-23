@@ -26,16 +26,16 @@
             "type": "TokenR",
             "value": {
               "matching": {
+                "creator": {
+                  "type": "You"
+                },
                 "whatToken": {
                   "type": "HasSubtype",
                   "value": "Food"
-                },
-                "whose": {
-                  "type": "You"
                 }
               },
               "plus": {
-                "type": "One",
+                "type": "ThatMany",
                 "value": {
                   "faces": [
                     {

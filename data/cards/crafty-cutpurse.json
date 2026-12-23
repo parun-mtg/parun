@@ -48,27 +48,14 @@
                             "type": "UntilEndOfTurn"
                           },
                           "effect": {
-                            "type": "EntryR",
+                            "type": "TokenR",
                             "value": {
                               "matching": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "IsToken"
-                                  },
-                                  {
-                                    "type": "HeldBy",
-                                    "value": {
-                                      "holder": "Controller",
-                                      "relation": "Opponent"
-                                    }
-                                  }
-                                ]
+                                "whose": {
+                                  "type": "Opponent"
+                                }
                               },
-                              "rewrite": {
-                                "type": "UnderControlOf",
-                                "value": "You"
-                              }
+                              "underYourControl": true
                             }
                           },
                           "origin": "Other",

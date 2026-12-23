@@ -96,12 +96,12 @@
             "type": "TokenR",
             "value": {
               "matching": {
+                "creator": {
+                  "type": "You"
+                },
                 "whatToken": {
                   "type": "HasCardType",
                   "value": "Artifact"
-                },
-                "whose": {
-                  "type": "You"
                 }
               },
               "plus": {
