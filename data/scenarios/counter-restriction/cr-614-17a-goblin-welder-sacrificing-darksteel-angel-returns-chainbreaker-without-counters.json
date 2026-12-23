@@ -1,0 +1,96 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Goblin Welder",
+            "label": "welder",
+            "ready": true
+          },
+          {
+            "card": "Darksteel Angel",
+            "label": "angel"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Chainbreaker",
+            "label": "card"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 614.17a Goblin Welder sacrificing Darksteel Angel returns Chainbreaker without counters",
+  "final": [
+    {
+      "PowerToughness": {
+        "object": "Chainbreaker",
+        "power": 3,
+        "toughness": 3
+      }
+    },
+    {
+      "Count": {
+        "card": "Darksteel Angel",
+        "count": 1,
+        "player": "alice",
+        "zone": "Graveyard"
+      }
+    }
+  ],
+  "note": "The sacrifice and the return are one event, so the Angel's \"can't have -1/-1 counters put on them\" existed before it, and Chainbreaker is a creature alice controls as it would exist (CR 614.17d).",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "object": "$welder"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

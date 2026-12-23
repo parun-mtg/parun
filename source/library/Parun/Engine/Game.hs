@@ -78,6 +78,8 @@ import qualified Parun.Types.DiscardCause as DiscardCause
 import qualified Parun.Types.DiscardWay as DiscardWay
 import qualified Parun.Types.Discarded as Discarded
 import qualified Parun.Types.DrawKind as DrawKind
+import qualified Parun.Types.EnclosingEvent as EnclosingEvent
+import qualified Parun.Types.EnteringTogether as EnteringTogether
 import qualified Parun.Types.EntryOrigin as EntryOrigin
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.ExileLink as ExileLink
@@ -1524,6 +1526,52 @@ arrivingUnder under oid gs = case lookupObject oid gs of
             arrived = obj {Object.zone = Zone.Battlefield, Object.enteredUnder = under}
          in insertIntoZone Zone.Battlefield LibraryPosition.defaultValue (Object.owner obj) oid left {GameState.objects = Map.insert oid arrived (GameState.objects left)}
   _ -> gs
+
+-- CR 608.2f / 614.4 / 614.17a: the live board with the permanents an earlier
+-- instruction of the event under way took off the battlefield
+-- (EnclosingEvent.departed) put back: their effects existed before the event, so
+-- an entry it contains is subject to them. Nothing where there are none. What a
+-- batch mate's own entry takes (devour) is not among them, each member's
+-- replacements being applied in turn (CR 616.1g). The scenarios
+-- goblin-welder-sacrificing-orb-of-dreams-returns-an-artifact-tapped and
+-- goblin-welder-sacrificing-an-animated-worms-of-the-earth-returns-no-artifact-land
+-- prove it.
+withDeparted :: GameState.GameState -> Maybe GameState.GameState
+withDeparted gs = do
+  enclosing <- Snapshots.enclosingEvent (GameState.snapshots gs)
+  let departed = EnclosingEvent.departed enclosing
+  Monad.guard (not (Set.null departed))
+  pure
+    gs
+      { GameState.battlefield = Set.union departed (GameState.battlefield gs),
+        GameState.objects = Map.union (GameState.objects gs) (Map.restrictKeys (GameState.objects (EnclosingEvent.board enclosing)) departed)
+      }
+
+-- CR 614.12a / 614.17a: the board what an entry asks is judged on while its
+-- loop runs: withDeparted's, the live one where nothing departed or nothing is
+-- entering. The cr-614-17a-goblin-welder-* scenarios prove it.
+entryBoard :: GameState.GameState -> GameState.GameState
+entryBoard gs
+  | Map.null (Scratch.enteringSubjects (GameState.scratch gs)) = gs
+  | otherwise = Maybe.fromMaybe gs (withDeparted gs)
+
+-- CR 608.2f / 614.12: what enters beside `oid`: the `given` siblings, and
+-- inside one action (Parun.Engine.Event.Record.together) what an EARLIER call
+-- put onto the battlefield -- Ornate Imitations' later numbers and Mirror
+-- Match's later tokens. Parun.RestampSpec's Tayam boards prove both.
+entryBatch :: Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Set.Set ObjectId.ObjectId
+entryBatch given oid gs =
+  Set.delete oid (given <> foldMap (Set.fromList . Foldable.toList . EnteringTogether.arrivals) (Scratch.enteringTogether (GameState.scratch gs)))
+
+-- CR 614.12 / 614.17d: `gs` with `oid` entering beside `batch`, from
+-- `origin` if anywhere: materialized, but not on the battlefield yet
+-- (Scratch.enteringBeside, Scratch.enteringSubjects). INSERTED among the
+-- subjects rather than written, so a nested entry leaves the outer subject
+-- uncountable too.
+amidEntry :: Maybe EntryOrigin.EntryOrigin -> Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+amidEntry origin batch oid gs =
+  let scratch = GameState.scratch gs
+   in gs {GameState.scratch = scratch {Scratch.enteringBeside = batch, Scratch.enteringSubjects = Map.insert oid origin (Scratch.enteringSubjects scratch)}}
 
 removeFromZones :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 removeFromZones oid gs =

@@ -1,0 +1,118 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Goblin Welder",
+            "label": "welder",
+            "ready": true
+          },
+          {
+            "card": "Ornithopter",
+            "label": "thopter"
+          },
+          {
+            "attached": "thopter",
+            "card": "Assault Suit",
+            "label": "suit"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Caprichrome",
+            "label": "card"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 614.17a Goblin Welder sacrificing Assault Suit lets Caprichrome devour nothing the Suit equipped",
+  "final": [
+    {
+      "Count": {
+        "card": "Ornithopter",
+        "count": 1,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    },
+    {
+      "Count": {
+        "card": "Caprichrome",
+        "count": 1,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    },
+    {
+      "Count": {
+        "card": "Assault Suit",
+        "count": 1,
+        "player": "alice",
+        "zone": "Graveyard"
+      }
+    }
+  ],
+  "note": "Assault Suit's \"can't be sacrificed\" existed before the one event Caprichrome enters in (CR 614.17a), so Ornithopter, the only other artifact, is not offered to devour artifact and nothing is asked.",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "object": "$welder",
+          "targetsBySlot": {
+            "artifact": [
+              "$suit"
+            ],
+            "artifactCard": [
+              "$card"
+            ]
+          }
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

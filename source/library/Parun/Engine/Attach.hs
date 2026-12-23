@@ -371,13 +371,14 @@ showingFace shown subject gs = case shown of
 
 -- CR 608.2f / 303.4f: can a permanent of a group entering together be enchanted
 -- by a member's entry, on the live board `gs`? Not one of the group's own: an
--- arrival (`batch`), a member still to move (Scratch.enteringPending) or the
--- card one was (CR 400.7), which the board the group began on still holds.
+-- arrival (`batch`) or the entering permanent itself (Scratch.enteringSubjects),
+-- a member still to move (Scratch.enteringPending) or the card one was (CR
+-- 400.7), which the board the group began on still holds.
 -- docs/decisions/whether-animate-dead-can-enchant-a-creature-card-returning-beside-it.md.
 hostStands :: Set.Set ObjectId.ObjectId -> GameState.GameState -> Recipient.Recipient -> Bool
 hostStands batch gs host = case Recipient.objectOf host of
   Nothing -> True
-  Just oid -> Set.notMember oid batch && Map.notMember oid (Scratch.enteringPending (GameState.scratch gs)) && Maybe.isJust (Game.lookupObject oid gs)
+  Just oid -> Set.notMember oid batch && Map.notMember oid (Scratch.enteringSubjects (GameState.scratch gs)) && Map.notMember oid (Scratch.enteringPending (GameState.scratch gs)) && Maybe.isJust (Game.lookupObject oid gs)
 
 -- CR 303.4f's choice over entryHostsFor's offer, made by `chooser`, the player
 -- the Aura enters under.

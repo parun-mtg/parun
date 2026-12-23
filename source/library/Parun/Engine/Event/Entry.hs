@@ -115,9 +115,10 @@ unlinkLostPayments oid gs = case Game.lookupObject oid gs of
 -- the loop stamped lives.
 --
 -- Answers False for CR 303.4g, nothing legal to enchant; the caller unmakes the
--- entry. MINUS `batch` and Scratch.enteringSubjects for the EntersAttachedTo
--- arm's reason: a permanent entering beside this one is not on the battlefield
--- when the choice is made. Parun.CopySpec's Curse of Death's Hold case proves
+-- entry. MINUS what enters or leaves beside it (Attach.hostStands), proved by the
+-- scenario
+-- aura/cr-303-4g-a-copy-of-animate-dead-returned-before-the-only-creature-card-stays-in-the-graveyard.
+-- Parun.CopySpec's Curse of Death's Hold case proves
 -- the player half (CR 702.5d).
 seatEnteringAura :: Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game Bool
 seatEnteringAura batch oid = do
@@ -125,13 +126,12 @@ seatEnteringAura batch oid = do
   let unattached = Maybe.isNothing (Game.lookupObject oid gs >>= Object.attachedTo)
   case Projection.controllerOf oid gs of
     Just controller | unattached && Set.member Subtype.Aura (Projection.subtypesOf oid gs) -> do
-      let entering h = Set.member h batch || Map.member h (Scratch.enteringSubjects (GameState.scratch gs))
-          -- CR 608.2f: nor is what entered beside this one attached yet. Proved
+      let -- CR 608.2f: nor is what entered beside this one attached yet. Proved
           -- by the scenario
           -- aura/cr-303-4f-a-copy-of-daybreak-coronet-cannot-enchant-what-only-a-returning-aura-enchants.
           unarrived = Foldable.foldr (Map.adjust (\o -> o {Object.attachedTo = Nothing})) (GameState.objects gs) batch
           board = gs {GameState.battlefield = Set.difference (GameState.battlefield gs) batch, GameState.objects = unarrived}
-          hosts = filter (not . maybe False entering . Recipient.objectOf) (Attach.entryHostsFor controller oid board)
+          hosts = filter (Attach.hostStands batch gs) (Attach.entryHostsFor controller oid board)
       chosen <- Attach.chooseEntryHost controller oid hosts
       -- THE TAG the enchant slot produced, for changeZoneAttaching's reason:
       -- Sba.stillLegalEnchant compares the (pool, tag) pair.

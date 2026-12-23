@@ -30,6 +30,7 @@ module Parun.Engine.CounterRestriction where
 
 import qualified Data.Foldable as Foldable
 import qualified Data.Set as Set
+import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Projection
 import qualified Parun.Engine.Projection.View as Projection
@@ -57,8 +58,10 @@ import qualified Parun.Types.RuleAbilities as RuleAbilities
 -- property of the individual placement, and both callers hold exactly one
 -- placement.
 prohibited :: ObjectId.ObjectId -> CounterKind.CounterKind Keyword.Keyword -> GameState.GameState -> Bool
-prohibited oid kind gs =
-  let setEffs = Projection.setLandSubtypeEffects gs
+prohibited oid kind live =
+  let -- CR 614.17a: with what left in the event `oid` is entering in.
+      gs = Game.entryBoard live
+      setEffs = Projection.setLandSubtypeEffects gs
       removed = Projection.abilityRemoval gs
       -- The object's projection and the grant walk, taken once for every
       -- source rather than once per source; both unforced until some

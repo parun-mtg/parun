@@ -5250,8 +5250,10 @@ prohibitsGainingLife pid gs = Foldable.any (\member -> forbids (== ForbiddenAct.
 -- permission, so a second changes no answer and CR 613.11's timestamp order has
 -- nothing to order. Read LIVE through `applying` (CR 604.2).
 forbids :: (ForbiddenAct.ForbiddenAct -> Bool) -> PlayerId.PlayerId -> GameState.GameState -> Bool
-forbids reaches pid gs =
-  let prohibits effect = case effect of
+forbids reaches pid live =
+  let -- CR 614.17a: with what left in the event an entry under way is in.
+      gs = Game.entryBoard live
+      prohibits effect = case effect of
         PlayerEffect.Cant forbidden -> reaches forbidden
         -- Every other arm is about casting, playing, targeting, countering,
         -- searching, paying, keeping mana, rule 702 protection or how a coin

@@ -1,0 +1,103 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Goblin Welder",
+            "label": "welder",
+            "ready": true
+          },
+          {
+            "card": "Platinum Emperion",
+            "label": "emperion"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Phyrexian Processor",
+            "label": "card"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 614.17a Goblin Welder sacrificing Platinum Emperion lets no life be paid",
+  "final": [
+    {
+      "Count": {
+        "card": "Phyrexian Processor",
+        "count": 1,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    },
+    {
+      "Count": {
+        "card": "Platinum Emperion",
+        "count": 1,
+        "player": "alice",
+        "zone": "Graveyard"
+      }
+    },
+    {
+      "Life": {
+        "life": 20,
+        "player": "alice"
+      }
+    }
+  ],
+  "note": "The Emperion's \"your life total can't change\" existed before the one event, so only 0 life can be paid (CR 119.8) and Phyrexian Processor asks nothing. The Minion it makes is 0/0.",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "object": "$welder"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

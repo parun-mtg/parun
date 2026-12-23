@@ -273,7 +273,17 @@ createTokens settle controller shapes die tapped entering attached marks = do
                       Object.designations = marks
                     }
             Monad.replicateM (Natural.toIntSaturating (TokenLot.count lot)) (Mint.placeObject owner mkObj Zone.Battlefield LibraryPosition.defaultValue)
-          barredIn g = filter (\tok -> EntryRestriction.prohibited tok Zone.Battlefield g)
+          -- CR 614.17a / 614.17d: asked amid each token's entry, as
+          -- Core.runEntry's `barred` is, so neither what is created beside it,
+          -- a lot still waiting to enter (Scratch.deferredLots) included, nor a
+          -- general "can't" of its own counts. Proved by the scenarios
+          -- entry-restriction/cr-614-17d-a-token-of-worms-of-the-earth-*; the
+          -- waiting lots are a fence.
+          barredIn g toks =
+            let waiting = foldMap (foldMap DeferredLot.tokens) (Scratch.deferredLots (GameState.scratch g))
+                beside = Set.fromList (toks <> waiting)
+                amid tok = Game.entryBoard (Game.amidEntry Nothing (Game.entryBatch beside tok g) tok g)
+             in filter (\tok -> EntryRestriction.prohibited tok Zone.Battlefield (amid tok)) toks
       -- CR 111.5: "if a spell or ability would create a token, but a rule or
       -- effect states that a permanent with one or more of that token's
       -- characteristics can't enter the battlefield, the token is not created."

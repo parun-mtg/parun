@@ -90,8 +90,12 @@ barredGainers candidates gs =
 -- the prohibition's controller, and what it answers is paired with each
 -- candidate the prohibition names.
 restrictedWhere :: (Maybe PlayerId.PlayerId -> RestrictedAction.RestrictedAction -> Maybe a) -> [ObjectId.ObjectId] -> GameState.GameState -> [(ObjectId.ObjectId, a)]
-restrictedWhere bars candidates gs =
-  let -- Hoisted out of the walk as AttackRequirement.instances hoists them, and
+restrictedWhere bars candidates live =
+  let -- CR 614.17a: with what left in the event an entry under way is in. Proved
+      -- by the scenario
+      -- sacrifice-restriction/cr-614-17a-goblin-welder-sacrificing-assault-suit-lets-caprichrome-devour-nothing-it-equipped.
+      gs = Game.entryBoard live
+      -- Hoisted out of the walk as AttackRequirement.instances hoists them, and
       -- both unforced until some permanent actually declares a prohibition.
       setEffs = Projection.setLandSubtypeEffects gs
       removed = Projection.abilityRemoval gs

@@ -23,7 +23,7 @@ data EnclosingEvent state = MkEnclosingEvent
     -- | CR 614.4 / 614.17a: the permanents the clause's instructions so far have
     -- taken off the battlefield (Parun.Engine.Resolve.Common.applyClause), whose
     -- effects a later instruction's entry is still subject to
-    -- (Parun.Engine.Event.Core.withDeparted). Empty for any other event.
+    -- (Parun.Engine.Game.withDeparted). Empty for any other event.
     departed :: !(Set.Set ObjectId.ObjectId)
   }
   deriving (Eq, Ord, Show)

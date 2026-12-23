@@ -736,7 +736,7 @@ loop settle asOf batch diverting allowances applied0 prevented exiledBy shufflin
   let -- CR 614.4 / 614.12: an entry's rows are read off the live board, which
       -- holds the entering permanent, with what left in the same event.
       gathered = case event of
-        ProposedEvent.WouldEnter _ -> withDeparted gs
+        ProposedEvent.WouldEnter _ -> Game.withDeparted gs
         _ -> asOf
       -- One walk of the board's rows for both collections below when they
       -- read the same board; see #11568.
@@ -4290,7 +4290,7 @@ apply settle batch applied batchPrevented candidate event =
 --
 -- The LIVE board (`Nothing`), even when the zone change containing this entry
 -- belongs to a CR 608.2f batch, but for what an earlier instruction of the same
--- event took off it (withDeparted): the entering object is not on the
+-- event took off it (Game.withDeparted): the entering object is not on the
 -- pre-batch board at all, and CR 614.12 asks about now rather than about when
 -- the containing event began. CR 616.1g recognizes an entry like this as an
 -- event CONTAINED within another rather than a second member of the batch, but
@@ -4300,12 +4300,7 @@ apply settle batch applied batchPrevented candidate event =
 -- proved by copy/cr-614-12-a-clone-reanimated-by-a-sweep-collects-its-own-copy-effect-from-the-live-board.
 runEntry :: Settle.Settle -> Maybe Zone.Zone -> Maybe EntryOrigin.EntryOrigin -> Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game (Maybe EntryRefusal.EntryRefusal)
 runEntry settle diverting origin given oid = do
-  -- CR 608.2f / 614.12: inside one action (`together`), what an EARLIER call
-  -- put onto the battlefield entered at the same moment as this object, so it
-  -- is a sibling too -- Ornate Imitations' later numbers and Mirror Match's later
-  -- tokens. Parun.RestampSpec's Tayam boards prove both.
-  open <- State.gets (Scratch.enteringTogether . GameState.scratch)
-  let batch = Set.delete oid (given <> foldMap (Set.fromList . Foldable.toList . EnteringTogether.arrivals) open)
+  batch <- State.gets (Game.entryBatch given oid)
   -- CR 113.6 / 614.12: for the span of this loop, the batch's OTHER members are
   -- materialized but not entered, so Parun.Engine.Projection gathers no continuous
   -- effect from their static abilities (see Scratch.enteringBeside). The
@@ -4317,9 +4312,8 @@ runEntry settle diverting origin given oid = do
   -- CR 614.12's OTHER half, one field over: the subject is materialized but not
   -- on the battlefield either, so a determination about it counts neither its
   -- siblings nor itself (Projection.boardAsEntering), though it still counts
-  -- in `origin`, the zone it left. INSERTED rather than written, so a nested
-  -- entry leaves the outer subject uncountable too, and restored wholesale
-  -- below for the reason `before` is.
+  -- in `origin`, the zone it left. Restored wholesale below for the reason
+  -- `before` is.
   beforeSubjects <- State.gets (Scratch.enteringSubjects . GameState.scratch)
   -- CR 110.2a: who puts the subject there, for the same span (entryPutter),
   -- read before any rewrite (UnderControlOf) hands it to somebody else.
@@ -4327,7 +4321,8 @@ runEntry settle diverting origin given oid = do
   -- door's player.
   beforePutters <- State.gets (Scratch.enteringPutters . GameState.scratch)
   putter <- State.gets (\gs -> fmap (\obj -> entryPutter (Scratch.putting (GameState.scratch gs)) (Object.enteredUnder obj) (Object.owner obj)) (Game.lookupObject oid gs))
-  State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.enteringBeside = batch, Scratch.enteringSubjects = Map.insert oid origin beforeSubjects, Scratch.enteringPutters = maybe id (Map.insert oid) putter beforePutters, Scratch.putting = Nothing}})
+  State.modify' (Game.amidEntry origin batch oid)
+  State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.enteringPutters = maybe id (Map.insert oid) putter beforePutters, Scratch.putting = Nothing}})
   since <- State.gets (Bookkeeping.nextTimestamp . GameState.bookkeeping)
   -- The entry undone before it happened: its pending counters dropped, the
   -- continuous effects its rows stored on it forgotten (Carry.forgetSince), and
@@ -4350,7 +4345,7 @@ runEntry settle diverting origin given oid = do
       -- data/scenarios/entry-restriction's Worms of the Earth scenarios prove
       -- it: the Ashaya one the first ask, the Dryad Arbor ones the second.
       barred :: Game.Type.Game Bool
-      barred = maybe (pure False) (\from -> State.gets (\gs -> EntryRestriction.prohibited oid from (Maybe.fromMaybe gs (withDeparted gs)))) diverting
+      barred = maybe (pure False) (\from -> State.gets (EntryRestriction.prohibited oid from . Game.entryBoard)) diverting
   barredBefore <- barred
   outcome <-
     if barredBefore
@@ -4965,26 +4960,6 @@ batchBoard :: ObjectId.ObjectId -> Maybe GameState.GameState -> GameState.GameSt
 batchBoard oid asOf gs = case asOf of
   Just before | Maybe.isJust (Game.lookupObject oid before) -> before
   _ -> gs
-
--- CR 608.2f / 614.4 / 614.17a: the live board with the permanents an earlier
--- instruction of the event under way took off the battlefield
--- (EnclosingEvent.departed) put back: their effects existed before the event, so
--- an entry it contains is subject to them. Nothing where there are none. What a
--- batch mate's own entry takes (devour) is not among them, each member's
--- replacements being applied in turn (CR 616.1g). The scenarios
--- goblin-welder-sacrificing-orb-of-dreams-returns-an-artifact-tapped and
--- goblin-welder-sacrificing-an-animated-worms-of-the-earth-returns-no-artifact-land
--- prove it.
-withDeparted :: GameState.GameState -> Maybe GameState.GameState
-withDeparted gs = do
-  enclosing <- Snapshots.enclosingEvent (GameState.snapshots gs)
-  let departed = EnclosingEvent.departed enclosing
-  Monad.guard (not (Set.null departed))
-  pure
-    gs
-      { GameState.battlefield = Set.union departed (GameState.battlefield gs),
-        GameState.objects = Map.union (GameState.objects gs) (Map.restrictKeys (GameState.objects (EnclosingEvent.board enclosing)) departed)
-      }
 
 -- changeZoneAttaching with the two things only one door each states: `discarded`,
 -- and `tappedIf`, EntryRiders.tappedIf's condition, changeZoneEnteringIn's.
