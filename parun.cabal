@@ -2300,6 +2300,7 @@ library
     Parun.Codec.VotePlayers
     Parun.Codec.VoteSpec
     Parun.Codec.VotesReceived
+    Parun.Codec.WaitingPeriod
     Parun.Codec.WaiveRule
     Parun.Codec.WaiveRuleSpec
     Parun.Codec.Ward
@@ -2606,6 +2607,7 @@ library
     Parun.Engine.UntapRestriction
     Parun.Engine.Vanguard
     Parun.Engine.Visibility
+    Parun.Engine.WaitingPeriod
     Parun.Engine.Warp
     Parun.Engine.WordSwap
     Parun.EngineSpec
@@ -4151,6 +4153,7 @@ library
     Parun.Types.VoteObjects
     Parun.Types.VotePlayers
     Parun.Types.VotesReceived
+    Parun.Types.WaitingPeriod
     Parun.Types.WaiveRule
     Parun.Types.Ward
     Parun.Types.WatchedAbility

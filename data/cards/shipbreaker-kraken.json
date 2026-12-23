@@ -206,13 +206,6 @@
                         "most": 4
                       }
                     },
-                    "filter": {
-                      "type": "HeldBy",
-                      "value": {
-                        "holder": "Controller",
-                        "relation": "Opponent"
-                      }
-                    },
                     "pool": {
                       "type": "Creatures"
                     }

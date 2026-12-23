@@ -20,17 +20,38 @@
               "condition": {
                 "type": "Compares",
                 "value": {
-                  "comparison": "AtMost",
+                  "comparison": "AtLeast",
                   "measured": {
-                    "type": "LifeTotal",
+                    "type": "Count",
                     "value": {
-                      "type": "Relative",
-                      "value": "Opponent"
+                      "aggregation": {
+                        "type": "Greatest",
+                        "value": {
+                          "type": "Negate",
+                          "value": {
+                            "type": "LifeTotal",
+                            "value": {
+                              "type": "Candidate"
+                            }
+                          }
+                        }
+                      },
+                      "filter": {
+                        "type": "And",
+                        "value": []
+                      },
+                      "scope": {
+                        "type": "OverPlayers",
+                        "value": {
+                          "type": "Relative",
+                          "value": "Opponent"
+                        }
+                      }
                     }
                   },
                   "threshold": {
                     "type": "Literal",
-                    "value": 10
+                    "value": -10
                   }
                 }
               }

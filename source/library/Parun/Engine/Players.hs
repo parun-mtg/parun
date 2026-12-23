@@ -243,6 +243,11 @@ namedUncut given gs ref =
         PlayerRef.EachOpponentExcept name -> do
           excluded <- excluding name
           fmap (filter (\x -> Foldable.notElem x excluded)) (related' PlayerRelation.Opponent)
+        -- Relative's read, judged from the slot's one player (InSlot's read) over
+        -- the same roster: a relation to several players is nobody's.
+        PlayerRef.RelativeToBound relation name -> case slotPlayers given name of
+          Just [pid] -> relatedAmong (roster given) (Just pid) gs relation
+          _ -> Nothing
         -- ONE player or none: declining a slot that names several (CR 601.2c
         -- lets one hold them) is the answer Binding.onlyOne gives every other
         -- such reader. A slot's target is in range already (CR 801.4).

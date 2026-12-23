@@ -35,12 +35,30 @@
             "value": {
               "comparison": "AtLeast",
               "measured": {
-                "type": "LifeChanged",
+                "type": "Count",
                 "value": {
-                  "direction": "Lost",
-                  "player": {
-                    "type": "Relative",
-                    "value": "Opponent"
+                  "aggregation": {
+                    "type": "Greatest",
+                    "value": {
+                      "type": "LifeChanged",
+                      "value": {
+                        "direction": "Lost",
+                        "player": {
+                          "type": "Candidate"
+                        }
+                      }
+                    }
+                  },
+                  "filter": {
+                    "type": "And",
+                    "value": []
+                  },
+                  "scope": {
+                    "type": "OverPlayers",
+                    "value": {
+                      "type": "Relative",
+                      "value": "Opponent"
+                    }
                   }
                 }
               },
