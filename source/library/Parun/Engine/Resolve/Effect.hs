@@ -2524,7 +2524,7 @@ activateWhileRolling runSubgame pid oid ability = Throwing.throwingFor Nothing .
       spendable = Cost.announcing (ActivatedAbility.cost ability) (ActivationRestriction.spendable oid (ActivatedAbility.restrictions ability) before)
   (announced, _, _) <- Cost.announce (PaymentSubject.Activating oid AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp spendable) ManaSpending.AsProduced pid oid (Cost.substitutedManas (Cost.statedSubstitutions (Cost.Type.components totalled) Map.empty pid oid before) (Cost.totalManas gathered)) totalled
   adjustments <- Cost.announceReductions pid oid before announced gathered
-  (payment, _, _) <- Cost.paySubstituting (const False) (performManaAbility runSubgame) before [] PaymentMoment.OutsideResolution (PaymentSubject.Activating oid AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp spendable) Nothing ManaSpending.AsProduced pid oid (Cost.announceSubstitutions Cost.statedSubstitutions pid oid) (Cost.substitutesOffered Cost.statedSubstitutions pid oid (Cost.totalWith adjustments announced)) (Cost.addedPast (ActivatedAbility.cost ability)) (Cost.totalWith adjustments announced)
+  (payment, _, _) <- Cost.paySubstituting (const False) (performManaAbility runSubgame) before [] PaymentMoment.OutsideResolution (PaymentSubject.Activating oid AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp spendable) Nothing ManaSpending.AsProduced pid oid (Cost.announceSubstitutions Cost.statedSubstitutions pid oid) (Cost.substitutesOffered Cost.statedSubstitutions pid oid (Cost.totalWith adjustments announced)) Set.empty (Cost.addedPast (ActivatedAbility.cost ability)) (Cost.totalWith adjustments announced)
   case payment of
     -- CR 734.1: the payment reversed the activation back to `before` itself.
     Payment.Unpaid -> pure False
@@ -2890,8 +2890,11 @@ loopOffers runSubgame resolving source controller offerOf legalFor consequence m
               entries <- Foldable.foldlM (agreeOne earlier payer) Seq.empty (offeredTo payer)
               case NonEmpty.nonEmpty (agreedIn entries) of
                 Nothing -> pure ((tried, Nothing), entries)
-                Just agreed@((slots, _) :| _) -> do
-                  let cost = Cost.together (fmap snd agreed)
+                Just agreed -> do
+                  -- One payment for every member agreed to, so its slots hold
+                  -- them all (Cost.pickedBy).
+                  let slots = Map.unionsWith Set.union (fmap fst (NonEmpty.toList agreed))
+                      cost = Cost.together (fmap snd agreed)
                   (bound, answers) <- payGateCost runSubgame moment slots (Common.gateSubject resolving gate gs) payer source cost
                   let attempts = tried |> (slots, cost, answers)
                   Common.payAgain failed (slots, NonEmpty.toList (fmap snd agreed), answers) bound (\paid -> ((attempts, paid), entries)) (attempt attempts)

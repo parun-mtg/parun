@@ -69,6 +69,7 @@ import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.ComponentCard as ComponentCard
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.CopyCoverage as CopyCoverage
+import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CounterLink as CounterLink
 import qualified Parun.Types.Crewing as Crewing
 import qualified Parun.Types.DamageDirection as DamageDirection
@@ -81,6 +82,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.History as History
 import qualified Parun.Types.IgnoredAbility as IgnoredAbility
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.Layer as Layer
@@ -410,10 +412,13 @@ actedOnBy oid gs =
 -- | One candidate per interchangeability class, keeping the FIRST of each in the
 -- order it was offered. Deterministic, because Parun.Engine.Replay.defaultAnswer
 -- and several callers read the head of a candidate list.
-representatives :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> NonEmpty.NonEmpty ObjectId.ObjectId -> NonEmpty.NonEmpty ObjectId.ObjectId
-representatives pcs gs candidates =
+--
+-- `picked` is what the caller's own choices single out and no state records
+-- (Parun.Engine.Cost.pickedBy); a picked candidate is a class of its own.
+representatives :: (ObjectId.ObjectId -> Bool) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> NonEmpty.NonEmpty ObjectId.ObjectId -> NonEmpty.NonEmpty ObjectId.ObjectId
+representatives picked pcs gs candidates =
   let same = objectsAmong pcs gs (NonEmpty.toList candidates)
-      keep kept oid = if Foldable.any (same oid) kept then kept else kept <> [oid]
+      keep kept oid = if not (picked oid) && Foldable.any (\x -> not (picked x) && same oid x) kept then kept else kept <> [oid]
    in case Foldable.foldl' keep [] (NonEmpty.toList candidates) of
         -- Unreachable: keep drops nothing it has not already got a class for.
         [] -> candidates
@@ -1126,7 +1131,8 @@ attackedLastTurnNames oid entry = case entry of
 
 -- Whether any OTHER object names this one: an Aura or Equipment attached to it,
 -- which Object.attachedTo stores on the rider rather than on the host, an emblem
--- it created (CR 607.1d, Object.creator), a creature it marked damage on (CR
+-- it created (CR 607.1d, Object.creator), a copy of its prepare spell (CR
+-- 723.3c, Object.preparedCopyOf), a creature it marked damage on (CR
 -- 120.3e, Object.damageBySource), an object whose text names it as a
 -- token's creator (CR 201.5a, textNames), a spell or ability on the stack that
 -- took it as a target (CR 601.2c) or that named it as something an instruction
@@ -1173,6 +1179,7 @@ namedByAnother oid gs =
                  || Foldable.any (Monoid.getAny . Mentions.keywordInstanceNames (unread oid)) (Object.castInstance obj)
                  || Foldable.any (Set.member oid) (Object.chosenObjects obj)
                  || Object.creator obj == Just oid
+                 || Object.preparedCopyOf obj == Just oid
                  || Map.member oid (Object.damageBySource obj)
                  || textNames oid gs obj
              )
@@ -1208,6 +1215,11 @@ textAnswers asking gs obj =
         Source.OfToken printing -> Foldable.any (Monoid.getAny . Mentions.cardNames asking) (Game.cardOfPrinting printing gs)
         _ -> False
    in printed || Foldable.any (Monoid.getAny . Mentions.projectedCharacteristicsNames asking) (Game.copyStampOf obj)
+
+-- | Whether a cost component holds this object's id outright, as one built for
+-- a permanent chosen at CR 601.2b does (Filter.IsObject).
+componentNames :: ObjectId.ObjectId -> CostComponent.CostComponent Keyword.Keyword -> Bool
+componentNames oid = Monoid.getAny . Mentions.costComponentNames (idOnly oid) (Mentions.keywordNames (idOnly oid))
 
 -- The question asked of text: only an id it holds outright names the object.
 idOnly :: ObjectId.ObjectId -> Mentions.Asking Monoid.Any
