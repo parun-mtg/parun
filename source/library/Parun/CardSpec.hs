@@ -3293,6 +3293,9 @@ namedTokens =
       -- Replicating Ring's "eight colorless snow artifact tokens named
       -- Replicated Ring".
       CardName.MkCardName (Text.pack "Replicated Ring"),
+      -- Toggo, Goblin Weaponsmith's "a colorless Equipment artifact token named
+      -- Rock".
+      CardName.MkCardName (Text.pack "Rock"),
       -- CR 111.10m's Royal Role (Besotted Knight).
       CardName.MkCardName (Text.pack "Royal"),
       -- Preston Garvey, Minuteman's "create a green Aura enchantment token named
@@ -8458,7 +8461,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
           ManaR.producer row == ManaProducer.SpellOrAbility
             && ( ManaR.amount row /= ManaScale.Keeps
                    || Maybe.isJust (ManaR.atLeast row)
-                   || not (Foldable.all (\p -> case p of ManaInstead.OfType _ -> True; ManaInstead.AnyColor -> False; ManaInstead.ChosenColor -> False) (ManaR.produces row))
+                   || not (Foldable.all (\p -> case p of ManaInstead.OfType _ _ -> True; ManaInstead.AnyColor -> False; ManaInstead.ChosenColor -> False) (ManaR.produces row))
                )
         offending f = Foldable.any (\r -> case r of ReplacementEffect.ManaR row -> beyond row; _ -> False) (cardReplacementEffects f)
         doctor r = case r of

@@ -253,7 +253,9 @@
                               "produces": {
                                 "type": "OfType",
                                 "value": {
-                                  "type": "Colorless"
+                                  "manaType": {
+                                    "type": "Colorless"
+                                  }
                                 }
                               }
                             }

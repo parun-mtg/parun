@@ -78,6 +78,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastAs as CastAs
 import qualified Parun.Types.CastFromZone as CastFromZone
+import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.CastOrigin as CastOrigin
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastingRestriction as CastingRestriction
@@ -1765,7 +1766,10 @@ choiceAt x pid oid board candidate = case (candidateChoice pid oid board candida
 -- proper (Cast.castProposed) against what the whole announcement chose.
 candidateFillable :: Map.Map SlotName.SlotName Binding.Type.Binding -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> CandidateCost.CandidateCost -> Bool
 candidateFillable seed pid oid name proposed candidate =
-  let board = proposedFor pid oid (CandidateCost.castAs candidate) proposed
+  let -- CR 202.3e: a seeded X counts in the mana value a protection reads.
+      seeded o = o {Object.bindings = Map.union seed (Object.bindings o)}
+      unseeded = proposedFor pid oid (CandidateCost.castAs candidate) proposed
+      board = if Map.null seed then unseeded else unseeded {GameState.objects = Map.adjust seeded oid (GameState.objects unseeded)}
    in targetable seed (CandidateCost.keyword candidate) (Projection.project oid board) pid oid name board
 
 -- CR 601.2b / 601.2c / 601.2e: where a target reads the X (Stir the
@@ -1779,21 +1783,32 @@ candidateFillable seed pid oid name proposed candidate =
 -- 107.3c's defined X are `costXs` already, and the scenarios
 -- stir-the-grave-is-*-free-under-omniscience-* prove the first.
 --
+-- So where a permanent's protection or hexproof names a quality the X may give
+-- the spell (CR 702.16b / 202.3e): `aimedXs` samples it. The scenario
+-- death-wind-is-not-offered-where-lavabrink-venturer-escapes-every-payable-x
+-- proves it.
+--
 -- And only at an X whose spell has the ability offering the candidate
 -- (offeredXs). A REGRESSION FENCE: Henzie "Toolbox" Torre's blitz is payable
 -- only where the printed cost it equals keeps the cast offered.
 fillableXs :: PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> CandidateCost.CandidateCost -> Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural] -> [Natural.Type.Natural]
 fillableXs pid oid name proposed candidate cost allXs =
-  let costXs = offeredXs pid oid (proposedFor pid oid (CandidateCost.castAs candidate) proposed) candidate cost allXs
+  let board = proposedFor pid oid (CandidateCost.castAs candidate) proposed
+      costXs = offeredXs pid oid board candidate cost allXs
+      variables = PlayerEffect.variablesIn oid board
+      aimedXs face
+        | variables <= 0 || Foldable.null (Target.requirementsOf (Card.enchantSlotMap face) (Face.spell face)) = []
+        | otherwise = case (Target.aimedQualities (Projection.projectAll board) board, Filter.manaValue (Projection.viewOfObject oid board)) of
+            (Filter.Type.Or [], _) -> []
+            (quality, Just base) -> Maybe.mapMaybe Integer.toNatural (PlayerEffect.reachableXs quality variables base)
+            _ -> []
+      fillsAt x = candidateFillable (Map.singleton Binding.variableX (Binding.toAmount x)) pid oid name proposed candidate
+      askedXs face = case candidateChoice pid oid board candidate {CandidateCost.cost = cost} of
+        VariableChoice.Announced -> Set.toAscList (Set.fromList (Activatable.boundXs (Cost.maximumX pid oid face board) (leastX (Just face) cost) (Face.spell face) board costXs <> announceableXs pid oid board cost (aimedXs face)))
+        _ -> costXs
    in case proposedFace oid name proposed of
         Just face
-          | Activatable.boundReadsX (Face.spell face) ->
-              let board = proposedFor pid oid (CandidateCost.castAs candidate) proposed
-                  fillsAt x = candidateFillable (Map.singleton Binding.variableX (Binding.toAmount x)) pid oid name proposed candidate
-                  askedXs = case candidateChoice pid oid board candidate {CandidateCost.cost = cost} of
-                    VariableChoice.Announced -> Activatable.boundXs (Cost.maximumX pid oid face board) (leastX (Just face) cost) (Face.spell face) board costXs
-                    _ -> costXs
-               in filter fillsAt askedXs
+          | Activatable.boundReadsX (Face.spell face) || not (Foldable.null (aimedXs face)) -> filter fillsAt (askedXs face)
         _ -> costXs
 
 -- CR 601.2b / 601.2e: `costXs` less each X at which the spell on `board` would
@@ -3319,7 +3334,7 @@ castWhileSearching portion perform pid = do
           Monad.when (Foldable.elem (oid, name, facing) options) $ do
             -- Untimed: the permission IS the card's timing exception (its
             -- ruling).
-            castSpellWith perform False False (\_ _ -> True) [] ManaSpending.AsProduced pid oid name facing
+            castSpellWith perform False False CastObligation.Optional (\_ _ -> True) [] ManaSpending.AsProduced pid oid name facing
             castWhileSearching portion perform pid
 
 -- CR 601.2's own order, walked in it: 601.2a moves the card to the stack FIRST,
@@ -3368,7 +3383,7 @@ castWhileSearching portion perform pid = do
 -- object is put onto the stack, so it cannot be a prompt inside the
 -- announcement.
 castSpell :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> Game.Type.Game ()
-castSpell perform = castSpellWith perform True False (\_ _ -> True) [] ManaSpending.AsProduced
+castSpell perform = castSpellWith perform True False CastObligation.Optional (\_ _ -> True) [] ManaSpending.AsProduced
 
 -- castSpell with CR 118.9's other source of an alternative cost: one "applied to
 -- it from another effect" rather than listed in the spell's own text. A non-empty
@@ -3397,6 +3412,9 @@ castSpell perform = castSpellWith perform True False (\_ _ -> True) [] ManaSpend
 -- It is passed to the SAME function the gate above priced the offer with, so the
 -- announcement cannot be offered a candidate the cast then refuses to find.
 --
+-- `obligation` is CR 608.2g's: whether an effect instructs the cast rather
+-- than allows it (Scratch.mustCast).
+--
 -- `timed` says whether a window governs this cast at all: False for one an
 -- effect offers (CR 608.2g) and for one made while searching (castWhileSearching),
 -- so neither CR 601.3b's narrowing nor its CR 601.2e re-check reaches them.
@@ -3404,8 +3422,8 @@ castSpell perform = castSpellWith perform True False (\_ _ -> True) [] ManaSpend
 -- `widened` is CR 118.14's, and a third question again: how the caster may spend
 -- mana toward whatever cost the two above settled on. castProposed joins it
 -- with the held permission's rider for a cast made under that permission.
-castSpellWith :: ManaAbilityPerformer.ManaAbilityPerformer -> Bool -> Bool -> (CandidateCost.CandidateCost -> Integer -> Bool) -> [CandidateCost.CandidateCost] -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> Game.Type.Game ()
-castSpellWith perform timed offered offerAdmits applied widened pid oid name facing = Event.announcing $ do
+castSpellWith :: ManaAbilityPerformer.ManaAbilityPerformer -> Bool -> Bool -> CastObligation.CastObligation -> (CandidateCost.CandidateCost -> Integer -> Bool) -> [CandidateCost.CandidateCost] -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> Game.Type.Game ()
+castSpellWith perform timed offered obligation offerAdmits applied widened pid oid name facing = Event.announcing $ do
   -- CR 601.3f, asked of the card while it is still face down, `faceDownGateOk`'s
   -- reason; `permissions` below is what reads it.
   looks <- State.gets (Exile.mayLookAt pid oid)
@@ -3643,7 +3661,7 @@ castSpellWith perform timed offered offerAdmits applied widened pid oid name fac
                       || (timed && flashRefusedAt pid oid name candidate lapsed manaValue board)
           -- CR 601.2: from here to CR 601.2i the spell is being cast
           -- (Event.casting).
-          Event.casting pid sid (castProposed perform widened pid oid sid face castFrom preparedFor keywordsBefore candidates spent permissions (riders sid) (candidateAllowed pid oid proposed) (wayAdmits Nothing pid oid proposed) refusedAt (aimedWindow (not timed || timingOk proposedRows proposedHere pid oid name proposed) oid proposed) ownHeld before)
+          Event.casting obligation pid sid (castProposed perform widened pid oid sid face castFrom preparedFor keywordsBefore candidates spent permissions (riders sid) (candidateAllowed pid oid proposed) (wayAdmits Nothing pid oid proposed) refusedAt (aimedWindow (not timed || timingOk proposedRows proposedHere pid oid name proposed) oid proposed) ownHeld before)
 
 -- CR 305.2a / 305.3: whether `pid` may play a land at all now -- it is their
 -- turn, and the lands they have played this turn fall short of the lands they
@@ -5607,12 +5625,18 @@ castProposed perform offerSpending pid oid sid printedFace castFrom preparedFor 
                   -- "CR 601.2c the joint check re-derives a jointly judged slot
                   -- against the announced X" is what proves the two agree.
                   let seed = Map.union paidOptional announcedX
-                      sets = Target.legalSets StackObjectKind.Spell Nothing requirements (Just pid) False seed sid slots bestowedGs
+                      -- CR 702.16b: on the announced board, so protection from a mana
+                      -- value reads the X (CR 202.3e). The scenario
+                      -- rebbec-protects-your-artifacts-from-each-mana-value-among-your-artifacts
+                      -- proves it.
+                      -- The joint check below reads the same board: a FENCE,
+                      -- since a lone slot is judged against `sets`.
+                      sets = Target.legalSets StackObjectKind.Spell Nothing requirements (Just pid) False seed sid slots announcedBoard
                   (chosen, drawn, seats) <- Target.chooseTargets Nothing pid sid sid seed (Maybe.fromMaybe 0 mAmount) slots sets
                   -- CR 601.2e: a cast only its own flash permission let begin
                   -- is illegal at targets that do not meet its condition.
                   let missed = maybe False (not . holdsAimedAt chosen) (windowAt chosenCandidate)
-                  if missed || not (Target.selectionLegal StackObjectKind.Spell Nothing requirements (Just pid) seed sid (Maybe.fromMaybe 0 mAmount) slots sets chosen bestowedGs)
+                  if missed || not (Target.selectionLegal StackObjectKind.Spell Nothing requirements (Just pid) seed sid (Maybe.fromMaybe 0 mAmount) slots sets chosen announcedBoard)
                     then reject
                     else do
                       Target.announceChosenSubtype pid sid slots chosen

@@ -60,8 +60,10 @@
               "produces": {
                 "type": "OfType",
                 "value": {
-                  "type": "Colored",
-                  "value": "Black"
+                  "manaType": {
+                    "type": "Colored",
+                    "value": "Black"
+                  }
                 }
               }
             }

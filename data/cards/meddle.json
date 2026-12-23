@@ -32,20 +32,36 @@
                           "type": "Members"
                         },
                         "filter": {
-                          "type": "TargetsOnlyOne",
-                          "value": {
-                            "type": "And",
-                            "value": [
-                              {
-                                "type": "HasCardType",
-                                "value": "Creature"
-                              },
-                              {
-                                "type": "IsInZone",
-                                "value": "Battlefield"
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "Measures",
+                              "value": {
+                                "comparison": "Exactly",
+                                "measure": "TargetCount",
+                                "operand": {
+                                  "type": "Literal",
+                                  "value": 1
+                                }
                               }
-                            ]
-                          }
+                            },
+                            {
+                              "type": "TargetsOnlyOne",
+                              "value": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  },
+                                  {
+                                    "type": "IsInZone",
+                                    "value": "Battlefield"
+                                  }
+                                ]
+                              }
+                            }
+                          ]
                         },
                         "scope": {
                           "type": "OverBound",

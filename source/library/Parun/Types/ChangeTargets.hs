@@ -14,7 +14,7 @@ import qualified Parun.Types.RecipientRef as RecipientRef
 data ChangeTargets = MkChangeTargets
   { -- | The spells and abilities whose targets change.
     objects :: ObjectRef.ObjectRef,
-    -- | Every target or one (CR 115.7a / 115.7b).
+    -- | Every target, apart or alike, or one (CR 115.7a / 115.7b).
     count :: ChangeCount.ChangeCount,
     -- | Nothing: each new target is any legal one, as `selection` picks it
     -- (Deflection). Just: each is a permanent or a player this names (Mizzium

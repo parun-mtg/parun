@@ -58,6 +58,8 @@ import qualified Parun.Engine.Event.Choice as Event
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Counters as Event
 import qualified Parun.Engine.Event.Create as Event.Create
+import qualified Parun.Engine.Event.Damage as Event
+import qualified Parun.Engine.Event.Deal as Event
 import qualified Parun.Engine.Event.Delayed as Event
 import qualified Parun.Engine.Event.Life as Event
 import qualified Parun.Engine.Event.Limit as Event
@@ -160,6 +162,10 @@ import qualified Parun.Types.CounterSpread as CounterSpread
 import qualified Parun.Types.CountersFromPermanents as CountersFromPermanents
 import qualified Parun.Types.CountersOnPayer as CountersOnPayer
 import qualified Parun.Types.CountersOnThis as CountersOnThis
+import qualified Parun.Types.DamageEvent as DamageEvent
+import qualified Parun.Types.DamageKind as DamageKind
+import qualified Parun.Types.DamagePart as DamagePart
+import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.DefinedX as DefinedX
 import qualified Parun.Types.DelayedKind as DelayedKind
@@ -196,6 +202,7 @@ import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordCostPart as KeywordCostPart
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LifePerCounter as LifePerCounter
 import qualified Parun.Types.LimitedAct as LimitedAct
@@ -220,6 +227,8 @@ import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.ManaValuePayment as ManaValuePayment
 import qualified Parun.Types.ManaWindow as ManaWindow
 import qualified Parun.Types.Measures as Measures
+import qualified Parun.Types.Modal as Modal
+import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
@@ -246,11 +255,13 @@ import qualified Parun.Types.PlayerCostAction as PlayerCostAction
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlayerSlot as PlayerSlot
 import qualified Parun.Types.PlayersActCost as PlayersActCost
+import qualified Parun.Types.Program as Program
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.ProposedEvent as ProposedEvent
@@ -3157,9 +3168,10 @@ announce subject spending pid oid total_ printed = do
       -- (`canPaySomeCompletionGiven`): Crackleburr's hybrid mana may tap what
       -- its cost then untaps.
       let board = Snapshot.onDemand gs
-          supposed = const (board, gs) : (if requiresNoMana manaCost then [] else afterMana (midPaymentSources pid gs) board pid gs)
+          sources = midPaymentSources pid gs
+          supposed = const (board, gs) : (if requiresNoMana manaCost then [] else afterMana Map.empty oid sources board pid gs)
           claims = Maybe.fromMaybe (paymentClaimsOf Map.empty pid oid (Cost.components cost) gs) (Maybe.listToMaybe (Maybe.mapMaybe (payableUnder board Map.empty pid oid (Cost.components cost) gs) supposed))
-      (announced, announcedSpending, life, paidWithLife) <- Mana.announce subject (midPayment (manaActivationsGiven (PlayerEffect.applying pid gs))) spending pid oid total_ (lifeOwedBy pid oid gs (Cost.components cost)) (energyOwedBy (Cost.components cost)) (counterClaimsOf Map.empty pid oid (Cost.components cost) gs) claims manaCost
+      (announced, announcedSpending, life, paidWithLife) <- Mana.announce subject (midPayment (manaActivationsGiven (PlayerEffect.applying pid gs))) spending pid oid total_ (lifeOwedBy pid oid gs (Cost.components cost)) (energyOwedBy (Cost.components cost)) (counterClaimsOf Map.empty pid oid (Cost.components cost) gs) claims (payableLater subject spending pid [(oid, Cost.components cost)] manaCost total_ sources gs) manaCost
       pure
         ( cost
             { Cost.mana = Just announced,
@@ -4818,16 +4830,18 @@ asItStands gs = const (Snapshot.onDemand gs, gs)
 
 -- The boards the mana abilities among `sources` could leave this player to pay
 -- the rest of a cost on: every card one could put into their graveyard there,
--- for a component reading it; every permanent one could tap tapped, for one
--- untapping it (Halo Fountain's 2022-04-29 ruling); and, for the rest, the
+-- for a component reading it; as many permanents tapped as they could tap of
+-- those it takes, for one untapping some (Halo Fountain's 2022-04-29 ruling);
+-- and, for the rest, the
 -- board at hand, then the one without what keeps a permanent from being
--- sacrificed. `board` is `gs`'s own.
+-- sacrificed. `board` is `gs`'s own, and `slots` and `payee`, the object
+-- the cost is of, are the cost's.
 --
 -- Each takes every activation at once, so it over-admits where they compete
 -- (one Phyrexian Tower beside two creatures), and CR 734.1 reverses the
 -- payment that then falls short.
-afterMana :: Mana.Sources -> Snapshot.Snapshot -> PlayerId.PlayerId -> GameState.GameState -> [Supposition]
-afterMana sources board pid gs =
+afterMana :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> Mana.Sources -> Snapshot.Snapshot -> PlayerId.PlayerId -> GameState.GameState -> [Supposition]
+afterMana slots payee sources board pid gs =
   let seen state = (Snapshot.onDemand state, state)
       without gone state = state {GameState.battlefield = Set.difference (GameState.battlefield state) gone}
       -- CR 101.2: what a mana ability could take whose leaving lets another
@@ -4838,11 +4852,22 @@ afterMana sources board pid gs =
       holding = if Set.null held then Set.empty else Set.filter holds (Set.intersection (GameState.battlefield gs) (Mana.takeable sources))
       over base =
         let filled = seen (Foldable.foldl' (movedToGraveyard pid) (snd base) (arriving sources pid gs))
-            turned = seen (snd base) {GameState.objects = Foldable.foldr (Map.adjust (\object -> object {Object.tapped = TapState.Tapped})) (GameState.objects (snd base)) (Mana.tappable sources)}
+            tapping turned = seen (snd base) {GameState.objects = Foldable.foldr (Map.adjust (\object -> object {Object.tapped = TapState.Tapped})) (GameState.objects (snd base)) turned}
+            tappings = Map.fromDistinctAscList (zip [0 :: Int ..] (Mana.tappings sources))
+            untapped = Set.filter (\candidate -> fmap Object.tapped (Game.lookupObject candidate (snd base)) == Just TapState.Untapped)
+            -- Of the untapped permanents the component would take tapped, as many
+            -- as the mana abilities could tap between them, each tapping as many
+            -- as it does and no more.
+            turnedFor component =
+              let (on, state) = tapping (Set.unions (fmap fst tappings))
+                  wanted = if component == CostComponent.UntapThis then Set.singleton payee else foldMap Claim.Type.pool (claimOfGiven on slots pid payee component state)
+                  tappedBy candidate = Map.keysSet (Map.filter (Set.member candidate . fst) tappings)
+                  joining kept candidate = if Claim.fillable (\index -> maybe 0 snd (Map.lookup index tappings)) (fmap (\each -> (tappedBy each, 1)) (candidate : kept)) then candidate : kept else kept
+               in tapping (Foldable.foldl' joining [] (Set.toList (untapped wanted)))
          in \component ->
               if costReadsGraveyard component
                 then filled
-                else if costUntaps component then turned else base
+                else if costUntaps component then turnedFor component else base
    in over (board, gs) : (if Set.null holding then [] else [over (seen (without holding gs))])
 
 -- The mana sources of a payment made on this board (CR 605.3a).
@@ -4859,6 +4884,205 @@ payableUnder board slots pid oid components gs supposed =
    in if Foldable.all paid components && jointlyPayable supposed slots pid oid components gs
         then Just (claimsUnder supposed slots pid oid components <> stayingOf board slots pid oid components gs)
         else Nothing
+
+-- What an act does to this board, run and discarded, or Nothing where it asks a
+-- player something: the real run asks it.
+foreseen :: Game.Type.Game a -> GameState.GameState -> Maybe (a, GameState.GameState)
+foreseen act gs = case State.runStateT act gs of
+  Program.Return outcome -> Just outcome
+  Program.Then _ _ -> Nothing
+
+-- CR 119.3 / 605.3b: what this effect of a mana ability of `oid`'s does to the
+-- life of `pid`, who activated it, replacements and prevention included; Nothing
+-- for an effect that moves no life total itself.
+lifeMoved :: PlayerId.PlayerId -> ObjectId.ObjectId -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Maybe (Game.Type.Game ())
+lifeMoved pid oid effect =
+  let amountOf quantity gs = maybe 0 Integer.toNaturalSaturating (Quantity.evaluate (Projection.fullView gs) (Projection.sourceContext gs (Just pid) oid) gs oid quantity)
+      reaches ref gs = Foldable.elem pid (Mana.recipientsOf pid Map.empty gs ref)
+      moving ref quantity act = do
+        gs <- State.get
+        let n = amountOf quantity gs
+        Monad.when (n > 0 && reaches ref gs) (act n)
+   in case effect of
+        Effect.GainLife (PlayerQuantity.MkPlayerQuantity ref quantity) ->
+          Just (moving ref quantity (Event.resolveLifeGain Settle.none pid Monad.>=> Event.gainLifeTotal pid))
+        Effect.LoseLife loss ->
+          Just (moving (LifeLoss.player loss) (LifeLoss.quantity loss) (Event.resolveLifeLoss Settle.none (LifeLoss.cause loss) pid Monad.>=> Event.loseLifeTotal (LifeLoss.cause loss) pid))
+        Effect.DealDamage damage ->
+          Just $ do
+            gs <- State.get
+            let you part = DamagePart.ref part == ObjectRef.InSlot Binding.you
+                n = Foldable.sum (fmap (\part -> amountOf (DamagePart.quantity part) gs) (filter you (Foldable.toList (DealDamage.parts damage))))
+            Monad.when (n > 0) $ do
+              (dealt, _) <- Event.resolveDamageBatch [Event.damageEvent gs DamageKind.Noncombat Nothing oid (Recipient.ToPlayer pid) n]
+              let suffered = Foldable.sum (fmap DamageEvent.amount (filter (\event -> DamageEvent.target event == Recipient.ToPlayer pid && not (DamageEvent.dealtByInfect event)) dealt))
+              Event.resolveLifeLoss Settle.none LifeLossCause.ByDamage pid suffered >>= Event.loseLifeTotal LifeLossCause.ByDamage pid
+        _ -> Nothing
+
+-- `lifeMoved` over these clauses, each where its "if" holds as it is reached
+-- (CR 608.2c).
+livesMoved :: PlayerId.PlayerId -> ObjectId.ObjectId -> [Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> Game.Type.Game ()
+livesMoved pid oid clauses =
+  Foldable.for_ clauses $ \clause -> case Maybe.mapMaybe (lifeMoved pid oid) (Foldable.toList (Clause.effects clause)) of
+    [] -> pure ()
+    acts -> do
+      gs <- State.get
+      Monad.when (Foldable.all (Condition.holds (Projection.viewWithLastKnownAnywhere gs) (Projection.sourceContext gs (Just pid) oid) gs oid) (Clause.condition clause)) (Foldable.sequence_ acts)
+
+-- CR 119.3: the life this mana ability's own effects would take from `pid`,
+-- activating it now: Ancient Tomb's 2, or none under Personal Sanctuary. None
+-- where the settling asks a player something, so the payment decides it.
+harmOf :: PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> GameState.GameState -> Natural.Type.Natural
+harmOf pid oid ability gs =
+  let clauses = Foldable.concatMap (Foldable.concatMap (Foldable.toList . Mode.clauses) . Modal.modes . ActivatedAbility.modal) ability
+      moves = Foldable.any (\effect -> Maybe.isJust (lifeMoved pid oid effect) && not (ManaAbility.gainsLife effect)) (Foldable.concatMap (Foldable.toList . Clause.effects) clauses)
+      life = maybe 0 Player.life . Map.lookup pid . GameState.players
+   in case if moves then foreseen (livesMoved pid oid clauses) gs else Nothing of
+        Just ((), after) -> Integer.toNaturalSaturating (life gs - life after)
+        Nothing -> 0
+
+-- CR 601.2g / 605.3b: the boards activating some mana abilities before the rest
+-- could leave, nearest first, their mana in the pool, where that could make a
+-- cost payable that is not as the board stands:
+--
+--   * one gaining life, where life is paid (The Great Henge), or where it makes
+--     another's mana more (Accomplished Alchemist);
+--   * one sacrificing or discarding something, where another then adds more or
+--     may be activated at all (Deathbloom Ritualist, Lys Alana Dignitary), or
+--     where the payment walk keeps every sacrifice behind an ability counting the
+--     battlefield (Mana.sourceSpoiled) and this one takes nothing it counts.
+--
+-- `owesLife` is whether the payment could spend life, `named` the types of mana
+-- it tells apart, `most` how much of it the cost asks for, past which another
+-- activation adds nothing, `claimed` what its other parts take, and `paidFor`
+-- the objects it is paid for, which no activation here takes. `sweep` is
+-- the payer's sources on a board and `swept` its answer for `gs`.
+--
+-- None that lifts what forbids paying life toward `subject`:
+-- docs/decisions/whether-a-mana-ability-that-would-remove-karns-sylex-reopens-the-life-route.md.
+-- A FENCE: no board was found where losing Karn's Sylex also helps another ability.
+--
+-- Not implemented: an ability that eats mana activated ahead of these, one
+-- making its mana by exiling, untapping or milling something, and a trigger's
+-- mana (#15133).
+madeFirst :: PaymentSubject.PaymentSubject -> (GameState.GameState -> Mana.Sources) -> Bool -> Set.Set ManaType.ManaType -> Natural.Type.Natural -> [Claim.Type.Claim] -> [ObjectId.ObjectId] -> Mana.Sources -> PlayerId.PlayerId -> GameState.GameState -> [GameState.GameState]
+madeFirst subject sweep owesLife named most claimed paidFor swept pid gs =
+  let reading = Mana.sourceReading swept
+      gainers = if owesLife || not (Set.null reading) then Mana.sourceGaining swept else Set.empty
+      lifeOf = maybe 0 Player.life . Map.lookup pid . GameState.players
+      lifeBarred = PlayerEffect.prohibitsPayingLife subject pid gs
+      outputs from = fmap Mana.outputOf (Map.restrictKeys (Map.fromList (zip (Mana.sourceIds from) (Mana.sourceSupplies from))) reading)
+      improves before after = Foldable.or (Map.mapWithKey (\source output -> Mana.exceeds output (Map.findWithDefault Map.empty source before)) after)
+      -- What the rest of a payment could tell of a board: two alike in it differ
+      -- only in which of several objects is left, none of them a mana source.
+      told (board, from) =
+        ( Natural.length (GameState.battlefield board),
+          Mana.sourceIds from,
+          outputs from,
+          fmap Set.size (Mana.sourceSpoiled from),
+          List.sort (fmap (\unit -> unit {ManaUnit.manaType = Maybe.fromMaybe ManaType.Colorless (kindOf (ManaUnit.manaType unit))}) (Production.unitsOf (Game.poolOf pid board))),
+          lifeOf board,
+          fmap (Natural.length . Set.filter (standsOn board) . Claim.Type.pool) claimed
+        )
+      -- Is this object still where, and as tapped as, it was?
+      standsOn board candidate =
+        let placed on = fmap (\object -> (Object.zone object, Object.tapped object)) (Game.lookupObject candidate on)
+         in Maybe.isJust (placed board) && placed board == placed gs
+      kindOf manaType = if Set.member manaType named then Just manaType else Nothing
+      stepsFrom (board, from) =
+        let (pcs, _) = Projection.projectBoard board
+            spoiled = Set.unions (Map.elems (Mana.sourceSpoiled from))
+            standing = outputs from
+            drawing = claimed <> Foldable.concatMap (Foldable.concatMap (\(_, _, _, own) -> Activations.claims own)) (Mana.sourceSupplies from)
+            -- Two candidates nothing here tells apart are one.
+            likeness candidate = (Map.lookup candidate pcs, Game.isToken candidate board, fmap Object.counters (Game.lookupObject candidate board), fmap (Set.member candidate . Claim.Type.pool) drawing)
+            candidatesOf source component = ListUtils.nubOrdOn likeness (filter (\candidate -> Foldable.notElem candidate paidFor) (Foldable.concatMap (Set.toList . Claim.Type.pool) (claimOf Map.empty pid source component board)))
+         in do
+              source <- Mana.sourceIds from
+              Monad.guard (Foldable.notElem source paidFor && Projection.controllerOf source board == Just pid)
+              option <- ListUtils.nubOrdOn (fmap (fmap (kindOf . ManaUnit.manaType) . Production.unitsOf) . ManaOption.yield) (Production.manaOptionsOf (Just pid) source board)
+              let components = Cost.components (ManaOption.cost option)
+                  gaining = Set.member source gainers && Foldable.any (Foldable.any ManaAbility.gainsLife . Clause.effects . fst) (ManaOption.steps option)
+                  -- The objects one activation could sacrifice or discard, and its X.
+                  spends component = case component of
+                    CostComponent.TapThis -> Just [([], Nothing)]
+                    CostComponent.SacrificeThis -> Just [([source], Nothing)]
+                    CostComponent.Sacrifice sacrifice
+                      | not (Set.null (Sacrifice.differentIn sacrifice)) -> Nothing
+                      | otherwise -> case Sacrifice.count sacrifice of
+                          ObjectCount.Exactly (CostAmount.Fixed 1) -> Just (fmap (\candidate -> ([candidate], Nothing)) (candidatesOf source component))
+                          ObjectCount.Exactly (CostAmount.Announced _) ->
+                            let one = CostComponent.Sacrifice sacrifice {Sacrifice.count = ObjectCount.Exactly (CostAmount.Fixed 1)}
+                                pool = filter (\candidate -> Foldable.notElem candidate paidFor) (Foldable.concatMap (Set.toList . Claim.Type.pool) (claimOf Map.empty pid source one board))
+                             in Just (fmap (\taken -> (taken, Just (Natural.length taken))) (drop 1 (List.inits pool)))
+                          _ -> Nothing
+                    CostComponent.DiscardCards discard
+                      | DiscardCards.count discard == ObjectCount.Exactly (CostAmount.Fixed 1) -> Just (fmap (\candidate -> ([candidate], Nothing)) (candidatesOf source component))
+                    _ -> Nothing
+                  leave candidate = case Game.zoneOf candidate board of
+                    Just Zone.Hand -> Monad.void (Event.discardReturning Settle.none DiscardCause.Ordinary Nothing pid candidate)
+                    _ -> Event.sacrifice Settle.none pid candidate
+              Monad.guard (fmap ManaCost.unwrap (Cost.mana (ManaOption.cost option)) == Just [] && Maybe.isNothing (ManaOption.chooser option))
+              Monad.guard (gaining || not (Set.null reading) && Foldable.any ManaAbility.costFillsGraveyard components)
+              Monad.guard (Activations.times (Mana.sourceCapacity from Mana.ForSupply pcs pid source (ManaOption.cost option) (ManaOption.restrictions option) (ManaOption.ability option) board) > 0)
+              ways <- Maybe.maybeToList (traverse spends components)
+              way <- sequenceA ways
+              let taken = Foldable.concatMap fst way
+                  announcedX = Foldable.asum (fmap snd way)
+                  slots =
+                    Map.union
+                      (maybe Map.empty (Map.singleton Binding.variableX . Binding.toAmount) announcedX)
+                      (if Foldable.any ((== Just (Binding.sacrificedPermanent, ClaimAxis.Removal Zone.Battlefield)) . Mana.pricedChoice) components then Binding.paidObjects Binding.sacrificedPermanent (Set.fromList (fmap Recipient.ToObject taken)) else Map.empty)
+                  paying = do
+                    Monad.when (Foldable.elem CostComponent.TapThis components) (Event.tap TapCause.OtherTap pid source)
+                    Foldable.for_ taken leave
+              ((), paid) <- Maybe.maybeToList (foreseen paying board)
+              (offered, priced) <- Production.manaRepricingsGiven (Just pid) slots (Just paid) Map.empty source board
+              Monad.guard (offered == option)
+              let units = Foldable.concatMap (\(ref, mana) -> if Foldable.elem pid (Mana.recipientsOf pid Map.empty paid ref) then Production.unitsOf mana else []) (Map.toList (ManaOption.yield priced))
+                  resolving = do
+                    State.modify' (Mana.addMana pid units)
+                    ambient <- State.gets (Scratch.ambientAmounts . GameState.scratch)
+                    let setAmbient amounts = State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.ambientAmounts = amounts}})
+                    setAmbient (Map.union (Map.mapMaybe Binding.Type.amount slots) ambient)
+                    livesMoved pid source (fmap fst (ManaOption.steps priced))
+                    setAmbient ambient
+                    Foldable.for_ (ManaOption.ability option) (State.modify' . ActivationRestriction.recordActivation source)
+              ((), after) <- Maybe.maybeToList (foreseen resolving paid)
+              Monad.guard (not lifeBarred || PlayerEffect.prohibitsPayingLife subject pid after)
+              let next = sweep after
+                  spared = Foldable.any (not . Set.disjoint spoiled . Claim.Type.pool) (Maybe.mapMaybe (\component -> claimOf Map.empty pid source component board) components) && Foldable.all (\candidate -> Set.notMember candidate spoiled) taken
+              Monad.guard (owesLife && lifeOf after > lifeOf board || improves standing (outputs next) || spared)
+              pure (after, next)
+      onward n seen level =
+        let fresh = filter (\each -> Set.notMember (told each) seen) (ListUtils.nubOrdOn told level)
+         in if n == 0 || Foldable.null fresh then [] else fmap fst fresh <> onward (n - 1) (Set.union seen (Set.fromList (fmap told fresh))) (Foldable.concatMap stepsFrom fresh)
+   in if Set.null reading && Set.null gainers then [] else onward most Set.empty (stepsFrom (gs, swept))
+
+-- `madeFirst` for a payment made mid-announcement: whether one of these totals
+-- of a cost, paid beside these components with this much life committed, is
+-- payable on one of those boards. A total asking for no mana opens no window to
+-- activate in (CR 601.2g).
+payableLater :: PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> [(ObjectId.ObjectId, [CostComponent.CostComponent Keyword.Type.Keyword])] -> ManaCost.ManaCost -> (ManaCost.ManaCost -> [ManaCost.ManaCost]) -> Mana.Sources -> GameState.GameState -> ManaSpending.ManaSpending -> Natural.Type.Natural -> ManaCost.ManaCost -> Bool
+payableLater subject spending pid charges manaCost total_ swept gs =
+  let completed = fmap (\(symbols, life) -> (total_ (ManaCost.MkManaCost symbols), life)) (Mana.completions (ManaCost.unwrap manaCost))
+      totals = Foldable.concatMap fst completed
+      owed board = Foldable.sum (fmap (\(oid, components) -> lifeOwedBy pid oid board components) charges)
+      owesLife = owed gs > 0 || Foldable.any ((> 0) . snd) completed || Mana.sourcePayingLife swept
+      claims board = Foldable.concatMap (\(oid, components) -> paymentClaimsOf Map.empty pid oid components board) charges
+      boards =
+        filter
+          (\board -> Foldable.all (\(oid, components) -> componentsPayable Map.empty pid oid components board) charges)
+          (madeFirst subject (midPaymentSources pid) owesLife (Mana.typesNamed spending totals swept) (mostAsked totals) (claims gs) (fmap fst charges) swept pid gs)
+      energy = Foldable.sum (fmap (energyOwedBy . snd) charges)
+      counters board = Foldable.concatMap (\(oid, components) -> counterClaimsOf Map.empty pid oid components board) charges
+   in \under life totalled ->
+        not (requiresNoMana totalled)
+          && Foldable.any (\board -> Mana.canPayCommitting subject (midPayment manaActivations) under pid (owed board + life) energy (counters board) (claims board) totalled board) boards
+
+-- The most mana any of these costs asks for.
+mostAsked :: [ManaCost.ManaCost] -> Natural.Type.Natural
+mostAsked = Foldable.foldl' max 0 . fmap (Foldable.foldl' max 0 . fmap Mana.demandSize . Mana.resolutions ManaSpending.AsProduced)
 
 -- The cards of `pid`'s a mana ability of theirs could put into their graveyard
 -- while a cost is paid (CR 601.2g), each from the battlefield or a hand: by its
@@ -4891,7 +5115,17 @@ arriving sources pid gs =
               Effect.Sacrifice sacrifice -> SacrificeEffect.ref sacrifice == ObjectRef.InSlot Binding.triggerSource
               _ -> False
          in Foldable.any (\(clause, _) -> Foldable.any sacrifices (Clause.effects clause) && happens clause) (ManaOption.steps option)
-   in Set.filter joins (foldMap filled (Mana.sourceIds sources))
+      -- CR 614.6: whether that move, made now, would end in the graveyard: not
+      -- under Rest in Peace, nor for a permanent exiled if it would leave.
+      lands candidate =
+        let move = case Game.zoneOf candidate gs of
+              Just Zone.Battlefield -> Event.sacrifice Settle.none pid candidate
+              _ -> Monad.void (Event.discardReturning Settle.none DiscardCause.Ordinary Nothing pid candidate)
+            held board = Natural.length (Game.cardsIn Zone.Graveyard pid board)
+         in case foreseen move gs of
+              Just ((), after) -> held after > held gs || Game.zoneOf candidate after == Game.zoneOf candidate gs
+              Nothing -> True
+   in Set.filter (\candidate -> joins candidate && lands candidate) (foldMap filled (Mana.sourceIds sources))
 
 -- `gs` with this card of `pid`'s in their graveyard, the plain move: nothing
 -- replaces it and nothing sees it.
@@ -5029,7 +5263,24 @@ canPayToll pid oid cost gs =
 -- cost moved (Binding.discardedCard). `payReading` is the payment it measures,
 -- which takes out what `subject` can't pay as this does.
 canPayReading :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PaymentSubject.PaymentSubject -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> Bool
-canPayReading slots subject pid oid stated gs = case withoutForbiddenPayments slots subject pid oid gs stated of
+canPayReading slots subject pid oid stated gs =
+  let swept = midPaymentSources pid gs
+      -- CR 601.2f: a computed payment is what the board at hand makes it.
+      fixed = fixComputedLife pid oid gs stated
+      components = Cost.components stated
+      totals = Maybe.maybeToList (Cost.mana stated)
+      owesLife = lifeOwedBy pid oid gs components > 0 || Foldable.any (Mana.spendsLife ManaSpending.AsProduced) totals || Mana.sourcePayingLife swept
+   in canPayFrom False swept slots subject pid oid stated gs
+        || not (Foldable.all requiresNoMana totals)
+          && Foldable.any
+            (\board -> canPayFrom True (midPaymentSources pid board) slots subject pid oid fixed board)
+            (madeFirst subject (midPaymentSources pid) owesLife (Mana.typesNamed ManaSpending.AsProduced totals swept) (mostAsked totals) (claimsOf slots pid oid components gs) [oid] swept pid gs)
+
+-- `canPayReading` on this board alone, `sources` its midPaymentSources; `opened`
+-- where the board is one an open mana window left (`madeFirst`), so a cost
+-- asking for no mana, which opens none, is not asked of it.
+canPayFrom :: Bool -> Mana.Sources -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PaymentSubject.PaymentSubject -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> Bool
+canPayFrom opened sources slots subject pid oid stated gs = case withoutForbiddenPayments slots subject pid oid gs stated of
   Nothing -> False
   Just Cost.MkCost {Cost.mana = Nothing} -> False
   Just cost@Cost.MkCost {Cost.mana = Just manaCost} ->
@@ -5047,17 +5298,19 @@ canPayReading slots subject pid oid stated gs = case withoutForbiddenPayments sl
     -- data/cards/ pays energy.
     let (pcs, off) = Projection.projectBoard gs
         grants = Projection.controlGrants gs
-        sources = Mana.supplySourcesGiven (midPayment (manaActivationsGiven (PlayerEffect.applying pid gs))) grants pcs off pid gs
         board = Snapshot.given pcs off grants gs
         costClauses = Mana.costClausesFor ManaSpending.AsProduced (Mana.sourceClauses sources) pid subject gs
-        later = if requiresNoMana manaCost then [] else afterMana sources board pid gs
+        later = if requiresNoMana manaCost then [] else afterMana slots oid sources board pid gs
         payableWith (residual, extra) =
           let components = afterDraws board slots pid oid (not (requiresNoMana manaCost)) (Cost.components cost <> substituteComponents extra) gs
               under = payableUnder board slots pid oid components gs
               payable claims = Mana.canPayCommittingGiven subject ManaSpending.AsProduced costClauses sources pcs pid (lifeOwedBy pid oid gs components) (energyOwedBy components) (counterClaimsOf slots pid oid components gs) claims residual gs
-           in case under (const (board, gs)) of
-                Just claims -> payable claims
-                Nothing -> Foldable.any (Foldable.any payable . under) later
+              -- A graveyard the mana abilities fill gives the cost cards theirs
+              -- would otherwise take from it.
+              afterwards = Foldable.any (Foldable.any payable . under) later
+           in not (opened && requiresNoMana residual) && case under (const (board, gs)) of
+                Just claims -> payable claims || (Foldable.any costReadsGraveyard components && afterwards)
+                Nothing -> afterwards
      in Foldable.any payableWith (statedSubstitutions (Cost.components cost) slots pid oid gs manaCost)
 
 -- CR 601.2g-h: a cost's components less the discards that the mana abilities
@@ -5208,7 +5461,7 @@ manaActivationsOn grants rows effects sources measure pcs pid oid printedCost re
       -- Not implemented: Mana.ForSupply asks the board at hand alone (#14874).
       ways mana = case (under (const (board, gs)), mana) of
         (Just claims, _) -> [claims]
-        (Nothing, Just manaCost) | not (requiresNoMana manaCost) -> Maybe.mapMaybe under (afterMana sources board pid gs)
+        (Nothing, Just manaCost) | not (requiresNoMana manaCost) -> Maybe.mapMaybe under (afterMana Map.empty oid sources board pid gs)
         _ -> []
    in if payable
         && sicknessOkGiven grants pcs pid oid cost gs
@@ -5257,6 +5510,7 @@ manaActivationsOn grants rows effects sources measure pcs pid oid printedCost re
               Activations.times = maybe id min (ActivationRestriction.activationsLeft oid ability restrictions riderGrants gs) (repeatsOf pid oid charged cost gs),
               Activations.claims = claimsOf Map.empty pid oid (Cost.components cost) gs,
               Activations.life = lifeOwedBy pid oid gs (Cost.components cost),
+              Activations.harms = harmOf pid oid ability gs,
               Activations.energy = energyOwedBy (Cost.components cost),
               Activations.takes = counterClaimsOf Map.empty pid oid (Cost.components cost) gs,
               Activations.charges = charged,
@@ -5884,7 +6138,24 @@ midPayment capacity measure pcs pid oid cost restrictions ability gs =
 -- withoutForbiddenPayments has taken out what `subject` can't pay.
 -- `costClauses` is Mana.costClausesFor's answer for `subject` on `gs`.
 canPaySomeCompletionGiven :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> Mana.Sources -> Snapshot.Snapshot -> PlayerId.PlayerId -> ObjectId.ObjectId -> (ManaCost.ManaCost -> [ManaCost.ManaCost]) -> (Supposition -> ManaCost.ManaCost -> [(ManaCost.ManaCost, [(Keyword.Substitute, Natural.Type.Natural)])]) -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> Bool
-canPaySomeCompletionGiven slots subject spending costClauses sources board pid oid total_ substitute stated gs = case withoutForbiddenPayments slots subject pid oid gs stated of
+canPaySomeCompletionGiven slots subject spending costClauses sources board pid oid total_ substitute stated gs =
+  let -- The total and what each part of it reads are settled before the mana
+      -- abilities are activated (CR 601.2f).
+      fixed = fixComputedLife pid oid gs stated
+      completed = fmap (\(symbols, life) -> (total_ (ManaCost.MkManaCost symbols), life)) (foldMap (Mana.completions . ManaCost.unwrap) (Cost.mana stated))
+      totals = Foldable.concatMap fst completed
+      owesLife = lifeOwedBy pid oid gs (Cost.components stated) > 0 || Foldable.any ((> 0) . snd) completed || Mana.sourcePayingLife sources
+      sweeping state = let (pcs, off) = Projection.projectBoard state in Mana.supplySourcesGiven (stackedManaActivations (manaActivationsGiven (PlayerEffect.applying pid state))) (Projection.controlGrants state) pcs off pid state
+      laterOn state =
+        let from = sweeping state
+         in canPaySomeCompletionOn True slots subject spending (Mana.costClausesFor spending (Mana.sourceClauses from) pid subject state) from (Snapshot.onDemand state) pid oid total_ substitute fixed state
+   in canPaySomeCompletionOn False slots subject spending costClauses sources board pid oid total_ substitute stated gs
+        || not (Foldable.all requiresNoMana totals)
+          && Foldable.any laterOn (madeFirst subject sweeping owesLife (Mana.typesNamed spending totals sources) (mostAsked totals) (claimsOfGiven board slots pid oid (Cost.components stated) gs) [oid] sources pid gs)
+
+-- `canPaySomeCompletionGiven` on this board alone; `opened` as `canPayFrom`'s.
+canPaySomeCompletionOn :: Bool -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> Mana.Sources -> Snapshot.Snapshot -> PlayerId.PlayerId -> ObjectId.ObjectId -> (ManaCost.ManaCost -> [ManaCost.ManaCost]) -> (Supposition -> ManaCost.ManaCost -> [(ManaCost.ManaCost, [(Keyword.Substitute, Natural.Type.Natural)])]) -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> Bool
+canPaySomeCompletionOn opened slots subject spending costClauses sources board pid oid total_ substitute stated gs = case withoutForbiddenPayments slots subject pid oid gs stated of
   Nothing -> False
   Just Cost.MkCost {Cost.mana = Nothing} -> False
   Just permitted@Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost symbols)} ->
@@ -5915,6 +6186,7 @@ canPaySomeCompletionGiven slots subject spending costClauses sources board pid o
                             (\claims -> Mana.canPayCommittingGiven subject announcedSpending costClauses sources (Snapshot.projected board) pid (outside + life) outsideEnergy outsideCounters claims residual gs)
                             (claimsWith supposed own extra)
                       )
+                      . filter (\(residual, _) -> not (opened && requiresNoMana residual))
                       . entries
                   )
                   (total_ (ManaCost.MkManaCost completed))
@@ -5927,12 +6199,14 @@ canPaySomeCompletionGiven slots subject spending costClauses sources board pid o
         -- the mana abilities could leave (`afterMana`), but only where one of
         -- them lets a component be paid or a substitute reach further: Ashnod's
         -- Altar may sacrifice the card Spinning Darkness or a delve then exiles.
+        -- A cost part or a mana ability drawing on the graveyard can have the
+        -- card the other would then leave (Polukranos beside Titans' Nest).
         -- data/scenarios/cost's cr-601-2g files are the proof.
         entriesUnder supposed mana =
           let entries = substitute supposed mana
-           in if Maybe.isNothing ownStanding || Natural.length entries > Natural.length (substitute standing mana) then entries else []
+           in if Maybe.isNothing ownStanding || Foldable.any costReadsGraveyard (Cost.components cost) || Natural.length entries > Natural.length (substitute standing mana) then entries else []
      in payable standing ownStanding (substitute standing)
-          || (paysMana && Foldable.any (\supposed -> payable supposed (ownUnder supposed) (entriesUnder supposed)) (afterMana sources board pid gs))
+          || (paysMana && Foldable.any (\supposed -> payable supposed (ownUnder supposed) (entriesUnder supposed)) (afterMana slots oid sources board pid gs))
 
 -- CR 601.2g's other half: does this component draw on a graveyard's cards, so
 -- more of them there never make it harder to pay? Craft's materials and a
@@ -6673,10 +6947,11 @@ canPayComponentGiven board slots pid oid component gs = case component of
   CostComponent.DiscardThis _ -> case Game.lookupObject oid gs of
     Nothing -> False
     Just obj -> Object.zone obj == Zone.Hand && Object.owner obj == pid
-  -- CR 701.20a: the same gate, the card revealed being in the payer's hand.
+  -- CR 701.20a: the same gate, the card revealed being in the payer's hand, or
+  -- in the command zone for commander ninjutsu (CR 702.49d).
   CostComponent.RevealThis -> case Game.lookupObject oid gs of
     Nothing -> False
-    Just obj -> Object.zone obj == Zone.Hand && Object.owner obj == pid
+    Just obj -> Foldable.elem (Object.zone obj) [Zone.Hand, Zone.Command] && Object.owner obj == pid
   -- CR 118.3: payable only while the card is in the paying player's own
   -- graveyard or hand, the zone the component names -- DiscardThis' shape. This
   -- is CR 113.6m's whole enforcement for the COST, so the zone gate Activate
@@ -7281,7 +7556,17 @@ criteriaOf component = case component of
 -- nested window's caller (`tapForManaWith`) hands them to the window it is
 -- nested in, whose own reversal then offers them too.
 reverseIllegal :: [ManaWindow.ManaWindow] -> GameState.GameState -> Game.Type.Game ([ManaActivation.ManaActivation], [ManaSegment.ManaSegment])
-reverseIllegal windows before =
+reverseIllegal = reverseAmong (const True)
+
+-- `reverseIllegal` over the activations `among` admits, by window and position,
+-- the rest standing.
+--
+-- CR 724.7: a payer who may activate only for mana the play spends
+-- (Decide.landManaOnly) keeps nothing the reversal can take back, so is not
+-- asked. The scenario
+-- cr-724-7-word-of-command-keeps-no-mana-from-a-cast-taken-back proves it.
+reverseAmong :: ((Int, Int) -> Bool) -> [ManaWindow.ManaWindow] -> GameState.GameState -> Game.Type.Game ([ManaActivation.ManaActivation], [ManaSegment.ManaSegment])
+reverseAmong among windows before =
   let indexed = do
         (w, window) <- zip [0 :: Int ..] windows
         (i, activation) <- zip [0 :: Int ..] (ManaWindow.activated window)
@@ -7308,6 +7593,7 @@ reverseIllegal windows before =
       touchedLibraryAt key = Foldable.any (\segment -> touchedLibrary (ManaSegment.opened segment) (ManaSegment.closed segment)) (Map.findWithDefault [] key segmentsOf)
       askers = do
         entry@(key, window, activation) <- indexed
+        Monad.guard (among key)
         Monad.guard (ManaActivation.reversible activation)
         Monad.guard (not (touchedLibraryAt key || ManaWindow.unreversible window))
         pure entry
@@ -7360,7 +7646,10 @@ reverseIllegal windows before =
                           -- CR 101.4b: the board already shows the earlier answers.
                           settle given
                           current <- State.get
-                          answer <- Game.choose (Prompt.ReverseManaAbilities (Decide.deciderFor (ManaWindow.payer window) current) (ManaWindow.payer window) (ManaActivation.sources activation))
+                          answer <-
+                            if Decide.landManaOnly (ManaWindow.payer window) current
+                              then pure OptionalDecision.Exercises
+                              else Game.choose (Prompt.ReverseManaAbilities (Decide.deciderFor (ManaWindow.payer window) current) (ManaWindow.payer window) (ManaActivation.sources activation))
                           pure $ case answer of
                             OptionalDecision.Exercises -> trying
                             OptionalDecision.Declines -> given
@@ -7410,6 +7699,18 @@ groupActivations activations =
           ManaActivation.added = leftOver,
           ManaActivation.reversible = Foldable.all ManaActivation.reversible activations
         }
+
+-- CR 724.7: the positions of the activations none of whose mana is in `spent`,
+-- read newest first: where two equal units could have paid, the newer is taken
+-- to have. One whose mana paid for another activation is among them, and
+-- `reverseAmong` keeps it for as long as that one stands (CR 734.1's "unless").
+idleActivations :: [ManaUnit.ManaUnit] -> [ManaActivation.ManaActivation] -> Set.Set Int
+idleActivations spent activated =
+  let step (i, activation) (wanted, idle) =
+        let (used, left) = Foldable.foldl' takeWanted (False, wanted) (ManaActivation.added activation)
+            takeWanted (found, units) unit = maybe (found, units) ((,) True) (takeUnit units unit)
+         in if used then (left, idle) else (wanted, Set.insert i idle)
+   in snd (Foldable.foldr step (spent, Set.empty) (zip [0 ..] activated))
 
 -- `held` less one `unit`, or Nothing where it holds none.
 takeUnit :: [ManaUnit.ManaUnit] -> ManaUnit.ManaUnit -> Maybe [ManaUnit.ManaUnit]
@@ -8115,6 +8416,7 @@ announceToll pid charges = do
                 outsideEnergy
                 outsideCounters
                 claimed
+                (\under extra -> payableLater (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced pid (fmap (fmap Cost.components) charges) manaCost total_ (midPaymentSources pid gs) gs under (committed + extra))
                 manaCost
             let paid =
                   cost
@@ -8921,6 +9223,10 @@ payManaWindowThen perform inFlight record subject spending pid paidFor substitut
             offered = Mana.manaSourcesGiven (Set.union inFlight refused) windowCapacity grants pcs off effects pid gs
         case offered of
           [] -> shut activated
+          -- CR 724.7: no more mana could be spent on the play. The scenario
+          -- cr-724-7-word-of-command-taps-no-land-past-the-covered-cost proves
+          -- it.
+          _ | covered && Decide.landManaOnly pid gs -> shut activated
           candidate : rest -> do
             answer <- chooseSource covered cost pid (Interchangeable.representatives pcs gs (candidate :| rest)) (withdrawn gs <* Monad.guard (not (lifeCovers gs))) gs
             case answer of
@@ -8979,10 +9285,33 @@ payManaWindowThen perform inFlight record subject spending pid paidFor substitut
             -- replace applied them in: the pool goes back, then the life is paid,
             -- then CR 400.7d's record of what was spent. Event.payLife is monadic
             -- because CR 119.4's loss goes through the replacement funnel.
-            State.modify' (Mana.setPool pid (Mana.Type.MkMana (withheld <> left)))
+            leftover <- takingBackIdle closed shutWindow (Mana.Type.unwrap spent) (withheld <> left)
+            State.modify' (Mana.setPool pid (Mana.Type.MkMana leftover))
             _ <- Event.payLife (ManaAbilityPerformer.settle perform) pid life
             State.modify' (recordSpent spent)
             pure (True, extra, chosenLife, shutWindow {ManaWindow.payment = Just ManaPayment.MkManaPayment {ManaPayment.units = Mana.Type.unwrap spent, ManaPayment.cost = residual, ManaPayment.spending = residualSpending, ManaPayment.clauses = clauses}})
+      -- CR 724.7: under Decide.landManaOnly an activation whose mana went unspent
+      -- was not allowed, so it is taken back; the pool left beside `spent` is the
+      -- answer. The outermost window asks it for those nested in it, so that no
+      -- nested one hands back a stretch it undid; a fence, no test telling the two
+      -- apart. One spent in part stands with the rest of its mana
+      -- (docs/decisions/what-word-of-command-leaves-of-mana-spent-in-part.md).
+      -- The scenarios
+      -- cr-724-7-word-of-command-takes-back-a-land-whose-mana-the-cost-leaves,
+      -- cr-724-7-word-of-command-takes-back-a-land-another-lands-mana-ability-leaves and
+      -- cr-724-7-word-of-command-keeps-a-land-tapped-for-another-lands-mana-ability
+      -- prove it.
+      takingBackIdle closed shutWindow spent left = do
+        gs <- State.get
+        let idle = idleActivations spent (ManaWindow.activated shutWindow)
+            sources = foldMap (Foldable.toList . ManaActivation.sources) (ManaWindow.activated shutWindow)
+        case sources of
+          source : _ | Set.null inFlight && Decide.landManaOnly pid gs && not (Set.null idle) -> do
+            -- What assist paid since the window shut (`substituting`) stands.
+            _ <- reverseAmong (\(w, i) -> w == 0 && Set.member i idle) [shutWindow, unreversibleStretch pid source closed gs] entry
+            pool <- State.gets (Mana.Type.unwrap . Game.poolOf pid)
+            pure (Maybe.fromMaybe left (Foldable.foldlM takeUnit pool spent))
+          _ -> pure left
       -- CR 400.7d's cost record for the MANA, kept where CR 107.4h's third
       -- sentence can be asked about it afterwards -- "the {S} symbol can also be
       -- used to refer to mana of any type produced by a snow source spent to pay a

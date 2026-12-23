@@ -5,8 +5,8 @@ module Parun.Types.ChooseNewTargets where
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerRef as PlayerRef
 
--- | CR 115.7d: `chooser` may choose new targets for each spell or ability on
--- the stack `objects` names.
+-- | CR 115.7c / 115.7d: `chooser` may choose new targets for each spell or
+-- ability on the stack `objects` names (Sideswipe's "change any targets" too).
 data ChooseNewTargets = MkChooseNewTargets
   { -- | The spells and abilities whose targets may change.
     objects :: ObjectRef.ObjectRef,

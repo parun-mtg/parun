@@ -42,6 +42,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.CardSpec as CardSpec
 import qualified Parun.Codec.CastOffer as CastOffer
 import qualified Parun.Codec.Keyword as Keyword.Codec
+import qualified Parun.Codec.ManaInstead as ManaInstead.Codec
 import qualified Parun.Codec.PhaseSelector as PhaseSelector.Codec
 import qualified Parun.Codec.PlayerRef as PlayerRef.Codec
 import qualified Parun.Codec.PlayerScope as PlayerScope.Codec
@@ -140,6 +141,7 @@ import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Cloak as Cloak
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.ColorWording as ColorWording
 import qualified Parun.Types.CombatPart as CombatPart
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Conjure as Conjure
@@ -254,10 +256,12 @@ import qualified Parun.Types.MakeForetold as MakeForetold
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaFilter as ManaFilter
+import qualified Parun.Types.ManaInstead as ManaInstead
 import qualified Parun.Types.ManaRestriction as ManaRestriction
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.ManaSymbol as ManaSymbol
+import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.MayPass as MayPass
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Meld as Meld
@@ -2568,18 +2572,20 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "BecomeCopy's original is never a random pick" (fmap (S.nameOf . Printing.card) (filter offends ps)) []
     -- Not vacuous: a doctored BecomeCopy offends.
     Spec.assertBool s (becomesRandom (Effect.BecomeCopy (BecomeCopy.MkBecomeCopy (CopyOriginal.AtRandom (FromReference.MkFromReference (Filter.Type.And []) Nothing)) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing [] False))) "a random BecomeCopy offends"
-  -- Unprinted: one target of several changed at random (ChangeTargets'
-  -- AtRandom under ChangeCount.One), which would leave which target changes
-  -- undrawn; Grip of Chaos reselects a single target.
-  Spec.it s "no card changes one target at random" $ do
+  -- Unprinted: one target of several, or every target alike, changed at random
+  -- (ChangeTargets' AtRandom under ChangeCount.One or EveryAlike), neither of
+  -- which draws; Grip of Chaos reselects a single target.
+  Spec.it s "no card changes one target, or every target alike, at random" $ do
     ps <- S.allPrintings s corpus
-    let oneAtRandom effect = case effect of
-          Effect.ChangeTargets x -> ChangeTargets.count x == ChangeCount.One && ChangeTargets.selection x == CardSelection.AtRandom
+    let undrawn effect = case effect of
+          Effect.ChangeTargets x -> ChangeTargets.count x /= ChangeCount.Every && ChangeTargets.selection x == CardSelection.AtRandom
           _ -> False
-        offends = Foldable.any (Foldable.any oneAtRandom . CardSpec.cardAuthoredEffects) . Card.Type.faces . Printing.card
-    Spec.assertEqWith s "a random change of targets changes every target" (fmap (S.nameOf . Printing.card) (filter offends ps)) []
-    -- Not vacuous: a doctored one-target Grip of Chaos offends.
-    Spec.assertBool s (oneAtRandom (Effect.ChangeTargets (ChangeTargets.MkChangeTargets (ObjectRef.InSlot Binding.castSpell) ChangeCount.One Nothing [] CardSelection.AtRandom))) "a random one-target change offends"
+        offends = Foldable.any (Foldable.any undrawn . CardSpec.cardAuthoredEffects) . Card.Type.faces . Printing.card
+    Spec.assertEqWith s "a random change of targets draws each target apart" (fmap (S.nameOf . Printing.card) (filter offends ps)) []
+    -- Not vacuous: a doctored Grip of Chaos offends under either count.
+    let doctored count = Effect.ChangeTargets (ChangeTargets.MkChangeTargets (ObjectRef.InSlot Binding.castSpell) count Nothing [] CardSelection.AtRandom)
+    Spec.assertBool s (undrawn (doctored ChangeCount.One)) "a random one-target change offends"
+    Spec.assertBool s (undrawn (doctored ChangeCount.EveryAlike)) "a random change of every target alike offends"
   -- Unprinted: several copies of names chosen from a list (NamedCopySource.Unchosen
   -- with a count other than one); Garth One-Eye copies one.
   Spec.it s "no card copies more than one unchosen name" $ do
@@ -5597,6 +5603,19 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (controllerOfDealtToOffends (plantedWay False)) "Harm's Way redirecting to the damaged permanent's controller, still covering you, is rejected"
     Spec.assertBool s (not (controllerOfDealtToOffends (plantedWay True))) "and covering only permanents you control, is accepted"
     Spec.assertEqWith s "a redirection to the damaged permanent's controller covers objects alone" (fmap (S.nameOf . Printing.card) offenders) []
+  -- See miswordsMana. A mana symbol is no word (Glamerdye's ruling of 2008-08-01).
+  Spec.it s "CR 612.2 every color of mana spent or produced is marked as a word where the card prints one" $ do
+    paladin <- S.combinedFace <$> S.printingOf s registry "Ardenvale Paladin"
+    dawn <- S.combinedFace <$> S.printingOf s registry "False Dawn"
+    scrapper <- S.combinedFace <$> S.printingOf s registry "Gruul Scrapper"
+    contamination <- S.combinedFace <$> S.printingOf s registry "Contamination"
+    let offenders = fmap fst (filter (Foldable.any miswordsMana . snd) pool)
+        reworded text f = CardSpec.survey f {Face.oracleText = Just (Text.pack text)}
+    Spec.assertBool s (miswordsMana (reworded "if at least {W}{W}{W} was spent" paladin)) "a marked color of mana spent the card prints as a symbol is rejected"
+    Spec.assertBool s (miswordsMana (reworded "instead add that much {W}" dawn)) "a marked color of mana produced the card prints as a symbol is rejected"
+    Spec.assertBool s (miswordsMana (reworded "if red mana was spent to cast it" scrapper)) "an unmarked color of mana spent the card prints as a word is rejected"
+    Spec.assertBool s (miswordsMana (reworded "it produces black mana instead" contamination)) "an unmarked color of mana produced the card prints as a word is rejected"
+    Spec.assertEqWith s "every color of mana is marked as the card prints it" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 608.2i, swept over the pool. See tallyWindowOffends.
   Spec.it s "CR 608.2i no card writes a tally window nothing prints" $ do
     let offenders = fmap fst (filter (Foldable.any tallyWindowOffends . snd) pool)
@@ -6194,6 +6213,21 @@ scopePlantings scope =
         (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.keywords = Map.singleton (Keyword.Mobilize (KeywordCount.Tally tally)) 1},
         spell (Effect.Destroy (Destroy.MkDestroy pick Regenerability.Regenerable Nothing Nothing Nothing))
       ]
+
+-- CR 612.2: does the face mark a colour of mana spent or produced as a word
+-- its Oracle text doesn't print ("three white mana"), or leave one it prints
+-- unmarked? ManaInstead.OfType's payload is ManaSpent.OfType's without the
+-- portion, so its codec reads both.
+miswordsMana :: CardSpec.Surveyed -> Bool
+miswordsMana card =
+  let printed color = Text.isInfixOf (Text.toLower (Text.pack (show color)) <> Text.pack " mana") (Foldable.fold (Face.oracleText (CardSpec.surveyedFace card)))
+      misworded instead = case instead of
+        ManaInstead.OfType (ManaType.Colored color) wording -> (wording == ColorWording.Written) /= printed color
+        ManaInstead.OfType ManaType.Colorless wording -> wording == ColorWording.Written
+        ManaInstead.AnyColor -> False
+        ManaInstead.ChosenColor -> False
+      holds tag = CardSpec.surveyedAtoms (Text.pack tag) card /= 0
+   in Foldable.any holds ["ManaSpent", "ManaR"] && writesTagged ManaInstead.Codec.codec ["OfType"] misworded card
 
 -- Does the face write a value, encoded under one of these tags, that
 -- `offends` holds of? Read off the encoding, so every position is swept.

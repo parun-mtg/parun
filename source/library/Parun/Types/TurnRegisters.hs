@@ -166,7 +166,7 @@ data TurnRegisters = MkTurnRegisters
     -- ability (Modification.NotesExiled), each with the acquisition the ability
     -- noting it came with (CR 607.5), for NoteReading.GreatestThisTurn; cleared
     -- at turn handoff. Keyed by id, so CR 400.7's new object has none. Written
-    -- by Parun.Engine.Event.Record.noteExiled.
+    -- by Parun.Engine.Event.Record.noteCards.
     notedThisTurn :: Map.Map ObjectId.ObjectId (Set.Set (Acquisition.Acquisition, Integer)),
     -- | CR 807.4b: where this turn picks up when the
     -- scheduler next works it; AtStepStart outside Grand Melee.

@@ -186,6 +186,9 @@ conjure pid card copied dest position = do
       printingId <- State.state (Game.intern (Printing.ofCard card))
       oid <- State.state (mintCard pid Nothing printingId dest position TapState.Untapped)
       Foldable.for_ copied (markDuplicate oid)
+      -- Toralf's Disciple's ruling (2024-11-08): a conjured card is "put" into
+      -- its zone, so one conjured into exile is noted (CR 607.2e).
+      State.modify' (Record.noteMinted dest [oid])
       pure (Just oid)
 
 -- Write a duplicate's CR 707.2 snapshot onto an object already minted, the one

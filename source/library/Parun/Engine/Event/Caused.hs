@@ -27,6 +27,7 @@ import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.BecameTarget as BecameTarget
 import qualified Parun.Types.BecameUnattached as BecameUnattached
 import qualified Parun.Types.CandidateCost as CandidateCost
+import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.CommittedCrime as CommittedCrime
@@ -348,12 +349,18 @@ activating body = do
 -- not the spell became cast: one reversed (CR 734.1) was still under way while
 -- it lasted
 -- (docs/decisions/whether-a-reversed-craft-activation-fires-market-gnome.md).
-casting :: PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game a -> Game.Type.Game a
-casting pid sid body = do
+-- A cast an effect instructs (CR 608.2g) is noted as one for the same span
+-- (Scratch.mustCast).
+casting :: CastObligation.CastObligation -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game a -> Game.Type.Game a
+casting obligation pid sid body = do
   outer <- State.gets (Scratch.casting . GameState.scratch)
-  State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.casting = (pid, sid) : outer}})
+  forced <- State.gets (Scratch.mustCast . GameState.scratch)
+  let noted = case obligation of
+        CastObligation.Mandatory -> Set.insert sid forced
+        CastObligation.Optional -> forced
+  State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.casting = (pid, sid) : outer, Scratch.mustCast = noted}})
   result <- body
-  State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.casting = outer}})
+  State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.casting = outer, Scratch.mustCast = forced}})
   pure result
 
 -- CR 602.2: `activation` is under way, innermost (`activating`'s window).

@@ -23,7 +23,7 @@
               {
                 "effects": [
                   {
-                    "type": "ChangeTargets",
+                    "type": "ChooseNewTargets",
                     "value": {
                       "objects": {
                         "type": "InSlot",
@@ -31,10 +31,7 @@
                       }
                     }
                   }
-                ],
-                "optionality": {
-                  "type": "Optional"
-                }
+                ]
               }
             ],
             "targetSlots": {

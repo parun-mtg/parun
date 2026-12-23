@@ -3373,6 +3373,7 @@ playSubgame = do
   -- against a board whose libraries have already been rebuilt.
   State.modify' (Setup.applyCrossings finalSub)
   State.modify' (Setup.funnelBack finalSub)
+  State.modify' (Setup.followHome counted)
   -- CR 730.5: each player who was IN the subgame takes the traditional cards they
   -- own back to their main-game library and shuffles.
   seated <- State.gets Game.stillPlayingInOrder

@@ -28,11 +28,7 @@
       ],
       "name": "Archon of Coronation",
       "oracleText": "Flying\nWhen this creature enters, you become the monarch.\nAs long as you're the monarch, damage doesn't cause you to lose life. (When a creature deals combat damage to you, its controller still becomes the monarch.)",
-      "power": {
-        "type": "Literal",
-        "value": 5
-      },
-      "replacementEffects": [
+      "playerAbilities": [
         {
           "condition": {
             "type": "Compares",
@@ -54,25 +50,23 @@
             }
           },
           "effect": {
-            "type": "LifeLossR",
+            "type": "Cant",
             "value": {
-              "matching": {
-                "whichCause": "ByDamage",
-                "whose": {
-                  "type": "You"
-                }
-              },
-              "rewrite": {
-                "type": "Scaled",
-                "value": {
-                  "type": "Multiply",
-                  "value": 0
-                }
+              "type": "LoseLife",
+              "value": {
+                "whichCause": "ByDamage"
               }
             }
+          },
+          "scope": {
+            "type": "You"
           }
         }
       ],
+      "power": {
+        "type": "Literal",
+        "value": 5
+      },
       "toughness": {
         "type": "Literal",
         "value": 5

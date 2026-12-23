@@ -104,7 +104,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.4 / 610.3: Hypnox cast from hand exiles every card in target opponent's hand until it leaves the battlefield, and they return to that hand",
+  "description": "CR 603.4 / 607.2a: Hypnox cast from hand exiles every card in target opponent's hand, and its leaves ability returns them to that hand",
   "note": "bob holds three cards; alice exiles Hypnox with Swords to Plowshares and the three come back.",
   "timeline": [
     {
@@ -193,6 +193,44 @@
         }
       },
       "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "trigger of Hypnox"
+          ],
+          "of": "Stack"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Shock",
+          "count": 1,
+          "player": "bob",
+          "zone": "Exile"
+        }
+      },
+      "player": "bob",
       "step": "PrecombatMain",
       "turn": 1
     },

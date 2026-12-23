@@ -1151,6 +1151,8 @@ manaValueComparisons wanted value = case value of
 -- its {X}, on mana a source could still make: everywhere but in a spell's or a
 -- triggered ability's own effects, whose mana is in the pool once added. An
 -- activated ability inside one of those (a token's, a granted one's) counts.
+-- A spend trigger's criterion (Parun.Types.WhenSpent) restricts nothing: Gilanra,
+-- Caller of Wirewood's mana pays for any spell.
 sourcedManaValueRestrictions :: Value.Value -> Int
 sourcedManaValueRestrictions =
   let within sourced value = case value of
@@ -1160,7 +1162,7 @@ sourcedManaValueRestrictions =
               granted = Foldable.any (\pair -> keyed pair == Text.pack "type" && Foldable.elem (Pair.value pair) (fmap (Value.String . String.MkString . Text.pack) ["Activated", "MayTapForMana"])) pairs
               below pair
                 | granted || keyed pair == Text.pack "activatedAbilities" = True
-                | Foldable.elem (keyed pair) (fmap Text.pack ["spell", "triggeredAbilities"]) = False
+                | Foldable.elem (keyed pair) (fmap Text.pack ["spell", "triggeredAbilities", "whenSpent"]) = False
                 | otherwise = sourced
               offends pair = sourced && keyed pair == Text.pack "casts" && manaValueComparisons (const True) (Pair.value pair) /= 0 && jsonAtoms (Text.pack "VariableSymbol") (Pair.value pair) == 0
            in Foldable.sum (fmap (\pair -> (if offends pair then 1 else 0) + within (below pair) (Pair.value pair)) pairs)
@@ -2049,8 +2051,9 @@ pooledAtom atom = case atom of
 -- wants one.
 --
 -- A sixth admits one pooled atom alone: a static ability's granted bare
--- protection quality, Color at AnyObject's Permanents including the candidate
--- (grantedShared, Empty-Shrine Kannushi), which
+-- protection quality, Color or ManaValue at AnyObject's Permanents including
+-- the candidate (grantedShared: Empty-Shrine Kannushi, Rebbec, Architect of
+-- Ascension), which
 -- Parun.Engine.Keyword.grantedBy bakes in the granter's frame.
 --
 -- A seventh: a printed triggered ability's AddMana count (Sasaya's Essence,
@@ -2073,7 +2076,9 @@ framedNameCounts card
 
 -- CR 702.16a's "protection from each color among permanents you control"
 -- granted by a STATIC ability, a bare Shares Color quality at AnyObject's
--- Permanents including the candidate, and CR 607.2a's "each of the exiled
+-- Permanents including the candidate, its "each mana value among artifacts you
+-- control" (Rebbec, Architect of Ascension), a bare Shares ManaValue quality at
+-- the same anchor, and CR 607.2a's "each of the exiled
 -- card's card types" (Mirror Golem), a bare Shares CardType quality at
 -- AnyObject's ExiledCards including the candidate, and CR 702.16a's "each of
 -- its colors" (Earnest Fellowship), a bare Shares Color quality at Evaluated,
@@ -2089,6 +2094,7 @@ grantedShared card = do
   let quality = Protection.quality protection
   case quality of
     Filter.Type.Shares Trait.Color (Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.Permanents SelfInclusion.IncludesCandidate _) -> pure quality
+    Filter.Type.Shares Trait.ManaValue (Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.Permanents SelfInclusion.IncludesCandidate _) -> pure quality
     Filter.Type.Shares (Trait.CardType _) (Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.ExiledCards SelfInclusion.IncludesCandidate _) -> pure quality
     Filter.Type.Shares Trait.Color Anchor.Evaluated -> pure quality
     _ -> []
@@ -3548,6 +3554,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Cornered Market", 2), -- its static cast and land play prohibitions' filters, Name at AnyPermanent
         ("Empty-Shrine Kannushi", 1), -- its static protection grant's quality, Color at AnyPermanent
         ("Pledge of Loyalty", 1), -- its static protection grant's quality, Color at AnyPermanent
+        ("Rebbec, Architect of Ascension", 1), -- its static protection grant's quality, ManaValue at AnyPermanent
         ("Sasaya, Orochi Ascendant", 1) -- its flipped face's triggered AddMana count, against the tapped land
       ]
     -- The triggered ability admits it alone: the same AddMana as an activated

@@ -20,6 +20,7 @@ import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Companion as Companion
 import qualified Parun.Engine.Conspiracy as Conspiracy
 import qualified Parun.Engine.Decide as Decide
+import qualified Parun.Engine.Event.Carry as Carry
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Leave as Event
 import qualified Parun.Engine.Event.Library as Event
@@ -1614,6 +1615,21 @@ applyCrossings finalSub parent =
         { GameState.outsideObjects = Map.withoutKeys (GameState.outsideObjects applied) (Set.fromList further),
           GameState.broughtIn = GameState.broughtIn applied <> Seq.fromList further
         }
+
+-- Alchemy's "perpetually" across a subgame: `before` is the main game as the
+-- subgame began and `after` the same game with every card home. An object gone
+-- from it is followed to each of its cards by identity (CR 108.3), whether CR
+-- 730.2 or a wish (CR 730.4a) took it into the subgame.
+-- docs/decisions/whether-a-perpetual-effect-follows-a-card-home-from-a-subgame.md.
+followHome :: GameState.GameState -> GameState.GameState -> GameState.GameState
+followHome before after =
+  let cardsIn = fmap (fmap snd . Ante.cardsOf) . GameState.objects
+      home = Map.fromListWith Set.union (foldMap (\(oid, cards) -> fmap (\card -> (card, Set.singleton oid)) cards) (Map.toList (cardsIn after)))
+      gone = Map.withoutKeys (cardsIn before) (Map.keysSet (GameState.objects after))
+      follow gs oid cards = case foldMap (\card -> Map.findWithDefault Set.empty card home) cards of
+        arrivals | Set.null arrivals -> gs
+        arrivals -> Carry.perpetuated oid arrivals gs
+   in Map.foldlWithKey' follow after gone
 
 -- CR 730.5: at the end of a subgame, each player takes all traditional cards
 -- (Source.OfCard) they own in the subgame other than those in the subgame

@@ -195,6 +195,10 @@ data Scratch = MkScratch
     -- (Parun.Engine.Event.Caused.casting), which PermanentWasSacrificed.whileCasting
     -- records. Empty outside a cast.
     casting :: ![(PlayerId.PlayerId, ObjectId.ObjectId)],
+    -- | CR 608.2g: the spells of `casting` an effect makes their caster cast,
+    -- which offer no withdrawal (Parun.Play.Protocol.withdrawalOf). Empty
+    -- outside such a cast.
+    mustCast :: !(Set.Set ObjectId.ObjectId),
     -- | CR 607.5: the acquisition each source's abilities had as the effects a
     -- replacement it generated began to run (Parun.Engine.Resolve.Effect's
     -- runDamageRewriteEffect), which those effects read its links under

@@ -131,7 +131,7 @@ lifePayable pid gs =
 -- CR 119.4b's 0 where that is not positive or they can't lose life.
 mostLifePayable :: PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural
 mostLifePayable pid gs
-  | PlayerEffect.prohibitsLosingLife pid gs = 0
+  | PlayerEffect.prohibitsLosingLife LifeLossCause.ByPayment pid gs = 0
   | otherwise = maybe 0 (Integer.toNaturalSaturating . Player.life) (Map.lookup pid (GameState.players gs))
 
 -- CR 119.3: lower one player's life total by this much, and record the CR

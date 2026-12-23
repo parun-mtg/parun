@@ -109,8 +109,8 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 115.7a Sideswipe lets its controller change the targets of target Arcane spell",
-  "note": "Alice's Glacial Ray aims at bob's bear; bob's Sideswipe, answered with a may, moves it to alice's own bear instead.",
+  "description": "CR 115.7c Sideswipe lets its controller change the targets of target Arcane spell",
+  "note": "Alice's Glacial Ray aims at bob's bear; bob's Sideswipe moves it to alice's own bear instead.",
   "timeline": [
     {
       "do": {
@@ -158,14 +158,6 @@
     {
       "do": "Pass",
       "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "ChooseOptional": "Exercises"
-      },
-      "player": "bob",
       "step": "PrecombatMain",
       "turn": 1
     },

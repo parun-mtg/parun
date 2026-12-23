@@ -66,6 +66,7 @@ import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.AttackOption as AttackOption
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.BallotChoice as BallotChoice
+import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Board as Board
 import qualified Parun.Types.CandidateCost as CandidateCost
 import qualified Parun.Types.CardName as CardName
@@ -868,6 +869,23 @@ spec s registry = Spec.describe s "Protocol" $ do
         asked withdrawn = fmap Question.withdraw (Protocol.questionOf announcing (Prompt.ChooseManaSource (Decider.MkDecider S.alice) S.alice (ManaCost.MkManaCost [ManaSymbol.Generic 7]) (card :| []) withdrawn))
     Spec.assertEqWith s "a convoke's or a nested payment's" (asked Nothing) (Just Nothing)
     Spec.assertEqWith s "where the cast's own is offered one" (asked (Just card)) (Just (Just R.Null))
+  Spec.it s "CR 608.2g no withdrawal is offered at the target of a cast an effect forces, but at its mana payment" $ do
+    evocation <- S.printingOf s registry "Wild Evocation"
+    thalia <- S.printingOf s registry "Thalia, Guardian of Thraben"
+    shock <- S.printingOf s registry "Shock"
+    mountain <- S.printingOf s registry "Mountain"
+    let (_, g1) = S.addPermanent evocation S.alice (S.landsInPlay mountain 1)
+        (_, g2) = S.addPermanent thalia S.bob g1
+        (card, g3) = S.addHandCard shock S.alice g2
+        upkeep = Game.overTurn (\registers -> registers {TurnRegisters.phase = Phase.Beginning BeginningStep.Untap}) g3
+        ended = (== Phase.Beginning BeginningStep.DrawStep) . TurnRegisters.phase . GameState.turn
+        logged = State.execState (Driver.drive [observer] (Protocol.over trusting (Protocol.viaLines (exchanging (withdrawsOnce (Text.pack "ChooseManaSource") card))) chance) 100 (pure . ended) upkeep) []
+        offered = do
+          Just request <- fmap (requestOf . snd) (linesWithState logged)
+          let question = Request.question request
+          Monad.guard (Foldable.elem (Question.kind question) (fmap Text.pack ["ChooseTargets", "ChooseManaSource"]))
+          pure (Question.kind question, Maybe.isJust (Question.withdraw question))
+    Spec.assertEqWith s "the target, and the payment taken back, then both again" offered (fmap (Bifunctor.first Text.pack) [("ChooseTargets", False), ("ChooseManaSource", True), ("ChooseTargets", False), ("ChooseManaSource", True)])
   Spec.it s "CR 734.1 no withdrawal is offered outside an announcement" $ do
     gs <- started s registry
     let slot = SlotName.MkSlotName (Text.pack "target")

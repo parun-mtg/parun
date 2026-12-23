@@ -8,6 +8,7 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.ColorWording as ColorWording
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaInstead as ManaInstead
@@ -24,22 +25,22 @@ spec s = Spec.describe s "Parun.Codec.ManaR" $ do
     Common.assertCodec
       s
       ManaR.codec
-      (ManaR.MkManaR (Filter.HasCardType CardType.Land) (Just (ManaInstead.OfType ManaType.Colorless)) ManaScale.Keeps Nothing ManaProducer.TappedForMana PlayerRelation.AnyPlayer ManaFilter.Any)
-      " {\"matching\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"produces\":{\"type\":\"OfType\",\"value\":{\"type\":\"Colorless\"}}} "
+      (ManaR.MkManaR (Filter.HasCardType CardType.Land) (Just (ManaInstead.OfType ManaType.Colorless ColorWording.Unwritten)) ManaScale.Keeps Nothing ManaProducer.TappedForMana PlayerRelation.AnyPlayer ManaFilter.Any)
+      " {\"matching\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"produces\":{\"type\":\"OfType\",\"value\":{\"manaType\":{\"type\":\"Colorless\"}}}} "
   -- CR 106.12b's "and/or amount": Contamination.
   Spec.it s "MkManaR with an amount" $
     Common.assertCodec
       s
       ManaR.codec
-      (ManaR.MkManaR (Filter.HasCardType CardType.Land) (Just (ManaInstead.OfType (ManaType.Colored Color.Black))) (ManaScale.Exactly 1) Nothing ManaProducer.TappedForMana PlayerRelation.AnyPlayer ManaFilter.Any)
-      " {\"amount\":{\"type\":\"Exactly\",\"value\":1},\"matching\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"produces\":{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Black\"}}} "
+      (ManaR.MkManaR (Filter.HasCardType CardType.Land) (Just (ManaInstead.OfType (ManaType.Colored Color.Black) ColorWording.Unwritten)) (ManaScale.Exactly 1) Nothing ManaProducer.TappedForMana PlayerRelation.AnyPlayer ManaFilter.Any)
+      " {\"amount\":{\"type\":\"Exactly\",\"value\":1},\"matching\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"produces\":{\"type\":\"OfType\",\"value\":{\"manaType\":{\"type\":\"Colored\",\"value\":\"Black\"}}}} "
   -- CR 106.12b's "tapped for mana of a specific ... amount": Damping Sphere.
   Spec.it s "MkManaR with a least amount" $
     Common.assertCodec
       s
       ManaR.codec
-      (ManaR.MkManaR (Filter.HasCardType CardType.Land) (Just (ManaInstead.OfType ManaType.Colorless)) (ManaScale.Exactly 1) (Just 2) ManaProducer.TappedForMana PlayerRelation.AnyPlayer ManaFilter.Any)
-      " {\"amount\":{\"type\":\"Exactly\",\"value\":1},\"atLeast\":2,\"matching\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"produces\":{\"type\":\"OfType\",\"value\":{\"type\":\"Colorless\"}}} "
+      (ManaR.MkManaR (Filter.HasCardType CardType.Land) (Just (ManaInstead.OfType ManaType.Colorless ColorWording.Unwritten)) (ManaScale.Exactly 1) (Just 2) ManaProducer.TappedForMana PlayerRelation.AnyPlayer ManaFilter.Any)
+      " {\"amount\":{\"type\":\"Exactly\",\"value\":1},\"atLeast\":2,\"matching\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"produces\":{\"type\":\"OfType\",\"value\":{\"manaType\":{\"type\":\"Colorless\"}}}} "
   -- CR 106.12b: Mana Reflection.
   Spec.it s "MkManaR keeping the type" $
     Common.assertCodec
@@ -52,6 +53,6 @@ spec s = Spec.describe s "Parun.Codec.ManaR" $ do
     Common.assertCodec
       s
       ManaR.codec
-      (ManaR.MkManaR (Filter.And []) (Just (ManaInstead.OfType (ManaType.Colored Color.White))) ManaScale.Keeps Nothing ManaProducer.SpellOrAbility PlayerRelation.You (ManaFilter.NotOfType ManaType.Colorless))
-      " {\"matching\":{\"type\":\"And\",\"value\":[]},\"produces\":{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"White\"}},\"player\":\"You\",\"producer\":\"SpellOrAbility\",\"which\":{\"type\":\"NotOfType\",\"value\":{\"type\":\"Colorless\"}}} "
+      (ManaR.MkManaR (Filter.And []) (Just (ManaInstead.OfType (ManaType.Colored Color.White) ColorWording.Written)) ManaScale.Keeps Nothing ManaProducer.SpellOrAbility PlayerRelation.You (ManaFilter.NotOfType ManaType.Colorless))
+      " {\"matching\":{\"type\":\"And\",\"value\":[]},\"produces\":{\"type\":\"OfType\",\"value\":{\"manaType\":{\"type\":\"Colored\",\"value\":\"White\"},\"wording\":\"Written\"}},\"player\":\"You\",\"producer\":\"SpellOrAbility\",\"which\":{\"type\":\"NotOfType\",\"value\":{\"type\":\"Colorless\"}}} "
   Spec.it s "has a schema" $ Common.assertHasSchema s ManaR.codec

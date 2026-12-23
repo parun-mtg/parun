@@ -28,7 +28,6 @@ import qualified Parun.Engine.Restamp as Restamp
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Visibility as Visibility
 import qualified Parun.Extra.Natural as Natural
-import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Arrival as Arrival
 import qualified Parun.Types.ArrivalEnd as ArrivalEnd
 import qualified Parun.Types.BattlefieldCandidate as BattlefieldCandidate
@@ -190,64 +189,68 @@ sampleControl = do
 recordEventOver :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameEvent.GameEvent -> GameState.GameState -> GameState.GameState
 recordEventOver sample event gs =
   let group = Bookkeeping.nextEventGroup (GameState.bookkeeping gs)
-      noted = noteExiled sample event gs
-   in -- Forced, or an unread map would hold every board of the turn.
-      seq noted $
+      recorded =
         ( Game.overTurn
-            ( \registers ->
-                registers
-                  { TurnRegisters.events = TurnRegisters.events (GameState.turn gs) |> LoggedEvent.MkLoggedEvent {LoggedEvent.group = group, LoggedEvent.event = event},
-                    TurnRegisters.notedThisTurn = noted
-                  }
-            )
+            (\registers -> registers {TurnRegisters.events = TurnRegisters.events (GameState.turn gs) |> LoggedEvent.MkLoggedEvent {LoggedEvent.group = group, LoggedEvent.event = event}})
             (involveActedOn event (exposeShown event gs))
         )
-          { GameState.bookkeeping =
-              (GameState.bookkeeping gs)
-                { Bookkeeping.nextEventGroup =
-                    if Bookkeeping.eventGroupDepth (GameState.bookkeeping gs) == 0
-                      then EventGroup.next group
-                      else group
-                },
-            GameState.snapshots =
+          { GameState.snapshots =
               (GameState.snapshots gs)
                 { Snapshots.battlefieldWhenTriggered =
                     Map.Lazy.insert group sample (Snapshots.battlefieldWhenTriggered (GameState.snapshots gs))
                 }
           }
+   in if eventOpen gs then recorded else endEventGroup recorded
 
--- CR 607.2e: TurnRegisters.notedThisTurn once `event` is recorded:
--- each permanent whose static ability notes the cards put into exile
--- (Modification.NotesExiled) also has the mana value of each card the event put
--- there, read off the card in exile and not where it came from (Bell Borca's
--- ruling, 2020-11-10), so 0 face down (CR 406.3a). A token is no card (CR
--- 108.2b), and CR 400.8's re-exiled card has just been exiled.
---
--- `sample` is the battlefield as the event leaves it. A permanent entering
--- beside one whose entry exiles the card notes nothing: the projection leaves
--- out the abilities of what is still entering (Projection.boardAsEntering). The
--- scenario cr-607-2e-a-card-exiled-as-it-enters-beside-another-is-not-noted
--- proves it.
-noteExiled :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameEvent.GameEvent -> GameState.GameState -> Map.Map ObjectId.ObjectId (Set.Set (Acquisition.Acquisition, Integer))
-noteExiled sample event gs =
-  let standing = TurnRegisters.notedThisTurn (GameState.turn gs)
+-- CR 607.2e: note the cards the next event's group put into exile
+-- (`noteCards`), judged once for the whole group as it ends (CR 608.2f), on
+-- the board its triggers are read off:
+-- docs/decisions/whether-bell-borca-notes-as-a-mass-exile-restores-her-abilities.md.
+-- A permanent the group itself put onto the battlefield was not there as the
+-- cards were put into exile (Bell Borca's ruling, 2020-11-10). The scenario
+-- cr-607-2e-a-card-exiled-as-it-enters-beside-another-is-not-noted proves it.
+noteExiled :: GameState.GameState -> GameState.GameState
+noteExiled gs =
+  let group = Bookkeeping.nextEventGroup (GameState.bookkeeping gs)
       arrival zc = if ZoneChange.to zc == Zone.Exile then [ZoneChange.object zc] else []
-      exiled = filter (\oid -> Game.isCardObject oid gs) $ case event of
+      exiledBy event = case event of
         GameEvent.Moved m -> arrival (Moved.change m)
         GameEvent.CardArrived zc -> arrival zc
         -- Nor GameEvent.ArrivedUnseen, which nothing sees arrive:
         -- docs/decisions/whether-a-phased-out-permanent-exiled-with-its-departed-controller-leaves-visibly.md.
         _ -> []
+      ofGroup = Seq.takeWhileR ((== group) . LoggedEvent.group) (TurnRegisters.events (GameState.turn gs))
+      stood oid _ = Game.entryGroup oid gs /= Just group
+   in noteCards (Map.filterWithKey stood (Trigger.battlefieldAt group gs)) (Foldable.concatMap (exiledBy . LoggedEvent.event) ofGroup) gs
+
+-- CR 607.2e: each permanent of `sample` whose static ability notes the cards
+-- put into exile (Modification.NotesExiled) notes the mana value of each of
+-- `arrived` that is a card, in TurnRegisters.notedThisTurn. Read off the card
+-- in exile and not where it came from (Bell Borca's ruling, 2020-11-10), so 0
+-- face down (CR 406.3a), and as it last was there if it has left (CR 608.2h).
+-- A token is no card (CR 108.2b), and CR 400.8's re-exiled card has just been
+-- exiled.
+noteCards :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> [ObjectId.ObjectId] -> GameState.GameState -> GameState.GameState
+noteCards sample arrived gs =
+  let cards = filter (\oid -> maybe False Game.sourceIsCard (Game.sourceOfWithLastKnown oid gs)) arrived
       notes modification = case modification of
         Modification.NotesExiled -> True
         _ -> False
       noting = Map.keys (Map.filter (PC.notesExiled . BattlefieldCandidate.characteristics) sample)
-      numbers = fmap (\oid -> Maybe.fromMaybe 0 (Filter.manaValue (Projection.viewOfObject oid gs))) exiled
+      numbers = fmap (\oid -> Maybe.fromMaybe 0 (Filter.manaValue =<< Projection.viewWithLastKnown oid gs oid)) cards
       note oid = Map.insertWith Set.union oid (Set.fromList (fmap ((,) (Game.acquisitionOf oid gs)) numbers))
+      noted = Foldable.foldr note (TurnRegisters.notedThisTurn (GameState.turn gs)) noting
    in -- The gate, so that an exile no permanent notes projects no board.
-      if Foldable.null exiled || not (Projection.grantInForce notes gs)
-        then standing
-        else Foldable.foldr note standing noting
+      if Foldable.null cards || not (Projection.grantInForce notes gs)
+        then gs
+        else -- Forced, or an unread map would hold every board of the turn.
+          seq noted (Game.overTurn (\registers -> registers {TurnRegisters.notedThisTurn = noted}) gs)
+
+-- `noteCards` for cards put into `zone` by no zone change, so by no event
+-- `noteExiled` reads: brought in from outside the game (CR 400.11b) or
+-- conjured (docs/decisions/whether-conjuring-a-card-is-a-zone-change.md).
+noteMinted :: Zone.Zone -> [ObjectId.ObjectId] -> GameState.GameState -> GameState.GameState
+noteMinted zone minted gs = if zone == Zone.Exile then noteCards (Trigger.battlefieldCandidates gs) minted gs else gs
 
 -- CR 801.16: every object an event acts on is involved in whatever the game is
 -- doing, so under limited range its controller is stamped (Game.involve) --
@@ -581,16 +584,14 @@ closeEventGroup :: GameState.GameState -> GameState.GameState
 closeEventGroup gs =
   let depth = Bookkeeping.eventGroupDepth (GameState.bookkeeping gs)
       left = if depth == 0 then 0 else depth - 1
-   in gs
-        { GameState.bookkeeping =
-            (GameState.bookkeeping gs)
-              { Bookkeeping.eventGroupDepth = left,
-                Bookkeeping.nextEventGroup =
-                  if left == 0
-                    then EventGroup.next (Bookkeeping.nextEventGroup (GameState.bookkeeping gs))
-                    else Bookkeeping.nextEventGroup (GameState.bookkeeping gs)
-              }
-        }
+      closed = gs {GameState.bookkeeping = (GameState.bookkeeping gs) {Bookkeeping.eventGroupDepth = left}}
+   in if left == 0 then endEventGroup closed else closed
+
+-- The next event's group is over: what it exiled is noted, and the group spent.
+endEventGroup :: GameState.GameState -> GameState.GameState
+endEventGroup gs =
+  let noted = noteExiled gs
+   in noted {GameState.bookkeeping = (GameState.bookkeeping noted) {Bookkeeping.nextEventGroup = EventGroup.next (Bookkeeping.nextEventGroup (GameState.bookkeeping noted))}}
 
 -- CR 117.5: the events the trigger scan has not yet consumed, WITH the
 -- EventGroup each belongs to. Only eventTriggers wants the groups; every other

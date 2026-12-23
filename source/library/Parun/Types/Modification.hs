@@ -505,6 +505,6 @@ data Modification ability
     LethalDamage LethalDamage.LethalDamage
   | -- | CR 607.2e: this permanent notes the mana value of each card put into
     -- exile (Bell Borca, Spectral Sergeant), read by
-    -- Parun.Engine.Event.Record.noteExiled.
+    -- Parun.Engine.Event.Record.noteCards.
     NotesExiled
   deriving (Eq, Ord, Show)

@@ -206,9 +206,14 @@ questionOf gs prompt =
 -- CR 700.2e's mode chooser) is not theirs to withdraw; and for a variable,
 -- only to the spell's or ability's own, on the stack, and not to a mana
 -- ability's or a special action's X its payment asks.
+--
+-- A spell an effect makes its caster cast (Scratch.mustCast, CR 608.2g) is not
+-- theirs to take back, but for its mana payment: activating mana abilities is
+-- never mandatory (CR 118.3c; Wild Evocation's ruling of 2010-08-15).
 withdrawalOf :: GameState.GameState -> Prompt.Prompt r -> Maybe r
 withdrawalOf gs prompt =
-  let own pid oid = Projection.View.controllerOf oid gs == Just pid
+  let controls pid oid = Projection.View.controllerOf oid gs == Just pid
+      own pid oid = controls pid oid && Set.notMember oid (Scratch.mustCast (GameState.scratch gs))
    in if Maybe.isNothing (Scratch.keptFaceDown (GameState.scratch gs))
         then Nothing
         else case prompt of
@@ -228,7 +233,7 @@ withdrawalOf gs prompt =
           Prompt.ChooseCost _ caster oid _ _ CostStep.Announcement
             | own caster oid -> Just CandidateCost.unpayable
           Prompt.ChooseManaSource _ payer _ _ (Just oid)
-            | own payer oid -> Just Nothing
+            | controls payer oid -> Just Nothing
           Prompt.ChooseSplice _ caster oid ((card, _) : _)
             | own caster oid -> Just [card, card]
           Prompt.ChooseKicker _ caster oid _ _ _

@@ -1587,7 +1587,7 @@ repeatArm applyLoopBody gatePaid runSubgame resolving source controller legal ch
             before <- State.get
             Event.payingOnResolution True (apply body)
             after <- State.get
-            Monad.when (Common.happenedBetween before after) (apply ifDone)
+            Monad.when (Common.carriedOut body before after) (apply ifDone)
         bound' <- State.gets (\gs -> produced gs : bound)
         case again of
           Again.MoreTimes _ -> if runs <= moreRuns then goAgain runs bound' else pure bound'
