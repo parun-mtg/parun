@@ -32,6 +32,7 @@
                   {
                     "type": "ChoosePermanents",
                     "value": {
+                      "act": "Destroy",
                       "permanents": {
                         "count": {
                           "type": "Exactly",
@@ -73,6 +74,7 @@
                   {
                     "type": "ChoosePermanents",
                     "value": {
+                      "act": "Destroy",
                       "permanents": {
                         "chooser": {
                           "type": "InSlot",

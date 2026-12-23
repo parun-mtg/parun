@@ -74,6 +74,7 @@ import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CarryOver as CarryOver
+import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.ChangeWord as ChangeWord
 import qualified Parun.Types.ChooseCastSpell as ChooseCastSpell
@@ -2310,8 +2311,9 @@ destroy settle resolving source controller legal chosen (Destroy.MkDestroy ref r
   -- the card's own CR 701.19c rider rides along. ONE batch, not one call per
   -- victim (CR 608.2f). An illegal slot (CR 608.2b), a non-object recipient, or
   -- a set that matched nothing all arrive here as the empty list. Through
-  -- askingObjects, so Capricious Efreet's "one of them at random" is drawn.
-  victims <- Common.askingObjects Common.Present Nothing resolving source controller legal chosen ref
+  -- askingObjects, so Capricious Efreet's "one of them at random" is drawn, and
+  -- from what can be destroyed (CR 608.2d, 702.12b).
+  victims <- Common.askingObjects (Common.Possible State.get (Common.mayBeActedOn CausedAct.Destroy resolving source controller)) Nothing resolving source controller legal chosen ref
   destroyed <- Event.destroyReturning settle regenerability victims
   -- CR 701.8b: "destroyed this way" is what the funnel DESTROYED, never what
   -- the sweep named. Bound onto this effect's SOURCE so a later effect of the
