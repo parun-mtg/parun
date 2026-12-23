@@ -23,6 +23,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.LinkReaders as LinkReaders
 import qualified Parun.Engine.Turn as Turn
@@ -194,6 +195,12 @@ dueIn ending gs = case ending of
 -- groups. Its Heart-Shaped Herb board proves a payment's returns precede the
 -- effect paid for.
 --
+-- CR 603.4 / 603.10: each event's returns come after it, so the board it left is
+-- filed before they change it, an earlier group's returns included.
+-- data/scenarios/trigger's Lifeline, Planar Void and Slaughterhouse Bouncer
+-- scenarios prove it for a departure; filing between groups is a regression
+-- fence.
+--
 -- The entry goes whether or not the move happened. A cancelled move (CR 614.6) or
 -- an id that is no longer in the zone it was moved to has had its duration end all
 -- the same, and rule 610.3 creates the second one-shot effect once.
@@ -228,6 +235,7 @@ returnDue settle = do
     then pure False
     else do
       Foldable.for_ (Map.elems batches) $ \batch -> do
+        State.modify' Trigger.fileBoards
         arrived <- Event.changeZonesPutTogether settle (Map.fromList (fmap (fmap ReturnWatch.putter) (filter ((== Zone.Battlefield) . ReturnWatch.zone . snd) batch))) (fmap (fmap ReturnWatch.zone) batch)
         State.modify' (\g -> Foldable.foldl' discharge g (fmap fst batch))
         State.modify' (\g -> Foldable.foldl' linkArrival g (zip (fmap (ReturnWatch.link . snd) batch) arrived))

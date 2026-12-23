@@ -2060,9 +2060,12 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                 (LifeDirection.Lost, GameEvent.LifeLost change) -> admits change
                 _ -> False
         -- CR 603.2 / 122.6: counters of the kind moved the trigger's way on the
-        -- holder. The bearer by id, or a permanent the Filter admits, read through
-        -- viewWithLastKnown (CR 608.2h) so the CR 704.5f victim a -1/-1 counter made
+        -- holder. The bearer by id, or a permanent the Filter admits, read off the
+        -- event's own board sample (CR 603.10), so a later instruction that animates
+        -- or steals it changes nothing and the CR 704.5f victim a -1/-1 counter made
         -- still matches; the bearer frames that match as the Filter.Context's source.
+        -- data/scenarios/trigger's Crawling Barrens and Press into Service scenarios
+        -- prove it.
         -- A player holder is admitted only by the holder's relation, read against
         -- `you` (All Will Be One's "a permanent or player").
         --
@@ -2086,7 +2089,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
           Just (holder, before, after) ->
             ( case (CounterTrigger.holder counterTrigger, holder) of
                 (CounterHolder.Self, _) -> holder == Right bearer
-                (CounterHolder.Permanent f _, Right oid) -> maybe False (\view -> Filter.matches bearerContext view f) (Projection.viewWithLastKnown oid gs oid)
+                (CounterHolder.Permanent f _, Right oid) -> maybe False (\view -> Filter.matches bearerContext view f) (Event.Binding.postEventView board atEvent gs oid)
                 (CounterHolder.Permanent _ players, Left pid) -> maybe False (\relation -> PlayerRelation.holds (Game.teams gs) relation you pid) players
             )
               && case (CounterTrigger.motion counterTrigger, CounterTrigger.threshold counterTrigger, holder) of
