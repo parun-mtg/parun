@@ -46,8 +46,17 @@
                         "type": "AttachedToBound",
                         "value": {
                           "filter": {
-                            "type": "And",
-                            "value": []
+                            "type": "Or",
+                            "value": [
+                              {
+                                "type": "HasSubtype",
+                                "value": "Aura"
+                              },
+                              {
+                                "type": "HasSubtype",
+                                "value": "Equipment"
+                              }
+                            ]
                           },
                           "slot": "target"
                         }
@@ -80,8 +89,17 @@
                         "type": "AttachedToBound",
                         "value": {
                           "filter": {
-                            "type": "And",
-                            "value": []
+                            "type": "Or",
+                            "value": [
+                              {
+                                "type": "HasSubtype",
+                                "value": "Aura"
+                              },
+                              {
+                                "type": "HasSubtype",
+                                "value": "Equipment"
+                              }
+                            ]
                           },
                           "slot": "target"
                         }

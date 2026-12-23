@@ -65,7 +65,10 @@
                           "zone": "Exile"
                         }
                       }
-                    ]
+                    ],
+                    "optionality": {
+                      "type": "Optional"
+                    }
                   }
                 ],
                 "targetSlots": {

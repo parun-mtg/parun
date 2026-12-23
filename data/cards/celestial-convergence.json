@@ -92,67 +92,63 @@
                         }
                       }
                     ]
-                  }
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "condition": {
-            "type": "CountersChange",
-            "value": {
-              "kind": {
-                "type": "OfKind",
-                "value": {
-                  "type": "Named",
-                  "value": "omen"
-                }
-              },
-              "motion": {
-                "type": "Removed"
-              },
-              "threshold": 0
-            }
-          },
-          "modal": {
-            "modes": [
-              {
-                "clauses": [
+                  },
                   {
                     "condition": {
-                      "type": "Compares",
-                      "value": {
-                        "comparison": "AtMost",
-                        "measured": {
-                          "type": "Count",
+                      "type": "All",
+                      "value": [
+                        {
+                          "type": "Compares",
                           "value": {
-                            "aggregation": {
-                              "type": "Members"
-                            },
-                            "filter": {
-                              "type": "And",
-                              "value": []
-                            },
-                            "scope": {
-                              "type": "OverPlayers",
+                            "comparison": "Exactly",
+                            "measured": {
+                              "type": "ObjectCounters",
                               "value": {
-                                "type": "Superlative",
-                                "value": {
-                                  "comparison": "AtLeast",
-                                  "measure": {
-                                    "type": "LifeTotal"
-                                  }
-                                }
+                                "type": "Named",
+                                "value": "omen"
                               }
+                            },
+                            "threshold": {
+                              "type": "Literal",
+                              "value": 0
                             }
                           }
                         },
-                        "threshold": {
-                          "type": "Literal",
-                          "value": 1
+                        {
+                          "type": "Compares",
+                          "value": {
+                            "comparison": "AtMost",
+                            "measured": {
+                              "type": "Count",
+                              "value": {
+                                "aggregation": {
+                                  "type": "Members"
+                                },
+                                "filter": {
+                                  "type": "And",
+                                  "value": []
+                                },
+                                "scope": {
+                                  "type": "OverPlayers",
+                                  "value": {
+                                    "type": "Superlative",
+                                    "value": {
+                                      "comparison": "AtLeast",
+                                      "measure": {
+                                        "type": "LifeTotal"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "threshold": {
+                              "type": "Literal",
+                              "value": 1
+                            }
+                          }
                         }
-                      }
+                      ]
                     },
                     "effects": [
                       {
@@ -171,38 +167,60 @@
                   },
                   {
                     "condition": {
-                      "type": "Compares",
-                      "value": {
-                        "comparison": "AtLeast",
-                        "measured": {
-                          "type": "Count",
+                      "type": "All",
+                      "value": [
+                        {
+                          "type": "Compares",
                           "value": {
-                            "aggregation": {
-                              "type": "Members"
-                            },
-                            "filter": {
-                              "type": "And",
-                              "value": []
-                            },
-                            "scope": {
-                              "type": "OverPlayers",
+                            "comparison": "Exactly",
+                            "measured": {
+                              "type": "ObjectCounters",
                               "value": {
-                                "type": "Superlative",
-                                "value": {
-                                  "comparison": "AtLeast",
-                                  "measure": {
-                                    "type": "LifeTotal"
-                                  }
-                                }
+                                "type": "Named",
+                                "value": "omen"
                               }
+                            },
+                            "threshold": {
+                              "type": "Literal",
+                              "value": 0
                             }
                           }
                         },
-                        "threshold": {
-                          "type": "Literal",
-                          "value": 2
+                        {
+                          "type": "Compares",
+                          "value": {
+                            "comparison": "AtLeast",
+                            "measured": {
+                              "type": "Count",
+                              "value": {
+                                "aggregation": {
+                                  "type": "Members"
+                                },
+                                "filter": {
+                                  "type": "And",
+                                  "value": []
+                                },
+                                "scope": {
+                                  "type": "OverPlayers",
+                                  "value": {
+                                    "type": "Superlative",
+                                    "value": {
+                                      "comparison": "AtLeast",
+                                      "measure": {
+                                        "type": "LifeTotal"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "threshold": {
+                              "type": "Literal",
+                              "value": 2
+                            }
+                          }
                         }
-                      }
+                      ]
                     },
                     "effects": [
                       {

@@ -99,19 +99,15 @@
       "turn": 1
     },
     {
-      "do": {
-        "ChooseTargets": {
-          "target": [
-            "$bears"
-          ]
-        }
-      },
+      "do": "Pass",
       "player": "alice",
       "step": "EndStep",
       "turn": 1
     },
     {
-      "do": "Pass",
+      "do": {
+        "ChooseOptional": "Exercises"
+      },
       "player": "alice",
       "step": "EndStep",
       "turn": 1
