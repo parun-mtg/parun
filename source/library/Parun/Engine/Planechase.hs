@@ -67,6 +67,8 @@ import qualified Parun.Types.Planeswalk as Planeswalk
 import qualified Parun.Types.PlaneswalkAway as PlaneswalkAway
 import qualified Parun.Types.PlaneswalkCause as PlaneswalkCause
 import qualified Parun.Types.PlaneswalkedFrom as PlaneswalkedFrom
+import qualified Parun.Types.PlayerActed as PlayerActed
+import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Prompt as Prompt
@@ -309,7 +311,8 @@ isPlaneswalkingAbility oid gs = case fmap Object.source (Game.lookupObject oid g
 -- planar deck and turn it face up, which is the planeswalk itself (CR 901.11).
 -- It records the GameEvent.TurnedUpOffDeck that CR 312.5's "When you
 -- encounter" and CR 701.31d's "When you planeswalk to" and "away from" trigger
--- on, naming the cards `away` held face up, and ends every effect lasting
+-- on, naming the cards `away` held face up, beside the PlayerAction.Planeswalk
+-- that "when a player planeswalks" triggers on, and ends every effect lasting
 -- "until a player planeswalks" (and, when `walked` says it walked away from a
 -- plane, "away from a plane"), marking every CR 610.3 and 610.4 watch on it
 -- (Parun.Engine.MoveDuration.markPlaneswalked). CR 103.7's starting plane is turned up by
@@ -319,23 +322,37 @@ encounterTop marker pid walked away = do
   turned <- turnUpTop marker pid
   Foldable.for_ turned $ \oid -> do
     State.modify' MoveDuration.markPlaneswalked
-    State.modify' (Event.recordEvent (GameEvent.TurnedUpOffDeck (TurnedUpOffDeck.MkTurnedUpOffDeck SideDeck.Planar pid oid away)))
+    State.modify' (planeswalked pid oid away)
     State.modify' (Expiry.sweep (Expiry.Planeswalked walked))
 
 -- CR 901.11 for several cards at once: turn each of `cards` still in this
 -- player's planar deck face up, then record a GameEvent.TurnedUpOffDeck for
--- each -- so CR 312.5's and CR 701.31d's "planeswalk to" trigger for every one
--- with all of them face up -- the first alone naming `away`, so CR 701.31d's
+-- each, the first with the one PlayerAction.Planeswalk -- so CR 312.5's and CR
+-- 701.31d's "planeswalk to" trigger for every one with all of them face up, and
+-- "when a player planeswalks" once -- the first alone naming `away`, so CR 701.31d's
 -- "away from" triggers once. Effects lasting "until a player planeswalks" end
 -- once. Parun.PlanechaseSpec's "CR 701.31d Spatial Merging planeswalks to two
 -- planes at once" proves it.
 encounterAll :: Maybe Natural.Type.Natural -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> PlaneswalkedFrom.PlaneswalkedFrom -> Set.Set ObjectId.ObjectId -> Game.Type.Game ()
 encounterAll marker pid cards walked away = do
   turned <- Monad.filterM (turnUp marker pid) cards
-  Monad.unless (Foldable.null turned) (State.modify' MoveDuration.markPlaneswalked)
-  Foldable.for_ (zip turned (away : repeat Set.empty)) $ \(oid, from) ->
-    State.modify' (Event.recordEvent (GameEvent.TurnedUpOffDeck (TurnedUpOffDeck.MkTurnedUpOffDeck SideDeck.Planar pid oid from)))
-  Monad.unless (Foldable.null turned) (State.modify' (Expiry.sweep (Expiry.Planeswalked walked)))
+  case turned of
+    [] -> pure ()
+    first : rest -> do
+      State.modify' MoveDuration.markPlaneswalked
+      State.modify' (planeswalked pid first away)
+      Foldable.for_ rest (\oid -> State.modify' (turnedUp pid oid Set.empty))
+      State.modify' (Expiry.sweep (Expiry.Planeswalked walked))
+
+-- CR 901.11: the planeswalk itself, the act CR 603.2's "when a player
+-- planeswalks" watches, as one event with the card it turned face up.
+planeswalked :: PlayerId.PlayerId -> ObjectId.ObjectId -> Set.Set ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+planeswalked pid oid away =
+  Event.simultaneouslyPure (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Planeswalk pid)) . turnedUp pid oid away)
+
+-- CR 701.31d: a card this player turned face up off their planar deck.
+turnedUp :: PlayerId.PlayerId -> ObjectId.ObjectId -> Set.Set ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+turnedUp pid oid away = Event.recordEvent (GameEvent.TurnedUpOffDeck (TurnedUpOffDeck.MkTurnedUpOffDeck SideDeck.Planar pid oid away))
 
 -- | CR 704.6f / 312.7: the face-up phenomena that make their planar controller
 -- planeswalk, each the source of no triggered ability on the stack or among

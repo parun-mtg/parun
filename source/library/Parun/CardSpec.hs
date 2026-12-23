@@ -1111,7 +1111,7 @@ playerRefPositions =
         ("choose-quality", Effect.ChooseQuality (ChooseQuality.MkChooseQuality ChosenQuality.Parity False False (QualityChooser.Player (plantedPlayer "cq")) Nothing), [plantedPlayer "cq"]),
         ("choose-quality-each", Effect.ChooseQuality (ChooseQuality.MkChooseQuality ChosenQuality.Parity False False (QualityChooser.EachPlayer (plantedPlayer "cqe") ChoiceDistinct.MayRepeat) Nothing), [plantedPlayer "cqe"]),
         ("for-each-starting-with", Effect.ForEach (ForEach.MkForEach (ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing)) LoopMembers.Every (SlotName.MkSlotName (Text.pack "each")) Seq.empty False Nothing Map.empty (LoopOrder.StartingWith (plantedPlayer "fe-start"))), [plantedPlayer "fe-start"]),
-        ("repeat", Effect.Repeat (Repeat.MkRepeat (Again.AskPlayer (plantedPlayer "rp-chooser")) Seq.empty Nothing (Just (plantedPlayer "rp-other")) Seq.empty Nothing Set.empty), [plantedPlayer "rp-chooser", plantedPlayer "rp-other"]),
+        ("repeat", Effect.Repeat (Repeat.MkRepeat (Again.AskPlayer (plantedPlayer "rp-chooser")) Seq.empty Seq.empty Nothing (Just (plantedPlayer "rp-other")) Seq.empty Nothing Set.empty), [plantedPlayer "rp-chooser", plantedPlayer "rp-other"]),
         ("pay-any", Effect.PayAny (PayAny.MkPayAny PaidResource.Life (SlotName.MkSlotName (Text.pack "pa")) False (plantedPlayer "pa-payer") Nothing), [plantedPlayer "pa-payer"]),
         ("choose-number", Effect.ChooseNumber (ChooseNumber.MkChooseNumber (SlotName.MkSlotName (Text.pack "number")) 0 Nothing (plantedPlayer "cn-chooser") CardSelection.ByChoice), [plantedPlayer "cn-chooser"]),
         ("offer-cast", Effect.OfferCast (OfferCast.MkOfferCast (Just (plantedRef "oc-ref")) False (plantedPlayer "oc-caster") CastObligation.Optional PermissionVerb.Cast CastOffer.defaultValue CastRepetition.Once False False Nothing), [plantedPlayer "oc-caster"]),
@@ -1574,7 +1574,7 @@ payGatesOf :: Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Typ
 payGatesOf modal =
   let loopGates effect = case effect of
         Effect.ForEach loop -> Maybe.maybeToList (ForEach.payGate loop) <> Foldable.concatMap loopGates (Children.loopBodies loop)
-        Effect.Repeat loop -> Maybe.maybeToList (Repeat.payGate loop) <> Foldable.concatMap loopGates (Repeat.body loop <> Repeat.ifAgain loop)
+        Effect.Repeat loop -> Maybe.maybeToList (Repeat.payGate loop) <> Foldable.concatMap loopGates (Repeat.body loop <> Repeat.ifDone loop <> Repeat.ifAgain loop)
         Effect.ForEachNumber loop -> Maybe.maybeToList (ForEachNumber.payGate loop) <> Foldable.concatMap loopGates (ForEachNumber.body loop)
         _ -> []
    in Foldable.concatMap (Maybe.mapMaybe Clause.payGate . Foldable.toList . Mode.clauses) (Modal.modes modal)
@@ -2643,7 +2643,7 @@ namesPaidOptionOutsideLoop =
       marked gate = Foldable.any named (Map.keys (PayGate.marks gate))
       loopGates effect = case effect of
         Effect.ForEach loop -> Maybe.maybeToList (ForEach.payGate loop) <> Foldable.concatMap loopGates (Children.loopBodies loop)
-        Effect.Repeat loop -> Foldable.concatMap loopGates (Repeat.body loop <> Repeat.ifAgain loop)
+        Effect.Repeat loop -> Foldable.concatMap loopGates (Repeat.body loop <> Repeat.ifDone loop <> Repeat.ifAgain loop)
         Effect.ForEachNumber loop -> Foldable.concatMap loopGates (ForEachNumber.body loop)
         _ -> []
       offends modal =
@@ -2927,6 +2927,7 @@ reservedSlots =
         Binding.blockCreatures,
         Binding.attackingPlayer,
         Binding.damagersController,
+        Binding.entryPutter,
         Binding.combatDamager,
         Binding.combatDamagers,
         Binding.mentoredCreature,
@@ -3367,7 +3368,7 @@ protectionFromEach = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Etch
 -- "from artifacts and from each color" is a list (CR 702.16g) whose second
 -- member is a whole domain.
 protectionListed :: Set.Set CardName.CardName
-protectionListed = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Akroma, Angel of Fury", "Akroma, Angel of Wrath", "Akroma, Angel of Wrath Avatar", "Akroma's Memorial", "Animar, Soul of Elements", "Auriok Champion", "Blood Baron of Vizkopa", "Council Guardian", "Crown of Awe", "Devoted Caretaker", "Dominaria's Judgment", "Eight-and-a-Half-Tails Avatar", "Great Sable Stag", "Grotesque Hybrid", "Mask of Law and Grace", "Masked Gorgon", "Mirran Crusader", "Mystic Crusader", "Oversoul of Dusk", "Paladin en-Vec", "Phyrexian Crusader", "Pristine Angel", "Questing Phelddagrif", "Sabertooth Nishoba", "Sanctifier en-Vec", "Shield of Duty and Reason", "Sphinx of the Steel Wind", "Stillmoon Cavalier", "Sword of Body and Mind", "Sword of Feast and Famine", "Sword of Fire and Ice", "Sword of Forge and Frontier", "Sword of Hearth and Home", "Sword of Light and Shadow", "Sword of Once and Future", "Sword of Sinew and Steel", "Sword of Truth and Justice", "Sword of War and Peace", "Sword of Wealth and Power", "Ureni, the Song Unending"])
+protectionListed = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Akroma, Angel of Fury", "Akroma, Angel of Wrath", "Akroma, Angel of Wrath Avatar", "Akroma's Memorial", "Animar, Soul of Elements", "Auriok Champion", "Blood Baron of Vizkopa", "Council Guardian", "Crown of Awe", "Dominaria's Judgment", "Eight-and-a-Half-Tails Avatar", "Great Sable Stag", "Grotesque Hybrid", "Mask of Law and Grace", "Masked Gorgon", "Mirran Crusader", "Mystic Crusader", "Oversoul of Dusk", "Paladin en-Vec", "Phyrexian Crusader", "Pristine Angel", "Questing Phelddagrif", "Sabertooth Nishoba", "Sanctifier en-Vec", "Shield of Duty and Reason", "Sphinx of the Steel Wind", "Stillmoon Cavalier", "Sword of Body and Mind", "Sword of Feast and Famine", "Sword of Fire and Ice", "Sword of Forge and Frontier", "Sword of Hearth and Home", "Sword of Light and Shadow", "Sword of Once and Future", "Sword of Sinew and Steel", "Sword of Truth and Justice", "Sword of War and Peace", "Sword of Wealth and Power", "Ureni, the Song Unending"])
 
 -- The qualities of each protection group a face prints: its own keywords, each
 -- static ability's grants, and every grant its resolution effects make.
@@ -5330,11 +5331,11 @@ entryRewriteFilters entryRewrite = case entryRewrite of
   -- The cap is a Quantity, reaching Filters the way withCountersFilters' do.
   EntryRewrite.PayAnyLife cap -> foldMap quantityFilters cap
   EntryRewrite.EntersTransformed -> []
-  -- ALL THREE fields: the permanents the sacrifice may take, CR 122.1b's kind
+  -- ALL FOUR fields: the permanents the sacrifice may take, CR 122.1b's kind
   -- the entering permanent takes one of per sacrifice, which may be a whole
-  -- Keyword carrying a Filter (see #2728), and the multiplier beside them, which
-  -- is a Quantity and so reaches Filters the way withCountersFilters' do.
-  EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents f kind each _ _) -> unframed [f] <> Foldable.concatMap counterKindFilters (Maybe.maybeToList kind) <> quantityFilters each
+  -- Keyword carrying a Filter (see #2728), and the multiplier and the size beside
+  -- them, Quantities that reach Filters the way withCountersFilters' do.
+  EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents f kind each _ _ size) -> unframed [f] <> Foldable.concatMap counterKindFilters (Maybe.maybeToList kind) <> quantityFilters each <> foldMap (\pt -> quantityFilters (CharacteristicPT.power pt) <> quantityFilters (CharacteristicPT.toughness pt)) size
   EntryRewrite.PayToEnter (PayToEnter.MkPayToEnter _ f _) -> unframed [f]
   EntryRewrite.RevealAnyNumber (RevealAnyNumber.MkRevealAnyNumber f _ _) -> unframed [f]
   -- CR 614.1c's as-enters effects hold no Filter of their own; the ones inside
@@ -6730,7 +6731,7 @@ effectFilters effect = case effect of
   -- list is exactly what this traversal must not stop at.
   Effect.ForEach loop@(ForEach.MkForEach ref _ _ _ _ gate _ _) -> frame SourceHostFramed (objectRefFilters ref) <> Foldable.concatMap effectFilters (Children.loopBodies loop) <> Foldable.concatMap payGateFilters (Maybe.maybeToList gate)
   Effect.ForEachNumber (ForEachNumber.MkForEachNumber _ _ body gate _) -> Foldable.concatMap effectFilters body <> Foldable.concatMap payGateFilters (Maybe.maybeToList gate)
-  Effect.Repeat (Repeat.MkRepeat again body gate _ ifAgain payGate _) -> Foldable.concatMap quantityFilters (Resolve.moreTimes again) <> foldMap (frame Unframed . conditionFilters) gate <> Foldable.concatMap effectFilters (body <> ifAgain) <> Foldable.concatMap payGateFilters (Maybe.maybeToList payGate)
+  Effect.Repeat (Repeat.MkRepeat again body ifDone gate _ ifAgain payGate _) -> Foldable.concatMap quantityFilters (Resolve.moreTimes again) <> foldMap (frame Unframed . conditionFilters) gate <> Foldable.concatMap effectFilters (body <> ifDone <> ifAgain) <> Foldable.concatMap payGateFilters (Maybe.maybeToList payGate)
   Effect.RepeatIf (RepeatIf.MkRepeatIf process condition ifHolds _) -> frame RepeatGateFramed (conditionFilters condition) <> Foldable.concatMap effectFilters (process <> ifHolds)
   Effect.Heal ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.ChooseNewTargets x -> frame SourceHostFramed (objectRefFilters (ChooseNewTargets.objects x))

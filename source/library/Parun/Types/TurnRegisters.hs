@@ -131,8 +131,8 @@ data TurnRegisters = MkTurnRegisters
     -- permission and then by the permission itself, so two copies of one
     -- enchantment grant two budgets and one permanent printing two permissions
     -- spends them separately -- the grain activatedThisTurn above uses for CR
-    -- 602.5b's activation-side twin, and for that rule's reason: the budget is
-    -- the ability's and survives a change of control.
+    -- 602.5b's activation-side twin. The budget survives a change of control
+    -- (docs/decisions/whether-a-once-each-turn-permission-is-fresh-for-a-new-controller.md).
     --
     -- The permission BY VALUE, so a CR 612.1 word swap that changed this
     -- permission's own filter mid-turn would leave a spent budget unfound --

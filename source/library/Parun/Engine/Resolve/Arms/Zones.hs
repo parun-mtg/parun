@@ -33,6 +33,7 @@ import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Discover as Discover
+import qualified Parun.Engine.Event.Caused as Event
 import qualified Parun.Engine.Event.Choice as Event
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Create as Event
@@ -746,6 +747,11 @@ exchangeCardZones settle resolving source controller legal chosen (ExchangeCardZ
 -- Timetwister's hand and graveyard are one arrival and one shuffle -- proved by
 -- Parun.MassEffectSpec's Timetwister group.
 --
+-- A PlayerRef naming nobody moves and shuffles nothing: an illegal target
+-- can't be made to shuffle (CR 608.2b), per Memory's Journey's ruling
+-- (2011-09-22). Proved by the scenario
+-- memorys-journey-moves-nothing-once-its-player-is-hexproof.
+--
 -- The slot binds the library incarnations (CR 400.7), for a later count:
 -- Winds of Change's "draws that many", each player's own -- proved by
 -- Parun.MassEffectSpec's Winds of Change group. One per object moved, the
@@ -756,12 +762,13 @@ exchangeCardZones settle resolving source controller legal chosen (ExchangeCardZ
 shuffleIntoLibrary :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ShuffleIntoLibrary.ShuffleIntoLibrary -> Game.Type.Game ()
 shuffleIntoLibrary settle resolving source controller legal (ShuffleIntoLibrary.MkShuffleIntoLibrary named ref mSlot) = do
   gs <- State.get
-  let targets = ListUtils.nubOrd (Slots.objectRefObjects legal resolving controller source gs ref)
+  let shufflers = fmap (Slots.playerRefPlayers legal resolving source controller gs) named
+      targets = if fmap Foldable.null shufflers == Just True then [] else ListUtils.nubOrd (Slots.objectRefObjects legal resolving controller source gs ref)
       -- The owners are read before the move, a departed object's off its last
       -- known information (CR 701.24c / 608.2h).
       owners =
         Set.fromList (Maybe.mapMaybe (\target -> Game.ownerWithLastKnown target gs) targets)
-          <> Set.fromList (foldMap (Slots.playerRefPlayers legal resolving source controller gs) named)
+          <> Set.fromList (Foldable.fold shufflers)
   arrivals <- Event.changeZonesTogether settle (fmap (\target -> (target, Zone.Library)) targets)
   Common.bindObjects resolving mSlot (Foldable.concatMap (Foldable.toList . Seq.take 1) arrivals)
   -- APNAP (CR 608.2f), which is what makes the ORDER of the Prompt.Shuffle calls
@@ -1565,14 +1572,20 @@ forEachNumber settle applyLoopBody numberOffers announce runSubgame resolving so
 -- way" totals and offers every run's card, which the dance-with-calamity
 -- scenarios prove. Every other slot keeps the last run's: Ad Nauseam's.
 --
+-- A run's `ifDone` (CR 118.12's "If you do") makes its body a cost, run as
+-- Resolve.asCostWhenNamed runs a named clause, and follows only if the payment
+-- was started, Resolve.recordTaken's test for a mandatory clause. The scenarios
+-- cr-118-12-library-of-leng-does-not-reach-kindle-the-carnage-s-discard and
+-- forbidden-ritual-drains-nothing-when-you-sacrifice-nothing prove the two.
+--
 -- Unprinted: a pay gate whose payer is not the chooser, whom the payer would
 -- overrule; Parun.EffectLintSpec's "no pay-gated Repeat asks a chooser other
 -- than its payer" keeps it out of card data.
 repeatArm :: (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()) -> (PayGate.PayGate -> Game.Type.Game Bool) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Repeat.Repeat (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
-repeatArm applyLoopBody gatePaid runSubgame resolving source controller legal chosen (Repeat.MkRepeat again body gate otherChooser ifAgain payGate across) = do
+repeatArm applyLoopBody gatePaid runSubgame resolving source controller legal chosen (Repeat.MkRepeat again body ifDone gate otherChooser ifAgain payGate across) = do
   gs0 <- State.get
-  let rescope = Common.rescopeRun resolving (foldMap Slots.boundSlots body) gs0
-      apply = applyLoopBody runSubgame resolving source controller legal chosen (foldMap Slots.boundSlots (body <> ifAgain))
+  let rescope = Common.rescopeRun resolving (foldMap Slots.boundSlots (body <> ifDone)) gs0
+      apply = applyLoopBody runSubgame resolving source controller legal chosen (foldMap Slots.boundSlots (body <> ifDone <> ifAgain))
       produced = Common.producedAcross resolving across gs0
       -- Read once, before the first run.
       moreRuns = maybe 0 Integer.toNaturalSaturating (Slots.moreTimes again >>= Common.evaluateForRecipient (Slots.effectViewOf resolving source legal gs0) (Slots.effectContext gs0 resolving controller source legal (Slots.slotBindings resolving gs0)) gs0 resolving source controller)
@@ -1581,7 +1594,13 @@ repeatArm applyLoopBody gatePaid runSubgame resolving source controller legal ch
         run (runs + 1) bound
       run runs bound = do
         State.modify' rescope
-        apply body
+        if Seq.null ifDone
+          then apply body
+          else do
+            before <- State.get
+            Event.payingOnResolution True (apply body)
+            after <- State.get
+            Monad.when (Common.happenedBetween before after) (apply ifDone)
         bound' <- State.gets (\gs -> produced gs : bound)
         case again of
           Again.MoreTimes _ -> if runs <= moreRuns then goAgain runs bound' else pure bound'

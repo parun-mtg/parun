@@ -64,16 +64,39 @@
                       "type": "Or",
                       "value": [
                         {
-                          "type": "HasCardType",
-                          "value": "Instant"
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "IsInZone",
+                              "value": "Stack"
+                            },
+                            {
+                              "type": "Or",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Instant"
+                                },
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Sorcery"
+                                }
+                              ]
+                            }
+                          ]
                         },
                         {
-                          "type": "HasCardType",
-                          "value": "Sorcery"
-                        },
-                        {
-                          "type": "HasCardType",
-                          "value": "Planeswalker"
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "IsInZone",
+                              "value": "Battlefield"
+                            },
+                            {
+                              "type": "HasCardType",
+                              "value": "Planeswalker"
+                            }
+                          ]
                         }
                       ]
                     }

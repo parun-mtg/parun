@@ -44,6 +44,7 @@ spec s = Spec.describe s "Parun.Codec.Repeat" $ do
       ( Repeat.MkRepeat
           { Repeat.again = Again.AskPlayer (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))),
             Repeat.body = Seq.fromList [Text.pack "they draw", Text.pack "you draw"],
+            Repeat.ifDone = Seq.empty,
             Repeat.gate = Nothing,
             Repeat.otherChooser = Nothing,
             Repeat.ifAgain = Seq.empty,
@@ -60,6 +61,7 @@ spec s = Spec.describe s "Parun.Codec.Repeat" $ do
       ( Repeat.MkRepeat
           { Repeat.again = Again.AskPlayer (PlayerRef.Relative PlayerRelation.You),
             Repeat.body = Seq.fromList [Text.pack "roll", Text.pack "copy"],
+            Repeat.ifDone = Seq.empty,
             Repeat.gate = Just (Condition.Compares (Compares.MkCompares (Quantity.InSlot (SlotName.MkSlotName (Text.pack "result"))) Comparison.AtLeast (Quantity.Literal 15))),
             Repeat.otherChooser = Nothing,
             Repeat.ifAgain = Seq.empty,
@@ -77,6 +79,7 @@ spec s = Spec.describe s "Parun.Codec.Repeat" $ do
       ( Repeat.MkRepeat
           { Repeat.again = Again.AskPlayer (PlayerRef.Relative PlayerRelation.You),
             Repeat.body = Seq.singleton (Text.pack "flip"),
+            Repeat.ifDone = Seq.empty,
             Repeat.gate = Just (Condition.Compares (Compares.MkCompares (Quantity.InSlot (SlotName.MkSlotName (Text.pack "won"))) Comparison.AtLeast (Quantity.Literal 1))),
             Repeat.otherChooser = Just (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))),
             Repeat.ifAgain = Seq.singleton (Text.pack "double"),
@@ -93,6 +96,7 @@ spec s = Spec.describe s "Parun.Codec.Repeat" $ do
       ( Repeat.MkRepeat
           { Repeat.again = Again.MoreTimes (Quantity.InSlot (SlotName.MkSlotName (Text.pack "X"))),
             Repeat.body = Seq.fromList [Text.pack "exile", Text.pack "return"],
+            Repeat.ifDone = Seq.empty,
             Repeat.gate = Nothing,
             Repeat.otherChooser = Nothing,
             Repeat.ifAgain = Seq.empty,
@@ -109,6 +113,7 @@ spec s = Spec.describe s "Parun.Codec.Repeat" $ do
       ( Repeat.MkRepeat
           { Repeat.again = Again.AskPlayer (PlayerRef.Relative PlayerRelation.You),
             Repeat.body = Seq.singleton (Text.pack "choose"),
+            Repeat.ifDone = Seq.empty,
             Repeat.gate = Nothing,
             Repeat.otherChooser = Nothing,
             Repeat.ifAgain = Seq.empty,
@@ -138,6 +143,7 @@ spec s = Spec.describe s "Parun.Codec.Repeat" $ do
       ( Repeat.MkRepeat
           { Repeat.again = Again.AskPlayer (PlayerRef.Relative PlayerRelation.You),
             Repeat.body = Seq.singleton (Text.pack "exile"),
+            Repeat.ifDone = Seq.empty,
             Repeat.gate = Nothing,
             Repeat.otherChooser = Nothing,
             Repeat.ifAgain = Seq.empty,
@@ -146,4 +152,21 @@ spec s = Spec.describe s "Parun.Codec.Repeat" $ do
           }
       )
       " {\"again\":{\"type\":\"AskPlayer\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"body\":[\"exile\"],\"across\":[\"exiled\"]} "
+  -- Kindle the Carnage's shape: the body is a cost, and the rest its "if you do".
+  Spec.it s "MkRepeat with ifDone" $
+    Common.assertCodec
+      s
+      codec
+      ( Repeat.MkRepeat
+          { Repeat.again = Again.AskPlayer (PlayerRef.Relative PlayerRelation.You),
+            Repeat.body = Seq.singleton (Text.pack "discard"),
+            Repeat.ifDone = Seq.singleton (Text.pack "deal damage"),
+            Repeat.gate = Nothing,
+            Repeat.otherChooser = Nothing,
+            Repeat.ifAgain = Seq.empty,
+            Repeat.payGate = Nothing,
+            Repeat.across = Set.empty
+          }
+      )
+      " {\"again\":{\"type\":\"AskPlayer\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"body\":[\"discard\"],\"ifDone\":[\"deal damage\"]} "
   Spec.it s "has a schema" $ Common.assertHasSchema s codec

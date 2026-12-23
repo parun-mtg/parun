@@ -881,8 +881,9 @@ recipientName naming view r = case r of
   Recipient.ToObject oid -> named view oid
   Recipient.ToPile _ -> Text.pack "a pile"
 
--- | A player action as a sentence, or nothing for a die roll (CR 706.1), whose
--- DieResultSettled or PlanarDieRolled entries tell it.
+-- | A player action as a sentence, or nothing for one another entry tells: a
+-- die roll (CR 706.1), by its DieResultSettled or PlanarDieRolled, and a
+-- planeswalk (CR 901.11), by its TurnedUpOffDeck.
 playerActed :: Naming.Naming -> Maybe PlayerId.PlayerId -> PlayerId.PlayerId -> PlayerAction.PlayerAction -> Maybe Text.Text
 playerActed naming reader pid action =
   let does predicate = Just (acts naming reader pid predicate <> Text.pack ".")
@@ -912,6 +913,7 @@ playerActed naming reader pid action =
         PlayerAction.Investigate -> does "investigates"
         PlayerAction.Clash -> does "clashes"
         PlayerAction.WinClash -> does "wins the clash"
+        PlayerAction.Planeswalk -> Nothing
 
 -- | The objects whose arrival another witnessed entry already tells: a spell
 -- cast, a land played, a card discarded or milled. Only the move that made

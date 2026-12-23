@@ -3654,7 +3654,7 @@ entryAccess counting gs seat oid =
         EntryRewrite.ChoiceOfCounters choice -> countsFrom (Just (ChoiceOfCounters.from choice))
         EntryRewrite.EntersWith with -> countsFrom (EntersWith.counters with)
         EntryRewrite.UnderControlOf _ -> mempty
-        EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents criterion _ _ act extent) ->
+        EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents criterion _ _ act extent _) ->
           let acting = case act of
                 EntryAct.Sacrifice _ -> sacrificing criterion
                 EntryAct.RemoveCounters -> removingCounters criterion
@@ -4194,8 +4194,8 @@ affectedChooserOf gs event = case event of
   -- CR 616.1 / 701.31a: the planeswalking player, the planar controller.
   ProposedEvent.WouldPlaneswalk pid _ -> Just pid
 
--- CR 208.2b / 707.2: stamp a chosen entry shape into the object's copiable
--- snapshot. Power and toughness are SET; card types, keywords and subtypes are
+-- CR 208.2b / 613.2a / 707.2: stamp an entry shape, chosen or totalled, into
+-- the object's copiable snapshot. Power and toughness are SET; card types, keywords and subtypes are
 -- UNIONED into whatever is already there, which is what Primal Plasma's own
 -- Gatherer ruling requires -- a 1/6 with flying and defender is only reachable
 -- if the choice ADDS defender to a snapshot that already carries flying from

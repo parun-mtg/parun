@@ -53,48 +53,6 @@
           }
         }
       ],
-      "characteristicPT": {
-        "power": {
-          "type": "Count",
-          "value": {
-            "aggregation": {
-              "type": "Total",
-              "value": {
-                "type": "Measure",
-                "value": "Power"
-              }
-            },
-            "filter": {
-              "type": "And",
-              "value": []
-            },
-            "scope": {
-              "type": "OverBound",
-              "value": "thatSacrificedAsEntered"
-            }
-          }
-        },
-        "toughness": {
-          "type": "Count",
-          "value": {
-            "aggregation": {
-              "type": "Total",
-              "value": {
-                "type": "Measure",
-                "value": "Toughness"
-              }
-            },
-            "filter": {
-              "type": "And",
-              "value": []
-            },
-            "scope": {
-              "type": "OverBound",
-              "value": "thatSacrificedAsEntered"
-            }
-          }
-        }
-      },
       "keywords": [
         {
           "type": "Flying"
@@ -144,7 +102,49 @@
                     "type": "HasCardType",
                     "value": "Creature"
                   },
-                  "kind": null
+                  "kind": null,
+                  "size": {
+                    "power": {
+                      "type": "Count",
+                      "value": {
+                        "aggregation": {
+                          "type": "Total",
+                          "value": {
+                            "type": "Measure",
+                            "value": "Power"
+                          }
+                        },
+                        "filter": {
+                          "type": "And",
+                          "value": []
+                        },
+                        "scope": {
+                          "type": "OverBound",
+                          "value": "thatSacrificedPermanent"
+                        }
+                      }
+                    },
+                    "toughness": {
+                      "type": "Count",
+                      "value": {
+                        "aggregation": {
+                          "type": "Total",
+                          "value": {
+                            "type": "Measure",
+                            "value": "Toughness"
+                          }
+                        },
+                        "filter": {
+                          "type": "And",
+                          "value": []
+                        },
+                        "scope": {
+                          "type": "OverBound",
+                          "value": "thatSacrificedPermanent"
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }

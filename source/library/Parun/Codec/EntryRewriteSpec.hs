@@ -350,7 +350,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
     Common.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
-      (EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents (Filter.And []) (Just CounterKind.PlusOnePlusOne) (Quantity.Literal 1) (EntryAct.Sacrifice SacrificeCause.Ordinary) EntryExtent.AnyNumber))
+      (EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents (Filter.And []) (Just CounterKind.PlusOnePlusOne) (Quantity.Literal 1) (EntryAct.Sacrifice SacrificeCause.Ordinary) EntryExtent.AnyNumber Nothing))
       " {\"type\":\"ActOnPermanents\",\"value\":{\"act\":{\"type\":\"Sacrifice\",\"value\":\"Ordinary\"},\"each\":{\"type\":\"Literal\",\"value\":1},\"filter\":{\"type\":\"And\",\"value\":[]},\"kind\":{\"type\":\"PlusOnePlusOne\"}}} "
   -- The same rewrite buying no counters: Wood Elemental's count is read back by
   -- a characteristic-defining ability instead (CR 208.2a), so the second element
@@ -359,7 +359,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
     Common.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
-      (EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents (Filter.And [Filter.HasSubtype Subtype.Forest, Filter.Not Filter.IsTapped]) Nothing (Quantity.Literal 1) (EntryAct.Sacrifice SacrificeCause.Ordinary) EntryExtent.AnyNumber))
+      (EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents (Filter.And [Filter.HasSubtype Subtype.Forest, Filter.Not Filter.IsTapped]) Nothing (Quantity.Literal 1) (EntryAct.Sacrifice SacrificeCause.Ordinary) EntryExtent.AnyNumber Nothing))
       " {\"type\":\"ActOnPermanents\",\"value\":{\"act\":{\"type\":\"Sacrifice\",\"value\":\"Ordinary\"},\"each\":{\"type\":\"Literal\",\"value\":1},\"filter\":{\"type\":\"And\",\"value\":[{\"type\":\"HasSubtype\",\"value\":\"Forest\"},{\"type\":\"Not\",\"value\":{\"type\":\"IsTapped\"}}]},\"kind\":null}} "
   -- CR 614.1a / 614.12: Heart of Yavimaya's "sacrifice a Forest instead".
   Spec.it s "PayToEnter (Heart of Yavimaya)" $

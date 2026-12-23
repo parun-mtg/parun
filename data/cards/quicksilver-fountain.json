@@ -40,6 +40,10 @@
                             "type": "Named",
                             "value": "flood"
                           },
+                          "putter": {
+                            "type": "InSlot",
+                            "value": "thatPlayer"
+                          },
                           "quantity": {
                             "type": "Literal",
                             "value": 1

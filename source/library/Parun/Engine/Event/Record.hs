@@ -31,7 +31,6 @@ import qualified Parun.Types.Arrival as Arrival
 import qualified Parun.Types.ArrivalEnd as ArrivalEnd
 import qualified Parun.Types.BattlefieldCandidate as BattlefieldCandidate
 import qualified Parun.Types.Bookkeeping as Bookkeeping
-import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.ControlChanged as ControlChanged
 import qualified Parun.Types.ControlClock as ControlClock
 import qualified Parun.Types.DrawKind as DrawKind
@@ -628,10 +627,15 @@ recordMintedArrival zone newId = do
   let -- One gather for both projections of the same board; see #11568.
       cands = Projection.gather placed
       snapshot = Projection.projectFrom cands newId placed
+      -- CR 110.2a / 111.2: its owner, the player who created or conjured it or
+      -- brought it in to play, puts it there, whoever's effect told them to. The
+      -- scenario natures-wrath-makes-the-player-who-creates-a-blue-token-sacrifice
+      -- proves the creator.
+      putter = fmap Object.owner (Game.lookupObject newId placed)
   -- Moved.sightLeaving is read by no look-back here: none reaches a battlefield
   -- destination (Event.Trigger.looksBack), and every battlefield-bound redirect
   -- in data/cards/ exiles, a public zone, so the public origin answers.
-  State.modify' (recordEvent (GameEvent.Moved ((Moved.moved (ZoneChange.MkZoneChange newId newId zone zone) snapshot) {Moved.sightLeaving = Sight.Seen, Moved.seenArriving = Visibility.seenByEveryone newId placed, Moved.causedBy = Scratch.causing (GameState.scratch placed), Moved.arrived = Projection.objectSnapshotFrom cands newId placed, Moved.whileActivating = Scratch.activating (GameState.scratch placed), Moved.putBy = if zone == Zone.Battlefield then fmap Cause.controller (Scratch.causing (GameState.scratch placed)) else Nothing})))
+  State.modify' (recordEvent (GameEvent.Moved ((Moved.moved (ZoneChange.MkZoneChange newId newId zone zone) snapshot) {Moved.sightLeaving = Sight.Seen, Moved.seenArriving = Visibility.seenByEveryone newId placed, Moved.causedBy = Scratch.causing (GameState.scratch placed), Moved.arrived = Projection.objectSnapshotFrom cands newId placed, Moved.whileActivating = Scratch.activating (GameState.scratch placed), Moved.putBy = if zone == Zone.Battlefield then putter else Nothing})))
 
 -- CR 121.2d / 805.6a: run `act` for each of these players, each about to
 -- perform their draws -- the active team's in whatever order that team likes,

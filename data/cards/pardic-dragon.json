@@ -206,6 +206,10 @@
                           "kind": {
                             "type": "Time"
                           },
+                          "putter": {
+                            "type": "InSlot",
+                            "value": "thatPlayer"
+                          },
                           "quantity": {
                             "type": "Literal",
                             "value": 1

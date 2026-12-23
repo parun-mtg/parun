@@ -1453,12 +1453,13 @@ representativeEvents cond =
         -- CR 603.6a: an entrant with no object on the pinning board, and one
         -- stocked there attached to a host, so the host is bound for some
         -- entries only. A Matching entrant is the stocked one, whose
-        -- controller is CR 603.2's "that player".
+        -- controller is CR 603.2's "that player", put there by bob as every
+        -- entry the engine records names its putter (CR 110.2a).
         TriggerCondition.Enters t -> case EntersTrigger.permanent t of
           ActingPermanent.Self ->
             noTable (moved Zone.Stack Zone.Battlefield)
               :| [noTable (GameEvent.Moved (Moved.moved (ZoneChange.MkZoneChange departed representativeEntrant Zone.Stack Zone.Battlefield) S.emptyCharacteristics))]
-          ActingPermanent.Matching _ -> one (GameEvent.Moved (Moved.moved (ZoneChange.MkZoneChange departed representativeEntrant Zone.Stack Zone.Battlefield) S.emptyCharacteristics))
+          ActingPermanent.Matching _ -> one (GameEvent.Moved (Moved.moved (ZoneChange.MkZoneChange departed representativeEntrant Zone.Stack Zone.Battlefield) S.emptyCharacteristics) {Moved.putBy = Just S.bob})
         TriggerCondition.StepBegins (StepBegins.MkStepBegins phase _ _) -> one (GameEvent.StepBegan (StepBegan.MkStepBegan phase S.alice))
         -- CR 603.8: a state trigger matches a game STATE, so no log entry fires
         -- it at all (Event.matchesTrigger's StateIs arm answers False for every

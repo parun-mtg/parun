@@ -51,11 +51,13 @@
                     "duration": {
                       "type": "UntilNextTurnOf",
                       "value": {
-                        "type": "HolderOfBound",
+                        "type": "HoldersOfBound",
                         "value": {
                           "holder": "Owner",
                           "hop": "Itself",
-                          "slot": "handArrival"
+                          "slots": [
+                            "handArrival"
+                          ]
                         }
                       }
                     },
@@ -73,11 +75,13 @@
                     "players": {
                       "type": "Named",
                       "value": {
-                        "type": "HolderOfBound",
+                        "type": "HoldersOfBound",
                         "value": {
                           "holder": "Owner",
                           "hop": "Itself",
-                          "slot": "handArrival"
+                          "slots": [
+                            "handArrival"
+                          ]
                         }
                       }
                     }
@@ -89,11 +93,13 @@
                     "duration": {
                       "type": "UntilNextTurnOf",
                       "value": {
-                        "type": "HolderOfBound",
+                        "type": "HoldersOfBound",
                         "value": {
                           "holder": "Owner",
                           "hop": "Itself",
-                          "slot": "handArrival"
+                          "slots": [
+                            "handArrival"
+                          ]
                         }
                       }
                     },
@@ -109,11 +115,13 @@
                     "players": {
                       "type": "Named",
                       "value": {
-                        "type": "HolderOfBound",
+                        "type": "HoldersOfBound",
                         "value": {
                           "holder": "Owner",
                           "hop": "Itself",
-                          "slot": "handArrival"
+                          "slots": [
+                            "handArrival"
+                          ]
                         }
                       }
                     }

@@ -9,6 +9,7 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ActOnPermanents as ActOnPermanents
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.EntryAct as EntryAct
 import qualified Parun.Types.EntryExtent as EntryExtent
@@ -28,7 +29,8 @@ spec s = Spec.describe s "Parun.Codec.ActOnPermanents" $ do
             ActOnPermanents.filter = Filter.HasCardType CardType.Creature,
             ActOnPermanents.kind = Just CounterKind.PlusOnePlusOne,
             ActOnPermanents.act = EntryAct.Sacrifice SacrificeCause.Ordinary,
-            ActOnPermanents.extent = EntryExtent.AnyNumber
+            ActOnPermanents.extent = EntryExtent.AnyNumber,
+            ActOnPermanents.size = Nothing
           }
       )
       " {\"act\":{\"type\":\"Sacrifice\",\"value\":\"Ordinary\"},\"each\":{\"type\":\"Literal\",\"value\":1},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"kind\":{\"type\":\"PlusOnePlusOne\"}} "
@@ -43,7 +45,8 @@ spec s = Spec.describe s "Parun.Codec.ActOnPermanents" $ do
             ActOnPermanents.filter = Filter.HasCardType CardType.Creature,
             ActOnPermanents.kind = Nothing,
             ActOnPermanents.act = EntryAct.Sacrifice SacrificeCause.Ordinary,
-            ActOnPermanents.extent = EntryExtent.AnyNumber
+            ActOnPermanents.extent = EntryExtent.AnyNumber,
+            ActOnPermanents.size = Nothing
           }
       )
       " {\"act\":{\"type\":\"Sacrifice\",\"value\":\"Ordinary\"},\"each\":{\"type\":\"Literal\",\"value\":1},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"kind\":null} "
@@ -58,7 +61,8 @@ spec s = Spec.describe s "Parun.Codec.ActOnPermanents" $ do
             ActOnPermanents.filter = Filter.HasCardType CardType.Creature,
             ActOnPermanents.kind = Just CounterKind.PlusOnePlusOne,
             ActOnPermanents.act = EntryAct.Sacrifice SacrificeCause.Ordinary,
-            ActOnPermanents.extent = EntryExtent.AnyNumber
+            ActOnPermanents.extent = EntryExtent.AnyNumber,
+            ActOnPermanents.size = Nothing
           }
       )
       " {\"act\":{\"type\":\"Sacrifice\",\"value\":\"Ordinary\"},\"each\":{\"type\":\"Literal\",\"value\":3},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"kind\":{\"type\":\"PlusOnePlusOne\"}} "
@@ -73,7 +77,8 @@ spec s = Spec.describe s "Parun.Codec.ActOnPermanents" $ do
             ActOnPermanents.filter = Filter.HasCardType CardType.Creature,
             ActOnPermanents.kind = Just CounterKind.PlusOnePlusOne,
             ActOnPermanents.act = EntryAct.Sacrifice SacrificeCause.Ordinary,
-            ActOnPermanents.extent = EntryExtent.AnyNumber
+            ActOnPermanents.extent = EntryExtent.AnyNumber,
+            ActOnPermanents.size = Nothing
           }
       )
       " {\"act\":{\"type\":\"Sacrifice\",\"value\":\"Ordinary\"},\"each\":{\"type\":\"InSlot\",\"value\":\"thatMany\"},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"kind\":{\"type\":\"PlusOnePlusOne\"}} "
@@ -87,7 +92,8 @@ spec s = Spec.describe s "Parun.Codec.ActOnPermanents" $ do
             ActOnPermanents.filter = Filter.HasCardType CardType.Creature,
             ActOnPermanents.kind = Just CounterKind.PlusOnePlusOne,
             ActOnPermanents.act = EntryAct.Sacrifice SacrificeCause.Devour,
-            ActOnPermanents.extent = EntryExtent.AnyNumber
+            ActOnPermanents.extent = EntryExtent.AnyNumber,
+            ActOnPermanents.size = Nothing
           }
       )
       " {\"act\":{\"type\":\"Sacrifice\",\"value\":\"Devour\"},\"each\":{\"type\":\"Literal\",\"value\":1},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"kind\":{\"type\":\"PlusOnePlusOne\"}} "
@@ -101,7 +107,8 @@ spec s = Spec.describe s "Parun.Codec.ActOnPermanents" $ do
             ActOnPermanents.filter = Filter.HasCardType CardType.Land,
             ActOnPermanents.kind = Nothing,
             ActOnPermanents.act = EntryAct.Sacrifice SacrificeCause.Ordinary,
-            ActOnPermanents.extent = EntryExtent.EveryMatching
+            ActOnPermanents.extent = EntryExtent.EveryMatching,
+            ActOnPermanents.size = Nothing
           }
       )
       " {\"act\":{\"type\":\"Sacrifice\",\"value\":\"Ordinary\"},\"each\":{\"type\":\"Literal\",\"value\":1},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"kind\":null,\"extent\":\"EveryMatching\"} "
@@ -115,8 +122,25 @@ spec s = Spec.describe s "Parun.Codec.ActOnPermanents" $ do
             ActOnPermanents.filter = Filter.HasCardType CardType.Creature,
             ActOnPermanents.kind = Just CounterKind.PlusOnePlusOne,
             ActOnPermanents.act = EntryAct.RemoveCounters,
-            ActOnPermanents.extent = EntryExtent.AnyNumber
+            ActOnPermanents.extent = EntryExtent.AnyNumber,
+            ActOnPermanents.size = Nothing
           }
       )
       " {\"act\":{\"type\":\"RemoveCounters\"},\"each\":{\"type\":\"Literal\",\"value\":2},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"kind\":{\"type\":\"PlusOnePlusOne\"}} "
+  -- CR 613.2a: the size Dracoplasm becomes, power and toughness told apart.
+  Spec.it s "MkActOnPermanents, a size" $
+    Common.assertCodec
+      s
+      ActOnPermanents.codec
+      ( ActOnPermanents.MkActOnPermanents
+          { ActOnPermanents.each = Quantity.Literal 1,
+            ActOnPermanents.filter = Filter.HasCardType CardType.Creature,
+            ActOnPermanents.kind = Nothing,
+            ActOnPermanents.act = EntryAct.Sacrifice SacrificeCause.Ordinary,
+            ActOnPermanents.extent = EntryExtent.AnyNumber,
+            ActOnPermanents.size = Just (CharacteristicPT.MkCharacteristicPT (Quantity.Literal 2) (Quantity.Literal 3))
+          }
+      )
+      " {\"act\":{\"type\":\"Sacrifice\",\"value\":\"Ordinary\"},\"each\":{\"type\":\"Literal\",\"value\":1},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"kind\":null,\"size\":{\"power\":{\"type\":\"Literal\",\"value\":2},\"toughness\":{\"type\":\"Literal\",\"value\":3}}} "
+
   Spec.it s "has a schema" $ Common.assertHasSchema s ActOnPermanents.codec

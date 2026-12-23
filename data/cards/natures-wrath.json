@@ -126,12 +126,8 @@
                             ]
                           },
                           "players": {
-                            "type": "HolderOfBound",
-                            "value": {
-                              "holder": "Controller",
-                              "hop": "Itself",
-                              "slot": "became"
-                            }
+                            "type": "InSlot",
+                            "value": "thatPutter"
                           },
                           "quantity": {
                             "type": "Literal",
@@ -191,12 +187,8 @@
                             ]
                           },
                           "players": {
-                            "type": "HolderOfBound",
-                            "value": {
-                              "holder": "Controller",
-                              "hop": "Itself",
-                              "slot": "became"
-                            }
+                            "type": "InSlot",
+                            "value": "thatPutter"
                           },
                           "quantity": {
                             "type": "Literal",

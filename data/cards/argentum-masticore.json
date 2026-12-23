@@ -155,32 +155,6 @@
                     }
                   },
                   {
-                    "condition": {
-                      "type": "Compares",
-                      "value": {
-                        "comparison": "Exactly",
-                        "measured": {
-                          "type": "Count",
-                          "value": {
-                            "aggregation": {
-                              "type": "Members"
-                            },
-                            "filter": {
-                              "type": "And",
-                              "value": []
-                            },
-                            "scope": {
-                              "type": "OverBound",
-                              "value": "discarded"
-                            }
-                          }
-                        },
-                        "threshold": {
-                          "type": "Literal",
-                          "value": 0
-                        }
-                      }
-                    },
                     "effects": [
                       {
                         "type": "Sacrifice",
@@ -191,7 +165,13 @@
                           }
                         }
                       }
-                    ]
+                    ],
+                    "ifTaken": {
+                      "type": "NoneTaken",
+                      "value": [
+                        0
+                      ]
+                    }
                   },
                   {
                     "condition": {

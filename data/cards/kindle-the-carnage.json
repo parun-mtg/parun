@@ -58,7 +58,9 @@
                               "discarded": "discarded"
                             }
                           }
-                        },
+                        }
+                      ],
+                      "ifDone": [
                         {
                           "type": "DealDamage",
                           "value": {

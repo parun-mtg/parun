@@ -6,7 +6,8 @@ import qualified Parun.Types.Quantity as Quantity
 
 -- | CR 208.2's characteristic-defining power and toughness -- the pair a printed
 -- star box resolves to, evaluated fresh at every projection, and on
--- Parun.Types.Face the pair of abilities it resolves FROM.
+-- Parun.Types.Face the pair of abilities it resolves FROM. On
+-- Parun.Types.ActOnPermanents, a pair evaluated once instead (CR 613.2a).
 
 -- BOTH fields are a Quantity and they are NOT interchangeable, so they are named
 -- rather than positional: Tarmogoyf's pair is @*@ and @*+1@, and a swap would

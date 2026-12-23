@@ -62,6 +62,7 @@ import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.Suspend as Suspend
 import qualified Parun.Types.SuspendCounters as SuspendCounters
 import qualified Parun.Types.Ward as Ward
+import qualified Parun.Types.Zone as Zone
 
 -- | A face's keywords, each instance with its wordings (a keyword printed
 -- twice is two instances, CR 113.2c), except that protections share one line
@@ -483,7 +484,6 @@ singular self f = filter (not . Text.null) (Filter.phrase f (keywordWord self) >
 quality :: Text.Text -> Filter.Type.Filter Keyword.Keyword -> [Text.Text]
 quality self f =
   let general = Filter.phrase f (keywordWord self) >>= Filter.describe Filter.Plural (Filter.MkNoun Text.empty Nothing)
-      spelled t = [Text.toLower (Filter.cardTypeWord t) <> Text.pack " spells"]
    in case f of
         Filter.Type.HasColor c -> [Filter.color c]
         Filter.Type.Measures (Measures.MkMeasures Measure.ColorCount Comparison.AtLeast (Operand.Literal 2)) -> [Text.pack "multicolored"]
@@ -497,9 +497,9 @@ quality self f =
         Filter.Type.OfChosenPlayer -> [Text.pack "the chosen player"]
         -- CR 702.16j.
         Filter.Type.And [] -> [Text.pack "everything"]
-        -- Free: a spell type's protection says "spells" (Devoted Caretaker's
-        -- "from instant spells and from sorcery spells").
-        Filter.Type.HasCardType t | Foldable.elem t [CardType.Instant, CardType.Sorcery] -> spelled t <> general
+        -- CR 109.2b: Devoted Caretaker's "from instant spells and from sorcery
+        -- spells".
+        Filter.Type.And [Filter.Type.IsInZone Zone.Stack, Filter.Type.HasCardType t] | Foldable.elem t [CardType.Instant, CardType.Sorcery] -> [Text.toLower (Filter.cardTypeWord t) <> Text.pack " spells"]
         _ -> general
 
 -- | A keyword as a filter names it: "with flying".

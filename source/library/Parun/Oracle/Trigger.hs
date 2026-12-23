@@ -203,9 +203,10 @@ event context creature c =
           -- creature ... is put into a graveyard from the battlefield" (Vat of
           -- Rebirth), "a Goblin you control is put into a graveyard from the
           -- battlefield" (Knucklebone Witch).
+          -- Free: "a player's graveyard", for an effect on "that player" (Liability).
           verb <-
             if noncreature f
-              then ["is put into a graveyard from the battlefield"]
+              then ["is put into a graveyard from the battlefield", "is put into a player's graveyard from the battlefield"]
               else ["dies", "is put into a graveyard from the battlefield"]
           -- Free: "Whenever", or "When" for a source that removes itself (The Very
           -- Soil Shall Shake).

@@ -122,6 +122,10 @@
                                 "kind": {
                                   "type": "PlusOnePlusOne"
                                 },
+                                "putter": {
+                                  "type": "InSlot",
+                                  "value": "player"
+                                },
                                 "quantity": {
                                   "type": "AgainstSlot",
                                   "value": {

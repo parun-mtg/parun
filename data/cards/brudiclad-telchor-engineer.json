@@ -146,10 +146,6 @@
                                     "holder": "Controller",
                                     "relation": "You"
                                   }
-                                },
-                                {
-                                  "type": "HasCardType",
-                                  "value": "Creature"
                                 }
                               ]
                             }
@@ -188,10 +184,6 @@
                                     "holder": "Controller",
                                     "relation": "You"
                                   }
-                                },
-                                {
-                                  "type": "HasCardType",
-                                  "value": "Creature"
                                 },
                                 {
                                   "type": "Not",

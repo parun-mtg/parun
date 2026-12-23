@@ -103,6 +103,13 @@
                                 "type": "And",
                                 "value": [
                                   {
+                                    "type": "Not",
+                                    "value": {
+                                      "type": "HasCardType",
+                                      "value": "Land"
+                                    }
+                                  },
+                                  {
                                     "type": "Or",
                                     "value": [
                                       {

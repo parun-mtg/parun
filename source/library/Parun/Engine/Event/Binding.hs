@@ -402,7 +402,7 @@ eventBindingsOver board atEvent gs bearerBecame becameInGraveyard bearer you con
   (TriggerCondition.PutIntoZone t, GameEvent.CardArrived zc)
     | bindsArrival t -> arrivalBindings t (ZoneChange.object zc)
   -- CR 603.6a: entersSlots' slots, off the entry matched.
-  (TriggerCondition.Enters t, GameEvent.Moved (Moved.MkMoved zc _ _ _ _ _ _ _ _ _ _ _)) -> entersBindings board atEvent gs t zc
+  (TriggerCondition.Enters t, GameEvent.Moved moved) -> entersBindings board atEvent gs t moved
   -- CR 708.7 through CR 603.2. A Matching subject binds Pine Walker's "that
   -- creature" (CR 603.2): the permanent that was turned face up, which it
   -- untaps. The bearer is a bystander here -- CR 113.7a's source slot names the
@@ -1506,14 +1506,16 @@ arrivalBindings t arrival = case PutIntoZoneTrigger.batching t of
 -- Binding.triggerPlayer, off the sample the match read: Confounding Conundrum's
 -- "if that player had another land enter ... they return a land" is the
 -- reader. Guaranteed given a match, a permanent always having a controller (CR
--- 108.4). A OneOrMore batch binds none: its entrants may have several.
+-- 108.4). Who PUT it there is its own slot, Binding.entryPutter, since CR
+-- 110.2a lets the two differ. A OneOrMore batch binds neither: its entrants may
+-- have several.
 entersSlots :: EntersTrigger.EntersTrigger -> (Set.Set SlotName.SlotName, Set.Set SlotName.SlotName)
 entersSlots t = case EntersTrigger.permanent t of
   ActingPermanent.Self -> (Set.empty, Set.singleton Binding.attachedHost)
   ActingPermanent.Matching f -> case EntersTrigger.batching t of
     Batching.EachOccurrence ->
       ( Set.fromList
-          (Binding.became : Binding.triggerPlayer : (Monad.guard (entersAttacking t f) *> [Binding.attackingCreature])),
+          (Binding.became : Binding.triggerPlayer : Binding.entryPutter : (Monad.guard (entersAttacking t f) *> [Binding.attackingCreature])),
         Set.empty
       )
     Batching.OneOrMore -> (Set.singleton Binding.became, Set.empty)
@@ -1530,14 +1532,15 @@ entersAttacking t f =
    in EntersTrigger.batching t == Batching.EachOccurrence && requiresAttacking f
 
 -- CR 603.6a: entersSlots, stamped off the entry eventBindings was reached past.
-entersBindings :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> GameState.GameState -> EntersTrigger.EntersTrigger -> ZoneChange.ZoneChange -> Map.Map SlotName.SlotName Binding.Type.Binding
-entersBindings board atEvent gs t zc =
-  let entrant = ZoneChange.object zc
+entersBindings :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> GameState.GameState -> EntersTrigger.EntersTrigger -> Moved.Moved -> Map.Map SlotName.SlotName Binding.Type.Binding
+entersBindings board atEvent gs t moved =
+  let entrant = ZoneChange.object (Moved.change moved)
    in case EntersTrigger.permanent t of
         ActingPermanent.Self -> maybe Map.empty (\x -> Binding.setAttachedHost x Map.empty) (Game.hostWithLastKnown entrant gs)
         ActingPermanent.Matching f -> case EntersTrigger.batching t of
           Batching.EachOccurrence ->
             maybe id Binding.setTriggerPlayer (Filter.controller =<< postEventView board atEvent gs entrant)
+              . maybe id Binding.setEntryPutter (Moved.putBy moved)
               . (if entersAttacking t f then Binding.setAttackingCreature entrant else id)
               $ Binding.setBecame entrant Map.empty
           Batching.OneOrMore -> Binding.setBecameGroup (Seq.singleton entrant) Map.empty

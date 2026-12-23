@@ -555,7 +555,10 @@ devouredThisWay = SlotName.MkSlotName (Text.pack "thatManyDevouredThisWay")
 -- creature sacrificed to pay a cast's additional cost is still readable when the
 -- spell resolves". A CR 118.12 cost paid AS a spell or ability resolves is
 -- folded onto the resolving object (Parun.Engine.Resolve.Common.foldPaid), which
--- is Feed the Pack's "the sacrificed creature's toughness".
+-- is Feed the Pack's "the sacrificed creature's toughness". An as-enters
+-- sacrifice binds it for the size it sets alone (Dracoplasm), in the context
+-- that size is evaluated in and never on the permanent, so another as-enters
+-- sacrifice's creatures are not counted.
 --
 -- The permanent is in a graveyard by the time the ability resolves, so every
 -- read of it is CR 608.2h's last known information; Parun.Engine.Resolve.Slots.effectViewOf
@@ -1763,6 +1766,14 @@ attackingPlayer = SlotName.MkSlotName (Text.pack "thatAttackingPlayer")
 damagersController :: SlotName.SlotName
 damagersController = SlotName.MkSlotName (Text.pack "thatDamagersController")
 
+-- CR 110.2a: the reserved slot under which the player who PUT a single entrant
+-- onto the battlefield is bound (Moved.putBy) -- Tourach's Chant's "whenever a
+-- player puts a Forest onto the battlefield ... that player". Stamped by
+-- Parun.Engine.Event.Binding.eventBindings. Not `triggerPlayer`, which holds the
+-- player it entered under: Yavimaya Dryad puts a Forest under another's control.
+entryPutter :: SlotName.SlotName
+entryPutter = SlotName.MkSlotName (Text.pack "thatPutter")
+
 -- CR 120.1: the reserved slot under which the OBJECT THAT DEALT the damage --
 -- its source -- is bound: Aragorn, Hornburg Hero's "double the number of +1/+1
 -- counters on IT". Stamped by Parun.Engine.Event.Binding.eventBindings off the same
@@ -2077,6 +2088,10 @@ setAttackingPlayer pid = Map.insert attackingPlayer (toPlayer pid)
 -- Bind a player under the reserved damagersController slot (CR 603.2c).
 setDamagersController :: PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setDamagersController pid = Map.insert damagersController (toPlayer pid)
+
+-- Bind a player under the reserved entryPutter slot (CR 110.2a).
+setEntryPutter :: PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
+setEntryPutter pid = Map.insert entryPutter (toPlayer pid)
 
 -- Bind a player under the reserved causingController slot (CR 609.1).
 setCausingController :: PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding

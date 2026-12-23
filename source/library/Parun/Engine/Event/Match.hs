@@ -2110,7 +2110,9 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- every other permanent. A removal crosses nothing going up, so a Saga whose
         -- lore counters were taken off and put back fires its chapters again. Coming
         -- off it is CR 310.12b's last counter at N = 0. The projection is lazy and
-        -- asked after `after == n`, so it is forced only where the readings differ.
+        -- asked after `after == n`, so it is forced only where the readings differ,
+        -- and reads the game the placement left (CR 603.10): proved by
+        -- data/scenarios/trigger/cr-603-10-a-saga-humility-strips-still-skipped-its-read-ahead-chapters.json.
         TriggerCondition.CountersChange counterTrigger -> case countersMoved gs you counterTrigger event of
           Nothing -> False
           Just (holder, before, after) ->
@@ -2121,7 +2123,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
             )
               && case (CounterTrigger.motion counterTrigger, CounterTrigger.threshold counterTrigger, holder) of
                 (_, Nothing, _) -> True
-                (CounterMotion.Put _, Just n, Right oid) -> Saga.chapterTriggers (Saga.readAheadRestricted (Projection.project oid gs) gs oid) before after n
+                (CounterMotion.Put _, Just n, Right oid) -> Saga.chapterTriggers (Saga.readAheadRestricted (Projection.project oid atEvent) gs oid) before after n
                 (CounterMotion.Put _, Just n, Left _) -> before < n && n <= after
                 (CounterMotion.Removed _, Just n, _) -> after <= n && n < before
               -- "If it's the first time counters have been put on that creature this
@@ -2788,16 +2790,15 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- permanent, so the bearer contributes only CR 109.5's perspective through
         -- `you`, which the PlayerRelation reads the event's controller against.
         --
-        -- The source is read through CR 608.2h's fallback
-        -- (Projection.projectWithLastKnown), because CR 704.5s's exemption is not enough
-        -- on its own: it keeps a Saga off the SACRIFICE while a chapter ability of its
-        -- own is on the stack, but CR 704.5g still destroys a Saga that is also a
-        -- creature and has lethal damage, in the very state-based action batch that runs
-        -- before CR 117.5 places the trigger. A live read then projects an object with
-        -- no subtypes and Saga.tracksLore declines it. CR 603.10's first sentence wants
-        -- the objects as they were immediately after the event, and the record holds the
-        -- projection taken as the Saga ceased -- the copy's chapters for a Saga that was
-        -- a copy, not the printed card's. Proved by
+        -- The source is read off the game the event left (CR 603.10's first sentence):
+        -- a Saga that has since lost its abilities had them as its chapter triggered.
+        -- Proved by
+        -- data/scenarios/trigger/cr-603-10-historians-boon-sees-the-final-chapter-of-a-saga-humility-then-strips.json.
+        -- A Saga gone from that game, as one its own chapter returned is, answers with
+        -- its last known information (CR 608.2h, Projection.projectWithLastKnown) --
+        -- the copy's chapters for a Saga that was a copy, not the printed card's. A
+        -- Saga state-based actions destroyed before the trigger was placed is seen by
+        -- either road. Proved by
         -- data/scenarios/trigger/cr-608-2h-the-watcher-reads-the-dead-saga-s-last-known-information.json
         -- and, for the copy,
         -- data/scenarios/trigger/cr-707-2-a-copy-of-the-saga-answers-with-the-copy-s-chapters.json.
@@ -2846,7 +2847,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                 TriggerSource.Sourceless -> False
                 TriggerSource.OfObject srcId ->
                   PlayerRelation.holds (Game.teams gs) relation you (AbilityTriggered.controller record)
-                    && ( let pc = Projection.projectWithLastKnown Map.empty srcId gs
+                    && ( let pc = Projection.projectWithLastKnown Map.empty srcId atEvent
                           in Saga.tracksLore pc && Saga.chapterOf (AbilityTriggered.ability record) == Just (Saga.finalChapterOf pc)
                        )
            in case (watched, event) of

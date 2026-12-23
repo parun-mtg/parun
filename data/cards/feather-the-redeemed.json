@@ -169,7 +169,10 @@
                                   "type": "IsBound",
                                   "value": "thatSpell"
                                 },
-                                "whenDestination": "Graveyard"
+                                "whenDestination": "Graveyard",
+                                "whoseObject": {
+                                  "type": "You"
+                                }
                               },
                               "riders": [
                                 {

@@ -27,6 +27,7 @@ codec effectCodec =
     Repeat.MkRepeat
       <$> Fields.required "again" Again.codec Repeat.again
       <*> Fields.required "body" (Common.seq effectCodec) Repeat.body
+      <*> Fields.defaulted "ifDone" Seq.empty (Common.seq effectCodec) Repeat.ifDone
       <*> Fields.defaulted "gate" Nothing (Common.maybe Condition.codec) Repeat.gate
       <*> Fields.defaulted "otherChooser" Nothing (Common.maybe PlayerRef.codec) Repeat.otherChooser
       <*> Fields.defaulted "ifAgain" Seq.empty (Common.seq effectCodec) Repeat.ifAgain
