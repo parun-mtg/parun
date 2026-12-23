@@ -34,26 +34,37 @@
       "triggeredAbilities": [
         {
           "condition": {
-            "type": "PermanentsDealDamageToPlayer",
+            "type": "DealsDamage",
             "value": {
-              "filter": {
-                "type": "And",
-                "value": [
-                  {
-                    "type": "HasSubtype",
-                    "value": "Merfolk"
-                  },
-                  {
-                    "type": "HeldBy",
-                    "value": {
-                      "holder": "Controller",
-                      "relation": "You"
+              "actor": {
+                "type": "Matching",
+                "value": {
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "HasSubtype",
+                      "value": "Merfolk"
+                    },
+                    {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "You"
+                      }
                     }
-                  }
-                ]
+                  ]
+                }
               },
               "kind": "Combat",
-              "recipient": "AnyPlayer"
+              "recipients": [
+                {
+                  "type": "Player",
+                  "value": {
+                    "type": "Relative",
+                    "value": "AnyPlayer"
+                  }
+                }
+              ]
             }
           },
           "modal": {

@@ -217,6 +217,7 @@ exist and on an entry the index misses.
 - [Whether a granted offspring outlives its granter](whether-a-granted-offspring-outlives-its-granter.md)
 - [Whether a replaced copy effect's exceptions reach Mirrormind Crown's copies](whether-a-replaced-copy-effects-exceptions-reach-mirrormind-crowns-copies.md)
 - [Which creatures Twilight Diviner's "they" are in a batch only partly from a graveyard](which-creatures-twilight-diviners-they-are-in-a-batch-only-partly-from-a-graveyard.md)
+- [Whether Bioessence Hydra triggers once for several planeswalkers](whether-bioessence-hydra-triggers-once-for-several-planeswalkers.md)
 - [Whether a token creation that creates nothing spends Mirrormind Crown's first time](whether-a-token-creation-that-creates-nothing-spends-mirrormind-crowns-first-time.md)
 - [Who owns and controls a token added to a creation Crafty Cutpurse took](who-owns-and-controls-a-token-added-to-a-creation-crafty-cutpurse-took.md)
 - [Which cards a player drafted that aren't in their deck](which-cards-a-player-drafted-that-arent-in-their-deck.md)

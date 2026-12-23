@@ -101,6 +101,7 @@
           "condition": {
             "type": "CountersChange",
             "value": {
+              "grouping": "EachBatch",
               "holder": {
                 "type": "Permanent",
                 "value": {
