@@ -133,6 +133,10 @@
                 "type": "TapThis"
               },
               {
+                "type": "OneInstruction",
+                "value": 2
+              },
+              {
                 "type": "SacrificeThis"
               },
               {

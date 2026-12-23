@@ -166,9 +166,7 @@
           "ability": 0,
           "costOrder": [
             0,
-            1,
-            2,
-            3
+            1
           ],
           "object": "$book"
         }

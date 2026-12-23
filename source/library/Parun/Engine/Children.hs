@@ -2493,6 +2493,7 @@ costComponentChildren c component = case component of
   CostComponent.WaterbendInstead amounts -> CostComponent.WaterbendInstead <$> traverse (costAmountChildren c) amounts
   CostComponent.TapInsteadOfMana criterion -> CostComponent.TapInsteadOfMana <$> costFilter c criterion
   CostComponent.VariableAtLeast _ -> pure component
+  CostComponent.OneInstruction _ -> pure component
   CostComponent.PayManaCostOf source ->
     CostComponent.PayManaCostOf <$> case source of
       ManaCostSource.PerCounterOnThis kind -> ManaCostSource.PerCounterOnThis <$> costCounterKind c kind

@@ -209,8 +209,10 @@ candidateName self candidate =
 -- | A cost component as Oracle text prints it (Oracle.Cost.component), or in
 -- plain words where it does not print.
 componentName :: Text.Text -> R.Reply -> Text.Text
-componentName self component =
-  Maybe.fromMaybe (plainName component) (decoded (Codec.CostComponent.codec Codec.Keyword.codec) component >>= Maybe.listToMaybe . Oracle.Cost.component self (Oracle.Keyword.keywordWord self))
+componentName self component = case component of
+  -- One instruction written as several components (CostComponent.OneInstruction).
+  R.Array parts -> Text.intercalate (Text.pack " and ") (fmap (componentName self) parts)
+  _ -> Maybe.fromMaybe (plainName component) (decoded (Codec.CostComponent.codec Codec.Keyword.codec) component >>= Maybe.listToMaybe . Oracle.Cost.component self (Oracle.Keyword.keywordWord self))
 
 -- | A value an offer spells that nothing renders, in words rather than JSON:
 -- each tag spaced, a fixed amount as its number, and an empty filter as

@@ -3101,13 +3101,11 @@ apply settle batch applied batchPrevented candidate event =
       -- controller, not the player losing the life, which is why
       -- Replacement.readsApplier answers True for this rewrite alone.
       --
-      -- The ids are snapshotted from the pre-move board and then moved one at a
-      -- time, `performDraw`'s shape: Game.cardsIn is top-first, so
-      -- `take` off the front is the top `n`, and each move is CR 400.7's funnel
-      -- with every replacement of its own. Replacement.breaches has already
-      -- refused a library too short, so the take is never partial when it starts
-      -- -- and if an intervening move shortened it, exiling what is left is CR
-      -- 614.6's own "instructions that can't be carried out ... simply ignored".
+      -- Game.cardsIn is top-first, so `take` off the front is the top `n`, moved
+      -- as the ONE modified event CR 614.6 puts in the payment's place: the
+      -- scenario
+      -- life-replacement/cr-614-6-ashiok-exiles-the-cards-of-one-payment-in-one-event
+      -- proves it. Replacement.breaches has already refused a library too short.
       LifeLossRewrite.ExileFromTopOfYourLibrary -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         gs <- State.get
@@ -3116,7 +3114,7 @@ apply settle batch applied batchPrevented candidate event =
           -- nobody, there being no library its clause could measure.
           Nothing -> pure (Just event)
           Just you -> do
-            Foldable.traverse_ (\oid -> changeZone settle oid Zone.Exile) (take (Natural.toIntSaturating n) (Game.cardsIn Zone.Library you gs))
+            Monad.void (changeZonesTogether settle (fmap (\oid -> (oid, Zone.Exile)) (take (Natural.toIntSaturating n) (Game.cardsIn Zone.Library you gs))))
             pure Nothing
       -- CR 614.6 with CR 729.1a: Strong, the Brutish Thespian's "you gain life
       -- rather than lose life from radiation". THE SECOND ARM THAT CANCELS, the
@@ -6337,6 +6335,11 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
                   -- CR 608.2i: the arrival as it stands, after runEntry above.
                   arrivedAs <- State.gets (Projection.objectSnapshot newId)
                   Monad.when (fromZone == Zone.Battlefield) (State.modify' (Record.fileBoardBefore lki))
+                  -- CR 731.3 / 713.8: one permanent leaves, so the Moved and
+                  -- every CardArrived below are ONE event (CR 603.2c). The
+                  -- scenarios under data/scenarios/mutate named for a mutated
+                  -- Nyx Weaver prove it.
+                  State.modify' Record.openEventGroup
                   State.modify'
                     . Record.recordEvent
                     . GameEvent.Moved
@@ -6388,6 +6391,7 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
                       . Record.recordEvent
                       . GameEvent.CardArrived
                       $ ZoneChange.MkZoneChange oid arrival fromZone zone
+                  State.modify' Record.closeEventGroup
                   pure arrivals
 
 -- CR 701.3b and CR 701.3c: store the attachment, restamp, and record it -- and

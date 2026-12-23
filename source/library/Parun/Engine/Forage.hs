@@ -129,10 +129,11 @@ forage settle admitted pid resolving = do
             answer <- Game.choose (Prompt.ChooseExilesFromGraveyard decider pid resolving cards 3)
             let kept = Set.intersection answer (Set.fromList cards)
             pure (if Set.size kept == 3 then kept else Set.fromList (take 3 cards))
-      -- CR 406.2's move, through the Event.changeZone funnel, so each card gets a
-      -- CR 400.7 incarnation and anything watching a graveyard-to-exile move sees
-      -- it.
-      Foldable.traverse_ (\oid -> Event.changeZone settle oid Zone.Exile) (Set.toAscList chosen)
+      -- CR 406.2's move, through CR 400.7's funnel. CR 701.61a's "exile three
+      -- cards" is ONE event (CR 608.2f), so a "one or more cards" trigger fires
+      -- once (CR 603.2c). The scenarios under data/scenarios/forage named for
+      -- Willow Geist prove it.
+      Monad.void (Event.changeZonesTogether settle (fmap (\oid -> (oid, Zone.Exile)) (Set.toAscList chosen)))
       pure True
     Just ForageMode.SacrificeFood -> do
       food <- Game.chooseAmong (\chooser asked pool -> Prompt.ChoosePermanent chooser asked resolving pool Seq.empty Nothing) pid foods

@@ -19,6 +19,7 @@ import qualified Data.Map.Lazy as Map.Lazy
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Semigroup as Semigroup
+import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Traversable as Traversable
@@ -4474,6 +4475,15 @@ firesWithout gone pending gs =
             Nothing -> False
             Just event' -> Foldable.any same (eventTriggers [LoggedEvent.MkLoggedEvent (Bookkeeping.nextEventGroup (GameState.bookkeeping gs)) event'] without)
     _ -> False
+
+-- CR 603.2: the abilities `event` would trigger were it to leave the game as
+-- `gs`, each by its source, controller and text, CR 603.4's "if" holding. A
+-- question: nothing is recorded.
+triggersOn :: GameEvent.GameEvent -> GameState.GameState -> [(TriggerSource.TriggerSource, PlayerId.PlayerId, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))]
+triggersOn event gs =
+  let logged = LoggedEvent.MkLoggedEvent {LoggedEvent.group = Bookkeeping.nextEventGroup (GameState.bookkeeping gs), LoggedEvent.event = event}
+      after = Game.overTurn (\registers -> registers {TurnRegisters.events = TurnRegisters.events registers |> logged}) gs
+   in fmap (\pending -> (PendingTrigger.source pending, PendingTrigger.controller pending, PendingTrigger.ability pending)) (filter (interveningHolds after) (eventTriggers [logged] after))
 
 -- An event as it would have been recorded on the board `without`: each
 -- characteristics snapshot is re-read there, off the object it describes --

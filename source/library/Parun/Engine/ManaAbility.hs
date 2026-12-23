@@ -342,6 +342,7 @@ costMovesLibraryCard component = case component of
   CostComponent.WaterbendInstead _ -> False
   CostComponent.TapInsteadOfMana _ -> False
   CostComponent.VariableAtLeast _ -> False
+  CostComponent.OneInstruction _ -> False
   CostComponent.PayManaCostOf _ -> False
 
 -- CR 601.2g: could paying this component of a mana ability's cost put a card
@@ -413,6 +414,7 @@ costFillsGraveyard component = case component of
   CostComponent.WaterbendInstead _ -> False
   CostComponent.TapInsteadOfMana _ -> False
   CostComponent.VariableAtLeast _ -> False
+  CostComponent.OneInstruction _ -> False
   CostComponent.PayManaCostOf _ -> False
 
 -- Whether a cost moving cards puts them into a library, costMovesLibraryCard's

@@ -118,6 +118,7 @@ traverseAmount f component = case component of
   CostComponent.WaterbendInstead amounts -> CostComponent.WaterbendInstead <$> traverse f amounts
   CostComponent.TapInsteadOfMana _ -> pure component
   CostComponent.VariableAtLeast _ -> pure component
+  CostComponent.OneInstruction _ -> pure component
   -- Chorus of the Conclave's "any amount of mana" (CR 601.2b).
   CostComponent.PayManaCostOf (ManaCostSource.Amount amount) -> CostComponent.PayManaCostOf . ManaCostSource.Amount <$> f amount
   CostComponent.PayManaCostOf _ -> pure component

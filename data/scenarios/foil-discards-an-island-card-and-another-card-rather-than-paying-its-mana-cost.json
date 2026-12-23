@@ -103,10 +103,6 @@
     {
       "do": {
         "Cast": {
-          "costOrder": [
-            0,
-            1
-          ],
           "object": "$foil"
         }
       },

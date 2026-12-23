@@ -437,7 +437,7 @@ spec s registry = Spec.describe s "Protocol" $ do
         components = [CostComponent.TapThis, CostComponent.SacrificeThis]
         hit = DamageEvent.MkDamageEvent o7 (Recipient.ToPlayer S.bob) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing DamageKind.Noncombat False
         arrivals = Prompt.ArrangeLibraryArrivals alice S.alice LibraryPosition.Bottom [o9, o11]
-        cost = Prompt.OrderCostComponents alice S.alice o7 components
+        cost = Prompt.OrderCostComponents alice S.alice o7 (fmap pure components)
         cards = Prompt.OrderComponentCards alice S.alice Zone.Graveyard [printing, printing]
         each = Prompt.OrderForEach alice S.alice o7 [Recipient.ToCreature o9, Recipient.ToPlayer S.bob]
     Spec.assertEqWith s "library cards" (field "order" (offerOf (Prompt.ArrangeLibraryCards alice S.alice [o9, o11]))) both

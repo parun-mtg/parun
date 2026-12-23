@@ -50,6 +50,7 @@ exist and on an entry the index misses.
 - [When a game running by itself is a mandatory loop](when-a-game-running-by-itself-is-a-mandatory-loop.md)
 - [Points of a defined bushido X are counted now](points-of-a-defined-bushido-x-are-counted-now.md)
 - [A rider ability regained from one granter stays spent](a-rider-ability-regained-from-one-granter-stays-spent.md)
+- [One verb of a cost is one event](one-verb-of-a-cost-is-one-event.md)
 - [Who orders Zevlor's copies](who-orders-zevlors-copies.md)
 - [Whether Chorus of the Conclave's counters need Chorus as the creature enters](whether-chorus-of-the-conclaves-counters-need-chorus-as-the-creature-enters.md)
 - [Whether Flesh Duplicate judges vanishing on the copied creature](whether-flesh-duplicate-judges-vanishing-on-the-copied-creature.md)
@@ -302,4 +303,5 @@ exist and on an entry the index misses.
 - [Whether an undefined mana value rivals the greatest](whether-an-undefined-mana-value-rivals-the-greatest.md)
 - [Suspend X's floor outside the special action](suspend-x-floor-outside-the-special-action.md)
 - [A "still a land" artifact creature keeps its creature types](a-still-a-land-artifact-creature-keeps-its-creature-types.md)
+- [Mana paid through assist is the helper's expend](mana-paid-through-assist-is-the-helpers-expend.md)
 - [Whether players choose how many to draw before any draws](whether-players-choose-how-many-to-draw-before-any-draws.md)

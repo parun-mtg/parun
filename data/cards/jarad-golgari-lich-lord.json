@@ -87,6 +87,10 @@
           "cost": {
             "components": [
               {
+                "type": "OneInstruction",
+                "value": 2
+              },
+              {
                 "type": "Sacrifice",
                 "value": {
                   "count": {

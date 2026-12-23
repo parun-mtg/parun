@@ -595,6 +595,13 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
       codec
       (CostComponent.VariableAtLeast 1)
       " {\"type\":\"VariableAtLeast\",\"value\":1} "
+  -- CR 118.1: Say Its Name's "Exile this card and two other cards ...".
+  Spec.it s "OneInstruction" $
+    Common.assertCodec
+      s
+      codec
+      (CostComponent.OneInstruction 2)
+      " {\"type\":\"OneInstruction\",\"value\":2} "
   -- CR 118.6: Merseine's "Pay enchanted creature's mana cost".
   Spec.it s "PayManaCostOf" $
     Common.assertCodec

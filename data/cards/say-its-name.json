@@ -6,6 +6,10 @@
           "cost": {
             "components": [
               {
+                "type": "OneInstruction",
+                "value": 2
+              },
+              {
                 "type": "MoveThisFrom",
                 "value": {
                   "zone": "Graveyard"

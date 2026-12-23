@@ -106,8 +106,8 @@ paidInMana oid gs = Foldable.elem ManaSymbol.Variable . foldMap ManaCost.unwrap 
 
 -- | The parts of a cost in the order paid (CR 601.2h): the one moving the
 -- source last, a source gone being no longer there to tap.
-movingLast :: [CostComponent.CostComponent Keyword.Keyword] -> [Natural.Type.Natural]
-movingLast = fmap fst . List.sortOn ((== Just True) . Engine.Cost.sourceOnly . snd) . zip [0 ..]
+movingLast :: [NonEmpty.NonEmpty (CostComponent.CostComponent Keyword.Keyword)] -> [Natural.Type.Natural]
+movingLast = fmap fst . List.sortOn (Foldable.any ((== Just True) . Engine.Cost.sourceOnly) . snd) . zip [0 ..]
 
 -- | One player's triggers in the order put on the stack (CR 603.3b), the last
 -- resolving first: those adding a token, a permanent or a card

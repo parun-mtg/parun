@@ -9,6 +9,10 @@
                 "type": "TapThis"
               },
               {
+                "type": "OneInstruction",
+                "value": 3
+              },
+              {
                 "type": "MoveThisFrom",
                 "value": {
                   "zone": "Battlefield"

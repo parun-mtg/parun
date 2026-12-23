@@ -4133,6 +4133,7 @@ costComponentFilters component = case component of
   -- Heirloom Epic's "an untapped creature you control".
   CostComponent.TapInsteadOfMana f -> [f]
   CostComponent.VariableAtLeast _ -> []
+  CostComponent.OneInstruction _ -> []
   CostComponent.PayManaCostOf _ -> []
 
 -- The Filter narrowing a target slot's CR 115 pool -- "target creature with
@@ -8248,6 +8249,29 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (Foldable.null (Face.additionalCosts face)) && not (offending face)) "Caller of the Hunt's creature type is accepted"
     Spec.assertBool s (offending doctored) "a number is rejected"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
+  -- CR 118.1: CostComponent.OneInstruction groups what one printed verb names,
+  -- so two or more parts follow it, all of the one verb Cost.payTogether pays
+  -- with. Say Its Name, doctored, proves the lint is not vacuous.
+  Spec.it s "CR 118.1 one instruction of a cost groups two or more parts of one verb" $ do
+    ps <- S.allPrintings s corpus
+    say <- S.printingOf s registry "Say Its Name"
+    let written f = spellCostsOf f <> Foldable.concatMap activationCostsOf (Face.activatedAbilities f) <> Foldable.concatMap payGateCostsOf (faceModals f)
+        malformed components = case components of
+          CostComponent.OneInstruction n : rest ->
+            let joined = List.genericTake n rest
+             in n < 2 || List.genericLength joined /= n || Foldable.any (Maybe.isNothing . Cost.jointAct) joined || Set.size (Set.fromList (fmap Cost.jointAct joined)) /= 1 || malformed rest
+          _ : rest -> malformed rest
+          [] -> False
+        offending = Foldable.any (malformed . Cost.Type.components) . written
+        costs = written (S.combinedFace say)
+        isGroup component = case component of
+          CostComponent.OneInstruction _ -> True
+          _ -> False
+    Spec.assertBool s (Foldable.any (Foldable.any isGroup . Cost.Type.components) costs && not (offending (S.combinedFace say))) "Say Its Name's two parts are accepted"
+    Spec.assertBool s (malformed [CostComponent.OneInstruction 2, CostComponent.SacrificeThis]) "a group short of its count is rejected"
+    Spec.assertBool s (malformed [CostComponent.OneInstruction 2, CostComponent.SacrificeThis, CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard CostDestination.Exile)]) "two verbs are rejected"
+    Spec.assertBool s (malformed [CostComponent.OneInstruction 2, CostComponent.TapThis, CostComponent.TapThis]) "a verb no group pays with is rejected"
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace offending . Printing.card) ps)) []
   -- CR 122.1: a player's counter kind is put on a player alone, so a counter
   -- trigger naming one on the Left watches a player-admitting holder's
   -- placement (Parun.Engine.Event.Match's admitsPlayerKind); a Self holder, a

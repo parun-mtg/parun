@@ -2626,15 +2626,14 @@ exileHaunting settle resolving legal (ExileHaunting.MkExileHaunting card slot) =
         -- data/scenarios/mutate/cr-731-3c-702-55b-a-mutated-creature-with-haunt-exiles-both-cards-haunting-its-t.json
         -- proves it.
         cards <- Common.slotBoundObjects resolving Map.empty card
-        Foldable.for_ (Maybe.fromMaybe [] cards) $ \oid -> do
-          -- CR 400.7 mints the exiled incarnation; CR 702.55b's link is filed
-          -- against THAT id, which puts the ability in exile for CR 113.6k. A
-          -- cancelled move (CR 614.6) leaves no link.
-          --
-          -- The link names the object the ability TARGETED, so it goes on
-          -- matching after that object has stopped being a creature, and is
-          -- what LeavingPermanent.Haunted compares against.
-          mNew <- Event.changeZoneReturning settle oid Zone.Exile
-          Foldable.for_ mNew $ \newId ->
-            State.modify' (\g -> g {GameState.haunting = Map.insert newId haunted (GameState.haunting g)})
+        -- CR 400.7 mints the exiled incarnations, all in one event (CR 608.2f);
+        -- CR 702.55b's link is filed against THOSE ids, which puts the ability
+        -- in exile for CR 113.6k. A cancelled move (CR 614.6) leaves no link.
+        --
+        -- The link names the object the ability TARGETED, so it goes on
+        -- matching after that object has stopped being a creature, and is
+        -- what LeavingPermanent.Haunted compares against.
+        arrived <- Event.changeZonesTogether settle (fmap (\oid -> (oid, Zone.Exile)) (Maybe.fromMaybe [] cards))
+        Foldable.for_ (Foldable.concatMap Foldable.toList arrived) $ \newId ->
+          State.modify' (\g -> g {GameState.haunting = Map.insert newId haunted (GameState.haunting g)})
     _ -> pure ()

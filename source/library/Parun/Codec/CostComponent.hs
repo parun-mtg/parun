@@ -121,6 +121,7 @@ codec keywordCodec =
       Arm.payload "WaterbendInstead" (Common.list CostAmount.codec) CostComponent.WaterbendInstead (\x -> case x of CostComponent.WaterbendInstead y -> Just y; _ -> Nothing),
       Arm.payload "TapInsteadOfMana" (Filter.codec keywordCodec) CostComponent.TapInsteadOfMana (\x -> case x of CostComponent.TapInsteadOfMana y -> Just y; _ -> Nothing),
       Arm.payload "VariableAtLeast" Common.natural CostComponent.VariableAtLeast (\x -> case x of CostComponent.VariableAtLeast y -> Just y; _ -> Nothing),
+      Arm.payload "OneInstruction" Common.natural CostComponent.OneInstruction (\x -> case x of CostComponent.OneInstruction y -> Just y; _ -> Nothing),
       Arm.payload "PayManaCostOf" (ManaCostSource.codec keywordCodec) CostComponent.PayManaCostOf (\x -> case x of CostComponent.PayManaCostOf y -> Just y; _ -> Nothing)
     ]
 
@@ -178,6 +179,7 @@ tagOf x = case x of
   CostComponent.WaterbendInstead {} -> "WaterbendInstead"
   CostComponent.TapInsteadOfMana {} -> "TapInsteadOfMana"
   CostComponent.VariableAtLeast {} -> "VariableAtLeast"
+  CostComponent.OneInstruction {} -> "OneInstruction"
   CostComponent.PayManaCostOf {} -> "PayManaCostOf"
 
 -- | CostComponent.ChooseQuality's payload: a ChosenQuality, refusing

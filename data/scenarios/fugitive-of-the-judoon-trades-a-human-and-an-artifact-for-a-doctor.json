@@ -190,10 +190,6 @@
     {
       "do": {
         "ChooseToPay": {
-          "costOrder": [
-            0,
-            1
-          ],
           "decision": "Pays"
         }
       },

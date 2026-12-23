@@ -1042,11 +1042,12 @@ data Prompt r where
   -- play of it is made under (Nothing = none of them); asked only
   -- where two would differ (#5294).
   ChooseHeldPermission :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty (Maybe ExilePlayPermission.ExilePlayPermission) -> Prompt (Maybe ExilePlayPermission.ExilePlayPermission)
-  -- | CR 601.2h: the order the non-mana components of a total cost are paid in,
-  -- a permutation of their printed indices, once per pass
+  -- | CR 601.2h: the order the non-mana instructions of a total cost are paid
+  -- in, each the components it is written as (CostComponent.OneInstruction), a
+  -- permutation of their printed indices, once per pass
   -- (Parun.Engine.Cost.paidInSecondPass); asked only where observable
-  -- (Parun.Engine.Cost.orderObservable).
-  OrderCostComponents :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Keyword] -> Prompt [Natural.Natural]
+  -- (Parun.Engine.Cost.orderPass).
+  OrderCostComponents :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> [NonEmpty.NonEmpty (CostComponent.CostComponent Keyword.Keyword)] -> Prompt [Natural.Natural]
   -- | CR 508.1j / 509.1f: the order a combat toll's charges are paid in, one
   -- entry per taxing permanent; asked only where observable
   -- (Parun.Engine.Cost.tollOrderObservable).

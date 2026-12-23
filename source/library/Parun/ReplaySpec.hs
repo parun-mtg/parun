@@ -765,7 +765,7 @@ combatReplaySpec s =
         -- stated reason: a shared Response constructor would let a trigger
         -- batch's transcript entry reorder a cost payment.
         Spec.it s "OrderCostComponents records and replays a permutation" $ do
-          let p = Prompt.OrderCostComponents decider S.alice oid orderComponents
+          let p = Prompt.OrderCostComponents decider S.alice oid (fmap pure orderComponents)
               answer = [1, 0] :: [Natural.Natural]
           Spec.assertEqWith s "round-trip" (Replay.decode p (Replay.encode p answer)) (Just answer)
           Spec.assertEqWith
@@ -777,7 +777,7 @@ combatReplaySpec s =
           Spec.assertEqWith
             s
             "identity permutation"
-            (Replay.defaultAnswer (Prompt.OrderCostComponents decider S.alice oid orderComponents))
+            (Replay.defaultAnswer (Prompt.OrderCostComponents decider S.alice oid (fmap pure orderComponents)))
             [0, 1 :: Natural.Natural]
         -- CR 508.1j's payment order, the fourth prompt carrying a [Natural]
         -- permutation, and discriminating against the three above for their own
@@ -790,7 +790,7 @@ combatReplaySpec s =
           Spec.assertEqWith
             s
             "an OrderCostComponents transcript entry does not answer an OrderCombatTolls"
-            (Replay.decode p (Replay.encode (Prompt.OrderCostComponents decider S.alice oid orderComponents) answer))
+            (Replay.decode p (Replay.encode (Prompt.OrderCostComponents decider S.alice oid (fmap pure orderComponents)) answer))
             Nothing
         Spec.it s "defaultAnswer keeps the order the charges were gathered in" $
           Spec.assertEqWith

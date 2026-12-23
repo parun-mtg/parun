@@ -327,6 +327,8 @@ data CostComponent keyword
     TapInsteadOfMana (Filter.Filter keyword)
   | -- | CR 101.1 / Katara, Water Tribe's Hope, Light Up the Night: the X announced for this cost can't be less than this; a limit and not a payment.
     VariableAtLeast Natural.Natural
+  | -- | CR 118.1 / Say Its Name, Foil, Angel's Herald: the next this-many components are one printed instruction, paid as one event; a grouping and not a payment.
+    OneInstruction Natural.Natural
   | -- | CR 118.6 / 601.2f: pay the mana cost of the object the payload names, folded into the mana part by Parun.Engine.Cost.withManaCostsOf.
     PayManaCostOf (ManaCostSource.ManaCostSource keyword)
   deriving (Eq, Ord, Show)

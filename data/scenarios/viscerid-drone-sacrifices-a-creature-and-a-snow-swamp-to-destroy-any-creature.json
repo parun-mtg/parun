@@ -95,8 +95,7 @@
           "ability": 1,
           "costOrder": [
             0,
-            1,
-            2
+            1
           ],
           "object": "$drone",
           "targets": [

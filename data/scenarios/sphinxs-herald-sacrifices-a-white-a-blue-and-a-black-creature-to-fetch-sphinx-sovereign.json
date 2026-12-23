@@ -77,9 +77,7 @@
         "Activate": {
           "costOrder": [
             0,
-            1,
-            2,
-            3
+            1
           ],
           "mana": [
             "$i1",

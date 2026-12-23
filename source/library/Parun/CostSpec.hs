@@ -1836,7 +1836,7 @@ millikinSpec s registry =
           sharedPass = State.execState (Engine.runGame recordingOrders board (Cost.payComponents S.manaPerformer PaymentMoment.OutsideResolution Nothing Map.empty S.alice millikinId [CostComponent.TapThis, CostComponent.UntapThis])) []
       Spec.assertBool
         s
-        (Cost.orderObservable [CostComponent.TapThis, CostComponent.MoveTopOfLibrary (MoveTopOfLibrary.MkMoveTopOfLibrary 1 Zone.Graveyard)])
+        (Cost.orderObservable (fmap pure [CostComponent.TapThis, CostComponent.MoveTopOfLibrary (MoveTopOfLibrary.MkMoveTopOfLibrary 1 Zone.Graveyard)]))
         "both parts are order-sensitive, so it is the CR 601.2h partition and not orderSensitive that leaves nothing to ask"
       Spec.assertEqWith s "the control: two parts of the ONE pass are ordered by the payer" (Foldable.length sharedPass) 1
 
@@ -1863,8 +1863,8 @@ millikinBoard millikin cards =
 -- threads State -- Parun.ManaSpec's recordingManaSources' shape.
 recordingOrders :: Prompt.Prompt r -> State.State [[CostComponent.CostComponent Keyword.Keyword]] r
 recordingOrders p = case p of
-  Prompt.OrderCostComponents _ _ _ components -> do
-    State.modify' (<> [components])
+  Prompt.OrderCostComponents _ _ _ instructions -> do
+    State.modify' (<> [Foldable.concatMap Foldable.toList instructions])
     pure (Replay.defaultAnswer p)
   _ -> pure (S.identityAnswer p)
 
