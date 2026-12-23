@@ -72,6 +72,67 @@
                       {
                         "type": "Create",
                         "value": {
+                          "also": [
+                            {
+                              "card": {
+                                "faces": [
+                                  {
+                                    "name": "Pilot Token",
+                                    "power": {
+                                      "type": "Literal",
+                                      "value": 1
+                                    },
+                                    "staticAbilities": [
+                                      {
+                                        "affected": {
+                                          "type": "Matching",
+                                          "value": {
+                                            "type": "IsSource"
+                                          }
+                                        },
+                                        "modifications": [
+                                          {
+                                            "type": "TapsCounting",
+                                            "value": {
+                                              "count": {
+                                                "type": "GreaterBy",
+                                                "value": 2
+                                              },
+                                              "keywords": [
+                                                {
+                                                  "keyword": "Crew",
+                                                  "permanent": {
+                                                    "type": "HasSubtype",
+                                                    "value": "Vehicle"
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    ],
+                                    "toughness": {
+                                      "type": "Literal",
+                                      "value": 1
+                                    },
+                                    "typeLine": {
+                                      "subtypes": [
+                                        "Pilot"
+                                      ],
+                                      "types": [
+                                        "Creature"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              },
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 1
+                              }
+                            }
+                          ],
                           "card": {
                             "faces": [
                               {
@@ -117,68 +178,6 @@
                                   ],
                                   "types": [
                                     "Artifact"
-                                  ]
-                                }
-                              }
-                            ]
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
-                          }
-                        }
-                      },
-                      {
-                        "type": "Create",
-                        "value": {
-                          "card": {
-                            "faces": [
-                              {
-                                "name": "Pilot Token",
-                                "power": {
-                                  "type": "Literal",
-                                  "value": 1
-                                },
-                                "staticAbilities": [
-                                  {
-                                    "affected": {
-                                      "type": "Matching",
-                                      "value": {
-                                        "type": "IsSource"
-                                      }
-                                    },
-                                    "modifications": [
-                                      {
-                                        "type": "TapsCounting",
-                                        "value": {
-                                          "count": {
-                                            "type": "GreaterBy",
-                                            "value": 2
-                                          },
-                                          "keywords": [
-                                            {
-                                              "keyword": "Crew",
-                                              "permanent": {
-                                                "type": "HasSubtype",
-                                                "value": "Vehicle"
-                                              }
-                                            }
-                                          ]
-                                        }
-                                      }
-                                    ]
-                                  }
-                                ],
-                                "toughness": {
-                                  "type": "Literal",
-                                  "value": 1
-                                },
-                                "typeLine": {
-                                  "subtypes": [
-                                    "Pilot"
-                                  ],
-                                  "types": [
-                                    "Creature"
                                   ]
                                 }
                               }

@@ -25,6 +25,41 @@
                   {
                     "type": "Create",
                     "value": {
+                      "also": [
+                        {
+                          "card": {
+                            "faces": [
+                              {
+                                "colorIndicator": [
+                                  "White"
+                                ],
+                                "name": "Human Soldier Token",
+                                "power": {
+                                  "type": "Literal",
+                                  "value": 1
+                                },
+                                "toughness": {
+                                  "type": "Literal",
+                                  "value": 1
+                                },
+                                "typeLine": {
+                                  "subtypes": [
+                                    "Human",
+                                    "Soldier"
+                                  ],
+                                  "types": [
+                                    "Creature"
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          }
+                        }
+                      ],
                       "card": {
                         "faces": [
                           {
@@ -48,42 +83,6 @@
                             "typeLine": {
                               "subtypes": [
                                 "Dinosaur"
-                              ],
-                              "types": [
-                                "Creature"
-                              ]
-                            }
-                          }
-                        ]
-                      },
-                      "quantity": {
-                        "type": "Literal",
-                        "value": 1
-                      }
-                    }
-                  },
-                  {
-                    "type": "Create",
-                    "value": {
-                      "card": {
-                        "faces": [
-                          {
-                            "colorIndicator": [
-                              "White"
-                            ],
-                            "name": "Human Soldier Token",
-                            "power": {
-                              "type": "Literal",
-                              "value": 1
-                            },
-                            "toughness": {
-                              "type": "Literal",
-                              "value": 1
-                            },
-                            "typeLine": {
-                              "subtypes": [
-                                "Human",
-                                "Soldier"
                               ],
                               "types": [
                                 "Creature"

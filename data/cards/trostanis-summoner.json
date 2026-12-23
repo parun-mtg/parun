@@ -46,6 +46,77 @@
                       {
                         "type": "Create",
                         "value": {
+                          "also": [
+                            {
+                              "card": {
+                                "faces": [
+                                  {
+                                    "colorIndicator": [
+                                      "Green"
+                                    ],
+                                    "name": "Centaur Token",
+                                    "power": {
+                                      "type": "Literal",
+                                      "value": 3
+                                    },
+                                    "toughness": {
+                                      "type": "Literal",
+                                      "value": 3
+                                    },
+                                    "typeLine": {
+                                      "subtypes": [
+                                        "Centaur"
+                                      ],
+                                      "types": [
+                                        "Creature"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              },
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 1
+                              }
+                            },
+                            {
+                              "card": {
+                                "faces": [
+                                  {
+                                    "colorIndicator": [
+                                      "Green"
+                                    ],
+                                    "keywords": [
+                                      {
+                                        "type": "Trample"
+                                      }
+                                    ],
+                                    "name": "Rhino Token",
+                                    "power": {
+                                      "type": "Literal",
+                                      "value": 4
+                                    },
+                                    "toughness": {
+                                      "type": "Literal",
+                                      "value": 4
+                                    },
+                                    "typeLine": {
+                                      "subtypes": [
+                                        "Rhino"
+                                      ],
+                                      "types": [
+                                        "Creature"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              },
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 1
+                              }
+                            }
+                          ],
                           "card": {
                             "faces": [
                               {
@@ -69,81 +140,6 @@
                                 "typeLine": {
                                   "subtypes": [
                                     "Knight"
-                                  ],
-                                  "types": [
-                                    "Creature"
-                                  ]
-                                }
-                              }
-                            ]
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
-                          }
-                        }
-                      },
-                      {
-                        "type": "Create",
-                        "value": {
-                          "card": {
-                            "faces": [
-                              {
-                                "colorIndicator": [
-                                  "Green"
-                                ],
-                                "name": "Centaur Token",
-                                "power": {
-                                  "type": "Literal",
-                                  "value": 3
-                                },
-                                "toughness": {
-                                  "type": "Literal",
-                                  "value": 3
-                                },
-                                "typeLine": {
-                                  "subtypes": [
-                                    "Centaur"
-                                  ],
-                                  "types": [
-                                    "Creature"
-                                  ]
-                                }
-                              }
-                            ]
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
-                          }
-                        }
-                      },
-                      {
-                        "type": "Create",
-                        "value": {
-                          "card": {
-                            "faces": [
-                              {
-                                "colorIndicator": [
-                                  "Green"
-                                ],
-                                "keywords": [
-                                  {
-                                    "type": "Trample"
-                                  }
-                                ],
-                                "name": "Rhino Token",
-                                "power": {
-                                  "type": "Literal",
-                                  "value": 4
-                                },
-                                "toughness": {
-                                  "type": "Literal",
-                                  "value": 4
-                                },
-                                "typeLine": {
-                                  "subtypes": [
-                                    "Rhino"
                                   ],
                                   "types": [
                                     "Creature"

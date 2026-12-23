@@ -90,6 +90,17 @@
       }
     },
     {
+      "do": {
+        "OrderTimestamps": [
+          "Clue Token",
+          "Food Token"
+        ]
+      },
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1
+    },
+    {
       "turn": 1,
       "step": "CombatDamage",
       "player": "alice",

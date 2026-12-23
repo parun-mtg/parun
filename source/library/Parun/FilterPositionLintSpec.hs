@@ -459,8 +459,8 @@ jsonAtoms :: Text.Text -> Value.Value -> Int
 jsonAtoms = occurrences . Value.String . String.MkString
 
 -- The PlayerRef.Together atoms a face's encoding carries less those that are an
--- Effect.GainLife's, Effect.Draw's or counted Effect.Discard's own player, a pay
--- gate's payer or an Effect.ChooseQuality's choosers.
+-- Effect.GainLife's, Effect.Draw's or counted Effect.Discard's own player, an
+-- Effect.Create's creator, a pay gate's payer or an Effect.ChooseQuality's choosers.
 strayTogethers :: CardSpec.Surveyed -> Int
 strayTogethers face =
   let count = jsonAtoms (Text.pack "Together")
@@ -479,6 +479,11 @@ strayTogethers face =
           ( do
               Effect.Discard (Discard.Counted counted) <- CardSpec.surveyedAuthoredEffects face
               pure (count (Codec.encode PlayerRef.Codec.codec (CountedDiscard.player counted)))
+          )
+        - Foldable.sum
+          ( do
+              Effect.Create creating <- CardSpec.surveyedAuthoredEffects face
+              pure (count (Codec.encode PlayerRef.Codec.codec (Create.creator creating)))
           )
         - Foldable.sum
           ( do
@@ -6289,16 +6294,17 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "a planted reference is seen" (atoms planted) 1
   -- Unprinted: a PlayerRef.Together anywhere but an Effect.GainLife's player,
   -- whose arm alone sums a player it names twice into one event (CR 119.3,
-  -- Angel of Destiny's ruling), a draw's or a counted discard's, whose arms
-  -- take the named players as a set (CR 101.4, Cait, Cage Brawler's "you and
-  -- defending player each"), or a pay gate's payer or a quality's choosers,
+  -- Angel of Destiny's ruling), a draw's, a counted discard's or a token
+  -- creation's, whose arms take the named players as a set (CR 101.4, Cait,
+  -- Cage Brawler's "you and defending player each"; CR 608.2f, Thran Spider's
+  -- "you and target opponent each"), or a pay gate's payer or a quality's choosers,
   -- whose readers (Resolve.Common.apnapDecidersOf) ask once per seat (CR
   -- 118.12, Rhystic Lightning's "that permanent's controller or that player";
   -- CR 101.4, Expert-Level Safe's "you and target opponent each"); another
   -- reader may act once per naming, as a mill's does.
-  Spec.it s "CR 119.3 no card writes a PlayerRef.Together outside a life gain, a draw, a counted discard, a payer or a quality's choosers" $ do
+  Spec.it s "CR 119.3 no card writes a PlayerRef.Together outside a life gain, a draw, a counted discard, a creator, a payer or a quality's choosers" $ do
     let offenders = fmap fst (filter (Foldable.any ((/= 0) . strayTogethers) . snd) pool)
-    Spec.assertEqWith s "every Together is a life gain's, a draw's, a counted discard's, a payer or a quality's choosers" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "every Together is a life gain's, a draw's, a counted discard's, a creator, a payer or a quality's choosers" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: the same counter over a hand-built face finds one under a
     -- mill and passes one under a gain.
     piker <- S.printingOf s registry "Goblin Piker"
@@ -6312,6 +6318,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     safe <- S.printingOf s registry "Expert-Level Safe"
     let cracked = CardSpec.survey (S.combinedFace safe)
     Spec.assertEqWith s "Expert-Level Safe's two choosers are passed" (CardSpec.surveyedAtoms (Text.pack "Together") cracked, strayTogethers cracked) (1, 0)
+    spider <- S.printingOf s registry "Thran Spider"
+    let spinning = CardSpec.survey (S.combinedFace spider)
+    Spec.assertEqWith s "Thran Spider's two creators are passed" (CardSpec.surveyedAtoms (Text.pack "Together") spinning, strayTogethers spinning) (1, 0)
     cait <- S.printingOf s registry "Cait, Cage Brawler"
     let brawling = CardSpec.survey (S.combinedFace cait)
     Spec.assertEqWith s "Cait, Cage Brawler's drawers and discarders are passed" (CardSpec.surveyedAtoms (Text.pack "Together") brawling, strayTogethers brawling) (2, 0)
@@ -6621,7 +6630,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                               Create.linked = False,
                               Create.investigate = False,
                               Create.die = Nothing,
-                              Create.triggeredAbilitiesOf = Nothing
+                              Create.triggeredAbilitiesOf = Nothing,
+                              Create.individually = False,
+                              Create.also = []
                             }
                       ]
                       Map.empty
@@ -6779,7 +6790,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                               Create.linked = False,
                               Create.investigate = False,
                               Create.die = Nothing,
-                              Create.triggeredAbilitiesOf = Nothing
+                              Create.triggeredAbilitiesOf = Nothing,
+                              Create.individually = False,
+                              Create.also = []
                             }
                       ]
                       Map.empty

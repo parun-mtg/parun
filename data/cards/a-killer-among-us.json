@@ -150,6 +150,72 @@
                       {
                         "type": "Create",
                         "value": {
+                          "also": [
+                            {
+                              "card": {
+                                "faces": [
+                                  {
+                                    "colorIndicator": [
+                                      "Blue"
+                                    ],
+                                    "name": "Merfolk Token",
+                                    "power": {
+                                      "type": "Literal",
+                                      "value": 1
+                                    },
+                                    "toughness": {
+                                      "type": "Literal",
+                                      "value": 1
+                                    },
+                                    "typeLine": {
+                                      "subtypes": [
+                                        "Merfolk"
+                                      ],
+                                      "types": [
+                                        "Creature"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              },
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 1
+                              }
+                            },
+                            {
+                              "card": {
+                                "faces": [
+                                  {
+                                    "colorIndicator": [
+                                      "Red"
+                                    ],
+                                    "name": "Goblin Token",
+                                    "power": {
+                                      "type": "Literal",
+                                      "value": 1
+                                    },
+                                    "toughness": {
+                                      "type": "Literal",
+                                      "value": 1
+                                    },
+                                    "typeLine": {
+                                      "subtypes": [
+                                        "Goblin"
+                                      ],
+                                      "types": [
+                                        "Creature"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              },
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 1
+                              }
+                            }
+                          ],
                           "card": {
                             "faces": [
                               {
@@ -168,76 +234,6 @@
                                 "typeLine": {
                                   "subtypes": [
                                     "Human"
-                                  ],
-                                  "types": [
-                                    "Creature"
-                                  ]
-                                }
-                              }
-                            ]
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
-                          }
-                        }
-                      },
-                      {
-                        "type": "Create",
-                        "value": {
-                          "card": {
-                            "faces": [
-                              {
-                                "colorIndicator": [
-                                  "Blue"
-                                ],
-                                "name": "Merfolk Token",
-                                "power": {
-                                  "type": "Literal",
-                                  "value": 1
-                                },
-                                "toughness": {
-                                  "type": "Literal",
-                                  "value": 1
-                                },
-                                "typeLine": {
-                                  "subtypes": [
-                                    "Merfolk"
-                                  ],
-                                  "types": [
-                                    "Creature"
-                                  ]
-                                }
-                              }
-                            ]
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
-                          }
-                        }
-                      },
-                      {
-                        "type": "Create",
-                        "value": {
-                          "card": {
-                            "faces": [
-                              {
-                                "colorIndicator": [
-                                  "Red"
-                                ],
-                                "name": "Goblin Token",
-                                "power": {
-                                  "type": "Literal",
-                                  "value": 1
-                                },
-                                "toughness": {
-                                  "type": "Literal",
-                                  "value": 1
-                                },
-                                "typeLine": {
-                                  "subtypes": [
-                                    "Goblin"
                                   ],
                                   "types": [
                                     "Creature"

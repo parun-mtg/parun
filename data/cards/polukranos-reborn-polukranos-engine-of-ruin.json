@@ -181,6 +181,47 @@
                       {
                         "type": "Create",
                         "value": {
+                          "also": [
+                            {
+                              "card": {
+                                "faces": [
+                                  {
+                                    "colorIndicator": [
+                                      "White",
+                                      "Green"
+                                    ],
+                                    "keywords": [
+                                      {
+                                        "type": "Lifelink"
+                                      }
+                                    ],
+                                    "name": "Phyrexian Hydra Token",
+                                    "power": {
+                                      "type": "Literal",
+                                      "value": 3
+                                    },
+                                    "toughness": {
+                                      "type": "Literal",
+                                      "value": 3
+                                    },
+                                    "typeLine": {
+                                      "subtypes": [
+                                        "Hydra",
+                                        "Phyrexian"
+                                      ],
+                                      "types": [
+                                        "Creature"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              },
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 1
+                              }
+                            }
+                          ],
                           "card": {
                             "faces": [
                               {
@@ -191,48 +232,6 @@
                                 "keywords": [
                                   {
                                     "type": "Reach"
-                                  }
-                                ],
-                                "name": "Phyrexian Hydra Token",
-                                "power": {
-                                  "type": "Literal",
-                                  "value": 3
-                                },
-                                "toughness": {
-                                  "type": "Literal",
-                                  "value": 3
-                                },
-                                "typeLine": {
-                                  "subtypes": [
-                                    "Hydra",
-                                    "Phyrexian"
-                                  ],
-                                  "types": [
-                                    "Creature"
-                                  ]
-                                }
-                              }
-                            ]
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
-                          }
-                        }
-                      },
-                      {
-                        "type": "Create",
-                        "value": {
-                          "card": {
-                            "faces": [
-                              {
-                                "colorIndicator": [
-                                  "White",
-                                  "Green"
-                                ],
-                                "keywords": [
-                                  {
-                                    "type": "Lifelink"
                                   }
                                 ],
                                 "name": "Phyrexian Hydra Token",

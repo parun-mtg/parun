@@ -62,6 +62,18 @@
   },
   "timeline": [
     {
+      "do": {
+        "OrderTimestamps": [
+          "Knight Token",
+          "Centaur Token",
+          "Rhino Token"
+        ]
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "turn": 1,
       "step": "PrecombatMain",
       "player": "alice",

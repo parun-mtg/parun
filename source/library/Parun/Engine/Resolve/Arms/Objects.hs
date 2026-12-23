@@ -108,6 +108,7 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Create as Create
 import qualified Parun.Types.CreateCopy as CreateCopy
 import qualified Parun.Types.CreateEmblem as CreateEmblem
+import qualified Parun.Types.CreatePart as CreatePart
 import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DamageDirection as DamageDirection
@@ -209,7 +210,7 @@ import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
 
 create :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Create.Create Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
-create settle resolving source controller legal chosen (Create.MkCreate quantity card entry mSlot creator linked investigate die lenders) = do
+create settle resolving source controller legal chosen payload@(Create.MkCreate _ _ entry mSlot creator linked investigate die lenders individually _) = do
   gs <- State.get
   -- CR 111.3: the token's text, with every triggered ability of each object
   -- `lenders` names written into it off the pre-effect board (CR 608.2h), so
@@ -223,7 +224,7 @@ create settle resolving source controller legal chosen (Create.MkCreate quantity
         Recipient.ToObject oid <- Common.objectRefRecipients legal resolving controller source gs ref
         pure oid
       -- CR 201.5a: the text names `source` where it names its creator.
-      written = Projection.bakeCreator source (withLentTriggers gs lending card)
+      written token = Projection.bakeCreator source (withLentTriggers gs lending token)
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
       -- CR 608.2h: the counts the tokens enter with, settled ONCE off the
@@ -266,36 +267,50 @@ create settle resolving source controller legal chosen (Create.MkCreate quantity
   -- reason.
   let mAttack = Common.entryAttack legal resolving entry gs
   -- PER CREATOR, every amount off the same pre-effect `gs` (CR 608.2h), so one
-  -- seat's tokens cannot change how many the next seat gets.
-  --
-  --
-  -- ONE event for every token and seat (CR 603.6a, CR 608.2f), so a
-  -- batch-scoped "one or more creatures enter" fires once for the lot:
+  -- seat's tokens cannot change how many the next seat gets; a kind it counts
+  -- none of is not among them.
+  let kindsFor creating = do
+        CreatePart.MkCreatePart quantity card <- NonEmpty.toList (Create.parts payload)
+        n <- Maybe.maybeToList (Common.evaluateForRecipient viewOf context gs resolving source creating quantity)
+        Monad.guard (n > 0)
+        pure (Common.bakeTokenCharacteristics (Quantity.evaluateFor viewOf context gs resolving source) (EntryRiders.characteristics frozen) (written card), Integer.toNaturalSaturating n)
+      asked = fmap (\creating -> (creating, kindsFor creating)) creators
+      -- CR 701.16a / 608.2c: an instruction performed several times makes one
+      -- token each time, so each round is its own creation and event, by ruling
+      -- (Tamiyo Meets the Story Circle, 2024-06-07). The
+      -- marneus-calgar-draws-twice-as-* scenarios prove it. Every other Create
+      -- is one round.
+      rounds
+        | investigate || individually = takeWhile (not . Foldable.null) (fmap (\i -> Maybe.mapMaybe (\(creating, kinds) -> fmap ((,) creating) (NonEmpty.nonEmpty (fmap (\(card, _) -> (card, 1)) (filter ((>= i) . snd) kinds)))) asked) [1 ..])
+        | otherwise = [Maybe.mapMaybe (\(creating, kinds) -> fmap ((,) creating) (NonEmpty.nonEmpty kinds)) asked]
+  -- ONE event for every token, kind and seat of a round (CR 603.6a, CR
+  -- 608.2f), so a batch-scoped "one or more creatures enter" fires once for the
+  -- lot:
   -- data/scenarios/card-trigger/cr-603-7b-two-goblins-entering-at-once-spend-the-boon-once.json.
-  minted <- Event.simultaneously . fmap Foldable.concat . Traversable.for creators $ \creating ->
-    case Common.evaluateForRecipient viewOf context gs resolving source creating quantity of
-      Just n
-        | n > 0 -> do
-            -- CR 111: create n tokens under that player's control (CR 111.2)
-            -- through the single funnel, so CR 614's token replacements get their
-            -- opportunity. CR 110.5b: the funnel is handed the entry's tap state.
-            -- CR 122.6's counters ride along through that rule's own door, so a
-            -- counter replacement reaches them, in the counts freezeRiders
-            -- settled above.
-            --
-            -- CR 508.4 / 509.4: the riders put them into combat once entered.
-            Common.creatingIntoCombat mAttack mBlocked (Event.createTokens settle creating (NonEmpty.singleton (Common.bakeTokenCharacteristics (Quantity.evaluateFor viewOf context gs resolving source) (EntryRiders.characteristics frozen) written, Nothing)) shown (Integer.toNaturalSaturating n) (EntryRiders.tapped entry) (EntryRiders.counters frozen) mAttached (Common.resolvingMarks resolving gs))
-      _ -> pure []
-  -- CR 701.16a: each Clue asked for is one investigate by its creator, in
-  -- APNAP order; "investigate twice" is two instructions (CR 608.2c). No
-  -- scenario sees the count past the first: MTGJSON's cards reading "whenever
-  -- you investigate" or "investigated" (2026-12-04) are Erdwal Illuminator,
-  -- which reads only the first, and Wernog, Rider's Chaplain, which counts
-  -- players.
-  Monad.when investigate . Foldable.for_ creators $ \creating ->
-    case Common.evaluateForRecipient viewOf context gs resolving source creating quantity of
-      Just n | n > 0 -> Monad.replicateM_ (Integer.toIntSaturating n) (State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Investigate creating))))
-      _ -> pure ()
+  minted <- fmap Foldable.concat . Traversable.for rounds $ \round_ -> do
+    made <- Event.simultaneously . fmap Foldable.concat . Traversable.for round_ $ \(creating, kinds) ->
+      -- CR 111: create the tokens under that player's control (CR 111.2)
+      -- through the single funnel, every kind in the ONE call, so CR 614's
+      -- token replacements get their one opportunity (CR 614.5):
+      -- queen-allenal-adds-one-soldier-to-bestial-menace-s-three-kinds proves
+      -- it. CR 110.5b: the funnel is handed the entry's tap state. CR 122.6's
+      -- counters ride along through that rule's own door, so a counter
+      -- replacement reaches them, in the counts freezeRiders settled above.
+      --
+      -- CR 508.4 / 509.4: the riders put them into combat once entered.
+      Common.creatingIntoCombat mAttack mBlocked (Event.createTokens settle creating (fmap (\(card, n) -> (card, Nothing, n)) kinds) shown (EntryRiders.tapped entry) (EntryRiders.counters frozen) mAttached (Common.resolvingMarks resolving gs))
+    -- CR 701.16a: each Clue asked for is one investigate by its creator, in
+    -- APNAP order, so "investigate twice" is two. No scenario sees the count
+    -- past the first: MTGJSON's cards reading "whenever you investigate" or
+    -- "investigated" (2026-12-04) are Erdwal Illuminator, which reads only the
+    -- first, and Wernog, Rider's Chaplain, which counts players.
+    Monad.when investigate . Foldable.for_ round_ $ \(creating, _) ->
+      State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Investigate creating)))
+    -- What this round's entries made follow it before the next, as they follow
+    -- a finished instruction (Resolve.Effect.runEntryEffects). A fence: no
+    -- scenario sees it.
+    Monad.when (investigate || individually) (Settle.entryEffects settle (const True))
+    pure made
   -- CR 607.2c / 607.5: `minted` were created with `source`.
   Monad.when linked (State.modify' (\g -> Foldable.foldr (Common.linkEntrant resolving source) g minted))
   Common.bindObjects resolving mSlot minted
@@ -634,7 +649,7 @@ createCopy settle resolving source controller legal chosen (CreateCopy.MkCreateC
             let except = Replacement.applyCopyExceptions (Common.thisAbilitySource resolving gs) Nothing exceptions
                 shapeOf (src, board) =
                   let copied = Event.copiedToken src board
-                   in fmap (\card -> (card, Just copied {TokenCopy.values = except (TokenCopy.values copied), TokenCopy.turned = fmap except (TokenCopy.turned copied)})) (Event.copiedTokenCard src board)
+                   in fmap (\card -> (card, Just copied {TokenCopy.values = except (TokenCopy.values copied), TokenCopy.turned = fmap except (TokenCopy.turned copied)}, Integer.toNaturalSaturating n)) (Event.copiedTokenCard src board)
                 -- A reference original's values are read off a counterfactual
                 -- board holding it (Event.mintOutside), becomeCopy's road, thrown
                 -- away with the read. ONE pick for every creator and the whole
@@ -662,7 +677,7 @@ createCopy settle resolving source controller legal chosen (CreateCopy.MkCreateC
             case NonEmpty.nonEmpty (Maybe.mapMaybe shapeOf originals) of
               Nothing -> pure []
               -- CR 508.4 / 509.4, Create's road.
-              Just shapes -> Common.creatingIntoCombat mAttack mBlocked (Event.createTokens settle creating shapes Nothing (Integer.toNaturalSaturating n) (EntryRiders.tapped entry) (EntryRiders.counters frozen) attached (Common.resolvingMarks resolving gs))
+              Just shapes -> Common.creatingIntoCombat mAttack mBlocked (Event.createTokens settle creating shapes Nothing (EntryRiders.tapped entry) (EntryRiders.counters frozen) attached (Common.resolvingMarks resolving gs))
     _ -> pure []
   -- Dance of Many's later abilities mean this token.
   Monad.when linked (State.modify' (\g -> Foldable.foldr (Common.linkEntrant resolving source) g minted))
