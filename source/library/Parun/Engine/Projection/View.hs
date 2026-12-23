@@ -1797,7 +1797,7 @@ data CopiableReading
   | -- The stamp is the copiable values.
     Snapshot PC.ProjectedCharacteristics
   | -- The stamp is a set of halves, rebuilt against this object's own
-    -- designations (derivesFromCopiedHalves).
+    -- designations (Game.derivesFromCopiedHalves).
     Rebuilt PC.ProjectedCharacteristics (Maybe (Face.Face Card.Type.Card))
 
 -- The CopiableReading of the object `oid` names.
@@ -1808,7 +1808,7 @@ copiableReadingOf oid gs =
          in case stampedSnapshotOf layered of
               _ | Facing.isFaceDown (Object.facing obj) -> Printed face
               Just stamp
-                | derivesFromCopiedHalves obj stamp -> Rebuilt stamp face
+                | Game.derivesFromCopiedHalves obj stamp -> Rebuilt stamp face
                 | otherwise -> Snapshot stamp
               Nothing -> Printed face
    in case Game.lookupObject oid gs of
@@ -1829,29 +1829,10 @@ lockedHalvesOf oid gs = Maybe.fromMaybe Set.empty $ do
   Monad.guard (Object.zone obj == Zone.Battlefield)
   Card.lockedPositions (Object.unlockedHalves obj) <$> Game.halvesOf oid gs
 
--- CR 709.5 / 709.5c: is this object's copiable rules text a set of HALVES it
--- copied, to be read against its own unlocked designations? The one fork
--- copiableSnapshotOf above makes, so no reader has to know it exists.
---
--- The BATTLEFIELD conjunct is Game.resolveFaceFor's own, which is what makes the
--- two agree: only there do CR 709.5c's designations exist for the subtraction to
--- read, so a card in a graveyard that became a copy of a Room keeps reading the
--- frozen snapshot, which is CR 709.4's combined view of the copied card.
---
--- The second disjunct is a spell cast as one of its stamp's halves, or as its
--- Adventure or Omen half (CR 709.3b, 716.3b, 721.3b): it has only that half's
--- characteristics, which Game.resolveFaceFor hands the seed.
---
--- `obj` is the object as stored, and `snapshot` its stampedSnapshotOf.
-derivesFromCopiedHalves :: Object.Object -> PC.ProjectedCharacteristics -> Bool
-derivesFromCopiedHalves obj snapshot =
-  (Maybe.isJust (PC.halves snapshot) && Object.zone obj == Zone.Battlefield)
-    || Maybe.isJust (Game.copiedHalfOf obj)
-
 -- CR 707.3's raw stamp: what Parun.Engine.Resolve and Parun.Engine.Event.Core wrote to
 -- Binding.copyOf, or a conjured duplicate carries (Game.copyStampOf), before
 -- rule 709.5's question is asked of it. The projection's ONE read of that
--- binding, and only copiableSnapshotOf and derivesFromCopiedHalves
+-- binding, and only copiableSnapshotOf and Game.derivesFromCopiedHalves
 -- above call it; Parun.Engine.Game.copiableOf makes the other read in the
 -- engine, off the object it already holds.
 --
