@@ -179,6 +179,10 @@ data Clause card ability = MkClause
     -- "[effect]", Wandering Archaic's "If they don't, you may copy that spell"
     -- (Parun.Engine.Resolve.mayAndGate).
     payGate :: Maybe PayGate.PayGate,
+    -- | CR 608.2f: the instructions are one action, "simultaneously sacrifices
+    -- the artifact and returns the artifact card" (Goblin Welder), so each is
+    -- judged on the board the first began on.
+    simultaneous :: Bool,
     effects :: Seq.Seq (Effect.Effect card ability)
   }
   deriving (Eq, Ord, Show)

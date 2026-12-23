@@ -194,7 +194,7 @@ jaceToken =
           (Set.singleton Color.Blue)
           Nothing
           [ loyaltyAbility 1 (Effect.Surveil (Surveil.MkSurveil you (Quantity.Literal 1) Nothing)),
-            loyaltyAbility 3 (Effect.Draw (Draw.MkDraw you (Quantity.Literal 1) Nothing Nothing))
+            loyaltyAbility 3 (Effect.Draw (Draw.MkDraw you (Quantity.Literal 1) Nothing Nothing Nothing))
           ]
       you = PlayerRef.Relative PlayerRelation.You
    in card {Card.faces = fmap (\face -> face {Face.loyalty = Just (Loyalty.Literal 0)}) (Card.faces card)}
@@ -297,7 +297,7 @@ amass settle pid source resolving kind n = do
     . Monad.void
     -- Entered before the choice below, which may pick it.
     . Event.enteringNow
-    $ Event.createTokens settle pid (NonEmpty.singleton (tokenOf kind, Nothing)) Nothing 1 TapState.Untapped Map.empty Nothing Set.empty
+    $ Event.createTokens settle pid (NonEmpty.singleton (tokenOf kind, Nothing, 1)) Nothing TapState.Untapped Map.empty Nothing Set.empty
   gs1 <- State.get
   -- CR 701.47b: an impossible choice is not a failed amass. Neither rule is a
   -- "may".

@@ -90,7 +90,7 @@ spec s = Spec.describe s "Parun.Codec.ActivatedAbility" $ do
           ( Modal.MkModal
               ( Seq.singleton
                   ( Mode.MkMode
-                      (Seq.singleton (Clause.MkClause Nothing Nothing Nothing Optionality.Mandatory Nothing (Seq.singleton (Effect.Attach (SlotName.MkSlotName (Text.pack "target"))))))
+                      (Seq.singleton (Clause.MkClause Nothing Nothing Nothing Optionality.Mandatory Nothing False (Seq.singleton (Effect.Attach (SlotName.MkSlotName (Text.pack "target"))))))
                       (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Creatures (Just (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)))))
                   )
               )

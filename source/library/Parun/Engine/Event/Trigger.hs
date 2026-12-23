@@ -1165,6 +1165,15 @@ looksBack condition = case condition of
   -- a reflexive is fired by none. Its bearer is a CR 603.7 delayed entry too.
   TriggerCondition.Reflexive -> False
 
+-- The condition less its look-back ones (looksBack), an AnyOf keeping its other
+-- disjuncts (CR 603.1b); Nothing where none is left.
+withoutLookBack :: TriggerCondition.TriggerCondition -> Maybe TriggerCondition.TriggerCondition
+withoutLookBack condition = case condition of
+  TriggerCondition.AnyOf conditions -> case Maybe.mapMaybe withoutLookBack conditions of
+    [] -> Nothing
+    kept -> Just (TriggerCondition.AnyOf kept)
+  _ -> if looksBack condition then Nothing else Just condition
+
 -- CR 603.2c: does this condition's trigger event CONTAIN the occurrences, or IS
 -- each occurrence its trigger event? "Whenever one or more
 -- other creatures you control die" names the whole CR 704.3 / CR 608.2f batch, so
@@ -2578,7 +2587,7 @@ eventTriggersGiven scope standing events gs =
         GameEvent.TriggeredAbilityResolved _ -> Map.empty
         GameEvent.TriggeredAbilityFinished _ -> Map.empty
         GameEvent.CardArrived _ -> Map.empty
-      forOne board logged (oid, (sampled, abilities)) =
+      forOne board arrived logged (oid, (sampled, abilities)) =
         let event = LoggedEvent.event logged
             -- CR 603.3a's "at the time it triggered" is, for a look-back ability
             -- (CR 603.10), immediately before the event, so a bearer standing
@@ -2615,8 +2624,15 @@ eventTriggersGiven scope standing events gs =
             -- `matched` asks it of `cond` or of one branch of it, for the
             -- controller `cond` answers to.
             matched cond branch = Foldable.any (\you -> Match.matchesTriggerGiven bindings Nothing board (LoggedEvent.group logged) gs oid you branch event) (Plane.planarYous oid (controllerFor cond) gs)
+            -- CR 603.10a: a permanent the event's own group put onto the
+            -- battlefield was not there immediately before it, so its look-back
+            -- conditions see nothing of that group, `notYetThere`'s reading one
+            -- zone over. Asked of the match alone, so the pending trigger keeps
+            -- the printed condition its bindings are read by. The Goblin Welder
+            -- scenarios with Magnetic Mine and Ichor Wellspring prove it.
+            witnessed cond = if Set.member oid arrived && Map.member oid board then withoutLookBack cond else Just cond
             fires (cond, ab) =
-              matched cond cond
+              Foldable.any (matched cond) (witnessed cond)
                 && eventWithinRange board gs (Plane.rangePerspective oid (controllerFor cond) gs) event
                 && Match.bearerTriggers gs (controllerFor cond) oid ab (LoggedEvent.group logged) (looksBack cond)
             -- CR 400.7d: an ability of a permanent may read what costs were
@@ -2741,7 +2757,7 @@ eventTriggersGiven scope standing events gs =
       -- comes last so the bias hands them the id: each offers the stated
       -- abilities the scan would, plus its keyword-minted ones.
       candidates onBattlefield logged later same graveyard = let event = LoggedEvent.event logged in Map.toAscList (restrict (Map.unions [lookedBackAt onBattlefield logged, onBattlefield, leftBattlefield event, later, same, walkedAwayFrom event, chaosEnsuedOn event, cycledCard event, spellCast event, revealedInHand event, graveyard, inCommand, Map.unionWith (\(c, a) (_, b) -> (c, a <> b)) inExile (exiledForMadness event), inStatedZones]))
-      scanOne board later same graveyard logged = Foldable.concatMap (forOne board logged) (candidates (onBattlefieldOf (restrict board)) logged later same graveyard)
+      scanOne board arrived later same graveyard logged = Foldable.concatMap (forOne board arrived logged) (candidates (onBattlefieldOf (restrict board)) logged later same graveyard)
       -- The battlefield reading is per GROUP and so is hoisted out of the block:
       -- every event in one group happened at the same time, so they share it. A
       -- group with no events cannot occur, which `eventGroups` states in the type.
@@ -2750,7 +2766,7 @@ eventTriggersGiven scope standing events gs =
       -- the candidates force its whole-board sample; see #11568.
       scanBlock block later same graveyard =
         if Foldable.any (Match.anyTriggerReads . LoggedEvent.event) block
-          then oncePerBatch fst (Foldable.concatMap (scanOne (battlefieldAt (LoggedEvent.group (NonEmpty.head block)) gs) later same graveyard) block)
+          then oncePerBatch fst (Foldable.concatMap (scanOne (battlefieldAt (LoggedEvent.group (NonEmpty.head block)) gs) (arrivalsOnBattlefieldIn block) later same graveyard) block)
           else []
    in Foldable.concat (List.zipWith4 scanBlock groups laterGroups sameGroup graveyardAt)
 

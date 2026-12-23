@@ -8,6 +8,7 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
 import qualified Parun.Types.Expiry as Expiry
+import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ObjectId as ObjectId
@@ -42,9 +43,10 @@ spec s = Spec.describe s "Parun.Codec.ExilePlayPermission" $ do
           ExilePlayPermission.spellEnters = TapState.Untapped,
           ExilePlayPermission.budget = Nothing,
           ExilePlayPermission.keywords = [],
-          ExilePlayPermission.resolution = Nothing
+          ExilePlayPermission.resolution = Nothing,
+          ExilePlayPermission.matching = Filter.And []
         }
-      " {\"player\":1,\"source\":2,\"expiry\":{\"type\":\"Never\"},\"spending\":\"AsProduced\",\"alternativeCost\":null,\"condition\":null,\"origin\":\"Adventure\",\"verb\":\"Play\",\"increase\":0,\"increaseUnless\":null,\"landEnters\":\"Untapped\",\"spellEnters\":\"Untapped\",\"budget\":null,\"keywords\":[],\"resolution\":null} "
+      " {\"player\":1,\"source\":2,\"expiry\":{\"type\":\"Never\"},\"spending\":\"AsProduced\",\"alternativeCost\":null,\"condition\":null,\"origin\":\"Adventure\",\"verb\":\"Play\",\"increase\":0,\"increaseUnless\":null,\"landEnters\":\"Untapped\",\"spellEnters\":\"Untapped\",\"budget\":null,\"keywords\":[],\"resolution\":null,\"matching\":{\"type\":\"And\",\"value\":[]}} "
   -- CR 601.3 with CR 118.14's rider, the shape Dire Fleet Daredevil writes: a
   -- granted permission lasting until end of turn, mana of any type spendable on
   -- it.
@@ -67,9 +69,10 @@ spec s = Spec.describe s "Parun.Codec.ExilePlayPermission" $ do
           ExilePlayPermission.spellEnters = TapState.Untapped,
           ExilePlayPermission.budget = Nothing,
           ExilePlayPermission.keywords = [],
-          ExilePlayPermission.resolution = Nothing
+          ExilePlayPermission.resolution = Nothing,
+          ExilePlayPermission.matching = Filter.And []
         }
-      " {\"player\":3,\"source\":4,\"expiry\":{\"type\":\"AtCleanup\"},\"spending\":\"AnyType\",\"alternativeCost\":null,\"condition\":null,\"origin\":\"Granted\",\"verb\":\"Play\",\"increase\":0,\"increaseUnless\":null,\"landEnters\":\"Untapped\",\"spellEnters\":\"Untapped\",\"budget\":null,\"keywords\":[],\"resolution\":null} "
+      " {\"player\":3,\"source\":4,\"expiry\":{\"type\":\"AtCleanup\"},\"spending\":\"AnyType\",\"alternativeCost\":null,\"condition\":null,\"origin\":\"Granted\",\"verb\":\"Play\",\"increase\":0,\"increaseUnless\":null,\"landEnters\":\"Untapped\",\"spellEnters\":\"Untapped\",\"budget\":null,\"keywords\":[],\"resolution\":null,\"matching\":{\"type\":\"And\",\"value\":[]}} "
   -- CR 118.9's waiver, the shape Extract Power writes: a granted permission
   -- lasting as long as the card remains exiled, with the mana cost waived -- an
   -- alternative cost of nothing. The two riders are independent, so this one
@@ -93,9 +96,10 @@ spec s = Spec.describe s "Parun.Codec.ExilePlayPermission" $ do
           ExilePlayPermission.spellEnters = TapState.Untapped,
           ExilePlayPermission.budget = Nothing,
           ExilePlayPermission.keywords = [],
-          ExilePlayPermission.resolution = Nothing
+          ExilePlayPermission.resolution = Nothing,
+          ExilePlayPermission.matching = Filter.And []
         }
-      " {\"player\":5,\"source\":6,\"expiry\":{\"type\":\"Never\"},\"spending\":\"AsProduced\",\"alternativeCost\":{\"type\":\"InsteadOfManaCost\",\"value\":[]},\"condition\":null,\"origin\":\"Granted\",\"verb\":\"Play\",\"increase\":0,\"increaseUnless\":null,\"landEnters\":\"Untapped\",\"spellEnters\":\"Untapped\",\"budget\":null,\"keywords\":[],\"resolution\":null} "
+      " {\"player\":5,\"source\":6,\"expiry\":{\"type\":\"Never\"},\"spending\":\"AsProduced\",\"alternativeCost\":{\"type\":\"InsteadOfManaCost\",\"value\":[]},\"condition\":null,\"origin\":\"Granted\",\"verb\":\"Play\",\"increase\":0,\"increaseUnless\":null,\"landEnters\":\"Untapped\",\"spellEnters\":\"Untapped\",\"budget\":null,\"keywords\":[],\"resolution\":null,\"matching\":{\"type\":\"And\",\"value\":[]}} "
   -- Lightstall Inquisitor's: CR 601.2f's increase and CR 614.1d's tapped entry.
   Spec.it s "a granted permission with Lightstall Inquisitor's riders" $
     Common.assertCodec
@@ -116,8 +120,9 @@ spec s = Spec.describe s "Parun.Codec.ExilePlayPermission" $ do
           ExilePlayPermission.spellEnters = TapState.Untapped,
           ExilePlayPermission.budget = Nothing,
           ExilePlayPermission.keywords = [],
-          ExilePlayPermission.resolution = Just (ObjectId.MkObjectId 9)
+          ExilePlayPermission.resolution = Just (ObjectId.MkObjectId 9),
+          ExilePlayPermission.matching = Filter.And []
         }
-      " {\"player\":7,\"source\":8,\"expiry\":{\"type\":\"Never\"},\"spending\":\"AsProduced\",\"alternativeCost\":null,\"condition\":null,\"origin\":\"Granted\",\"verb\":\"Play\",\"increase\":1,\"increaseUnless\":null,\"landEnters\":\"Tapped\",\"spellEnters\":\"Untapped\",\"budget\":null,\"keywords\":[],\"resolution\":9} "
+      " {\"player\":7,\"source\":8,\"expiry\":{\"type\":\"Never\"},\"spending\":\"AsProduced\",\"alternativeCost\":null,\"condition\":null,\"origin\":\"Granted\",\"verb\":\"Play\",\"increase\":1,\"increaseUnless\":null,\"landEnters\":\"Tapped\",\"spellEnters\":\"Untapped\",\"budget\":null,\"keywords\":[],\"resolution\":9,\"matching\":{\"type\":\"And\",\"value\":[]}} "
   Spec.it s "has a schema" $
     Common.assertHasSchema s ExilePlayPermission.codec

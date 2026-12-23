@@ -394,6 +394,7 @@
                               "type": "Transforming"
                             }
                           },
+                          "individually": true,
                           "quantity": {
                             "type": "Literal",
                             "value": 5

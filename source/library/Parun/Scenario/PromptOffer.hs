@@ -480,7 +480,7 @@ offerOf namer gs prompt = case prompt of
   Prompt.ChooseRedirect _ _ source card -> choosing namer prompt "options" (Just source) [("card", object namer card)] yesOrNo
   -- How many times the body has run.
   Prompt.ChooseRepeat _ _ source times -> choosing namer prompt "options" (Just source) [("times", natural times)] yesOrNo
-  Prompt.ChoosePreventionRider _ _ source damager amount -> choosing namer prompt "options" (Just source) [("damageSource", object namer damager), ("amount", natural amount)] yesOrNo
+  Prompt.ChoosePreventionRider _ _ source damagers amount -> choosing namer prompt "options" (Just source) [("damageSources", objects namer (Set.toAscList damagers)), ("amount", natural amount)] yesOrNo
   Prompt.ChoosePrevention _ _ source damager recipient amount -> choosing namer prompt "options" (Just source) [("damageSource", object namer damager), ("recipient", Reply.encode Reply.recipient namer recipient), ("amount", natural amount)] yesOrNo
   Prompt.ChooseRiot _ _ source -> choosing namer prompt "options" (Just source) [] yesOrNo
   Prompt.ChooseSubstitute _ _ source -> choosing namer prompt "options" (Just source) [] yesOrNo

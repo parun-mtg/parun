@@ -204,6 +204,7 @@ import qualified Parun.Types.Craft as Craft
 import qualified Parun.Types.Create as Create
 import qualified Parun.Types.CreateCopy as CreateCopy
 import qualified Parun.Types.CreateEmblem as CreateEmblem
+import qualified Parun.Types.CreatePart as CreatePart
 import qualified Parun.Types.CrewRole as CrewRole
 import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.Cycling as Cycling
@@ -1282,7 +1283,7 @@ effectChildren c effect = case effect of
   Effect.Unattach ref -> fmap Effect.Unattach (onObjectRef c ref)
   Effect.MoveToZone (MoveToZone.MkMoveToZone ref zone riders named origin placement duration shuffled) ->
     fmap Effect.MoveToZone (MoveToZone.MkMoveToZone <$> onObjectRef c ref <*> pure zone <*> onEntryRiders c riders <*> traverse (onSlot c) named <*> pure origin <*> onPlacement c placement <*> traverse (onMoveDuration c) duration <*> pure shuffled)
-  Effect.Draw (Draw.MkDraw who quantity named drawers) -> fmap Effect.Draw (Draw.MkDraw <$> onPlayer c who <*> onQuantity c quantity <*> traverse (onSlot c) named <*> traverse (onSlot c) drawers)
+  Effect.Draw (Draw.MkDraw who quantity named drawers counted) -> fmap Effect.Draw (Draw.MkDraw <$> onPlayer c who <*> onQuantity c quantity <*> traverse (onSlot c) named <*> traverse (onSlot c) drawers <*> traverse (onSlot c) counted)
   Effect.Mill (Mill.MkMill who quantity tally named) -> fmap Effect.Mill (Mill.MkMill <$> onPlayer c who <*> onQuantity c quantity <*> traverse (millTallyChildren c) tally <*> traverse (onSlot c) named)
   Effect.Reveal (Reveal.MkReveal ref named revealer) -> fmap Effect.Reveal (Reveal.MkReveal <$> onObjectRef c ref <*> traverse (onSlot c) named <*> traverse (onPlayer c) revealer)
   Effect.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame count upTo destination filter_ reveal differentIn pick) ->
@@ -1316,8 +1317,8 @@ effectChildren c effect = case effect of
   Effect.RedistributeLifeTotals -> pure effect
   Effect.IncreaseSpeed x -> fmap Effect.IncreaseSpeed (playerQuantityChildren c x)
   Effect.DecreaseSpeed (SpeedDecrease.MkSpeedDecrease who quantity floor_) -> fmap Effect.DecreaseSpeed (SpeedDecrease.MkSpeedDecrease <$> onPlayer c who <*> onQuantity c quantity <*> pure floor_)
-  Effect.Create (Create.MkCreate quantity card riders named creator linked investigate die lenders) ->
-    fmap Effect.Create (Create.MkCreate <$> onQuantity c quantity <*> onCard c card <*> onEntryRiders c riders <*> traverse (onSlot c) named <*> onPlayer c creator <*> pure linked <*> pure investigate <*> traverse (\shown -> fmap (\r -> shown {ShownDie.result = r}) (onQuantity c (ShownDie.result shown))) die <*> traverse (onObjectRef c) lenders)
+  Effect.Create (Create.MkCreate quantity card riders named creator linked investigate die lenders individually also) ->
+    fmap Effect.Create (Create.MkCreate <$> onQuantity c quantity <*> onCard c card <*> onEntryRiders c riders <*> traverse (onSlot c) named <*> onPlayer c creator <*> pure linked <*> pure investigate <*> traverse (\shown -> fmap (\r -> shown {ShownDie.result = r}) (onQuantity c (ShownDie.result shown))) die <*> traverse (onObjectRef c) lenders <*> pure individually <*> traverse (createPartChildren c) also)
   Effect.Conjure (Conjure.MkConjure quantity cards selection drafted destination named conjurer) ->
     fmap Effect.Conjure (Conjure.MkConjure <$> onQuantity c quantity <*> conjureCardsChildren c cards <*> pure selection <*> pure drafted <*> pure destination <*> traverse (onSlot c) named <*> onPlayer c conjurer)
   Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders named exceptions creator linked linkExiled) ->
@@ -1597,7 +1598,7 @@ effectChildren c effect = case effect of
   Effect.OfferNotedCopy offer -> fmap Effect.OfferNotedCopy (castOfferChildren c offer)
   Effect.GrantCopyCast (GrantCopyCast.MkGrantCopyCast duration who spending recopy) ->
     fmap Effect.GrantCopyCast (GrantCopyCast.MkGrantCopyCast <$> onDuration c duration <*> onPlayer c who <*> pure spending <*> traverse (onCondition c) recopy)
-  Effect.GrantPlayFromExile (GrantPlayFromExile.MkGrantPlayFromExile duration who ref spending alternativeCost condition verb increase increaseUnless landEnters spellEnters upTo keywords zone) ->
+  Effect.GrantPlayFromExile (GrantPlayFromExile.MkGrantPlayFromExile duration who ref spending alternativeCost condition verb increase increaseUnless landEnters spellEnters upTo keywords zone matching) ->
     fmap
       Effect.GrantPlayFromExile
       ( GrantPlayFromExile.MkGrantPlayFromExile
@@ -1615,6 +1616,7 @@ effectChildren c effect = case effect of
           <*> pure upTo
           <*> traverse (onKeyword c) keywords
           <*> pure zone
+          <*> onFilter c matching
       )
   Effect.GrantLookAtExiled (GrantLookAtExiled.MkGrantLookAtExiled cards who followsExiler) ->
     fmap Effect.GrantLookAtExiled (GrantLookAtExiled.MkGrantLookAtExiled <$> onObjectRef c cards <*> onPlayer c who <*> pure followsExiler)
@@ -1635,6 +1637,11 @@ effectChildren c effect = case effect of
 damagePartChildren :: (Applicative f) => EffectChildren card ability f -> DamagePart.DamagePart -> f DamagePart.DamagePart
 damagePartChildren c part = case part of
   DamagePart.MkDamagePart ref quantity -> DamagePart.MkDamagePart <$> onObjectRef c ref <*> onQuantity c quantity
+
+-- | One kind of token's children: its amount and its card.
+createPartChildren :: (Applicative f) => EffectChildren card ability f -> CreatePart.CreatePart card -> f (CreatePart.CreatePart card)
+createPartChildren c part = case part of
+  CreatePart.MkCreatePart quantity card -> CreatePart.MkCreatePart <$> onQuantity c quantity <*> onCard c card
 
 -- | One counter placement's children: its kinds, its amount and its ObjectRef.
 putCountersPartChildren :: (Applicative f) => EffectChildren card ability f -> PutCountersPart.PutCountersPart -> f PutCountersPart.PutCountersPart
@@ -2831,8 +2838,8 @@ replacementEffectChildren c replacement = case replacement of
   ReplacementEffect.ZoneChangeR (ZoneChangeR.MkZoneChangeR (ZoneChangePattern.MkZoneChangePattern whenDestination whose what discarded causedBy resolving) destination revealing shuffling position optional counters riders) ->
     fmap ReplacementEffect.ZoneChangeR (ZoneChangeR.MkZoneChangeR <$> (ZoneChangePattern.MkZoneChangePattern whenDestination <$> replacementWhose c whose <*> replacementFilter c what <*> pure discarded <*> pure causedBy <*> pure resolving) <*> pure destination <*> pure revealing <*> pure shuffling <*> pure position <*> pure optional <*> traverse (replacementCounters c) counters <*> traverse (replacementEffect c) riders)
   ReplacementEffect.EntryR (EntryR.MkEntryR matching rewrite) -> fmap ReplacementEffect.EntryR (EntryR.MkEntryR <$> replacementFilter c matching <*> entryRewriteChildren c rewrite)
-  ReplacementEffect.DamageR (DamageR.MkDamageR matching rewrite riders optional) ->
-    fmap ReplacementEffect.DamageR (DamageR.MkDamageR <$> replacementDamage c matching <*> damageRewriteChildren c rewrite <*> traverse (replacementEffect c) riders <*> pure optional)
+  ReplacementEffect.DamageR (DamageR.MkDamageR matching rewrite riders optional eachSource) ->
+    fmap ReplacementEffect.DamageR (DamageR.MkDamageR <$> replacementDamage c matching <*> damageRewriteChildren c rewrite <*> traverse (replacementEffect c) riders <*> pure optional <*> pure eachSource)
   ReplacementEffect.DestructionR (DestructionR.MkDestructionR matching rewrite) -> fmap ReplacementEffect.DestructionR (DestructionR.MkDestructionR <$> traverse (replacementFilter c) matching <*> destructionRewriteChildren c rewrite)
   ReplacementEffect.CounterR (CounterR.MkCounterR (CounterPattern.MkCounterPattern kind subject whose onWhat onWho playerKind) scaling barsAdditional) ->
     fmap ReplacementEffect.CounterR (CounterR.MkCounterR <$> (CounterPattern.MkCounterPattern <$> traverse (replacementCounterKind c) kind <*> counterSubjectChildren c subject <*> replacementWhose c whose <*> replacementFilter c onWhat <*> traverse (replacementWhose c) onWho <*> pure playerKind) <*> scalingChildren c scaling <*> pure barsAdditional)
@@ -3408,12 +3415,13 @@ modeChildren c (Mode.MkMode clauses targetSlots) =
 
 -- | A clause's children.
 clauseChildren :: (Applicative f) => ModalChildren card ability f -> Clause.Clause card ability -> f (Clause.Clause card ability)
-clauseChildren c (Clause.MkClause ifTaken condition orElse optionality payGate effects) =
+clauseChildren c (Clause.MkClause ifTaken condition orElse optionality payGate simultaneous effects) =
   Clause.MkClause ifTaken
     <$> traverse (modalCondition c) condition
     <*> traverse (\(OrElse.MkOrElse siblings chooser villainous selection count loop) -> (\who -> OrElse.MkOrElse siblings who villainous selection count) <$> modalPlayer c chooser <*> traverse (\(OrElseLoop.MkOrElseLoop members named) -> OrElseLoop.MkOrElseLoop <$> modalLoopSlot c members <*> modalLoopSlot c named) loop) orElse
     <*> optionalityChildren c optionality
     <*> traverse (modalPayGate c) payGate
+    <*> pure simultaneous
     <*> traverse (modalEffect c) effects
 
 -- | Whether a clause is optional, and who answers its "may" (CR 603.5).
@@ -3726,18 +3734,20 @@ activeLaterPaymentChildren c (ActiveLaterPayment.MkActiveLaterPayment cost payof
     <*> expiryChildren c expiry
 
 -- | A prevention row's children (CR 615.1a): its shield, the damage it stopped
--- per source and recipient, and its rider. Sources or recipients the visitors
--- map together merge, their amounts summed.
+-- and the damage it met per source and recipient, and its rider. Sources or
+-- recipients the visitors map together merge, their amounts summed.
 preventionChildren :: (Applicative f) => StoredChildren f -> Prevention.Prevention -> f Prevention.Prevention
-preventionChildren c (Prevention.MkPrevention by amounts rider) =
-  Prevention.MkPrevention
-    <$> storedCandidate c by
-    <*> fmap (Map.fromListWith (Map.unionWith (+))) (traverse (\(source, stopped) -> (,) <$> storedObject c source <*> fmap (Map.fromListWith (+)) (traverse (\(recipient, amount) -> (\r -> (r, amount)) <$> storedRecipient c recipient) (Map.toList stopped))) (Map.toList amounts))
-    <*> traverse (preventionRiderChildren c) rider
+preventionChildren c (Prevention.MkPrevention by amounts offered rider) =
+  let tally shares = fmap (Map.fromListWith (Map.unionWith (+))) (traverse (\(source, share) -> (,) <$> storedObject c source <*> fmap (Map.fromListWith (+)) (traverse (\(recipient, amount) -> (\r -> (r, amount)) <$> storedRecipient c recipient) (Map.toList share))) (Map.toList shares))
+   in Prevention.MkPrevention
+        <$> storedCandidate c by
+        <*> tally amounts
+        <*> tally offered
+        <*> traverse (preventionRiderChildren c) rider
 
 -- | A prevention rider's children: what it runs, in its environment (CR 608.2c).
 preventionRiderChildren :: (Applicative f) => StoredChildren f -> PreventionRider.PreventionRider -> f PreventionRider.PreventionRider
-preventionRiderChildren c (PreventionRider.MkPreventionRider effects targets controller source kind obligation) =
+preventionRiderChildren c (PreventionRider.MkPreventionRider effects targets controller source kind obligation eachSource) =
   PreventionRider.MkPreventionRider
     <$> traverse (storedEffect c) effects
     <*> traverseSlots c (traverseSet (storedRecipient c)) targets
@@ -3745,6 +3755,7 @@ preventionRiderChildren c (PreventionRider.MkPreventionRider effects targets con
     <*> storedObject c source
     <*> pure kind
     <*> pure obligation
+    <*> pure eachSource
 
 -- | A pending entry effect's children: the entering object and what it runs.
 pendingEntryEffectChildren :: (Applicative f) => StoredChildren f -> PendingEntryEffect.PendingEntryEffect -> f PendingEntryEffect.PendingEntryEffect

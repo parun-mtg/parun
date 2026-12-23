@@ -1,0 +1,133 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Bruna, Light of Alabaster",
+            "label": "bruna",
+            "ready": true
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Tattoo Ward",
+            "label": "tw"
+          },
+          {
+            "card": "Rancor",
+            "label": "rancor"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "BeginningOfCombat"
+  },
+  "description": "CR 303.4f Bruna puts Rancor beside Tattoo Ward onto herself",
+  "final": [
+    {
+      "Count": {
+        "card": "Rancor",
+        "count": 1,
+        "player": "alice",
+        "zone": "Hand"
+      }
+    },
+    {
+      "View": {
+        "is": "$bruna",
+        "object": "Tattoo Ward",
+        "of": "AttachedTo"
+      }
+    }
+  ],
+  "note": "Bruna, Light of Alabaster's search puts Tattoo Ward, then Rancor, onto the battlefield attached to her. Both could enchant her before either entered, so Rancor enters, and its going to the graveyard under Tattoo Ward's protection (CR 704.5m) returns it to alice's hand.",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$bruna"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseOptional": "Declines"
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseOptional": "Exercises"
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseSearchZones",
+          "with": [
+            "Graveyard"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Search",
+          "with": [
+            "$tw",
+            "$rancor"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    }
+  ]
+}

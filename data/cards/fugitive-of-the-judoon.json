@@ -43,6 +43,41 @@
                       {
                         "type": "Create",
                         "value": {
+                          "also": [
+                            {
+                              "card": {
+                                "faces": [
+                                  {
+                                    "colorIndicator": [
+                                      "White"
+                                    ],
+                                    "name": "Alien Rhino Token",
+                                    "power": {
+                                      "type": "Literal",
+                                      "value": 4
+                                    },
+                                    "toughness": {
+                                      "type": "Literal",
+                                      "value": 4
+                                    },
+                                    "typeLine": {
+                                      "subtypes": [
+                                        "Alien",
+                                        "Rhino"
+                                      ],
+                                      "types": [
+                                        "Creature"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              },
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 1
+                              }
+                            }
+                          ],
                           "card": {
                             "faces": [
                               {
@@ -76,42 +111,6 @@
                                 "typeLine": {
                                   "subtypes": [
                                     "Human"
-                                  ],
-                                  "types": [
-                                    "Creature"
-                                  ]
-                                }
-                              }
-                            ]
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
-                          }
-                        }
-                      },
-                      {
-                        "type": "Create",
-                        "value": {
-                          "card": {
-                            "faces": [
-                              {
-                                "colorIndicator": [
-                                  "White"
-                                ],
-                                "name": "Alien Rhino Token",
-                                "power": {
-                                  "type": "Literal",
-                                  "value": 4
-                                },
-                                "toughness": {
-                                  "type": "Literal",
-                                  "value": 4
-                                },
-                                "typeLine": {
-                                  "subtypes": [
-                                    "Alien",
-                                    "Rhino"
                                   ],
                                   "types": [
                                     "Creature"

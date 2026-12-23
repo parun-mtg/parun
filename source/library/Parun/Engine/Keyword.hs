@@ -405,7 +405,8 @@ expansionOf keyword = case keyword of
                         },
                     DamageR.rewrite = DamageRewrite.PreventAll,
                     DamageR.riders = Seq.empty,
-                    DamageR.optional = False
+                    DamageR.optional = False,
+                    DamageR.eachSource = False
                   }
             ],
         -- CR 702.16f: "Attacking creatures with protection can't be blocked by
@@ -840,7 +841,8 @@ expansionOf keyword = case keyword of
                         },
                     DamageR.rewrite = DamageRewrite.PreventUpTo CeilingSpan.EachRecipient (Quantity.Literal (toInteger n)),
                     DamageR.riders = Seq.empty,
-                    DamageR.optional = False
+                    DamageR.optional = False,
+                    DamageR.eachSource = False
                   }
             ]
       }
@@ -1837,7 +1839,7 @@ cycling cost searchFor =
   -- activated it, and rule 702.29e prints "your library". The reveal is part of
   -- the destination because it is part of that same sentence (CR 701.23e).
   let effect = case searchFor of
-        Nothing -> Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 1) Nothing Nothing)
+        Nothing -> Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 1) Nothing Nothing Nothing)
         -- CR 702.29e's "search your library for a [quality] card", so one card is
         -- the whole instruction's count.
         Just filter_ ->
@@ -4683,7 +4685,8 @@ manaSubstitutesFor symbol keywords =
 --
 -- GATED on the clause each of the five rules puts in front of it, and the five
 -- clauses are not the same question. `castFor` is the keyword whose candidate cost
--- the cast was announced for, which rule 702.34a's "if the flashback cost was
+-- the cast was announced for, or the jump-start it was cast using beside another
+-- keyword's cost (CandidateCost.permittedBy), which rule 702.34a's "if the flashback cost was
 -- paid", rule 702.133a's jump-start clause and rules 702.180a's and 702.196a's
 -- each ask about;
 -- rule 702.127a asks only whether the cast came from a graveyard.
@@ -4707,9 +4710,9 @@ castFromGraveyardReplacementsOf keywords castFor =
         <> (if Set.member Keyword.Aftermath keywords then [castFromGraveyardExile] else [])
         -- CR 702.133a's SECOND static ability, the third rule to print that
         -- sentence and so the third to share the one effect. Its "using its
-        -- jump-start ability" reads the same record flashback's clause does: the
-        -- jump-start candidate is the printed cost plus rule 702.133a's discard,
-        -- which a permission offering the printed cost alone is not.
+        -- jump-start ability" reads the same record flashback's clause does: a
+        -- jump-start candidate carries rule 702.133a's discard, which one a
+        -- permission stating no cost offers does not.
         <> (if hasJumpStart keywords && paidFor Keyword.JumpStart then [castFromGraveyardExile] else [])
         -- CR 702.180a's THIRD static ability, the fourth rule to print that
         -- sentence and so the fourth to share the one effect -- "if the harmonize
@@ -4893,7 +4896,7 @@ whilePaid paid modifications =
 -- battlefield, draw a card" -- CR 700.4's "dies", a CR 603.10a look-back.
 blitzDraw :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 blitzDraw =
-  let effect = Effect.Draw Draw.MkDraw {Draw.player = PlayerRef.Relative PlayerRelation.You, Draw.quantity = Quantity.Literal 1, Draw.slot = Nothing, Draw.drawers = Nothing}
+  let effect = Effect.Draw Draw.MkDraw {Draw.player = PlayerRef.Relative PlayerRelation.You, Draw.quantity = Quantity.Literal 1, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing}
    in Mint.trigger (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self)) (Seq.singleton effect)
 
 -- CR 702.161a: "During your turn, this permanent is an artifact creature in
@@ -6242,7 +6245,9 @@ mobilize n =
               Create.linked = False,
               Create.investigate = False,
               Create.die = Nothing,
-              Create.triggeredAbilitiesOf = Nothing
+              Create.triggeredAbilitiesOf = Nothing,
+              Create.individually = False,
+              Create.also = []
             }
       arm =
         Effect.ArmDelayedTrigger
@@ -7355,7 +7360,7 @@ giftEffect :: Gift.Gift -> KeywordInstance.KeywordInstance -> Effect.Effect Card
 giftEffect something instance_ =
   let chosen = PlayerRef.ChosenPlayerOfBound Binding.triggerSource (PlayerChoice.Promised (printedGift something) instance_)
    in case something of
-        Gift.Card -> Effect.Draw Draw.MkDraw {Draw.player = chosen, Draw.quantity = Quantity.Literal 1, Draw.slot = Nothing, Draw.drawers = Nothing}
+        Gift.Card -> Effect.Draw Draw.MkDraw {Draw.player = chosen, Draw.quantity = Quantity.Literal 1, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing}
         Gift.TappedFish subtype -> giftToken chosen TapState.Tapped (blueCreatureToken subtype 1 1)
         Gift.Octopus subtype -> giftToken chosen TapState.Untapped (blueCreatureToken subtype 8 8)
         Gift.Food -> giftToken chosen TapState.Untapped foodToken
@@ -7380,7 +7385,9 @@ giftToken chosen tapped token =
         Create.linked = False,
         Create.investigate = False,
         Create.die = Nothing,
-        Create.triggeredAbilitiesOf = Nothing
+        Create.triggeredAbilitiesOf = Nothing,
+        Create.individually = False,
+        Create.also = []
       }
 
 -- | CR 702.174f's 1\/1 and CR 702.174i's 8\/8 blue creature token of this type,
@@ -7478,7 +7485,9 @@ afterlife n =
               Create.linked = False,
               Create.investigate = False,
               Create.die = Nothing,
-              Create.triggeredAbilitiesOf = Nothing
+              Create.triggeredAbilitiesOf = Nothing,
+              Create.individually = False,
+              Create.also = []
             }
    in Mint.trigger (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self)) (Seq.singleton spawn)
 
@@ -7585,7 +7594,7 @@ spiritToken =
 -- Draw.slot is Nothing: rule 702.156a names no later clause that reads the card.
 ravenous :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 ravenous =
-  let effect = Effect.Draw Draw.MkDraw {Draw.player = PlayerRef.Relative PlayerRelation.You, Draw.quantity = Quantity.Literal 1, Draw.slot = Nothing, Draw.drawers = Nothing}
+  let effect = Effect.Draw Draw.MkDraw {Draw.player = PlayerRef.Relative PlayerRelation.You, Draw.quantity = Quantity.Literal 1, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing}
    in Mint.triggerIf
         (TriggerCondition.Enters EntersTrigger.defaultValue)
         ( Condition.Compares
@@ -7646,7 +7655,9 @@ fabricate n =
               Create.linked = False,
               Create.investigate = False,
               Create.die = Nothing,
-              Create.triggeredAbilitiesOf = Nothing
+              Create.triggeredAbilitiesOf = Nothing,
+              Create.individually = False,
+              Create.also = []
             }
    in Mint.triggerOf
         (TriggerCondition.Enters EntersTrigger.defaultValue)
@@ -7864,7 +7875,9 @@ attachToOwnToken token =
               Create.linked = False,
               Create.investigate = False,
               Create.die = Nothing,
-              Create.triggeredAbilitiesOf = Nothing
+              Create.triggeredAbilitiesOf = Nothing,
+              Create.individually = False,
+              Create.also = []
             }
    in Mint.trigger (TriggerCondition.Enters EntersTrigger.defaultValue) (Seq.fromList [spawn, Effect.Attach attachedTokenSlot])
 
@@ -8679,6 +8692,7 @@ demonstrate =
           Nothing
           Optionality.Mandatory
           Nothing
+          False
           ( Seq.fromList
               [ Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer (PlayerScope.Related PlayerRelation.Opponent) demonstrateOpponent Nothing False False (PlayerRef.Relative PlayerRelation.You) (PlayerRef.Relative PlayerRelation.You)),
                 copyBy (PlayerRef.InSlot demonstrateOpponent)
@@ -9667,6 +9681,7 @@ championEnters quality =
           Nothing
           Optionality.Mandatory
           Nothing
+          False
           (Seq.singleton (Effect.Sacrifice SacrificeEffect.MkSacrificeEffect {SacrificeEffect.ref = ObjectRef.InSlot Binding.triggerSource, SacrificeEffect.sacrificer = Sacrificer.EffectController, SacrificeEffect.sacrificed = Nothing, SacrificeEffect.permanents = Nothing}))
    in Mint.triggerOf
         (TriggerCondition.Enters EntersTrigger.defaultValue)

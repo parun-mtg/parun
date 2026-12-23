@@ -143,17 +143,6 @@
       "turn": 1
     },
     {
-      "do": {
-        "OrderTimestamps": [
-          "Incubator Token",
-          "Incubator Token#2"
-        ]
-      },
-      "player": "alice",
-      "step": "BeginningOfCombat",
-      "turn": 1
-    },
-    {
       "do": "Pass",
       "player": "alice",
       "step": "BeginningOfCombat",

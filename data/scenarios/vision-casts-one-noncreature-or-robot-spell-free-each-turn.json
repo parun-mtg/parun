@@ -106,49 +106,6 @@
       "turn": 1
     },
     {
-      "do": {
-        "Answer": {
-          "prompt": "ChoosePlayPermission",
-          "with": [
-            "$vis",
-            {
-              "alternativeCost": {
-                "type": "InsteadOfManaCost",
-                "value": []
-              },
-              "from": {
-                "player": {
-                  "type": "Relative",
-                  "value": "You"
-                },
-                "zone": "Hand"
-              },
-              "limit": "OnceEachOfYourTurns",
-              "matching": {
-                "type": "Or",
-                "value": [
-                  {
-                    "type": "Not",
-                    "value": {
-                      "type": "HasCardType",
-                      "value": "Creature"
-                    }
-                  },
-                  {
-                    "type": "HasSubtype",
-                    "value": "Robot"
-                  }
-                ]
-              }
-            }
-          ]
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
       "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",

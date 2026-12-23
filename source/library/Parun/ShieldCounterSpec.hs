@@ -9,7 +9,6 @@
 module Parun.ShieldCounterSpec where
 
 import qualified Data.Foldable as Foldable
-import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -96,15 +95,6 @@ shieldCounterSpec s registry = Spec.describe s "Shield counters (CR 122.1c)" $ d
         let (guard_, g1) = S.addPermanent guardPrinting S.alice (S.landsInPlay mountain 2)
             shielded = S.addCounter CounterKind.Shield n guard_ g1
         pure (guard_, if withPunk then snd (S.addPermanent punkPrinting S.bob shielded) else shielded)
-      -- Spend the counter on `src`'s hit first (CR 101.4c), keyed on the SOURCE
-      -- id rather than on a batch position, so the assertion does not depend on
-      -- the order the batch was gathered in.
-      counterFirst :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-      counterFirst src p = case p of
-        Prompt.OrderDamage _ _ events ->
-          let key e = (DamageEvent.source e /= src, DamageEvent.source e)
-           in fmap fst (List.sortOn (key . snd) (zip [0 ..] events))
-        _ -> S.identityAnswer p
   -- CR 306.5b / 614.16: the counter accumulates into the entry's own CR 616.1
   -- pool, so the two replacements that scale a placement reach it there. Three
   -- DISTINCT counts off one card -- doubled, unreplaced and halved -- which is
@@ -159,78 +149,28 @@ shieldCounterSpec s registry = Spec.describe s "Shield counters (CR 122.1c)" $ d
         after = S.settleSba (castAt pikerId doomBlade shielded)
     Spec.assertBool s (Set.member pikerId (GameState.battlefield after)) "the Piker survived the Doom Blade"
     Spec.assertEqWith s "spending the counter" (shields pikerId after) 0
-  -- CR 101.4c OVER CR 122.1c. One counter facing two simultaneous damage events is
-  -- a resource that covers one of them and not the other, so which one it covers is
-  -- a choice, and CR 101.4c gives it to the player making both CR 616.1 choices --
-  -- "if no order is specified, the player chooses the order". The unit is the EVENT
-  -- and not the amount: the counter prevents a whole event whatever its size, which
-  -- is why the shield of CR 615.7 and this one are contested in different units.
-  --
-  -- The two answers leave DIFFERENT BOARDS, which is what makes the choice observable
-  -- rather than bookkeeping: 5 and 2 at a 3/3 with one counter, so covering the 5
-  -- leaves a survivor with 2 marked and covering the 2 leaves 5 marked on a creature
-  -- CR 704.5g then destroys. Every number distinct -- 5, 2, toughness 3, one counter
-  -- -- so no two readings of the rule land on the same board.
-  --
-  -- The counter is written onto a Hill Giant rather than carried by Swooping
-  -- Protector because the bird's toughness of 1 makes "survived" unreachable, and
-  -- survival is half of what tells the two answers apart. What is under test is
-  -- which event the counter reaches and not how it got there; a real card putting
-  -- it there is the CR 122.6 case at the top of this group.
-  --
-  -- The DAMAGE BATCH is hand-built and the shield is a real rule's, for
-  -- mendingHandsSpec's reason -- and here the batch's gather order is itself the
-  -- input the choice has to beat, which only a hand-built batch can state.
-  Spec.it s "CR 101.4c one counter facing two simultaneous hits covers the one its controller says" $ do
+  -- CR 122.1c / 615.13: the pair's one prevention effect is applied once to
+  -- simultaneous damage events, so one counter covers both and two lose one
+  -- (docs/decisions/whether-one-shield-counter-covers-two-simultaneous-hits.md).
+  -- The scenarios one-shield-counter-prevents-both-blockers-damage and
+  -- two-shield-counters-lose-one-to-two-blockers play it in combat; this holds
+  -- the two counts side by side and that neither is asked an order.
+  Spec.it s "CR 122.1c one application covers two simultaneous hits for one counter, and asks nothing" $ do
     plains <- S.printingOf s registry "Plains"
     pikerPrinting <- S.printingOf s registry "Goblin Piker"
     giantPrinting <- S.printingOf s registry "Hill Giant"
     let (giant, g1) = S.addPermanent giantPrinting S.alice (S.landsInPlay plains 1)
         (big, g2) = S.addPermanent pikerPrinting S.bob g1
         (small, g3) = S.addPermanent pikerPrinting S.bob g2
-        shielded = S.addCounter CounterKind.Shield 1 giant g3
         batch = [hit big (Recipient.ToCreature giant) 5, hit small (Recipient.ToCreature giant) 2]
-        tookTheBig = PreventionSpec.settleDamage (counterFirst big) shielded batch
-        tookTheSmall = PreventionSpec.settleDamage (counterFirst small) shielded batch
-    Spec.assertEqWith s "setup: one counter, and two events it cannot both cover" (shields giant shielded) 1
-    Spec.assertBool
-      s
-      (PreventionSpec.wasAskedToOrderDamage (PreventionSpec.answersFor S.identityAnswer shielded (Damage.applyDamage Settle.none batch)))
-      "alice was asked which damage the counter prevents"
-    -- CR 615.6: a prevented event never happens, so the board says which of the two
-    -- the counter reached twice over -- in what was marked and in what survived.
-    Spec.assertEqWith s "the counter covers the 5: only the 2 happens" (amounts tookTheBig) [2]
-    Spec.assertEqWith s "so 2 is marked on the 3/3" (S.damageOf giant tookTheBig) (Just 2)
-    Spec.assertBool s (Set.member giant (GameState.battlefield (S.settleSba tookTheBig))) "and it survives"
-    Spec.assertEqWith s "the counter covers the 2 instead: only the 5 happens" (amounts tookTheSmall) [5]
-    Spec.assertEqWith s "so 5 is marked on the same 3/3" (S.damageOf giant tookTheSmall) (Just 5)
-    Spec.assertBool s (not (Set.member giant (GameState.battlefield (S.settleSba tookTheSmall)))) "and CR 704.5g destroys it"
-    -- CR 122.1c: one counter comes off per application either way, so the answer
-    -- changes which event was covered and never how much the pair could cover.
-    Spec.assertEqWith s "one counter spent either way" (shields giant tookTheBig) 0
-    Spec.assertEqWith s "one counter spent either way" (shields giant tookTheSmall) 0
-  -- The elision half, and the discriminating twin of the case above: two counters
-  -- cover two events in any order, so there is nothing to decide and nothing is
-  -- asked. One difference from that board -- the number of counters -- and the same
-  -- seats, sources and amounts.
-  Spec.it s "CR 122.1c two counters cover two simultaneous hits, and ask nothing" $ do
-    plains <- S.printingOf s registry "Plains"
-    pikerPrinting <- S.printingOf s registry "Goblin Piker"
-    giantPrinting <- S.printingOf s registry "Hill Giant"
-    let (giant, g1) = S.addPermanent giantPrinting S.alice (S.landsInPlay plains 1)
-        (big, g2) = S.addPermanent pikerPrinting S.bob g1
-        (small, g3) = S.addPermanent pikerPrinting S.bob g2
-        shielded = S.addCounter CounterKind.Shield 2 giant g3
-        batch = [hit big (Recipient.ToCreature giant) 5, hit small (Recipient.ToCreature giant) 2]
-        after = PreventionSpec.settleDamage S.identityAnswer shielded batch
-    Spec.assertBool
-      s
-      (not (PreventionSpec.wasAskedToOrderDamage (PreventionSpec.answersFor S.identityAnswer shielded (Damage.applyDamage Settle.none batch))))
-      "no OrderDamage was raised: two counters cover both events"
-    Spec.assertEqWith s "neither event happened" (amounts after) []
-    Spec.assertEqWith s "nothing is marked" (S.damageOf giant after) (Just 0)
-    Spec.assertEqWith s "and both counters paid for it" (shields giant after) 0
-    Spec.assertBool s (Set.member giant (GameState.battlefield (S.settleSba after))) "the Giant is untouched"
+        shielded n = S.addCounter CounterKind.Shield n giant g3
+        after n = PreventionSpec.settleDamage S.identityAnswer (shielded n) batch
+        asked n = PreventionSpec.wasAskedToOrderDamage (PreventionSpec.answersFor S.identityAnswer (shielded n) (Damage.applyDamage Settle.none batch))
+    Spec.assertEqWith s "one counter: neither event happened" (amounts (after 1)) []
+    Spec.assertEqWith s "two counters: neither event happened" (amounts (after 2)) []
+    Spec.assertEqWith s "one counter: it is spent" (shields giant (after 1)) 0
+    Spec.assertEqWith s "two counters: one is left" (shields giant (after 2)) 1
+    Spec.assertBool s (not (asked 1 || asked 2)) "no OrderDamage was raised"
   -- CR 615.12's MIDDLE clause -- "those effects won't prevent any damage, but any
   -- additional effects they have will take place" -- over CR 122.1c's "prevent
   -- that damage and remove a shield counter from it". The removal is

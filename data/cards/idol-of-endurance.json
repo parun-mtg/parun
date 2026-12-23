@@ -39,12 +39,16 @@
                           "duration": {
                             "type": "UntilEndOfTurn"
                           },
+                          "matching": {
+                            "type": "HasCardType",
+                            "value": "Creature"
+                          },
                           "ref": {
                             "type": "EachCardInExiledPile",
                             "value": {
                               "filter": {
-                                "type": "HasCardType",
-                                "value": "Creature"
+                                "type": "And",
+                                "value": []
                               },
                               "pile": {
                                 "type": "OwnAbilities"

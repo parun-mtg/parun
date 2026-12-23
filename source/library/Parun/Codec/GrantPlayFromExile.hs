@@ -17,6 +17,7 @@ import qualified Parun.Codec.TapState as TapState
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
+import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantZone as GrantZone.Type
 import qualified Parun.Types.ManaSpending as ManaSpending
@@ -50,3 +51,4 @@ codec =
       <*> Fields.defaulted "upTo" Nothing (Common.maybe PlayAllowance.codec) GrantPlayFromExile.upTo
       <*> Fields.defaulted "keywords" [] (Common.list Keyword.codec) GrantPlayFromExile.keywords
       <*> Fields.defaulted "zone" GrantZone.Type.Exile GrantZone.codec GrantPlayFromExile.zone
+      <*> Fields.defaulted "matching" (Filter.Type.And []) (Filter.codec Keyword.codec) GrantPlayFromExile.matching

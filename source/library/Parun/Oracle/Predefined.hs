@@ -132,7 +132,7 @@ face kind subtype keywords abilities =
 -- each list of effects.
 ability :: Natural.Natural -> [CostComponent.CostComponent Keyword.Keyword] -> [[Effect]] -> Ability
 ability generic components clauses =
-  let clause effects = Clause.MkClause {Clause.ifTaken = Nothing, Clause.condition = Nothing, Clause.orElse = Nothing, Clause.optionality = Optionality.Mandatory, Clause.payGate = Nothing, Clause.effects = Seq.fromList effects}
+  let clause effects = Clause.MkClause {Clause.ifTaken = Nothing, Clause.condition = Nothing, Clause.orElse = Nothing, Clause.optionality = Optionality.Mandatory, Clause.payGate = Nothing, Clause.simultaneous = False, Clause.effects = Seq.fromList effects}
       mode = Mode.MkMode {Mode.clauses = Seq.fromList (fmap clause clauses), Mode.targetSlots = Map.empty}
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.cost = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost (Monad.guard (generic > 0) *> [ManaSymbol.Generic generic])), Cost.components = components},
@@ -167,7 +167,7 @@ yours :: Filter.Filter Keyword.Keyword
 yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
 
 draw, anyColor, notForSpells, exileTop, playExiled, fetch, grow :: Effect
-draw = Effect.Draw Draw.MkDraw {Draw.player = you, Draw.quantity = Quantity.Literal 1, Draw.slot = Nothing, Draw.drawers = Nothing}
+draw = Effect.Draw Draw.MkDraw {Draw.player = you, Draw.quantity = Quantity.Literal 1, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing}
 anyColor = mana (ManaProduction.AnyColor ColorSpread.OneColor) Nothing
 -- "This mana can't be spent to cast a nonartifact spell."
 notForSpells = mana (ManaProduction.OfType ManaType.Colorless) (Just (ManaRestriction.onlyCasts (Filter.Not (Filter.HasCardType CardType.Artifact))) {ManaRestriction.prohibits = True})
@@ -199,7 +199,8 @@ playExiled =
         GrantPlayFromExile.spellEnters = TapState.Untapped,
         GrantPlayFromExile.upTo = Nothing,
         GrantPlayFromExile.keywords = [],
-        GrantPlayFromExile.zone = GrantZone.Exile
+        GrantPlayFromExile.zone = GrantZone.Exile,
+        GrantPlayFromExile.matching = Filter.And []
       }
 fetch =
   Effect.Search

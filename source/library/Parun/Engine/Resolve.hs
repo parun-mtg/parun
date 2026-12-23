@@ -441,7 +441,7 @@ resolveSpellWith runSubgame oid = do
                                   (payGateAdmits runSubgame oid oid effectController idx limbIdx (instanceView (Map.mapWithKey legalSlot (Binding.targetsOf (Object.bindings obj)))) (Just facing) Set.empty answers limb)
                                   answers
                               else pure (False, Seq.empty, False, answers)
-                          Monad.when admitted (asCostWhenNamed indexedClauses limbIdx (Common.applyClauseEffects oid oid applyOne (Foldable.toList (Clause.effects limb))))
+                          Monad.when admitted (asCostWhenNamed indexedClauses limbIdx (Common.applyClause (Resolve.Effect.settleWith runSubgame) oid oid applyOne limb))
                           after <- State.get
                           pure (answers2, recordTaken limb admitted before after limbIdx ran)
                   -- CR 608.2e's clause is the unit all four gates cover, so each
@@ -527,7 +527,7 @@ resolveSpellWith runSubgame oid = do
                                               )
                                               answersIn
                                       else pure (False, prior, False, answersIn)
-                                  Monad.when admitted (asCostWhenNamed indexedClauses cIdx (Common.applyClauseEffects oid oid applyOne (Foldable.toList (Clause.effects clause))))
+                                  Monad.when admitted (asCostWhenNamed indexedClauses cIdx (Common.applyClause (Resolve.Effect.settleWith runSubgame) oid oid applyOne clause))
                                   after <- State.get
                                   pure ((answers2, recordTaken clause admitted before after cIdx ranIn), made, taken)
                             (answers2, ran2) <- mayPass oid oid effectController legalNowForMay announced clause attempt (answers, ran)
@@ -964,7 +964,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
                               (payGateAdmits runSubgame stackId srcId effectController idx limbIdx (instanceView legal) (Just facing) Set.empty answers limb)
                               answers
                           else pure (False, Seq.empty, False, answers)
-                      Monad.when admitted (asCostWhenNamed indexedClauses limbIdx (Common.applyClauseEffects stackId srcId applyOne (Foldable.toList (Clause.effects limb))))
+                      Monad.when admitted (asCostWhenNamed indexedClauses limbIdx (Common.applyClause (Resolve.Effect.settleWith runSubgame) stackId srcId applyOne limb))
                       after <- State.get
                       pure (answers2, recordTaken limb admitted before after limbIdx ran)
                in -- CR 608.2e's clause is what each gate covers. Run only when
@@ -1038,7 +1038,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
                                           (payGateAdmits runSubgame stackId srcId effectController idx cIdx (instanceView legal) seats committed answersIn clause)
                                           answersIn
                                       else pure (False, prior, False, answersIn)
-                                  Monad.when admitted (asCostWhenNamed indexedClauses cIdx (Common.applyClauseEffects stackId srcId applyOne (Foldable.toList (Clause.effects clause))))
+                                  Monad.when admitted (asCostWhenNamed indexedClauses cIdx (Common.applyClause (Resolve.Effect.settleWith runSubgame) stackId srcId applyOne clause))
                                   after <- State.get
                                   pure ((answers2, recordTaken clause admitted before after cIdx ranIn), made, taken)
                             (answers2, ran2) <- mayPass stackId srcId effectController legalNowForMay announced clause attempt (answers, ran)

@@ -135,14 +135,18 @@ data ExilePlayPermission = MkExilePlayPermission
     -- telling one activation's grant from another's by the same source;
     -- Nothing for a grant no resolution made. Read by
     -- Parun.Engine.Cast.followIntoSpell.
-    resolution :: Maybe ObjectId.ObjectId
+    resolution :: Maybe ObjectId.ObjectId,
+    -- | CR 601.3e: which spells may be cast under it, judged on the half
+    -- proposed -- Idol of Endurance\'s "a creature spell". Read by
+    -- Parun.Engine.Cast.heldAdmits; a land play asks nothing of it.
+    matching :: Filter.Filter Keyword.Keyword
   }
   deriving (Eq, Ord, Show)
 
 -- | CR 601.3: the permission `player` holds from `source` that states nothing
 -- but the play -- no duration (CR 611.2a), no rider (CR 118.14), no cost (CR
--- 118.9), no condition, increase, entry, budget, keyword or resolution. Each grant writes over it
--- what its own rule says.
+-- 118.9), no condition, increase, entry, budget, keyword, resolution or quality.
+-- Each grant writes over it what its own rule says.
 defaultValue :: PlayerId.PlayerId -> ObjectId.ObjectId -> ExilePlayPermission
 defaultValue p s =
   MkExilePlayPermission
@@ -160,5 +164,6 @@ defaultValue p s =
       spellEnters = TapState.Untapped,
       budget = Nothing,
       keywords = [],
-      resolution = Nothing
+      resolution = Nothing,
+      matching = Filter.And []
     }

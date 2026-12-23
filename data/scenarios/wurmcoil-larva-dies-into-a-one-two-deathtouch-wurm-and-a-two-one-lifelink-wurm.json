@@ -63,6 +63,17 @@
   "note": "Bob destroys the Larva; alice, who controlled it, gets both tokens.",
   "timeline": [
     {
+      "do": {
+        "OrderTimestamps": [
+          "Phyrexian Wurm Token",
+          "Phyrexian Wurm Token#2"
+        ]
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",

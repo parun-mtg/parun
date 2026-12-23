@@ -43,7 +43,7 @@
                       "value": {
                         "count": {
                           "type": "InSlot",
-                          "value": "thatMuch"
+                          "value": "thatDamage"
                         },
                         "player": {
                           "type": "Relative",

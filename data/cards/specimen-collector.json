@@ -39,6 +39,40 @@
                       {
                         "type": "Create",
                         "value": {
+                          "also": [
+                            {
+                              "card": {
+                                "faces": [
+                                  {
+                                    "colorIndicator": [
+                                      "Blue"
+                                    ],
+                                    "name": "Crab Token",
+                                    "power": {
+                                      "type": "Literal",
+                                      "value": 0
+                                    },
+                                    "toughness": {
+                                      "type": "Literal",
+                                      "value": 3
+                                    },
+                                    "typeLine": {
+                                      "subtypes": [
+                                        "Crab"
+                                      ],
+                                      "types": [
+                                        "Creature"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              },
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 1
+                              }
+                            }
+                          ],
                           "card": {
                             "faces": [
                               {
@@ -57,41 +91,6 @@
                                 "typeLine": {
                                   "subtypes": [
                                     "Squirrel"
-                                  ],
-                                  "types": [
-                                    "Creature"
-                                  ]
-                                }
-                              }
-                            ]
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
-                          }
-                        }
-                      },
-                      {
-                        "type": "Create",
-                        "value": {
-                          "card": {
-                            "faces": [
-                              {
-                                "colorIndicator": [
-                                  "Blue"
-                                ],
-                                "name": "Crab Token",
-                                "power": {
-                                  "type": "Literal",
-                                  "value": 0
-                                },
-                                "toughness": {
-                                  "type": "Literal",
-                                  "value": 3
-                                },
-                                "typeLine": {
-                                  "subtypes": [
-                                    "Crab"
                                   ],
                                   "types": [
                                     "Creature"

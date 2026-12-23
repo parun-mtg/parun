@@ -122,13 +122,48 @@
                           "quantity": {
                             "type": "Literal",
                             "value": 2
-                          }
+                          },
+                          "slot": "tokens"
                         }
                       },
                       {
-                        "type": "ArmDelayedTrigger",
+                        "type": "ForEachNumber",
                         "value": {
-                          "name": "exile when you do"
+                          "body": [
+                            {
+                              "type": "ArmDelayedTrigger",
+                              "value": {
+                                "name": "exile when you do"
+                              }
+                            }
+                          ],
+                          "slot": "occurrence",
+                          "upTo": {
+                            "type": "Quotient",
+                            "value": {
+                              "divisor": {
+                                "type": "Literal",
+                                "value": 2
+                              },
+                              "quantity": {
+                                "type": "Count",
+                                "value": {
+                                  "aggregation": {
+                                    "type": "Members"
+                                  },
+                                  "filter": {
+                                    "type": "HasName",
+                                    "value": "Zombie Token"
+                                  },
+                                  "scope": {
+                                    "type": "OverBound",
+                                    "value": "tokens"
+                                  }
+                                }
+                              },
+                              "rounding": "Down"
+                            }
+                          }
                         }
                       }
                     ]

@@ -92,6 +92,7 @@
                               {
                                 "type": "Draw",
                                 "value": {
+                                  "counted": "drawn",
                                   "player": {
                                     "type": "Relative",
                                     "value": "Opponent"
@@ -99,8 +100,7 @@
                                   "quantity": {
                                     "type": "Literal",
                                     "value": 1
-                                  },
-                                  "slot": "drawn"
+                                  }
                                 }
                               },
                               {

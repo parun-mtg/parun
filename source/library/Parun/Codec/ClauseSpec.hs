@@ -62,11 +62,11 @@ toJson = Codec.encode codec
 fromJson :: Value.Value -> Either Text.Text (Clause.Clause Text.Text Text.Text)
 fromJson = Codec.decode codec
 
--- One constructor, so eight cases: a populated clause, CR 603.5's `optionality`
+-- One constructor, so nine cases: a populated clause, CR 603.5's `optionality`
 -- flag when present, CR 118.12's `payGate` when present, CR 701.46a's
 -- `condition` gate when present, CR 118.12's `ifTaken` naming one clause and
--- naming two, CR 608.2d's `orElse` branch when present, and every field
--- defaulted at once.
+-- naming two, CR 608.2d's `orElse` branch when present, CR 608.2f's
+-- `simultaneous` when set, and every field defaulted at once.
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Clause" $ do
   Spec.it s "MkClause with one effect" $
@@ -74,7 +74,7 @@ spec s = Spec.describe s "Parun.Codec.Clause" $ do
       s
       toJson
       fromJson
-      (Clause.MkClause Nothing Nothing Nothing Optionality.Mandatory Nothing (Seq.singleton (Effect.Attach (SlotName.MkSlotName (Text.pack "target")))))
+      (Clause.MkClause Nothing Nothing Nothing Optionality.Mandatory Nothing False (Seq.singleton (Effect.Attach (SlotName.MkSlotName (Text.pack "target")))))
       " {\"effects\":[{\"type\":\"Attach\",\"value\":\"target\"}]} "
   -- CR 603.5: an Optional clause is what a printed "may" encodes to, and the key
   -- is emitted only for that value.
@@ -83,7 +83,7 @@ spec s = Spec.describe s "Parun.Codec.Clause" $ do
       s
       toJson
       fromJson
-      (Clause.MkClause Nothing Nothing Nothing (Optionality.Optional (PlayerRef.Relative PlayerRelation.You) MayPass.AllSeatsFirst) Nothing Seq.empty)
+      (Clause.MkClause Nothing Nothing Nothing (Optionality.Optional (PlayerRef.Relative PlayerRelation.You) MayPass.AllSeatsFirst) Nothing False Seq.empty)
       " {\"optionality\":{\"type\":\"Optional\"}} "
   -- CR 118.12: Tweeze's "If you do" names the ordinal of the clause it hangs
   -- off, and the key is emitted only when there is one.
@@ -92,7 +92,7 @@ spec s = Spec.describe s "Parun.Codec.Clause" $ do
       s
       toJson
       fromJson
-      (Clause.MkClause (Just (IfTaken.AnyTaken (pure (ClauseIndex.MkClauseIndex 1)))) Nothing Nothing Optionality.Mandatory Nothing Seq.empty)
+      (Clause.MkClause (Just (IfTaken.AnyTaken (pure (ClauseIndex.MkClauseIndex 1)))) Nothing Nothing Optionality.Mandatory Nothing False Seq.empty)
       " {\"ifTaken\":{\"type\":\"AnyTaken\",\"value\":[1]}} "
   -- CR 608.2d / 118.12: Worms of the Earth's "if a player does either" hangs one
   -- clause off both halves of an either-or pair, so the key holds every ordinal
@@ -102,7 +102,7 @@ spec s = Spec.describe s "Parun.Codec.Clause" $ do
       s
       toJson
       fromJson
-      (Clause.MkClause (Just (IfTaken.AnyTaken (ClauseIndex.MkClauseIndex 0 :| [ClauseIndex.MkClauseIndex 1]))) Nothing Nothing Optionality.Mandatory Nothing Seq.empty)
+      (Clause.MkClause (Just (IfTaken.AnyTaken (ClauseIndex.MkClauseIndex 0 :| [ClauseIndex.MkClauseIndex 1]))) Nothing Nothing Optionality.Mandatory Nothing False Seq.empty)
       " {\"ifTaken\":{\"type\":\"AnyTaken\",\"value\":[0,1]}} "
   -- CR 608.2d: Twiddle's tap names the untap it is exclusive with, and the key is
   -- emitted only when there is one. A DIFFERENT key from ifTaken, though both
@@ -114,7 +114,7 @@ spec s = Spec.describe s "Parun.Codec.Clause" $ do
       s
       toJson
       fromJson
-      (Clause.MkClause Nothing Nothing (Just (OrElse.MkOrElse (Set.singleton (ClauseIndex.MkClauseIndex 1)) (PlayerRef.Relative PlayerRelation.You) False CardSelection.ByChoice 1 Nothing)) Optionality.Mandatory Nothing Seq.empty)
+      (Clause.MkClause Nothing Nothing (Just (OrElse.MkOrElse (Set.singleton (ClauseIndex.MkClauseIndex 1)) (PlayerRef.Relative PlayerRelation.You) False CardSelection.ByChoice 1 Nothing)) Optionality.Mandatory Nothing False Seq.empty)
       " {\"orElse\":{\"siblings\":[1]}} "
   -- CR 118.12a: Mana Leak's "unless its controller pays {3}" is what the
   -- payGate key encodes, and it is emitted only when there is one.
@@ -142,6 +142,7 @@ spec s = Spec.describe s "Parun.Codec.Clause" $ do
                   PayGate.marks = Map.empty
                 }
           )
+          False
           (Seq.singleton (Effect.Counter (Counter.MkCounter (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) Nothing Nothing Nothing)))
       )
       " {\"effects\":[{\"type\":\"Counter\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"spell\"}}}],\"payGate\":{\"payer\":{\"type\":\"HolderOfBound\",\"value\":{\"holder\":\"Controller\",\"hop\":\"Itself\",\"slot\":\"spell\"}},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":3}]},\"branch\":\"IfNotPaid\"}} "
@@ -157,13 +158,22 @@ spec s = Spec.describe s "Parun.Codec.Clause" $ do
           Nothing
           Optionality.Mandatory
           Nothing
+          False
           Seq.empty
       )
       " {\"condition\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"ObjectCounters\",\"value\":{\"type\":\"PlusOnePlusOne\"}},\"comparison\":\"Exactly\",\"threshold\":{\"type\":\"Literal\",\"value\":0}}}} "
+  -- CR 608.2f: Goblin Welder's "simultaneously sacrifices ... and returns".
+  Spec.it s "a simultaneous clause writes the key" $
+    Common.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Clause.MkClause Nothing Nothing Nothing Optionality.Mandatory Nothing True Seq.empty)
+      " {\"simultaneous\":true} "
   Spec.it s "an empty clause omits every default field" $
     Common.assertJsonCodec
       s
       toJson
       fromJson
-      (Clause.MkClause Nothing Nothing Nothing Optionality.Mandatory Nothing Seq.empty)
+      (Clause.MkClause Nothing Nothing Nothing Optionality.Mandatory Nothing False Seq.empty)
       " {} "

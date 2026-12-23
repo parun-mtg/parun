@@ -176,6 +176,17 @@
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
+    },
+    {
+      "do": {
+        "OrderTimestamps": [
+          "Phyrexian Wurm Token",
+          "Phyrexian Wurm Token#2"
+        ]
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

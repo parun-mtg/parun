@@ -32,6 +32,72 @@
                   {
                     "type": "Create",
                     "value": {
+                      "also": [
+                        {
+                          "card": {
+                            "faces": [
+                              {
+                                "colorIndicator": [
+                                  "Green"
+                                ],
+                                "name": "Wolf Token",
+                                "power": {
+                                  "type": "Literal",
+                                  "value": 2
+                                },
+                                "toughness": {
+                                  "type": "Literal",
+                                  "value": 2
+                                },
+                                "typeLine": {
+                                  "subtypes": [
+                                    "Wolf"
+                                  ],
+                                  "types": [
+                                    "Creature"
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          }
+                        },
+                        {
+                          "card": {
+                            "faces": [
+                              {
+                                "colorIndicator": [
+                                  "Green"
+                                ],
+                                "name": "Elephant Token",
+                                "power": {
+                                  "type": "Literal",
+                                  "value": 3
+                                },
+                                "toughness": {
+                                  "type": "Literal",
+                                  "value": 3
+                                },
+                                "typeLine": {
+                                  "subtypes": [
+                                    "Elephant"
+                                  ],
+                                  "types": [
+                                    "Creature"
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          }
+                        }
+                      ],
                       "card": {
                         "faces": [
                           {
@@ -50,76 +116,6 @@
                             "typeLine": {
                               "subtypes": [
                                 "Snake"
-                              ],
-                              "types": [
-                                "Creature"
-                              ]
-                            }
-                          }
-                        ]
-                      },
-                      "quantity": {
-                        "type": "Literal",
-                        "value": 1
-                      }
-                    }
-                  },
-                  {
-                    "type": "Create",
-                    "value": {
-                      "card": {
-                        "faces": [
-                          {
-                            "colorIndicator": [
-                              "Green"
-                            ],
-                            "name": "Wolf Token",
-                            "power": {
-                              "type": "Literal",
-                              "value": 2
-                            },
-                            "toughness": {
-                              "type": "Literal",
-                              "value": 2
-                            },
-                            "typeLine": {
-                              "subtypes": [
-                                "Wolf"
-                              ],
-                              "types": [
-                                "Creature"
-                              ]
-                            }
-                          }
-                        ]
-                      },
-                      "quantity": {
-                        "type": "Literal",
-                        "value": 1
-                      }
-                    }
-                  },
-                  {
-                    "type": "Create",
-                    "value": {
-                      "card": {
-                        "faces": [
-                          {
-                            "colorIndicator": [
-                              "Green"
-                            ],
-                            "name": "Elephant Token",
-                            "power": {
-                              "type": "Literal",
-                              "value": 3
-                            },
-                            "toughness": {
-                              "type": "Literal",
-                              "value": 3
-                            },
-                            "typeLine": {
-                              "subtypes": [
-                                "Elephant"
                               ],
                               "types": [
                                 "Creature"

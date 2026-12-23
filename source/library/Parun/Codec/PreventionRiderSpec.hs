@@ -25,7 +25,7 @@ spec s = Spec.describe s "Parun.Codec.PreventionRider" $ do
   -- snapshotted target map is what makes "that creature" nameable turns later,
   -- so it is on the wire rather than re-derived -- CR 400.7 has replaced the
   -- installing spell by then.
-  Spec.it s "a rider, its snapshotted targets, who performs it, what installed it, and whether it is optional" $
+  Spec.it s "a rider, its snapshotted targets, who performs it, what installed it, whether it is optional, and whether it runs for each source" $
     Common.assertCodec
       s
       PreventionRider.codec
@@ -38,8 +38,9 @@ spec s = Spec.describe s "Parun.Codec.PreventionRider" $ do
           PreventionRider.controller = PlayerId.MkPlayerId 1,
           PreventionRider.source = ObjectId.MkObjectId 9,
           PreventionRider.kind = Just StackObjectKind.Spell,
-          PreventionRider.obligation = RiderObligation.Optional
+          PreventionRider.obligation = RiderObligation.Optional,
+          PreventionRider.eachSource = True
         }
-      " {\"effects\":[{\"type\":\"Proliferate\"}],\"targets\":{\"target\":[{\"type\":\"ToCreature\",\"value\":4}]},\"controller\":1,\"source\":9,\"kind\":\"Spell\",\"obligation\":\"Optional\"} "
+      " {\"effects\":[{\"type\":\"Proliferate\"}],\"targets\":{\"target\":[{\"type\":\"ToCreature\",\"value\":4}]},\"controller\":1,\"source\":9,\"kind\":\"Spell\",\"obligation\":\"Optional\",\"eachSource\":true} "
   Spec.it s "has a schema" $
     Common.assertHasSchema s PreventionRider.codec

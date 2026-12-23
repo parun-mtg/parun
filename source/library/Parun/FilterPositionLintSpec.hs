@@ -461,8 +461,8 @@ jsonAtoms = occurrences . Value.String . String.MkString
 
 -- The PlayerRef.Together atoms a face's encoding carries less those that are an
 -- Effect.GainLife's, Effect.Draw's or counted Effect.Discard's own player, an
--- Effect.FlipCoin's flippers, a pay gate's payer or an Effect.ChooseQuality's
--- choosers.
+-- Effect.FlipCoin's flippers, an Effect.Create's creator, a pay gate's payer or an
+-- Effect.ChooseQuality's choosers.
 strayTogethers :: CardSpec.Surveyed -> Int
 strayTogethers face =
   let count = jsonAtoms (Text.pack "Together")
@@ -486,6 +486,11 @@ strayTogethers face =
           ( do
               Effect.FlipCoin flipCoin <- CardSpec.surveyedAuthoredEffects face
               pure (count (Codec.encode PlayerRef.Codec.codec (FlipCoin.flipper flipCoin)))
+          )
+        - Foldable.sum
+          ( do
+              Effect.Create creating <- CardSpec.surveyedAuthoredEffects face
+              pure (count (Codec.encode PlayerRef.Codec.codec (Create.creator creating)))
           )
         - Foldable.sum
           ( do
@@ -4258,7 +4263,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- gathers no pool.
     piker <- S.printingOf s registry "Goblin Piker"
     let atom = Filter.Type.And [Filter.Type.HasCardType CardType.Creature, Filter.Type.Measures (Measures.MkMeasures Measure.Power Comparison.AtLeast (Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates Measure.Power CandidateScope.SameController)))]
-        planted = (S.combinedFace piker) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger (TriggerCondition.Enters (EntersTrigger.matching atom)) (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing))]}
+        planted = (S.combinedFace piker) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger (TriggerCondition.Enters (EntersTrigger.matching atom)) (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing Nothing))]}
     Spec.assertEqWith s "a planted atom in an entry trigger's filter is an offence" (otherCandidateCounts (CardSpec.survey planted)) (0, 1)
     -- And in a target slot's filter, and a chosen permanent's on the
     -- battlefield, but not in exile: chosenCandidates' exile arm never calls
@@ -4377,7 +4382,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "each names them by the trigger's target" (fmap (S.nameOf . Printing.card) offenders) []
     piker <- S.printingOf s registry "Goblin Piker"
     let attacking = Filter.Type.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.Opponent)
-        drawing reader = (S.combinedFace piker) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger (TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue {AttackerTrigger.creature = attacking})) (Effect.Draw (Draw.MkDraw reader (Quantity.Type.Literal 1) Nothing Nothing))]}
+        drawing reader = (S.combinedFace piker) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger (TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue {AttackerTrigger.creature = attacking})) (Effect.Draw (Draw.MkDraw reader (Quantity.Type.Literal 1) Nothing Nothing Nothing))]}
     Spec.assertBool s (offends (CardSpec.survey (drawing (PlayerRef.InSlot Binding.triggerPlayer)))) "a planted reader is an offence"
     Spec.assertBool s (not (offends (CardSpec.survey (drawing (PlayerRef.Relative PlayerRelation.You))))) "and a trigger reading nobody is not"
   -- A holder's player view is answerable only where Filter.Context.holderMatches
@@ -4815,7 +4820,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- A PERMANENT's trigger condition is source-framed, but CR 704.5n has
     -- unattached an Equipment before a CR 603.10a look-back is matched, so it
     -- is refused.
-    let onTrigger = (S.combinedFace piker) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger (TriggerCondition.Enters (EntersTrigger.matching buried)) (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing))]}
+    let onTrigger = (S.combinedFace piker) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger (TriggerCondition.Enters (EntersTrigger.matching buried)) (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing Nothing))]}
     Spec.assertEqWith s "a trigger condition asking it is an offence too" (hostOfSourceCounts (CardSpec.survey onTrigger)) (0, 1)
     -- CastOffer.payingInstead carries SlotlessCostFramed and is paid framed by
     -- the OFFERED card (Parun.Engine.Resolve.Effect.offerCastOnce), so neither the
@@ -5064,6 +5069,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                                   PayGate.marks = Map.empty
                                 }
                           )
+                          False
                           (Seq.singleton (Effect.Sacrifice SacrificeEffect.MkSacrificeEffect {SacrificeEffect.ref = ObjectRef.InSlot slot, SacrificeEffect.sacrificer = Sacrificer.EffectController, SacrificeEffect.sacrificed = Nothing, SacrificeEffect.permanents = Nothing}))
                       )
                   )
@@ -6295,16 +6301,17 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "a planted reference is seen" (atoms planted) 1
   -- Unprinted: a PlayerRef.Together anywhere but an Effect.GainLife's player,
   -- whose arm alone sums a player it names twice into one event (CR 119.3,
-  -- Angel of Destiny's ruling), a draw's, a counted discard's or a coin flip's,
-  -- whose arms take the named players as a set (CR 101.4, Cait, Cage Brawler's
-  -- "you and defending player each"; Mana Clash), or a pay gate's payer or a
+  -- Angel of Destiny's ruling), a draw's, a counted discard's, a coin flip's or
+  -- a token creation's, whose arms take the named players as a set (CR 101.4,
+  -- Cait, Cage Brawler's "you and defending player each"; Mana Clash; CR 608.2f,
+  -- Thran Spider's "you and target opponent each"), or a pay gate's payer or a
   -- quality's choosers, whose readers (Resolve.Common.apnapDecidersOf) ask once
-  -- per seat (CR 118.12, Rhystic Lightning's "that permanent's controller or that player";
-  -- CR 101.4, Expert-Level Safe's "you and target opponent each"); another
-  -- reader may act once per naming, as a mill's does.
-  Spec.it s "CR 119.3 no card writes a PlayerRef.Together outside a life gain, a draw, a counted discard, a coin flip, a payer or a quality's choosers" $ do
+  -- per seat (CR 118.12, Rhystic Lightning's "that permanent's controller or
+  -- that player"; CR 101.4, Expert-Level Safe's "you and target opponent each");
+  -- another reader may act once per naming, as a mill's does.
+  Spec.it s "CR 119.3 no card writes a PlayerRef.Together outside a life gain, a draw, a counted discard, a coin flip, a creator, a payer or a quality's choosers" $ do
     let offenders = fmap fst (filter (Foldable.any ((/= 0) . strayTogethers) . snd) pool)
-    Spec.assertEqWith s "every Together is a life gain's, a draw's, a counted discard's, a coin flip's, a payer or a quality's choosers" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "every Together is a life gain's, a draw's, a counted discard's, a coin flip's, a creator, a payer or a quality's choosers" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: the same counter over a hand-built face finds one under a
     -- mill and passes one under a gain.
     piker <- S.printingOf s registry "Goblin Piker"
@@ -6318,6 +6325,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     safe <- S.printingOf s registry "Expert-Level Safe"
     let cracked = CardSpec.survey (S.combinedFace safe)
     Spec.assertEqWith s "Expert-Level Safe's two choosers are passed" (CardSpec.surveyedAtoms (Text.pack "Together") cracked, strayTogethers cracked) (1, 0)
+    spider <- S.printingOf s registry "Thran Spider"
+    let spinning = CardSpec.survey (S.combinedFace spider)
+    Spec.assertEqWith s "Thran Spider's two creators are passed" (CardSpec.surveyedAtoms (Text.pack "Together") spinning, strayTogethers spinning) (1, 0)
     cait <- S.printingOf s registry "Cait, Cage Brawler"
     let brawling = CardSpec.survey (S.combinedFace cait)
     Spec.assertEqWith s "Cait, Cage Brawler's drawers and discarders are passed" (CardSpec.surveyedAtoms (Text.pack "Together") brawling, strayTogethers brawling) (2, 0)
@@ -6347,7 +6357,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "Hellish Rebuke's AtGrant is seen" (atGrants (CardSpec.survey (S.combinedFace rebuke))) 1
     Spec.assertEqWith s "Takklemaggot's AtGrant is seen" (atGrants (CardSpec.survey (S.combinedFace takklemaggot)) /= 0) True
     piker <- S.printingOf s registry "Goblin Piker"
-    let draw = Effect.Draw (Draw.MkDraw (PlayerRef.AtGrant (PlayerRef.Relative PlayerRelation.You)) (Quantity.Type.Literal 1) Nothing Nothing)
+    let draw = Effect.Draw (Draw.MkDraw (PlayerRef.AtGrant (PlayerRef.Relative PlayerRelation.You)) (Quantity.Type.Literal 1) Nothing Nothing Nothing)
         planted = (S.combinedFace piker) {Face.spell = Mint.oneModeTargeting Map.empty (Seq.singleton draw)}
     Spec.assertEqWith s "an AtGrant outside a grant is seen" (unbakedAtGrants (CardSpec.survey planted)) 1
   -- CR 400.7's baked half of DurationEvent.BoundCardCast: the object a cost
@@ -6503,7 +6513,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 { Face.triggeredAbilities =
                     [ CardSpec.oneEffectTrigger
                         (TriggerCondition.Enters (EntersTrigger.matching buried))
-                        (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing))
+                        (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing Nothing))
                     ]
                 }
             ),
@@ -6627,7 +6637,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                               Create.linked = False,
                               Create.investigate = False,
                               Create.die = Nothing,
-                              Create.triggeredAbilitiesOf = Nothing
+                              Create.triggeredAbilitiesOf = Nothing,
+                              Create.individually = False,
+                              Create.also = []
                             }
                       ]
                       Map.empty
@@ -6756,7 +6768,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 { Face.triggeredAbilities =
                     [ CardSpec.oneEffectTrigger
                         (TriggerCondition.Enters (EntersTrigger.matching buried))
-                        (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing))
+                        (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing Nothing))
                     ]
                 }
             ),
@@ -6785,7 +6797,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                               Create.linked = False,
                               Create.investigate = False,
                               Create.die = Nothing,
-                              Create.triggeredAbilitiesOf = Nothing
+                              Create.triggeredAbilitiesOf = Nothing,
+                              Create.individually = False,
+                              Create.also = []
                             }
                       ]
                       Map.empty
@@ -6959,7 +6973,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             { Face.triggeredAbilities =
                 [ CardSpec.oneEffectTrigger
                     (TriggerCondition.Enters (EntersTrigger.matching buried))
-                    (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing))
+                    (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing Nothing))
                 ]
             }
     Spec.assertEqWith
@@ -7143,9 +7157,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
               base {Face.triggeredAbilities = [(CardSpec.oneEffectTrigger (TriggerCondition.Enters EntersTrigger.defaultValue) draw) {TriggeredAbility.intervening = Just (Condition.Type.Compares (Compares.MkCompares (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) f Aggregation.Members)) Comparison.AtLeast (Quantity.Type.Literal 1)))}]}
             )
           ]
-        draw = Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing)
+        draw = Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing Nothing)
         choosingAsItEnters quality = [PrintedReplacement.MkPrintedReplacement Nothing (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.ChooseQuality PlayerRelation.You quality))) Set.empty Nothing]
-        drawing f = Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) f Aggregation.Members)) Nothing Nothing)
+        drawing f = Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) f Aggregation.Members)) Nothing Nothing Nothing)
         scrying f = Effect.Scry (PlayerQuantity.MkPlayerQuantity (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) f Aggregation.Members)))
     Foldable.for_
       [ (Filter.Type.HasChosenColor Nothing, ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing, hasChosenColorCounts, hasChosenColorTag),
@@ -7283,7 +7297,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let counting tag =
           (S.combinedFace piker)
             { Face.spell =
-                Mint.oneModeTargeting Map.empty (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.ManaSpent (ManaSpent.Tagged tag)) Nothing Nothing)))
+                Mint.oneModeTargeting Map.empty (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.ManaSpent (ManaSpent.Tagged tag)) Nothing Nothing Nothing)))
             }
     Spec.assertBool s (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.Supertype Supertype.Legendary)))) "a count of mana from a legendary source is an offence"
     Spec.assertBool s (not (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.Supertype Supertype.Snow))))) "and the same count from a snow source is not"
@@ -7352,7 +7366,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                   (Map.singleton slot (TargetSlot.required Pool.Spells Nothing))
                   ( Seq.fromList
                       [ Effect.Counter (Counter.MkCounter (ObjectRef.InSlot slot) Nothing Nothing Nothing),
-                        Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount scope (Filter.Type.And [Filter.Type.Or [Filter.Type.IsFaceDown]]) Aggregation.Members)) Nothing Nothing)
+                        Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount scope (Filter.Type.And [Filter.Type.Or [Filter.Type.IsFaceDown]]) Aggregation.Members)) Nothing Nothing Nothing)
                       ]
                   )
             }

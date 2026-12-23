@@ -36,7 +36,8 @@ spec s = Spec.describe s "Parun.Codec.ActiveLaterPayment" $ do
                 PreventionRider.controller = PlayerId.MkPlayerId 1,
                 PreventionRider.source = ObjectId.MkObjectId 9,
                 PreventionRider.kind = Nothing,
-                PreventionRider.obligation = RiderObligation.Mandatory
+                PreventionRider.obligation = RiderObligation.Mandatory,
+                PreventionRider.eachSource = False
               },
           ActiveLaterPayment.createdAt = Timestamp.MkTimestamp 7,
           ActiveLaterPayment.expiry = Expiry.AtCleanup

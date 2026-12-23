@@ -4393,17 +4393,22 @@ enteredUnderThisTurn oid current gs
   | enteredThisTurn oid gs = firstControllerThisTurn oid current gs
   | otherwise = Nothing
 
--- CR 701.9a / 608.2i: whether a discard this turn, by any player
--- (discardedThisTurnBy), made this object the object it is now, or, CR 400.7k,
--- exiled the madness card whose declined trigger moved it here. That move is
--- the trigger's own, its cause's source the exiled card (see
--- docs/decisions/what-moved-a-madness-card.md).
--- Filter.EnteredThisTurn's `discarded` reads it.
-discardedThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Bool
-discardedThisTurn oid gs =
+-- CR 701.9a / 608.2i: whether a discard this turn made this object the object it
+-- is now (the event names the id the move minted, so a card that left and came
+-- back answers False, CR 400.7), or, CR 400.7k, exiled the madness card whose
+-- declined trigger moved it here. That move is the trigger's own, its cause's
+-- source the exiled card (see docs/decisions/what-moved-a-madness-card.md).
+--
+-- `discarder` narrows it to one player's discards, CR 702.187b's "you discarded
+-- this card this turn"; Nothing is any player's. Read by
+-- Filter.EnteredThisTurn's `discarded`, Parun.Engine.Cost.candidateCostsGiven's
+-- mayhem offer and Parun.Engine.PlayerEffect.mayPlayByMayhem's CR 702.187c play.
+discardedThisTurn :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
+discardedThisTurn discarder oid gs =
   let events = fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))
       discards = do
         GameEvent.Discarded d <- events
+        Monad.guard (Foldable.all (== Discarded.player d) discarder)
         pure d
       exiledForMadness =
         Set.fromList
@@ -4414,7 +4419,7 @@ discardedThisTurn oid gs =
               && ZoneChange.from change == Zone.Exile
               && Set.member (ZoneChange.departed change) exiledForMadness
               && fmap Cause.source (Moved.causedBy moved) == Just (ZoneChange.departed change)
-   in discardedThisTurnBy Nothing oid gs
+   in Foldable.any ((== oid) . Discarded.card) discards
         || Foldable.any
           declined
           ( do
@@ -4871,32 +4876,11 @@ damagedPlayer event = damageRecipient event >>= Recipient.playerOf
 damagedObject :: GameEvent.GameEvent -> Maybe ObjectId.ObjectId
 damagedObject event = damageRecipient event >>= Recipient.objectOf
 
--- CR 702.187b / 608.2i: did this player (Nothing: any player) discard THIS card
--- this turn? wasDealtDamage's shape below over the discard log, and the readers
--- are Parun.Engine.Cost.candidateCostsGiven's mayhem offer,
--- Parun.Engine.PlayerEffect.mayPlayByMayhem's CR 702.187c play, and
--- discardedThisTurn. The turn scope is TurnRegisters.events itself, which
--- Parun.Engine.Engine.beginTurnOf clears at the handoff.
---
--- The id compared is the one the CR 400.7 funnel minted, which is what
--- Parun.Engine.Event.Core.discardReturning records: the hand incarnation ceased as the
--- card was discarded, so the graveyard object asking this question is the only
--- one either side can name. That is also what keeps rule 702.187b honest about a
--- card that LEFT the graveyard and came back -- the return mints a third
--- incarnation, which no discard this turn names.
---
--- The CAUSE is not consulted, discardOf's reason above.
-discardedThisTurnBy :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-discardedThisTurnBy discarder oid gs =
-  let discardedIt event = case event of
-        GameEvent.Discarded discarded -> Foldable.all (== Discarded.player discarded) discarder && Discarded.card discarded == oid
-        _ -> False
-   in Foldable.any (discardedIt . LoggedEvent.event) (Turn.eventsThisTurn gs)
-
 -- CR 702.117a / 608.2i: has this player or one of their teammates cast a spell
--- this turn? discardedThisTurnBy's shape above over the cast log, and the reader
--- is Parun.Engine.Cost.candidateCostsGiven's surge offer. The turn scope is
--- TurnRegisters.events itself, that function's reason.
+-- this turn? A read of the turn's cast log, and the reader is
+-- Parun.Engine.Cost.candidateCostsGiven's surge offer. The turn scope is
+-- TurnRegisters.events itself, which Parun.Engine.Engine.beginTurnOf clears at
+-- the handoff.
 --
 -- Rule 702.117a's "another" needs no exclusion here: CR 601.2i files the cast
 -- event at the END of casting, and this is asked at CR 601.2b, so the spell

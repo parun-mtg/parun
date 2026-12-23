@@ -103,78 +103,18 @@
                               }
                             ]
                           },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
-                          }
-                        }
-                      },
-                      {
-                        "type": "Create",
-                        "value": {
-                          "card": {
-                            "faces": [
+                          "creator": {
+                            "type": "Together",
+                            "value": [
                               {
-                                "activatedAbilities": [
-                                  {
-                                    "cost": {
-                                      "components": [
-                                        {
-                                          "type": "TapThis"
-                                        },
-                                        {
-                                          "type": "SacrificeThis"
-                                        }
-                                      ],
-                                      "mana": [
-                                        {
-                                          "type": "Generic",
-                                          "value": 2
-                                        }
-                                      ]
-                                    },
-                                    "modal": {
-                                      "modes": [
-                                        {
-                                          "clauses": [
-                                            {
-                                              "effects": [
-                                                {
-                                                  "type": "GainLife",
-                                                  "value": {
-                                                    "player": {
-                                                      "type": "Relative",
-                                                      "value": "You"
-                                                    },
-                                                    "quantity": {
-                                                      "type": "Literal",
-                                                      "value": 3
-                                                    }
-                                                  }
-                                                }
-                                              ]
-                                            }
-                                          ]
-                                        }
-                                      ]
-                                    }
-                                  }
-                                ],
-                                "name": "Food Token",
-                                "typeLine": {
-                                  "subtypes": [
-                                    "Food"
-                                  ],
-                                  "types": [
-                                    "Artifact"
-                                  ]
-                                }
+                                "type": "Relative",
+                                "value": "You"
+                              },
+                              {
+                                "type": "InSlot",
+                                "value": "target"
                               }
                             ]
-                          },
-                          "creator": {
-                            "type": "InSlot",
-                            "value": "target"
                           },
                           "quantity": {
                             "type": "Literal",

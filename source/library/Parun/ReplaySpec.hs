@@ -433,7 +433,7 @@ combatReplaySpec s =
         -- CR 615.5 / 608.2d: a prevention rider's "may" has a repeat's payload,
         -- so its own constructor keeps one from replaying as the other.
         Spec.it s "ChoosePreventionRider records and replays an OptionalDecision, and rejects a repeat's" $ do
-          let p = Prompt.ChoosePreventionRider decider S.alice oid (ObjectId.MkObjectId 8) 3
+          let p = Prompt.ChoosePreventionRider decider S.alice oid (Set.singleton (ObjectId.MkObjectId 8)) 3
           Foldable.for_ [OptionalDecision.Declines, OptionalDecision.Exercises] $ \decision ->
             Spec.assertEqWith s "round trip" (Replay.decode p (Replay.encode p decision)) (Just decision)
           Spec.assertEqWith s "a repeat answer is not an answer to it" (Replay.decode p (Response.ChoseRepeat OptionalDecision.Exercises)) Nothing

@@ -57,7 +57,7 @@ replacement context r = case r of
         [Text.pack ("If " <> one <> " would die, return it to its owner's hand instead.")]
   -- CR 615.10: "As long as this artifact is untapped, if a creature would
   -- deal combat damage to you, prevent 1 of that damage." (Thunderstaff)
-  PrintedReplacement.MkPrintedReplacement (Just c) (ReplacementEffect.DamageR (DamageR.MkDamageR (DamagePattern.MkDamagePattern (Just DamageKind.Combat) f Nothing (Just (ControllerRelation.Related PlayerRelation.You)) Nothing Nothing Nothing Nothing) (DamageRewrite.PreventUpTo CeilingSpan.EachRecipient amount) riders False)) zones Nothing
+  PrintedReplacement.MkPrintedReplacement (Just c) (ReplacementEffect.DamageR (DamageR.MkDamageR (DamagePattern.MkDamagePattern (Just DamageKind.Combat) f Nothing (Just (ControllerRelation.Related PlayerRelation.You)) Nothing Nothing Nothing Nothing) (DamageRewrite.PreventUpTo CeilingSpan.EachRecipient amount) riders False False)) zones Nothing
     | Set.null zones,
       Seq.null riders -> do
         gate <- Trigger.condition context c

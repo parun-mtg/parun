@@ -181,6 +181,64 @@
                       {
                         "type": "Create",
                         "value": {
+                          "also": [
+                            {
+                              "card": {
+                                "faces": [
+                                  {
+                                    "activatedAbilities": [
+                                      {
+                                        "cost": {
+                                          "components": [
+                                            {
+                                              "type": "TapThis"
+                                            },
+                                            {
+                                              "type": "SacrificeThis"
+                                            }
+                                          ],
+                                          "mana": []
+                                        },
+                                        "modal": {
+                                          "modes": [
+                                            {
+                                              "clauses": [
+                                                {
+                                                  "effects": [
+                                                    {
+                                                      "type": "AddMana",
+                                                      "value": {
+                                                        "production": {
+                                                          "type": "AnyColor"
+                                                        }
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ],
+                                    "name": "Treasure Token",
+                                    "typeLine": {
+                                      "subtypes": [
+                                        "Treasure"
+                                      ],
+                                      "types": [
+                                        "Artifact"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              },
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 1
+                              }
+                            }
+                          ],
                           "card": {
                             "faces": [
                               {
@@ -200,65 +258,6 @@
                                   "types": [
                                     "Artifact",
                                     "Creature"
-                                  ]
-                                }
-                              }
-                            ]
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
-                          }
-                        }
-                      },
-                      {
-                        "type": "Create",
-                        "value": {
-                          "card": {
-                            "faces": [
-                              {
-                                "activatedAbilities": [
-                                  {
-                                    "cost": {
-                                      "components": [
-                                        {
-                                          "type": "TapThis"
-                                        },
-                                        {
-                                          "type": "SacrificeThis"
-                                        }
-                                      ],
-                                      "mana": []
-                                    },
-                                    "modal": {
-                                      "modes": [
-                                        {
-                                          "clauses": [
-                                            {
-                                              "effects": [
-                                                {
-                                                  "type": "AddMana",
-                                                  "value": {
-                                                    "production": {
-                                                      "type": "AnyColor"
-                                                    }
-                                                  }
-                                                }
-                                              ]
-                                            }
-                                          ]
-                                        }
-                                      ]
-                                    }
-                                  }
-                                ],
-                                "name": "Treasure Token",
-                                "typeLine": {
-                                  "subtypes": [
-                                    "Treasure"
-                                  ],
-                                  "types": [
-                                    "Artifact"
                                   ]
                                 }
                               }

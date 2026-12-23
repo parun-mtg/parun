@@ -23,7 +23,6 @@ import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Types.CandidateId as CandidateId
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CounterCause as CounterCause
-import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageRewrite as DamageRewrite
 import qualified Parun.Types.Effect as Effect.Type
@@ -270,11 +269,9 @@ applyInertly :: ReplacementCandidate.ReplacementCandidate -> DamageRewrite.Damag
 applyInertly candidate rewrite event = do
   Monad.when (ReplacementCandidate.origin candidate == ReplacementOrigin.SelfReplacement) (Replacement.consume (ReplacementCandidate.identity candidate))
   case rewrite of
-    -- CR 122.1c's "prevent that damage and remove a shield counter from it". The
-    -- removal is the additional effect, and it is AMOUNT-INDEPENDENT -- the rule
-    -- removes one counter per application whatever it prevented, here nothing --
-    -- so it is the half of the clause that survives unpreventable damage.
-    DamageRewrite.PreventRemovingShieldCounter -> Counters.removeCounters (ReplacementCandidate.controller candidate) (ReplacementCandidate.source candidate) CounterKind.Shield 1
+    -- CR 122.1c's counter comes off here as well, once the batch is settled
+    -- (Replacement.shieldsApplied).
+    DamageRewrite.PreventRemovingShieldCounter -> pure ()
     -- Rock Hydra's ruling: "you still remove a +1/+1 counter from it for each 1
     -- damage dealt". `removeCounters` stops at the counters there are.
     DamageRewrite.PreventRemovingCounters kind -> case event of

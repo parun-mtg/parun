@@ -53,6 +53,7 @@ import qualified Parun.Engine.Event.Propose as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Event.Reveal as Event
 import qualified Parun.Engine.Event.Status as Event
+import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Forage as Forage
@@ -555,6 +556,28 @@ applyClauseEffects ::
 applyClauseEffects resolving source applyOne =
   Monad.void . Foldable.foldlM (\previous effect -> fmap Just (applyClauseStep resolving source applyOne previous effect)) Nothing
 
+-- A clause's instructions (applyClauseEffects), one CR 608.2f event where the
+-- clause says they are (Clause.simultaneous): a loop pass's bracket, board and
+-- aftermath (Parun.Engine.Resolve.Arms.Zones.forEach). The scenarios named for
+-- Goblin Welder prove it.
+applyClause ::
+  Settle.Settle ->
+  ObjectId.ObjectId ->
+  ObjectId.ObjectId ->
+  (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) ->
+  Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) ->
+  Game.Type.Game ()
+applyClause settle resolving source applyOne clause =
+  let run one = applyClauseEffects resolving source one (Foldable.toList (Clause.effects clause))
+   in if Clause.simultaneous clause
+        then do
+          board <- State.get
+          Event.simultaneously . Event.together $ Event.asPartOf board DestructionCause.ByEffect (run (\effect -> applyOne effect <* Event.noteDeparted))
+          Settle.entryEffects settle (const True)
+          observeAction settle (Just resolving)
+          State.modify' Trigger.fileBoards
+        else run applyOne
+
 -- One step of applyClauseEffects' fold: `effect` run after `previous`, the
 -- instruction before it. Apart from the fold for CR 608.2e's loop
 -- (Parun.Engine.Resolve.Arms.Zones's forEach), which runs one action for
@@ -625,30 +648,35 @@ choosesAnyNumber effect =
           RemovalCount.All -> False
         _ -> False
 
--- CR 701.8a / 701.21a: does this instruction's action take permanents off the
--- battlefield through the destroy or the sacrifice funnel?
-destroysOrSacrifices :: Effect.Effect card ability -> Bool
-destroysOrSacrifices effect = case effect of
+-- CR 608.2f: does this instruction's action reach the destroy, the sacrifice or
+-- the MoveToZone funnel, each of which reads the board the action began on?
+readsOneBoard :: Effect.Effect card ability -> Bool
+readsOneBoard effect = case effect of
   Effect.Destroy {} -> True
+  Effect.MoveToZone {} -> True
   Effect.Sacrifice {} -> True
   Effect.PlayerSacrifices {} -> True
   _ -> False
 
 -- CR 608.2f: run `act`, a loop's one action over all its members, against the
--- one board it began on, where it destroys or sacrifices: each permanent's last
--- known information (CR 608.2h) and the replacements in force are the ones from
--- before any member's went. Any other action reads the live board. The Giant
+-- one board it began on, where it destroys, sacrifices or moves: each
+-- permanent's last known information (CR 608.2h), the replacements and entry
+-- prohibitions in force and the hosts an Aura may take are the ones from before
+-- any member's went. Any other action reads the live board. The Giant
 -- Albatross and Oath of Lim-Dûl scenarios ending neither-was-alone and
--- neither-attacker-was-alone prove it.
+-- neither-attacker-was-alone prove it, and for a move
+-- aura/cr-303-4f-retether-returns-rancor-beside-tattoo-ward and
+-- entry-restriction/cr-614-17a-show-and-tell-puts-a-land-in-beside-worms-of-the-earth.
 onOneBoard :: Effect.Effect card ability -> Game.Type.Game a -> Game.Type.Game a
 onOneBoard effect act
-  | destroysOrSacrifices effect = do
+  | readsOneBoard effect = do
       board <- State.get
       Event.asPartOf board DestructionCause.ByEffect act
   | otherwise = act
 
 -- CR 608.2f: the board the action now processed is judged on, for a sacrifice's
--- choices to agree with the funnel's (Event.sacrificeIn): the enclosing event's
+-- choices to agree with the funnel's (Event.sacrificeIn), and for a move's
+-- picks, hosts and entries (Arms.Zones.moveToZone): the enclosing event's
 -- where one is open (onOneBoard), else the live one. What the resolution has
 -- bound since is read live, a departed source's off the resolving object as
 -- bindAmountSlot writes it. A permanent the action already took is still
@@ -706,8 +734,9 @@ fallShort = State.modify' (\gs -> gs {GameState.bookkeeping = (GameState.bookkee
 --
 -- What is left are board fields an instruction writes whether or not it did
 -- anything, each skipped here by name, with the case proving it. CR 121.4's
--- drewFromEmpty, an attempted draw: the scenario "CR 121.4 Trade Route Envoy
--- drawing from an empty library puts on its counter". CR 607.2a's exiledWith
+-- drewFromEmpty, an attempted draw: a regression fence, since no card in
+-- data/cards/ hangs an "if you do" off a mandatory draw alone, and a "when you
+-- do" after one asks how many it drew (fellShort). CR 607.2a's exiledWith
 -- and CR 406.4's exilePiles, which applyEffectWith prunes after EVERY
 -- instruction while a card can leave exile off that road, so the prune of a
 -- stale key is no act: the scenarios "CR 118.12 Victimize after a token ceased
@@ -1870,7 +1899,8 @@ preventionRider chosen controller source kind obligation riderEffects =
             PreventionRider.controller = controller,
             PreventionRider.source = source,
             PreventionRider.kind = kind,
-            PreventionRider.obligation = obligation
+            PreventionRider.obligation = obligation,
+            PreventionRider.eachSource = False
           }
 
 -- CR 615.3: install one floating damage row, for a duration. Shared by
@@ -1980,6 +2010,8 @@ installDamageRow resolving targets slots controller source duration kind rewrite
                 -- CR 614.9's optional redirection (Blood of the Martyr); every
                 -- prevention opcode passes False.
                 optional
+                -- PreventionRider.eachSource, for the same reason as the rider.
+                False
             )
         active =
           ActiveReplacement.MkActiveReplacement
@@ -2258,7 +2290,7 @@ referentsOfReplacement :: ReplacementEffect.ReplacementEffect card ability effec
 referentsOfReplacement re = case re of
   ReplacementEffect.ZoneChangeR _ -> []
   ReplacementEffect.EntryR _ -> []
-  ReplacementEffect.DamageR (DamageR.MkDamageR pat rewrite _ _) ->
+  ReplacementEffect.DamageR (DamageR.MkDamageR pat rewrite _ _ _) ->
     Maybe.maybeToList (DamagePattern.whichSource pat)
       <> Maybe.mapMaybe Recipient.objectOf (Maybe.maybeToList (DamagePattern.whichRecipient pat) <> damageRewriteRecipients rewrite)
   ReplacementEffect.DestructionR _ -> []
@@ -3797,6 +3829,9 @@ acquireChoices copiedSpell acquisition mOriginal subject =
 -- asks where the spell was cast from, which is the subject's own history rather
 -- than a copiable choice. Parun.CopySpec's "CR 707.2 a flashed-back spell that
 -- becomes a copy of a Bolt" proves the disarm.
+--
+-- Unprinted: a spell printing jump-start and cast using it at another keyword's
+-- cost, whose record names that keyword alone (CandidateCost.permittedBy).
 rearmStackExile :: ObjectId.ObjectId -> PC.ProjectedCharacteristics -> Object.Object -> GameState.GameState -> GameState.GameState
 rearmStackExile subject copied obj gs =
   let armed r = ActiveReplacement.source r == subject && ActiveReplacement.effect r == Keyword.castFromGraveyardExile
@@ -4196,7 +4231,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
         -- draw can't choose an offered draw, nor one of more cards than a limit
         -- leaves. The drawers are the executing arm's own read.
         -- data/scenarios/cant-draw's "is not offered" scenarios prove both.
-        Effect.Draw (Draw.MkDraw ref quantity _ _) ->
+        Effect.Draw (Draw.MkDraw ref quantity _ _ _) ->
           let drawers = Slots.playerRefPlayers legal resolving source controller gs ref
               offered = maybe 1 (max 1 . Integer.toNaturalSaturating) (Quantity.evaluateFor viewOf context gs resolving source quantity)
            in not (Foldable.null drawers) && Foldable.all (\drawer -> PlayerEffect.prohibitsMore LimitedAct.Draw offered drawer gs) drawers
@@ -5632,7 +5667,10 @@ putFound settle resolving asOf siblings searcher under subject destination count
 attachFound :: Settle.Settle -> GameState.GameState -> Set.Set ObjectId.ObjectId -> PlayerId.PlayerId -> Maybe Recipient.Recipient -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural -> ObjectId.ObjectId -> Game.Type.Game [ObjectId.ObjectId]
 attachFound settle asOf siblings searcher host counters cardId = do
   gs <- State.get
-  case host >>= \h -> Attach.entryAttachmentFor searcher cardId h gs of
+  -- CR 608.2f: judged before any of the finds moved, as the offer was. The
+  -- scenario aura/cr-303-4f-bruna-puts-rancor-beside-tattoo-ward-onto-herself
+  -- proves it.
+  case Monad.mfilter (Attach.hostStands siblings gs) host >>= \h -> Attach.entryAttachmentFor searcher cardId h (Event.batchBoard cardId (Just asOf) gs) of
     Nothing
       | Set.member Subtype.Aura (Projection.subtypesOf cardId gs) -> pure []
       | otherwise -> putOntoBattlefield settle asOf siblings searcher TapState.Untapped counters cardId

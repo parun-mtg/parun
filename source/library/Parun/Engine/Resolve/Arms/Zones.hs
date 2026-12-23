@@ -222,7 +222,7 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
       -- reverse -- Nothing for a member that did not arrive.
       --
       -- CR 608.2f makes the whole sweep ONE event, so each member is judged
-      -- against `before` -- the board the batch began on -- and against
+      -- against `asOf` -- the board the event began on -- and against
       -- `sofar`, the members that have already arrived out of it. Threading a
       -- fold rather than a traverse is what carries those two: the funnel processes
       -- one member at a time, which is an implementation order CR 608.2f gives
@@ -231,33 +231,17 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
       -- front because a member still in its old zone is not on the battlefield
       -- for a sweep to find anyway; only an arrived one needs excluding.
       --
-      -- `sofar` is the half a test separates: Parun.AuraSpec's returned Aura and
-      -- Parun.CopySpec's reanimated Clone both fail without it. `before` is
-      -- threaded because CR 614.4 asks which effects existed before the BATCH,
-      -- but nothing in data/cards separates it from Nothing. Every
-      -- ReplacementEffect.ZoneChangeR there names a `whenDestination` of
-      -- Graveyard or Stack (rest-in-peace, leyline-of-the-void,
-      -- anafenza-the-foremost, yawgmoths-will, nexus-of-fate,
-      -- dire-fleet-daredevil, synthetic-stack-interdiction),
-      -- which no member of a batch moving ONTO THE BATTLEFIELD goes to, or the
-      -- Battlefield, which the entry loop asks on the live board instead
-      -- (Replacement.matchesPrinted).
-      -- The engine installs one row naming NO destination -- CR 702.34a's
-      -- exile, Parun.Engine.Keyword.castFromGraveyardExile -- which admits the
-      -- battlefield too. It separates nothing either: the five rules that
-      -- install it arm it onto an INSTANT OR SORCERY spell alone (CR 702.34a,
-      -- 702.133a and 702.196a say so outright; CR 702.127a's aftermath is
-      -- printed on a split card's instant and sorcery halves, and CR 702.180a's
-      -- harmonize on instants and sorceries), and no such spell is a
-      -- member of a batch entering the battlefield. A card whose ZoneChangeR
-      -- watched the battlefield and could match a member of such a batch would
-      -- separate them.
-      moveOne (under, putter) mAttack mBlocked frozen before (sofar, acc) (target, (position, above)) = do
-        hosted <- chosenHost (Maybe.fromMaybe controller under) frozen sofar target
+      -- `asOf` is the board the event began on: `before`, but for a batch that
+      -- is one part of a larger event (Common.onOneBoard, Common.applyClause),
+      -- whose earlier parts it does not show. What was in force there applies to
+      -- each member's entry though it has since gone, and what has arrived since
+      -- does not (CR 614.4, 614.17a).
+      moveOne (under, putter) mAttack mBlocked frozen before asOf (sofar, acc) (target, (position, above)) = do
+        hosted <- chosenHost (Maybe.fromMaybe controller under) frozen asOf sofar target
         mNew <- case hosted of
           -- CR 303.4g: nothing it may enchant, so the Aura stays where it is.
           Nothing -> pure Seq.empty
-          Just seed -> Event.changeZoneEnteringIn settle (Just before) sofar seed source target zone position frozen under putter
+          Just seed -> Event.changeZoneEnteringIn settle (Just asOf) sofar seed source target zone position frozen under putter
         -- CR 614.6: the move was cancelled, or the id was already gone (CR
         -- 603.7c). Nothing entered, so there is nothing to bind.
         Foldable.for_ mNew $ \newId -> do
@@ -341,7 +325,9 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
       -- card elsewhere discards the answer unused. Answers the
       -- funnel's seed, Nothing for CR 303.4g's "remains in its current zone",
       -- and Just Nothing for every move the rider does not narrow, which the
-      -- funnel seats itself. MINUS `sofar`, the funnel's own CR 608.2f exclusion.
+      -- funnel seats itself. Judged on `asOf`, before any member moved, MINUS
+      -- the members (Attach.hostStands), the funnel's own CR 608.2f reading:
+      -- Retether's ruling of 2007-02-01.
       -- Players are never admitted: the filter describes objects.
       --
       -- CR 303.4i's EntryHost.Specified narrows the same offer to the objects
@@ -352,9 +338,11 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
       --
       -- A transformed entry is judged on its back face (CR 712.11a,
       -- Attach.showingFace): Radiant Restraints enchants a player.
-      chosenHost mover riders sofar target = do
-        now <- State.gets (\g -> if EntryRiders.transformed riders then Attach.showingFace (fmap Face.name (Game.cardOf target g >>= Card.backFace)) target g else g)
-        let pick selection chooser hosts = case selection of
+      chosenHost mover riders asOf sofar target = do
+        live <- State.get
+        let board = Event.batchBoard target (Just asOf) live
+            now = if EntryRiders.transformed riders then Attach.showingFace (fmap Face.name (Game.cardOf target board >>= Card.backFace)) target board else board
+            pick selection chooser hosts = case selection of
               CardSelection.ByChoice
                 | Foldable.null hosts -> pure Nothing
                 | otherwise -> do
@@ -368,7 +356,7 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
                 Maybe.isNothing (EntryRiders.faceDown riders),
                 isAura || isEquipment = do
                   let offered = Attach.entryHostsFor mover target now
-                  admitted <- admits (filter (maybe True (\x -> Set.notMember x sofar) . Recipient.objectOf) offered)
+                  admitted <- admits (filter (Attach.hostStands sofar live) offered)
                   let hosts = filter (\x -> Set.member x admitted) offered
                   chosenOne <- pick selection chooser hosts
                   pure $ case chosenOne >>= \h -> Attach.entryAttachmentFor mover target h now of
@@ -410,6 +398,9 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
         -- it.
         declined <- State.gets (\gs -> Foldable.any (\lasting -> MoveDuration.hasHappened lasting resolving source legal controller gs) duration)
         Monad.unless declined $ do
+          -- CR 608.2f / 614.17a: a pick is offered by what could enter as the
+          -- event began (`asOf` below), the board the move is judged on.
+          eventBoard <- Common.actionBoard resolving source
           -- WHICH objects move, gathered first and moved second, so the CR 608.2d
           -- and CR 401.4 questions between the two steps are asked of the whole
           -- batch.
@@ -469,7 +460,7 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
               -- resolution can cause to be exiled (The Master, Multiplied), and
               -- a pick of what moves onto the battlefield only what can enter.
               offered
-                | zone == Zone.Battlefield = Common.Possible State.get (Common.canEnter resolving source controller legal entry)
+                | zone == Zone.Battlefield = Common.Possible State.get (\oid live -> Common.canEnter resolving source controller legal entry oid (Event.batchBoard oid (Just eventBoard) live))
                 | zone == Zone.Exile = Common.Possible State.get (Common.mayBeActedOn CausedAct.Exile resolving source controller)
                 | otherwise = Common.Present
           -- A move stating its origin finds only what is in that zone: Tinybones,
@@ -492,6 +483,9 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
           -- The batch's own board, read after CR 401.4's arrangement asks (which
           -- move nothing) and before any member does.
           before <- State.get
+          -- The board the event this batch is part of began on: `before`, or a
+          -- loop action's or simultaneous clause's (Common.onOneBoard).
+          asOf <- Common.actionBoard resolving source
           -- CR 701.40e's own three conditions, read off that same board; the
           -- `arrived` bind below is where the rule is applied and where the case
           -- for reading a rider here is written out.
@@ -593,7 +587,7 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
               | oneAtATime -> fmap Foldable.concat . Traversable.for arrivals $ \arrival -> do
                   now <- State.get
                   let riders = Common.freezeRiders (Slots.effectViewOf resolving source legal now) (chooseContext now) now resolving source entry
-                  fmap (reverse . snd) (Event.simultaneously (moveOne mover mAttack mBlocked riders now (Set.empty, []) arrival) <* Settle.entryEffects settle (const True))
+                  fmap (reverse . snd) (Event.simultaneously (moveOne mover mAttack mBlocked riders now now (Set.empty, []) arrival) <* Settle.entryEffects settle (const True))
               | otherwise -> do
                   -- CR 616.1 / 101.4c: the order the members' entries apply in.
                   ordered <-
@@ -601,7 +595,7 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
                       then Event.orderEntries under (Set.fromList (fmap fst arrivals)) (fmap fst arrivals)
                       else pure (fmap fst arrivals)
                   let inOrder = Maybe.mapMaybe (\oid -> fmap ((,) oid) (lookup oid arrivals)) ordered
-                  batch <- fmap (reverse . snd) (Event.simultaneously (Event.amongPending under (fmap fst arrivals) (Foldable.foldlM (moveOne mover mAttack mBlocked frozen before) (Set.empty, []) inOrder)))
+                  batch <- fmap (reverse . snd) (Event.simultaneously (Event.amongPending under (fmap fst arrivals) (Foldable.foldlM (moveOne mover mAttack mBlocked frozen before asOf) (Set.empty, []) inOrder)))
                   -- CR 613.7m: the members that entered the battlefield together
                   -- take their stamps in APNAP order, each seat choosing its own.
                   -- Not on the one-at-a-time road above, whose cards enter at
@@ -964,7 +958,7 @@ offerNotedCopy offerOutsideCopy resolving source controller legal offer = do
 -- Peace exiled is still "that card"; proven by
 -- ark-of-hunger-plays-a-milled-card-rest-in-peace-exiled.
 grantPlayFromExile :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GrantPlayFromExile.GrantPlayFromExile -> Game.Type.Game ()
-grantPlayFromExile resolving source controller legal (GrantPlayFromExile.MkGrantPlayFromExile duration player ref spending alternativeCost condition verb increase increaseUnless landEnters spellEnters upTo keywords zone) =
+grantPlayFromExile resolving source controller legal (GrantPlayFromExile.MkGrantPlayFromExile duration player ref spending alternativeCost condition verb increase increaseUnless landEnters spellEnters upTo keywords zone matching) =
   let inZone gs oid = maybe False (lies . Object.zone) (Map.lookup oid (GameState.objects gs))
       lies at = case zone of
         GrantZone.Exile -> at == Zone.Exile
@@ -1017,7 +1011,10 @@ grantPlayFromExile resolving source controller legal (GrantPlayFromExile.MkGrant
                           ExilePlayPermission.keywords = keywords,
                           -- CR 400.7h's "that effect": this resolution, the
                           -- one whose delayed entries the cast's spell finds.
-                          ExilePlayPermission.resolution = Just resolving
+                          ExilePlayPermission.resolution = Just resolving,
+                          -- CR 601.3e, carried unread: the spell it judges is
+                          -- proposed later (Parun.Engine.Cast.heldAdmits).
+                          ExilePlayPermission.matching = matching
                         }
                     -- CR 601.3: beside any permission the card already holds,
                     -- each grant being a permission of its own.
@@ -1666,7 +1663,7 @@ repeatIf applyLoopBody runSubgame resolving source controller legal chosen (Repe
   State.modify' (\gs -> gs {GameState.bookkeeping = (GameState.bookkeeping gs) {Bookkeeping.repeatPicks = outer}})
 
 draw :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Draw.Draw -> Game.Type.Game ()
-draw settle resolving source controller legal (Draw.MkDraw ref quantity mSlot mDrawers) = do
+draw settle resolving source controller legal (Draw.MkDraw ref quantity mSlot mDrawers mCounted) = do
   gs <- State.get
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
@@ -1691,8 +1688,9 @@ draw settle resolving source controller legal (Draw.MkDraw ref quantity mSlot mD
       drawers = filter (\x -> Map.member x instructed) (Game.apnapOrder gs)
   -- CR 121.2d: the active team's drawers in the order that team likes.
   let tallies = TurnRegisters.drawsThisTurn . GameState.turn
+      drewOf pid = Map.findWithDefault Seq.empty pid . tallies
   before <- State.gets tallies
-  drawn <- fmap Foldable.concat . Event.inDrawOrder drawers $ \pid -> do
+  drawn <- Event.inDrawOrder drawers $ \pid -> do
     -- CR 121.2a: the INSTRUCTION is its own replaceable event, and rule
     -- 616.1g settles it before any of the individual draws below -- so
     -- the count those draws run on is the one this loop leaves standing,
@@ -1702,12 +1700,21 @@ draw settle resolving source controller legal (Draw.MkDraw ref quantity mSlot mD
     -- re-reads the library top and the CR 104.3c empty-library loss is
     -- preserved; CR 614.11a: what a replacement queued in one draw's
     -- place lands before the next.
+    held <- State.gets (Seq.length . drewOf pid)
+    short <- State.gets (Bookkeeping.fellShort . GameState.bookkeeping)
     got <- Event.drawInstructionReturning settle DrawKind.Other Set.empty pid (Integer.toNaturalSaturating (Map.findWithDefault 0 pid instructed))
+    -- What this drawer really drew, a replacement's draws (CR 614.11a)
+    -- included: the growth of their own tally.
+    own <- State.gets (Seq.drop held . drewOf pid)
     -- CR 603.12: fewer cards drawn than the instruction named, against
     -- the count BEFORE any replacement -- The Royal Scions' 2019-10-04
     -- rulings, fewer than four does not trigger and five or more does.
-    Monad.when (List.genericLength got < Map.findWithDefault 0 pid instructed) Common.fallShort
-    pure got
+    -- An instruction a replacement made in a draw's place falls short of
+    -- its own number, not of this one: the scenario
+    -- royal-scions-judges-its-draws-apart-from-a-draw-a-replacement-made.
+    State.modify' (\g -> g {GameState.bookkeeping = (GameState.bookkeeping g) {Bookkeeping.fellShort = short}})
+    Monad.when (toInteger (Seq.length own) < Map.findWithDefault 0 pid instructed) Common.fallShort
+    pure (got, Foldable.toList own)
   -- CR 121.6c's "and reveal IT": the cards the draw put into a hand, for a later
   -- clause of this resolution to name (#1899). The ids are the ones the CR 400.7
   -- funnel ANSWERED -- the incarnation in the hand -- so a reader finds the card
@@ -1721,7 +1728,11 @@ draw settle resolving source controller legal (Draw.MkDraw ref quantity mSlot mD
   -- The one/many split is every other group binder's -- one card takes the
   -- SINGLE binding, which slotOne and every singular reader can see, and
   -- several take the group.
-  Common.bindObjects resolving mSlot drawn
+  Common.bindObjects resolving mSlot (Foldable.concatMap fst drawn)
+  -- CR 121.1 / 608.2c: the cards a later clause counts as "drawn this way",
+  -- which are not only the ones CR 121.6c lets it name:
+  -- docs/decisions/whose-draws-count-as-cards-drawn-this-way.md.
+  Common.bindObjects resolving mCounted (Foldable.concatMap snd drawn)
   -- CR 121.1 / 608.2c: the players who drew a card this way, read off the
   -- turn's draw tally, which a replacement's draws (CR 614.11a) write and a
   -- replaced draw (CR 614.6) does not: Cut a Deal's rulings, proved by

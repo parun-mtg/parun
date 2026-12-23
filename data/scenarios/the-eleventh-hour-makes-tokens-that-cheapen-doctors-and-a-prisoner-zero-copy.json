@@ -112,6 +112,17 @@
   "description": "CR 715.2b, 707.9b, 205.1a, 601.2f: The Eleventh Hour's chapter II makes a Food and a Human whose ability reduces Doctor spells, and chapter III makes a legendary Alien copy named Prisoner Zero",
   "timeline": [
     {
+      "do": {
+        "OrderTimestamps": [
+          "Food Token",
+          "Human Token"
+        ]
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
       "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",

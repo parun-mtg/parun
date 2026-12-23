@@ -502,7 +502,7 @@ spec s registry = Spec.describe s "Bot" $ do
             ("life on entry", Prompt.ChoosePayLifeOnEntry decider S.alice oid 2),
             ("exiled cards on entry", Prompt.ChoosePutExiledOnEntry decider S.alice oid 2),
             ("redirects", Prompt.ChooseRedirect decider S.alice oid other),
-            ("prevention riders", Prompt.ChoosePreventionRider decider S.alice oid other 3),
+            ("prevention riders", Prompt.ChoosePreventionRider decider S.alice oid (Set.singleton other) 3),
             ("optional preventions", Prompt.ChoosePrevention decider S.alice oid other (Recipient.ToPlayer S.bob) 3),
             ("repeats", Prompt.ChooseRepeat decider S.alice oid 1),
             ("riots", Prompt.ChooseRiot decider S.alice oid),

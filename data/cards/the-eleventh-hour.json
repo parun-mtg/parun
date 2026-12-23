@@ -95,6 +95,70 @@
                       {
                         "type": "Create",
                         "value": {
+                          "also": [
+                            {
+                              "card": {
+                                "faces": [
+                                  {
+                                    "colorIndicator": [
+                                      "White"
+                                    ],
+                                    "name": "Human Token",
+                                    "playerAbilities": [
+                                      {
+                                        "effect": {
+                                          "type": "ModifyCost",
+                                          "value": {
+                                            "change": {
+                                              "type": "Reduce",
+                                              "value": {
+                                                "amount": [
+                                                  {
+                                                    "type": "Generic",
+                                                    "value": 1
+                                                  }
+                                                ]
+                                              }
+                                            },
+                                            "matching": {
+                                              "type": "HasSubtype",
+                                              "value": "Doctor"
+                                            },
+                                            "subject": {
+                                              "type": "Spells"
+                                            }
+                                          }
+                                        },
+                                        "scope": {
+                                          "type": "You"
+                                        }
+                                      }
+                                    ],
+                                    "power": {
+                                      "type": "Literal",
+                                      "value": 1
+                                    },
+                                    "toughness": {
+                                      "type": "Literal",
+                                      "value": 1
+                                    },
+                                    "typeLine": {
+                                      "subtypes": [
+                                        "Human"
+                                      ],
+                                      "types": [
+                                        "Creature"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              },
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 1
+                              }
+                            }
+                          ],
                           "card": {
                             "faces": [
                               {
@@ -150,71 +214,6 @@
                                   ],
                                   "types": [
                                     "Artifact"
-                                  ]
-                                }
-                              }
-                            ]
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
-                          }
-                        }
-                      },
-                      {
-                        "type": "Create",
-                        "value": {
-                          "card": {
-                            "faces": [
-                              {
-                                "colorIndicator": [
-                                  "White"
-                                ],
-                                "name": "Human Token",
-                                "playerAbilities": [
-                                  {
-                                    "effect": {
-                                      "type": "ModifyCost",
-                                      "value": {
-                                        "change": {
-                                          "type": "Reduce",
-                                          "value": {
-                                            "amount": [
-                                              {
-                                                "type": "Generic",
-                                                "value": 1
-                                              }
-                                            ]
-                                          }
-                                        },
-                                        "matching": {
-                                          "type": "HasSubtype",
-                                          "value": "Doctor"
-                                        },
-                                        "subject": {
-                                          "type": "Spells"
-                                        }
-                                      }
-                                    },
-                                    "scope": {
-                                      "type": "You"
-                                    }
-                                  }
-                                ],
-                                "power": {
-                                  "type": "Literal",
-                                  "value": 1
-                                },
-                                "toughness": {
-                                  "type": "Literal",
-                                  "value": 1
-                                },
-                                "typeLine": {
-                                  "subtypes": [
-                                    "Human"
-                                  ],
-                                  "types": [
-                                    "Creature"
                                   ]
                                 }
                               }

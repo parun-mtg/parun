@@ -167,7 +167,7 @@
                       "value": "Vampire"
                     },
                     "pool": {
-                      "type": "Creatures"
+                      "type": "Permanents"
                     }
                   }
                 }

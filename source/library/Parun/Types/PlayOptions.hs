@@ -60,9 +60,10 @@ none = MkPlayOptions {seed = Nothing, first = Nothing, bots = Map.empty, goldfis
 bot :: (SearchBudget.SearchBudget, Weights.Weights)
 bot = (budget, Weights.neutral)
 
--- | The search bot's budget unless told otherwise: 2 samples, and 2 more of
--- the options leading, cut off as the next turn begins or after 40 prompts, a
--- budget a browser turn stays responsive at, making no mistakes, played out by
--- the tactical policy.
+-- | The search bot's budget unless told otherwise: 2 samples, cut off as the
+-- next turn begins or after 40 prompts, a budget a browser turn stays
+-- responsive at, making no mistakes, played out by the tactical policy. No
+-- further samples of the options leading, whose wait bought no clear gain at
+-- this cutoff (docs/calibration.md).
 budget :: SearchBudget.SearchBudget
-budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 0, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Tactical, SearchBudget.mistakes = 0, SearchBudget.margin = 1, SearchBudget.finals = 2, SearchBudget.method = SearchMethod.Flat}
+budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 0, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Tactical, SearchBudget.mistakes = 0, SearchBudget.margin = 1, SearchBudget.finals = 0, SearchBudget.method = SearchMethod.Flat}

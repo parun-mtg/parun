@@ -574,7 +574,7 @@ redirectRows :: GameState.GameState -> [(Maybe DamageKind.DamageKind, Maybe Reci
 redirectRows gs = do
   active <- StoredEffects.replacements (GameState.stored gs)
   case ActiveReplacement.effect active of
-    ReplacementEffect.DamageR (DamageR.MkDamageR pat (DamageRewrite.Redirect dest) _ _) -> pure (DamagePattern.whichKind pat, DamagePattern.whichRecipient pat, dest)
+    ReplacementEffect.DamageR (DamageR.MkDamageR pat (DamageRewrite.Redirect dest) _ _ _) -> pure (DamagePattern.whichKind pat, DamagePattern.whichRecipient pat, dest)
     _ -> []
 
 -- Every floating COUNTED redirection row, as (remaining, source side, destination,
@@ -584,7 +584,7 @@ countedRedirectRows :: GameState.GameState -> [(Natural.Natural, Maybe Recipient
 countedRedirectRows gs = do
   active <- StoredEffects.replacements (GameState.stored gs)
   case ActiveReplacement.effect active of
-    ReplacementEffect.DamageR (DamageR.MkDamageR pat (DamageRewrite.RedirectNext remaining dest) _ _) -> pure (remaining, DamagePattern.whichRecipient pat, dest, DamagePattern.whichSource pat)
+    ReplacementEffect.DamageR (DamageR.MkDamageR pat (DamageRewrite.RedirectNext remaining dest) _ _ _) -> pure (remaining, DamagePattern.whichRecipient pat, dest, DamagePattern.whichSource pat)
     _ -> []
 
 -- Aim Harm's Way at bob and choose `src` as CR 609.7a's source.
