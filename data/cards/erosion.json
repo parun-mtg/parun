@@ -69,10 +69,8 @@
                         "type": "Destroy",
                         "value": {
                           "ref": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "IsHostOfSource"
-                            }
+                            "type": "InSlot",
+                            "value": "thatHost"
                           },
                           "regenerability": "Regenerable"
                         }

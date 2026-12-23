@@ -92,16 +92,8 @@
                                 "value": 1
                               },
                               "whichPermanents": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Artifact"
-                                  },
-                                  {
-                                    "type": "IsHostOfSource"
-                                  }
-                                ]
+                                "type": "IsBound",
+                                "value": "thatHost"
                               }
                             }
                           }

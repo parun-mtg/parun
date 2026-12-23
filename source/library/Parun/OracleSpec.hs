@@ -515,6 +515,9 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     let hostController = TurnScope.PlayersTurn (PlayerRef.HolderOfBound Holder.Controller Hop.Host (SlotName.MkSlotName (Text.pack "self")))
     Spec.assertEq s (Just (Text.pack "At the beginning of the upkeep of enchanted creature's controller, that player draws a card.")) (Oracle.render (at upkeep hostController [draw (PlayerRef.InSlot thatPlayer) 1]))
     Spec.assertEq s (Just (Text.pack "At the beginning of the end step of enchanted creature's controller, Spark deals 1 damage to that player.")) (Oracle.render (at end hostController [damage [(thatPlayer, 1)]]))
+    -- Essence Flare's "that creature", the host as the step began.
+    let onHost = withFace (\f -> (typed [CardType.Enchantment] [Subtype.Aura] f) {Face.enchant = [TargetSlot.required Pool.Creatures Nothing], Face.triggeredAbilities = [triggered (TriggerCondition.StepBegins (StepBegins.MkStepBegins upkeep Nothing hostController)) [clause [Effect.Untap (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "thatHost")))]] []]})
+    Spec.assertEq s (Just (Text.pack "Enchant creature\nAt the beginning of the upkeep of enchanted creature's controller, untap that creature.")) (Oracle.render onHost)
 
   -- CR 508.3a / 509.3a / 510.2: the source's combat events, which can recur
   -- and so open with "Whenever", or "When" on a source that destroys itself

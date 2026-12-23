@@ -1476,6 +1476,28 @@ bearerRecord gs oid ability =
     (Map.keysSet (Slots.triggeredAbilitySlots ability))
     (maybe (foldMap LastKnown.record (Game.lastKnownOf oid gs)) Object.bindings (Game.lookupObject oid gs))
 
+-- CR 608.2k: what the bearer was attached to on `at`, the board its condition
+-- was read against, under Binding.attachedHost for an ability that reads it:
+-- Aggression's "that creature" stays the one the Aura was on as it triggered
+-- (its 2006-10-15 ruling).
+-- data/scenarios/aggression-moved-in-response-still-destroys-the-creature-it-was-on.json
+-- proves it. Bound unread it would be an object the ability refers to
+-- (arrivalsIfRead). `delayed` is the declarations its arms name.
+hostIfRead :: Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> GameState.GameState -> ObjectId.ObjectId -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Map.Map SlotName.SlotName Binding.Type.Binding
+hostIfRead delayed at bearer ability =
+  if maybe True (Set.member Binding.attachedHost) (slotsRead delayed ability)
+    then maybe Map.empty (\host -> Binding.setAttachedHost host Map.empty) (Game.hostWithLastKnown bearer at)
+    else Map.empty
+
+-- The slots an ability reads, those of the delayed abilities it arms included
+-- (CR 603.7c), or Nothing where the slot walk cannot tell the whole of the
+-- reads (Slots.deferredSlots).
+slotsRead :: Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Maybe (Set.Set SlotName.SlotName)
+slotsRead delayed ability =
+  let declared = Binding.delayedAsRead (TriggeredAbility.name ability) delayed
+      deferred = fmap Set.unions (traverse (Slots.deferredSlots declared) (Modal.allEffects (TriggeredAbility.modal ability)))
+   in fmap (Set.union (Map.keysSet (Slots.triggeredAbilitySlots ability))) deferred
+
 -- CR 609.7a: a Leaves trigger's CR 400.7e new objects, Binding.became and the
 -- Attached form's Binding.departedCard, kept only where the ability reads them.
 -- Rancor's and Journey to Eternity's "return it" refer to that card; Doomed
@@ -1514,13 +1536,10 @@ arrivalsIfRead delayed ability =
       bindsArrival condition =
         let slots = Set.union (Event.Binding.eventBindingSlots condition) (Event.Binding.eventBindingSlotsSometimes condition)
          in Foldable.any (\slot -> Set.member slot slots) arrivals
-      declared = Binding.delayedAsRead (TriggeredAbility.name ability) delayed
-      deferred = fmap Set.unions (traverse (Slots.deferredSlots declared) (Modal.allEffects (TriggeredAbility.modal ability)))
-   in case deferred of
-        Just armed
+   in case slotsRead delayed ability of
+        Just named
           | unnamed (TriggeredAbility.condition ability) ->
-              let named = Set.union armed (Map.keysSet (Slots.triggeredAbilitySlots ability))
-               in \bindings -> Foldable.foldr Map.delete bindings (filter (\x -> Set.notMember x named) arrivals)
+              \bindings -> Foldable.foldr Map.delete bindings (filter (\x -> Set.notMember x named) arrivals)
         _ -> id
 
 -- CR 805.4d: the players a step beginning triggers this ability once each for,
@@ -2634,6 +2653,12 @@ eventTriggersGiven scope standing events gs =
                   Set.member oid (GameState.battlefield before) ->
                     Maybe.fromMaybe sampled (Projection.controllerOf oid before)
               _ -> sampled
+            -- CR 603.10: the board before the event for a look-back condition,
+            -- the one after it for any other.
+            readAgainst cond =
+              Maybe.fromMaybe
+                (Match.gameAfter (LoggedEvent.group logged) gs)
+                (Monad.guard (looksBack cond) *> Map.lookup (LoggedEvent.group logged) (Snapshots.boardBeforeEvent (GameState.snapshots gs)))
             -- The bearer's own slot environment, so a condition naming a slot
             -- (a Bound TriggerCondition.ControlChanges) is read the same way here as it
             -- is for a CR 603.7 delayed entry. Empty for a bearer that has since
@@ -2669,7 +2694,7 @@ eventTriggersGiven scope standing events gs =
             -- CR 400.7d: an ability of a permanent may read what costs were
             -- paid for the spell it was, so the bearer's record rides on every
             -- ability it triggers, as what it devoured does (bearerRecord).
-            pend (cond, ab) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) (controllerFor cond) ab (Map.unions [bearerRecord gs oid ab, arrivalsIfRead (delayedAsTriggered board oid gs) ab (Event.Binding.eventBindingsOver board (Match.gameAfter (LoggedEvent.group logged) gs) gs (Map.lookup oid becameInGraveyard) becameInPublicZone oid (controllerFor cond) cond event)]) Nothing (Just (logged :| [])) (EventGroup.next (LoggedEvent.group logged)) (copiesIn (fmap snd abilities) ab) (delayedAsTriggered board oid gs) Nothing
+            pend (cond, ab) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) (controllerFor cond) ab (Map.unions [bearerRecord gs oid ab, arrivalsIfRead (delayedAsTriggered board oid gs) ab (Event.Binding.eventBindingsOver board (Match.gameAfter (LoggedEvent.group logged) gs) gs (Map.lookup oid becameInGraveyard) becameInPublicZone oid (controllerFor cond) cond event), hostIfRead (delayedAsTriggered board oid gs) (readAgainst cond) oid ab]) Nothing (Just (logged :| [])) (EventGroup.next (LoggedEvent.group logged)) (copiesIn (fmap snd abilities) ab) (delayedAsTriggered board oid gs) Nothing
             -- CR 603.2d: a permanent entering may make an ability of a
             -- permanent trigger additional times (Yarok, the Desecrated),
             -- whichever side of the move its condition names
@@ -3811,9 +3836,9 @@ stateTriggersOn given gs =
             -- instancesOnStack describes, written without ever needing an Ord on
             -- a triggered ability.
             armed (before, live) = 1 + Foldable.length (filter (live ==) before) > uncurry (instancesOnStack oid) live
-            -- CR 400.7d, the event scan's stamp above on this road too. A
-            -- fence: no state trigger in data/cards/ reads the record.
-            pend (ab, watched) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) ctrl ab (maybe id Binding.setBecame watched (bearerRecord gs oid ab)) Nothing Nothing (Bookkeeping.nextEventGroup (GameState.bookkeeping gs)) (copiesIn abilities ab) (Projection.delayedSnapshotOf oid gs) Nothing
+            -- CR 400.7d and 608.2k, the event scan's stamps above on this road
+            -- too. A fence: no state trigger in data/cards/ reads either.
+            pend (ab, watched) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) ctrl ab (maybe id Binding.setBecame watched (Map.union (bearerRecord gs oid ab) (hostIfRead (Projection.delayedSnapshotOf oid gs) gs oid ab))) Nothing Nothing (Bookkeeping.nextEventGroup (GameState.bookkeeping gs)) (copiesIn abilities ab) (Projection.delayedSnapshotOf oid gs) Nothing
             -- CR 603.2d: a state trigger triggers additional times like any other,
             -- on a permanent; CR 603.8 holds each back while any is on the stack.
             instances ab = if Set.member oid (GameState.battlefield gs) then 1 + PlayerEffect.additionalTriggers ctrl oid ab gs else 1

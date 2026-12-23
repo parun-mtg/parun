@@ -363,6 +363,9 @@ modalCountsOffend modal =
 --     ACTIVATION and every SPELL too, by rule 109.5's other sentences -- which is
 --     why the spell lint subtracts it on the read side rather than listing it
 --     here.
+--   * Binding.attachedHost: what the bearer was attached to as it triggered
+--     (Event.Trigger.hostIfRead), so Aggression's "that creature" stands once the
+--     Aura has moved.
 --   * Event.eventBindingSlots is the condition-SPECIFIC half -- CR 400.7e's
 --     `became`, CR 702.70a's `thatPlayer` -- and is the whole point of this
 --     lint. Event.eventBindingSlotsSometimes beside it, the slots that condition
@@ -382,7 +385,7 @@ modalCountsOffend modal =
 --     MODE's at a time, so a mode reading a slot only another mode declares is
 --     caught and so is a mode declaring a slot only another mode reads.
 --
--- The first bullet's three are what this passes to modalSlotsOffend as
+-- The first two bullets' four are what this passes to modalSlotsOffend as
 -- `abilityBound`: they are stamped for the ability, not for a mode, so every
 -- mode gets them.
 triggeredAbilityOffends :: TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
@@ -398,7 +401,7 @@ triggeredAbilityOffendsGiven armed inherited ability =
     armed
     ( Set.unions
         [ inherited,
-          Set.fromList [Binding.triggerSource, Binding.you, Binding.thisAbility],
+          Set.fromList [Binding.triggerSource, Binding.you, Binding.thisAbility, Binding.attachedHost],
           Event.eventBindingSlots (TriggeredAbility.condition ability),
           Event.eventBindingSlotsSometimes (TriggeredAbility.condition ability),
           Event.stateBindingSlots (TriggeredAbility.condition ability),

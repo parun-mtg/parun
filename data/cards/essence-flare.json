@@ -99,10 +99,8 @@
                             "value": 1
                           },
                           "ref": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "IsHostOfSource"
-                            }
+                            "type": "InSlot",
+                            "value": "thatHost"
                           }
                         }
                       }

@@ -86,54 +86,22 @@
               "permanent": {
                 "type": "Matching",
                 "value": {
-                  "type": "HasCardType",
-                  "value": "Creature"
-                }
-              }
-            }
-          },
-          "intervening": {
-            "type": "Compares",
-            "value": {
-              "comparison": "AtLeast",
-              "measured": {
-                "type": "Count",
-                "value": {
-                  "aggregation": {
-                    "type": "Members"
-                  },
-                  "filter": {
-                    "type": "And",
-                    "value": [
-                      {
-                        "type": "IsHostOfSource"
-                      },
-                      {
-                        "type": "DealtDamageTo",
-                        "value": {
-                          "party": {
-                            "type": "InSlot",
-                            "value": "thatDepartedPermanent"
-                          }
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "HasCardType",
+                      "value": "Creature"
+                    },
+                    {
+                      "type": "DealtDamageThisTurn",
+                      "value": {
+                        "by": {
+                          "type": "IsHostOfSource"
                         }
                       }
-                    ]
-                  },
-                  "scope": {
-                    "type": "InZone",
-                    "value": {
-                      "player": {
-                        "type": "Relative",
-                        "value": "AnyPlayer"
-                      },
-                      "zone": "Battlefield"
                     }
-                  }
+                  ]
                 }
-              },
-              "threshold": {
-                "type": "Literal",
-                "value": 1
               }
             }
           },
@@ -154,10 +122,8 @@
                             "value": 1
                           },
                           "ref": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "IsHostOfSource"
-                            }
+                            "type": "InSlot",
+                            "value": "thatHost"
                           }
                         }
                       }

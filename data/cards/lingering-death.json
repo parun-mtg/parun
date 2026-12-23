@@ -55,10 +55,8 @@
                         "type": "Sacrifice",
                         "value": {
                           "ref": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "IsHostOfSource"
-                            }
+                            "type": "InSlot",
+                            "value": "thatHost"
                           },
                           "sacrificer": "PermanentController"
                         }
