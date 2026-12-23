@@ -1,0 +1,108 @@
+{
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Demon of Fate's Design",
+      "label": "demon",
+      "ready": true
+     },
+     {
+      "card": "Glorious Anthem",
+      "label": "anthem"
+     },
+     {
+      "card": "Swamp",
+      "label": "s1",
+      "ready": true
+     },
+     {
+      "card": "Swamp",
+      "label": "s2",
+      "ready": true
+     },
+     {
+      "card": "Swamp",
+      "label": "s3",
+      "ready": true
+     }
+    ],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "description": "CR 602.2b / 608.2h: the sacrificed enchantment's mana value is Demon of Fate's Design's power bonus",
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$demon",
+     "ability": 0,
+     "mana": [
+      "$s1",
+      "$s2",
+      "$s3"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$demon",
+     "power": 9,
+     "toughness": 6
+    }
+   }
+  }
+ ]
+}

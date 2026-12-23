@@ -1,0 +1,137 @@
+{
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Glorious Anthem",
+      "label": "anthem"
+     },
+     {
+      "card": "Bad Moon",
+      "label": "moon"
+     },
+     {
+      "card": "Forest",
+      "label": "f1",
+      "ready": true
+     },
+     {
+      "card": "Forest",
+      "label": "f2",
+      "ready": true
+     },
+     {
+      "card": "Forest",
+      "label": "f3",
+      "ready": true
+     },
+     {
+      "card": "Forest",
+      "label": "f4",
+      "ready": true
+     },
+     {
+      "card": "Forest",
+      "label": "f5",
+      "ready": true
+     },
+     {
+      "card": "Forest",
+      "label": "f6",
+      "ready": true
+     },
+     {
+      "card": "Forest",
+      "label": "f7",
+      "ready": true
+     }
+    ],
+    "hand": [
+     {
+      "card": "Nyxborn Behemoth",
+      "label": "beh"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "description": "CR 601.2f: the total mana value of your noncreature enchantments comes off the generic cost",
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$beh",
+     "mana": [
+      "$f1",
+      "$f2",
+      "$f3",
+      "$f4",
+      "$f5",
+      "$f6",
+      "$f7"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Nyxborn Behemoth",
+     "count": 1,
+     "player": "alice",
+     "zone": "Battlefield"
+    }
+   }
+  }
+ ],
+ "note": "{10}{G}{G} less 3 + 2 is seven Forests."
+}
