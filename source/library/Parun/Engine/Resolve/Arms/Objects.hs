@@ -285,8 +285,19 @@ create settle resolving source controller legal chosen payload@(Create.MkCreate 
   -- 608.2f), so a batch-scoped "one or more creatures enter" fires once for the
   -- lot:
   -- data/scenarios/card-trigger/cr-603-7b-two-goblins-entering-at-once-spend-the-boon-once.json.
+  --
+  -- CR 614.5 / 616.1: and one action (Event.together), so a row reaching
+  -- several seats' tokens (Crafty Cutpurse) adds its one token once and is
+  -- ordered once, each investigate or "individually" round apart. The scenarios
+  -- quina-adds-one-frog-to-the-treasures-rankle-and-torbran-has-each-player-create
+  -- and
+  -- queen-allenal-adds-one-soldier-to-the-humans-slaughter-specialist-has-each-opponent-create
+  -- prove it.
   minted <- fmap Foldable.concat . Traversable.for rounds $ \round_ -> do
-    made <- Event.simultaneously . fmap Foldable.concat . Traversable.for round_ $ \(creating, kinds) ->
+    -- CR 508.4 / 509.4: the riders put the tokens into combat once the action's
+    -- have entered, so identical ones are still interchangeable as CR 613.7m
+    -- orders them.
+    made <- Event.simultaneously . Common.creatingIntoCombat mAttack mBlocked . Event.together . fmap Foldable.concat . Traversable.for round_ $ \(creating, kinds) ->
       -- CR 111: create the tokens under that player's control (CR 111.2)
       -- through the single funnel, every kind in the ONE call, so CR 614's
       -- token replacements get their one opportunity (CR 614.5):
@@ -294,9 +305,7 @@ create settle resolving source controller legal chosen payload@(Create.MkCreate 
       -- it. CR 110.5b: the funnel is handed the entry's tap state. CR 122.6's
       -- counters ride along through that rule's own door, so a counter
       -- replacement reaches them, in the counts freezeRiders settled above.
-      --
-      -- CR 508.4 / 509.4: the riders put them into combat once entered.
-      Common.creatingIntoCombat mAttack mBlocked (Event.createTokens settle creating (fmap (\(card, n) -> (card, Nothing, n)) kinds) shown (EntryRiders.tapped entry) (EntryRiders.counters frozen) mAttached (Common.resolvingMarks resolving gs))
+      Event.createTokens settle creating (fmap (\(card, n) -> (card, Nothing, n)) kinds) shown (EntryRiders.tapped entry) (EntryRiders.counters frozen) mAttached (Common.resolvingMarks resolving gs)
     -- CR 701.16a: each Clue asked for is one investigate by its creator, in
     -- APNAP order, so "investigate twice" is two. No scenario sees the count
     -- past the first: MTGJSON's cards reading "whenever you investigate" or
