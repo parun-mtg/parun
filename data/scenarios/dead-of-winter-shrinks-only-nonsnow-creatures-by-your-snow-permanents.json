@@ -1,0 +1,167 @@
+{
+  "description": "CR 205.4g, 608.2h, 704.5f: each nonsnow creature gets -X/-X for the snow permanents the caster controls",
+  "note": "X is 3: two snow lands and a snow creature of alice's, bob's snow land not counted. A 2/2 dies and a 5/5 is left 2/2; the snow creature keeps its size.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Snow-Covered Swamp",
+            "label": "s1",
+            "ready": true
+          },
+          {
+            "card": "Snow-Covered Swamp",
+            "label": "s2",
+            "ready": true
+          },
+          {
+            "card": "Boreal Druid",
+            "label": "druid",
+            "ready": true
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "bears",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Dead of Winter",
+            "label": "dow"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "manaPool": "BBB"
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Snow-Covered Swamp",
+            "label": "bs",
+            "ready": true
+          },
+          {
+            "card": "Pincer Spider",
+            "label": "spider",
+            "ready": true
+          },
+          {
+            "card": "Air Elemental",
+            "label": "air",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "do": {
+        "Cast": {
+          "object": "$dow",
+          "mana": [
+            null
+          ]
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "do": "Pass"
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "check": {
+        "PowerToughness": {
+          "object": "$druid",
+          "power": 1,
+          "toughness": 1
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "check": {
+        "Count": {
+          "card": "Grizzly Bears",
+          "count": 0,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "check": {
+        "Count": {
+          "card": "Pincer Spider",
+          "count": 0,
+          "player": "bob",
+          "zone": "Battlefield"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "check": {
+        "PowerToughness": {
+          "object": "$air",
+          "power": 1,
+          "toughness": 1
+        }
+      }
+    }
+  ]
+}
