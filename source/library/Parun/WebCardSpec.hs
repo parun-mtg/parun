@@ -1,0 +1,130 @@
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
+-- Covers Parun.Web.Card's sheet from real cards: the text it shows in each
+-- view, and the control switching them.
+module Parun.WebCardSpec where
+
+import qualified Data.Foldable as Foldable
+import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
+import qualified Data.Set as Set
+import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
+import qualified Parun.Codec.ObjectViewSpec as ObjectViewSpec
+import qualified Parun.Codec.PlayerViewSpec as PlayerViewSpec
+import qualified Parun.Engine.PlayerView as Engine.PlayerView
+import qualified Parun.Engine.Setup as Setup
+import qualified Parun.Play.Wording as Wording
+import qualified Parun.Registry as Registry
+import qualified Parun.Spec as Spec
+import qualified Parun.Support as S
+import qualified Parun.Types.Card as Card
+import qualified Parun.Types.ChangeWord as ChangeWord
+import qualified Parun.Types.Color as Color
+import qualified Parun.Types.Face as Face
+import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.Modification as Modification
+import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.RoomHalf as RoomHalf
+import qualified Parun.Types.TextWord as TextWord
+import qualified Parun.Web.Card as Web.Card
+import qualified Parun.Web.Html as Html
+import qualified Parun.Web.Side as Side
+
+-- | A card's sheet in its two views, and the control switching them.
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec s registry = Spec.describe s "WebCard" $ do
+  let table = Setup.emptyGame S.bothPlayers
+      -- The sheet of alice's permanent named, put into play after these other
+      -- permanents and changed by `change`, in the view picked, if any, and
+      -- pinned or previewed; with its reading.
+      sheetOf name others change pinned choice = do
+        printing <- S.printingOf s registry name
+        beside <- traverse (S.printingOf s registry) others
+        let card = Printing.card printing
+            (oid, gs) = S.addPermanent printing S.alice (Foldable.foldl' (\g p -> snd (S.addPermanent p S.alice g)) table beside)
+            view = Engine.PlayerView.viewFor S.alice (change oid gs)
+            lookUp n = Right (if Foldable.any ((== n) . Face.name) (Card.faces card) then Just card else Nothing) :: Either () (Maybe Card.Card)
+        o <- maybe (Spec.assertFailure s (name <> ": not in view")) pure (Wording.recalled view oid)
+        sides <- either (Spec.assertFailure s . show) pure (Web.Card.sidesOf lookUp o)
+        let reading = Web.Card.MkReading oid sides pinned choice
+        pure (reading, Web.Card.sheet Wording.unnamed Map.empty view o reading [] Just Nothing)
+      still _ = id
+      -- What the sheet says in a view, a list a side.
+      textsIn view = Maybe.mapMaybe (Side.textIn view) . Web.Card.sides
+      printedOf name = fmap (foldMap Text.lines . Face.oracleText) . Foldable.toList . Card.faces . Printing.card <$> S.printingOf s registry name
+      has needle html = Text.isInfixOf (Text.pack needle) (Html.toText html)
+      -- What tapping the view's button sends.
+      taps label html = do
+        path <- Html.search (\x -> let t = Html.toText x in Text.isPrefixOf (Text.pack "<button") t && Text.isSuffixOf (Text.pack (">" <> label <> "</button>")) t) html
+        Html.handler (Text.pack "click") path html
+      pressed label = has ("aria-pressed=\"true\">" <> label <> "</button>")
+      note = "this text may be out of date"
+
+  Spec.it s "CR 612.1 Sleight of Mind on Paladin en-Vec changes the rendered text alone" $ do
+    let sleight oid = S.withEffect oid (Modification.ChangeWord (ChangeWord.MkChangeWord (TextWord.ColorWord Color.Black) (TextWord.ColorWord Color.Green)))
+    paladin <- printedOf "Paladin en-Vec"
+    (reading, html) <- sheetOf "Paladin en-Vec" [] sleight True Nothing
+    Spec.assertEqWith s "Oracle" (textsIn Side.MkOracle reading) paladin
+    Spec.assertEqWith s "Rendered" (textsIn Side.MkRendered reading) [[Text.pack "First strike", Text.pack "Protection from red and from green"]]
+    Spec.assertBool s (pressed "Rendered" html && has "<p>Protection from red and from green</p>" html) "opens rendered"
+    (_, picked) <- sheetOf "Paladin en-Vec" [] sleight True (Just Side.MkOracle)
+    Spec.assertBool s (pressed "Oracle" picked && has "<p>First strike, protection from black and from red" picked && not (has "<p>Protection from" picked)) "picked, the Oracle text"
+    Spec.assertBool s (not (has note picked)) "no note"
+
+  Spec.it s "CR 613.1f Humility strips Serra Angel's rendered text and not its Oracle text" $ do
+    angel <- printedOf "Serra Angel"
+    (reading, html) <- sheetOf "Serra Angel" ["Humility"] still True Nothing
+    Spec.assertEqWith s "Oracle" (textsIn Side.MkOracle reading) angel
+    Spec.assertEqWith s "Rendered" (textsIn Side.MkRendered reading) [[Text.pack "It has no abilities."]]
+    Spec.assertBool s (pressed "Rendered" html && has "It has no abilities." html) "opens rendered"
+
+  Spec.it s "an unchanged creature opens on its Oracle text, its abilities rendered beside it" $ do
+    (reading, html) <- sheetOf "Serra Angel" [] still True Nothing
+    Spec.assertEqWith s "Rendered" (textsIn Side.MkRendered reading) [[Text.pack "Flying", Text.pack "Vigilance"]]
+    Spec.assertBool s (pressed "Oracle" html && not (has note html)) "opens on Oracle"
+    Spec.assertEqWith s "each button sends its view" (taps "Oracle" html, taps "Rendered" html) (Just (Just Side.MkOracle), Just (Just Side.MkRendered))
+
+  Spec.it s "a preview has no control and shows what the sheet opens on" $ do
+    (_, plain) <- sheetOf "Serra Angel" [] still False Nothing
+    (_, stripped) <- sheetOf "Serra Angel" ["Humility"] still False Nothing
+    Spec.assertBool s (not (has "aria-pressed" plain) && has "Flying" plain) "Oracle"
+    Spec.assertBool s (not (has "aria-pressed" stripped) && has "It has no abilities." stripped) "Rendered"
+
+  Spec.it s "an ability the renderer can't word is a note in the rendered view, and the Oracle text once changed has its own" $ do
+    ghoul <- printedOf "Abattoir Ghoul"
+    let unworded = Text.pack "It has abilities this can't word yet."
+    (unchanged, plain) <- sheetOf "Abattoir Ghoul" [] still True Nothing
+    Spec.assertEqWith s "unchanged" (textsIn Side.MkRendered unchanged) [[Text.pack "First strike", unworded]]
+    Spec.assertBool s (pressed "Oracle" plain && not (has note plain)) "unchanged, opens on Oracle"
+    (flying, html) <- sheetOf "Abattoir Ghoul" ["Levitation"] still True Nothing
+    Spec.assertEqWith s "Rendered" (textsIn Side.MkRendered flying) [[Text.pack "First strike", Text.pack "Flying", unworded]]
+    Spec.assertEqWith s "Oracle" (textsIn Side.MkOracle flying) ghoul
+    Spec.assertBool s (pressed "Oracle" html && has note html) "opens on Oracle under the note"
+    (_, preview) <- sheetOf "Abattoir Ghoul" ["Levitation"] still False Nothing
+    Spec.assertBool s (has note preview) "the preview has the note"
+    (_, picked) <- sheetOf "Abattoir Ghoul" ["Levitation"] still True (Just Side.MkRendered)
+    Spec.assertBool s (pressed "Rendered" picked && not (has note picked)) "rendered, no such note"
+
+  Spec.it s "the choice covers both faces of a double-faced card, the other rendered from its card data" $ do
+    faces <- printedOf "Delver of Secrets"
+    (reading, _) <- sheetOf "Delver of Secrets" ["Humility"] still True Nothing
+    Spec.assertEqWith s "Oracle" (textsIn Side.MkOracle reading) faces
+    Spec.assertEqWith s "Rendered" (drop 1 (textsIn Side.MkRendered reading)) [[Text.pack "Flying"]]
+    Spec.assertEqWith s "the face it has" (take 1 (textsIn Side.MkRendered reading)) [[Text.pack "It has no abilities."]]
+
+  Spec.it s "CR 709.5 a Room's open doors read apart in Oracle text, and as one once their abilities change" $ do
+    doors <- printedOf "Bottomless Pool"
+    let open oid gs = gs {GameState.objects = Map.adjust (\o -> o {Object.unlockedHalves = Set.fromList [RoomHalf.LeftHalf, RoomHalf.RightHalf]}) oid (GameState.objects gs)}
+    (reading, html) <- sheetOf "Bottomless Pool" ["Opalescence", "Humility"] open True Nothing
+    Spec.assertEqWith s "Oracle" (textsIn Side.MkOracle reading) doors
+    Spec.assertEqWith s "Rendered" (textsIn Side.MkRendered reading) [[Text.pack "It has no abilities."]]
+    Spec.assertBool s (pressed "Rendered" html) "opens rendered"
+
+  Spec.it s "CR 114.3 an object with no Oracle text has no control, whatever was picked" $ do
+    let reading = Web.Card.MkReading (ObjectId.MkObjectId 5) (Web.Card.unprinted [Text.pack "Flying"]) True (Just Side.MkOracle)
+        html = Web.Card.sheet Wording.unnamed Map.empty PlayerViewSpec.testView ObjectViewSpec.hidden reading [] Just Nothing
+    Spec.assertBool s (has "<p>Flying</p>" html && not (has "aria-pressed" html)) "its text alone"

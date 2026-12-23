@@ -8,6 +8,14 @@ import qualified Data.Text as Text
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Face as Face
 
+-- | A text the reader may have a sheet show.
+data View
+  = -- | The Oracle text (CR 108.1), which no effect changes.
+    MkOracle
+  | -- | The renderer's wording (Parun.Oracle) of the abilities it has now.
+    MkRendered
+  deriving (Bounded, Enum, Eq, Show)
+
 -- | How a face stands to the object now.
 data Standing
   = -- | The object has it, or is read by its name.
@@ -26,7 +34,20 @@ data Side = MkSide
     -- | The printed face, where card data prints one.
     face :: Maybe (Face.Face Card.Card),
     standing :: Standing,
-    -- | Its Oracle text, a line each, as Parun.Web.Card's oracle words it.
-    text :: [Text.Text]
+    -- | What it says in each view (textIn), a line each; Nothing where that
+    -- view leaves it out. Each is worked out only when read.
+    oracle :: Maybe [Text.Text],
+    rendered :: Maybe [Text.Text],
+    -- | The view that says what it is now, before the reader picks one.
+    opening :: View,
+    -- | Whether its abilities have changed and the renderer can't word them
+    -- all, so `opening` is Oracle text that may be out of date.
+    outOfDate :: Bool
   }
   deriving (Eq, Show)
+
+-- | What the side says in the view, where the view has it.
+textIn :: View -> Side -> Maybe [Text.Text]
+textIn view = case view of
+  MkOracle -> oracle
+  MkRendered -> rendered

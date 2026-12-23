@@ -523,7 +523,7 @@ sheet :: Naming.Naming -> Frame -> Card.Reading -> Maybe (Html.Html Event)
 sheet naming frame r = do
   b <- board frame
   o <- Wording.recalled b (Card.object r)
-  pure (Card.sheet naming (written frame) b o r [] (MkTable Web.Question.MkClose))
+  pure (Card.sheet naming (written frame) b o r [] (MkTable . Web.Question.MkSwitch) (MkTable Web.Question.MkClose))
 
 -- | The replays screen, laid out as the Decks screen is: its heading, the
 -- games finished here and the scenarios as tabs, then the list shown.

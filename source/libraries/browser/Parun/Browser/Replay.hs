@@ -152,7 +152,7 @@ viewer page moved registry name played scenario given = do
             readingOf object pinned = do
               board <- Web.Replay.board frame
               o <- Wording.recalled board object
-              pure (Web.Card.MkReading object (either (Web.Card.unprinted . pure . Text.pack . Exception.displayException) id (Web.Card.sidesOf lookUp o)) pinned)
+              pure (Web.Card.MkReading object (either (Web.Card.unprinted . pure . Text.pack . Exception.displayException) id (Web.Card.sidesOf lookUp o)) pinned Nothing)
             held = maybe False Web.Card.pinned reading
         case tapped of
           Screen.MkReplay event -> case event of
@@ -167,6 +167,7 @@ viewer page moved registry name played scenario given = do
             Web.Replay.MkTable (Web.Question.MkRead object) -> go playing at stop viewing (Foldable.asum [readingOf object True, reading])
             Web.Replay.MkTable (Web.Question.MkPeek object) | not held -> go playing at stop viewing (Foldable.asum [readingOf object False, reading])
             Web.Replay.MkTable Web.Question.MkUnpeek | not held -> go playing at stop viewing Nothing
+            Web.Replay.MkTable (Web.Question.MkSwitch v) -> go playing at stop viewing (fmap (\r -> r {Web.Card.choice = Just v}) reading)
             Web.Replay.MkTable Web.Question.MkClose -> go playing at stop viewing Nothing
             Web.Replay.MkDownload k -> Foldable.traverse_ (downloadPlayed k) played >> go playing at stop viewing reading
             Web.Replay.MkBranch -> pure (MkPlayOn at viewing)
