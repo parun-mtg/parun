@@ -79,7 +79,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 122.1: {3} puts a charge counter on Jinxed Choker or removes one, the mode chosen on activation",
+  "description": "CR 122.1, 608.2d: {3} puts a charge counter on Jinxed Choker or removes one, chosen as the ability resolves",
   "timeline": [
     {
       "do": {
@@ -93,20 +93,29 @@
       "turn": 1
     },
     {
-      "do": {
-        "Answer": {
-          "prompt": "ChooseModes",
-          "with": [
-            0
-          ]
+      "check": {
+        "View": {
+          "is": [],
+          "of": "Asked"
         }
       },
-      "player": "alice",
+      "player": "bob",
       "step": "PrecombatMain",
       "turn": 1
     },
     {
       "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseClause",
+          "with": 0
+        }
+      },
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
@@ -138,20 +147,18 @@
       "turn": 1
     },
     {
-      "do": {
-        "Answer": {
-          "prompt": "ChooseModes",
-          "with": [
-            1
-          ]
-        }
-      },
+      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
     },
     {
-      "do": "Pass",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseClause",
+          "with": 1
+        }
+      },
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1

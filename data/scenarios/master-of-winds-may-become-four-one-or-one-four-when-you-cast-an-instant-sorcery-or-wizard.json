@@ -100,7 +100,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.5, 611.2a, 613.4b: Master of Winds may set its base power and toughness to 4/1 or 1/4 until end of turn as its controller casts an instant, sorcery or Wizard spell, and not for a non-Wizard creature spell",
+  "description": "CR 603.5, 608.2d, 611.2a, 613.4b: Master of Winds may set its base power and toughness to 4/1 or 1/4 until end of turn as its controller casts an instant, sorcery or Wizard spell, chosen as the trigger resolves, and not for a non-Wizard creature spell",
   "timeline": [
     {
       "turn": 1,
@@ -162,20 +162,18 @@
       "turn": 1,
       "step": "PrecombatMain",
       "player": "alice",
-      "do": {
-        "Answer": {
-          "prompt": "ChooseModes",
-          "with": [
-            0
-          ]
-        }
-      }
+      "do": "Pass"
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseClause",
+          "with": 0
+        }
+      },
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
       "turn": 1,
@@ -206,20 +204,18 @@
       "turn": 1,
       "step": "PrecombatMain",
       "player": "alice",
-      "do": {
-        "Answer": {
-          "prompt": "ChooseModes",
-          "with": [
-            1
-          ]
-        }
-      }
+      "do": "Pass"
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseClause",
+          "with": 1
+        }
+      },
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
       "turn": 1,
@@ -250,18 +246,18 @@
       "turn": 1,
       "step": "PrecombatMain",
       "player": "alice",
-      "do": {
-        "Answer": {
-          "prompt": "ChooseModes",
-          "with": []
-        }
-      }
+      "do": "Pass"
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseClause",
+          "with": null
+        }
+      },
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
       "turn": 1,

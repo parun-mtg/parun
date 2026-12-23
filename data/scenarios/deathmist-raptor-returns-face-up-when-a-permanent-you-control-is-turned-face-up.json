@@ -100,7 +100,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Whenever a permanent you control is turned face up, you may return Deathmist Raptor from your graveyard to the battlefield face up",
+  "description": "CR 603.5, 608.2d: Whenever a permanent you control is turned face up, you may return Deathmist Raptor from your graveyard to the battlefield face up, chosen as the trigger resolves",
   "note": "Alice turns her face-down Abzan Guide up; she chooses the face-up return and Raptor arrives as a 3/3 with deathtouch.",
   "timeline": [
     {
@@ -121,28 +121,18 @@
       "turn": 1
     },
     {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "do": {
         "Answer": {
-          "prompt": "ChooseModes",
-          "with": [
-            0
-          ]
+          "prompt": "ChooseClause",
+          "with": 0
         }
       },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "ChooseOptional": "Exercises"
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
