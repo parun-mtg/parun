@@ -109,10 +109,8 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ChooseAnyNumberOfPermanents",
-          "with": [
-            "$emp"
-          ]
+          "prompt": "ChoosePermanent",
+          "with": "$emp"
         }
       },
       "player": "bob",

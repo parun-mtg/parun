@@ -1,6 +1,6 @@
 {
   "description": "CR 608.2d / 701.21a: Mythos of Snapdax cast without {B}{R} has each player choose an artifact, a creature, an enchantment and a planeswalker they control, then sacrifice the rest of their nonland permanents",
-  "note": "alice keeps Savannah Lions and bob, choosing for himself, keeps Hill Giant; Grizzly Bears and Craw Wurm are sacrificed, and bob's lone artifact and his land stay.",
+  "note": "alice keeps Savannah Lions and bob, choosing for himself, keeps Hill Giant; Grizzly Bears and Craw Wurm are sacrificed. Bob's artifact, creature and enchantment lands can't be chosen and aren't sacrificed (ruling, 2020-04-17), so his lone artifact and lone enchantment stay unasked.",
   "board": {
     "active": "alice",
     "step": "PrecombatMain",
@@ -76,9 +76,20 @@
             "ready": true
           },
           {
-            "card": "Forest",
-            "label": "forest",
-            "ready": true
+            "card": "Seat of the Synod",
+            "label": "seat"
+          },
+          {
+            "card": "Dryad Arbor",
+            "label": "arbor"
+          },
+          {
+            "card": "Glorious Anthem",
+            "label": "anthem"
+          },
+          {
+            "card": "Urza's Saga",
+            "label": "saga"
           }
         ],
         "library": [
@@ -147,6 +158,17 @@
         "Answer": {
           "prompt": "ChoosePermanent",
           "with": "$lions"
+        }
+      }
+    },
+    {
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "refuse": {
+        "Answer": {
+          "prompt": "ChoosePermanent",
+          "with": "$arbor"
         }
       }
     },
@@ -268,7 +290,46 @@
       "turn": 1,
       "check": {
         "Count": {
-          "card": "Forest",
+          "card": "Glorious Anthem",
+          "count": 1,
+          "player": "bob",
+          "zone": "Battlefield"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "check": {
+        "Count": {
+          "card": "Seat of the Synod",
+          "count": 1,
+          "player": "bob",
+          "zone": "Battlefield"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "check": {
+        "Count": {
+          "card": "Dryad Arbor",
+          "count": 1,
+          "player": "bob",
+          "zone": "Battlefield"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "check": {
+        "Count": {
+          "card": "Urza's Saga",
           "count": 1,
           "player": "bob",
           "zone": "Battlefield"

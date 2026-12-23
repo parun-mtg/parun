@@ -1,6 +1,6 @@
 {
   "description": "CR 608.2d / 701.21a: Mythos of Snapdax cast with {B}{R} has its controller make every player's choice before each sacrifices the rest",
-  "note": "The board of the scenario without {B}{R}: alice is asked both times and keeps Craw Wurm for bob, so his Hill Giant is sacrificed.",
+  "note": "The board of the scenario without {B}{R}: alice is asked both times and keeps Craw Wurm for bob, so his Hill Giant is sacrificed. His artifact, creature and enchantment lands can't be chosen.",
   "board": {
     "active": "alice",
     "step": "PrecombatMain",
@@ -76,9 +76,20 @@
             "ready": true
           },
           {
-            "card": "Forest",
-            "label": "forest",
-            "ready": true
+            "card": "Seat of the Synod",
+            "label": "seat"
+          },
+          {
+            "card": "Dryad Arbor",
+            "label": "arbor"
+          },
+          {
+            "card": "Glorious Anthem",
+            "label": "anthem"
+          },
+          {
+            "card": "Urza's Saga",
+            "label": "saga"
           }
         ],
         "library": [
@@ -126,6 +137,17 @@
         "Answer": {
           "prompt": "ChoosePermanent",
           "with": "$lions"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "refuse": {
+        "Answer": {
+          "prompt": "ChoosePermanent",
+          "with": "$arbor"
         }
       }
     },
@@ -235,6 +257,58 @@
       "check": {
         "Count": {
           "card": "Mind Stone",
+          "count": 1,
+          "player": "bob",
+          "zone": "Battlefield"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "check": {
+        "Count": {
+          "card": "Glorious Anthem",
+          "count": 1,
+          "player": "bob",
+          "zone": "Battlefield"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "check": {
+        "Count": {
+          "card": "Seat of the Synod",
+          "count": 1,
+          "player": "bob",
+          "zone": "Battlefield"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "check": {
+        "Count": {
+          "card": "Dryad Arbor",
+          "count": 1,
+          "player": "bob",
+          "zone": "Battlefield"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "check": {
+        "Count": {
+          "card": "Urza's Saga",
           "count": 1,
           "player": "bob",
           "zone": "Battlefield"

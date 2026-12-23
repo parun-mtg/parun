@@ -65,7 +65,7 @@
                           "value": "target"
                         },
                         "count": {
-                          "type": "UpTo",
+                          "type": "Exactly",
                           "value": {
                             "type": "InSlot",
                             "value": "number"
