@@ -6406,8 +6406,8 @@ effectFilters effect = case effect of
   -- resolution's slots (Fatal Grudge).
   Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ who f also quantity _ _) -> unframed (Foldable.toList who) <> fmap ((,) SlotPoolFramed) (f : also) <> frame Unframed (quantityFilters quantity)
   -- Unframed: rule 701.38b's listed choices are judged against each candidate
-  -- on the battlefield, which is neither an attach destination nor a target
-  -- slot.
+  -- on the battlefield or in a graveyard, which is neither an attach
+  -- destination nor a target slot.
   Effect.Bid bid -> frame Unframed (quantityFilters (Bid.opening bid))
   Effect.Vote (Vote.MkVote _ choices _ _) -> case choices of
     VoteChoices.Objects objects -> unframed [VoteObjects.filter objects]

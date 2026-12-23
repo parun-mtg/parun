@@ -213,6 +213,7 @@ import qualified Parun.Types.VoteObjects as VoteObjects
 import qualified Parun.Types.VotePlayers as VotePlayers
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZonePair as ZonePair
+import qualified Parun.Types.ZoneScope as ZoneScope
 
 moveToZone :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> MoveToZone.MoveToZone (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
 moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZone ref zone entry mSlot origin placement duration shuffled) =
@@ -2904,12 +2905,11 @@ pickSacrifices resolving source controller legal (PlayerSacrifices.MkPlayerSacri
 -- tied for most votes at one slot (Council's Judgment's exile), or one tally
 -- per word for the clause each word is connected to (Plea for Power).
 --
--- An object vote's listed choices are swept ONCE, off the board as the vote
--- begins, so every voter chooses from the same list -- rule 701.38a votes "for
--- one choice from a list", singular -- less what lies outside their own range
--- (CR 801.5a). Through battlefieldMatching, so the sweep
--- reads the projection and a permanent that is a copy of something is judged
--- by the characteristics it copied.
+-- An object vote's listed choices are swept ONCE, as the vote begins, so every
+-- voter chooses from the same list -- rule 701.38a votes "for one choice from a
+-- list", singular -- less what lies outside their own range (CR 801.5a). Both
+-- sweeps read the projection, so a permanent that is a copy of something is
+-- judged by the characteristics it copied.
 --
 -- Nothing on the board changes while the seats vote, so the decider, the
 -- candidate list and rule 701.38d's ballot counts are all read off this one
@@ -2978,7 +2978,10 @@ vote resolving source controller legal (Vote.MkVote starter choices secret upToO
         pure (fmap fst ballots)
   case choices of
     VoteChoices.Objects objects -> do
-      let candidates = Slots.battlefieldMatching legal resolving controller source gs (VoteObjects.filter objects)
+      let -- CR 109.2 / 109.2a: the battlefield, or the graveyards the text names.
+          candidates = case VoteObjects.graveyards objects of
+            Nothing -> Slots.battlefieldMatching legal resolving controller source gs (VoteObjects.filter objects)
+            Just scope -> Common.graveyardCards (Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)) legal source controller gs (ZoneScope.Scoped scope) (VoteObjects.filter objects)
           grants = Projection.controlGrants gs
           -- CR 801.5a: each voter's share of the list is what lies in their
           -- own range as well, a voter left with none casting no ballot (CR
@@ -3005,7 +3008,7 @@ vote resolving source controller legal (Vote.MkVote starter choices secret upToO
           State.modify' (Common.overHolderBindings resolving (Map.adjust (\binding -> binding {Binding.Type.perMember = Just tallies}) (VoteObjects.slot objects)))
     -- CR 701.38b's words. No sweep and no empty case: the listed choices are
     -- printed on the card, so the list cannot come up empty the way a
-    -- battlefield sweep can.
+    -- sweep can.
     VoteChoices.Words voteWords -> do
       let offered = fmap BallotChoice.ForWord (NonEmpty.toList voteWords)
       ballots <- cast (\x -> ballotAmong x offered)
