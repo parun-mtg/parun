@@ -35,6 +35,10 @@
           {
             "card": "Grizzly Bears",
             "label": "bears"
+          },
+          {
+            "card": "Hill Giant",
+            "label": "giant"
           }
         ],
         "name": "bob"
@@ -43,7 +47,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 113.10b / 702.16i Cephalid Snitch takes protection from black alone out of protection from each of two colors",
-  "note": "Earnest Fellowship gives the white and black Tidehollow Sculler protection from white and protection from black, two abilities. The Snitch takes the second: Swords to Plowshares still can't target it, and Disfigure, refused before, kills it. The Bears keep each refused target a real choice.",
+  "note": "Earnest Fellowship gives the white and black Tidehollow Sculler protection from white and protection from black, two abilities. The Snitch takes the second: Swords to Plowshares still can't target it, and Disfigure, refused before, kills it. The other creatures keep each refused target a real choice.",
   "timeline": [
     {
       "player": "alice",

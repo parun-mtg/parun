@@ -11,15 +11,15 @@
         ],
         "hand": [
           {
-            "card": "Doom Blade",
-            "label": "blade"
+            "card": "Vendetta",
+            "label": "vendetta"
           },
           {
             "card": "Lightning Bolt",
             "label": "bolt"
           }
         ],
-        "manaPool": "BBR",
+        "manaPool": "BR",
         "name": "alice"
       },
       {
@@ -32,6 +32,10 @@
             "attached": "bears",
             "card": "Commander's Plate",
             "label": "plate"
+          },
+          {
+            "card": "Hill Giant",
+            "label": "giant"
           }
         ],
         "command": [
@@ -47,13 +51,13 @@
     "step": "PrecombatMain"
   },
   "description": "CR 113.10b / 702.16i Cephalid Snitch takes protection from black alone from a creature equipped with Commander's Plate",
-  "note": "Under a mono-blue commander the Bears have protection from white, black, red and green, so the blue Snitch can target them. Lightning Bolt still can't, and Doom Blade, refused before, kills them.",
+  "note": "Under a mono-blue commander the Bears have protection from white, black, red and green, so the blue Snitch can target them. Lightning Bolt still can't, and Vendetta, refused before, kills them. The other creatures keep each refused target a real choice.",
   "timeline": [
     {
       "player": "alice",
       "refuse": {
         "Cast": {
-          "object": "$blade",
+          "object": "$vendetta",
           "targets": [
             "$bears"
           ]
@@ -97,7 +101,7 @@
     {
       "do": {
         "Cast": {
-          "object": "$blade",
+          "object": "$vendetta",
           "targets": [
             "$bears"
           ]
