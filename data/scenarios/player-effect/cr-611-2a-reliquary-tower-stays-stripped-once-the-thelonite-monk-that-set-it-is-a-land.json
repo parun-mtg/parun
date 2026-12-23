@@ -104,7 +104,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 611.2a / 305.7: Reliquary Tower, made a Forest by Thelonite Monk, still gives no maximum hand size after Song of the Dryads makes the Monk a Forest",
+  "description": "CR 611.2a / 305.7: Reliquary Tower, made a Forest by Thelonite Monk, stays without its ability after Song of the Dryads makes the Monk a Forest",
   "note": "The Monk's effect lasts indefinitely, whatever becomes of the Monk. Bob draws to eight on his turn and discards to seven.",
   "timeline": [
     {
