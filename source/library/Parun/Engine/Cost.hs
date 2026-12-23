@@ -62,6 +62,8 @@ import qualified Parun.Engine.Event.Create as Event.Create
 import qualified Parun.Engine.Event.Damage as Event
 import qualified Parun.Engine.Event.Deal as Event
 import qualified Parun.Engine.Event.Delayed as Event
+import qualified Parun.Engine.Event.Entry as Entry
+import qualified Parun.Engine.Event.Leave as Leave
 import qualified Parun.Engine.Event.Life as Event
 import qualified Parun.Engine.Event.Limit as Event
 import qualified Parun.Engine.Event.Propose as Event
@@ -291,6 +293,7 @@ import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
 import qualified Parun.Types.SpendTrigger as SpendTrigger
+import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype.Type
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
@@ -5052,6 +5055,18 @@ harmOf pid oid ability gs =
         Just ((), after) -> Integer.toNaturalSaturating (life gs - life after)
         Nothing -> 0
 
+-- Which of these permanents carry an effect that could keep a mana source from
+-- adding all it otherwise would, for as long as they stay (CR 604.2): one
+-- prohibiting activations (CR 602.5), setting a land's type (CR 305.7),
+-- removing abilities (CR 613.1f) or replacing the mana made (CR 106.12b).
+shackles :: Set.Set ObjectId.ObjectId -> GameState.GameState -> Set.Set ObjectId.ObjectId
+shackles candidates gs =
+  let holdsBack static = Foldable.any (\modification -> Projection.setsLandSubtype modification || Projection.removesAbilities modification) (StaticAbility.modifications static)
+      stating oid = Foldable.any holdsBack (Projection.staticAbilitiesOf oid gs <> fmap snd (Projection.grantedStaticAbilitiesOf oid gs))
+      standing = Set.intersection candidates (GameState.battlefield gs)
+      ruling = Set.union (Set.fromList (fmap (\(source, _, _) -> source) (ActivationProhibition.gathered gs))) (Replacement.manaReplacers gs)
+   in if Set.null standing then Set.empty else Set.filter (\oid -> Set.member oid ruling || stating oid) standing
+
 -- CR 601.2g / 605.3b: the boards activating some mana abilities before the rest
 -- could leave, nearest first, their mana in the pool, where that could make a
 -- cost payable that is not as the board stands:
@@ -5064,6 +5079,9 @@ harmOf pid oid ability gs =
 --     payment walk keeps ahead of every sacrifice it could count
 --     (Mana.sourceSpoiled): Three Tree City beside Ashnod's Altar, measured
 --     again on the board that leaves;
+--   * one sacrificing what holds a source back (`shackles`), where that frees
+--     the source or another such permanent is left to take (Cursed Totem beside
+--     Llanowar Elves), and a tap for a type of mana that would end with it;
 --   * one paid for with mana (`eating`): ahead of such a sacrifice where that
 --     could take it or what it counts (Selvala, Heart of the Wilds), and a
 --     tapped permanent's own untap ahead of its next tap (Pili-Pala); and
@@ -5090,9 +5108,15 @@ madeFirst :: PaymentSubject.PaymentSubject -> (GameState.GameState -> Mana.Sourc
 madeFirst subject sweep reaches owesLife named most claimed paidFor swept pid gs =
   let reading = Mana.sourceReading swept
       gainers = if owesLife || not (Set.null reading) then Mana.sourceGaining swept else Set.empty
+      shacklesOf (board, from) = shackles (Mana.takeable from) board
+      shackled = shacklesOf (gs, swept)
       lifeOf = maybe 0 Player.life . Map.lookup pid . GameState.players
       lifeBarred = PlayerEffect.prohibitsPayingLife subject pid gs
-      outputs from = fmap Mana.outputOf (Map.restrictKeys (Map.fromList (zip (Mana.sourceIds from) (Mana.sourceSupplies from))) reading)
+      -- Losing what holds a source back makes any of them more, not only one
+      -- reading the board.
+      outputs from =
+        let every = Map.fromList (zip (Mana.sourceIds from) (Mana.sourceSupplies from))
+         in fmap Mana.outputOf (if Set.null shackled then Map.restrictKeys every reading else every)
       improves before after = Foldable.or (Map.mapWithKey (\source output -> Mana.exceeds output (Map.findWithDefault Map.empty source before)) after)
       floating board = Production.unitsOf (Game.poolOf pid board)
       -- The mana made here: what floated already may be wanted elsewhere.
@@ -5118,26 +5142,38 @@ madeFirst subject sweep reaches owesLife named most claimed paidFor swept pid gs
       -- tapped on.
       waking board source activations = Activations.untaps activations && Foldable.elem source (GameState.battlefield board)
       -- The sources worth activating with mana here, and the most each eats:
-      -- the ones untapping themselves, and, where a sacrifice makes another add
+      -- the ones untapping themselves, the ones that could take what holds a
+      -- source back, and, where a sacrifice makes another add
       -- more (`ahead`), the ones it could take or make add less.
       eatersOf ahead (board, from) =
-        Map.fromListWith
-          max
-          ( do
+        let shackling = shacklesOf (board, from)
+            takesShackle own = Foldable.any (\claim -> Mana.removes claim && not (Set.disjoint (Claim.Type.pool claim) shackling)) (Activations.claims own)
+         in Map.fromListWith max $ do
               (source, supplies) <- zip (Mana.sourceIds from) (Mana.sourceSupplies from)
-              (activations, _, _, _) <- supplies
+              (activations, _, _, own) <- supplies
               Monad.guard (Mana.eatsMana activations)
-              Monad.guard (waking board source activations || ahead && (Map.member source (Mana.sourceSpoiled from) || Set.member source (Mana.takeable from)))
+              Monad.guard (waking board source activations || takesShackle own || ahead && (Map.member source (Mana.sourceSpoiled from) || Set.member source (Mana.takeable from)))
               pure (source, Foldable.maximum (0 : fmap Mana.demandSize (Mana.eatenWays (Activations.charges activations))))
-          )
       -- Each board one activation on from this one, and whether a sacrifice or
       -- discard there made some other ability add more.
       stepsFrom ahead (board, from) =
         let (pcs, _) = Projection.projectBoard board
             standing = outputs from
+            shackling = shacklesOf (board, from)
+            -- The sources making a type here that one could no longer make once
+            -- what holds another back has left.
+            typesOf = Set.intersection named . Set.unions . Map.keys
+            telling = Map.filter (not . Set.null) (fmap typesOf standing)
+            fading = Set.fromList $ do
+              shackle <- if Map.null telling || added board >= most then [] else ListUtils.nubOrdOn (\oid -> Map.lookup oid pcs) (Set.toList shackling)
+              let freed = outputs (sweep (Entry.endLapsed (Leave.leaveTheGame board board shackle)))
+              Monad.guard (improves standing freed)
+              (source, types) <- Map.toList telling
+              Monad.guard (source /= shackle && not (Set.isSubsetOf types (typesOf (Map.findWithDefault Map.empty source freed))))
+              pure source
             supplied = zip (Mana.sourceIds from) (Mana.sourceSupplies from)
             eaters = eatersOf ahead (board, from)
-            hungry source = added board < Foldable.foldl' max 0 eaters || Set.member source (Mana.sourceTurning from) && not (Set.null (Set.delete source (Mana.takeable from)))
+            hungry source = Set.member source fading || added board < Foldable.foldl' max 0 eaters || Set.member source (Mana.sourceTurning from) && not (Set.null (Set.delete source (Mana.takeable from)))
             -- The mana the abilities a sacrifice would spoil could still want.
             -- One nothing could spoil is fed by the payment walk itself.
             wanting = Foldable.sum (Map.restrictKeys (eatersOf True (board, from)) (Map.keysSet (Map.filter (not . Set.null) (Mana.sourceSpoiled from))))
@@ -5160,7 +5196,9 @@ madeFirst subject sweep reaches owesLife named most claimed paidFor swept pid gs
               let components = Cost.components (ManaOption.cost route)
                   variants = filter (\option -> ManaOption.cost option == ManaOption.cost route && ManaOption.ability option == ManaOption.ability route) options
                   gaining = Set.member source gainers && Foldable.any (Foldable.any ManaAbility.gainsLife . Clause.effects . fst) (ManaOption.steps route)
-                  spending_ = not (Set.null reading) && Foldable.any ManaAbility.costFillsGraveyard components
+                  filling = Foldable.any ManaAbility.costFillsGraveyard components
+                  spending_ = not (Set.null reading) && filling
+                  freeing = not (Set.null shackling) && filling
                   printed = foldMap ManaCost.unwrap (Cost.mana (ManaOption.cost route))
                   eating = not (Foldable.null printed)
                   -- The objects one activation could sacrifice or discard, and its X.
@@ -5184,12 +5222,14 @@ madeFirst subject sweep reaches owesLife named most claimed paidFor swept pid gs
                     Just Zone.Hand -> Monad.void (Event.discardReturning Settle.none DiscardCause.Ordinary Nothing pid candidate)
                     _ -> Event.sacrifice Settle.none pid candidate
               Monad.guard (Maybe.isJust (Cost.mana (ManaOption.cost route)) && Maybe.isNothing (ManaOption.chooser route) && Foldable.notElem ManaSymbol.Variable printed)
-              Monad.guard (if eating then Map.member source eaters else gaining || spending_ || hungry source && components == [CostComponent.TapThis])
+              Monad.guard (if eating then Map.member source eaters else gaining || spending_ || freeing || hungry source && components == [CostComponent.TapThis])
               let measured = Mana.sourceCapacity from Mana.ForSupply pcs pid source (ManaOption.cost route) (ManaOption.restrictions route) (ManaOption.ability route) board
               Monad.guard (Activations.times measured > 0)
-              Monad.guard (not eating || Activations.untaps measured || ahead)
               ways <- Maybe.maybeToList (traverse spends components)
               way <- sequenceA ways
+              let releasing = Foldable.any (\oid -> Set.member oid shackling) (Foldable.concatMap fst way)
+              Monad.guard (eating || gaining || spending_ || releasing || components == [CostComponent.TapThis])
+              Monad.guard (not eating || Activations.untaps measured || releasing || ahead)
               charged <- if eating then Mana.paidFromPool source (Binding.acquiredSource =<< ActivatedAbility.name =<< ManaOption.ability route) from (Activations.charges measured) pid board else [board]
               let taken = Foldable.concatMap fst way
                   announcedX = Foldable.asum (fmap snd way)
@@ -5223,12 +5263,12 @@ madeFirst subject sweep reaches owesLife named most claimed paidFor swept pid gs
               let results = Foldable.concatMap (made paid) variants
               -- Which type it makes changes nothing asked here.
               (after, next) <- take 1 results
-              let improved = spending_ && improves standing (outputs next)
+              let improved = (spending_ || releasing) && improves standing (outputs next)
                   gained = lifeOf after > lifeOf board
                   worthwhile
                     | eating = True
                     | components == [CostComponent.TapThis] && hungry source = True
-                    | otherwise = owesLife && gained || improves standing (outputs next) || spending_ && feeds
+                    | otherwise = owesLife && gained || improves standing (outputs next) || spending_ && feeds || releasing && not (Set.null (shacklesOf (after, next)))
               Monad.guard worthwhile
               fmap ((,) improved) results
       onward ahead n seen level =
@@ -5239,9 +5279,9 @@ madeFirst subject sweep reaches owesLife named most claimed paidFor swept pid gs
       plainly = stepsFrom False start
       -- What pays for an activation here is made by others.
       spare = Foldable.sum (fmap (+ 1) (eatersOf ahead_ start))
-   in if Set.null reading && Set.null gainers && Map.null (eatersOf False start) && Set.null (Mana.sourceTurning swept)
+   in if Set.null reading && Set.null gainers && Map.null (eatersOf False start) && Set.null (Mana.sourceTurning swept) && Set.null shackled
         then []
-        else onward ahead_ (most + spare) Set.empty (fmap snd (if ahead_ then stepsFrom True start else plainly))
+        else onward ahead_ (most + spare + Natural.length shackled) Set.empty (fmap snd (if ahead_ then stepsFrom True start else plainly))
 
 -- `madeFirst` for a payment made mid-announcement: whether one of these totals
 -- of a cost, paid beside these components with this much life committed, is
