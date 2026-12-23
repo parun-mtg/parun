@@ -31,20 +31,26 @@
                 "power": {
                   "type": "Negate",
                   "value": {
-                    "type": "LifeTotal",
+                    "type": "NonNegative",
                     "value": {
-                      "type": "Relative",
-                      "value": "You"
+                      "type": "LifeTotal",
+                      "value": {
+                        "type": "Relative",
+                        "value": "You"
+                      }
                     }
                   }
                 },
                 "toughness": {
                   "type": "Negate",
                   "value": {
-                    "type": "LifeTotal",
+                    "type": "NonNegative",
                     "value": {
-                      "type": "Relative",
-                      "value": "You"
+                      "type": "LifeTotal",
+                      "value": {
+                        "type": "Relative",
+                        "value": "You"
+                      }
                     }
                   }
                 }

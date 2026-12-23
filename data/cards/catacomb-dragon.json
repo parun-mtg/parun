@@ -86,13 +86,10 @@
                             "type": "ModifyPowerToughness",
                             "value": {
                               "power": {
-                                "type": "Times",
+                                "type": "Negate",
                                 "value": {
-                                  "factor": {
-                                    "type": "Literal",
-                                    "value": -1
-                                  },
-                                  "quantity": {
+                                  "type": "NonNegative",
+                                  "value": {
                                     "type": "Quotient",
                                     "value": {
                                       "divisor": {

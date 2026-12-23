@@ -94,57 +94,63 @@
                             "type": "ModifyPowerToughness",
                             "value": {
                               "power": {
-                                "type": "Count",
+                                "type": "NonNegative",
                                 "value": {
-                                  "aggregation": {
-                                    "type": "Total",
-                                    "value": {
-                                      "type": "Measure",
-                                      "value": "Power"
-                                    }
-                                  },
-                                  "filter": {
-                                    "type": "IsExiledWithSource",
-                                    "value": {
-                                      "type": "OwnAbilities"
-                                    }
-                                  },
-                                  "scope": {
-                                    "type": "InZone",
-                                    "value": {
-                                      "player": {
-                                        "type": "Relative",
-                                        "value": "AnyPlayer"
-                                      },
-                                      "zone": "Exile"
+                                  "type": "Count",
+                                  "value": {
+                                    "aggregation": {
+                                      "type": "Total",
+                                      "value": {
+                                        "type": "Measure",
+                                        "value": "Power"
+                                      }
+                                    },
+                                    "filter": {
+                                      "type": "IsExiledWithSource",
+                                      "value": {
+                                        "type": "OwnAbilities"
+                                      }
+                                    },
+                                    "scope": {
+                                      "type": "InZone",
+                                      "value": {
+                                        "player": {
+                                          "type": "Relative",
+                                          "value": "AnyPlayer"
+                                        },
+                                        "zone": "Exile"
+                                      }
                                     }
                                   }
                                 }
                               },
                               "toughness": {
-                                "type": "Count",
+                                "type": "NonNegative",
                                 "value": {
-                                  "aggregation": {
-                                    "type": "Total",
-                                    "value": {
-                                      "type": "Measure",
-                                      "value": "Power"
-                                    }
-                                  },
-                                  "filter": {
-                                    "type": "IsExiledWithSource",
-                                    "value": {
-                                      "type": "OwnAbilities"
-                                    }
-                                  },
-                                  "scope": {
-                                    "type": "InZone",
-                                    "value": {
-                                      "player": {
-                                        "type": "Relative",
-                                        "value": "AnyPlayer"
-                                      },
-                                      "zone": "Exile"
+                                  "type": "Count",
+                                  "value": {
+                                    "aggregation": {
+                                      "type": "Total",
+                                      "value": {
+                                        "type": "Measure",
+                                        "value": "Power"
+                                      }
+                                    },
+                                    "filter": {
+                                      "type": "IsExiledWithSource",
+                                      "value": {
+                                        "type": "OwnAbilities"
+                                      }
+                                    },
+                                    "scope": {
+                                      "type": "InZone",
+                                      "value": {
+                                        "player": {
+                                          "type": "Relative",
+                                          "value": "AnyPlayer"
+                                        },
+                                        "zone": "Exile"
+                                      }
                                     }
                                   }
                                 }

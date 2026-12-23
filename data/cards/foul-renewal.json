@@ -48,26 +48,32 @@
                           "power": {
                             "type": "Negate",
                             "value": {
-                              "type": "AgainstSlot",
+                              "type": "NonNegative",
                               "value": {
-                                "quantity": {
-                                  "type": "Measure",
-                                  "value": "Toughness"
-                                },
-                                "slot": "card"
+                                "type": "AgainstSlot",
+                                "value": {
+                                  "quantity": {
+                                    "type": "Measure",
+                                    "value": "Toughness"
+                                  },
+                                  "slot": "card"
+                                }
                               }
                             }
                           },
                           "toughness": {
                             "type": "Negate",
                             "value": {
-                              "type": "AgainstSlot",
+                              "type": "NonNegative",
                               "value": {
-                                "quantity": {
-                                  "type": "Measure",
-                                  "value": "Toughness"
-                                },
-                                "slot": "card"
+                                "type": "AgainstSlot",
+                                "value": {
+                                  "quantity": {
+                                    "type": "Measure",
+                                    "value": "Toughness"
+                                  },
+                                  "slot": "card"
+                                }
                               }
                             }
                           }
