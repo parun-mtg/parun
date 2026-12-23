@@ -35,6 +35,7 @@ import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Types.ActiveCopyCast as ActiveCopyCast
 import qualified Parun.Types.ComponentCard as ComponentCard
+import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.DifferingValue as DifferingValue
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
@@ -145,6 +146,12 @@ import qualified Parun.Types.Zone as Zone
 -- Burning Wish pair proves it. CR 108.5 bars a nontraditional card
 -- (Game.isNontraditional) likewise, a dungeon by CR 309.2d; its Death Wish case
 -- proves it.
+--
+-- CR 724.4: nothing while another player decides for this one, who may not see
+-- these cards nor have the player choose any (the ruling on Mindslaver,
+-- 2024-04-12). Every offer of a card outside the game reads this, so none names
+-- one. docs/decisions/what-a-controlled-player-may-take-from-outside-the-game.md;
+-- the scenarios named cr-724-4-mindslaver-s-controller-* prove it.
 eligible :: Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> [OutsideCard.OutsideCard]
 eligible predicate source pid gs =
   let pool = maybe Map.empty Player.outsideTheGame (Map.lookup pid (GameState.players gs))
@@ -182,7 +189,8 @@ eligible predicate source pid gs =
       -- (Playtest Wish) needs a classification on its payload, and still meets
       -- `commanderAdmits`.
       inCommander = Commander.isCommanderGame gs
-   in if inCommander then [] else fromPool <> fromOuter
+      controlled = Decide.deciderFor pid gs /= Decider.MkDecider pid
+   in if inCommander || controlled then [] else fromPool <> fromOuter
 
 -- CR 903.11a: may this player bring this card into a Commander game from
 -- outside it? Not if it shares a name with a card in their starting deck

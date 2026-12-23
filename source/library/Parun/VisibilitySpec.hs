@@ -131,6 +131,18 @@ spec s registry = Spec.describe s "Parun.Engine.Visibility" $ do
     Spec.assertEqWith s "controlling bob, alice witnesses his look" (Visibility.witnessed S.alice controlledLook) Visibility.Type.Visible
     Spec.assertEqWith s "bob witnesses his own look" (Visibility.witnessed S.bob controlledLook) Visibility.Type.Visible
     Spec.assertEqWith s "carol does not witness it" (Visibility.witnessed S.carol controlledLook) Visibility.Type.Obscured
+  -- CR 724.4: alice controls bob, who controls carol. Both rows are written onto
+  -- the state directly, since the printed chain (Mindslaver on Opposition
+  -- Agent's controller) lasts only while a search resolves.
+  Spec.it s "CR 724.4: whoever controls a player's controller sees what that player sees" $ do
+    let carol = (S.playerSetup S.carol) {Seat.hand = Seq.fromList [S.aliased "held" (S.cardSetup "Grizzly Bears")]}
+    built <- S.buildBoardOrFail s registry (S.board (S.playerSetup S.alice :| [S.playerSetup S.bob, carol]) S.alice S.precombatMain)
+    held <- maybe (Spec.assertFailure s "no card held") pure (Map.lookup (Label.MkLabel (Text.pack "held")) (Staged.objects built))
+    let overCarol = (Staged.state built) {GameState.control = S.turnControl S.bob S.carol}
+        chained = overCarol {GameState.control = GameState.control overCarol <> S.turnControl S.alice S.bob}
+    Spec.assertEqWith s "controlling bob, alice sees carol's hand" (Visibility.sees S.alice held chained) Visibility.Type.Visible
+    Spec.assertEqWith s "bob sees it still" (Visibility.sees S.bob held chained) Visibility.Type.Visible
+    Spec.assertEqWith s "the control: with bob uncontrolled, alice does not" (Visibility.sees S.alice held overCarol) Visibility.Type.Obscured
   -- CR 701.38a / 724.4: the control row is written onto the state directly, as
   -- above, and the ballot logged through the Vote arm's own logger.
   Spec.it s "a secret ballot is witnessed by its voter and the voter's controller" $ do

@@ -1,0 +1,191 @@
+{
+  "description": "CR 724.4: alice, controlling bob with Mindslaver, is offered no Eldrazi spell from his sideboard as his Spawnsire of Ulamog's {20} resolves",
+  "note": "An unscheduled prompt fails the run, so nothing is offered, and Breaker of Armies stays outside the game. docs/decisions/what-a-controlled-player-may-take-from-outside-the-game.md.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Mindslaver",
+            "label": "slaver"
+          },
+          {
+            "card": "Island",
+            "label": "i1"
+          },
+          {
+            "card": "Island",
+            "label": "i2"
+          },
+          {
+            "card": "Island",
+            "label": "i3"
+          },
+          {
+            "card": "Island",
+            "label": "i4"
+          }
+        ],
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Hill Giant",
+            "label": "draw"
+          },
+          {
+            "card": "Swamp"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Spawnsire of Ulamog",
+            "label": "spawnsire"
+          },
+          {
+            "card": "Sol Ring",
+            "label": "r1"
+          },
+          {
+            "card": "Sol Ring",
+            "label": "r2"
+          },
+          {
+            "card": "Sol Ring",
+            "label": "r3"
+          },
+          {
+            "card": "Sol Ring",
+            "label": "r4"
+          },
+          {
+            "card": "Sol Ring",
+            "label": "r5"
+          },
+          {
+            "card": "Sol Ring",
+            "label": "r6"
+          },
+          {
+            "card": "Sol Ring",
+            "label": "r7"
+          },
+          {
+            "card": "Sol Ring",
+            "label": "r8"
+          },
+          {
+            "card": "Sol Ring",
+            "label": "r9"
+          },
+          {
+            "card": "Sol Ring",
+            "label": "r10"
+          }
+        ],
+        "outsideTheGame": [
+          {
+            "key": "Breaker of Armies",
+            "value": 1
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Activate": {
+          "object": "$slaver",
+          "targets": [
+            "$bob"
+          ],
+          "mana": [
+            "$i1",
+            "$i2",
+            "$i3",
+            "$i4"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Activate": {
+          "object": "$spawnsire",
+          "ability": 1,
+          "mana": [
+            "$r1",
+            "$r2",
+            "$r3",
+            "$r4",
+            "$r5",
+            "$r6",
+            "$r7",
+            "$r8",
+            "$r9",
+            "$r10"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 2,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 2,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Stack",
+          "is": []
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "OutsideTheGame",
+          "player": "bob",
+          "is": [
+            [
+              "Breaker of Armies",
+              1
+            ]
+          ]
+        }
+      }
+    }
+  ]
+}

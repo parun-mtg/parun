@@ -1,4 +1,6 @@
 {
+  "description": "CR 701.23j an opponent's Opposition Agent exiles the card found outside the game, linked to the Agent (CR 607.1c)",
+  "note": "The Fog found outside the game goes to her exile and not her hand. Alice's own Mindslaver, activated on herself after the Agent entered, is the newer control (CR 724.1a, 724.9), so she decides the search and may find a card outside the game, while the Agent's exile still applies.",
   "board": {
     "seats": [
       {
@@ -23,6 +25,26 @@
           {
             "card": "Island",
             "label": "i5"
+          },
+          {
+            "card": "Mindslaver",
+            "label": "slaver"
+          },
+          {
+            "card": "Swamp",
+            "label": "s1"
+          },
+          {
+            "card": "Swamp",
+            "label": "s2"
+          },
+          {
+            "card": "Swamp",
+            "label": "s3"
+          },
+          {
+            "card": "Swamp",
+            "label": "s4"
           }
         ],
         "hand": [
@@ -32,6 +54,10 @@
           }
         ],
         "library": [
+          {
+            "card": "Plains",
+            "label": "draw"
+          },
           {
             "card": "Lightning Bolt",
             "label": "bolt"
@@ -68,17 +94,51 @@
             "card": "Opposition Agent",
             "label": "agent"
           }
+        ],
+        "library": [
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          }
         ]
       }
     ],
     "active": "alice",
     "step": "PrecombatMain"
   },
-  "description": "CR 701.23j an opponent's Opposition Agent exiles the card found outside the game, linked to the Agent (CR 607.1c)",
-  "note": "Invasion of Arcavios' search over her library and outside the game, with bob's Opposition Agent: the Fog found outside the game goes to her exile and not her hand.",
   "timeline": [
     {
       "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Activate": {
+          "object": "$slaver",
+          "targets": [
+            "$alice"
+          ],
+          "mana": [
+            "$s1",
+            "$s2",
+            "$s3",
+            "$s4",
+            null
+          ]
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "step": "DeclareAttackers",
+      "player": "bob",
+      "do": {
+        "Attack": []
+      }
+    },
+    {
+      "turn": 3,
       "step": "PrecombatMain",
       "player": "alice",
       "do": {
@@ -89,24 +149,28 @@
             "$i2",
             "$i3",
             "$i4",
-            "$i5"
+            "$i5",
+            null
           ]
         }
       }
     },
     {
-      "turn": 1,
+      "turn": 3,
       "step": "PrecombatMain",
       "player": "alice",
       "do": "Pass"
     },
     {
-      "turn": 1,
+      "turn": 3,
       "step": "PrecombatMain",
       "player": "alice",
       "do": "Pass"
     },
     {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "ChooseSearchZones",
@@ -115,65 +179,39 @@
             null
           ]
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "Search",
           "with": []
         }
-      },
-      "player": "bob",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
-      "check": {
-        "View": {
-          "of": "Prompt",
-          "is": {
-            "kind": "ChooseFromOutsideTheGame",
-            "offer": {
-              "names": [
-                "Fog (sideboard)"
-              ],
-              "least": 0,
-              "most": 1,
-              "among": [
-                {
-                  "type": "InPool",
-                  "value": 6
-                }
-              ]
-            }
-          }
-        }
-      },
-      "player": "bob",
+      "turn": 3,
       "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
+      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "ChooseFromOutsideTheGame",
           "with": [
             {
               "type": "InPool",
-              "value": 6
+              "value": 8
             }
           ]
         }
-      },
-      "player": "bob",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "Shuffle",
@@ -183,25 +221,27 @@
             "$l2"
           ]
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "alice",
       "check": {
         "View": {
           "of": "Zone",
           "player": "alice",
           "zone": "Hand",
-          "is": []
+          "is": [
+            "Plains"
+          ]
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "alice",
       "check": {
         "View": {
           "of": "Zone",
@@ -211,10 +251,7 @@
             "Fog"
           ]
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     }
   ]
 }

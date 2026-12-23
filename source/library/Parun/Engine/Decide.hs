@@ -22,13 +22,30 @@ import qualified Parun.Types.PlayerId as PlayerId
 -- else's turn, see #881, so the row's own lifetime ends it: rule 724.1's at
 -- Parun.Engine.Engine's turn handoff, rule 724.2's at Parun.Engine.Stack's end of
 -- resolution.
+--
+-- The END of `controlChain`: a controller who is controlled themselves makes no
+-- choice of their own, the ones they make for another included.
 deciderFor :: PlayerId.PlayerId -> GameState.GameState -> Decider.Decider
-deciderFor pid gs = maybe (Decider.MkDecider pid) PlayerControl.decider (Map.lookup pid (GameState.control gs) >>= effective)
+deciderFor pid gs = Decider.MkDecider (NonEmpty.last (controlChain pid gs))
 
--- | CR 724.4: who sees what a player privately sees -- the player and whoever
--- makes their decisions.
+-- | CR 724.5: a player, whoever controls them, whoever controls that player, and
+-- so on. Mindslaver on Opposition Agent's controller makes one of three.
+--
+-- It stops before a player it already named, so of two players controlling each
+-- other each decides for the other:
+-- docs/decisions/who-decides-when-two-players-control-each-other.md.
+controlChain :: PlayerId.PlayerId -> GameState.GameState -> NonEmpty.NonEmpty PlayerId.PlayerId
+controlChain pid gs =
+  let controllerOf seat = Decider.unwrap . PlayerControl.decider <$> (Map.lookup seat (GameState.control gs) >>= effective)
+      next seen seat = case controllerOf seat of
+        Just controller | Set.notMember controller seen -> controller : next (Set.insert controller seen) controller
+        _ -> []
+   in pid NonEmpty.:| next (Set.singleton pid) pid
+
+-- | CR 724.4: who sees what a player privately sees -- the player and everyone
+-- along their `controlChain`.
 privyTo :: PlayerId.PlayerId -> GameState.GameState -> Set.Set PlayerId.PlayerId
-privyTo pid gs = Set.fromList [pid, Decider.unwrap (deciderFor pid gs)]
+privyTo pid gs = Set.fromList (NonEmpty.toList (controlChain pid gs))
 
 -- | CR 724.7: whether `pid` may activate mana abilities only of lands they
 -- control, and only for mana the play under way spends (Word of Command).
