@@ -198,7 +198,9 @@ withoutAnnouncement before entry between closed =
         -- and CR 608.2h's record of each permanent that left, which its Moved
         -- event carries too. The scenarios
         -- data/scenarios/cost/cr-734-1-a-full-text-an-undone-flashback-uncovered-*
-        -- and cr-734-1-a-threshold-an-undone-flashback-broke-* prove it.
+        -- and cr-734-1-a-threshold-an-undone-flashback-broke-* prove the sample
+        -- and the record; the event's copy is a fence, which only a total over
+        -- what died this turn reads (Genesis of the Daleks).
         let inWindow field boards = Map.withoutKeys boards (Map.keysSet (field (GameState.snapshots entry)))
             battlefieldWhenTriggered = Map.Lazy.unionWith const (Map.Lazy.map Trigger.battlefieldCandidates (Map.intersection (inWindow Snapshots.boardAfterEvent boardAfterEvent) samples)) samples
             departed event = case LoggedEvent.event event of
