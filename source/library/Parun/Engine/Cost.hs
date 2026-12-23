@@ -273,7 +273,9 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.RestrictedAction as RestrictedAction
+import qualified Parun.Types.ReturnEnding as ReturnEnding
 import qualified Parun.Types.ReturnPermanents as ReturnPermanents
+import qualified Parun.Types.ReturnWatch as ReturnWatch
 import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.RevealWindow as RevealWindow
 import qualified Parun.Types.RowSource as RowSource
@@ -8411,7 +8413,7 @@ paySubstitutingReadingThen refuses slots perform began earlier moment subject an
         -- data/scenarios/yasharn-implacable-earth prove it.
         allowed <- State.gets (\gs -> withoutForbiddenPayments slots subject pid oid gs cost)
         paidOwn <- case allowed of
-          Just payable | paidMana -> payParts perform moment announced slots pid oid (lifeForSymbolsPart pid subject symbolLife <> partsOf lent (Cost.components payable))
+          Just payable | paidMana -> payParts perform moment announced slots pid (lifeForSymbolsPart pid oid subject symbolLife <> partsOf oid lent (Cost.components payable))
           _ -> pure Payment.Unpaid
         -- The convoking taps are paid as a group of their own so that their
         -- bindings stay apart (CR 702.51c), after the other substitutes. The
@@ -8498,13 +8500,11 @@ paySubstitutingReadingThen refuses slots perform began earlier moment subject an
 -- holding a binding environment to write them into -- CR 508.1j and CR 509.1f name a payment and no effect, where CR
 -- 601.2f's components are paid for a spell that goes on to resolve.
 --
--- The ORDER ACROSS TAGS is the payer's, which is what "in any order" says about
--- a toll two permanents taxed: `tollOrderObservable` below decides whether the
--- payer can tell one order from another, and Prompt.OrderCombatTolls asks. Each
--- tag's OWN components are ordered by payTagged after that, so the two
--- prompts nest rather than compete. CombatEffectSpec's "CR 508.1j the payer
--- orders the two taxing permanents: Hollow Warrior before Exalted Dragon" is the
--- proof.
+-- The ORDER is the payer's across every charge's parts at once, which is what
+-- "in any order" says about a toll two permanents taxed (`payTagged`).
+-- The scenario
+-- combat-cost/cr-508-1j-the-payer-orders-the-two-taxing-permanents-hollow-warrior-before-exalt
+-- is the proof.
 --
 -- The mana window (CR 508.1i, 509.1e) precedes payment, and the pooled MANA is
 -- paid first by parun's choice, since CR 508.1j and 509.1f take any order, and
@@ -8547,18 +8547,7 @@ payToll perform began held earlier pid charges =
           if not (paidMana && standing)
             then refused (earlier <> windows)
             else do
-              let tagged = fmap (fmap Cost.components) announced
-              ordered <-
-                if tollOrderObservable tagged
-                  then do
-                    gs <- State.get
-                    answer <- Game.choose (Prompt.OrderCombatTolls (Decide.deciderFor pid gs) pid (fmap fst tagged))
-                    -- FILTERED, NOT TRUSTED: Game.permute keeps the gathered order
-                    -- for an answer that is not a permutation of the offered indices,
-                    -- payPass's posture below.
-                    pure (Game.permute tagged answer)
-                  else pure tagged
-              (outcome, stretches) <- payTagged perform pid ordered
+              (outcome, stretches) <- payTagged perform pid (fmap (fmap Cost.components) announced)
               case outcome of
                 Payment.Paid _ -> pure (Just (earlier <> windows <> stretches))
                 Payment.Unpaid -> refused (earlier <> windows <> stretches)
@@ -8644,43 +8633,16 @@ announceToll pid charges = do
             go ((tag, paid) : done) (committed + life) rest
   go [] 0 charges
 
--- CR 508.1j / 509.1f: can the payer tell one order of a toll's CHARGES from
--- another? `orderObservable` below, one level up, and its two conditions read
--- over whole charges rather than parts.
+-- payToll's components, each against the permanent that printed it, stopping at
+-- the first refusal.
 --
--- TWO OR MORE charges holding a part that touches an object (`orderSensitive`):
--- a charge that is mana alone was spent from the pool payToll already paid, so
--- nothing about it competes with anything.
---
--- And NOT ALL EQUAL by their PARTS, the tags being distinct permanents by
--- construction and so never equal. Two Exalted Dragons owe the same "sacrifice a
--- land" twice, and the payer who orders those two picks the same land from the
--- same offer either way. Sound only while no toll in `data/cards/` prints a part
--- naming the permanent it is on -- Parun.Types.CostComponent's SacrificeThis and
--- TapThis, which would make two equal lists name two different permanents; the
--- pool's tolls are Exalted Dragon's Sacrifice, Hollow Warrior's TapPermanents,
--- the Synthetic Tithes' MoveTopOfLibrary, MoveCardsFromGraveyard and
--- RevealTopOfLibrary, and Sphere of Safety's counted mana, and none of them does.
---
--- BOTH conjuncts are FENCES rather than proven behaviour, `orderObservable`'s
--- admission below: the boards that would tell them apart print two identical
--- tolls or a mana-only toll beside another, and answering True for those raises
--- a prompt whose answer changes nothing, so dropping either leaves the suite
--- green.
-tollOrderObservable :: [(ObjectId.ObjectId, [CostComponent.CostComponent Keyword.Type.Keyword])] -> Bool
-tollOrderObservable charges = case filter (Foldable.any orderSensitive . snd) charges of
-  first : rest@(_ : _) -> not (Foldable.all (\charge -> snd charge == snd first) rest)
-  _ -> False
-
--- payToll's fold: each tag's components against the permanent that printed them,
--- stopping at the first refusal. payInOrder's shape one level up, and the merge is
--- that function's for its reason.
---
--- ONE PASS per tag, in the payer's order (`orderPass`): CR 508.1j and CR 509.1f
--- say only "in any order", with none of CR 601.2h's two passes, so a mill may
--- come before the tag's other parts. The scenario
+-- ONE PASS over every charge's parts together, in the payer's order
+-- (`orderPass`): CR 508.1j and CR 509.1f say only "in any order", with none of CR
+-- 601.2h's two passes, so a mill may come before the other parts. The scenario
 -- combat-cost/cr-508-1j-milling-first-feeds-the-exile-a-tithe-of-ashes-attacks
--- is the proof.
+-- is the proof of that, and
+-- combat-cost/cr-508-1j-an-annex-s-life-is-paid-before-transcendence-is-returned
+-- that two charges' parts are ordered together.
 --
 -- A part that did what CR 734.1's last sentence names (`touchedLibrary`)
 -- comes back as a stretch that rule forbids reversing (`unreversibleStretch`):
@@ -8690,34 +8652,26 @@ tollOrderObservable charges = case filter (Foldable.any orderSensitive . snd) ch
 -- is the proof for a mill, and CombatCostSpec's "CR 734.1 a card revealed to
 -- attack stays revealed when a later toll fails" for a reveal.
 payTagged :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> [(ObjectId.ObjectId, [CostComponent.CostComponent Keyword.Type.Keyword])] -> Game.Type.Game (Payment.Payment, [ManaWindow.ManaWindow])
-payTagged perform pid charges = case charges of
-  [] -> pure (bindsNothing, [])
-  (oid, components) : rest -> do
-    -- CR 508.1j / 509.1f: a toll is paid during the declaration, which is a
-    -- turn-based action and not a resolution (PaymentMoment's own reason).
-    --
-    -- No slots: a declaration announces no targets (CR 508.1, CR 509.1 list no
-    -- such step), so there is nothing for a toll's criterion to be bound to.
-    let payKeeping stretches parts = case parts of
-          [] -> pure (bindsNothing, reverse stretches)
-          part : others -> do
-            opened <- State.get
-            outcome <- payInstruction perform PaymentMoment.OutsideResolution Nothing Map.empty pid oid part
-            closed <- State.get
-            let kept =
-                  (Monad.guard (touchedLibrary opened closed) *> [unreversibleStretch pid oid opened closed])
-                    <> stretches
-            case outcome of
-              Payment.Unpaid -> pure (Payment.Unpaid, reverse kept)
-              Payment.Paid bound -> do
-                (rested, standing) <- payKeeping kept others
-                pure (mergeBound bound rested, standing)
-    (outcome, stretches) <- payKeeping [] . fmap instruction =<< orderPass Map.empty pid oid (partsOf [] components)
-    case outcome of
-      Payment.Unpaid -> pure (Payment.Unpaid, stretches)
-      Payment.Paid bound -> do
-        (rested, later) <- payTagged perform pid rest
-        pure (mergeBound bound rested, stretches <> later)
+payTagged perform pid charges = do
+  -- No slots: a declaration announces no targets (CR 508.1, CR 509.1 list no
+  -- such step), so there is nothing for a toll's criterion to be bound to.
+  let payKeeping stretches parts = case parts of
+        [] -> pure (bindsNothing, reverse stretches)
+        part : others -> do
+          opened <- State.get
+          -- CR 508.1j / 509.1f: a toll is paid during the declaration, which is a
+          -- turn-based action and not a resolution (PaymentMoment's own reason).
+          outcome <- payPart perform PaymentMoment.OutsideResolution Nothing Map.empty pid part
+          closed <- State.get
+          let kept =
+                (Monad.guard (touchedLibrary opened closed) *> [unreversibleStretch pid (costOf part) opened closed])
+                  <> stretches
+          case outcome of
+            Payment.Unpaid -> pure (Payment.Unpaid, reverse kept)
+            Payment.Paid bound -> do
+              (rested, standing) <- payKeeping kept others
+              pure (mergeBound bound rested, standing)
+  payKeeping [] =<< orderPass Map.empty pid (Foldable.concatMap (\(oid, components) -> partsOf oid [] components) charges)
 
 -- A stretch of a payment that did what CR 734.1's last sentence names
 -- (`touchedLibrary`), which that rule forbids reversing, shaped as a window
@@ -8792,44 +8746,47 @@ shownCard = Event.shownCard . LoggedEvent.event
 -- What is ordered is the cost's INSTRUCTIONS (`instructionsOf`): the parts of one
 -- are paid together, so no order among them exists.
 payComponents :: ManaAbilityPerformer.ManaAbilityPerformer -> PaymentMoment.PaymentMoment -> Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> Game.Type.Game Payment.Payment
-payComponents perform moment paidFor slots pid oid = payParts perform moment paidFor slots pid oid . partsOf []
+payComponents perform moment paidFor slots pid oid = payParts perform moment paidFor slots pid . partsOf oid []
 
 -- `payComponents` over a cost's parts, those that aren't components of it (the
 -- life a colored symbol asks) among them.
-payParts :: ManaAbilityPerformer.ManaAbilityPerformer -> PaymentMoment.PaymentMoment -> Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [Part] -> Game.Type.Game Payment.Payment
-payParts perform moment paidFor slots pid oid parts = do
+payParts :: ManaAbilityPerformer.ManaAbilityPerformer -> PaymentMoment.PaymentMoment -> Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> [Part] -> Game.Type.Game Payment.Payment
+payParts perform moment paidFor slots pid parts = do
   gs <- State.get
-  let (second, first) = List.partition (Foldable.any (paidInSecondPass slots pid oid gs) . instruction) parts
-  outcome <- payPass perform moment paidFor slots pid oid first
+  let (second, first) = List.partition (\part -> Foldable.any (paidInSecondPass slots pid (costOf part) gs) (instruction part)) parts
+  outcome <- payPass perform moment paidFor slots pid first
   case outcome of
     Payment.Unpaid -> pure Payment.Unpaid
-    Payment.Paid bound -> fmap (mergeBound bound) (payPass perform moment paidFor slots pid oid second)
+    Payment.Paid bound -> fmap (mergeBound bound) (payPass perform moment paidFor slots pid second)
 
 -- ONE of CR 601.2h's two passes: the payer orders it where the order is
 -- observable, then it is paid in that order. A loop's payments are made at once
 -- (CR 101.4, PaymentMoment.DuringResolution), so nobody orders them: the
 -- scenario rottenmouth-viper-each-opponent-makes-every-choice-before-the-next
 -- proves it.
-payPass :: ManaAbilityPerformer.ManaAbilityPerformer -> PaymentMoment.PaymentMoment -> Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [Part] -> Game.Type.Game Payment.Payment
-payPass perform moment paidFor slots pid oid instructions =
+payPass :: ManaAbilityPerformer.ManaAbilityPerformer -> PaymentMoment.PaymentMoment -> Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> [Part] -> Game.Type.Game Payment.Payment
+payPass perform moment paidFor slots pid instructions =
   let atOnce = case moment of
         PaymentMoment.OutsideResolution -> False
         PaymentMoment.DuringResolution _ simultaneous -> simultaneous
-   in payInOrder perform moment paidFor slots pid oid =<< (if atOnce then pure instructions else orderPass slots pid oid instructions)
+   in payInOrder perform moment paidFor slots pid =<< (if atOnce then pure instructions else orderPass slots pid instructions)
 
 -- One instruction of a cost.
 data Part = MkPart
-  { -- | Whether it may still be paid as its turn comes.
+  { -- | The object whose cost it is part of: for a combat toll's, the permanent
+    -- that taxed (CR 508.1h, 509.1d).
+    costOf :: ObjectId.ObjectId,
+    -- | Whether it may still be paid as its turn comes.
     stillAllowed :: GameState.GameState -> Bool,
     -- | Whether another effect's cost lent it (CR 118.8, 118.9).
     isLent :: Bool,
     instruction :: NonEmpty.NonEmpty (CostComponent.CostComponent Keyword.Type.Keyword)
   }
 
--- A cost's components as its parts, `lent` marking by position those another
--- effect's cost lent, and none past its end.
-partsOf :: [Bool] -> [CostComponent.CostComponent Keyword.Type.Keyword] -> [Part]
-partsOf lent components = fmap (\group -> MkPart {stillAllowed = const True, isLent = Foldable.all fst group, instruction = fmap snd group}) (instructionsBy snd (zip (lent <> repeat False) components))
+-- The components of this object's cost as its parts, `lent` marking by position
+-- those another effect's cost lent, and none past its end.
+partsOf :: ObjectId.ObjectId -> [Bool] -> [CostComponent.CostComponent Keyword.Type.Keyword] -> [Part]
+partsOf oid lent components = fmap (\group -> MkPart {costOf = oid, stillAllowed = const True, isLent = Foldable.all fst group, instruction = fmap snd group}) (instructionsBy snd (zip (lent <> repeat False) components))
 
 -- CR 601.2h: the life the payer pays for colored symbols (K'rrik, Son of
 -- Yawgmoth) as a part of the cost, payable while an effect still lets them
@@ -8838,8 +8795,8 @@ partsOf lent components = fmap (\group -> MkPart {stillAllowed = const True, isL
 --
 -- Unprinted: a second effect letting life pay for another color, whose leaving
 -- this doesn't tell from K'rrik's.
-lifeForSymbolsPart :: PlayerId.PlayerId -> PaymentSubject.PaymentSubject -> Natural.Type.Natural -> [Part]
-lifeForSymbolsPart pid subject life = Monad.guard (life > 0) *> [MkPart {stillAllowed = not . Set.null . lifeForSymbols pid subject, isLent = False, instruction = CostComponent.PayLife (CostAmount.Fixed life) :| []}]
+lifeForSymbolsPart :: PlayerId.PlayerId -> ObjectId.ObjectId -> PaymentSubject.PaymentSubject -> Natural.Type.Natural -> [Part]
+lifeForSymbolsPart pid oid subject life = Monad.guard (life > 0) *> [MkPart {costOf = oid, stillAllowed = not . Set.null . lifeForSymbols pid subject, isLent = False, instruction = CostComponent.PayLife (CostAmount.Fixed life) :| []}]
 
 -- A cost's components as the instructions printed: those a
 -- CostComponent.OneInstruction groups are one, any other is its own.
@@ -8859,13 +8816,12 @@ instructionsBy componentOf things = case things of
 -- The payer's order for one pass, asked only where it is observable: where two
 -- parts compete (`orderObservable`), or where the life paid is seen differently
 -- before and after a part (`lifeOrderObservable`).
-orderPass :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [Part] -> Game.Type.Game [Part]
-orderPass slots pid oid parts = do
+orderPass :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> [Part] -> Game.Type.Game [Part]
+orderPass slots pid parts = do
   gs <- State.get
-  let instructions = fmap instruction parts
-  if orderObservable instructions || lifeOrderObservable slots pid oid (Foldable.concatMap Foldable.toList instructions) gs
+  if orderObservable (fmap instruction parts) || lifeOrderObservable slots pid parts gs
     then do
-      answer <- Game.choose (Prompt.OrderCostComponents (Decide.deciderFor pid gs) pid oid instructions)
+      answer <- Game.choose (Prompt.OrderCostComponents (Decide.deciderFor pid gs) pid (fmap (\part -> (costOf part, instruction part)) parts))
       pure (Game.permute parts answer)
     else pure (movesLast parts)
 
@@ -8890,22 +8846,39 @@ movesLast parts =
 -- data/scenarios/cost named for each prove it; the fetch land's proves a cost
 -- none of them reaches is not asked.
 --
+-- Gone, it also ends what lasted only while it stayed: a permanent it had
+-- stolen goes back (CR 611.2b) and one it held returns (CR 610.3), and either
+-- may be what hears the loss. The combat-cost scenarios
+-- cr-508-1j-an-annex-s-life-is-paid-while-the-akroan-war-holds-vilis
+-- and cr-508-1j-an-annex-s-life-is-paid-before-exquisite-blood-is-freed
+-- prove them.
+--
 -- Each candidate is taken off alone, and all of them together where the parts
 -- take more than one, since two permanents may matter only as a pair. That last
 -- is a FENCE: no scenario's board needs both gone.
-lifeOrderObservable :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> GameState.GameState -> Bool
-lifeOrderObservable slots pid oid components gs =
-  let owed = lifeOwedBy pid oid gs components
-      removals = filter ((== ClaimAxis.Removal Zone.Battlefield) . Claim.Type.axis) (claimsOf slots pid oid components gs)
+lifeOrderObservable :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> [Part] -> GameState.GameState -> Bool
+lifeOrderObservable slots pid parts gs =
+  let owed = Foldable.sum (fmap (\part -> lifeOwedBy pid (costOf part) gs (Foldable.toList (instruction part))) parts)
+      removals = filter ((== ClaimAxis.Removal Zone.Battlefield) . Claim.Type.axis) (Foldable.concatMap (\part -> claimsOf slots pid (costOf part) (Foldable.toList (instruction part)) gs) parts)
       leaving = Set.unions (fmap Claim.Type.pool removals)
       taken = fmap Set.singleton (Set.toList leaving) <> (Monad.guard (Foldable.sum (fmap Claim.Type.count removals) > 1) *> [leaving])
       afterLoss = Game.adjustLife pid (negate (toInteger owed))
       paid = afterLoss (Event.recordEvent (Event.lifeLost LifeLossCause.ByPayment pid owed gs) gs)
       heard gone =
-        let without = gs {GameState.battlefield = Set.difference (GameState.battlefield gs) gone}
+        let bare = gs {GameState.battlefield = Set.difference (GameState.battlefield gs) gone}
+            without = returning gone (Maybe.fromMaybe bare (Expiry.sweptConditional Nothing bare))
          in ( Trigger.triggersOn (Event.lifeLost LifeLossCause.ByPayment pid owed without) (afterLoss without),
               fmap ReplacementCandidate.identity (Replacement.applicable (Projection.replacementsAffecting without) Nothing without (ProposedEvent.WouldLoseLife LifeLossCause.ByPayment pid owed))
             )
+      -- CR 610.3: what each permanent gone was holding off the battlefield.
+      returning gone board =
+        let freed = Map.keysSet (Map.filter (\watch -> ReturnWatch.zone watch == Zone.Battlefield && Foldable.any ((== ReturnWatch.ending watch) . ReturnEnding.Leaves) gone) (GameState.movedUntil board))
+            arrive obj = obj {Object.zone = Zone.Battlefield}
+         in board
+              { GameState.battlefield = Set.union (GameState.battlefield board) freed,
+                GameState.exile = Set.difference (GameState.exile board) freed,
+                GameState.objects = Foldable.foldl' (flip (Map.adjust arrive)) (GameState.objects board) freed
+              }
       -- With the loss in the turn's log, for one reading it (Essence Channeler).
       readsLife candidate = Projection.project candidate gs /= Projection.project candidate paid
    in owed > 0
@@ -9021,28 +8994,39 @@ paidInSecondPass slots pid oid gs component = case component of
 -- evidence was collected" mean its own cost (Fling's ruling of 2019-10-04,
 -- Conspiracy Unraveler's of 2024-02-02). The cr-607-2i-* scenarios in
 -- data/scenarios/cost prove it.
-payInOrder :: ManaAbilityPerformer.ManaAbilityPerformer -> PaymentMoment.PaymentMoment -> Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [Part] -> Game.Type.Game Payment.Payment
-payInOrder perform moment paidFor slots pid oid parts = case parts of
+payInOrder :: ManaAbilityPerformer.ManaAbilityPerformer -> PaymentMoment.PaymentMoment -> Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> [Part] -> Game.Type.Game Payment.Payment
+payInOrder perform moment paidFor slots pid parts = case parts of
   [] -> pure bindsNothing
   part : rest -> do
-    permitted <- State.gets (stillAllowed part)
-    outcome <- if permitted then payInstruction perform moment paidFor slots pid oid (instruction part) else pure Payment.Unpaid
-    -- CR 603.4: this part's event is over, and the next part may take a
-    -- permanent away.
-    State.modify' Trigger.fileBoards
-    -- CR 610.3 / 610.4: what this part ends or returns comes "immediately
-    -- after" it, so before the next part and before the spell becomes cast (CR
-    -- 601.2i), and the board it leaves is filed in turn, a fence: no scenario
-    -- reads an intervening "if" off a return. A payment made during a
-    -- resolution is observed by it (Resolve.Common.observeAction). {T} alone
-    -- moves nothing, and is every tap for mana. The two
-    -- cr-610-3-*-freed-by-the-priest-* scenarios in data/scenarios/cost prove it.
-    Monad.when (moment == PaymentMoment.OutsideResolution && instruction part /= CostComponent.TapThis :| []) $ do
-      Settle.observed (ManaAbilityPerformer.settle perform)
-      State.modify' Trigger.fileBoards
+    outcome <- payPart perform moment paidFor slots pid part
     case outcome of
       Payment.Unpaid -> pure Payment.Unpaid
-      Payment.Paid bound -> fmap (mergeBound (if isLent part then keywordBound bound else bound)) (payInOrder perform moment paidFor slots pid oid rest)
+      Payment.Paid bound -> fmap (mergeBound (if isLent part then keywordBound bound else bound)) (payInOrder perform moment paidFor slots pid rest)
+
+-- One part paid, and what its event ends or returns observed before anything
+-- else is paid: the step every payment takes, a combat toll's (`payTagged`)
+-- among them.
+payPart :: ManaAbilityPerformer.ManaAbilityPerformer -> PaymentMoment.PaymentMoment -> Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> Part -> Game.Type.Game Payment.Payment
+payPart perform moment paidFor slots pid part = do
+  permitted <- State.gets (stillAllowed part)
+  outcome <- if permitted then payInstruction perform moment paidFor slots pid (costOf part) (instruction part) else pure Payment.Unpaid
+  -- CR 603.4: this part's event is over, and the next part may take a
+  -- permanent away.
+  State.modify' Trigger.fileBoards
+  -- CR 610.3 / 610.4 / 611.2b: what this part ends or returns comes "immediately
+  -- after" it, so before the next part, before the spell becomes cast (CR
+  -- 601.2i) and before a chosen creature attacks (CR 508.1k), and the board it
+  -- leaves is filed in turn, a fence: no scenario reads an intervening "if" off a
+  -- return. A payment made during a resolution is observed by it
+  -- (Resolve.Common.observeAction). {T} alone moves nothing, and is every tap for
+  -- mana. The two cr-610-3-*-freed-by-the-priest-* scenarios in
+  -- data/scenarios/cost prove it, and
+  -- combat-cost/cr-508-1k-a-thief-the-returned-akroan-war-had-stolen-never-attacks
+  -- for a toll.
+  Monad.when (moment == PaymentMoment.OutsideResolution && instruction part /= CostComponent.TapThis :| []) $ do
+    Settle.observed (ManaAbilityPerformer.settle perform)
+    State.modify' Trigger.fileBoards
+  pure outcome
 
 -- What a lent keyword's own rules read of its cost: the creature sneak returned
 -- (CR 702.190a, Parun.Engine.Keyword; the scenario
@@ -9148,7 +9132,9 @@ bindFindable slot gs arrived = case filter (\a -> maybe False (not . Game.isHidd
 -- their turn comes. Where another effect's cost lent one of them, the spell's own
 -- is asked first (`lentAt`): the scenario
 -- cr-607-2i-fling-through-maestros-ascendancy-reads-only-its-own-sacrifice
--- proves it.
+-- proves it. A combat toll's parts are compared without the permanents that
+-- taxed: two Exalted Dragons' sacrifices are equal, and no toll in `data/cards/`
+-- prints a part naming the permanent it is on.
 --
 -- And NOT `sourceForced`: CR 601.2h's "unpayable costs can't be paid" leaves
 -- one order where the source's own parts are all there is. Parun.CostSpec's
@@ -10354,7 +10340,7 @@ payActivation perform inFlight pid oid named narrowing lent cost = do
     Just manaCost -> do
       let subject = PaymentSubject.Activating oid AbilityKind.ManaAbility named Nothing narrowing
       (windowPaid, _, symbolLife, window) <- Monad.join (payManaWindowThen perform inFlight Nothing subject ManaSpending.AsProduced pid (Just (oid, \gs -> lifeOwedBy pid oid gs (Cost.components cost))) (\mc -> pure (mc, [])) (const Nothing) manaCost)
-      pure (windowPaid, [window], lifeForSymbolsPart pid subject symbolLife)
+      pure (windowPaid, [window], lifeForSymbolsPart pid oid subject symbolLife)
     -- CR 118.6: attempting to pay an unpayable cost is an illegal action.
     Nothing -> pure (False, [], [])
   -- CR 602.2b sends this through CR 601.2h, so the payment is made while the
@@ -10371,7 +10357,7 @@ payActivation perform inFlight pid oid named narrowing lent cost = do
   -- data/scenarios/yasharn-implacable-earth proves it.
   allowed <- State.gets (\gs -> withoutForbiddenPayments Map.empty (PaymentSubject.Activating oid AbilityKind.ManaAbility named Nothing ManaNarrowing.none) pid oid gs cost)
   outcome <- case allowed of
-    Just payable | paid -> payParts perform PaymentMoment.OutsideResolution Nothing Map.empty pid oid (symbolLife <> partsOf lent (Cost.components payable))
+    Just payable | paid -> payParts perform PaymentMoment.OutsideResolution Nothing Map.empty pid (symbolLife <> partsOf oid lent (Cost.components payable))
     _ -> pure Payment.Unpaid
   let settled = case outcome of
         Payment.Paid _ -> paid
