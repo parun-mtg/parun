@@ -498,9 +498,18 @@ unblocked who literal =
 -- | Whom "can't be blocked" leaves out: no words for every creature, " by
 -- creatures with flying", " except by Walls" (CR 509.1b).
 blockers :: Grammar Noun.Conjunct
-blockers =
+blockers = Grammar.choice [Grammar.exactly "" (Filter.And []), Grammar.before " by " combatants, excepted (Grammar.before " except by " combatants)]
+
+excepted :: Grammar Noun.Conjunct -> Grammar Noun.Conjunct
+excepted = Grammar.embed Filter.Not (\f -> case f of Filter.Not g -> Just g; _ -> Nothing)
+
+-- | Creatures as a rule on who blocks whom names them: "Walls", "creatures with
+-- flying or reach".
+combatants :: Grammar Noun.Conjunct
+combatants =
   let creature = Filter.HasCardType CardType.Creature
-      -- What blocks is a creature (CR 509.1a), so nothing says so but of a token.
+      -- What attacks or blocks is a creature (CR 508.1a, CR 509.1a), so nothing
+      -- says so but of a token.
       unsaid fs = if Foldable.elem Filter.IsToken fs then fs else filter (/= creature) fs
       described :: Grammar Noun.Conjunct
       described =
@@ -509,10 +518,12 @@ blockers =
             (const Nothing, Just . Noun.conjuncts)
           ]
           (Noun.phrase Noun.Permanent Oracle.Filter.Plural)
-      some = Grammar.admitting (const (/= Filter.And [])) described
-      excepted :: Grammar Noun.Conjunct -> Grammar Noun.Conjunct
-      excepted = Grammar.embed Filter.Not (\f -> case f of Filter.Not g -> Just g; _ -> Nothing)
-   in Grammar.choice [Grammar.exactly "" (Filter.And []), Grammar.before " by " some, excepted (Grammar.before " except by " some)]
+      either_ =
+        Grammar.partial
+          (\ks -> Monad.guard (Foldable.length ks > 1) *> Just (Filter.Or (fmap Filter.HasKeyword ks)))
+          (\f -> case f of Filter.Or fs | Foldable.length fs > 1 -> traverse (\g -> case g of Filter.HasKeyword k -> Just k; _ -> Nothing) fs; _ -> Nothing)
+          (Grammar.before "creatures with " (Grammar.listed "or" Noun.keyword))
+   in Grammar.choice [Grammar.admitting (const (/= Filter.And [])) described, either_]
 
 -- | Instructions of a word or two of their own.
 special :: Grammar Effect

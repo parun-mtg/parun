@@ -79,6 +79,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TriggerCondition as TriggerCondition
@@ -334,7 +335,7 @@ described face =
       context = (contextOf self host) {Target.types = Set.toList (TypeLine.types (Face.typeLine face)), Target.delayed = Face.delayedAbilities face}
       -- A printed loyalty (CR 306.5a) or vanguard modifier (CR 313.6, CR
       -- 313.7) is no Oracle text, as power is not.
-      rest = face {Face.loyalty = Nothing, Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.attackRequirements = [], Face.untapRestrictions = [], Face.activationProhibitions = [], Face.counterability = Counterability.Counterable, Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing, Face.countsAsNamedFor = Set.empty, Face.costReductions = [], Face.castingRestrictions = [], Face.additionalCosts = [], Face.additionalCostChoices = [], Face.optionalCosts = [], Face.delayedAbilities = if Set.isSubsetOf (Map.keysSet (Face.delayedAbilities face)) armed then Map.empty else Face.delayedAbilities face}
+      rest = face {Face.loyalty = Nothing, Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.attackRequirements = [], Face.blockRequirements = [], Face.blockPermissions = [], Face.rulePermissions = [], Face.untapRestrictions = [], Face.activationProhibitions = [], Face.counterability = Counterability.Counterable, Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing, Face.countsAsNamedFor = Set.empty, Face.costReductions = [], Face.castingRestrictions = [], Face.additionalCosts = [], Face.additionalCostChoices = [], Face.optionalCosts = [], Face.delayedAbilities = if Set.isSubsetOf (Map.keysSet (Face.delayedAbilities face)) armed then Map.empty else Face.delayedAbilities face}
       -- The delayed abilities the spell's own instructions arm, which they word.
       armed =
         Set.fromList
@@ -355,10 +356,15 @@ described face =
       heard = readings face
       legible = not (qualified face) && not (Foldable.any (Foldable.null . snd) heard)
       worded a = Monad.guard (legible || Foldable.any (Foldable.elem a . snd) heard) *> wording a
-      -- A rule a sentence says beside another thing is no sentence of its own.
-      alone a = (Monad.guard (Foldable.null heard) *> wording a) <> said a
+      -- A rule in no sentence read: only a face with no text has it said alone.
+      rows :: (Show a) => Kind -> (Face.Face Card.Card -> [a]) -> (a -> RuleAbilities.RuleAbilities) -> [Described]
+      rows k held rule = each k (\r -> Monad.guard (Foldable.null heard) *> wording (Ability.Static mempty {Static.rules = rule r})) (held bared)
       -- What the grammar reads in the face's own text.
-      said a = Monad.guard (Foldable.any (Foldable.elem a . snd) heard) *> wording a
+      said x = Monad.guard (Foldable.any (Foldable.elem (Ability.Static x) . snd) heard) *> stating x
+      -- Free: "an additional", which says nothing more (Strange Augmentation).
+      stating x = do
+        w <- wording (Ability.Static x)
+        [w, firstOccurrence (Text.pack " gets ") (Text.pack " gets an additional ") w]
       wording = fmap (Text.replace (Text.pack " \8226 ") (Text.pack "\n\8226 ")) . Ability.render self (scopeOf face)
       -- An ability word means nothing (CR 207.2c), so what it heads is the
       -- stamped text's to say.
@@ -375,7 +381,14 @@ described face =
         heading <- Text.empty : Trigger.effectWord stated
         pure (heading <> stated)
       attached = attachedWord face
-      (statics, combat, joint) = Continuous.evasive context attached (Face.enchant face) (Face.staticAbilities face) (Face.combatRestrictions face)
+      -- The sentences laying down a rule that the grammar reads in the face's own
+      -- text and the face holds, each one ability, and the face without them.
+      (bared, sentences) =
+        Foldable.foldl'
+          (\(f, found) x -> maybe (f, found) (\left -> (left, (x, headed (stating x)) : found)) (Static.without x f))
+          (face, [])
+          (do (_, meanings) <- heard; Ability.Static x <- take 1 meanings; Monad.guard (Static.rules x /= mempty); pure x)
+      (statics, combat, joint) = Continuous.evasive context attached (Face.enchant face) (Face.staticAbilities bared) (Face.combatRestrictions bared)
       entering = also (Replacement.replacement context) (worded . Ability.Entering)
       -- Two printed in one paragraph: "This land enters tapped. As it enters,
       -- choose a color."
@@ -409,16 +422,20 @@ described face =
         <> each Enchant (Continuous.enchant context) (Face.enchant face)
         <> each DefiningPowerToughness (headed . Continuous.defining context (Face.power face) (Face.toughness face)) (Maybe.maybeToList (Face.characteristicPT face))
         <> each DefiningColors (colorDefining self) (Maybe.maybeToList (Face.characteristicColors face))
-        <> grouped Static (filter (\y -> Foldable.notElem y statics) (Face.staticAbilities face), filter (\y -> Foldable.notElem y combat) (Face.combatRestrictions face)) joint
-        <> each Static (also (Continuous.static context attached (Face.enchant face)) (\s -> said (Ability.Static mempty {Static.changes = [s]}))) (filter (\y -> Foldable.notElem y domain) statics)
+        <> fmap (\(x, words_) -> MkDescribed Static (show x) words_) (reverse sentences)
+        <> grouped Static (filter (\y -> Foldable.notElem y statics) (Face.staticAbilities bared), filter (\y -> Foldable.notElem y combat) (Face.combatRestrictions bared)) joint
+        <> each Static (also (Continuous.static context attached (Face.enchant face)) (\s -> said mempty {Static.changes = [s]})) (filter (\y -> Foldable.notElem y domain) statics)
         <> grouped Static domain (Monad.guard (not (Foldable.null domain)) *> [[domainSentence]])
         <> each Static selfCost (Face.costReductions face)
         <> entries
         <> grouped CombatRestriction combat (Continuous.combatRestrictions context attached (Face.enchant face) combat)
-        <> each CombatRestriction (\r -> alone (Ability.Static mempty {Static.requirements = [r]})) (Face.attackRequirements face)
+        <> rows CombatRestriction Face.attackRequirements (\r -> mempty {RuleAbilities.attackRequirements = [r]})
+        <> rows CombatRestriction Face.blockRequirements (\r -> mempty {RuleAbilities.blockRequirements = [r]})
+        <> rows CombatRestriction Face.blockPermissions (\r -> mempty {RuleAbilities.blockPermissions = [r]})
+        <> rows CombatRestriction Face.rulePermissions (\r -> mempty {RuleAbilities.rulePermissions = [r]})
         <> each PlayerRule (also (Continuous.playerRule context) (worded . Ability.Rule)) (Face.playerAbilities face)
-        <> each Static (\u -> alone (Ability.Static mempty {Static.untapping = [u]})) (Face.untapRestrictions face)
-        <> each Static (\p -> alone (Ability.Static mempty {Static.prohibitions = [p]})) (Face.activationProhibitions face)
+        <> rows Static Face.untapRestrictions (\u -> mempty {RuleAbilities.untapRestrictions = [u]})
+        <> rows Static Face.activationProhibitions (\p -> mempty {RuleAbilities.activationProhibitions = [p]})
         <> each Static (worded . Ability.Uncounterable) (case Face.counterability face of Counterability.CantBeCountered c -> [c]; Counterability.Counterable -> [])
         <> fmap (\c -> MkDescribed Static (show c) (worded (Ability.Additional c))) (additionalCosts face)
         <> grouped Spell (Face.spell face) spell

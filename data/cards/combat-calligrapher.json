@@ -8,17 +8,8 @@
             "affected": {
               "type": "Matching",
               "value": {
-                "type": "And",
-                "value": [
-                  {
-                    "type": "HasCardType",
-                    "value": "Creature"
-                  },
-                  {
-                    "type": "HasSubtype",
-                    "value": "Inkling"
-                  }
-                ]
+                "type": "HasSubtype",
+                "value": "Inkling"
               }
             },
             "defenders": {

@@ -12,17 +12,8 @@
           "subject": {
             "type": "Matching",
             "value": {
-              "type": "And",
-              "value": [
-                {
-                  "type": "HasCardType",
-                  "value": "Creature"
-                },
-                {
-                  "type": "HasSubtype",
-                  "value": "Wall"
-                }
-              ]
+              "type": "HasSubtype",
+              "value": "Wall"
             }
           }
         }

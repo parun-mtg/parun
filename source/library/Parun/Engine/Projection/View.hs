@@ -451,7 +451,7 @@ printedHasAnyAbility activated face =
         || not (Foldable.null (Face.replacementEffects face))
         || not (Foldable.null (Face.staticAbilities face))
         || not (Foldable.null (Face.playerAbilities face))
-        || ruleAbilitiesOfFace face /= mempty
+        || Face.ruleAbilities face /= mempty
         || not (Foldable.null (Face.specialActions face))
         || not (Foldable.null (Face.costReductions face))
         || not (Foldable.null (Face.alternativeCosts face))
@@ -2154,54 +2154,7 @@ copiableRuleAbilitiesOf carrier gs =
    in case carriedOrFaceOf carrier oid gs of
         Right snapshot -> PC.ruleAbilities snapshot
         -- The printed read reaches a copied Room too, for staticAbilitiesOf's reason.
-        Left printed -> foldMap ruleAbilitiesOfFace printed
-
--- The sixteen lists a printed face declares. Its own function so that the seed
--- above and copiableRuleAbilitiesOf's fallback cannot drift on what a face
--- contributes.
-ruleAbilitiesOfFace :: Face.Face Card.Type.Card -> RuleAbilities.RuleAbilities
-ruleAbilitiesOfFace face =
-  RuleAbilities.MkRuleAbilities
-    { RuleAbilities.activationProhibitions = Face.activationProhibitions face,
-      RuleAbilities.attachRestrictions = Face.attachRestrictions face,
-      RuleAbilities.attackCosts = Face.attackCosts face,
-      RuleAbilities.rulePermissions = Face.rulePermissions face,
-      RuleAbilities.attackRequirements = Face.attackRequirements face,
-      RuleAbilities.blockCosts = Face.blockCosts face,
-      RuleAbilities.blockPermissions = Face.blockPermissions face,
-      RuleAbilities.blockRequirements = Face.blockRequirements face,
-      RuleAbilities.combatRestrictions = Face.combatRestrictions face,
-      RuleAbilities.counterRestrictions = Face.counterRestrictions face,
-      RuleAbilities.keywordCostRestrictions = Face.keywordCostRestrictions face,
-      RuleAbilities.entryRestrictions = Face.entryRestrictions face,
-      RuleAbilities.objectRestrictions = Face.objectRestrictions face,
-      RuleAbilities.targetRestrictions = Face.targetRestrictions face,
-      RuleAbilities.untapRestrictions = Face.untapRestrictions face,
-      RuleAbilities.counterLimits = Face.counterLimits face
-    }
-
--- | ruleAbilitiesOfFace's inverse: the face with its sixteen lists replaced by
--- these. Matched positionally, so a seventeenth family fails to compile here.
-withRuleAbilities :: RuleAbilities.RuleAbilities -> Face.Face card -> Face.Face card
-withRuleAbilities (RuleAbilities.MkRuleAbilities prohibitions attach attackCosts permissions attacks blockCosts blockPermissions blocks combat counters keywordCosts entries objects targets untaps limits) face =
-  face
-    { Face.activationProhibitions = prohibitions,
-      Face.attachRestrictions = attach,
-      Face.attackCosts = attackCosts,
-      Face.rulePermissions = permissions,
-      Face.attackRequirements = attacks,
-      Face.blockCosts = blockCosts,
-      Face.blockPermissions = blockPermissions,
-      Face.blockRequirements = blocks,
-      Face.combatRestrictions = combat,
-      Face.counterRestrictions = counters,
-      Face.keywordCostRestrictions = keywordCosts,
-      Face.entryRestrictions = entries,
-      Face.objectRestrictions = objects,
-      Face.targetRestrictions = targets,
-      Face.untapRestrictions = untaps,
-      Face.counterLimits = limits
-    }
+        Left printed -> foldMap Face.ruleAbilities printed
 
 -- CR 208.2 / 604.3: the card's characteristic-defining P/T, with the printed star
 -- resolved to what the CDA counts. Nothing unless the card declares a CDA *and*
@@ -2495,7 +2448,7 @@ baseCharacteristics printed oid gs = case printed of
               -- enchant's reason too, which is what carries them to a copy and,
               -- through withMergedAbilities below, to a merged permanent's other
               -- components (CR 702.140e).
-              PC.ruleAbilities = ruleAbilitiesOfFace face,
+              PC.ruleAbilities = Face.ruleAbilities face,
               -- CR 613.1's starting point, before layer 6 has run:
               -- applyModification's LoseAllAbilities arm is the only writer.
               PC.lostAbilities = Set.empty,

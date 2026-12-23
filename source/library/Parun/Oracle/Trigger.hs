@@ -662,6 +662,8 @@ unless c = case c of
     Just (Condition.Compares (Compares.MkCompares measured Comparison.AtLeast (Quantity.Literal 1)))
   Condition.Compares (Compares.MkCompares measured@(Quantity.IsActivePlayer _) Comparison.Exactly (Quantity.Literal 0)) ->
     Just (Condition.Compares (Compares.MkCompares measured Comparison.Exactly (Quantity.Literal 1)))
+  Condition.Compares (Compares.MkCompares measured@(Quantity.IsActivePlayer _) Comparison.Exactly (Quantity.Literal 1)) ->
+    Just (Condition.Compares (Compares.MkCompares measured Comparison.Exactly (Quantity.Literal 0)))
   Condition.Any cs -> fmap Condition.All (traverse unless cs)
   _ -> Nothing
 

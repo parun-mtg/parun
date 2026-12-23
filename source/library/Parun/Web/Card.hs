@@ -873,7 +873,7 @@ current c face =
         defined <- Face.characteristicColors face
         Monad.guard (not lost && (ProjectedCharacteristics.definesChosenColor c || not (CharacteristicColors.chosen defined)))
         pure defined
-   in Projection.View.withRuleAbilities
+   in Face.withRuleAbilities
         (kept (ProjectedCharacteristics.ruleAbilities c) <> ProjectedCharacteristics.grantedRuleAbilities c <> ProjectedCharacteristics.storedRuleAbilities c)
         face
           { Face.keywords = ProjectedCharacteristics.keywords c,

@@ -129,17 +129,8 @@
             "affected": {
               "type": "Matching",
               "value": {
-                "type": "And",
-                "value": [
-                  {
-                    "type": "HasCardType",
-                    "value": "Creature"
-                  },
-                  {
-                    "type": "HasSubtype",
-                    "value": "Coward"
-                  }
-                ]
+                "type": "HasSubtype",
+                "value": "Coward"
               }
             },
             "attackers": {

@@ -444,12 +444,16 @@ keyword =
 
 -- | "power 4 or greater", "mana value 3" (CR 208.1, CR 202.3).
 measured :: Grammar.Grammar s Conjunct
-measured =
+measured = measuredBy " "
+
+-- | 'measured', with the words given before the number: "power is 4 or greater".
+measuredBy :: String -> Grammar.Grammar s Conjunct
+measuredBy joint =
   let compared comparison suffix =
         Grammar.embed
           (\(m, n) -> Filter.Measures (Measures.MkMeasures m comparison (Operand.Literal n)))
           (\f -> case f of Filter.Measures (Measures.MkMeasures m _ (Operand.Literal n)) -> Just (m, n); _ -> Nothing)
-          (Grammar.after (Grammar.both (Grammar.after characteristic " ") Grammar.digits) suffix)
+          (Grammar.after (Grammar.both (Grammar.after characteristic joint) Grammar.digits) suffix)
       characteristic =
         Grammar.spelled
           [ (Text.pack "power", Measure.Power),
