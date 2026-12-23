@@ -93,52 +93,51 @@
                         "type": "MoveToZone",
                         "value": {
                           "ref": {
-                            "type": "EachCardInGraveyard",
-                            "value": {
-                              "filter": {
-                                "type": "Shares",
+                            "type": "AllOf",
+                            "value": [
+                              {
+                                "type": "EachCardInGraveyard",
                                 "value": {
-                                  "anchor": {
-                                    "type": "Bound",
+                                  "filter": {
+                                    "type": "Shares",
                                     "value": {
-                                      "slot": "target"
+                                      "anchor": {
+                                        "type": "Bound",
+                                        "value": {
+                                          "slot": "target"
+                                        }
+                                      },
+                                      "trait": {
+                                        "type": "Name"
+                                      }
                                     }
                                   },
-                                  "trait": {
-                                    "type": "Name"
+                                  "graveyards": {
+                                    "type": "Scoped",
+                                    "value": {
+                                      "type": "AnyPlayer"
+                                    }
                                   }
                                 }
                               },
-                              "graveyards": {
-                                "type": "Scoped",
+                              {
+                                "type": "EachMatching",
                                 "value": {
-                                  "type": "AnyPlayer"
-                                }
-                              }
-                            }
-                          },
-                          "zone": "Exile"
-                        }
-                      },
-                      {
-                        "type": "MoveToZone",
-                        "value": {
-                          "ref": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "Shares",
-                              "value": {
-                                "anchor": {
-                                  "type": "Bound",
+                                  "type": "Shares",
                                   "value": {
-                                    "slot": "target"
+                                    "anchor": {
+                                      "type": "Bound",
+                                      "value": {
+                                        "slot": "target"
+                                      }
+                                    },
+                                    "trait": {
+                                      "type": "Name"
+                                    }
                                   }
-                                },
-                                "trait": {
-                                  "type": "Name"
                                 }
                               }
-                            }
+                            ]
                           },
                           "zone": "Exile"
                         }

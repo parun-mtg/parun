@@ -167,10 +167,11 @@ playFromOutside settle pid oid shown = do
           | otherwise -> Seq.empty <$ Mint.unmake land
     _ -> pure Seq.empty
 
--- CR 111.1: settle a proposed token creation. Nothing means none are created.
-resolveTokens :: PlayerId.PlayerId -> Seq.Seq TokenLot.TokenLot -> Game.Type.Game (Maybe (PlayerId.PlayerId, Seq.Seq TokenLot.TokenLot))
+-- CR 111.1: settle a proposed token creation, answering who creates the tokens,
+-- under whose control, and which. Nothing means none are created.
+resolveTokens :: PlayerId.PlayerId -> Seq.Seq TokenLot.TokenLot -> Game.Type.Game (Maybe (PlayerId.PlayerId, PlayerId.PlayerId, Seq.Seq TokenLot.TokenLot))
 resolveTokens pid lots = do
-  outcome <- Core.applyReplacements (ProposedEvent.WouldCreateTokens pid lots)
+  outcome <- Core.applyReplacements (ProposedEvent.WouldCreateTokens pid pid lots)
   pure (outcome >>= Replacement.asTokens)
 
 -- CR 111.2: create tokens with the given effect-defined characteristics, each
@@ -205,11 +206,11 @@ resolveTokens pid lots = do
 -- rule says no token is created, so nothing may be minted and nothing spent
 -- getting there -- resolveTokens consumes CR 614.3 use counts.
 --
--- Reading the PARAMETER rather than the post-entry controller is sufficient, not
--- merely convenient: the entry loop below can move a token with a CR 616.1b
--- control rewrite, but CR 800.4a's second clause ends such a row when its
--- controller leaves (Departure.givesControlOnEntryTo), so no surviving row can
--- rewrite the token onto a departed player.
+-- Reading the PARAMETER rather than the final controller is sufficient, not
+-- merely convenient: a CR 616.1b control row can move a token as it is created
+-- or, in the entry loop below, as it enters, but CR 800.4a's second clause ends
+-- such a row when its controller leaves (Departure.givesControlOnEntryTo), so no
+-- surviving row can rewrite the token onto a departed player.
 --
 -- Inline rather than delegating to a `createTokensFor` body: the project writes no
 -- export lists, so a second top-level name would be a public door past the check.
@@ -252,11 +253,14 @@ createTokens settle controller shapes die tapped entering attached marks = do
           -- Every token of one lot, placed onto the battlefield. Interned ONCE
           -- per lot, not once per token: a lot's tokens are copies of one set of
           -- effect-defined characteristics (CR 111.3), so they name one entry.
-          mintLot owner lot = do
+          mintLot owner holder lot = do
             tokenId <- State.state (Game.intern (Printing.ofCard (TokenLot.card lot)))
             let mkObj ts =
                   (Game.tokenOfLot owner tokenId lot ts)
-                    { -- CR 110.5b: untapped unless an effect says otherwise, which
+                    { -- CR 616.1b: under another player's control where a row
+                      -- took it (Crafty Cutpurse), the creator owning it still.
+                      Object.enteredUnder = if holder == owner then Nothing else Just holder,
+                      -- CR 110.5b: untapped unless an effect says otherwise, which
                       -- is why the caller supplies this rather than the default
                       -- being taken and the token tapped after.
                       Object.tapped = tapped,
@@ -299,14 +303,14 @@ createTokens settle controller shapes die tapped entering attached marks = do
       -- kind.
       unjudged <- State.get
       creatable <- flip Monad.filterM (NonEmpty.toList originals) $ \original -> do
-        judged <- mintLot controller original
+        judged <- mintLot controller controller original
         refused <- State.gets (\g -> not (Foldable.null (barredIn g judged)))
         State.put unjudged
         pure (not refused)
       resolved <- if Foldable.null creatable then pure Nothing else resolveTokens controller (Seq.fromList creatable)
       made <- case resolved of
         Nothing -> pure []
-        Just (owner, lots) -> do
+        Just (owner, holder, lots) -> do
           -- CR 303.4i's rollback point below, captured AFTER resolveTokens, so a
           -- rule 614.3 use a replacement spent on the creation event stays spent
           -- when an Aura token is refused.
@@ -315,7 +319,7 @@ createTokens settle controller shapes die tapped entering attached marks = do
           -- (Queen Allenal of Ruadach) put another shape into the event. Every
           -- lot is minted here, in the one batch, before any token runs its
           -- entry loop.
-          byLot <- Traversable.for (Foldable.toList lots) (mintLot owner)
+          byLot <- Traversable.for (Foldable.toList lots) (mintLot owner holder)
           let ids = Foldable.concat byLot
           -- CR 111.5 again, PER TOKEN: an appended token is its own token, so one
           -- that can't enter is not created while the rest of the event is

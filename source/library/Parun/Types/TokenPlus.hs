@@ -13,10 +13,10 @@ import qualified Parun.Types.TokenKinds as TokenKinds
 -- Parametric in @card@ for Parun.Types.TokenR's reason.
 data TokenPlus card
   = -- | "those tokens plus a 1/1 white Soldier creature token" (Queen Allenal of
-    -- Ruadach): one more token.
+    -- Ruadach): one more token for the whole event.
     One card
   | -- | "those tokens plus that many 1/1 green Squirrel creature tokens"
-    -- (Chatterfang, Squirrel General): one more per token the event creates.
+    -- (Chatterfang, Squirrel General): one more per matched token.
     ThatMany card
   | -- | "that many 5/5 red Dragon creature tokens with flying are created
     -- instead" (Draconic Visitor): the matched tokens' lots become these cards'.

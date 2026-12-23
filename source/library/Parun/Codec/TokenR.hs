@@ -23,4 +23,5 @@ codec cardCodec =
       <$> Fields.required "matching" TokenPattern.codec TokenR.matching
       <*> Fields.defaulted "scaling" Nothing (Common.maybe Scaling.codec) TokenR.scaling
       <*> Fields.defaulted "plus" Nothing (Common.maybe (TokenPlus.codec cardCodec)) TokenR.plus
+      <*> Fields.defaulted "underYourControl" False Common.boolean TokenR.underYourControl
       <*> Fields.defaulted "optional" False Common.boolean TokenR.optional

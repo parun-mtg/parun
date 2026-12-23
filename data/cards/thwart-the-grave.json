@@ -50,18 +50,17 @@
                     "type": "MoveToZone",
                     "value": {
                       "ref": {
-                        "type": "InSlot",
-                        "value": "target"
-                      },
-                      "zone": "Battlefield"
-                    }
-                  },
-                  {
-                    "type": "MoveToZone",
-                    "value": {
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "party"
+                        "type": "AllOf",
+                        "value": [
+                          {
+                            "type": "InSlot",
+                            "value": "target"
+                          },
+                          {
+                            "type": "InSlot",
+                            "value": "party"
+                          }
+                        ]
                       },
                       "zone": "Battlefield"
                     }

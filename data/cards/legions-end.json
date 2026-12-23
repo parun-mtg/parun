@@ -85,57 +85,56 @@
                     "type": "MoveToZone",
                     "value": {
                       "ref": {
-                        "type": "EachCardInHiddenZone",
-                        "value": {
-                          "filter": {
-                            "type": "Shares",
+                        "type": "AllOf",
+                        "value": [
+                          {
+                            "type": "EachCardInHiddenZone",
                             "value": {
-                              "anchor": {
-                                "type": "Bound",
+                              "filter": {
+                                "type": "Shares",
                                 "value": {
-                                  "slot": "target"
+                                  "anchor": {
+                                    "type": "Bound",
+                                    "value": {
+                                      "slot": "target"
+                                    }
+                                  },
+                                  "trait": {
+                                    "type": "Name"
+                                  }
                                 }
                               },
-                              "trait": {
-                                "type": "Name"
-                              }
+                              "scope": {
+                                "type": "ControllerOfBound",
+                                "value": "target"
+                              },
+                              "zone": "Hand"
                             }
                           },
-                          "scope": {
-                            "type": "ControllerOfBound",
-                            "value": "target"
-                          },
-                          "zone": "Hand"
-                        }
-                      },
-                      "zone": "Exile"
-                    }
-                  },
-                  {
-                    "type": "MoveToZone",
-                    "value": {
-                      "ref": {
-                        "type": "EachCardInGraveyard",
-                        "value": {
-                          "filter": {
-                            "type": "Shares",
+                          {
+                            "type": "EachCardInGraveyard",
                             "value": {
-                              "anchor": {
-                                "type": "Bound",
+                              "filter": {
+                                "type": "Shares",
                                 "value": {
-                                  "slot": "target"
+                                  "anchor": {
+                                    "type": "Bound",
+                                    "value": {
+                                      "slot": "target"
+                                    }
+                                  },
+                                  "trait": {
+                                    "type": "Name"
+                                  }
                                 }
                               },
-                              "trait": {
-                                "type": "Name"
+                              "graveyards": {
+                                "type": "ControllerOfBound",
+                                "value": "target"
                               }
                             }
-                          },
-                          "graveyards": {
-                            "type": "ControllerOfBound",
-                            "value": "target"
                           }
-                        }
+                        ]
                       },
                       "zone": "Exile"
                     }

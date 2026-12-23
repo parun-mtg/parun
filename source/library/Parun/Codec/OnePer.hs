@@ -14,10 +14,12 @@ codec =
   Arm.tagged
     tagOf
     [ Arm.payload "ColorAmong" (Filter.codec Keyword.codec) OnePer.ColorAmong (\x -> case x of OnePer.ColorAmong y -> Just y; _ -> Nothing),
-      Arm.optionalPayload "CardType" (KeywordTally.codec Keyword.codec) OnePer.CardType (\x -> case x of OnePer.CardType y -> Just y; _ -> Nothing)
+      Arm.optionalPayload "CardType" (KeywordTally.codec Keyword.codec) OnePer.CardType (\x -> case x of OnePer.CardType y -> Just y; _ -> Nothing),
+      Arm.nullary "Owner" OnePer.Owner
     ]
 
 tagOf :: OnePer.OnePer -> String
 tagOf x = case x of
   OnePer.ColorAmong {} -> "ColorAmong"
   OnePer.CardType {} -> "CardType"
+  OnePer.Owner {} -> "Owner"

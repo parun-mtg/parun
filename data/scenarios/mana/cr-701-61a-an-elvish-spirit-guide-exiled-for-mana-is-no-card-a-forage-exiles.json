@@ -1,0 +1,88 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Camellia, the Seedmiser",
+            "label": "camellia",
+            "ready": true
+          },
+          {
+            "card": "Gilded Goose",
+            "label": "goose",
+            "ready": true
+          },
+          {
+            "card": "Anchovy & Banana Pizza",
+            "label": "pizza",
+            "ready": true,
+            "token": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Elvish Spirit Guide",
+            "label": "guide"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 701.61a a card exiled from the hand for mana is no third card for a forage",
+  "note": "The {2} takes Gilded Goose's mana, so the one Food, and Elvish Spirit Guide never reaches the graveyard. The sibling discards a card.",
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Offered",
+          "player": "alice",
+          "is": [
+            "Pass",
+            "ActivateManaAbility $goose",
+            "ActivateManaAbility $guide"
+          ]
+        }
+      }
+    }
+  ]
+}

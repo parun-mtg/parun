@@ -2273,6 +2273,7 @@ noCharacteristics =
       -- CR 613.11: no characteristics, so none of the sixteen families either.
       PC.ruleAbilities = mempty,
       PC.lostAbilities = Set.empty,
+      PC.lostRulesText = False,
       PC.barredKeywords = Set.empty,
       PC.lentKeywords = [],
       PC.hasFullText = False,
@@ -2498,6 +2499,7 @@ baseCharacteristics printed oid gs = case printed of
               -- CR 613.1's starting point, before layer 6 has run:
               -- applyModification's LoseAllAbilities arm is the only writer.
               PC.lostAbilities = Set.empty,
+              PC.lostRulesText = False,
               PC.barredKeywords = Set.empty,
               -- CR 707.2: what Vecna's text records, so a copy has it too.
               PC.lentKeywords = Face.lentKeywords face,

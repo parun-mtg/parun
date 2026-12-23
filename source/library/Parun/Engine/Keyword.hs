@@ -184,6 +184,7 @@ import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.LoopMembers as LoopMembers
+import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.MadnessCost as MadnessCost
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
@@ -2569,7 +2570,7 @@ encore cost =
               ForEach.individually = False,
               ForEach.payGate = Nothing,
               ForEach.outcomes = Map.empty,
-              ForEach.startingWith = Nothing
+              ForEach.order = LoopOrder.Apnap
             }
       hasted =
         Effect.ModifyTarget
@@ -4638,10 +4639,8 @@ data Substitute
 -- through convoke (CR 702.51c). CR 702.51d, CR 702.66c and CR 702.126c make a
 -- second instance of ONE of them redundant, which a Set already is. Parun.CostSpec's
 -- "CR 702.51c an artifact creature tapped for improvise did not convoke the
--- Loxodon" proves the convoke-and-improvise pair. Scryfall `keyword:convoke
--- keyword:delve`, 2026-09-12, answers Hogaak, Arisen Necropolis alone, and that
--- one cannot be transcribed -- its "You can't spend mana to cast this spell" has
--- no representation -- so that pair is a fence rather than proven behaviour.
+-- Loxodon" proves the convoke-and-improvise pair, and data/scenarios/hogaak/
+-- the convoke-and-delve one.
 --
 -- The case is a WILDCARD, morphCosts' caveat and for its reason: a new keyword
 -- stating this kind of substitute owes an arm here, and -Werror will not ask for
@@ -6180,7 +6179,7 @@ myriad =
               ForEach.individually = False,
               ForEach.payGate = Nothing,
               ForEach.outcomes = Map.empty,
-              ForEach.startingWith = Nothing
+              ForEach.order = LoopOrder.Apnap
             }
       arm =
         Effect.ArmDelayedTrigger

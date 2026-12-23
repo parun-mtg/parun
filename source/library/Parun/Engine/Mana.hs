@@ -1586,6 +1586,10 @@ subjectAllows subject unit =
 narrowsNothing :: ManaNarrowing.ManaNarrowing -> Bool
 narrowsNothing narrowing = Maybe.isNothing (ManaNarrowing.types narrowing) && Set.null (ManaNarrowing.tags narrowing)
 
+-- Does this narrowing admit no mana whatever (ManaSpecification.NoMana)?
+admitsNothing :: ManaNarrowing.ManaNarrowing -> Bool
+admitsNothing = maybe False Set.null . ManaNarrowing.types
+
 -- The mana a subject's own spend rule narrows its payment to.
 narrowingOf :: PaymentSubject.PaymentSubject -> ManaNarrowing.ManaNarrowing
 narrowingOf subject = case subject of
@@ -4865,7 +4869,10 @@ payableSparing loosely subject spending costClauses unspared pcs pid committed c
           )
       -- Each supply a pool could hold, and everything it could be spent as: what
       -- the conversions make of it and, where the pool is `doubled`, every copy.
-      weighable = Set.fromList (everySupply <> Foldable.concatMap (\supply -> fmap (madeAs supply) (Set.toList (supplyMade supply))) everySupply <> fmap (\(_, _, supply) -> supply) conversions)
+      -- `poolsAfter` settles any of them, a conversion's own included.
+      weighable =
+        let unsettled = everySupply <> fmap (\(_, _, supply) -> supply) conversions
+         in Set.fromList (unsettled <> Foldable.concatMap (\supply -> fmap (madeAs supply) (Set.toList (supplyMade supply))) unsettled)
       madeAs supply manaType = supply {supplyTypes = spendableAs clauses (supplyTags supply) manaType, supplyMade = Set.singleton manaType}
       everyBecoming = Foldable.concatMap (optionDoublings . snd) (Foldable.concat options)
       spentAs doubled =
@@ -5116,9 +5123,10 @@ payableSparing loosely subject spending costClauses unspared pcs pid committed c
             -- white mana's copy is white and spends as any colour, and never
             -- as the colorless a red copy would.
             --
-            -- A conversion waits until after a doubling: both the mana and its
-            -- copy can still go into it, so what left before the doubling is
-            -- gone to both. Each mana in the pool carries what had left when it
+            -- A conversion waits until after a doubling, where both the mana and
+            -- its copy can still go into it, unless its source left before: then
+            -- a mana is doubled as itself or as what that source made of it
+            -- (`sooner`). Each mana in the pool carries what had left when it
             -- arrived, which no board of printed cards was found to observe.
             --
             -- This is one position of that walk: every pool the option leaves
@@ -5136,9 +5144,14 @@ payableSparing loosely subject spending costClauses unspared pcs pid committed c
                   settle becoming supply =
                     let (naming, unnamed) = List.partition (\manaType -> not (Set.disjoint named (Set.insert manaType (spendableAs clauses (supplyTags supply) manaType)))) (Set.toList (supplyMade supply))
                         other = take 1 (List.sortOn (\y -> Map.notMember y becoming) unnamed)
-                     in if Set.size (supplyMade supply) <= 1 then [supply] else fmap (\manaType -> supply {supplyTypes = spendableAs clauses (supplyTags supply) manaType, supplyMade = Set.singleton manaType}) (naming <> other)
+                     in if Set.size (supplyMade supply) <= 1 then [supply] else fmap (madeAs supply) (naming <> other)
+                  sooner left supply =
+                    let later = formsOf (Set.union gone left) supply
+                     in filter (\form -> Foldable.notElem form later) (formsOf left supply)
+                  -- Mana alike is counted rather than named.
+                  settling becoming ((left, supply), n) = boundedMultisets n (fmap (\way -> (way, n)) (ListUtils.nubOrd (Foldable.concatMap (settle becoming) (supply : sooner left supply))))
                   double pool becoming = do
-                    settled <- traverse (settle becoming . snd) pool
+                    settled <- Foldable.concat <$> traverse (settling becoming) (Map.toList (Map.fromListWith (+) (fmap (\held -> (held, 1)) pool)))
                     pure (fmap ((,) gone) (settled <> Foldable.concatMap (Foldable.concatMap (\manaType -> Map.findWithDefault [] manaType becoming) . Set.toList . supplyMade) settled))
                in Set.fromList
                     ( do

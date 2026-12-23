@@ -128,6 +128,7 @@ testCharacteristics =
       -- True rather than the default, so an arm that dropped the field would not
       -- round trip to the same JSON.
       PC.lostAbilities = Set.fromList [AbilityKind.ManaAbility, AbilityKind.NonManaAbility],
+      PC.lostRulesText = True,
       PC.barredKeywords = Set.singleton (KeywordDesignator.OfKeyword Keyword.Shroud),
       PC.lentKeywords = [LentKeyword.MkLentKeyword {LentKeyword.keyword = Keyword.Flanking, LentKeyword.instances = 2, LentKeyword.lender = AbilityName.MkAbilityName (Text.pack "acquiredFrom7"), LentKeyword.triggered = True, LentKeyword.restrictions = []}],
       PC.hasFullText = True,
@@ -213,6 +214,7 @@ testCharacteristicsJson =
     <> RuleAbilitiesSpec.testRuleAbilitiesJson
     <> ","
     <> "\"lostAbilities\":[\"ManaAbility\",\"NonManaAbility\"],"
+    <> "\"lostRulesText\":true,"
     <> "\"barredKeywords\":[{\"type\":\"OfKeyword\",\"value\":{\"type\":\"Shroud\"}}],"
     <> "\"lentKeywords\":[{\"keyword\":{\"type\":\"Flanking\"},\"instances\":2,\"lender\":\"acquiredFrom7\",\"triggered\":true}],"
     <> "\"hasFullText\":true,"
@@ -288,6 +290,7 @@ minimalCharacteristics =
       PC.castingPermissions = [],
       PC.ruleAbilities = mempty,
       PC.lostAbilities = Set.empty,
+      PC.lostRulesText = False,
       PC.barredKeywords = Set.empty,
       PC.lentKeywords = [],
       PC.hasFullText = False,

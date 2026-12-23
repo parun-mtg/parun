@@ -54,10 +54,10 @@
             "type": "TokenR",
             "value": {
               "matching": {
-                "firstEachTurn": true,
-                "whose": {
+                "creator": {
                   "type": "You"
-                }
+                },
+                "firstEachTurn": true
               },
               "optional": true,
               "plus": {

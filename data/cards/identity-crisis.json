@@ -47,33 +47,32 @@
                     "type": "MoveToZone",
                     "value": {
                       "ref": {
-                        "type": "EachCardInHiddenZone",
-                        "value": {
-                          "scope": {
-                            "type": "InSlot",
-                            "value": "target"
+                        "type": "AllOf",
+                        "value": [
+                          {
+                            "type": "EachCardInHiddenZone",
+                            "value": {
+                              "scope": {
+                                "type": "InSlot",
+                                "value": "target"
+                              },
+                              "zone": "Hand"
+                            }
                           },
-                          "zone": "Hand"
-                        }
-                      },
-                      "zone": "Exile"
-                    }
-                  },
-                  {
-                    "type": "MoveToZone",
-                    "value": {
-                      "ref": {
-                        "type": "EachCardInGraveyard",
-                        "value": {
-                          "filter": {
-                            "type": "And",
-                            "value": []
-                          },
-                          "graveyards": {
-                            "type": "InSlot",
-                            "value": "target"
+                          {
+                            "type": "EachCardInGraveyard",
+                            "value": {
+                              "filter": {
+                                "type": "And",
+                                "value": []
+                              },
+                              "graveyards": {
+                                "type": "InSlot",
+                                "value": "target"
+                              }
+                            }
                           }
-                        }
+                        ]
                       },
                       "zone": "Exile"
                     }

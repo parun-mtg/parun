@@ -6,16 +6,17 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Text as Text
 import qualified Data.Typeable as Typeable
 import qualified Parun.Codec.LoopMembers as LoopMembers
+import qualified Parun.Codec.LoopOrder as LoopOrder
 import qualified Parun.Codec.ObjectRef as ObjectRef
 import qualified Parun.Codec.PayBranch as PayBranch
 import qualified Parun.Codec.PayGate as PayGate
-import qualified Parun.Codec.PlayerRef as PlayerRef
 import qualified Parun.Codec.SlotName as SlotName
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.LoopMembers as LoopMembers
+import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.PayGate as PayGate.Type
 
 -- | A bare object keyed by the record's field names.
@@ -31,8 +32,8 @@ import qualified Parun.Types.PayGate as PayGate.Type
 -- most cases", so its False is the rule's own default and a card states only the
 -- exception. `members` defaults to LoopMembers.Every for the same reason: "for
 -- each" is every member unless the card says "you may". `payGate` defaults to
--- Nothing, Parun.Codec.Clause's posture for the same field, and `startingWith`
--- to Nothing, CR 101.4's APNAP order. `outcomes` defaults to none, and is
+-- Nothing, Parun.Codec.Clause's posture for the same field, and `order` to
+-- CR 101.4's APNAP order. `outcomes` defaults to none, and is
 -- refused without a gate or under the gate's own branch, which `body` is.
 codec ::
   (Eq effect, Typeable.Typeable effect) =>
@@ -48,7 +49,7 @@ codec effectCodec =
       <*> Fields.defaulted "individually" False Common.boolean ForEach.individually
       <*> Fields.defaulted "payGate" Nothing (Common.maybe PayGate.codec) ForEach.payGate
       <*> Fields.defaulted "outcomes" Map.empty (Common.keyedList (Common.keyValue PayBranch.codec (Common.seq effectCodec))) ForEach.outcomes
-      <*> Fields.defaulted "startingWith" Nothing (Common.maybe PlayerRef.codec) ForEach.startingWith
+      <*> Fields.defaulted "order" LoopOrder.Apnap LoopOrder.codec ForEach.order
 
 gatedOutcomes :: ForEach.ForEach effect -> Either Text.Text (ForEach.ForEach effect)
 gatedOutcomes loop = case ForEach.payGate loop of

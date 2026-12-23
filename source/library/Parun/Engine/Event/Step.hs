@@ -106,7 +106,7 @@ freshCandidates affecting asOf gs batch allowances applied prevented split event
 -- mirrormind-crowns-on-two-creatures-are-ordered-once-for-multiversal-incursion-s-copies.
 inCreationOrder :: GameState.GameState -> ProposedEvent.ProposedEvent -> [ReplacementCandidate.ReplacementCandidate] -> [ReplacementCandidate.ReplacementCandidate]
 inCreationOrder gs event bucket = case event of
-  ProposedEvent.WouldCreateTokens pid _ ->
+  ProposedEvent.WouldCreateTokens _ pid _ ->
     let position candidate = Seq.elemIndexL (ReplacementCandidate.identity candidate) (Replacement.creationOrder pid gs)
         earliest = Maybe.listToMaybe (List.sort (Maybe.mapMaybe position bucket))
      in filter (maybe True ((== earliest) . Just) . position) bucket
@@ -116,7 +116,7 @@ inCreationOrder gs event bucket = case event of
 -- 608.2f action, in the order applied (inCreationOrder).
 noteCreationOrder :: ProposedEvent.ProposedEvent -> ReplacementCandidate.ReplacementCandidate -> Game.Type.Game ()
 noteCreationOrder event candidate = case event of
-  ProposedEvent.WouldCreateTokens pid _ ->
+  ProposedEvent.WouldCreateTokens _ pid _ ->
     let row = ReplacementCandidate.identity candidate
         after ordered = if Foldable.elem row ordered then ordered else ordered |> row
         note open = open {EnteringTogether.creationOrder = Map.alter (Just . after . Maybe.fromMaybe Seq.empty) pid (EnteringTogether.creationOrder open)}

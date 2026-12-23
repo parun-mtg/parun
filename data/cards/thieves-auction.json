@@ -159,6 +159,13 @@
                               }
                             ],
                             "individually": true,
+                            "order": {
+                              "type": "StartingWith",
+                              "value": {
+                                "type": "Relative",
+                                "value": "You"
+                              }
+                            },
                             "ref": {
                               "type": "Players",
                               "value": {
@@ -168,11 +175,7 @@
                                 }
                               }
                             },
-                            "slot": "chooser",
-                            "startingWith": {
-                              "type": "Relative",
-                              "value": "You"
-                            }
+                            "slot": "chooser"
                           }
                         }
                       ]

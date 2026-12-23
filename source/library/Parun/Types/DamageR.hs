@@ -46,6 +46,8 @@ data DamageR effect = MkDamageR
     -- (Nine Lives) rather than "if damage would be dealt" (Phantom Wurm): then
     -- `riders` run once for each source of one simultaneous batch, not once
     -- (docs/decisions/how-many-times-a-preventions-additional-effect-runs.md).
+    -- Such a row is also a choice for each source beside another
+    -- (Parun.Engine.Replacement.sweeps), riders or none.
     -- Elided when False, `riders`' posture.
     eachSource :: Bool
   }

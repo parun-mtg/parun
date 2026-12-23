@@ -53,6 +53,7 @@ import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Interchangeable.Mentions as Mentions
 import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.PlayerEffect as PlayerEffect.Engine
@@ -628,14 +629,14 @@ printedBoxOffends card =
         )
     )
 
--- CR 614.1a: a token replacement that neither scales nor adds a lot replaces the
--- event with itself, which no printing says. Both fields are elided on the
--- wire, so the codec cannot refuse the pair; card data is held to it here.
+-- CR 614.1a: a token replacement that neither scales, adds a lot nor takes
+-- control replaces the event with itself, which no printing says. The fields are
+-- elided on the wire, so the codec cannot refuse such a row; card data is held to it here.
 --
 -- Exhaustive rather than a wildcard, this file's discipline for a sum.
 idleTokenRowOffends :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 idleTokenRowOffends replacement = case replacement of
-  ReplacementEffect.TokenR (TokenR.MkTokenR _ scaling plus _) -> Maybe.isNothing scaling && Maybe.isNothing plus
+  ReplacementEffect.TokenR (TokenR.MkTokenR _ scaling plus underYourControl _) -> Maybe.isNothing scaling && Maybe.isNothing plus && not underYourControl
   ReplacementEffect.DamageR {} -> False
   ReplacementEffect.CounterR {} -> False
   ReplacementEffect.CounterLossR {} -> False
@@ -2233,7 +2234,7 @@ inertChoosers effect =
 
 -- An ObjectRef.AllOf written anywhere but a move's ref, a play grant's, a
 -- loop's, a damage instruction's, a destruction's, a shuffle-in's, a
--- modification's, a reveal's, a copy's candidates' or a change of targets'
+-- modification's, a reveal's, a discard's, a copy's candidates' or a change of targets'
 -- spells'. MoveToZone gathers it
 -- member by member (Parun.Engine.Resolve.Arms.Zones's gather), and
 -- GrantPlayFromExile reads its ref
@@ -2270,6 +2271,9 @@ inertChoosers effect =
 -- Reveal reads its ref through askingObjects too -- Psychotic Episode's "their
 -- hand and the top card of their library", proved by the scenarios
 -- psychotic-episode-puts-the-chosen-*.
+-- Discard's These reads its ref through askingObjects too -- Distended
+-- Mindbender's "those cards" as one event, proved by the scenario
+-- distended-mindbender-s-two-discards-trigger-inti-once.
 -- ChangeTargets reads the spells it changes through objectRefObjects too --
 -- Chef's Kiss's "the spell and the copy", proved by data/scenarios/chefs-kiss
 -- -- so they alone are exempt: a ref bounding the new targets stays refused.
@@ -2294,6 +2298,7 @@ strayAllOf effect =
         Effect.OfferCast {} -> False
         Effect.Tap {} -> False
         Effect.Untap {} -> False
+        Effect.Discard (Discard.These {}) -> False
         -- Read through Resolve.Common.askingObjects, which joins every ref an
         -- AllOf holds (Shrouded Lore's cards already chosen).
         Effect.BindObjects {} -> False
@@ -3382,7 +3387,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- Exhume, Elvish Piper, Commune with the Gods and Merfolk Spy print them.
     Spec.assertBool s asks "the pool has a card asking a player to pick a card"
     Spec.assertEqWith s "a chosen card under an opcode that cannot ask (CR 608.2d)" (fmap (S.nameOf . Printing.card) offenders) []
-  Spec.it s "no AllOf outside a move, a play grant, a loop, a damage instruction, a destruction, a shuffle-in, a modification, a cast offer, a tap, an untap, a binding, a reveal, a token's lenders, a copy's candidates or a change of targets' spells" $ do
+  Spec.it s "no AllOf outside a move, a play grant, a loop, a damage instruction, a destruction, a shuffle-in, a modification, a cast offer, a tap, an untap, a binding, a reveal, a discard, a token's lenders, a copy's candidates or a change of targets' spells" $ do
     let offenders = fmap fst (filter (Foldable.any (Foldable.any strayAllOf . CardSpec.surveyedAuthoredEffects) . snd) pool)
         moved = Foldable.any (Foldable.any (Foldable.any (Foldable.any (isAllOf . snd) . effectObjectRefs) . CardSpec.surveyedAuthoredEffects) . snd) pool
         isAllOf ref = case ref of
@@ -3662,6 +3667,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         byColor per = case per of
           OnePer.ColorAmong _ -> True
           OnePer.CardType _ -> False
+          OnePer.Owner -> False
         keptApart ref = case ref of
           ObjectRef.ChosenCardFromAmong chosen -> not (Set.null (ChosenCardFromAmong.differentIn chosen))
           _ -> False
@@ -4731,20 +4737,20 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (Foldable.any (optionalDamageOffends . rewritten (DamageRewrite.PreventRemovingCounters CounterKind.PlusOnePlusOne)) printed) "the same row removing +1/+1 counters is rejected"
     Spec.assertBool s (Foldable.any (optionalDamageOffends . rewritten (DamageRewrite.PreventUpTo CeilingSpan.AcrossRecipients (Quantity.Type.Literal 1))) printed) "and the same row spanning recipients is rejected"
   -- CR 614.1a: a token row has to DO something. See idleTokenRowOffends.
-  Spec.it s "no card prints a token replacement that neither scales nor appends" $ do
+  Spec.it s "no card prints a token replacement that neither scales, appends nor takes control" $ do
     let offenders = fmap fst (filter (Foldable.any (Foldable.any idleTokenRowOffends . CardSpec.surveyedReplacementEffects) . snd) pool)
     -- Guards against a vacuous sweep: Doubling Season, Queen Allenal of
     -- Ruadach, Quina, Qu Gourmet and Case of the Pilfered Proof print token
     -- rows.
     Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any isTokenR . CardSpec.surveyedReplacementEffects) . snd) pool) "the pool has a card printing a token replacement"
-    Spec.assertEqWith s "and every one of them scales or appends" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "and every one of them scales, appends or takes control" (fmap (S.nameOf . Printing.card) offenders) []
   -- The rejecting direction, proven against Queen Allenal rather than a card
   -- file, exactly as the rider lint above is.
   Spec.it s "the lint itself catches a token row that does nothing" $ do
     queen <- S.printingOf s registry "Queen Allenal of Ruadach"
     let printed = CardSpec.cardReplacementEffects (S.combinedFace queen)
         idle replacement = case replacement of
-          ReplacementEffect.TokenR (TokenR.MkTokenR tokenPattern _ _ optional) -> ReplacementEffect.TokenR (TokenR.MkTokenR tokenPattern Nothing Nothing optional)
+          ReplacementEffect.TokenR (TokenR.MkTokenR tokenPattern _ _ underYourControl optional) -> ReplacementEffect.TokenR (TokenR.MkTokenR tokenPattern Nothing Nothing underYourControl optional)
           other -> other
     Spec.assertBool s (Foldable.any isTokenR printed) "setup: the Queen prints a token row"
     Spec.assertBool s (not (Foldable.any idleTokenRowOffends printed)) "the real Queen appends a Soldier"
@@ -5765,6 +5771,17 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 608.2h no resolving ability reads its own source off the battlefield" $ do
     let offenders = fmap fst (filter (Foldable.any ((/= 0) . standingSourceReads . CardSpec.surveyedEncoding) . snd) pool)
     Spec.assertEqWith s "only the cards whose question is the live board, or whose answer matters to the source alone" (List.sort (fmap (S.nameOf . Printing.card) offenders)) (List.sort (fmap (CardName.MkCardName . Text.pack) standingSourceReaders))
+  -- CR 607.2: Mentions.readsExilePile, which decides whether two effects exiling
+  -- a card are a choice (Replacement.linkedSource), against the tags a card's
+  -- data names a pile with. Replacement.linkedSource's scenarios are the
+  -- gameplay half.
+  Spec.it s "CR 607.2b a card reads what its source exiled exactly where its data names a pile" $ do
+    let named entry = Foldable.any (\card -> Foldable.any (\tag -> CardSpec.surveyedAtoms tag card /= 0) exilePileTags) (snd entry)
+        reads' = Monoid.getAny . Mentions.cardNames Mentions.readsExilePile . Printing.card . fst
+        disagreeing = filter (\entry -> named entry /= reads' entry) pool
+    -- Its X's card is chosen from its pile under a key no tag names (DefinedX.choice).
+    Spec.assertEqWith s "the walk and the data agree" (fmap (S.nameOf . Printing.card . fst) disagreeing) [CardName.MkCardName (Text.pack "Caller of the Untamed")]
+    Spec.assertBool s (Foldable.any reads' pool) "and some card reads one"
   -- The REJECTING direction: real cards' last known reads rewritten as
   -- battlefield counts, one per position; and positions that stay allowed.
   Spec.it s "the lint itself catches a source read off the battlefield" $ do
@@ -6328,6 +6345,24 @@ resolvingReads offends =
         Value.Boolean _ -> 0
         Value.Number _ -> 0
    in go False
+
+-- The wire tags of every read of a pile linked to the source (CR 607.2).
+exilePileTags :: [Text.Text]
+exilePileTags =
+  fmap
+    Text.pack
+    [ "AgainstExiledPile",
+      "AgainstLastCardExiledWith",
+      "EachCardInExiledPile",
+      "ExiledCard",
+      "InExiledPile",
+      "InPile",
+      "IsExiledWithSource",
+      "IsLastExiledWithSource",
+      "OwnersOfExiledBy",
+      "SetCreatureSubtypesOfLastCardExiledWith",
+      "SourceExiledCard"
+    ]
 
 -- The cards standingSourceReads finds, and why each stays.
 standingSourceReaders :: [String]
