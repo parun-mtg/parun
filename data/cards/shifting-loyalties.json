@@ -55,15 +55,7 @@
                           }
                         },
                         "trait": {
-                          "type": "CardType",
-                          "value": [
-                            "Artifact",
-                            "Battle",
-                            "Creature",
-                            "Enchantment",
-                            "Land",
-                            "Planeswalker"
-                          ]
+                          "type": "CardType"
                         }
                       }
                     },

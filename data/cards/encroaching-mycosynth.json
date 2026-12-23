@@ -27,6 +27,10 @@
                   "type": "Or",
                   "value": [
                     {
+                      "type": "IsInZone",
+                      "value": "Battlefield"
+                    },
+                    {
                       "type": "HasCardType",
                       "value": "Artifact"
                     },
