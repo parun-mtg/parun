@@ -35,7 +35,8 @@
                             "type": "And",
                             "value": []
                           },
-                          "producer": "YourSpellOrAbility",
+                          "player": "You",
+                          "producer": "SpellOrAbility",
                           "produces": {
                             "type": "OfType",
                             "value": {

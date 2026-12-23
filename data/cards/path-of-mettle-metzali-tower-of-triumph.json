@@ -292,32 +292,35 @@
                   {
                     "effects": [
                       {
+                        "type": "ChoosePermanents",
+                        "value": {
+                          "permanents": {
+                            "filter": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                {
+                                  "type": "DeclaredThisTurn",
+                                  "value": {
+                                    "type": "Attacked"
+                                  }
+                                }
+                              ]
+                            },
+                            "selection": "AtRandom"
+                          },
+                          "slot": "chosen"
+                        }
+                      },
+                      {
                         "type": "Destroy",
                         "value": {
                           "ref": {
-                            "type": "AtRandom",
-                            "value": {
-                              "type": "EachMatching",
-                              "value": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Creature"
-                                  },
-                                  {
-                                    "type": "DeclaredThisTurn",
-                                    "value": {
-                                      "type": "Attacked"
-                                    }
-                                  },
-                                  {
-                                    "type": "IsInZone",
-                                    "value": "Battlefield"
-                                  }
-                                ]
-                              }
-                            }
+                            "type": "InSlot",
+                            "value": "chosen"
                           },
                           "regenerability": "Regenerable"
                         }

@@ -122,6 +122,13 @@
                     {
                       "type": "HasCardType",
                       "value": "Creature"
+                    },
+                    {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "CastFromPile",
+                        "relation": "You"
+                      }
                     }
                   ]
                 }

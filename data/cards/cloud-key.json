@@ -52,17 +52,12 @@
                   "quality": {
                     "type": "CardType",
                     "value": {
-                      "except": [
-                        "Battle",
-                        "Conspiracy",
-                        "Dungeon",
-                        "Kindred",
-                        "Land",
-                        "Phenomenon",
-                        "Plane",
-                        "Planeswalker",
-                        "Scheme",
-                        "Vanguard"
+                      "among": [
+                        "Artifact",
+                        "Creature",
+                        "Enchantment",
+                        "Instant",
+                        "Sorcery"
                       ]
                     }
                   }

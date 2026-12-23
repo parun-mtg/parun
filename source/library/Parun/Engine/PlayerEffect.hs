@@ -2034,26 +2034,20 @@ matchesObjectFrom src filter_ oid gs =
 
 -- matchesObjectFrom with CR 109.5's "you" NAMED rather than read off the object.
 --
--- Two readers: permissionContext, whose "you" is the grant's controller, and
--- prohibitsCasting's CR 601.3a arm, under one rule: a card being cast
--- has no controller yet (CR 108.4 gives a card in a hand none), so rule 109.5's
--- "you" for it is the player who would control the spell -- the caster. The two
--- coincide wherever the caster owns the card, which is why nothing observed the
--- difference until a permission could open somebody else's hand, see #2169: Drannith
--- Magistrate's "from anywhere other than their hand" is Filter.HeldBy Holder.CastFromPile You, and
--- read at the OWNER's perspective that conjunct is vacuously true of every card
--- in every hand.
+-- A card being cast has no controller yet (CR 108.4), so its "you" is the
+-- player who would control the spell, the caster, and not its owner: the two
+-- part for a card in another player's hand, graveyard or library (Sen
+-- Triplets), which Filter.HeldBy Holder.CastFromPile You turns away.
 matchesObjectFor :: PlayerId.PlayerId -> RowSource.RowSource -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Bool
 matchesObjectFor you src filter_ oid gs =
   Filter.matches (contextFor (Just you) src gs) (Projection.viewOfObject oid gs) filter_
 
--- The Context every match in this module is made against: CR 109.5's "you" is
--- the AFFECTED object's own controller, and the source is the row's.
+-- The Context matchesObjectFrom matches in: CR 109.5's "you" is the AFFECTED
+-- object's own controller, and the source is the row's.
 contextFrom :: RowSource.RowSource -> ObjectId.ObjectId -> GameState.GameState -> Filter.Context
 contextFrom src oid gs = contextFor (Projection.controllerOf oid gs) src gs
 
--- contextFrom with the perspective supplied, which matchesObjectFor above is the
--- one caller of.
+-- contextFrom with the perspective supplied.
 --
 -- A printed row's CR 607.2d choices come from Projection.framedBy, read
 -- through CR 608.2h's last known information. A stored row's are its own
@@ -2258,7 +2252,7 @@ grantMatches variable pid source grant oid gs = Foldable.any (\view -> Filter.ma
 -- over the rows whose subject is CostSubject.Spells and whose criterion matches
 -- the spell. activationCostAdjustments below is the other subject.
 --
--- matchesObjectFrom is called only for a ModifyCost row, so a board with no
+-- matchesObjectFor is called only for a ModifyCost row, so a board with no
 -- Thalia and no Medallion runs no projections at all.
 --
 -- `targets` is CR 601.2c's announcement, which `whichTargets` and `perTarget`
@@ -2282,7 +2276,7 @@ specialActionCostAdjustments :: CostedSpecialAction.CostedSpecialAction -> Playe
 specialActionCostAdjustments action pid oid gs =
   let reaches source modifier =
         CostModifier.subject modifier == CostSubject.SpecialActions action
-          && matchesObjectFrom source (CostModifier.matching modifier) oid gs
+          && matchesObjectFor pid source (CostModifier.matching modifier) oid gs
    in modifierAdjustments
         ( do
             (source, PlayerEffect.ModifyCost modifier) <- applying pid gs
@@ -2302,7 +2296,7 @@ keywordCostAdjustments :: KeywordFamily.KeywordFamily -> PlayerId.PlayerId -> Ob
 keywordCostAdjustments family pid oid gs =
   let reaches source modifier =
         CostModifier.subject modifier == CostSubject.KeywordCosts family
-          && matchesObjectFrom source (CostModifier.matching modifier) oid gs
+          && matchesObjectFor pid source (CostModifier.matching modifier) oid gs
    in modifierAdjustments
         ( do
             (source, PlayerEffect.ModifyCost modifier) <- applying pid gs
@@ -2374,7 +2368,7 @@ spellCostRows pid oid gs =
         -- Then Shadow in the Warp's "first" or Uthros Psionicist's "second",
         -- asked with the same criterion.
         CostSubject.Spells ->
-          matchesObjectFrom source (CostModifier.matching modifier) oid gs
+          matchesObjectFor pid source (CostModifier.matching modifier) oid gs
             && maybe True (nthCast pid source (CostModifier.matching modifier) (CostModifier.whichTargets modifier) oid gs) (CostModifier.onlyNth modifier)
         -- Oppressive Rays, turned away by the SUBJECT and not by its Filter
         -- -- the mirror of what keeps Thalia off an activation cost in
@@ -2411,7 +2405,7 @@ spellCostReadsTargets pid oid gs =
         PlayerEffect.ModifyCost modifier ->
           CostModifier.subject modifier == CostSubject.Spells
             && (Maybe.isJust (CostModifier.whichTargets modifier) || Maybe.isJust (CostModifier.perTarget modifier))
-            && matchesObjectFrom source (CostModifier.matching modifier) oid gs
+            && matchesObjectFor pid source (CostModifier.matching modifier) oid gs
         _ -> False
    in Foldable.any readsTargets (applying pid gs)
 
@@ -2443,10 +2437,10 @@ perTargetTimes pid source gs perTarget target = case PerTarget.each perTarget of
      in maybe 0 Integer.toNaturalSaturating (target >>= \oid -> Quantity.evaluate (Projection.fullView gs) context gs oid quantity)
 
 -- CR 118.9: does a free-cast grant cover this card? Its filter is matched as
--- matchesObjectFrom matches, with its `amount` framed in (Omnipresence's "the
--- number of creatures you control"), and its ordinal asked of nthCast with the
--- filter as criterion (Weftwalking's "the first spell"), as flashFirst asks
--- Radagast of Rhosgobel's.
+-- matchesObjectFor matches, `pid` its "you", with its `amount` framed in
+-- (Omnipresence's "the number of creatures you control"), and its ordinal asked
+-- of nthCast with the filter as criterion (Weftwalking's "the first spell"), as
+-- flashFirst asks Radagast of Rhosgobel's.
 --
 -- CR 107.3c / 202.3e: a defined X (`variable`) is judged at the values it
 -- can take, any one enough, as castPermissionsFrom judges it
@@ -2461,7 +2455,7 @@ freeCastAdmits variable pid source grant oid gs =
         VariableChoice.Defined _ -> proposedViews (Projection.viewOfObject oid gs) (FreeCast.spells grant) oid variable gs
         VariableChoice.Announced -> [Projection.viewOfObject oid gs]
         VariableChoice.FixedAtZero -> [Projection.viewOfObject oid gs]
-   in Foldable.any (\view -> Filter.matches (amountFramed (targetPerspective pid source gs) source (FreeCast.amount grant) oid gs (contextFrom source oid gs)) view (FreeCast.spells grant)) views
+   in Foldable.any (\view -> Filter.matches (amountFramed (targetPerspective pid source gs) source (FreeCast.amount grant) oid gs (contextFor (Just pid) source gs)) view (FreeCast.spells grant)) views
         && maybe True (nthCast pid source (FreeCast.spells grant) Nothing oid gs) (FreeCast.onlyNth grant)
 
 -- CR 118.9: the budget a cast paying `grant`'s cost spends -- Just Nothing for
@@ -2953,12 +2947,12 @@ tapForManaGrants effects gs =
    in \oid -> fmap (\(_, grant) -> TapForMana.restriction grant) (filter (\(source, grant) -> matchesObjectFrom source (TapForMana.permanents grant) oid gs) grants)
 
 -- One row of `applying`, asked whether the grant `grantOf` reads off it reaches
--- `oid`: CR 601.3b's first sentence through matchesObjectFrom, and its second --
+-- `oid`: CR 601.3b's first sentence through matchesObjectFor, and its second --
 -- what a choice still to be made during the proposal could make of the card --
 -- through choiceCouldApply. Then Radagast of Rhosgobel's "first" (flashFirst).
 grantReaches :: (PlayerEffect.PlayerEffect -> Maybe FlashGrant) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> (RowSource.RowSource, PlayerEffect.PlayerEffect) -> Bool
 grantReaches grantOf pid oid gs (source, effect) =
-  maybe False (\(criterion, first) -> (matchesObjectFrom source criterion oid gs || choiceCouldApply source criterion oid gs) && flashFirst pid source criterion oid gs first) (grantOf effect)
+  maybe False (\(criterion, first) -> (matchesObjectFor pid source criterion oid gs || choiceCouldApply pid source criterion oid gs) && flashFirst pid source criterion oid gs first) (grantOf effect)
 
 -- A grant on the "as though it had flash" axis: the criterion the spell or card
 -- must meet, and PlayerEffect.CastAsThoughItHadFlash's scope, Nothing for every
@@ -3112,13 +3106,13 @@ castFlashGrant effect = case effect of
 -- Read off the PROJECTION's keywords, which is where Cost.costsFor reads the same
 -- ability from and for its CR 613.1 reason: a bestow granted where the card lies
 -- offers rule 702.103a's choice as much as a printed one does.
-choiceCouldApply :: RowSource.RowSource -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Bool
-choiceCouldApply src criterion oid gs =
+choiceCouldApply :: PlayerId.PlayerId -> RowSource.RowSource -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Bool
+choiceCouldApply pid src criterion oid gs =
   let here = Projection.project oid gs
       bestowable = not (Foldable.null (Keyword.bestowCosts (Map.keysSet (PC.keywords here))))
-   in (bestowable && Filter.matches (contextFrom src oid gs) (Projection.bestowedView oid gs) criterion)
-        || xCouldApply src criterion oid VariableChoice.Announced gs
-        || Foldable.any (matchesObjectFrom src criterion oid) (prototypedReading here oid gs)
+   in (bestowable && Filter.matches (contextFor (Just pid) src gs) (Projection.bestowedView oid gs) criterion)
+        || xCouldApply pid src criterion oid VariableChoice.Announced gs
+        || Foldable.any (matchesObjectFor pid src criterion oid) (prototypedReading here oid gs)
 
 -- CR 601.3e / 719.3a: the board a cast of `oid` as a prototyped spell is judged
 -- on, where its projection has prototype (CR 702.160a); none otherwise. A
@@ -3132,8 +3126,8 @@ prototypedReading here oid gs =
 
 -- choiceCouldApply's X half: does `criterion` name `oid` in some view its
 -- proposal can leave (proposedViews; CR 107.3b fixes X at 0 under FixedAtZero)?
-xCouldApply :: RowSource.RowSource -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> VariableChoice.VariableChoice -> GameState.GameState -> Bool
-xCouldApply src criterion oid variable gs = Foldable.any (\view -> Filter.matches (contextFrom src oid gs) view criterion) (proposedViews (Projection.viewOfObject oid gs) criterion oid variable gs)
+xCouldApply :: PlayerId.PlayerId -> RowSource.RowSource -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> VariableChoice.VariableChoice -> GameState.GameState -> Bool
+xCouldApply pid src criterion oid variable gs = Foldable.any (\view -> Filter.matches (contextFor (Just pid) src gs) view criterion) (proposedViews (Projection.viewOfObject oid gs) criterion oid variable gs)
 
 -- CR 601.3b asked of ONE candidate, on the board its own choice produces
 -- (Cast.proposedFor): does a cast-scoped flash grant name the spell that
@@ -3142,7 +3136,7 @@ xCouldApply src criterion oid variable gs = Foldable.any (\view -> Filter.matche
 -- Parun.Engine.Cast.windowedCandidates is the caller.
 flashNamesCandidate :: PlayerId.PlayerId -> ObjectId.ObjectId -> VariableChoice.VariableChoice -> GameState.GameState -> Bool
 flashNamesCandidate pid oid variable gs =
-  let names (source, effect) = maybe False (\(criterion, first) -> xCouldApply source criterion oid variable gs && flashFirst pid source criterion oid gs first) (castFlashGrant effect)
+  let names (source, effect) = maybe False (\(criterion, first) -> xCouldApply pid source criterion oid variable gs && flashFirst pid source criterion oid gs first) (castFlashGrant effect)
    in Foldable.any names (applying pid gs)
 
 -- CR 601.2e / 601.3b: does a grant on castFlashGrant's axis applying to `pid`
@@ -3152,7 +3146,7 @@ flashNamesCandidate pid oid variable gs =
 mayCastAsThoughItHadFlashAt :: PlayerId.PlayerId -> ObjectId.ObjectId -> Integer -> GameState.GameState -> Bool
 mayCastAsThoughItHadFlashAt pid oid manaValue gs =
   let view = (Projection.viewOfObject oid gs) {Filter.manaValue = Just manaValue}
-      admits (source, effect) = maybe False (\(criterion, first) -> Filter.matches (contextFrom source oid gs) view criterion && flashFirst pid source criterion oid gs first) (castFlashGrant effect)
+      admits (source, effect) = maybe False (\(criterion, first) -> Filter.matches (contextFor (Just pid) source gs) view criterion && flashFirst pid source criterion oid gs first) (castFlashGrant effect)
    in Foldable.any admits (applying pid gs)
 
 -- CR 400.1: whose copies of a zone a reference inside a permission applying to
@@ -6615,7 +6609,7 @@ spentGrants useOf pid oid gs =
   let spent active =
         applies pid (ActivePlayerEffect.controller active) gs (ActivePlayerEffect.scope active)
           && Expiry.endsAt gs Expiry.Used (ActivePlayerEffect.source active) (ActivePlayerEffect.expiry active)
-          && maybe False (\criterion -> matchesObjectFrom (storedSource active) criterion oid gs) (useOf (ActivePlayerEffect.effect active))
+          && maybe False (\criterion -> matchesObjectFor pid (storedSource active) criterion oid gs) (useOf (ActivePlayerEffect.effect active))
    in filter spent (StoredEffects.playerEffects (GameState.stored gs))
 
 -- CR 701.46a / 609.4: does `oid`, adapting for `pid`, adapt as though it had no

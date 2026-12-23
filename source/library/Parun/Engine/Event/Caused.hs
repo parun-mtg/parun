@@ -64,7 +64,7 @@ import qualified Parun.Types.Zone as Zone
 -- follows from not paying (Resolve.Common.joinsPayments) as theirs
 -- (Resolve.Effect.payRehearsed), whose board is `board`
 -- (Snapshots.enclosingEvent): a destruction, a sacrifice or a loss of life among
--- it reads its replacements off `board`, so CR 614.4's effects that existed before the
+-- it (an entry or damage too, once noteDeparted has run) reads its replacements off `board`, so CR 614.4's effects that existed before the
 -- event apply though the event has since removed their source, and a
 -- destruction among it takes `cause`. Parun.ScenarioSpec's two
 -- beside-an-animated-rest-in-peace scenarios and
@@ -90,7 +90,12 @@ noteDeparted = State.modify' $ \gs ->
 -- The members a destruction reaches: still there on the live board, and not
 -- indestructible on the batch's (CR 702.12b).
 doomedAmong :: GameState.GameState -> GameState.GameState -> [ObjectId.ObjectId] -> [ObjectId.ObjectId]
-doomedAmong live gs = filter (\oid -> Maybe.isJust (Game.lookupObject oid live) && not (Projection.hasKeyword Keyword.Type.Indestructible oid gs))
+doomedAmong live gs = filter (\oid -> Maybe.isJust (Game.lookupObject oid live) && destructible oid gs)
+
+-- CR 702.12b: can the permanent be destroyed? Read by doomedAmong and by a CR
+-- 608.2d choice of what to destroy (Parun.Engine.Resolve.Common.mayBeActedOn).
+destructible :: ObjectId.ObjectId -> GameState.GameState -> Bool
+destructible oid gs = not (Projection.hasKeyword Keyword.Type.Indestructible oid gs)
 
 -- CR 601.2c: record that everything just announced as a target BECAME one --
 -- "the chosen objects and/or players each become a target of that spell. (Any

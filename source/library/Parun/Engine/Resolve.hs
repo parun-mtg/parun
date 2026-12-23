@@ -413,7 +413,7 @@ resolveSpellWith runSubgame oid = do
                                   (payGateAdmits runSubgame oid oid effectController idx limbIdx (instanceView (Map.mapWithKey legalSlot (Binding.targetsOf (Object.bindings obj)))) (Just facing) Set.empty answers act limb)
                                   answers
                               else pure (False, Seq.empty, False, answers)
-                          Monad.when (admitted && not (clauseJoinsPayments limb)) act
+                          Monad.when (admitted && not (clauseRunsWithOffer limb)) act
                           after <- State.get
                           pure (answers2, recordTaken limb admitted before after limbIdx ran)
                   -- CR 608.2e's clause is the unit all four gates cover, so each
@@ -501,7 +501,7 @@ resolveSpellWith runSubgame oid = do
                                               )
                                               answersIn
                                       else pure (False, prior, False, answersIn)
-                                  Monad.when (admitted && not (clauseJoinsPayments clause)) act
+                                  Monad.when (admitted && not (clauseRunsWithOffer clause)) act
                                   after <- State.get
                                   pure ((answers2, recordTaken clause admitted before after cIdx ranIn), made, taken)
                             (answers2, ran2) <- mayPass oid oid effectController legalNowForMay announced clause attempt (answers, ran)
@@ -937,7 +937,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
                               (payGateAdmits runSubgame stackId srcId effectController idx limbIdx (instanceView legal) (Just facing) Set.empty answers act limb)
                               answers
                           else pure (False, Seq.empty, False, answers)
-                      Monad.when (admitted && not (clauseJoinsPayments limb)) act
+                      Monad.when (admitted && not (clauseRunsWithOffer limb)) act
                       after <- State.get
                       pure (answers2, recordTaken limb admitted before after limbIdx ran)
                in -- CR 608.2e's clause is what each gate covers. Run only when
@@ -1012,7 +1012,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
                                           (payGateAdmits runSubgame stackId srcId effectController idx cIdx (instanceView legal) seats committed answersIn act clause)
                                           answersIn
                                       else pure (False, prior, False, answersIn)
-                                  Monad.when (admitted && not (clauseJoinsPayments clause)) act
+                                  Monad.when (admitted && not (clauseRunsWithOffer clause)) act
                                   after <- State.get
                                   pure ((answers2, recordTaken clause admitted before after cIdx ranIn), made, taken)
                             (answers2, ran2) <- mayPass stackId srcId effectController legalNowForMay announced clause attempt (answers, ran)
@@ -1831,7 +1831,7 @@ clauseIsInert bound legal clause =
 -- it (Common.chooseGateX).
 --
 -- `act` carries the clause out, run here and not by the caller where
--- clauseJoinsPayments says.
+-- clauseRunsWithOffer says.
 payGateAdmits :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> ModeIndex.ModeIndex -> ClauseIndex.ClauseIndex -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe (Set.Set PlayerId.PlayerId) -> Set.Set PlayerId.PlayerId -> Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural)) -> Game.Type.Game () -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game (Bool, Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural)))
 payGateAdmits runSubgame resolving source controller idx cIdx legal announced committed answers act clause = case Clause.payGate clause of
   Nothing -> pure (True, answers)
@@ -1840,23 +1840,26 @@ payGateAdmits runSubgame resolving source controller idx cIdx legal announced co
         selectedBy = Common.branchSelects (PayGate.branch gate)
         stamp asked = State.modify' (bindPlayersSlot resolving Binding.gatePlayers (selectedBy asked))
         perform asked = stamp asked *> Monad.unless (Set.null (selectedBy asked)) act
-        joins = clauseJoinsPayments clause
+        effects = Foldable.toList (Clause.effects clause)
+        here = clauseRunsWithOffer clause
+        consequence = Common.consequenceOf False True (Resolve.Effect.announceWith runSubgame resolving source controller) gate effects perform
     (asked, answers2) <- case Map.lookup offerAt answers of
-      Just recorded -> (recorded, answers) <$ (if joins then perform recorded else stamp recorded)
+      Just recorded -> (recorded, answers) <$ (if here then perform recorded else stamp recorded)
       Nothing -> do
         Common.chooseGateX resolving source controller legal gate
-        recorded <- Resolve.Effect.payGatePaid runSubgame resolving source controller (PayOffer.AtClause idx cIdx) legal announced committed (if joins then Just perform else Nothing) gate
-        Monad.unless joins (stamp recorded)
+        recorded <- Resolve.Effect.payGatePaid runSubgame resolving source controller (PayOffer.AtClause idx cIdx) legal announced committed (if here then Just consequence else Nothing) gate
+        Monad.unless here (stamp recorded)
         pure (recorded, Map.insert offerAt recorded answers)
     pure (not (Set.null (selectedBy asked)), answers2)
 
--- Whether payGateAdmits carries this clause out itself, in the event of the
--- payments its offer brought (Common.joinsPayments). Never beside a "may",
--- which is asked after the payment (mayAndGate).
-clauseJoinsPayments :: Clause.Clause card ability -> Bool
-clauseJoinsPayments clause =
+-- Whether payGateAdmits carries this clause out itself: in the event of the
+-- payments its offer brought (Common.joinsPayments), or from what each player
+-- chose with their answer to it (Common.announces). Never beside a "may", which
+-- is asked after the payment (mayAndGate).
+clauseRunsWithOffer :: Clause.Clause card ability -> Bool
+clauseRunsWithOffer clause =
   Clause.optionality clause == Optionality.Mandatory
-    && Foldable.any (\gate -> Common.joinsPayments gate (Foldable.toList (Clause.effects clause))) (Clause.payGate clause)
+    && Foldable.any (\gate -> Common.joinsPayments False gate (Foldable.toList (Clause.effects clause)) || Common.announces gate (Foldable.toList (Clause.effects clause))) (Clause.payGate clause)
 
 -- The no-subgame mode executor: every direct caller, and any path that cannot
 -- reach a PlaySubgame.

@@ -54,7 +54,22 @@
       "staticAbilities": [
         {
           "affected": {
-            "type": "Attached"
+            "type": "Matching",
+            "value": {
+              "type": "And",
+              "value": [
+                {
+                  "type": "HasCardType",
+                  "value": "Land"
+                },
+                {
+                  "type": "HasAttached",
+                  "value": {
+                    "type": "IsSource"
+                  }
+                }
+              ]
+            }
           },
           "modifications": [
             {

@@ -15,7 +15,8 @@
   Whirlwind Denial's ruling contradicts; and paying in turn for that card alone,
   which its wording does not set apart. An offer with any other option (a
   sacrifice, a discard, life) does follow CR 101.4, as Torment of Hailfire's and
-  Killing Wave's rulings have it.
+  Killing Wave's rulings have it. Sword-Point Diplomacy goes card by card instead:
+  whether-sword-point-diplomacy-settles-one-card-before-the-next.md.
 - **Site**: `Parun.Engine.Resolve.Effect.payRehearsed`, proved by the scenario
   `whirlwind-denial-an-opponent-pays-before-the-next-one-chooses`.
 - **Issue**: #14798.

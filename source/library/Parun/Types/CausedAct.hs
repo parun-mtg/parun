@@ -3,7 +3,8 @@
 module Parun.Types.CausedAct where
 
 -- | Which act Parun.Types.ForbiddenAct's CausedTo says a spell or ability
--- can't cause a player to perform.
+-- can't cause a player to perform, or Parun.Types.ChoosePermanents' act is
+-- performed on.
 data CausedAct
   = -- | CR 701.9: discarding a card.
     Discard
@@ -11,4 +12,10 @@ data CausedAct
     Sacrifice
   | -- | CR 701.13: exiling an object.
     Exile
+  | -- | CR 701.8: destroying a permanent.
+    --
+    -- Unprinted: an effect saying a spell or ability can't cause a player to
+    -- destroy, which no destruction reads; Parun.CardSpec's "or any
+    -- destruction" lint keeps it out of card data.
+    Destroy
   deriving (Bounded, Enum, Eq, Ord, Show)

@@ -74,6 +74,7 @@ import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CarryOver as CarryOver
+import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.ChangeWord as ChangeWord
 import qualified Parun.Types.ChooseCastSpell as ChooseCastSpell
@@ -620,7 +621,7 @@ addMana resolving source controller legal (ManaAddition.MkManaAddition ref produ
       choose manaTypes =
         Monad.when choosesColor $
           State.modify' (Game.recordChoice Chosen.Colors (Game.readingAcquisition resolving source gs0 source) (const (Just (Mana.colorsAmong manaTypes))) source)
-  case Production.produced legal (Game.readingAcquisition resolving source gs0 source) source gs0 production of
+  case Production.produced (Just controller) legal (Game.readingAcquisition resolving source gs0 source) source gs0 production of
     -- A settled run needs no question; the COUNT is how many times this one
     -- instruction adds it, and a clause adding mana of two DIFFERENT types
     -- writes two effects, run in printed order (CR 608.2c) -- except CR
@@ -908,15 +909,17 @@ search settle performManaAbility runSubgame resolving source controller legal (S
             ownersFor searcher = case ownerRef of
               PlayerRef.Candidate -> [searcher]
               _ -> inApnapOrder ownerRef
-            -- How many cards this search may find (CR 701.23a), evaluated ONCE
-            -- before the loop: the card prints one instruction with one count
-            -- however many zones it names, so a two-zone search caps the two
-            -- together. An unevaluable or non-positive quantity comes
-            -- out as 0. A search that states no count at all -- Mana Severance's
+            -- How many cards this searcher may find (CR 701.23a), one count
+            -- however many zones the card names, so a two-zone search caps the
+            -- two together. PER SEARCHER (Common.evaluateForRecipient), every
+            -- count off the same `gs0`: Winds of Abandon's "for each creature
+            -- exiled this way, its controller searches", which the scenarios
+            -- winds-of-abandon-overloaded-* prove. An unevaluable or
+            -- non-positive quantity comes out as 0. A search that states no count at all -- Mana Severance's
             -- "any number of land cards" -- comes out as Nothing, and is bounded
             -- by what the searched zones hold, which is CR 701.23a's "all cards
             -- in that zone".
-            cap = fmap evaluateCap quantity
+            capFor searcher = fmap (maybe 0 Integer.toNaturalSaturating . Common.evaluateForRecipient (Slots.effectViewOf resolving source legal gs0) (Slots.effectContext gs0 resolving controller source legal (Slots.slotBindings resolving gs0)) gs0 resolving source searcher) quantity
             -- Search.portion: the cards of the library the card itself names,
             -- a top count (Assemble the Team) read once on the same board (CR
             -- 608.2h), or the library cards a slot names (Phyrexian Portal's
@@ -948,6 +951,7 @@ search settle performManaAbility runSubgame resolving source controller legal (S
               Just n | n > 0 -> Integer.toNaturalSaturating n
               _ -> 0
         decisions <- fmap Foldable.concat . Traversable.for searchers $ \searcher -> Traversable.for (ownersFor searcher) $ \owner -> do
+          let cap = capFor searcher
           -- CR 101.2: a player who can't search libraries does not, and finds
           -- nothing there. Asked BEFORE CR 601.3's offer below, which is made
           -- WHILE SEARCHING. The rest of the instruction still happens -- CR
@@ -2310,8 +2314,9 @@ destroy settle resolving source controller legal chosen (Destroy.MkDestroy ref r
   -- the card's own CR 701.19c rider rides along. ONE batch, not one call per
   -- victim (CR 608.2f). An illegal slot (CR 608.2b), a non-object recipient, or
   -- a set that matched nothing all arrive here as the empty list. Through
-  -- askingObjects, so Capricious Efreet's "one of them at random" is drawn.
-  victims <- Common.askingObjects Common.Present Nothing resolving source controller legal chosen ref
+  -- askingObjects, so Capricious Efreet's "one of them at random" is drawn, and
+  -- from what can be destroyed (CR 608.2d, 702.12b).
+  victims <- Common.askingObjects (Common.Possible State.get (Common.mayBeActedOn CausedAct.Destroy resolving source controller)) Nothing resolving source controller legal chosen ref
   destroyed <- Event.destroyReturning settle regenerability victims
   -- CR 701.8b: "destroyed this way" is what the funnel DESTROYED, never what
   -- the sweep named. Bound onto this effect's SOURCE so a later effect of the

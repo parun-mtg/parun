@@ -2191,7 +2191,7 @@ perforatingSpec s registry =
       -- What carol was told of bob: whether he sacrificed, and the objects named.
       toldOf asked = do
         earlier <- asked
-        pure (fmap (fmap (\a -> case a of PayerAnswer.Paid cost objects -> Just (sacrifices cost, objects); PayerAnswer.Declined -> Nothing)) earlier)
+        pure (fmap (fmap (\a -> case a of PayerAnswer.Paid cost objects -> Just (sacrifices cost, objects); PayerAnswer.Declined _ -> Nothing)) earlier)
       lives gs = fmap (\x -> S.lifeOf x gs) [S.bob, S.carol]
    in Spec.describe s "CR 101.4b a later payer of a choice of costs" $ do
         -- A pair differing only in bob's option.
@@ -2278,5 +2278,5 @@ libraryNames pid gs = fmap (\oid -> fmap S.nameOf (Game.cardOf oid gs)) (Game.zo
 -- What a later payer's prompt says an earlier payer decided (CR 101.4b).
 told :: PayerAnswer.PayerAnswer -> PaymentDecision.PaymentDecision
 told answer = case answer of
-  PayerAnswer.Declined -> PaymentDecision.Declines
+  PayerAnswer.Declined _ -> PaymentDecision.Declines
   PayerAnswer.Paid {} -> PaymentDecision.Pays

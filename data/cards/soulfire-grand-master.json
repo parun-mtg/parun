@@ -44,79 +44,59 @@
                   {
                     "effects": [
                       {
-                        "type": "ArmDelayedTrigger",
+                        "type": "AffectPlayers",
                         "value": {
                           "duration": {
-                            "type": "UntilUsed"
+                            "type": "UntilUsed",
+                            "value": "nextSpell"
                           },
-                          "name": "put it into your hand"
+                          "effect": {
+                            "type": "NextSpell",
+                            "value": {
+                              "matching": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "Or",
+                                    "value": [
+                                      {
+                                        "type": "HasCardType",
+                                        "value": "Instant"
+                                      },
+                                      {
+                                        "type": "HasCardType",
+                                        "value": "Sorcery"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "WasCastFrom",
+                                    "value": "Hand"
+                                  },
+                                  {
+                                    "type": "HeldBy",
+                                    "value": {
+                                      "holder": "CastFromPile",
+                                      "relation": "You"
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "players": {
+                            "type": "Scoped",
+                            "value": {
+                              "type": "You"
+                            }
+                          }
                         }
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          }
-        }
-      ],
-      "delayedAbilities": {
-        "put it into your hand": {
-          "condition": {
-            "type": "SpellCast",
-            "value": {
-              "scope": {
-                "type": "PlayersTurn",
-                "value": {
-                  "type": "Relative",
-                  "value": "AnyPlayer"
-                }
-              },
-              "spell": {
-                "type": "Matching",
-                "value": {
-                  "type": "And",
-                  "value": [
-                    {
-                      "type": "HeldBy",
-                      "value": {
-                        "holder": "Controller",
-                        "relation": "You"
-                      }
-                    },
-                    {
-                      "type": "Or",
-                      "value": [
-                        {
-                          "type": "HasCardType",
-                          "value": "Instant"
-                        },
-                        {
-                          "type": "HasCardType",
-                          "value": "Sorcery"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "WasCastFrom",
-                      "value": "Hand"
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "modal": {
-            "modes": [
-              {
-                "clauses": [
-                  {
-                    "effects": [
+                      },
                       {
                         "type": "Replace",
                         "value": {
                           "duration": {
-                            "type": "Indefinite"
+                            "type": "UntilEndOfTurn"
                           },
                           "effect": {
                             "type": "ZoneChangeR",
@@ -126,7 +106,7 @@
                                 "duringResolution": true,
                                 "whatObject": {
                                   "type": "IsBound",
-                                  "value": "thatSpell"
+                                  "value": "nextSpell"
                                 },
                                 "whenDestination": "Graveyard"
                               }
@@ -143,7 +123,7 @@
             ]
           }
         }
-      },
+      ],
       "keywords": [
         {
           "type": "Lifelink"

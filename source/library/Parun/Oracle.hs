@@ -170,8 +170,14 @@ scopeOf face =
         passage <- filter (Text.isPrefixOf opening) (passages face)
         Ability.Additional (Syntax.Cost.Paid cs) <- take 1 (Ability.parse Scope.empty [] passage)
         cs
+      -- What the text says is chosen as it enters.
+      chosen = do
+        passage <- filter (\t -> Text.isPrefixOf (Text.pack "as ") t && Text.isInfixOf (Text.pack "enters, choose ") t) (passages face)
+        Ability.Entering r <- take 1 (Ability.parse Scope.empty [] passage)
+        [Static.choices r]
    in Scope.empty
-        { Scope.above = printedAbove,
+        { Scope.choices = Set.unions chosen,
+          Scope.above = printedAbove,
           Scope.victim = Syntax.Cost.victims paid,
           Scope.announced = Syntax.Cost.announcing paid || Foldable.any (Foldable.elem ManaSymbol.Variable . ManaCost.unwrap) (Face.manaCost face),
           Scope.host = fmap Text.toLower (attachedTo face) <> becoming,
@@ -222,6 +228,16 @@ passagesBy named face =
         t : next : rest | Text.isPrefixOf (Text.pack "\8226") next -> bulleted ((t <> Text.pack " " <> next) : rest)
         t : rest -> t : bulleted rest
         [] -> []
+      -- "~ enters tapped. As it enters, choose a color." is two abilities.
+      separately t = Foldable.concatMap (uncurry (parted t)) [("as ~ enters, choose ", ". ~ enters with "), ("~ enters ", ". as it enters, choose ")]
+      parted t opener next = do
+        Monad.guard (Text.isPrefixOf (Text.pack opener) t)
+        let (before, after) = Text.Extra.breakOn (Text.pack next) t
+        Monad.guard (not (Text.null after))
+        [before <> Text.pack ".", Text.drop 2 after]
+      cut t = case separately t of
+        [] -> [t]
+        ts -> ts
       apart t =
         not (Foldable.null (Ability.keywords t))
           || Foldable.any (\opener -> Text.isPrefixOf (Text.pack opener) t) ["as an additional cost", "cast ~", "~ c", "you may cast ~", "splice", "affinity", "forecast", "suspend", "{"]
@@ -230,7 +246,7 @@ passagesBy named face =
           || Text.isInfixOf (Text.pack "rather than pay ~'s mana cost") t
       spells = not (Set.disjoint (Set.fromList [CardType.Instant, CardType.Sorcery]) (TypeLine.types (Face.typeLine face)))
       (others, spell) = List.partition apart (takeWhile (not . qualifies) paragraphs)
-   in if spells then others <> filter (not . Text.null) [Text.unwords spell] else takeWhile (not . qualifies) paragraphs
+   in if spells then others <> filter (not . Text.null) [Text.unwords spell] else Foldable.concatMap cut (takeWhile (not . qualifies) paragraphs)
 
 -- | Whether the text says what the card's face of that name says: each of
 -- the face's abilities takes one of its wordings' pieces from the text's,
@@ -319,7 +335,7 @@ described face =
       context = (contextOf self host) {Target.types = Set.toList (TypeLine.types (Face.typeLine face)), Target.delayed = Face.delayedAbilities face}
       -- A printed loyalty (CR 306.5a) or vanguard modifier (CR 313.6, CR
       -- 313.7) is no Oracle text, as power is not.
-      rest = face {Face.loyalty = Nothing, Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.attackRequirements = [], Face.untapRestrictions = [], Face.counterability = Counterability.Counterable, Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing, Face.countsAsNamedFor = Set.empty, Face.costReductions = [], Face.castingRestrictions = [], Face.additionalCosts = [], Face.additionalCostChoices = [], Face.optionalCosts = [], Face.delayedAbilities = if Set.isSubsetOf (Map.keysSet (Face.delayedAbilities face)) armed then Map.empty else Face.delayedAbilities face}
+      rest = face {Face.loyalty = Nothing, Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.attackRequirements = [], Face.untapRestrictions = [], Face.activationProhibitions = [], Face.counterability = Counterability.Counterable, Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing, Face.countsAsNamedFor = Set.empty, Face.costReductions = [], Face.castingRestrictions = [], Face.additionalCosts = [], Face.additionalCostChoices = [], Face.optionalCosts = [], Face.delayedAbilities = if Set.isSubsetOf (Map.keysSet (Face.delayedAbilities face)) armed then Map.empty else Face.delayedAbilities face}
       -- The delayed abilities the spell's own instructions arm, which they word.
       armed =
         Set.fromList
@@ -341,7 +357,9 @@ described face =
       legible = not (qualified face) && not (Foldable.any (Foldable.null . snd) heard)
       worded a = Monad.guard (legible || Foldable.any (Foldable.elem a . snd) heard) *> wording a
       -- A rule a sentence says beside another thing is no sentence of its own.
-      alone a = Monad.guard (Foldable.null heard || Foldable.any (Foldable.elem a . snd) heard) *> wording a
+      alone a = (Monad.guard (Foldable.null heard) *> wording a) <> said a
+      -- What the grammar reads in the face's own text.
+      said a = Monad.guard (Foldable.any (Foldable.elem a . snd) heard) *> wording a
       wording = fmap (Text.replace (Text.pack " \8226 ") (Text.pack "\n\8226 ")) . Ability.render self (scopeOf face)
       -- An ability word means nothing (CR 207.2c), so what it heads is the
       -- stamped text's to say.
@@ -359,6 +377,20 @@ described face =
         pure (heading <> stated)
       attached = attachedWord face
       (statics, combat, joint) = Continuous.evasive context attached (Face.enchant face) (Face.staticAbilities face) (Face.combatRestrictions face)
+      entering = also (Replacement.replacement context) (worded . Ability.Entering)
+      -- Two printed in one paragraph: "This land enters tapped. As it enters,
+      -- choose a color."
+      entries = case Face.replacementEffects face of
+        rs@[a, b] | joints@(_ : _) <- ListUtils.nubOrd (together a b <> together b a) -> grouped Replacement rs [joints]
+        rs -> each Replacement entering rs
+      together a b = do
+        first <- entering a
+        second <- entering b
+        let asIt = maybe second (Text.pack "As it enters, choose " <>) (Text.stripPrefix (Text.pack ("As " <> Text.unpack self <> " enters, choose ")) second)
+            whole = first <> Text.pack " " <> asIt
+            plainly = Normalise.selfReferences (Face.name face) . Text.toLower
+        Monad.guard (Text.isInfixOf (plainly whole) (plainly (Normalise.withoutReminders (Foldable.fold (Face.oracleText face)))))
+        pure whole
       each k word = fmap (\x -> MkDescribed k (show x) (word x))
       grouped k xs = fmap (MkDescribed k (show xs))
       -- Free: five conditional landwalks, one per basic land type, printed as
@@ -379,14 +411,15 @@ described face =
         <> each DefiningPowerToughness (headed . Continuous.defining context (Face.power face) (Face.toughness face)) (Maybe.maybeToList (Face.characteristicPT face))
         <> each DefiningColors (colorDefining self) (Maybe.maybeToList (Face.characteristicColors face))
         <> grouped Static (filter (\y -> Foldable.notElem y statics) (Face.staticAbilities face), filter (\y -> Foldable.notElem y combat) (Face.combatRestrictions face)) joint
-        <> each Static (Continuous.static context attached (Face.enchant face)) (filter (\y -> Foldable.notElem y domain) statics)
+        <> each Static (also (Continuous.static context attached (Face.enchant face)) (\s -> said (Ability.Static mempty {Static.changes = [s]}))) (filter (\y -> Foldable.notElem y domain) statics)
         <> grouped Static domain (Monad.guard (not (Foldable.null domain)) *> [[domainSentence]])
         <> each Static selfCost (Face.costReductions face)
-        <> each Replacement (also (Replacement.replacement context) (worded . Ability.Entering)) (Face.replacementEffects face)
+        <> entries
         <> grouped CombatRestriction combat (Continuous.combatRestrictions context attached (Face.enchant face) combat)
         <> each CombatRestriction (\r -> alone (Ability.Static mempty {Static.requirements = [r]})) (Face.attackRequirements face)
         <> each PlayerRule (also (Continuous.playerRule context) (worded . Ability.Rule)) (Face.playerAbilities face)
         <> each Static (\u -> alone (Ability.Static mempty {Static.untapping = [u]})) (Face.untapRestrictions face)
+        <> each Static (\p -> alone (Ability.Static mempty {Static.prohibitions = [p]})) (Face.activationProhibitions face)
         <> each Static (worded . Ability.Uncounterable) (case Face.counterability face of Counterability.CantBeCountered c -> [c]; Counterability.Counterable -> [])
         <> fmap (\c -> MkDescribed Static (show c) (worded (Ability.Additional c))) (additionalCosts face)
         <> grouped Spell (Face.spell face) spell

@@ -72,6 +72,7 @@ import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.Replacement as Replacement
+import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.Restamp as Restamp
 import qualified Parun.Engine.Ring as Ring
@@ -129,12 +130,14 @@ import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.Chooser as Chooser
 import qualified Parun.Types.Chosen as Chosen
+import qualified Parun.Types.ChosenAhead as ChosenAhead
 import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
 import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ColorScope as ColorScope
+import qualified Parun.Types.Consequence as Consequence
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControlSides as ControlSides
 import qualified Parun.Types.ControlSlots as ControlSlots
@@ -670,14 +673,45 @@ readsOneBoard effect = case effect of
 -- neither-attacker-was-alone prove it, and for a move
 -- aura/cr-303-4f-retether-returns-rancor-beside-tattoo-ward and
 -- entry-restriction/cr-614-17a-show-and-tell-puts-a-land-in-beside-worms-of-the-earth.
-onOneBoard :: Effect.Effect card ability -> Game.Type.Game a -> Game.Type.Game a
-onOneBoard effect act
+onOneBoard :: Settle.Settle -> Effect.Effect card ability -> Game.Type.Game a -> Game.Type.Game a
+onOneBoard settle effect act
+  | Effect.LoseLife loss <- effect = poolingLosses settle (LifeLoss.cause loss) act
   | readsOneBoard effect = do
       board <- State.get
       if Maybe.isJust (Snapshots.enclosingEvent (GameState.snapshots board))
         then act
         else Event.asPartOf board DestructionCause.ByEffect act
   | otherwise = act
+
+-- CR 608.2f: run `act`, a loop's losses of life, with every loss it makes
+-- happening together as it ends (loseTogether).
+poolingLosses :: Settle.Settle -> LifeLossCause.LifeLossCause -> Game.Type.Game a -> Game.Type.Game a
+poolingLosses settle cause act = do
+  outer <- State.gets (Scratch.pooledLosses . GameState.scratch)
+  let set pool gs = gs {GameState.scratch = (GameState.scratch gs) {Scratch.pooledLosses = pool}}
+  State.modify' (set (Just Map.empty))
+  result <- act
+  pool <- State.gets (Maybe.fromMaybe Map.empty . Scratch.pooledLosses . GameState.scratch)
+  State.modify' (set outer)
+  Monad.void (loseTogether settle cause pool)
+  pure result
+
+-- CR 119.3: each player's losses made at once, answering how much life was lost
+-- in all. One proposal for a player's whole loss, since the losses are one event
+-- a replacement gets one opportunity to affect (CR 614.5), Damage.processDamage's
+-- posture: the scenario
+-- rottenmouth-viper-transforms-enduring-angel-once-for-two-blight-counters
+-- proves it. Each loss is still its own to a trigger where the settled whole
+-- divides into them: "loses 4 life the appropriate number of times" (Rottenmouth
+-- Viper's ruling of 2024-07-26), which
+-- exquisite-blood-triggers-for-each-of-rottenmouth-viper-s-losses proves.
+loseTogether :: Settle.Settle -> LifeLossCause.LifeLossCause -> Map.Map PlayerId.PlayerId (Seq.Seq Natural.Type.Natural) -> Game.Type.Game Natural.Type.Natural
+loseTogether settle cause losses = fmap Foldable.sum . Traversable.for (Map.toAscList losses) $ \(pid, parts) -> do
+  let whole = Foldable.sum parts
+  settled <- Event.resolveLifeLoss settle cause pid whole
+  let (scale, rest) = if whole == 0 then (0, settled) else quotRem settled whole
+  Foldable.for_ (if rest == 0 then fmap (* scale) parts else Seq.singleton settled) (Event.loseLifeTotal cause pid)
+  pure settled
 
 -- CR 608.2f: the board the action now processed is judged on, for a sacrifice's
 -- choices to agree with the funnel's (Event.sacrificeIn), and for a move's
@@ -929,7 +963,8 @@ recordLoopPick pick gs = gs {GameState.scratch = (GameState.scratch gs) {Scratch
 -- seat that was asked, pickCounted's; nobody for a pick made at random.
 --
 -- CR 608.2d: a seat is offered only what `offered` says the instruction can act
--- on. A random pick is not narrowed (Tyrant of Discord's ruling).
+-- on. A random pick is not narrowed (Tyrant of Discord's and Metzali, Tower of
+-- Triumph's rulings).
 chosenPermanents :: Members -> AnyNumberOf.AnyNumberOf -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> ChosenPermanents.ChosenPermanents -> Game.Type.Game (Maybe PlayerId.PlayerId, [ObjectId.ObjectId])
 chosenPermanents offered purpose legal resolving controller source choice = do
   gs <- boardOf offered
@@ -1139,7 +1174,7 @@ canEnter resolving source controller legal entry target g =
 -- filters the answer rather than trusting it.
 --
 -- `offered` is the calling opcode's, read by every arm that asks a player to
--- choose;
+-- choose and by OneAmong's draw;
 -- `forKind`, the counter kind the pick is for, by the chosen OneAmong arm alone
 -- (Prompt.ChoosePermanent's, Exotic Pets).
 askingObjects ::
@@ -1174,8 +1209,15 @@ askingObjects offered forKind resolving source controller legal chosen ref =
         -- Zack Fair" is the controller's pick instead (CR 608.2d), unasked at one,
         -- and a pool holding a face-down exiled card is offered by pile (Target.onePiled):
         -- the scenario "CR 406.4 Mind Raker names bob's face-down pile" proves it.
+        --
+        -- `offered` narrows the pool for a draw too: one instruction both picks and
+        -- acts (Haphazard Bombardment's 2018-04-27 and Chaos Defiler's 2022-10-07
+        -- rulings). A card choosing at random in an instruction of its own
+        -- (Metzali, Tower of Triumph) writes ChoosePermanents, whose draw
+        -- chosenPermanents leaves whole.
         ObjectRef.OneAmong selection inner -> do
-          pool <- askingObjects offered Nothing resolving source controller legal chosen inner
+          named <- askingObjects offered Nothing resolving source controller legal chosen inner
+          pool <- fmap (\gs -> possibleAmong offered gs named) (boardOf offered)
           Maybe.maybeToList <$> case selection of
             CardSelection.AtRandom -> Game.drawAmong Prompt.RandomObject pool
             CardSelection.ByChoice -> Target.onePiled source Seq.empty (\decider who candidates -> Prompt.ChoosePermanent decider who source candidates Seq.empty forKind) controller pool
@@ -1713,6 +1755,8 @@ askOrder resolving chooser shown members = case members of
 -- controller (CR 110.2) -- and CR 608.2h's last known information for an object
 -- the board no longer holds, which is reachable rather than defensive (CR
 -- 400.7): Effect.ForEach walks the permanents a destruction already removed.
+-- Read as playerRefPlayers reads it (Slots.controllerAsMoved), so the order and
+-- the printed "its controller" agree about a stolen creature's exiled card.
 -- CR 701.44c asks for the same read by name, and reading it here is what keeps
 -- this and exploreOne agreeing about whose a departed permanent is.
 -- Nothing only where neither answer exists; each caller says what it does with
@@ -1720,7 +1764,7 @@ askOrder resolving chooser shown members = case members of
 recipientSeat :: GameState.GameState -> Recipient.Recipient -> Maybe PlayerId.PlayerId
 recipientSeat gs recipient = case recipient of
   Recipient.ToPlayer pid -> Just pid
-  _ -> Recipient.objectOf recipient >>= \oid -> Projection.controllerWithLastKnown oid gs
+  _ -> Recipient.objectOf recipient >>= \oid -> Slots.controllerAsMoved oid gs
 
 -- CR 701.21a: which player one Effect.Sacrifice instructs, as a pairing rather
 -- than a performance -- the whole sweep goes to Event.sacrificeAll as one CR
@@ -3018,7 +3062,8 @@ causable act performer resolving source controller gs candidates = case PlayerEf
 -- CR 101.2 / 608.2d: may this resolution have `act` performed on `oid`? By the
 -- player the act's rule names: a permanent's controller sacrifices it (CR
 -- 701.21a), a card's owner discards it (CR 701.9a), and an effect's controller
--- exiles (Event.exileProhibited).
+-- exiles (Event.exileProhibited). A destruction asks only the permanent (CR
+-- 702.12b).
 mayBeActedOn :: CausedAct.CausedAct -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 mayBeActedOn act resolving source controller oid gs =
   let by performer = not (Foldable.null (causable act performer resolving source controller gs [oid]))
@@ -3026,6 +3071,7 @@ mayBeActedOn act resolving source controller oid gs =
         CausedAct.Discard -> Foldable.all (by . Object.owner) (Game.lookupObject oid gs)
         CausedAct.Sacrifice -> not (ObjectRestriction.prohibited RestrictedAction.Sacrifice oid gs) && Foldable.all by (Projection.controllerOf oid gs)
         CausedAct.Exile -> by controller
+        CausedAct.Destroy -> Event.destructible oid gs
 
 -- CR 608.2d / 701.21a: may this resolution have the player its instruction
 -- addresses (sacrificerFor) sacrifice `oid`? Only a permanent that player
@@ -6322,19 +6368,25 @@ branchSelects branch asked = case branch of
 
 -- CR 101.4 / 118.12a: are these instructions, a gate's "unless", part of the one
 -- event its payments are? "All of the actions occur simultaneously" (Rottenmouth
--- Viper's ruling of 2024-07-26), and "each player pays life and sacrifices
--- creatures at the same time" (Killing Wave's of 2012-05-01). Only one
--- instruction, asking nobody anything, on an offer not of mana alone, which is
+-- Viper's ruling of 2024-07-26), "creatures are sacrificed and tokens are
+-- created simultaneously" (Acererak the Archlich's of 2021-07-23), and "each
+-- player pays life and sacrifices creatures at the same time" (Killing Wave's
+-- of 2012-05-01). Only one instruction, on an offer not of mana alone, which is
 -- paid in turn (docs/decisions/whether-a-loops-mana-payments-are-made-in-turn.md).
+-- What its players choose they chose with their answers (announces).
 -- A clause naming an earlier one's offer (PayGate.offeredAt) finds that event
 -- over: Fandaniel's life loss is a sentence after the sacrifices ("Finally",
 -- ruling of 2025-06-06), proved by the scenario
 -- fandaniel-s-life-loss-follows-a-teammate-s-sacrifice.
 --
--- Not implemented: a token made or damage dealt in the payments' event
--- (#14958).
-joinsPayments :: PayGate.PayGate -> [Effect.Effect card ability] -> Bool
-joinsPayments gate effects =
+-- A loop (`looped`) that discards does so after its payments: "then sacrifice
+-- any permanents you want to sacrifice, then discard" (Read the Runes' ruling
+-- of 2004-10-04), proved by the scenario
+-- read-the-runes-discards-after-its-sacrifices. A clause's discards join them (CR
+-- 101.4, Bandit's Talent), a regression fence: no printed card tells discards by
+-- two players apart from one event.
+joinsPayments :: Bool -> PayGate.PayGate -> [Effect.Effect card ability] -> Bool
+joinsPayments looped gate effects =
   PayGate.branch gate == PayBranch.IfNotPaid
     && PayGate.grouping gate == PayerGrouping.Severally
     && PayGate.obligation gate == PayObligation.Optional
@@ -6343,7 +6395,59 @@ joinsPayments gate effects =
       [Effect.LoseLife {}] -> True
       [Effect.Sacrifice {}] -> True
       [Effect.Destroy {}] -> True
+      [Effect.Create {}] -> True
+      [Effect.DealDamage {}] -> True
+      [Effect.PlayerSacrifices {}] -> True
+      [Effect.Discard {}] -> not looped
       _ -> False
+
+-- CR 101.4 / 118.12a: do these instructions, a gate's "unless", hold a choice
+-- their own player makes with their answer to the offer, before the next player
+-- answers theirs? Fade Away's ruling of 2004-10-04: "The active player announces
+-- their choices first followed by the other players, but all the sacrifices are
+-- done at the same time".
+announces :: PayGate.PayGate -> [Effect.Effect card ability] -> Bool
+announces gate effects =
+  PayGate.branch gate == PayBranch.IfNotPaid
+    && PayGate.grouping gate == PayerGrouping.Severally
+    && PayGate.obligation gate == PayObligation.Optional
+    && case effects of
+      [Effect.PlayerSacrifices {}] -> True
+      [Effect.Discard {}] -> True
+      [effect] -> Children.choosesOnly effect
+      _ -> False
+
+-- What `effects`, an offer's consequence, is to that offer; `alone` False where
+-- it runs beside others and so after the payments. `looped` offers are a loop's.
+consequenceOf :: Bool -> Bool -> (Effect.Effect card ability -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Game.Type.Game ()) -> PayGate.PayGate -> [Effect.Effect card ability] -> (answered -> Game.Type.Game ()) -> Consequence.Consequence answered
+consequenceOf looped alone choose gate effects act =
+  Consequence.MkConsequence
+    { Consequence.joins = alone && joinsPayments looped gate effects,
+      Consequence.announce = if announces gate effects then fmap choose (Maybe.listToMaybe effects) else Nothing,
+      Consequence.perform = act
+    }
+
+-- What a player with nothing to choose for the consequence chose.
+nothingAnnounced :: ChosenAhead.ChosenAhead
+nothingAnnounced = ChosenAhead.MkChosenAhead [] Set.empty
+
+-- CR 101.4: one player's choices for what follows from not paying, one run of
+-- `choose` under each of `slots`, on the event's `board` and told what the
+-- players before them took or chose (`told`). Undone, so nothing has happened
+-- when the next player is asked.
+announcing :: GameState.GameState -> Seq.Seq (PlayerId.PlayerId, Set.Set ObjectId.ObjectId) -> (slots -> Game.Type.Game ()) -> [slots] -> Game.Type.Game [ChosenAhead.ChosenAhead]
+announcing board told choose slots = do
+  before <- State.get
+  let picksOf = Maybe.fromMaybe Seq.empty . Scratch.loopPicks . GameState.scratch
+      earlier = fmap (\(who, objects) -> LoopPick.MkLoopPick who objects False) told
+  State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.loopPicks = Just earlier}})
+  made <- Event.asPartOf board DestructionCause.ByEffect . Traversable.for slots $ \slot -> do
+    known <- State.gets (Seq.length . picksOf)
+    ((), given) <- Replay.recording (choose slot)
+    picks <- State.gets (Seq.drop known . picksOf)
+    pure (ChosenAhead.MkChosenAhead given (foldMap LoopPick.picked (Seq.filter (not . LoopPick.secret) picks)))
+  State.put before
+  pure made
 
 -- CR 118.12: the position, in the gate's printed order (`options`, gateCostOf's),
 -- of the option a payer paid. Two printed options costing the same are one
@@ -6362,7 +6466,14 @@ payGateOption options cost = maybe 0 Int.toNaturalSaturating (List.elemIndex cos
 payerAnswerOf :: GameState.GameState -> (Seq.Seq (a, Cost.Type.Cost Keyword.Type.Keyword, b), Maybe (Map.Map SlotName.SlotName Binding.Type.Binding)) -> PayerAnswer.PayerAnswer
 payerAnswerOf gs (attempts, paid) = case (Seq.viewr attempts, paid) of
   (_ :> (_, cost, _), Just bound) -> PayerAnswer.Paid cost (publicObjectsOf gs bound)
-  _ -> PayerAnswer.Declined
+  _ -> PayerAnswer.Declined Set.empty
+
+-- CR 101.4b: that answer, a player who did not pay told of with what they
+-- `chose` for the consequence.
+declinedWith :: Set.Set ObjectId.ObjectId -> PayerAnswer.PayerAnswer -> PayerAnswer.PayerAnswer
+declinedWith chose answer = case answer of
+  PayerAnswer.Declined _ -> PayerAnswer.Declined chose
+  PayerAnswer.Paid {} -> answer
 
 -- One of a loop's offers out of the one payment a payer made for them all: the
 -- answer to an offer agreed to at `cost`. The objects are every such offer's
@@ -6370,7 +6481,7 @@ payerAnswerOf gs (attempts, paid) = case (Seq.viewr attempts, paid) of
 -- discards beside it (Rottenmouth Viper).
 narrowedTo :: PayerAnswer.PayerAnswer -> Cost.Type.Cost Keyword.Type.Keyword -> PayerAnswer.PayerAnswer
 narrowedTo answer cost = case answer of
-  PayerAnswer.Declined -> PayerAnswer.Declined
+  PayerAnswer.Declined _ -> answer
   PayerAnswer.Paid _ objects -> PayerAnswer.Paid cost (if Foldable.any ((== Just CausedAct.Sacrifice) . Cost.causedActOf) (Cost.Type.components cost) then objects else Set.empty)
 
 -- The objects a payment bound (foldPaid's slots) that are in a public zone of
@@ -6383,10 +6494,14 @@ publicObjectsOf gs bound =
    in Set.fromList (filter public named)
 
 -- CR 101.4b: of the earlier answers to an offer, each payer who paid and the
--- public objects they took, as a payment's own prompts tell a later payer
--- (PaymentMoment.DuringResolution).
+-- public objects they took, or who declined and what they chose instead, as a
+-- payment's own prompts tell a later payer (PaymentMoment.DuringResolution).
 takenBy :: Seq.Seq (PlayerId.PlayerId, PayerAnswer.PayerAnswer) -> Seq.Seq (PlayerId.PlayerId, Set.Set ObjectId.ObjectId)
-takenBy = foldMap (\(payer, answer) -> case answer of PayerAnswer.Paid _ objects -> Seq.singleton (payer, objects); PayerAnswer.Declined -> Seq.empty)
+takenBy =
+  let taken answer = case answer of
+        PayerAnswer.Paid _ objects -> Just objects
+        PayerAnswer.Declined objects -> if Set.null objects then Nothing else Just objects
+   in foldMap (\(payer, answer) -> foldMap (Seq.singleton . (,) payer) (taken answer))
 
 -- CR 734.1 / 118.12a: what follows a payment `agreed` to and answered as it
 -- was (payGateCost's record). A paid one stands, as `stands` reports it. A failed

@@ -45,6 +45,7 @@
                                   }
                                 ]
                               },
+                              "player": "You",
                               "produces": {
                                 "type": "OfType",
                                 "value": {

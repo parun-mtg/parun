@@ -110,6 +110,13 @@
                           "value": "Sorcery"
                         }
                       ]
+                    },
+                    {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "CastFromPile",
+                        "relation": "You"
+                      }
                     }
                   ]
                 }

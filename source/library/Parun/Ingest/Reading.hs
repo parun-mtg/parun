@@ -111,7 +111,7 @@ add f ability =
           | ManaAbility.isManaAbility a && not (forgets (ActivatedAbility.modal a)) -> misplaced
           | otherwise -> Right f {Face.activatedAbilities = Face.activatedAbilities f <> [a]}
         Ability.Triggered t -> Right f {Face.triggeredAbilities = Face.triggeredAbilities f <> [t]}
-        Ability.Static s -> lasting f {Face.staticAbilities = Face.staticAbilities f <> Static.changes s, Face.combatRestrictions = Face.combatRestrictions f <> Static.restrictions s, Face.attackRequirements = Face.attackRequirements f <> Static.requirements s, Face.untapRestrictions = Face.untapRestrictions f <> Static.untapping s}
+        Ability.Static s -> lasting f {Face.staticAbilities = Face.staticAbilities f <> Static.changes s, Face.combatRestrictions = Face.combatRestrictions f <> Static.restrictions s, Face.attackRequirements = Face.attackRequirements f <> Static.requirements s, Face.untapRestrictions = Face.untapRestrictions f <> Static.untapping s, Face.activationProhibitions = Face.activationProhibitions f <> Static.prohibitions s}
         Ability.Entering r -> lasting f {Face.replacementEffects = Face.replacementEffects f <> [r]}
         Ability.Rule r -> lasting f {Face.playerAbilities = Face.playerAbilities f <> [r]}
         -- A spell on the stack has it (CR 113.6g).

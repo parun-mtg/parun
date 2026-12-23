@@ -27,6 +27,8 @@ import qualified Parun.Engine.CostAmount as CostAmount.Engine
 import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Entry as Entry
+import qualified Parun.Engine.Event.Leave as Leave
 import qualified Parun.Engine.Event.Life as Event
 import qualified Parun.Engine.Event.Limit as Event
 import qualified Parun.Engine.Event.Record as Event
@@ -96,12 +98,12 @@ import qualified Parun.Types.ManaAdded as ManaAdded
 import qualified Parun.Types.ManaAddedCause as ManaAddedCause
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
-import qualified Parun.Types.ManaFilter as ManaFilter.Type
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ManaOption as ManaOption
 import qualified Parun.Types.ManaProduction as ManaProduction
 import qualified Parun.Types.ManaRestriction as ManaRestriction
 import qualified Parun.Types.ManaRetention as ManaRetention
+import qualified Parun.Types.ManaRewrite as ManaRewrite
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
@@ -358,7 +360,7 @@ plainYield mana = MkYield {yieldMana = mana, yieldDoubling = Map.empty, yieldX =
 -- `watch` is `gs`'s watchOf and `rewritesOf` is Replacement.manaRewrites of it,
 -- handed in so a sweep samples the board and gathers its replacements once
 -- rather than per source.
-manaSuppliesGiven :: Natural.Type.Natural -> Capacity -> Watch -> (ObjectId.ObjectId -> Bool -> [ManaUnit.ManaUnit] -> [([(ManaFilter.Type.ManaFilter, ManaType.ManaType)], Maybe Natural.Type.Natural, Natural.Type.Natural)]) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> [Maybe ManaRestriction.ManaRestriction] -> ObjectId.ObjectId -> GameState.GameState -> [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]
+manaSuppliesGiven :: Natural.Type.Natural -> Capacity -> Watch -> (ObjectId.ObjectId -> Bool -> [ManaUnit.ManaUnit] -> [ManaRewrite.ManaRewrite]) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> [Maybe ManaRestriction.ManaRestriction] -> ObjectId.ObjectId -> GameState.GameState -> [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]
 manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
   let -- Applied HERE and not left to the caller: this is the one reader of a
       -- route's yield on the supply side, so wrapping it once is what makes the
@@ -393,6 +395,11 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
         -- triple carries what the activation spends, and an empty yield is
         -- just a source that adds this player nothing.
         --
+        -- CR 109.5: a unit whose color somebody else picks (Pulse of Llanowar
+        -- under Piracy) is counted as colorless (Production.undecided), since
+        -- the payer cannot promise a color: the scenario
+        -- cr-105-4-a-color-pulse-of-llanowar-s-controller-would-choose-offers-no-colored-cast.
+        --
         -- CR 608.2d: a recipient the route's own clauses CHOOSE names the
         -- payer wherever the payer is among the players offered, since the
         -- payer activates it and may choose themself -- Spectral
@@ -419,13 +426,13 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
                     yieldLender = Nothing
                   }
           else plainYield (shareOf option)
-      shareOf option = Mana.MkMana (Foldable.concatMap (\(ref, mana) -> if Foldable.elem pid (recipientsOf pid (choosable option) gs ref) then Production.unitsOf mana else []) (Map.toList (ManaOption.yield option)))
+      shareOf option = Mana.MkMana (Foldable.concatMap (\(ref, mana) -> if Foldable.elem pid (recipientsOf pid (choosable option) gs ref) then Production.unitsOf mana else []) (Map.toList (ManaOption.yield (Production.undecided option))))
       pricedOn pool option =
         maybe
           (Mana.MkMana [])
           shareOf
           ( Maybe.listToMaybe
-              (fmap snd (filter (\(offered, _) -> offered == option) (Production.manaRepricingsGiven (Just pid) Map.empty (setPool pid pool gs) pcs oid gs)))
+              (fmap snd (filter (\(offered, _) -> offered == option) (Production.manaRepricingsGiven (Just pid) Map.empty (Just (setPool pid pool gs)) pcs oid gs)))
           )
       -- CR 601.2h / 608.2h on the supply side: a yield reading the permanent
       -- its cost sacrifices, exiles or untaps -- Priest of Yawgmoth's "equal to the
@@ -442,6 +449,14 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
       -- below, and one reading its own X `announcing`'s or
       -- `announcedByComponent`'s.
       --
+      -- CR 605.3b / 614.4: so is one the candidate changes by leaving, its own
+      -- replacement (Nyxbloom Ancient) or triggered mana ability (Vorinclex,
+      -- Voice of Hunger) gone as the ability resolves, though the yield reads no
+      -- slot: each candidate is priced on the board without it. Asked only of a
+      -- route tapping its source, the one either reaches. The scenarios are
+      -- cr-605-3b-a-tower-whose-only-creature-is-nyxbloom-ancient-offers-no-six-mana-cast
+      -- and cr-605-4a-a-tower-whose-only-creature-is-vorinclex-offers-no-three-mana-cast.
+      --
       -- Unprinted: a yield reading any other slot its cost binds (pricedCostSlots
       -- names the priced ones), which is supplied as the offer prices it.
       -- Parun.AbilitySlotLintSpec's "no card writes a mana ability whose yield
@@ -454,9 +469,11 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
             onAxis axis = filter ((==) axis . Claim.Type.axis) (Activations.claims activations)
          in case fmap (Bifunctor.second onAxis) (Maybe.mapMaybe pricedChoice (Cost.components (ManaOption.cost option))) of
               [(slot, [claim])]
-                | readsSlot option slot && Claim.Type.count claim == 1 && Maybe.isNothing (Claim.Type.selection claim) ->
+                | readsSlot option slot || leavingMatters option claim,
+                  Claim.Type.count claim == 1,
+                  Maybe.isNothing (Claim.Type.selection claim) ->
                     let pricedFor candidate = do
-                          (offered, priced) <- Production.manaRepricingsGiven (Just pid) (Binding.paidObjects slot (Set.singleton (Recipient.ToObject candidate))) gs pcs oid gs
+                          (offered, priced) <- Production.manaRepricingsGiven (Just pid) (Binding.paidObjects slot (Set.singleton (Recipient.ToObject candidate))) (without claim candidate) pcs oid gs
                           Monad.guard (offered == option)
                           pure (shareOf priced)
                         byYield =
@@ -465,11 +482,11 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
                             ( do
                                 candidate <- Set.toList (Claim.Type.pool claim)
                                 yield <- pricedFor candidate
-                                pure (yield, Set.singleton candidate)
+                                pure ((yield, Set.intersection (watchHolders watch) (Set.singleton candidate)), Set.singleton candidate)
                             )
                         narrowed candidates = activations {Activations.claims = fmap (\other -> if other == claim then other {Claim.Type.pool = candidates} else other) (Activations.claims activations)}
-                     in fmap (\(yield, candidates) -> (activations, plainYield yield, manaCost, narrowed candidates)) (filter (\(yield, _) -> not (Foldable.null (Production.unitsOf yield))) (Map.toList byYield))
-              _ -> case removable option of
+                     in fmap (\((yield, gone), candidates) -> (gone, (activations, plainYield yield, manaCost, narrowed candidates))) (filter (\((yield, _), _) -> not (readsSlot option slot) || not (Foldable.null (Production.unitsOf yield))) (Map.toList byYield))
+              _ -> fmap ((,) Set.empty) $ case removable option of
                 Just amounts ->
                   fmap
                     (\(n, yield) -> (activations, plainYield yield, manaCost, activations {Activations.takes = Activations.takes (measuredRemoving option n)}))
@@ -503,12 +520,26 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
                           x <- [0 .. xCeiling]
                           yield <-
                             ListUtils.nubOrd
-                              (fmap (\(_, priced) -> plainYield (shareOf priced)) (filter (\(offered, _) -> offered == option) (Production.manaRepricingsGiven (Just pid) (Map.singleton Binding.variableX (Binding.toAmount x)) gs pcs oid gs)))
+                              (fmap (\(_, priced) -> plainYield (shareOf priced)) (filter (\(offered, _) -> offered == option) (Production.manaRepricingsGiven (Just pid) (Map.singleton Binding.variableX (Binding.toAmount x)) Nothing pcs oid gs)))
                           let atX = measuredCost (ManaOption.cost option) {Cost.mana = fmap (substituteX x) (Cost.mana (ManaOption.cost option))} option
                           pure (activations, yield {yieldX = Just x}, manaCost, activations {Activations.charges = Activations.charges atX, Activations.chargesNext = Activations.chargesNext atX})
                       )
                   | Just yields <- revealed option -> fmap (\yield -> (activations, plainYield yield, manaCost, activations)) yields
                   | otherwise -> [(activations, share, manaCost, activations)]
+      -- Could a candidate of this choice change the yield by leaving? The probe is
+      -- two of every type, the most a ManaR row asks for (Parun.CardSpec).
+      leavingMatters option claim =
+        leaves claim
+          && Foldable.elem CostComponent.TapThis (Cost.components (ManaOption.cost option))
+          && ( not (Set.disjoint (watchHolders watch) (Claim.Type.pool claim))
+                 || not (Foldable.null (rewritesOf oid True (Foldable.concatMap (replicate 2 . ManaUnit.plain) everyManaType)))
+             )
+      leaves claim = case Claim.Type.axis claim of
+        ClaimAxis.Removal _ -> True
+        _ -> False
+      -- The board the payment leaves, the candidate's last known information
+      -- filed (CR 608.2h).
+      without claim candidate = if leaves claim then Just (Entry.endLapsed (Leave.leaveTheGame gs gs candidate)) else Nothing
       -- Does a mana addition of the route read this slot?
       readsSlot option slot = Foldable.any (\(clause, _) -> Foldable.any (additionReads slot) (Maybe.mapMaybe ManaAbility.manaProduced (Foldable.toList (Clause.effects clause)))) (ManaOption.steps option)
       -- CR 605.3a / 608.2d on the supply side: a yield reading a slot an
@@ -529,7 +560,7 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
       revealed option = case pricedEffectSlot (Foldable.concatMap (Foldable.toList . Clause.effects . fst) (ManaOption.steps option)) of
         Just (slot, filter_) ->
           let candidates = filter (not . Game.beingCast gs) (Slots.handCardsOf (Projection.sourceContext gs (Just pid) oid) gs pid filter_)
-              pricedWith picked = fmap (\(_, priced) -> shareOf priced) (filter (\(offered, _) -> offered == option) (Production.manaRepricingsGiven (Just pid) (bound picked) gs pcs oid (shown picked)))
+              pricedWith picked = fmap (\(_, priced) -> shareOf priced) (filter (\(offered, _) -> offered == option) (Production.manaRepricingsGiven (Just pid) (bound picked) Nothing pcs oid (shown picked)))
               -- CR 701.20a: a card in a hand counts only once revealed
               -- (Count.arrivedFindable), so the board is priced as the reveal
               -- leaves it.
@@ -588,7 +619,7 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
       announcedByComponent option = readsX option && not (announcing option) && Foldable.any CostAmount.Engine.componentHasVariable (Cost.components (ManaOption.cost option))
       yieldsAt x option =
         ListUtils.nubOrd
-          (fmap (\(_, priced) -> shareOf priced) (filter (\(offered, _) -> offered == option) (Production.manaRepricingsGiven (Just pid) (Map.singleton Binding.variableX (Binding.toAmount x)) gs pcs oid gs)))
+          (fmap (\(_, priced) -> shareOf priced) (filter (\(offered, _) -> offered == option) (Production.manaRepricingsGiven (Just pid) (Map.singleton Binding.variableX (Binding.toAmount x)) Nothing pcs oid gs)))
       -- The counters X could be taken from, where the source's own of one kind
       -- are all it takes; 0 for any other announced component.
       sourceCarries option = case filter CostAmount.Engine.componentHasVariable (Cost.components (ManaOption.cost option)) of
@@ -630,7 +661,7 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
                     -- Refused by Parun.Codec.CountersFromPermanents.
                     CounterSpread.FromAmongAtMost -> []
         _ -> Nothing
-      pricedRemoving option n = fmap (\(_, priced) -> shareOf priced) (filter (\(offered, _) -> offered == option) (Production.manaRepricingsGiven (Just pid) (Map.singleton Binding.removedCounters (Binding.toAmount n)) gs pcs oid gs))
+      pricedRemoving option n = fmap (\(_, priced) -> shareOf priced) (filter (\(offered, _) -> offered == option) (Production.manaRepricingsGiven (Just pid) (Map.singleton Binding.removedCounters (Binding.toAmount n)) Nothing pcs oid gs))
       -- The route measured removing `n` counters where its cost fixes a floor.
       measuredRemoving option n =
         let atLeast component = case component of
@@ -650,7 +681,7 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
                   && (not (ChoosePlayer.attaching choice) || Attach.canHostPlayer oid pid gs)
               )
             pure (ChoosePlayer.slot choice, Set.singleton pid)
-      options = Production.manaOptionsVisiting Nothing rewritesOf pcs oid gs
+      options = Production.manaOptionsVisiting (Just pid) Nothing rewritesOf pcs oid gs
       -- Lazy, and forced only for a permanent mixing open and closed routes or
       -- reached by a grant: manaSourcesGiven hands this nothing else pid does
       -- not control.
@@ -661,12 +692,12 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
       -- CR 605.4a: what the triggered mana abilities this activation fires add
       -- to the payer's pool rides with the route, after any borrowed
       -- restriction, which narrows only the route's own mana (CR 106.6).
-      triggered option (activations, yield, manaCost, own) =
-        fmap (\bonus -> (activations, yield {yieldMana = Mana.MkMana (Production.unitsOf (yieldMana yield) <> Production.unitsOf bonus)}, manaCost, own)) (triggeredYields watch pid (choosable option) oid option (yieldMana yield) gs)
+      triggered option (gone, (activations, yield, manaCost, own)) =
+        fmap (\bonus -> (activations, yield {yieldMana = Mana.MkMana (Production.unitsOf (yieldMana yield) <> Production.unitsOf bonus)}, manaCost, own)) (triggeredYields watch gone pid (choosable option) oid (Production.undecided option) (yieldMana yield) gs)
       -- CR 613.1f: each yield says which card lent its ability, so the
       -- collapse below never merges a lent ability's yield with another's.
       lent option (activations, yield, manaCost, own) = (activations, yield {yieldLender = Binding.acquiredSource =<< ActivatedAbility.name =<< ManaOption.ability option}, manaCost, own)
-      counted = Foldable.concatMap (\option -> foldMap (\extra -> Foldable.concatMap (fmap (lent option) . triggered option . restricted extra) (perCandidate option)) (routeAccess (mayTakeRoute controls pid oid gs) borrowed (ManaOption.cost option) (ManaOption.ability option))) options
+      counted = Foldable.concatMap (\option -> foldMap (\extra -> Foldable.concatMap (fmap (lent option) . triggered option . fmap (restricted extra)) (perCandidate option)) (routeAccess (mayTakeRoute controls pid oid gs) borrowed (ManaOption.cost option) (ManaOption.ability option))) options
       available = filter (\(activations, _, _, _) -> Activations.times activations > 0) counted
       yieldOf (_, yield, _, _) = yield
       -- Ordered so `maximumBy` prefers the larger count, and a mana-free route
@@ -758,9 +789,10 @@ mayFillGraveyardMidPayment sources pid gs =
 -- filed with, and its standing sources are the scan's, both `gs`'s own, the
 -- copy differing from it only in its log. The scan offers only the watch's
 -- holders: what it leaves out triggers no mana ability. The CR 603.7 store,
--- which no object holds, is read whole.
-triggeredYields :: Watch -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set PlayerId.PlayerId) -> ObjectId.ObjectId -> ManaOption.ManaOption -> Mana.Mana -> GameState.GameState -> [Mana.Mana]
-triggeredYields watch pid chosen oid option share gs =
+-- which no object holds, is read whole. `gone` is the holders the activation's
+-- own cost removes, which are not there to trigger.
+triggeredYields :: Watch -> Set.Set ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set PlayerId.PlayerId) -> ObjectId.ObjectId -> ManaOption.ManaOption -> Mana.Mana -> GameState.GameState -> [Mana.Mana]
+triggeredYields watch gone pid chosen oid option share gs =
   let made = Production.yieldUnits option
       types = Set.fromList (fmap ManaUnit.manaType (made <> Production.unitsOf share))
       tapped =
@@ -784,7 +816,7 @@ triggeredYields watch pid chosen oid option share gs =
           Monad.guard (ManaAbility.mayBeTriggeredManaAbility (DelayedTrigger.ability entry))
           logged <- (if Expiry.firesOnce board (DelayedTrigger.source entry) (DelayedTrigger.expiry entry) then take 1 else id) (occurrences entry)
           pure (pend entry logged)
-      fired = filter (\pending -> ManaAbility.isTriggeredManaAbility (fmap (LoggedEvent.event . NonEmpty.head) (PendingTrigger.firedBy pending)) (PendingTrigger.ability pending)) (Event.reactionTriggersGiven (Just (watchHolders watch)) (watchStanding watch) recorded board <> Maybe.mapMaybe (Trigger.asTriggered board) delayed)
+      fired = filter (\pending -> ManaAbility.isTriggeredManaAbility (fmap (LoggedEvent.event . NonEmpty.head) (PendingTrigger.firedBy pending)) (PendingTrigger.ability pending)) (Event.reactionTriggersGiven (Just (Set.difference (watchHolders watch) gone)) (watchStanding watch) recorded board <> Maybe.mapMaybe (Trigger.asTriggered board) delayed)
    in fmap (Mana.MkMana . Foldable.concat) (traverse (triggerAdds pid board) fired)
 
 -- What one fired triggered mana ability adds to `pid`'s pool, a list entry per
@@ -826,7 +858,7 @@ triggerAdds pid gs pending = case PendingTrigger.source pending of
           | Foldable.notElem pid (Maybe.fromMaybe [] (Players.named resolutionReads gs (ManaAddition.player addition))) = [[]]
           | otherwise =
               let howMany = max 0 (Integer.toIntSaturating (Maybe.fromMaybe 0 (Quantity.evaluate (Projection.fullView gs) context gs source (ManaAddition.count addition))))
-               in case Production.produced bound (Game.acquisitionOf source gs) source gs (ManaAddition.production addition) of
+               in case Production.produced (Just controller) bound (Game.acquisitionOf source gs) source gs (ManaAddition.production addition) of
                     Production.Settles run -> [Foldable.concat (replicate howMany (fmap (unitOf addition) run))]
                     Production.Offers spread offered -> fmap (fmap (unitOf addition)) (Production.choicesOf howMany spread offered)
                     Production.PerSymbol symbols -> fmap (fmap (unitOf addition)) (Production.symbolRuns howMany symbols)
@@ -1270,7 +1302,7 @@ manaSourcesGiven inFlight capacity grants pcs off effects pid gs =
       -- the tap and sickness rules reach only such a cost. A Blood Pet is a
       -- black source while tapped and on the turn it arrives, because
       -- "Sacrifice this creature: Add {B}" is neither (#1116).
-      isSource oid = Foldable.any (\(cost, restrictions, ability, _) -> Maybe.isJust (routeAccess (mayTakeRoute (Set.member oid mine || Set.member oid owned) pid oid gs) (borrowed oid) cost ability) && not (inFlightRoute inFlight oid ability) && Activations.times (capacity ForOffer pcs pid oid cost restrictions ability gs) > 0) (Production.manaRoutesOfGiven (Production.sourceProjection routesBoard oid gs) oid gs)
+      isSource oid = Foldable.any (\(cost, restrictions, ability, _) -> Maybe.isJust (routeAccess (mayTakeRoute (Set.member oid mine || Set.member oid owned) pid oid gs) (borrowed oid) cost ability) && not (inFlightRoute inFlight oid ability) && Activations.times (capacity ForOffer pcs pid oid cost restrictions ability gs) > 0) (Production.manaRoutesOfGiven (Just pid) (Production.sourceProjection routesBoard oid gs) oid gs)
       -- CR 602.2's permission past control: the {T} routes an effect lets
       -- this player tap for mana (`borrowed`, Piracy).
       borrowed = PlayerEffect.tapForManaGrants effects gs
@@ -3830,7 +3862,7 @@ data Sources = MkSources
     -- What every supply's triggeredYields reads of the board, taken once.
     sourceWatch :: Watch,
     -- Replacement.manaRewrites of the board, its replacements gathered once.
-    sourceRewrites :: ObjectId.ObjectId -> Bool -> [ManaUnit.ManaUnit] -> [([(ManaFilter.Type.ManaFilter, ManaType.ManaType)], Maybe Natural.Type.Natural, Natural.Type.Natural)],
+    sourceRewrites :: ObjectId.ObjectId -> Bool -> [ManaUnit.ManaUnit] -> [ManaRewrite.ManaRewrite],
     -- Each of `sourceIds`' supplies at X = 0, in the same order.
     sourceSupplies :: [[(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]],
     sourceBorrowed :: ObjectId.ObjectId -> [Maybe ManaRestriction.ManaRestriction],

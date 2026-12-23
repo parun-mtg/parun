@@ -65,8 +65,20 @@
                           },
                           "restriction": {
                             "casts": {
-                              "type": "WasCastFrom",
-                              "value": "Hand"
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "WasCastFrom",
+                                  "value": "Hand"
+                                },
+                                {
+                                  "type": "HeldBy",
+                                  "value": {
+                                    "holder": "CastFromPile",
+                                    "relation": "You"
+                                  }
+                                }
+                              ]
                             },
                             "prohibits": true
                           }
@@ -84,8 +96,20 @@
                           },
                           "restriction": {
                             "casts": {
-                              "type": "WasCastFrom",
-                              "value": "Hand"
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "WasCastFrom",
+                                  "value": "Hand"
+                                },
+                                {
+                                  "type": "HeldBy",
+                                  "value": {
+                                    "holder": "CastFromPile",
+                                    "relation": "You"
+                                  }
+                                }
+                              ]
                             },
                             "prohibits": true
                           }
@@ -103,8 +127,20 @@
                           },
                           "restriction": {
                             "casts": {
-                              "type": "WasCastFrom",
-                              "value": "Hand"
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "WasCastFrom",
+                                  "value": "Hand"
+                                },
+                                {
+                                  "type": "HeldBy",
+                                  "value": {
+                                    "holder": "CastFromPile",
+                                    "relation": "You"
+                                  }
+                                }
+                              ]
                             },
                             "prohibits": true
                           }
@@ -122,8 +158,20 @@
                           },
                           "restriction": {
                             "casts": {
-                              "type": "WasCastFrom",
-                              "value": "Hand"
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "WasCastFrom",
+                                  "value": "Hand"
+                                },
+                                {
+                                  "type": "HeldBy",
+                                  "value": {
+                                    "holder": "CastFromPile",
+                                    "relation": "You"
+                                  }
+                                }
+                              ]
                             },
                             "prohibits": true
                           }
@@ -141,8 +189,20 @@
                           },
                           "restriction": {
                             "casts": {
-                              "type": "WasCastFrom",
-                              "value": "Hand"
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "WasCastFrom",
+                                  "value": "Hand"
+                                },
+                                {
+                                  "type": "HeldBy",
+                                  "value": {
+                                    "holder": "CastFromPile",
+                                    "relation": "You"
+                                  }
+                                }
+                              ]
                             },
                             "prohibits": true
                           }

@@ -3386,6 +3386,24 @@ playerRefPlayers :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> O
 playerRefPlayers legal resolving source controller gs =
   Maybe.fromMaybe [] . Players.named (resolutionReads legal resolving source controller gs) gs
 
+-- CR 608.2h: who controls this object, or, where it is a card with no controller
+-- (CR 108.4) that was a permanent or spell before the move that made it, who
+-- controlled that: Winds of Abandon's "for each creature exiled this way, its
+-- controller", whose slot names the arrivals. A card that was neither keeps CR
+-- 108.4a's owner. The scenarios
+-- martyrs-cry-draws-for-the-player-who-controlled-a-stolen-creature and
+-- winds-of-abandon-overloaded-* prove it.
+controllerAsMoved :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
+controllerAsMoved oid gs =
+  let uncontrolled = maybe False (not . Count.heldByController . Object.zone) (Game.lookupObject oid gs)
+      departed = do
+        Monad.guard uncontrolled
+        before <- Count.departedAs gs oid
+        record <- Game.lastKnownOf before gs
+        Monad.guard (Count.heldByController (LastKnown.zone record))
+        Just (LastKnown.controller record)
+   in Foldable.asum [departed, Projection.controllerWithLastKnown oid gs]
+
 -- What a resolution of `resolving`, an ability of @source@, reads
 -- (Players.resolution), off CR 608.2h's last known controller and owner and
 -- the choices of the abilities it came with (Game.readingAcquisition), cut to
@@ -3395,7 +3413,7 @@ playerRefPlayers legal resolving source controller gs =
 resolutionReads :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Players.Reads
 resolutionReads legal resolving source controller gs =
   let groups = Binding.objectsBySlot legal (slotBindings resolving gs)
-   in (Players.resolution (\x -> Projection.controllerWithLastKnown x gs) (\x -> Game.ownerWithLastKnown x gs) (\x -> Just (Projection.viewOfObject x gs)) (Game.readingAcquisition resolving source gs) legal (Plane.rangePerspective source controller gs) controller gs)
+   in (Players.resolution (\x -> controllerAsMoved x gs) (\x -> Game.ownerWithLastKnown x gs) (\x -> Just (Projection.viewOfObject x gs)) (Game.readingAcquisition resolving source gs) legal (Plane.rangePerspective source controller gs) controller gs)
         { Players.slotObjects = \slot -> fmap Set.toList (Map.lookup slot groups),
           Players.sourceObject = Just source
         }

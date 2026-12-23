@@ -1627,7 +1627,8 @@ processDamage settle events = do
         (List.sortOn (Replacement.seatOf (Game.apnapOrder board) . fst) (Map.toList damageTo))
         ( \(pid, total) -> do
             loseLife pid (negate (toInteger total))
-            n <- Event.resolveLifeLossSpent settle (Just board) Set.empty LifeLossCause.ByDamage pid total
+            -- CR 614.4: with what the same event already took (Game.withDeparted).
+            n <- Event.resolveLifeLossSpent settle (Just (Maybe.fromMaybe board (Game.withDeparted board))) Set.empty LifeLossCause.ByDamage pid total
             loseLife pid (toInteger n)
             pure (pid, n)
         )

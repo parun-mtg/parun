@@ -946,8 +946,8 @@ voidWinnowerSpec s registry =
       giant <- S.printingOf s registry "Hill Giant"
       let (withAssembler, assemblerId) = S.handOne assembler (S.landsInPlay plains 2)
           (board, giantId) = S.handOne giant withAssembler
-      Spec.assertBool s (not (PlayerEffect.choiceCouldApply (PlayerEffect.liveSource Nothing) Filter.Type.IsPrototyped giantId board)) "Hill Giant has no prototype to cast it with"
-      Spec.assertBool s (PlayerEffect.choiceCouldApply (PlayerEffect.liveSource Nothing) Filter.Type.IsPrototyped assemblerId board) "while the Assembler beside it does"
+      Spec.assertBool s (not (PlayerEffect.choiceCouldApply S.alice (PlayerEffect.liveSource Nothing) Filter.Type.IsPrototyped giantId board)) "Hill Giant has no prototype to cast it with"
+      Spec.assertBool s (PlayerEffect.choiceCouldApply S.alice (PlayerEffect.liveSource Nothing) Filter.Type.IsPrototyped assemblerId board) "while the Assembler beside it does"
 
 -- The first action any of `wanted` admits, in the order `wanted` lists them, or
 -- a pass -- castAnyOf above widened to a land play.

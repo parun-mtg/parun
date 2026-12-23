@@ -13,6 +13,7 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified Parun.Codec.ActivatedAbility as Codec.ActivatedAbility
+import qualified Parun.Codec.ActivationProhibition as Codec.ActivationProhibition
 import qualified Parun.Codec.AttackRequirement as Codec.AttackRequirement
 import qualified Parun.Codec.Card as Codec.Card
 import qualified Parun.Codec.CombatRestriction as Codec.CombatRestriction
@@ -59,6 +60,7 @@ partsOf statics =
             <> fmap (Codec.encode Codec.CombatRestriction.codec) (Static.restrictions statics)
             <> fmap (Codec.encode Codec.AttackRequirement.codec) (Static.requirements statics)
             <> fmap (Codec.encode Codec.UntapRestriction.codec) (Static.untapping statics)
+            <> fmap (Codec.encode Codec.ActivationProhibition.codec) (Static.prohibitions statics)
         )
 
 written :: Value.Value -> String

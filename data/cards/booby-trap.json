@@ -34,42 +34,37 @@
                 "type": "IsSource"
               },
               "rewrite": {
-                "type": "ChoosePlayer",
-                "value": "Opponent"
-              }
-            }
-          }
-        },
-        {
-          "effect": {
-            "type": "EntryR",
-            "value": {
-              "matching": {
-                "type": "IsSource"
-              },
-              "rewrite": {
-                "type": "ChooseQuality",
-                "value": {
-                  "quality": {
-                    "type": "CardName",
+                "type": "InOrder",
+                "value": [
+                  {
+                    "type": "ChoosePlayer",
+                    "value": "Opponent"
+                  },
+                  {
+                    "type": "ChooseQuality",
                     "value": {
-                      "type": "Not",
-                      "value": {
-                        "type": "And",
-                        "value": [
-                          {
-                            "type": "HasSupertype",
-                            "value": "Basic"
-                          },
-                          {
-                            "type": "HasCardType",
-                            "value": "Land"
+                      "quality": {
+                        "type": "CardName",
+                        "value": {
+                          "type": "Not",
+                          "value": {
+                            "type": "And",
+                            "value": [
+                              {
+                                "type": "HasSupertype",
+                                "value": "Basic"
+                              },
+                              {
+                                "type": "HasCardType",
+                                "value": "Land"
+                              }
+                            ]
                           }
-                        ]
+                        }
                       }
                     }
                   }
-                }
+                ]
               }
             }
           }

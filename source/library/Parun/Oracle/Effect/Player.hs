@@ -167,7 +167,12 @@ addedMana context a
       -- Three or more symbols of mana restricted, whose wordings multiply
       -- past what the checks can read, are not spelled out here.
       Monad.guard (Foldable.null spent || not (Text.isPrefixOf (Text.pack "{") phrase && Text.length phrase > 6))
-      [Predicate.MkPredicate Nothing (Text.pack "add " <> phrase) spent (Target.names amount') (Just symbols) False]
+      let chosenFirst = case Target.reading amount' of
+            Target.EqualTo equal
+              | ManaAddition.production a == ManaProduction.AnyColor ColorSpread.OneColor ->
+                  [Text.pack "choose a color. Add an amount of mana of that color equal to " <> equal]
+            _ -> []
+      fmap (\verb -> Predicate.MkPredicate Nothing verb spent (Target.names amount') (Just symbols) False) ((Text.pack "add " <> phrase) : chosenFirst)
   | otherwise = []
 
 -- | The sentence after the mana it restricts (CR 106.6): "Spend this mana
@@ -185,6 +190,7 @@ restricted context r
             Filter.Type.And gs -> Foldable.all plain gs
             _ -> True
           spell = Filter.noun (Text.pack "spell") (Just (Text.pack "spells"))
+          origin = Filter.noun (Text.pack "source") (Just (Text.pack "sources"))
           battlefield = Filter.Type.IsInZone Zone.Battlefield
           conjuncts g = case g of
             Filter.Type.And gs -> gs
@@ -203,9 +209,10 @@ restricted context r
               [] -> pure (Text.pack "activate abilities", Text.pack "activate an ability", Text.pack "activate abilities")
               more -> do
                 p <- Filter.phrase (Filter.Type.And more) (Target.keyword context)
-                one <- Filter.describe Filter.Singular Target.permanent p
                 many <- Filter.describe Filter.Plural Target.permanent p
-                pure (Text.pack "activate abilities of " <> many, Text.pack "activate an ability of " <> Prose.article one <> Text.pack " " <> one <> Text.pack " source", Text.pack "activate abilities of " <> one <> Text.pack " sources")
+                source <- Filter.describe Filter.Singular Target.permanent (Filter.merge p origin)
+                sources <- Filter.describe Filter.Plural Target.permanent (Filter.merge p origin)
+                pure (Text.pack "activate abilities of " <> many, Text.pack "activate an ability of " <> Prose.article source <> Text.pack " " <> source, Text.pack "activate abilities of " <> sources)
           only :: [Text.Text] -> [[Text.Text]]
           only = fmap (\purpose -> [Text.pack "Spend this mana only to " <> purpose <> Text.pack "."])
       case (ManaRestriction.casts r, ManaRestriction.activations r) of

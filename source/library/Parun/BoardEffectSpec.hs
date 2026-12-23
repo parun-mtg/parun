@@ -1348,6 +1348,44 @@ hostileNegotiationsSpec s registry =
       Spec.assertEqWith s "the other goes to her graveyard" (names Zone.Graveyard) (replicate 3 (named "Hill Giant") <> [named "Hostile Negotiations"])
       Spec.assertEqWith s "and she loses 3 life" (S.lifeOf S.alice final) (Just 17)
 
+-- Natural Balance {2}{G}{G} (Mercadian Masques; Oracle checked against Scryfall
+-- 2026-12-22): "Each player who controls four or fewer lands may search their
+-- library for up to X basic land cards and put them onto the battlefield, where
+-- X is five minus the number of lands they control."
+--
+-- A Haskell test because a scenario reads no board at a prompt that is not a
+-- priority window.
+naturalBalanceSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+naturalBalanceSpec s registry =
+  Spec.describe s "NaturalBalance"
+    . Spec.it s "CR 701.23i / 101.4 each player finds their lands before any player's enter, up to their own number"
+    $ do
+      balance <- S.printingOf s registry "Natural Balance"
+      forest <- S.printingOf s registry "Forest"
+      let stock pid g = Foldable.foldl' (\h _ -> snd (S.addLibraryCard forest pid h)) g [1 .. 6 :: Int]
+          lands = S.landsFor forest S.bob 2 (S.landsFor forest S.alice 4 (Setup.emptyGame S.bothPlayers))
+          (spell, g0) = S.addHandCard balance S.alice (stock S.bob (stock S.alice lands))
+          board =
+            g0
+              { GameState.turn =
+                  (GameState.turn g0)
+                    { TurnRegisters.activePlayer = S.alice,
+                      TurnRegisters.phase = Phase.PrecombatMain,
+                      TurnRegisters.priority = Just S.alice
+                    }
+              }
+          controlled g = fmap (\pid -> Foldable.length (filter (\oid -> Projection.controllerOf oid g == Just pid) (Set.toList (GameState.battlefield g)))) [S.alice, S.bob]
+          answer :: Asked.Asked GameState.GameState r -> State.State [(PlayerId.PlayerId, Natural.Natural, [Int])] r
+          answer question = case Asked.prompt question of
+            Prompt.Search _ pid from count -> do
+              State.modify' (<> [(pid, count, controlled (Asked.game question))])
+              pure (List.genericTake count from)
+            Prompt.ChooseOptional {} -> pure OptionalDecision.Exercises
+            prompt -> pure (S.identityAnswer prompt)
+          ((_, final), asked) = State.runState (Engine.runGameAsked answer board (S.cast S.alice spell >> Engine.priorityLoop)) []
+      Spec.assertEqWith s "each is asked on the board as it stood, for their own shortfall" asked [(S.alice, 1, [4, 2]), (S.bob, 3, [4, 2])]
+      Spec.assertEqWith s "and then every land enters" (controlled final) [5, 5]
+
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Resolve" $ do
   illGottenGainsSpec s registry
@@ -1359,6 +1397,7 @@ spec s registry = Spec.describe s "Parun.Engine.Resolve" $ do
   whimsOfTheFatesSpec s registry
   plagueOfVerminSpec s registry
   hostileNegotiationsSpec s registry
+  naturalBalanceSpec s registry
   banisherPriestSpec s registry
   levelerSpec s registry
   calderaBreakerSpec s registry

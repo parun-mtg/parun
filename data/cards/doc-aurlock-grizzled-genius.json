@@ -39,8 +39,20 @@
                 "type": "Or",
                 "value": [
                   {
-                    "type": "WasCastFrom",
-                    "value": "Graveyard"
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "WasCastFrom",
+                        "value": "Graveyard"
+                      },
+                      {
+                        "type": "HeldBy",
+                        "value": {
+                          "holder": "CastFromPile",
+                          "relation": "You"
+                        }
+                      }
+                    ]
                   },
                   {
                     "type": "WasCastFrom",

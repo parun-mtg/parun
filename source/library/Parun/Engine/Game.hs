@@ -642,6 +642,7 @@ blankScratch =
       Scratch.actionTops = Nothing,
       Scratch.loopPicks = Nothing,
       Scratch.choosingLoops = Set.empty,
+      Scratch.pooledLosses = Nothing,
       Scratch.throwing = Nothing,
       Scratch.rethrowRequested = False,
       Scratch.thrownBeside = Seq.empty,
@@ -1530,9 +1531,9 @@ arrivingUnder under oid gs = case lookupObject oid gs of
 -- CR 608.2f / 614.4 / 614.17a: the live board with the permanents an earlier
 -- instruction of the event under way took off the battlefield
 -- (EnclosingEvent.departed) put back: their effects existed before the event, so
--- an entry it contains is subject to them. Nothing where there are none. What a
--- batch mate's own entry takes (devour) is not among them, each member's
--- replacements being applied in turn (CR 616.1g). The scenarios
+-- an entry or damage it contains is subject to them. Nothing where there are
+-- none. What a batch mate's own entry takes (devour) is not among them, each
+-- member's replacements being applied in turn (CR 616.1g). The scenarios
 -- goblin-welder-sacrificing-orb-of-dreams-returns-an-artifact-tapped and
 -- goblin-welder-sacrificing-an-animated-worms-of-the-earth-returns-no-artifact-land
 -- prove it.

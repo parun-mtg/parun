@@ -734,9 +734,14 @@ loop :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId 
 loop settle asOf batch diverting allowances applied0 prevented exiledBy shuffling arriving split event = do
   gs <- State.get
   let -- CR 614.4 / 614.12: an entry's rows are read off the live board, which
-      -- holds the entering permanent, with what left in the same event.
+      -- holds the entering permanent, with what left in the same event. So is
+      -- damage dealt in an event that took something first
+      -- (Resolve.Common.joinsPayments): the scenario
+      -- osseous-sticktwister-s-damage-is-doubled-by-a-furnace-of-rath-sacrificed-beside-it
+      -- proves it.
       gathered = case event of
         ProposedEvent.WouldEnter _ -> Game.withDeparted gs
+        ProposedEvent.WouldDealDamage _ | Maybe.isNothing asOf -> Game.withDeparted gs
         _ -> asOf
       -- One walk of the board's rows for both collections below when they
       -- read the same board; see #11568.
@@ -3344,7 +3349,7 @@ apply settle batch applied batchPrevented candidate event =
                 if Life.canPayLife payer n now
                   then Game.choose (Prompt.ChooseToPay (Decide.deciderFor payer now) payer source PayOffer.InsteadOfDraw cost earlier)
                   else pure PaymentDecision.Declines
-              pure (earlier |> (payer, if decision == PaymentDecision.Pays then PayerAnswer.Paid cost Set.empty else PayerAnswer.Declined))
+              pure (earlier |> (payer, if decision == PaymentDecision.Pays then PayerAnswer.Paid cost Set.empty else PayerAnswer.Declined Set.empty))
         Foldable.traverse_ (Reveal.reveal RevealCause.Ordinary pid) revealed
         answers <- Foldable.foldlM ask Seq.empty (filter (/= pid) (Game.apnapOrder gs))
         let payers = do

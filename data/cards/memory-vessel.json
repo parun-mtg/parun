@@ -93,8 +93,20 @@
                             "type": "CantCastMatching",
                             "value": {
                               "matching": {
-                                "type": "IsInZone",
-                                "value": "Hand"
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "IsInZone",
+                                    "value": "Hand"
+                                  },
+                                  {
+                                    "type": "HeldBy",
+                                    "value": {
+                                      "holder": "CastFromPile",
+                                      "relation": "You"
+                                    }
+                                  }
+                                ]
                               }
                             }
                           },
@@ -119,8 +131,20 @@
                           "effect": {
                             "type": "CantPlayLands",
                             "value": {
-                              "type": "IsInZone",
-                              "value": "Hand"
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "IsInZone",
+                                  "value": "Hand"
+                                },
+                                {
+                                  "type": "HeldBy",
+                                  "value": {
+                                    "holder": "Owner",
+                                    "relation": "You"
+                                  }
+                                }
+                              ]
                             }
                           },
                           "players": {
