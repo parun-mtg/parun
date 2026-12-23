@@ -74,14 +74,30 @@ spec s registry = Spec.describe s "Search mulligan" $ do
     let deal add (acc, board) printing = let (oid, board') = add printing S.alice board in (oid : acc, board')
         (held, gs) = Foldable.foldl' (deal S.addHandCard) ([], Setup.emptyGame S.bothPlayers) printings
         (_, stocked) = Foldable.foldl' (deal S.addLibraryCard) ([], gs) (drop 1 printings)
-    Spec.assertEqWith s "a hand alone" (Mulligan.landShare gs held) (2, 5)
-    Spec.assertEqWith s "with a library" (Mulligan.landShare stocked held) (1, 5)
+    Spec.assertEqWith s "a hand alone" (Mulligan.landShare (Mulligan.deckOf gs held)) (2, 5)
+    Spec.assertEqWith s "with a library" (Mulligan.landShare (Mulligan.deckOf stocked held)) (1, 5)
     mountain <- S.printingOf s registry "Mountain"
     shock <- S.printingOf s registry "Shock"
     let (seven, dealt) = Foldable.foldl' (deal S.addHandCard) ([], Setup.emptyGame S.bothPlayers) (replicate 4 shock <> replicate 3 mountain)
         (_, burn) = Foldable.foldl' (deal S.addLibraryCard) ([], dealt) (replicate 9 shock)
     Spec.assertEqWith s "a Shock bottomed of seven, no library known" (snd (Mulligan.policy dealt 1 seven)) (drop 6 seven)
     Spec.assertEqWith s "a Mountain bottomed of seven, from a deck of three lands in sixteen" (snd (Mulligan.policy burn 1 seven)) (take 1 (drop 2 seven))
+
+  Spec.it s "CR 103.5 the search bot keeps three lands and four Hill Giants from a deck of Hill Giants, and not three and four Gray Ogres from one of Shocks" $ do
+    mountain <- S.printingOf s registry "Mountain"
+    let deal add (acc, board) printing = let (oid, board') = add printing S.alice board in (oid : acc, board')
+        dealt name library = do
+          spell <- S.printingOf s registry name
+          rest <- traverse (S.printingOf s registry) library
+          let (seven, gs) = Foldable.foldl' (deal S.addHandCard) ([], Setup.emptyGame S.bothPlayers) (replicate 4 spell <> replicate 3 mountain)
+          pure (fst (Mulligan.policy (snd (Foldable.foldl' (deal S.addLibraryCard) ([], gs) rest)) 0 seven))
+        judged what name library expected = do
+          decision <- dealt name library
+          Spec.assertEqWith s what decision expected
+    judged "Gray Ogres, no library known" "Gray Ogre" [] MulliganDecision.Keep
+    judged "Hill Giants, no library known" "Hill Giant" [] MulliganDecision.Mulligan
+    judged "Hill Giants among their like" "Hill Giant" (replicate 9 "Hill Giant" <> replicate 6 "Mountain") MulliganDecision.Keep
+    judged "Gray Ogres among Shocks" "Gray Ogre" (replicate 9 "Shock" <> replicate 6 "Mountain") MulliganDecision.Mulligan
 
   Spec.it s "CR 103.5 the search bot bottoms the spell of highest mana value of five beside two lands" $ do
     (_, bottomed) <- decided s registry 1 ["Craw Wurm", "Mountain", "Forest", "Shock", "Grizzly Bears", "Giant Growth", "Lightning Bolt"]
