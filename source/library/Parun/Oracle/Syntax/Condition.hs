@@ -33,6 +33,7 @@ import qualified Parun.Types.DistinctOf as DistinctOf
 import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.LifeStart as LifeStart
 import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -42,6 +43,7 @@ import qualified Parun.Types.Quotient as Quotient
 import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.SoleDesignation as SoleDesignation
+import qualified Parun.Types.StartingLifeTotal as StartingLifeTotal
 import qualified Parun.Types.TurnTally as TurnTally
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
@@ -146,7 +148,7 @@ conditionOver ofSource sourceStatus =
       -- CR 726.1.
       monarch who = compares (Quantity.IsMonarch (Crowned.MkCrowned (SoleDesignation.Crown Crown.Monarch) who))
       -- CR 107.1: a life total is an integer, so rounding the half down loses none.
-      halfLife = Condition.Compares (Compares.MkCompares (Quantity.LifeTotal Reference.you) Comparison.AtMost (Quantity.Arithmetic (Arithmetic.Quotient (Quotient.MkQuotient Rounding.Down (Quantity.StartingLifeTotal Reference.you) (Quantity.Literal 2)))))
+      halfLife = Condition.Compares (Compares.MkCompares (Quantity.LifeTotal Reference.you) Comparison.AtMost (Quantity.Arithmetic (Arithmetic.Quotient (Quotient.MkQuotient Rounding.Down (Quantity.StartingLifeTotal (StartingLifeTotal.MkStartingLifeTotal Reference.you LifeStart.AsGameBegan)) (Quantity.Literal 2)))))
    in Grammar.choice
         [ Grammar.exactly "it's your turn" yourTurn,
           Grammar.exactly "it's not your turn" (compares (Quantity.IsActivePlayer Reference.you) Comparison.Exactly 0),

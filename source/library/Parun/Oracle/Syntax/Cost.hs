@@ -35,6 +35,7 @@ import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostDestination as CostDestination
+import qualified Parun.Types.CostRole as CostRole
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterName as CounterName
 import qualified Parun.Types.CounterSpread as CounterSpread
@@ -246,7 +247,7 @@ announcing =
         CostComponent.TapPermanents t -> varying (TapPermanents.count t)
         CostComponent.RemoveCounters r -> several (CountersFromPermanents.count r)
         CostComponent.Blight b -> varying (BlightCost.amount b)
-        CostComponent.CollectEvidence a -> varying a
+        CostComponent.CollectEvidence _ a -> varying a
         CostComponent.PutCountersOnThis p -> varying (CountersOnThis.count p)
         _ -> False
    in Foldable.any announces
@@ -456,7 +457,7 @@ component =
             Grammar.embed blighting (\c -> case c of CostComponent.Blight b -> Just (BlightCost.amount b); _ -> Nothing) (Grammar.before "Blight " amount),
             Grammar.embed placing (\c -> case c of CostComponent.Blight b -> fmap (\p -> ((BlightCost.amount b, ChosenCounters.kind p), ChosenCounters.whichPermanent p)) (BlightCost.plain b); _ -> Nothing) (Grammar.before "Put " (Grammar.both (Grammar.after tallies " on ") (articled Noun.Permanent))),
             Grammar.embed gaining (\c -> case c of CostComponent.PutCountersOnThis p -> Just (CountersOnThis.count p, CountersOnThis.kind p); _ -> Nothing) (Grammar.before "Put " (Grammar.after tallies (" on " <> Reference.self))),
-            Grammar.embed CostComponent.CollectEvidence (\c -> case c of CostComponent.CollectEvidence n -> Just n; _ -> Nothing) (Grammar.before "Collect evidence " amount),
+            Grammar.embed (CostComponent.CollectEvidence CostRole.Additional) (\c -> case c of CostComponent.CollectEvidence _ n -> Just n; _ -> Nothing) (Grammar.before "Collect evidence " amount),
             Grammar.exactly "Forage" (CostComponent.Forage (Filter.And [])),
             Grammar.embed (milling Zone.Graveyard) milled (Grammar.before "Mill " (count (Number.counted "card" "cards"))),
             Grammar.exactly "Exile the top card of your library" (milling Zone.Exile 1),

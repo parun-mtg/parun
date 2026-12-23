@@ -982,7 +982,7 @@ objectRefPositions =
         ("counter", Effect.Counter (Counter.MkCounter (plantedRef "co") Nothing Nothing Nothing), [plantedRef "co"]),
         ("put-counters", Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.Type.Literal 1) (plantedRef "pc") Nothing Nothing Nothing [PutCountersPart.MkPutCountersPart CounterKind.Stun [] (Quantity.Type.Literal 1) (plantedRef "pc-also")]), [plantedRef "pc", plantedRef "pc-also"]),
         ("remove-counters", Effect.RemoveCounters (RemoveCounters.MkRemoveCounters CounterKind.PlusOnePlusOne (Quantity.Type.Literal 1) (plantedRef "rc") Nothing), [plantedRef "rc"]),
-        ("divide", Effect.Divide (Divide.MkDivide (Quantity.Type.Literal 3) (plantedRef "dv") (PlayerRef.Relative PlayerRelation.You) (SlotName.MkSlotName (Text.pack "split"))), [plantedRef "dv"]),
+        ("divide", Effect.Divide (Divide.MkDivide (Quantity.Type.Literal 3) (plantedRef "dv") (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Literal 0) (SlotName.MkSlotName (Text.pack "split"))), [plantedRef "dv"]),
         ("move-counters", Effect.MoveCounters (MoveCounters.MkMoveCounters (plantedRef "mc-from") MovedKinds.Every Nothing (plantedRef "mc-to")), [plantedRef "mc-from", plantedRef "mc-to"]),
         ("put-counters-from", Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom (SlotName.MkSlotName (Text.pack "giver")) Nothing (plantedRef "pf")), [plantedRef "pf"]),
         ("put-counter-of-each-kind", Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind (CounterKindsFrom.KindsOn (plantedRef "pk-among")) (plantedRef "pk-ref")), [plantedRef "pk-among", plantedRef "pk-ref"]),
@@ -1099,7 +1099,7 @@ playerRefPositions =
         ("put-sticker", Effect.PutSticker (PutSticker.MkPutSticker (plantedPlayer "pp") (plantedRef "pp") (Set.singleton StickerKind.Art) Nothing False Nothing False), [plantedPlayer "pp"]),
         ("set-owner", Effect.SetOwner (SetOwner.MkSetOwner (plantedPlayer "sp") (plantedRef "sp")), [plantedPlayer "sp"]),
         ("shuffle", Effect.Shuffle (plantedPlayer "sh"), [plantedPlayer "sh"]),
-        ("divide", Effect.Divide (Divide.MkDivide one (plantedRef "dv") (plantedPlayer "dv") (SlotName.MkSlotName (Text.pack "split"))), [plantedPlayer "dv"]),
+        ("divide", Effect.Divide (Divide.MkDivide one (plantedRef "dv") (plantedPlayer "dv") (Quantity.Type.Literal 0) (SlotName.MkSlotName (Text.pack "split"))), [plantedPlayer "dv"]),
         ("cloak", Effect.Cloak (Cloak.MkCloak (plantedPlayer "ck") (Just (plantedRef "ck-cards")) False Nothing), [plantedPlayer "ck"]),
         ("manifestDread", Effect.ManifestDread (ManifestDread.MkManifestDread (plantedPlayer "md") one Nothing), [plantedPlayer "md"]),
         ("choose-group", Effect.ChooseGroup (ChooseGroup.MkChooseGroup Grouping.Sectors (SlotName.MkSlotName (Text.pack "cgp")) Nothing (plantedPlayer "cgp") CardSelection.ByChoice), [plantedPlayer "cgp"]),
@@ -1405,7 +1405,7 @@ revealsAsCost =
 collectsEvidenceAsCost :: Cost.Type.Cost Keyword.Keyword -> Bool
 collectsEvidenceAsCost =
   let isCollect component = case component of
-        CostComponent.CollectEvidence _ -> True
+        CostComponent.CollectEvidence {} -> True
         CostComponent.CollectEvidenceOfTargets -> True
         _ -> False
    in Foldable.any isCollect . Cost.Type.components
@@ -4087,7 +4087,7 @@ costComponentFilters component = case component of
   CostComponent.ExileTopFromGraveyard exile -> [ExileTopFromGraveyard.whichCards exile]
   CostComponent.PutExiledIntoGraveyard f -> [f]
   -- CR 701.59a carries no filter: the cards are described by a total mana value.
-  CostComponent.CollectEvidence _ -> []
+  CostComponent.CollectEvidence {} -> []
   CostComponent.CollectEvidenceOfTargets -> []
   -- CR 601.2f's discard as a cost: Magmatic Insight's "a land card".
   CostComponent.DiscardCards (DiscardCards.MkDiscardCards _ f _ _) -> [f]
@@ -6572,7 +6572,7 @@ effectFilters effect = case effect of
   -- otherwise escape the lint; the count is a Quantity like any other; and CR
   -- 122.1b's kind may be a whole Keyword with a Filter under it; see #2728.
   Effect.PutCounters put -> foldMap (\part -> frame Unframed (foldMap counterKindFilters (PutCountersPart.kind part : PutCountersPart.alternatives part) <> quantityFilters (PutCountersPart.quantity part)) <> frame SourceHostFramed (objectRefFilters (PutCountersPart.ref part))) (PutCounters.parts put)
-  Effect.Divide (Divide.MkDivide quantity among _ _) -> frame Unframed (quantityFilters quantity) <> frame SourceHostFramed (objectRefFilters among)
+  Effect.Divide (Divide.MkDivide quantity among _ fewest _) -> frame Unframed (quantityFilters quantity <> quantityFilters fewest) <> frame SourceHostFramed (objectRefFilters among)
   -- The destination and CR 122.1b's kind, PutCounters' framing: `from` is a bare
   -- SlotName and carries no Filter, and the kind is the one rule 122.8's second
   -- sentence lets a card name, which may be a whole Keyword with a Filter under

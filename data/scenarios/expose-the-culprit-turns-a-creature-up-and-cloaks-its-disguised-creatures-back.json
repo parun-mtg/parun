@@ -218,6 +218,17 @@
       "turn": 1
     },
     {
+      "do": {
+        "OrderTimestamps": [
+          "Defenestrated Phantom",
+          "Bubble Smuggler"
+        ]
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "check": {
         "Names": {
           "names": [

@@ -576,10 +576,9 @@ sacrificedPermanent = SlotName.MkSlotName (Text.pack "thatSacrificedPermanent")
 -- CR 702.119a / 702.119c: the reserved slot under which Parun.Engine.Cast binds
 -- the permanent sacrificed for the spell's emerge cost (Cost.emergeVictim) --
 -- Adipose Offspring's "the sacrificed creature's toughness". Apart from
--- sacrificedPermanent, which names every permanent the whole cost sacrificed,
--- a granted casualty's (CR 702.153a) among them. Kept by the permanent the
--- spell becomes (paidCostRecord), and copied with the rest of the bindings by
--- a copy of the spell (CR 707.10).
+-- sacrificedPermanent, which names every permanent the spell's own costs
+-- sacrificed. Kept by the permanent the spell becomes (paidCostRecord), and
+-- copied with the rest of the bindings by a copy of the spell (CR 707.10).
 --
 -- Not a target (CR 115.10a), so the same CR 608.2b posture and the same "no
 -- card's targetSlots may name it" sweep as the slots above.

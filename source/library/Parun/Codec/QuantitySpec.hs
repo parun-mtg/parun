@@ -61,6 +61,7 @@ import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LetterCount as LetterCount
 import qualified Parun.Types.LifeDirection as LifeDirection
+import qualified Parun.Types.LifeStart as LifeStart
 import qualified Parun.Types.LifeTally as LifeTally
 import qualified Parun.Types.LoyaltyKind as LoyaltyKind
 import qualified Parun.Types.ManaCost as ManaCost
@@ -92,6 +93,7 @@ import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.SpellTally as SpellTally
+import qualified Parun.Types.StartingLifeTotal as StartingLifeTotal
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.Times as Times
@@ -326,8 +328,15 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
     Common.assertCodec
       s
       Quantity.codec
-      (Quantity.StartingLifeTotal (PlayerRef.Relative PlayerRelation.You))
-      " {\"type\":\"StartingLifeTotal\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
+      (Quantity.StartingLifeTotal (StartingLifeTotal.MkStartingLifeTotal (PlayerRef.Relative PlayerRelation.You) LifeStart.AsGameBegan))
+      " {\"type\":\"StartingLifeTotal\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
+  -- CR 500.1: Sengir, the Dark Baron's "that player's life total as the turn began".
+  Spec.it s "StartingLifeTotal as the turn began" $
+    Common.assertCodec
+      s
+      Quantity.codec
+      (Quantity.StartingLifeTotal (StartingLifeTotal.MkStartingLifeTotal (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer"))) LifeStart.AsTurnBegan))
+      " {\"type\":\"StartingLifeTotal\",\"value\":{\"player\":{\"type\":\"InSlot\",\"value\":\"thatPlayer\"},\"start\":\"AsTurnBegan\"}} "
   -- CR 103.2a, StartingLifeTotal's wire shape: Whtz, the Bibliophile's "you".
   Spec.it s "StartingDeckSize" $
     Common.assertCodec

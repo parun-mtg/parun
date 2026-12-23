@@ -1334,6 +1334,7 @@ library
     Parun.Codec.LifeLossSpec
     Parun.Codec.LifePerCounter
     Parun.Codec.LifePerCounterSpec
+    Parun.Codec.LifeStart
     Parun.Codec.LifeTally
     Parun.Codec.LifeTallySpec
     Parun.Codec.LifeTrigger
@@ -2094,6 +2095,7 @@ library
     Parun.Codec.StackObjectKindSpec
     Parun.Codec.StackPlacement
     Parun.Codec.StackPlacementSpec
+    Parun.Codec.StartingLifeTotal
     Parun.Codec.StateBasedAction
     Parun.Codec.StateBasedActionSpec
     Parun.Codec.StatedFlip
@@ -2251,6 +2253,7 @@ library
     Parun.Codec.TurnFaceDownSpec
     Parun.Codec.TurnMarker
     Parun.Codec.TurnMarkerSpec
+    Parun.Codec.TurnOpening
     Parun.Codec.TurnOrdinal
     Parun.Codec.TurnRegisters
     Parun.Codec.TurnRegistersSpec
@@ -3237,6 +3240,7 @@ library
     Parun.Types.CostOffer
     Parun.Types.CostPortion
     Parun.Types.CostReduction
+    Parun.Types.CostRole
     Parun.Types.CostScale
     Parun.Types.CostStep
     Parun.Types.CostSubject
@@ -3600,6 +3604,7 @@ library
     Parun.Types.LifeLossR
     Parun.Types.LifeLossRewrite
     Parun.Types.LifePerCounter
+    Parun.Types.LifeStart
     Parun.Types.LifeTally
     Parun.Types.LifeTrigger
     Parun.Types.LimitedAct
@@ -4059,6 +4064,7 @@ library
     Parun.Types.StackPlacement
     Parun.Types.Staged
     Parun.Types.Start
+    Parun.Types.StartingLifeTotal
     Parun.Types.StateBasedAction
     Parun.Types.StatedFlip
     Parun.Types.StateDigest
@@ -4159,6 +4165,7 @@ library
     Parun.Types.TurnFaceDown
     Parun.Types.TurnKind
     Parun.Types.TurnMarker
+    Parun.Types.TurnOpening
     Parun.Types.TurnOrdinal
     Parun.Types.TurnRegisters
     Parun.Types.TurnResume

@@ -519,8 +519,8 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
     Spec.assertEqWith
       s
       "one unit either way"
-      (Production.sourceChoicesOf oid (chose (Acquisition.Copied (Timestamp.MkTimestamp 3))))
-      (Production.sourceChoicesOf oid (chose Acquisition.Own))
+      (Production.sourceChoicesOf (Acquisition.Copied (Timestamp.MkTimestamp 3)) oid (chose (Acquisition.Copied (Timestamp.MkTimestamp 3))))
+      (Production.sourceChoicesOf Acquisition.Own oid (chose Acquisition.Own))
 
   Spec.it s "CR 601.2g three indistinguishable Elves are offered as one candidate" $ do
     elf <- S.printingOf s registry "Llanowar Elves"

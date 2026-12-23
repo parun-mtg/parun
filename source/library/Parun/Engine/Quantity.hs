@@ -82,6 +82,7 @@ import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.LandPlayed as LandPlayed
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LetterCount as LetterCount
+import qualified Parun.Types.LifeStart as LifeStart
 import qualified Parun.Types.LifeTally as LifeTally
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Mana as Mana
@@ -126,6 +127,7 @@ import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SpellTally as SpellTally
 import qualified Parun.Types.SpellWasCast as SpellWasCast
+import qualified Parun.Types.StartingLifeTotal as StartingLifeTotal
 import qualified Parun.Types.StaticRead as StaticRead
 import qualified Parun.Types.StickerContent as StickerContent
 import qualified Parun.Types.StoredEffects as StoredEffects
@@ -135,6 +137,7 @@ import qualified Parun.Types.TapKeyword as TapKeyword
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.Times as Times
 import qualified Parun.Types.TimesHappened as TimesHappened
+import qualified Parun.Types.TurnOpening as TurnOpening
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnTally as TurnTally
 import qualified Parun.Types.TurnedUpOffDeck as TurnedUpOffDeck
@@ -555,9 +558,12 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.LifeTotal ref -> case playersOf ref of
           Just [pid] -> fmap Player.life (Map.lookup pid (GameState.players gs))
           _ -> Nothing
-        -- CR 103.4 / 119.1: LifeTotal's arm over the figure setup recorded.
-        Quantity.StartingLifeTotal ref -> case playersOf ref of
-          Just [pid] -> fmap Player.startingLife (Map.lookup pid (GameState.players gs))
+        -- CR 103.4 / 119.1: LifeTotal's arm over the figure setup recorded, or the
+        -- one Engine.fileTurnBegan did (CR 500.12).
+        Quantity.StartingLifeTotal (StartingLifeTotal.MkStartingLifeTotal ref start) -> case playersOf ref of
+          Just [pid] -> case start of
+            LifeStart.AsGameBegan -> fmap Player.startingLife (Map.lookup pid (GameState.players gs))
+            LifeStart.AsTurnBegan -> TurnRegisters.asTurnBegan (GameState.turn gs) >>= Map.lookup pid . TurnOpening.lives
           _ -> Nothing
         -- CR 103.2a: StartingLifeTotal's arm over the deck setup recorded.
         Quantity.StartingDeckSize ref -> case playersOf ref of
@@ -861,15 +867,16 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- only the types noted for the copied ability
         -- (docs/decisions/a-type-noted-for-an-earlier-copy-of-volos-journal-is-not-counted.md).
         Quantity.ChosenSubtypes -> fmap (\oid -> maybe 0 (toInteger . Foldable.length) (Game.choiceWithLastKnown Chosen.Subtype (Count.readerAcquisition context oid gs) oid gs)) mOid
-        -- CR 607.2e: the source's note, Nothing where none was noted (CR
-        -- 607.5a), which a comparison reads as False and a life gain as none.
-        Quantity.NotedNumber NoteReading.Latest -> case Filter.source context >>= (\x -> Map.lookup x (GameState.notes gs)) of
+        -- CR 607.2e: what the reader's own pair noted (CR 607.5), Nothing where
+        -- it noted nothing (CR 607.5a), which a comparison reads as False and a
+        -- life gain as none.
+        Quantity.NotedNumber NoteReading.Latest -> case Filter.source context >>= (\x -> Game.noteUnder (Count.readerAcquisition context x gs) x gs) of
           Just (Noted.NotedNumber n) -> Just n
           _ -> Nothing
         -- CR 607.1 / 109.5: the running total for the one player named, so a
         -- new controller reads none of what the old one lost (Soulgorger
         -- Orgg).
-        Quantity.NotedNumber (NoteReading.TotalFor ref) -> case (playersOf ref, Filter.source context >>= (\x -> Map.lookup x (GameState.notes gs))) of
+        Quantity.NotedNumber (NoteReading.TotalFor ref) -> case (playersOf ref, Filter.source context >>= (\x -> Game.noteUnder (Count.readerAcquisition context x gs) x gs)) of
           (Just [pid], Just (Noted.NotedTally tally)) -> Map.lookup pid tally
           _ -> Nothing
         -- CR 607.2e / 607.5: only what the ability the source has now noted,

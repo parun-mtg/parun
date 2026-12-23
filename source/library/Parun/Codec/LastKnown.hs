@@ -23,6 +23,7 @@ import qualified Parun.Codec.ManaType as ManaType
 import qualified Parun.Codec.ModeIndex as ModeIndex
 import qualified Parun.Codec.Object as Object
 import qualified Parun.Codec.ObjectId as ObjectId
+import qualified Parun.Codec.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Codec.PlayerChoice as PlayerChoice
 import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.Codec.PrintingId as PrintingId
@@ -57,7 +58,7 @@ codec =
       <*> Fields.required "copiable" ProjectedCharacteristics.codec LastKnown.copiable
       <*> Fields.defaulted "turned" Nothing (Common.maybe ProjectedCharacteristics.codec) LastKnown.turned
       <*> Fields.defaulted "face" Nothing (Common.maybe CardName.codec) LastKnown.face
-      <*> Fields.required "attached" (Common.set ObjectId.codec) LastKnown.attached
+      <*> Fields.required "attached" (Common.naturalMap ObjectId.codec ObjectSnapshot.codec) LastKnown.attached
       <*> Fields.defaulted "host" Nothing (Common.maybe Recipient.codec) LastKnown.host
       <*> Fields.required "chosenNames" (Common.keyedList (Common.keyValue Acquisition.codec (Common.naturalMap PlayerId.codec (Common.set CardName.codec)))) LastKnown.chosenNames
       <*> Fields.defaulted "chosenPlayers" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.keyedList (Common.keyValue PlayerChoice.codec PlayerId.codec)))) LastKnown.chosenPlayers

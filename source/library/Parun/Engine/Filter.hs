@@ -3465,7 +3465,8 @@ matches context view predicate = case predicate of
   -- CR 205.3 read off the PROJECTION, the HasSubtype arm above with the subtype
   -- arriving on the Context: whatever CR 613.1d's layer left the candidate
   -- wearing is what CR 607.2d's link is compared against. A source that has
-  -- chosen none matches nothing.
+  -- chosen none matches nothing, so "isn't of the chosen type" spares nothing
+  -- (docs/decisions/a-lent-callous-oppressor-ability-spares-no-creature-type.md).
   Filter.HasChosenSubtype reading -> Foldable.any (\x -> Set.member x (subtypes view)) (foldMap (ChoiceOrdinal.chosenBy reading) (sourceChosenSubtype context))
   -- CR 205.2a, HasChosenSubtype's arm one characteristic over.
   Filter.HasChosenCardType ordinal -> maybe False (\x -> Set.member x (cardTypes view)) (ChoiceOrdinal.chosenAt ordinal =<< sourceChosenCardType context)

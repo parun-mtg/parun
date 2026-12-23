@@ -101,8 +101,10 @@
                               "quantity": {
                                 "type": "StartingLifeTotal",
                                 "value": {
-                                  "type": "InSlot",
-                                  "value": "target"
+                                  "player": {
+                                    "type": "InSlot",
+                                    "value": "target"
+                                  }
                                 }
                               },
                               "rounding": "Down"

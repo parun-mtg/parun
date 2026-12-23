@@ -595,7 +595,7 @@ addMana resolving source controller legal (ManaAddition.MkManaAddition ref produ
             ManaUnit.restrictions = Set.fromList (Maybe.maybeToList restriction),
             ManaUnit.rider = rider,
             ManaUnit.spendTrigger = Production.spendTriggerOf (Slots.resolvingAbilityName resolving gs0) controller source gs0 =<< whenSpent,
-            ManaUnit.sourceChoices = Production.sourceChoicesOf source gs0,
+            ManaUnit.sourceChoices = Production.sourceChoicesOf (Game.readingAcquisition resolving source gs0 source) source gs0,
             ManaUnit.sourceLastExiled = Production.lastExiledWith (Slots.resolvingAbilityName resolving gs0) (Game.readingAcquisition resolving source gs0 source) source gs0,
             ManaUnit.producer = Production.producerOf sourceHere source gs0,
             ManaUnit.undecided = False
@@ -1456,14 +1456,8 @@ search settle performManaAbility runSubgame resolving source controller legal (S
         -- aether-searcher-does-not-shuffle-after-searching-only-the-hand and
         -- prishes-wanderings-under-ashiok-shuffles-but-counters-nothing are the
         -- proof.
-        --
-        -- Added to those an earlier search of this resolution bound there: a
-        -- clause run once per seat (MayPass.SeatBySeat) searches once for
-        -- each, and "each player who searched their library this way" is all of
-        -- them (Rootweaver Druid's scenarios).
-        Foldable.for_ librarySlot $ \slot -> do
-          earlier <- State.gets (Map.findWithDefault Set.empty slot . Filter.slotPlayers . searchContext)
-          Monad.unless (Foldable.null searchedLibraries) (State.modify' (Common.bindPlayerSlot resolving slot (Set.union earlier (Set.fromList searchedLibraries))))
+        Foldable.for_ librarySlot $ \slot ->
+          Monad.unless (Foldable.null searchedLibraries) (State.modify' (Common.bindPlayerSlot resolving slot (Set.fromList searchedLibraries)))
 
 -- Exile every card in every graveyard as ONE event (CR 608.2f), so "one or
 -- more cards leave your graveyard" fires once (CR 603.2c). "Every graveyard"
@@ -1494,8 +1488,9 @@ exileHandThenDraw settle controller = do
   -- reflexive after it.
   Monad.when (Foldable.length got < Foldable.length handIds) Common.fallShort
 
--- CR 607.2e: a note filed against the SOURCE, whose linked ability reads it
--- back. ManaSpent's is the ACTIVATION's CR 602.2b payment, recorded on the
+-- CR 607.2e: a note filed against the SOURCE, under the acquisition the noting
+-- ability came with (CR 607.5), whose linked ability reads it back.
+-- ManaSpent's is the ACTIVATION's CR 602.2b payment, recorded on the
 -- ability object as Object.manaSpent (ManaProduction.Noted); Ice Cauldron's
 -- ruling counts the mana spent and not X, so a cost reduction changes nothing.
 -- Number's is its quantity evaluated now (Quantity.NotedNumber): Sigarda's
@@ -1506,6 +1501,7 @@ exileHandThenDraw settle controller = do
 -- undetermined number notes nothing, leaving the earlier note.
 noteFor :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> NoteKind.NoteKind -> Game.Type.Game ()
 noteFor resolving source controller legal kind = do
+  acquisition <- State.gets (\gs -> Game.readingAcquisition resolving source gs source)
   let viewOf = Slots.effectViewOf resolving source legal
       contextOf gs = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
   noted <- case kind of
@@ -1517,13 +1513,13 @@ noteFor resolving source controller legal kind = do
       pure (Noted.NotedNumber <$> Quantity.evaluateFor (viewOf gs) (contextOf gs) gs resolving source quantity)
     NoteKind.Number quantity (Just ref) -> do
       gs <- State.get
-      let earlier = case Map.lookup source (GameState.notes gs) of
+      let earlier = case Game.noteUnder acquisition source gs of
             Just (Noted.NotedTally tally) -> tally
             _ -> Map.empty
           numberFor pid = (,) pid <$> Common.evaluateForRecipient (viewOf gs) (contextOf gs) gs resolving source pid quantity
           numbers = Map.fromList (Maybe.mapMaybe numberFor (Slots.playerRefPlayers legal resolving source controller gs ref))
       pure (if Map.null numbers then Nothing else Just (Noted.NotedTally (Map.unionWith (+) earlier numbers)))
-  Foldable.for_ noted $ \value -> State.modify' (\gs -> gs {GameState.notes = Map.insert source value (GameState.notes gs)})
+  Foldable.for_ noted $ \value -> State.modify' (\gs -> gs {GameState.notes = Map.insertWith Map.union source (Map.singleton acquisition value) (GameState.notes gs)})
 
 -- CR 728.1/728.1a: restart the game, with this ability's controller as the new
 -- starting player; the rebuild lives in Setup, reached through a generic opcode

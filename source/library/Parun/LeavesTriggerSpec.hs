@@ -2458,7 +2458,7 @@ screamsFromWithinSpec s registry =
           Spec.assertEqWith
             s
             "so the trigger was gathered off the HOST's CR 608.2h record of what was attached to it"
-            (fmap LastKnown.attached (Map.lookup enchanted (Snapshots.lastKnown (GameState.snapshots after))))
+            (fmap (Map.keysSet . LastKnown.attached) (Map.lookup enchanted (Snapshots.lastKnown (GameState.snapshots after))))
             (Just (Set.singleton aura))
         -- CR 603.10a's own case, and the leg that makes `looksBack`'s arm
         -- load-bearing: the Aura leaves the battlefield in the SAME event group
@@ -2679,7 +2679,7 @@ skullclampSpec s registry =
           Spec.assertEqWith s "the equipped Hill Giant really died" (Game.lookupObject host after) Nothing
           Spec.assertEqWith s "CR 704.5n left the Equipment on the battlefield with its link cleared" (fmap Object.attachedTo (Game.lookupObject equipment after)) (Just Nothing)
           Spec.assertEqWith s "so the Equipment filed no record of its own" (Map.lookup equipment (Snapshots.lastKnown (GameState.snapshots after))) Nothing
-          Spec.assertEqWith s "the host's record is the one that names it" (fmap LastKnown.attached (Map.lookup host (Snapshots.lastKnown (GameState.snapshots after)))) (Just (Set.singleton equipment))
+          Spec.assertEqWith s "the host's record is the one that names it" (fmap (Map.keysSet . LastKnown.attached) (Map.lookup host (Snapshots.lastKnown (GameState.snapshots after)))) (Just (Set.singleton equipment))
           Spec.assertEqWith s "alice held nothing before the trigger resolved" (S.handSize S.alice placed) 0
           Spec.assertEqWith s "and the trigger really was on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn placed))) 1
         -- The negative, one creature over: the same board, the same removal, the
@@ -2699,7 +2699,7 @@ skullclampSpec s registry =
           let placed = S.runPure S.identityAnswer gs (Event.destroy Settle.none Regenerability.Regenerable [equipment, host] >> Engine.settleForPriority)
               after = resolve placed
           Spec.assertEqWith s "CR 603.10a alice drew two cards" (S.handSize S.alice after) 2
-          Spec.assertEqWith s "the host's record still names the Equipment" (fmap LastKnown.attached (Map.lookup host (Snapshots.lastKnown (GameState.snapshots after)))) (Just (Set.singleton equipment))
+          Spec.assertEqWith s "the host's record still names the Equipment" (fmap (Map.keysSet . LastKnown.attached) (Map.lookup host (Snapshots.lastKnown (GameState.snapshots after)))) (Just (Set.singleton equipment))
           Spec.assertEqWith s "and both really left the battlefield in one batch" (fmap (\x -> Game.lookupObject x after) [host, equipment]) [Nothing, Nothing]
 
 -- CR 113.6m's FINAL sentence, over a whole card: "the same is true if the effect

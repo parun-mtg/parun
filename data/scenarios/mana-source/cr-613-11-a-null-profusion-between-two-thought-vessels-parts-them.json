@@ -1,0 +1,136 @@
+{
+  "description": "CR 613.11 / 613.7a two Thought Vessels with a Null Profusion entered between them are two mana sources",
+  "note": "\"You have no maximum hand size\" is overridden by the later \"Your maximum hand size is two\" and overrides an earlier one, so only the second Vessel lifts the limit, and which of the two stays untapped is alice's choice.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Thought Vessel",
+            "label": "vesselA"
+          },
+          {
+            "card": "Null Profusion",
+            "label": "profusion"
+          },
+          {
+            "card": "Thought Vessel",
+            "label": "vesselB"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Bonesplitter",
+            "label": "splitter"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "battlefield": []
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$splitter",
+          "mana": [
+            "$vesselB",
+            null
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseManaSource",
+            "offer": {
+              "payer": "alice",
+              "cost": [
+                {
+                  "type": "Generic",
+                  "value": 1
+                }
+              ],
+              "sources": [
+                {
+                  "source": "$vesselA",
+                  "makes": [
+                    [
+                      {
+                        "type": "Colorless"
+                      }
+                    ]
+                  ]
+                },
+                {
+                  "source": "$vesselB",
+                  "makes": [
+                    [
+                      {
+                        "type": "Colorless"
+                      }
+                    ]
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Tapped": {
+          "object": "$vesselB",
+          "tapped": true
+        }
+      }
+    }
+  ]
+}

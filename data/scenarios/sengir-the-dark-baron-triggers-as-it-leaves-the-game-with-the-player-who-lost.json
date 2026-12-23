@@ -1,0 +1,62 @@
+{
+  "board": {
+    "active": "bob",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Sengir, the Dark Baron",
+            "controller": "bob",
+            "label": "sengir"
+          }
+        ],
+        "life": 6,
+        "name": "alice"
+      },
+      {
+        "life": 11,
+        "name": "bob"
+      },
+      {
+        "life": 13,
+        "name": "carol"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 603.10f: Sengir, controlled by bob, leaves the game with its owner alice when alice concedes, and bob gains the 6 life alice began the turn with",
+  "final": [
+    {
+      "Life": {
+        "life": 17,
+        "player": "bob"
+      }
+    },
+    {
+      "Life": {
+        "life": 13,
+        "player": "carol"
+      }
+    }
+  ],
+  "timeline": [
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Concede",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

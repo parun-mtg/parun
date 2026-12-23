@@ -153,6 +153,7 @@ import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostDestination as CostDestination
 import qualified Parun.Types.CostDirection as CostDirection
 import qualified Parun.Types.CostReduction as CostReduction
+import qualified Parun.Types.CostRole as CostRole
 import qualified Parun.Types.CostScale as CostScale
 import qualified Parun.Types.CostStep as CostStep
 import qualified Parun.Types.CounterCause as CounterCause
@@ -269,6 +270,7 @@ import qualified Parun.Types.Prototype as Prototype
 import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
+import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.RestrictedAction as RestrictedAction
 import qualified Parun.Types.ReturnPermanents as ReturnPermanents
 import qualified Parun.Types.RevealCause as RevealCause
@@ -309,6 +311,8 @@ import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.XConfinement as XConfinement
 import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
+import qualified Parun.Types.ZoneChange as ZoneChange
+import qualified Parun.Types.ZoneChangeR as ZoneChangeR
 
 -- CR 118.6: the cost of an object with no mana cost. Also the ChooseCost
 -- fallback's answer when no candidate was offered.
@@ -1412,9 +1416,9 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
               -- Primal Prayers) opens the window to this candidate alone.
               freeCast =
                 do
-                  offer@(price, instead, _, asThoughFlash) <- PlayerEffect.ratherThanManaCost (castChoice pid oid gs) pid oid gs
+                  offer@(price, _, _, asThoughFlash) <- PlayerEffect.ratherThanManaCost (castChoice pid oid gs) pid oid gs
                   let free = permissionCost price face
-                  pure ((untagged (free {Cost.components = instead <> Cost.components free})) {CandidateCost.granted = Just offer, CandidateCost.instantSpeed = asThoughFlash})
+                  pure ((untagged (free {Cost.components = grantedComponents (Just offer) <> Cost.components free})) {CandidateCost.granted = Just offer, CandidateCost.instantSpeed = asThoughFlash})
               ordinary = untagged printed : alternatives <> bestowed <> mutated <> evoked <> emerged <> surged <> spectacled <> prowled <> freerun <> freeCast
            in -- CR 118.8 / 601.2b: every candidate below owes this face's choice
               -- costs, whichever of them the caster announces, so the expansion
@@ -2571,8 +2575,7 @@ componentsPayable slots pid oid components gs = componentsPayableGiven (Snapshot
 -- The same question read off a snapshot of `gs` the caller already took.
 componentsPayableGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> GameState.GameState -> Bool
 componentsPayableGiven board slots pid oid components gs =
-  Foldable.all (\component -> canPayComponentGiven board slots pid oid component gs) components
-    && jointlyPayable (const (board, gs)) slots pid oid components gs
+  Maybe.isJust (payableUnder board slots pid oid components gs (const (board, gs)))
 
 -- CR 601.2f's ADDITIONAL-COSTS clause alone, bolted onto one candidate -- the
 -- shape CR 702.42a's entwine needs. Applied to whichever candidate the caster
@@ -2969,7 +2972,7 @@ componentDemandGrowsWith slot component =
         CostComponent.ExileMaterials {} -> False
         CostComponent.ExileTopFromGraveyard _ -> False
         CostComponent.PutExiledIntoGraveyard _ -> False
-        CostComponent.CollectEvidence _ -> False
+        CostComponent.CollectEvidence {} -> False
         CostComponent.CollectEvidenceOfTargets -> False
         -- A finite pool's total refuses a big enough X, unless the total is a
         -- ceiling.
@@ -3121,7 +3124,7 @@ xValue reader pid oid gs = xValueIn (xContext reader pid oid gs) oid gs
 
 -- xValue's context: `oid` as the ability named `reader` reads it.
 xContext :: Maybe AbilityName.AbilityName -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Filter.Context
-xContext reader pid oid gs = (Projection.sourceContext gs (Just pid) oid) {Filter.reader = reader}
+xContext reader pid oid gs = Projection.sourceContextFor reader gs (Just pid) oid
 
 xValueIn :: Filter.Context -> ObjectId.ObjectId -> GameState.GameState -> Quantity.Type.Quantity -> Natural.Type.Natural
 xValueIn context oid gs quantity =
@@ -3377,7 +3380,7 @@ causedActOf component = case component of
   CostComponent.ExileMaterials {} -> Nothing
   CostComponent.ExileTopFromGraveyard _ -> Nothing
   CostComponent.PutExiledIntoGraveyard _ -> Nothing
-  CostComponent.CollectEvidence _ -> Nothing
+  CostComponent.CollectEvidence {} -> Nothing
   CostComponent.CollectEvidenceOfTargets -> Nothing
   CostComponent.ExileCardsTotalling {} -> Nothing
   CostComponent.MoveCardsFromHand {} -> Nothing
@@ -3466,7 +3469,7 @@ componentStatesHiddenQuality component = case component of
   CostComponent.ExileMaterials {} -> False
   CostComponent.ExileTopFromGraveyard _ -> False
   CostComponent.PutExiledIntoGraveyard _ -> False
-  CostComponent.CollectEvidence _ -> False
+  CostComponent.CollectEvidence {} -> False
   CostComponent.CollectEvidenceOfTargets -> False
   CostComponent.ExileCardsTotalling _ -> False
   -- No cards at all, so there is no "action involving cards" to classify.
@@ -4016,8 +4019,7 @@ linkExiles oid link arrived = do
 -- colour or land type word reading what it exiled.
 printedCastCost :: ObjectId.ObjectId -> CostComponent.CostComponent Keyword.Type.Keyword -> GameState.GameState -> Bool
 printedCastCost oid component gs =
-  let blank = Identity.runIdentity . CostAmount.Engine.traverseAmount (const (Identity.Identity (CostAmount.Fixed 0)))
-      keywordCosts = Const.getConst . Children.keywordChildren Children.keywordLeaves {Children.keywordCost = \c -> Const.Const [c]}
+  let keywordCosts = Const.getConst . Children.keywordChildren Children.keywordLeaves {Children.keywordCost = \c -> Const.Const [c]}
       printed face =
         Face.additionalCosts face
           <> foldMap (foldMap Cost.components . CostChoice.unwrap) (Face.additionalCostChoices face)
@@ -4025,7 +4027,11 @@ printedCastCost oid component gs =
           <> foldMap (Cost.components . AlternativeCost.cost) (Face.alternativeCosts face)
           <> foldMap (foldMap Cost.components . keywordCosts) (Map.keys (Face.keywords face))
       changes = Projection.textChangesAffecting oid gs
-   in Foldable.any (Foldable.elem (blank component) . fmap (blank . WordSwap.rewriteComponent changes) . printed) (faceCast oid gs)
+   in Foldable.any (Foldable.elem (withoutAmounts component) . fmap (withoutAmounts . WordSwap.rewriteComponent changes) . printed) (faceCast oid gs)
+
+-- A component with every amount blanked.
+withoutAmounts :: CostComponent.CostComponent Keyword.Type.Keyword -> CostComponent.CostComponent Keyword.Type.Keyword
+withoutAmounts = Identity.runIdentity . CostAmount.Engine.traverseAmount (const (Identity.Identity (CostAmount.Fixed 0)))
 
 -- The face the spell `oid` was cast as, with its copiable values
 -- (Game.castingFaceOf), a stored copy row's among them (Game.lookupLayerOne).
@@ -4630,9 +4636,9 @@ claimOfGiven board slots pid oid component gs =
         -- Nothing until CR 601.2b fixes the threshold, Sacrifice's arm.
         CostComponent.ExileCardsTotalling _ -> Nothing
         -- The arm above over CR 701.59a's whole graveyard by mana value.
-        CostComponent.CollectEvidence (CostAmount.Fixed n) -> claimOfGiven board slots pid oid (CostComponent.ExileCardsTotalling (evidenceExile n)) gs
+        CostComponent.CollectEvidence _ (CostAmount.Fixed n) -> claimOfGiven board slots pid oid (CostComponent.ExileCardsTotalling (evidenceExile n)) gs
         -- Nothing until CR 107.3f fixes the amount, Sacrifice's arm.
-        CostComponent.CollectEvidence _ -> Nothing
+        CostComponent.CollectEvidence {} -> Nothing
         -- The Fixed arm above at the amount these slots fix (fixComputed).
         CostComponent.CollectEvidenceOfTargets -> claimOfGiven board slots pid oid (fixComputed slots gs component) gs
         -- A pool of exactly the cards CR 404.2's order picked, or none.
@@ -4813,11 +4819,12 @@ claimOfGiven board slots pid oid component gs =
 -- draws, and CR 601.2h allows no partial payment, so a player who may draw one
 -- more card this turn can't pay Psychic Vortex's upkeep for two age counters.
 --
--- Each component's claim is read off the board `supposed` has it paid on.
-jointlyPayable :: Supposition -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> GameState.GameState -> Bool
-jointlyPayable supposed slots pid oid components gs =
+-- Each component's claim is read off the board `supposed` has it paid on, and
+-- `beside` are claims of no component (`selfFed`).
+jointlyPayable :: [Claim.Type.Claim] -> Supposition -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> GameState.GameState -> Bool
+jointlyPayable beside supposed slots pid oid components gs =
   let draws = Natural.length (filter (== CostComponent.DrawCard) components)
-   in Claim.satisfiable (claimsUnder supposed slots pid oid components)
+   in Claim.satisfiable (beside <> claimsUnder supposed slots pid oid components)
         && (draws == 0 || not (PlayerEffect.prohibitsMore LimitedAct.Draw draws pid gs))
 
 -- CR 601.2g-h: the board each component of a cost is judged on, the mana
@@ -4880,10 +4887,66 @@ midPaymentSources pid gs =
 -- the boards `supposed` has them paid on, or Nothing. `board` is `gs`'s own.
 payableUnder :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> GameState.GameState -> Supposition -> Maybe [Claim.Type.Claim]
 payableUnder board slots pid oid components gs supposed =
-  let paid component = let (on, state) = supposed component in canPayComponentGiven on slots pid oid component state
-   in if Foldable.all paid components && jointlyPayable supposed slots pid oid components gs
-        then Just (claimsUnder supposed slots pid oid components <> stayingOf board slots pid oid components gs)
-        else Nothing
+  let under (judged, unfed) =
+        let paid component = let (on, state) = judged component in canPayComponentGiven on slots pid oid component state
+         in if Foldable.all paid components && jointlyPayable unfed judged slots pid oid components gs
+              then Just (claimsUnder judged slots pid oid components <> unfed <> stayingOf board slots pid oid components gs)
+              else Nothing
+   in Foldable.asum (fmap under ((supposed, []) : Maybe.maybeToList (selfFed slots pid oid components supposed)))
+
+-- CR 601.2h: the board the cost's own parts leave its graveyard's readers, for a
+-- payer who sacrifices or discards first and then exiles those cards
+-- (Underworld Breach's ruling of 2020-01-24). Every card a part could put there
+-- is on it, and claims take back all but as many as those parts do put there.
+-- Nothing where the cost's parts feed no reader.
+--
+-- A part paid in the second pass (a mill, a random discard) comes too late. Not
+-- another player's card, or one a replacement sends elsewhere (madness, Rest in
+-- Peace; CR 614.6); a token is no card for a reader to take (Game.cardsIn).
+--
+-- Not implemented: a merged permanent, which arrives as each of its cards (CR
+-- 731.3), counts as one (#15161).
+--
+-- Parts whose pools overlap are weighed as one, so two asking different
+-- qualities over-admit where only one of them could move the card needed, and
+-- CR 734.1 reverses that payment. The two -by-exiling-the-* escape scenarios in
+-- data/scenarios/cost and their controls prove the rest.
+selfFed :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> Supposition -> Maybe (Supposition, [Claim.Type.Claim])
+selfFed slots pid oid components supposed = do
+  (_, reached) <- fmap supposed (Foldable.find costReadsGraveyard components)
+  let affecting = Projection.replacementsAffecting reached
+      -- What a part may move, and how many of it that is.
+      moves component =
+        let (on, state) = supposed component
+            whole pool = Just (Set.fromList pool, Natural.length pool)
+         in case component of
+              CostComponent.DiscardCards discard | DiscardCards.count discard == ObjectCount.Every -> whole (discardCandidates slots pid oid (DiscardCards.whichCards discard) state)
+              CostComponent.Sacrifice sacrifice | Sacrifice.count sacrifice == ObjectCount.Every -> whole (Replacement.sacrificeCandidates (Just pid) slots pid (Just oid) (Sacrifice.whichPermanents sacrifice) state)
+              _ -> fmap (\claim -> (Claim.Type.pool claim, Claim.objectsOf claim)) (claimOfGiven on slots pid oid component state)
+      arrives card = case Game.lookupObject card reached of
+        Just object
+          | Object.owner object == pid && Object.zone object /= Zone.Graveyard ->
+              let cause = if Object.zone object == Zone.Hand then Just DiscardCause.Ordinary else Nothing
+                  move = ProposedEvent.WouldChangeZone (ZoneChange.MkZoneChange card card (Object.zone object) Zone.Graveyard) cause LibraryPosition.defaultValue False
+               in not (Foldable.any (diverts . ReplacementCandidate.effect) (Replacement.applicable affecting Nothing reached move))
+        _ -> False
+      diverts effect = case effect of
+        ReplacementEffect.ZoneChangeR row -> ZoneChangeR.destination row /= Zone.Graveyard && not (ZoneChangeR.optional row)
+        _ -> False
+      feeds = do
+        component <- filter (\part -> ManaAbility.costFillsGraveyard part && not (paidInSecondPass slots pid oid reached part)) components
+        (pool, count) <- Maybe.maybeToList (moves component)
+        let cards = Set.filter arrives pool
+        Monad.guard (not (Set.null cards))
+        pure (cards, count)
+      merge (cards, count) groups =
+        let (touching, apart) = List.partition (not . Set.disjoint cards . fst) groups
+         in (Set.unions (cards : fmap fst touching), count + Foldable.sum (fmap snd touching)) : apart
+      grouped = Foldable.foldr merge [] feeds
+      unfed (cards, count) = Claim.Type.MkClaim {Claim.Type.axis = ClaimAxis.Removal Zone.Graveyard, Claim.Type.pool = cards, Claim.Type.count = Natural.minusSaturating (Natural.length cards) count, Claim.Type.selection = Nothing}
+      filled state = let moved = Foldable.foldl' (movedToGraveyard pid) state (Set.unions (fmap fst grouped)) in (Snapshot.onDemand moved, moved)
+  Monad.guard (not (Foldable.null grouped))
+  pure (\component -> if costReadsGraveyard component then filled (snd (supposed component)) else supposed component, fmap unfed grouped)
 
 -- What an act does to this board, run and discarded, or Nothing where it asks a
 -- player something: the real run asks it.
@@ -5765,9 +5828,9 @@ uncountedCeiling pid oid claims gs component =
         -- 1, the header's understatement: an exact total or a fewest is not a
         -- floor `alone` can divide the pool by. Unannounced, the guard's answer.
         CostComponent.ExileCardsTotalling _ -> Just 1
-        CostComponent.CollectEvidence (CostAmount.Fixed n) -> uncountedCeiling pid oid claims gs (CostComponent.ExileCardsTotalling (evidenceExile n))
+        CostComponent.CollectEvidence _ (CostAmount.Fixed n) -> uncountedCeiling pid oid claims gs (CostComponent.ExileCardsTotalling (evidenceExile n))
         -- The guard's answer above, which this arm never reaches.
-        CostComponent.CollectEvidence _ -> Just 0
+        CostComponent.CollectEvidence {} -> Just 0
         -- The Fixed arm above at the amount no targets fix: CR 605.3b's mana ability has no
         -- CR 601.2c step (fixComputed).
         CostComponent.CollectEvidenceOfTargets -> uncountedCeiling pid oid claims gs (fixComputed Map.empty gs component)
@@ -6028,7 +6091,7 @@ drawsOnCards component = case component of
   CostComponent.ExileMaterials _ -> True
   CostComponent.ExileTopFromGraveyard _ -> True
   CostComponent.PutExiledIntoGraveyard _ -> True
-  CostComponent.CollectEvidence _ -> True
+  CostComponent.CollectEvidence {} -> True
   CostComponent.CollectEvidenceOfTargets -> True
   CostComponent.ExileCardsTotalling _ -> True
   CostComponent.MoveCardsFromHand _ -> True
@@ -6219,7 +6282,7 @@ costReadsGraveyard component = case component of
   CostComponent.MoveCardsFromGraveyard _ -> True
   CostComponent.ExileMaterials {} -> True
   CostComponent.ExileTopFromGraveyard _ -> True
-  CostComponent.CollectEvidence _ -> True
+  CostComponent.CollectEvidence {} -> True
   CostComponent.ExileCardsTotalling exile -> ExileCardsTotalling.zone exile == Zone.Graveyard
   CostComponent.CollectEvidenceOfTargets -> True
   -- These draw on no graveyard.
@@ -6405,7 +6468,7 @@ fixComputed :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameSt
 fixComputed slots gs component
   | targetComputed component =
       let permanents = Set.filter (\candidate -> Game.zoneOf candidate gs == Just Zone.Battlefield) (Set.unions (Map.elems (Binding.objectsOfSlots slots)))
-       in CostComponent.CollectEvidence (CostAmount.Fixed (Integer.toNaturalSaturating (Foldable.sum (fmap (\x -> evidenceValue x gs) (Set.toList permanents)))))
+       in CostComponent.CollectEvidence CostRole.Additional (CostAmount.Fixed (Integer.toNaturalSaturating (Foldable.sum (fmap (\x -> evidenceValue x gs) (Set.toList permanents)))))
   | otherwise = component
 
 -- fixComputed over a whole cost. Urgent Necropsy's ruling locks its X in once
@@ -6421,7 +6484,7 @@ fixComputedIn slots gs cost = cost {Cost.components = fmap (fixComputed slots gs
 targetComputed :: CostComponent.CostComponent Keyword.Type.Keyword -> Bool
 targetComputed component = case component of
   CostComponent.CollectEvidenceOfTargets -> True
-  CostComponent.CollectEvidence _ -> False
+  CostComponent.CollectEvidence {} -> False
   CostComponent.ExileCardsTotalling _ -> False
   CostComponent.TapThis -> False
   CostComponent.UntapThis -> False
@@ -6488,7 +6551,8 @@ targetComputed component = case component of
 announcedRecord :: CostComponent.CostComponent Keyword.Type.Keyword -> Maybe SlotName.SlotName
 announcedRecord component = case component of
   CostComponent.CollectEvidenceOfTargets -> Just Binding.collectedEvidence
-  CostComponent.CollectEvidence _ -> Just Binding.collectedEvidence
+  CostComponent.CollectEvidence CostRole.Additional _ -> Just Binding.collectedEvidence
+  CostComponent.CollectEvidence CostRole.Alternative _ -> Nothing
   CostComponent.ExileCardsTotalling _ -> Nothing
   CostComponent.TapThis -> Nothing
   CostComponent.UntapThis -> Nothing
@@ -6607,7 +6671,7 @@ lifeOwedByComponent pid oid gs component = case component of
   CostComponent.ExileMaterials {} -> 0
   CostComponent.ExileTopFromGraveyard _ -> 0
   CostComponent.PutExiledIntoGraveyard _ -> 0
-  CostComponent.CollectEvidence _ -> 0
+  CostComponent.CollectEvidence {} -> 0
   CostComponent.CollectEvidenceOfTargets -> 0
   CostComponent.ExileCardsTotalling _ -> 0
   CostComponent.MoveCardsFromHand {} -> 0
@@ -6673,7 +6737,7 @@ energyOwedByComponent component = case component of
   CostComponent.ExileMaterials {} -> 0
   CostComponent.ExileTopFromGraveyard _ -> 0
   CostComponent.PutExiledIntoGraveyard _ -> 0
-  CostComponent.CollectEvidence _ -> 0
+  CostComponent.CollectEvidence {} -> 0
   CostComponent.CollectEvidenceOfTargets -> 0
   CostComponent.ExileCardsTotalling _ -> 0
   CostComponent.MoveCardsFromHand {} -> 0
@@ -6759,7 +6823,7 @@ counterClaimOf slots pid oid component gs =
         CostComponent.ExileMaterials {} -> Nothing
         CostComponent.ExileTopFromGraveyard _ -> Nothing
         CostComponent.PutExiledIntoGraveyard _ -> Nothing
-        CostComponent.CollectEvidence _ -> Nothing
+        CostComponent.CollectEvidence {} -> Nothing
         CostComponent.CollectEvidenceOfTargets -> Nothing
         CostComponent.ExileCardsTotalling _ -> Nothing
         CostComponent.MoveCardsFromHand {} -> Nothing
@@ -7006,7 +7070,7 @@ canPayComponentGiven board slots pid oid component gs = case component of
   -- Fabrication Foundry's exact X a search. Unpayable while unannounced.
   CostComponent.ExileCardsTotalling exile ->
     payableAnnounced (ExileCardsTotalling.threshold exile) (\n -> totallingPayable board slots pid oid exile n gs)
-  CostComponent.CollectEvidence amount -> payableAnnounced amount (\n -> canPayComponentGiven board slots pid oid (CostComponent.ExileCardsTotalling (evidenceExile n)) gs)
+  CostComponent.CollectEvidence _ amount -> payableAnnounced amount (\n -> canPayComponentGiven board slots pid oid (CostComponent.ExileCardsTotalling (evidenceExile n)) gs)
   -- The arm above at the amount these slots fix (fixComputed).
   CostComponent.CollectEvidenceOfTargets -> canPayComponentGiven board slots pid oid (fixComputed slots gs component) gs
   -- CR 118.3 again: payable only if the graveyard holds enough matching cards,
@@ -7413,7 +7477,7 @@ criteriaOf component = case component of
   CostComponent.Blight blight -> foldMap (pure . ChosenCounters.whichPermanent) (BlightCost.plain blight)
   -- No criterion: rule 701.59a describes the cards by a TOTAL and by nothing else,
   -- so this belongs with the amount-carrying arms below.
-  CostComponent.CollectEvidence _ -> []
+  CostComponent.CollectEvidence {} -> []
   CostComponent.CollectEvidenceOfTargets -> []
   -- The rest carry no criterion at all: each names either the source object or
   -- a bare amount.
@@ -8012,7 +8076,7 @@ substitutesOfferedReading slots substituting pid oid cost gs = case Cost.mana co
 -- CR 701.67a's taps are offered (`statedSubstitutions`), `canPay`'s offer, so
 -- the gate and the payment agree about a waterbend cost.
 pay :: ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> PaymentMoment.PaymentMoment -> PaymentSubject.PaymentSubject -> Maybe ObjectId.ObjectId -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game Payment.Payment
-pay perform began moment subject announced spending pid oid cost = fmap (\(payment, _, _) -> payment) (paySubstituting (const False) perform began [] moment subject announced spending pid oid (announceSubstitutions statedSubstitutions pid oid) (substitutesOffered statedSubstitutions pid oid cost) cost)
+pay perform began moment subject announced spending pid oid cost = fmap (\(payment, _, _) -> payment) (paySubstituting (const False) perform began [] moment subject announced spending pid oid (announceSubstitutions statedSubstitutions pid oid) (substitutesOffered statedSubstitutions pid oid cost) [] cost)
 
 -- CR 116's special actions pay their costs here, every one of them, in the
 -- rules' order: gate at the least X (`actionPayableAt`), name CR 107.3d's X
@@ -8088,7 +8152,7 @@ payReading slots perform began moment subject spending pid oid cost = Monad.join
 
 -- `payReading` split at its mana window (`paySubstitutingReadingThen`).
 payReadingThen :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> PaymentMoment.PaymentMoment -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Game.Type.Game Payment.Payment)
-payReadingThen slots perform began moment subject spending pid oid cost = fmap (fmap (\(payment, _, spent) -> case payment of Payment.Paid bound -> Payment.Paid (Binding.setPaidMana (Mana.Type.MkMana (foldMap ManaPayment.units spent)) bound); Payment.Unpaid -> Payment.Unpaid)) (paySubstitutingReadingThen (const False) slots perform began [] moment subject Nothing spending pid oid (announceSubstitutionsReading slots statedSubstitutions pid oid) (substitutesOfferedReading slots statedSubstitutions pid oid cost) cost)
+payReadingThen slots perform began moment subject spending pid oid cost = fmap (fmap (\(payment, _, spent) -> case payment of Payment.Paid bound -> Payment.Paid (Binding.setPaidMana (Mana.Type.MkMana (foldMap ManaPayment.units spent)) bound); Payment.Unpaid -> Payment.Unpaid)) (paySubstitutingReadingThen (const False) slots perform began [] moment subject Nothing spending pid oid (announceSubstitutionsReading slots statedSubstitutions pid oid) (substitutesOfferedReading slots statedSubstitutions pid oid cost) [] cost)
 
 -- `pay` with CR 702.51a's, CR 702.66a's and CR 702.126a's substitution offered
 -- INSIDE the mana window rather than ahead of it, and the components it adds
@@ -8128,18 +8192,21 @@ payReadingThen slots perform began moment subject spending pid oid cost = fmap (
 -- forbids the game choice it completes (Parun.Engine.Activate); a refused one
 -- is reversed as an unpaid one is.
 --
+-- `lent` marks, by position, the components of `cost` another effect's cost
+-- lent it (`lentAt`), which the payment's slots leave out (`payInOrder`).
+--
 -- `follows` asks of the board whether `substituting` could still pay some of
 -- the cost once the window shuts (`substitutesOffered`): where it could not, a
 -- payer shutting it short leaves `announced` unpaid (Prompt.ChooseManaSource).
-paySubstituting :: (GameState.GameState -> Bool) -> ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> [ManaWindow.ManaWindow] -> PaymentMoment.PaymentMoment -> PaymentSubject.PaymentSubject -> Maybe ObjectId.ObjectId -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> (Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Cost.Cost Keyword.Type.Keyword, [(Keyword.Substitute, Natural.Type.Natural)])) -> (GameState.GameState -> Bool) -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Payment.Payment, Map.Map SlotName.SlotName Binding.Type.Binding, Maybe ManaPayment.ManaPayment)
-paySubstituting refuses perform began earlier moment subject announced spending pid oid substituting follows cost = do
+paySubstituting :: (GameState.GameState -> Bool) -> ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> [ManaWindow.ManaWindow] -> PaymentMoment.PaymentMoment -> PaymentSubject.PaymentSubject -> Maybe ObjectId.ObjectId -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> (Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Cost.Cost Keyword.Type.Keyword, [(Keyword.Substitute, Natural.Type.Natural)])) -> (GameState.GameState -> Bool) -> [Bool] -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Payment.Payment, Map.Map SlotName.SlotName Binding.Type.Binding, Maybe ManaPayment.ManaPayment)
+paySubstituting refuses perform began earlier moment subject announced spending pid oid substituting follows lent cost = do
   slots <- State.gets (announcedSlots announced)
-  paySubstitutingReading refuses slots perform began earlier moment subject announced spending pid oid substituting follows cost
+  paySubstitutingReading refuses slots perform began earlier moment subject announced spending pid oid substituting follows lent cost
 
 -- `paySubstituting` with the slot map its component criteria read handed in
 -- rather than read off `announced` (`payReading`).
-paySubstitutingReading :: (GameState.GameState -> Bool) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> [ManaWindow.ManaWindow] -> PaymentMoment.PaymentMoment -> PaymentSubject.PaymentSubject -> Maybe ObjectId.ObjectId -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> (Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Cost.Cost Keyword.Type.Keyword, [(Keyword.Substitute, Natural.Type.Natural)])) -> (GameState.GameState -> Bool) -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Payment.Payment, Map.Map SlotName.SlotName Binding.Type.Binding, Maybe ManaPayment.ManaPayment)
-paySubstitutingReading refuses slots perform began earlier moment subject announced spending pid oid substituting follows cost = Monad.join (paySubstitutingReadingThen refuses slots perform began earlier moment subject announced spending pid oid substituting follows cost)
+paySubstitutingReading :: (GameState.GameState -> Bool) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> [ManaWindow.ManaWindow] -> PaymentMoment.PaymentMoment -> PaymentSubject.PaymentSubject -> Maybe ObjectId.ObjectId -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> (Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Cost.Cost Keyword.Type.Keyword, [(Keyword.Substitute, Natural.Type.Natural)])) -> (GameState.GameState -> Bool) -> [Bool] -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Payment.Payment, Map.Map SlotName.SlotName Binding.Type.Binding, Maybe ManaPayment.ManaPayment)
+paySubstitutingReading refuses slots perform began earlier moment subject announced spending pid oid substituting follows lent cost = Monad.join (paySubstitutingReadingThen refuses slots perform began earlier moment subject announced spending pid oid substituting follows lent cost)
 
 -- CR 118.5: no symbol, or only {0}s, asks for no mana, so no window opens
 -- (docs/decisions/whether-a-total-cost-of-0-opens-a-mana-window.md). The
@@ -8152,8 +8219,8 @@ requiresNoMana = Foldable.all (== ManaSymbol.Generic 0) . ManaCost.unwrap
 -- of the payment handed back unrun (`payManaWindowThen`): what
 -- Parun.Engine.Resolve.Effect.payGatePaid needs to run every payer's window
 -- ahead of the one event their payments are (CR 101.4).
-paySubstitutingReadingThen :: (GameState.GameState -> Bool) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> [ManaWindow.ManaWindow] -> PaymentMoment.PaymentMoment -> PaymentSubject.PaymentSubject -> Maybe ObjectId.ObjectId -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> (Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Cost.Cost Keyword.Type.Keyword, [(Keyword.Substitute, Natural.Type.Natural)])) -> (GameState.GameState -> Bool) -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Game.Type.Game (Payment.Payment, Map.Map SlotName.SlotName Binding.Type.Binding, Maybe ManaPayment.ManaPayment))
-paySubstitutingReadingThen refuses slots perform began earlier moment subject announced spending pid oid substituting follows cost =
+paySubstitutingReadingThen :: (GameState.GameState -> Bool) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> [ManaWindow.ManaWindow] -> PaymentMoment.PaymentMoment -> PaymentSubject.PaymentSubject -> Maybe ObjectId.ObjectId -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> (Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Cost.Cost Keyword.Type.Keyword, [(Keyword.Substitute, Natural.Type.Natural)])) -> (GameState.GameState -> Bool) -> [Bool] -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Game.Type.Game (Payment.Payment, Map.Map SlotName.SlotName Binding.Type.Binding, Maybe ManaPayment.ManaPayment))
+paySubstitutingReadingThen refuses slots perform began earlier moment subject announced spending pid oid substituting follows lent cost =
   case Cost.mana cost of
     -- CR 118.6: attempting to pay an unpayable cost is an illegal action, and
     -- CR 734.1 reverses it with no window to ask about.
@@ -8196,7 +8263,7 @@ paySubstitutingReadingThen refuses slots perform began earlier moment subject an
         -- data/scenarios/yasharn-implacable-earth prove it.
         allowed <- State.gets (\gs -> withoutForbiddenPayments slots subject pid oid gs cost)
         paidOwn <- case allowed of
-          Just payable | paidMana -> payParts (lifeForSymbolsPart pid subject symbolLife) perform moment announced slots pid oid (Cost.components payable)
+          Just payable | paidMana -> payParts perform moment announced slots pid oid (lifeForSymbolsPart pid subject symbolLife <> partsOf lent (Cost.components payable))
           _ -> pure Payment.Unpaid
         -- The convoking taps are paid as a group of their own so that their
         -- bindings stay apart (CR 702.51c), after the other substitutes. The
@@ -8485,9 +8552,9 @@ payTagged perform pid charges = case charges of
     -- such step), so there is nothing for a toll's criterion to be bound to.
     let payKeeping stretches parts = case parts of
           [] -> pure (bindsNothing, reverse stretches)
-          instruction : others -> do
+          part : others -> do
             opened <- State.get
-            outcome <- payInstruction perform PaymentMoment.OutsideResolution Nothing Map.empty pid oid instruction
+            outcome <- payInstruction perform PaymentMoment.OutsideResolution Nothing Map.empty pid oid part
             closed <- State.get
             let kept =
                   (Monad.guard (touchedLibrary opened closed) *> [unreversibleStretch pid oid opened closed])
@@ -8497,7 +8564,7 @@ payTagged perform pid charges = case charges of
               Payment.Paid bound -> do
                 (rested, standing) <- payKeeping kept others
                 pure (mergeBound bound rested, standing)
-    (outcome, stretches) <- payKeeping [] . fmap snd =<< orderPass Map.empty pid oid (partsOf components)
+    (outcome, stretches) <- payKeeping [] . fmap instruction =<< orderPass Map.empty pid oid (partsOf [] components)
     case outcome of
       Payment.Unpaid -> pure (Payment.Unpaid, stretches)
       Payment.Paid bound -> do
@@ -8577,15 +8644,14 @@ shownCard = Event.shownCard . LoggedEvent.event
 -- What is ordered is the cost's INSTRUCTIONS (`instructionsOf`): the parts of one
 -- are paid together, so no order among them exists.
 payComponents :: ManaAbilityPerformer.ManaAbilityPerformer -> PaymentMoment.PaymentMoment -> Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> Game.Type.Game Payment.Payment
-payComponents = payParts []
+payComponents perform moment paidFor slots pid oid = payParts perform moment paidFor slots pid oid . partsOf []
 
--- The parts of a cost that aren't components of it, paid beside its own in the
--- first pass, the payer's to order alike.
-payParts :: [Part] -> ManaAbilityPerformer.ManaAbilityPerformer -> PaymentMoment.PaymentMoment -> Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> Game.Type.Game Payment.Payment
-payParts beside perform moment paidFor slots pid oid components = do
+-- `payComponents` over a cost's parts, those that aren't components of it (the
+-- life a colored symbol asks) among them.
+payParts :: ManaAbilityPerformer.ManaAbilityPerformer -> PaymentMoment.PaymentMoment -> Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [Part] -> Game.Type.Game Payment.Payment
+payParts perform moment paidFor slots pid oid parts = do
   gs <- State.get
-  let (second, own) = List.partition (Foldable.any (paidInSecondPass slots pid oid gs) . snd) (partsOf components)
-      first = beside <> own
+  let (second, first) = List.partition (Foldable.any (paidInSecondPass slots pid oid gs) . instruction) parts
   outcome <- payPass perform moment paidFor slots pid oid first
   case outcome of
     Payment.Unpaid -> pure Payment.Unpaid
@@ -8603,11 +8669,19 @@ payPass perform moment paidFor slots pid oid instructions =
         PaymentMoment.DuringResolution _ simultaneous -> simultaneous
    in payInOrder perform moment paidFor slots pid oid =<< (if atOnce then pure instructions else orderPass slots pid oid instructions)
 
--- One instruction of a cost, and whether it may still be paid as its turn comes.
-type Part = (GameState.GameState -> Bool, NonEmpty.NonEmpty (CostComponent.CostComponent Keyword.Type.Keyword))
+-- One instruction of a cost.
+data Part = MkPart
+  { -- | Whether it may still be paid as its turn comes.
+    stillAllowed :: GameState.GameState -> Bool,
+    -- | Whether another effect's cost lent it (CR 118.8, 118.9).
+    isLent :: Bool,
+    instruction :: NonEmpty.NonEmpty (CostComponent.CostComponent Keyword.Type.Keyword)
+  }
 
-partsOf :: [CostComponent.CostComponent Keyword.Type.Keyword] -> [Part]
-partsOf components = fmap ((,) (const True)) (instructionsOf components)
+-- A cost's components as its parts, `lent` marking by position those another
+-- effect's cost lent, and none past its end.
+partsOf :: [Bool] -> [CostComponent.CostComponent Keyword.Type.Keyword] -> [Part]
+partsOf lent components = fmap (\group -> MkPart {stillAllowed = const True, isLent = Foldable.all fst group, instruction = fmap snd group}) (instructionsBy snd (zip (lent <> repeat False) components))
 
 -- CR 601.2h: the life the payer pays for colored symbols (K'rrik, Son of
 -- Yawgmoth) as a part of the cost, payable while an effect still lets them
@@ -8617,17 +8691,22 @@ partsOf components = fmap ((,) (const True)) (instructionsOf components)
 -- Unprinted: a second effect letting life pay for another color, whose leaving
 -- this doesn't tell from K'rrik's.
 lifeForSymbolsPart :: PlayerId.PlayerId -> PaymentSubject.PaymentSubject -> Natural.Type.Natural -> [Part]
-lifeForSymbolsPart pid subject life = Monad.guard (life > 0) *> [(not . Set.null . lifeForSymbols pid subject, CostComponent.PayLife (CostAmount.Fixed life) :| [])]
+lifeForSymbolsPart pid subject life = Monad.guard (life > 0) *> [MkPart {stillAllowed = not . Set.null . lifeForSymbols pid subject, isLent = False, instruction = CostComponent.PayLife (CostAmount.Fixed life) :| []}]
 
 -- A cost's components as the instructions printed: those a
 -- CostComponent.OneInstruction groups are one, any other is its own.
 instructionsOf :: [CostComponent.CostComponent keyword] -> [NonEmpty.NonEmpty (CostComponent.CostComponent keyword)]
-instructionsOf components = case components of
+instructionsOf = instructionsBy id
+
+-- `instructionsOf` over things that each carry a component.
+instructionsBy :: (a -> CostComponent.CostComponent keyword) -> [a] -> [NonEmpty.NonEmpty a]
+instructionsBy componentOf things = case things of
   [] -> []
-  CostComponent.OneInstruction n : rest ->
-    let (joined, others) = List.genericSplitAt n rest
-     in Maybe.maybeToList (NonEmpty.nonEmpty joined) <> instructionsOf others
-  component : rest -> pure component : instructionsOf rest
+  thing : rest -> case componentOf thing of
+    CostComponent.OneInstruction n ->
+      let (joined, others) = List.genericSplitAt n rest
+       in Maybe.maybeToList (NonEmpty.nonEmpty joined) <> instructionsBy componentOf others
+    _ -> pure thing : instructionsBy componentOf rest
 
 -- The payer's order for one pass, asked only where it is observable: where two
 -- parts compete (`orderObservable`), or where the life paid is seen differently
@@ -8635,7 +8714,7 @@ instructionsOf components = case components of
 orderPass :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [Part] -> Game.Type.Game [Part]
 orderPass slots pid oid parts = do
   gs <- State.get
-  let instructions = fmap snd parts
+  let instructions = fmap instruction parts
   if orderObservable instructions || lifeOrderObservable slots pid oid (Foldable.concatMap Foldable.toList instructions) gs
     then do
       answer <- Game.choose (Prompt.OrderCostComponents (Decide.deciderFor pid gs) pid oid instructions)
@@ -8647,9 +8726,8 @@ orderPass slots pid oid parts = do
 -- the identity on any other cost.
 movesLast :: [Part] -> [Part]
 movesLast parts =
-  let (movers, stay) = List.partition (Foldable.any ((== Just True) . sourceOnly) . snd) parts
-      components = Foldable.concatMap (Foldable.toList . snd) parts
-   in if sourceForced (filter orderSensitive components) && Foldable.elem (Just False) (fmap sourceOnly components)
+  let (movers, stay) = List.partition ((== Just True) . sourceTouch . instruction) parts
+   in if sourceForced (filter (Foldable.any orderSensitive) (fmap instruction parts)) && Foldable.any (Foldable.elem (Just False) . fmap sourceOnly . instruction) stay
         then stay <> movers
         else parts
 
@@ -8658,8 +8736,9 @@ movesLast parts =
 -- permanents that part may take matters to the life lost (CR 119.4): some
 -- ability triggers on the loss differently with it gone (CR 603.2, Vilis, Broker
 -- of Blood), some effect replaces the loss differently (CR 614.6, Ashiok, Wicked
--- Manipulator), or the permanent itself reads the life total, so what it last was
--- (CR 608.2h) turns on the order (Death's Shadow). The scenarios under
+-- Manipulator), or the permanent itself reads the life total or the life lost this
+-- turn, so what it last was (CR 608.2h) turns on the order (Death's Shadow,
+-- Essence Channeler). The scenarios under
 -- data/scenarios/cost named for each prove it; the fetch land's proves a cost
 -- none of them reaches is not asked.
 --
@@ -8673,12 +8752,13 @@ lifeOrderObservable slots pid oid components gs =
       leaving = Set.unions (fmap Claim.Type.pool removals)
       taken = fmap Set.singleton (Set.toList leaving) <> (Monad.guard (Foldable.sum (fmap Claim.Type.count removals) > 1) *> [leaving])
       afterLoss = Game.adjustLife pid (negate (toInteger owed))
-      paid = afterLoss gs
+      paid = afterLoss (Event.recordEvent (Event.lifeLost LifeLossCause.ByPayment pid owed gs) gs)
       heard gone =
         let without = gs {GameState.battlefield = Set.difference (GameState.battlefield gs) gone}
          in ( Trigger.triggersOn (Event.lifeLost LifeLossCause.ByPayment pid owed without) (afterLoss without),
               fmap ReplacementCandidate.identity (Replacement.applicable (Projection.replacementsAffecting without) Nothing without (ProposedEvent.WouldLoseLife LifeLossCause.ByPayment pid owed))
             )
+      -- With the loss in the turn's log, for one reading it (Essence Channeler).
       readsLife candidate = Projection.project candidate gs /= Projection.project candidate paid
    in owed > 0
         && not (Set.null leaving)
@@ -8731,7 +8811,7 @@ paidInSecondPass slots pid oid gs component = case component of
   CostComponent.MoveCardsFromGraveyard {} -> False
   CostComponent.ExileMaterials {} -> False
   CostComponent.ExileTopFromGraveyard _ -> False
-  CostComponent.CollectEvidence _ -> False
+  CostComponent.CollectEvidence {} -> False
   CostComponent.CollectEvidenceOfTargets -> False
   CostComponent.ExileCardsTotalling _ -> False
   CostComponent.MoveCardsFromHand {} -> False
@@ -8785,18 +8865,96 @@ paidInSecondPass slots pid oid gs component = case component of
   -- library, so the header's first pass holds it.
   CostComponent.BeholdAndExile _ -> False
 
+-- One pass's parts, paid in this order, and the slots they bind.
+--
+-- CR 607.2i: a part another effect's cost lent binds only what a keyword ability
+-- it came with reads (`keywordBound`). The other slots are read by
+-- the paid-for object's own text, whose "the sacrificed creature" and "if
+-- evidence was collected" mean its own cost (Fling's ruling of 2019-10-04,
+-- Conspiracy Unraveler's of 2024-02-02). The cr-607-2i-* scenarios in
+-- data/scenarios/cost prove it.
 payInOrder :: ManaAbilityPerformer.ManaAbilityPerformer -> PaymentMoment.PaymentMoment -> Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [Part] -> Game.Type.Game Payment.Payment
-payInOrder perform moment paidFor slots pid oid instructions = case instructions of
+payInOrder perform moment paidFor slots pid oid parts = case parts of
   [] -> pure bindsNothing
-  (allowed, instruction) : rest -> do
-    permitted <- State.gets allowed
-    outcome <- if permitted then payInstruction perform moment paidFor slots pid oid instruction else pure Payment.Unpaid
+  part : rest -> do
+    permitted <- State.gets (stillAllowed part)
+    outcome <- if permitted then payInstruction perform moment paidFor slots pid oid (instruction part) else pure Payment.Unpaid
     -- CR 603.4: this part's event is over, and the next part may take a
     -- permanent away.
     State.modify' Trigger.fileBoards
+    -- CR 610.3 / 610.4: what this part ends or returns comes "immediately
+    -- after" it, so before the next part and before the spell becomes cast (CR
+    -- 601.2i), and the board it leaves is filed in turn, a fence: no scenario
+    -- reads an intervening "if" off a return. A payment made during a
+    -- resolution is observed by it (Resolve.Common.observeAction). {T} alone
+    -- moves nothing, and is every tap for mana. The two
+    -- cr-610-3-*-freed-by-the-priest-* scenarios in data/scenarios/cost prove it.
+    Monad.when (moment == PaymentMoment.OutsideResolution && instruction part /= CostComponent.TapThis :| []) $ do
+      Settle.observed (ManaAbilityPerformer.settle perform)
+      State.modify' Trigger.fileBoards
     case outcome of
       Payment.Unpaid -> pure Payment.Unpaid
-      Payment.Paid bound -> fmap (mergeBound bound) (payInOrder perform moment paidFor slots pid oid rest)
+      Payment.Paid bound -> fmap (mergeBound (if isLent part then keywordBound bound else bound)) (payInOrder perform moment paidFor slots pid oid rest)
+
+-- What a lent keyword's own rules read of its cost: the creature sneak returned
+-- (CR 702.190a, Parun.Engine.Keyword; the scenario
+-- ninja-teen-drains-pumps-and-sneaks-creatures-out-of-the-graveyard proves it)
+-- and the creatures teamwork tapped, which Parun.Engine.Cast records. The second
+-- is a fence: no card in data/cards/ grants teamwork.
+keywordBound :: Map.Map SlotName.SlotName Binding.Type.Binding -> Map.Map SlotName.SlotName Binding.Type.Binding
+keywordBound bound = Map.restrictKeys bound (Set.fromList [Binding.returnedPermanent, Binding.tappedForTotalPower])
+
+-- Which of `components`, by position, are these `lent` ones: each takes the last
+-- it equals with every amount blanked, CR 601.2b's announced counts and X being
+-- substituted into the one paid. Last, since a permission's cost joins after the
+-- spell's own (Cast.withPermissionCosts), so Fling's own sacrifice is the first
+-- asked for beside Maestros Ascendancy's equal one.
+lentAt :: [CostComponent.CostComponent Keyword.Type.Keyword] -> [CostComponent.CostComponent Keyword.Type.Keyword] -> [Bool]
+lentAt lent components =
+  let step component (left, marks) =
+        let blank = withoutAmounts component
+         in if Foldable.elem blank left then (List.delete blank left, True : marks) else (left, False : marks)
+   in snd (Foldable.foldr step (fmap withoutAmounts lent, []) components)
+
+-- The marks (`lentAt`) of a cost's components where every one past `own`'s was
+-- added to it (CR 601.2f, `plusComponents`).
+addedPast :: Cost.Cost Keyword.Type.Keyword -> [Bool]
+addedPast own = fmap (const False) (Cost.components own) <> repeat True
+
+-- CR 118.8 / 118.9: the components another effect lends the spell `sid` as it
+-- is cast for `candidate`: the cost a grant applies (Dream Halls), what a
+-- keyword ability its face doesn't print asks (an escape Underworld Breach
+-- gives), and the optional costs `paid` for such a keyword (a casualty
+-- Silverquill, the Disputant gives).
+lentBy :: ObjectId.ObjectId -> GameState.GameState -> CandidateCost.CandidateCost -> Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural) -> [CostComponent.CostComponent Keyword.Type.Keyword]
+lentBy sid gs candidate paid =
+  let applied = grantedComponents (CandidateCost.granted candidate)
+      whole = Cost.components (CandidateCost.cost candidate)
+      own face =
+        Face.additionalCosts face
+          <> Foldable.concatMap (\(index, choice) -> foldMap Cost.components (take 1 (List.genericDrop index (NonEmpty.toList (CostChoice.unwrap choice))))) (zip (CandidateCost.printedChoices candidate) (Face.additionalCostChoices face))
+      cast = faceCast sid gs
+      printed keyword = Foldable.any (Map.member keyword . Face.keywords) cast
+      offered = case (CandidateCost.keyword candidate, cast) of
+        (Just keyword, Just face) | not (printed keyword) -> do
+          (component, False) <- zip whole (lentAt (own face <> applied) whole)
+          pure component
+        _ -> []
+      optional = do
+        (keyword, instances) <- Map.toList paid
+        Monad.guard (not (printed keyword))
+        cost <- Maybe.maybeToList (Keyword.optionalCost keyword)
+        Foldable.concat (List.genericReplicate (Foldable.sum instances) (Cost.components (OptionalCost.cost cost)))
+   in applied <> offered <> optional
+
+-- CR 118.9: the components of the alternative cost a grant applies, evidence
+-- among them marked as no additional cost, which is what `announcedRecord` asks.
+grantedComponents :: Maybe (PermissionCost.PermissionCost, [CostComponent.CostComponent Keyword.Type.Keyword], budget, Bool) -> [CostComponent.CostComponent Keyword.Type.Keyword]
+grantedComponents granted =
+  let alternative component = case component of
+        CostComponent.CollectEvidence _ amount -> CostComponent.CollectEvidence CostRole.Alternative amount
+        _ -> component
+   in foldMap (\(_, components, _, _) -> fmap alternative components) granted
 
 -- The slots two components of one cost bound, in one map: see
 -- Parun.Engine.Binding.mergePaid.
@@ -8838,9 +8996,10 @@ bindFindable slot gs arrived = case filter (\a -> maybe False (not . Game.isHidd
 --
 -- And NOT ALL EQUAL, Prompt.OrderTriggers' `interchangeable` elision: equal
 -- parts draw on one pool for one count each and are asked their own choices when
--- their turn comes. A FENCE rather than proven behaviour -- no card in
--- `data/cards/` prints two identical order-sensitive parts, so dropping this
--- conjunct leaves the suite green.
+-- their turn comes. Where another effect's cost lent one of them, the spell's own
+-- is asked first (`lentAt`): the scenario
+-- cr-607-2i-fling-through-maestros-ascendancy-reads-only-its-own-sacrifice
+-- proves it.
 --
 -- And NOT `sourceForced`: CR 601.2h's "unpayable costs can't be paid" leaves
 -- one order where the source's own parts are all there is. Parun.CostSpec's
@@ -8848,17 +9007,27 @@ bindFindable slot gs arrived = case filter (\a -> maybe False (not . Game.isHidd
 -- the proof.
 orderObservable :: [NonEmpty.NonEmpty (CostComponent.CostComponent Keyword.Type.Keyword)] -> Bool
 orderObservable instructions = case filter (Foldable.any orderSensitive) instructions of
-  sensitive@(first : rest@(_ : _)) -> not (Foldable.all (== first) rest) && not (sourceForced (filter orderSensitive (Foldable.concatMap Foldable.toList sensitive)))
+  sensitive@(first : rest@(_ : _)) -> not (Foldable.all (== first) rest) && not (sourceForced sensitive)
   _ -> False
 
--- Do these order-sensitive parts all touch only the source, one or more of them
--- moving it? CR 400.7 makes the moved object a new one, so a part paid after
--- the move has nothing left to tap, untap or count on (CR 118.3): the movers go
--- last, and with two movers no order is payable at all.
-sourceForced :: [CostComponent.CostComponent Keyword.Type.Keyword] -> Bool
+-- Do these order-sensitive instructions each move the source or touch nothing
+-- else, one or more of them moving it? CR 400.7 makes the moved object a new
+-- one, so a part paid after the move has nothing left to tap, untap or count on
+-- (CR 118.3): the movers go last, and with two movers no order is payable at all.
+sourceForced :: [NonEmpty.NonEmpty (CostComponent.CostComponent Keyword.Type.Keyword)] -> Bool
 sourceForced sensitive =
-  let touched = fmap sourceOnly sensitive
+  let touched = fmap sourceTouch sensitive
    in Foldable.all Maybe.isJust touched && Foldable.elem (Just True) touched
+
+-- `sourceOnly` over one instruction: one taking the source with other objects
+-- moves it ("Sacrifice this land and a creature you control"), the parts of an
+-- instruction being paid together. The scenario
+-- great-hall-of-starnheim-enters-tapped-and-sacrifices-with-a-creature-for-an-angel-as-a-sorcery
+-- proves it.
+sourceTouch :: NonEmpty.NonEmpty (CostComponent.CostComponent Keyword.Type.Keyword) -> Maybe Bool
+sourceTouch components =
+  let touched = fmap sourceOnly components
+   in if Foldable.elem (Just True) touched then Just True else fmap Foldable.or (sequenceA touched)
 
 -- Does this part touch only the cost's source: Just True where it moves the
 -- source out of its zone, Just False where it leaves it there, Nothing where it
@@ -8890,7 +9059,7 @@ sourceOnly component = case component of
   CostComponent.ExileMaterials {} -> Nothing
   CostComponent.ExileTopFromGraveyard _ -> Nothing
   CostComponent.PutExiledIntoGraveyard _ -> Nothing
-  CostComponent.CollectEvidence _ -> Nothing
+  CostComponent.CollectEvidence {} -> Nothing
   CostComponent.CollectEvidenceOfTargets -> Nothing
   CostComponent.ExileCardsTotalling _ -> Nothing
   CostComponent.MoveCardsFromHand {} -> Nothing
@@ -8966,7 +9135,7 @@ orderSensitive component = case component of
   CostComponent.ExileMaterials {} -> True
   CostComponent.ExileTopFromGraveyard _ -> True
   CostComponent.PutExiledIntoGraveyard _ -> True
-  CostComponent.CollectEvidence _ -> True
+  CostComponent.CollectEvidence {} -> True
   CostComponent.CollectEvidenceOfTargets -> True
   CostComponent.ExileCardsTotalling _ -> True
   CostComponent.MoveCardsFromHand {} -> True
@@ -9685,7 +9854,8 @@ tapForManaWith perform window inFlight refused activator oid = do
           case xAnswer of
             XDecision.Withdraws -> pure (False, noActivations, [], Set.singleton (oid, ManaOption.ability chosen))
             XDecision.Announces x -> do
-              let withComponents = plusComponents gathered (substituteX x (ManaOption.cost chosen))
+              let printed = substituteX x (ManaOption.cost chosen)
+                  withComponents = plusComponents gathered printed
                   narrowing = announcing (ManaOption.cost chosen) ManaNarrowing.none
               -- CR 118.13a: a mana ability is an activated ability (CR 605.1a) and
               -- CR 602.2b sends its activation cost through CR 601.2b, so a symbol
@@ -9703,7 +9873,7 @@ tapForManaWith perform window inFlight refused activator oid = do
               -- elided by announceReductions wherever the answers cannot differ,
               -- which is every board `data/cards/` can build today.
               announced <- announceReductions controller oid gs announcedCost gathered
-              (outcome, nested, nestedSpent) <- payActivation perform (Set.insert (oid, ManaOption.ability chosen) inFlight) controller oid (ActivatedAbility.name =<< ManaOption.ability chosen) narrowing (totalWith announced announcedCost)
+              (outcome, nested, nestedSpent) <- payActivation perform (Set.insert (oid, ManaOption.ability chosen) inFlight) controller oid (ActivatedAbility.name =<< ManaOption.ability chosen) narrowing (addedPast printed) (totalWith announced announcedCost)
               case outcome of
                 Payment.Unpaid -> pure (False, nested, [], Set.singleton (oid, ManaOption.ability chosen))
                 Payment.Paid paidSlots -> do
@@ -10020,8 +10190,8 @@ keepSurvivors watched kept store = case Seq.viewl store of
 --
 -- The recursion CR 602.2b makes of that window is bounded by the in-flight set
 -- `tapForManaWith` added this route to (CR 605.3c), not by the order.
-payActivation :: ManaAbilityPerformer.ManaAbilityPerformer -> Mana.InFlight -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe AbilityName.AbilityName -> ManaNarrowing.ManaNarrowing -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Payment.Payment, ([ManaActivation.ManaActivation], [ManaSegment.ManaSegment]), [ManaUnit.ManaUnit])
-payActivation perform inFlight pid oid named narrowing cost = do
+payActivation :: ManaAbilityPerformer.ManaAbilityPerformer -> Mana.InFlight -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe AbilityName.AbilityName -> ManaNarrowing.ManaNarrowing -> [Bool] -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Payment.Payment, ([ManaActivation.ManaActivation], [ManaSegment.ManaSegment]), [ManaUnit.ManaUnit])
+payActivation perform inFlight pid oid named narrowing lent cost = do
   before <- State.get
   (paid, windows, symbolLife) <- case Cost.mana cost of
     Just (ManaCost.MkManaCost []) -> pure (True, [], [])
@@ -10052,7 +10222,7 @@ payActivation perform inFlight pid oid named narrowing cost = do
   -- data/scenarios/yasharn-implacable-earth proves it.
   allowed <- State.gets (\gs -> withoutForbiddenPayments Map.empty (PaymentSubject.Activating oid AbilityKind.ManaAbility named Nothing ManaNarrowing.none) pid oid gs cost)
   outcome <- case allowed of
-    Just payable | paid -> payParts symbolLife perform PaymentMoment.OutsideResolution Nothing Map.empty pid oid (Cost.components payable)
+    Just payable | paid -> payParts perform PaymentMoment.OutsideResolution Nothing Map.empty pid oid (symbolLife <> partsOf lent (Cost.components payable))
     _ -> pure Payment.Unpaid
   let settled = case outcome of
         Payment.Paid _ -> paid
@@ -10179,13 +10349,13 @@ uncausedAt moment = case moment of
 -- CostComponent.OneInstruction groups, paid as ONE event
 -- (docs/decisions/one-verb-of-a-cost-is-one-event.md).
 payInstruction :: ManaAbilityPerformer.ManaAbilityPerformer -> PaymentMoment.PaymentMoment -> Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty (CostComponent.CostComponent Keyword.Type.Keyword) -> Game.Type.Game Payment.Payment
-payInstruction perform moment paidFor slots pid oid instruction = case instruction of
+payInstruction perform moment paidFor slots pid oid parts = case parts of
   component :| [] -> payComponent perform moment paidFor slots pid oid component
   component :| more -> uncausedAt moment $ do
     gs <- State.get
-    let parts = component : more
-    if Foldable.all (\part -> canPayComponent slots pid oid part gs) parts
-      then payTogether perform moment paidFor slots pid oid parts
+    let every = component : more
+    if Foldable.all (\part -> canPayComponent slots pid oid part gs) every
+      then payTogether perform moment paidFor slots pid oid every
       else pure Payment.Unpaid
 
 -- CR 118.1 / 608.2f: several parts of one instruction, every object chosen
@@ -11319,7 +11489,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- cr-701-59c-vitu-ghazi-inspector-s-enters-ability-reads-the-evidence-its-spell-collected
   -- is the proof. LINKS what arrived to `oid` (linkPaidExiles), Kylox's
   -- Voltstrider's "cards exiled with it".
-  CostComponent.CollectEvidence (CostAmount.Fixed n) -> do
+  CostComponent.CollectEvidence _ (CostAmount.Fixed n) -> do
     exiled <- exileTotalling perform slots pid oid (evidenceExile n)
     case exiled of
       Nothing -> pure Payment.Unpaid
@@ -11329,7 +11499,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
         State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.CollectEvidence pid)))
         pure (Payment.Paid (Binding.paidObjects Binding.collectedEvidence (Set.map Recipient.ToObject chosen)))
   -- An unannounced amount is unpaid, payableAnnounced's fence.
-  CostComponent.CollectEvidence _ -> pure Payment.Unpaid
+  CostComponent.CollectEvidence {} -> pure Payment.Unpaid
   -- The Fixed arm above with its own filter and tally, and no keyword action (Baron
   -- Helmut Zemo). BINDS what ARRIVED in exile under Binding.totalledExiles,
   -- craftMaterials' reason: "copy those exiled cards" copies the cards in exile.

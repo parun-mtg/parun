@@ -1121,9 +1121,10 @@ bounds group
 -- attackers (CR 508.1a), blocks (CR 509.1a), targets (CR 601.2c), cards
 -- found by a search (CR 701.23b), a division among targets (CR 601.2d), life
 -- totals redistributed, words a text change swaps (CR 612.2), creatures into
--- piles (CR 700.3), a set from an offer's "among" that picks no option twice,
--- an amount per item of an offer's "amounts", mana to spend, and combat
--- damage divided (CR 510.1c).
+-- piles (CR 700.3), attackers into bands (CR 702.22c), a counter put on or
+-- removed from each object (CR 701.56a), a set from an offer's "among" that
+-- picks no option twice, an amount per item of an offer's "amounts", mana to
+-- spend, and combat damage divided (CR 510.1c).
 picker :: Naming.Naming -> Request.Request -> Maybe Picker
 picker naming request =
   let question = Request.question request
@@ -1269,7 +1270,38 @@ picker naming request =
                       )
                 )
                 (const (Text.pack "Done"))
-          _
+          -- CR 702.22c: each attacker into one band at most, no band of one.
+          "DeclareBands" -> do
+            among <- Protocol.field "among" offer >>= Protocol.arrayOf
+            let bands = fmap (\k -> (R.Number k, Text.pack ("Band " <> show k))) [1 .. toInteger (div (Foldable.length among) 2)]
+            pure $
+              MkPicker
+                (fmap (\attacker -> MkGroup (Offer.listedName naming shown attacker) bands 0 1 True Nothing) among)
+                ( \chosen ->
+                    let membersOf band = do
+                          (attacker, picks) <- zip among chosen
+                          Monad.guard (picks == [band])
+                          pure attacker
+                        declared = filter (not . Foldable.null) (fmap (membersOf . fst) bands)
+                     in if Foldable.any ((== 1) . Foldable.length) declared then Left (Text.pack "Put at least 2 creatures in each band.") else Right (R.Array (fmap R.Array declared))
+                )
+                (const (Text.pack "Done"))
+          -- CR 701.56a: a counter put on or removed, for each object chosen.
+          "ChooseTimeTravel" -> do
+            among <- Protocol.field "among" offer >>= Protocol.arrayOf
+            pure $
+              MkPicker
+                (fmap (\object -> MkGroup (Offer.listedName naming shown object) (fmap (\way -> (R.Text (Text.pack way), Text.pack way)) ["Add", "Remove"]) 0 1 True Nothing) among)
+                ( \chosen ->
+                    Right $
+                      R.Array
+                        ( do
+                            (object, [way]) <- zip among chosen
+                            pure (R.Array [object, way])
+                        )
+                )
+                (const (Text.pack "Done"))
+          kind
             | Just among <- Protocol.field "among" offer >>= Protocol.arrayOf,
               Protocol.field "repeats" offer /= Just (R.Boolean True) -> do
                 let least' = Maybe.fromMaybe 0 $ Protocol.field "least" offer >>= Protocol.naturalOf
@@ -1277,7 +1309,11 @@ picker naming request =
                     -- An option the offer names under "names" (a mode's text, a card
                     -- outside the game) by that name.
                     names = foldMap (fmap Offer.textOf) (Protocol.field "names" offer >>= Protocol.arrayOf) <> repeat Nothing
-                pure $ MkPicker [cards (Maybe.fromMaybe (capitalized (Question.kind question)) (headingOf shown request)) (fmap (\(option, name) -> (option, Maybe.fromMaybe (Offer.optionName naming shown option) name)) (zip among names)) least' most'] (Right . R.Array . Foldable.concat) (const (Text.pack "Done"))
+                    -- CR 701.34a: the permanents, then the players by their bare ids.
+                    sent picks
+                      | kind == "ChooseProliferate" = R.Array [R.Array (filter (Maybe.isJust . Offer.objectOf) picks), R.Array (do R.Array [_, player] <- picks; pure player)]
+                      | otherwise = R.Array picks
+                pure $ MkPicker [cards (Maybe.fromMaybe (capitalized (Question.kind question)) (headingOf shown request)) (fmap (\(option, name) -> (option, Maybe.fromMaybe (Offer.optionName naming shown option) name)) (zip among names)) least' most'] (Right . sent . Foldable.concat) (const (Text.pack "Done"))
           -- An amount per item the offer lists, each within its range and in all
           -- within the offer's bounds (Protocol.amountsFit).
           _
@@ -1338,7 +1374,7 @@ picker naming request =
 
 -- | What an amount-per-item offer's amounts must add up to.
 totalBounds :: R.Reply -> Text.Text
-totalBounds offer = Text.pack $ case (Protocol.field "least" offer >>= Protocol.naturalOf, Protocol.field "most" offer >>= Protocol.naturalOf) of
+totalBounds offer = Text.pack . (<> (if Protocol.field "orNone" offer == Just (R.Boolean True) then ", or none" else "")) $ case (Protocol.field "least" offer >>= Protocol.naturalOf, Protocol.field "most" offer >>= Protocol.naturalOf) of
   (Just l, Just m) | l == m -> " adding up to exactly " <> show m
   (Just l, Just m) -> " adding up to from " <> show l <> " to " <> show m
   (Just l, Nothing) -> " adding up to at least " <> show l
@@ -1754,7 +1790,7 @@ form naming request texts picked focused typed =
                              <> (Monad.guard (count < Foldable.length attackers) *> [pendingAs attacking (shortcut [] "A" (MkAnswer (R.Array attackers)) (Text.pack "Attack with all"))])
                        ]
         kind
-          | amounted request || Foldable.elem kind ["ChooseRedistribution", "DividePiles"] || (kind == "ChooseWordSwap" && maybe False (Foldable.all ((<= 12) . Foldable.length . options) . groups) (picker naming request)),
+          | amounted request || Foldable.elem kind ["ChooseRedistribution", "ChooseTimeTravel", "DeclareBands", "DividePiles"] || (kind == "ChooseWordSwap" && maybe False (Foldable.all ((<= 12) . Foldable.length . options) . groups) (picker naming request)),
             Just shown <- Request.view request,
             Just chooser <- picker naming request ->
               let self = foldMap (Offer.objectName shown) (Protocol.field "source" offer)
@@ -1765,6 +1801,8 @@ form naming request texts picked focused typed =
                     "ChooseDivision" -> Text.pack "Divide among the targets of " <> self <> Text.pack ", at least 1 each" <> foldMap (\n -> Text.pack (" (" <> show n <> " in all)")) (Protocol.field "total" offer >>= Protocol.naturalOf) <> foldMap (\n -> Text.pack (" (up to " <> show n <> " in all)")) (Protocol.field "most" offer >>= Protocol.naturalOf) <> Text.pack "."
                     "ChooseRedistribution" -> Text.pack "Redistribute the life totals."
                     "DividePiles" -> Text.pack "Divide the creatures into piles."
+                    "DeclareBands" -> Text.pack "Choose which attackers band together, if any."
+                    "ChooseTimeTravel" -> Text.pack "Time travel: add a time counter to any of these, or remove one."
                     "ChooseWordSwap" -> Text.pack "Choose the words " <> self <> Text.pack " swaps."
                     "AllocateDamage" -> Text.pack "Choose how much of each damage to prevent" <> inAll <> Text.pack "."
                     "AnnounceTargets" -> Text.pack "How many targets for " <> self <> Text.pack "?"
@@ -1794,8 +1832,8 @@ form naming request texts picked focused typed =
                           [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" spokenTitle]
                           [ Element.el "span" ["amount-label"] [] (Mana.rich (title group)),
                             -- Only a row of numbers keeps to one line: a word
-                            -- swap's, a redistribution's or a pile's labels are
-                            -- words, which wrap.
+                            -- swap's, a redistribution's, a pile's, a band's or a
+                            -- time travel's labels are words, which wrap.
                             if not (amounted request) || Foldable.length labelled <= segmentedPast
                               then
                                 Element.el
@@ -2087,7 +2125,6 @@ headingOf shown request =
         "ChooseDieResult" -> Just (Text.pack "Choose the result to use.")
         "ChooseHalf" -> Just (Text.pack "Choose a door of " <> self <> Text.pack ".")
         "ChooseProliferate" -> Just (Text.pack "Proliferate: choose permanents and players to get another counter of each kind they have")
-        "DeclareBands" -> Just (Text.pack "Choose attacking creatures to band together")
         "ChooseClash" -> Just (Text.pack "Clash: keep the revealed card on top of your library, or put it on the bottom?")
         "ChooseFromOutsideTheGame" -> Just (Text.pack "Choose cards from outside the game")
         "ChooseCardFromAmong" -> Just (Text.pack "Choose a card for " <> self <> Text.pack ".")

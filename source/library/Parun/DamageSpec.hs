@@ -550,7 +550,7 @@ lastKnownRiderSpec s registry =
                     -- The Collar is attached to the Sorcerer, but this record
                     -- is filed under a still-live id by hand rather than by the
                     -- funnel, and nothing here reads the look-back.
-                    LastKnown.attached = Set.empty,
+                    LastKnown.attached = Map.empty,
                     -- Nor is the Sorcerer attached to anything.
                     LastKnown.host = Nothing,
                     -- CR 201.4: nothing named a card here.

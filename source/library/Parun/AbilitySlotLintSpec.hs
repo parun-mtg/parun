@@ -2483,6 +2483,10 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let servo = (CardSpec.vanillaFace "Servo" CardSpec.instantLine) {Face.activatedAbilities = [CardSpec.oneEffectActivated Nothing (Effect.Tap (Tap.plain (ObjectRef.InSlot Binding.grantingPermanent)))]}
     Spec.assertBool s (not (creatorUnreachedOffends (S.combinedFace grime))) "the real Gutter Grime is accepted"
     Spec.assertBool s (creatorUnreachedOffends (Card.combined (CardSpec.mintingSpell CardSpec.createToken servo))) "a token naming its creator in an activated ability is rejected"
+    let naming affected = StaticAbility.MkStaticAbility affected Nothing Set.empty Nothing Nothing False (NonEmpty.singleton (Modification.GainAbility (GrantedAbility.Activated (CardSpec.oneEffectActivated Nothing (Effect.Tap (Tap.plain (ObjectRef.InSlot Binding.grantingPermanent)))))))
+        lending affected = Card.combined (CardSpec.mintingSpell CardSpec.createToken (CardSpec.vanillaFace "Servo" CardSpec.instantLine) {Face.staticAbilities = [naming affected]})
+    Spec.assertBool s (not (creatorUnreachedOffends (lending (Affected.Matching (Filter.Type.HasCardType CardType.Creature))))) "CR 201.5a a token whose static ability grants an ability naming its granter is accepted"
+    Spec.assertBool s (creatorUnreachedOffends (lending (Affected.Matching (Filter.Type.IsBound Binding.grantingPermanent)))) "a token naming its creator in which objects that ability affects is rejected"
   -- CR 601.2c's count, over every carrier at once: see modalCountsOffend.
   Spec.it s "every slot that may take more than one target is read where a set fits" $ do
     ps <- S.allPrintings s corpus
@@ -3185,14 +3189,14 @@ granterUnreachedOffends face =
 -- descend. No printing has the shape, so this keeps it out of card data.
 --
 -- A name inside an ability the minted face's static ability grants is that face
--- itself, the granter (CR 201.5a): Toggo's Rock.
+-- itself, the granter (CR 201.5a): Toggo's Rock. Only that ability's own text is
+-- passed over, not what the static ability affects.
 creatorUnreachedOffends :: Face.Face Card.Type.Card -> Bool
 creatorUnreachedOffends face =
-  let lends = Foldable.all grantsAbility . StaticAbility.modifications
-      grantsAbility modification = case modification of
-        Modification.GainAbility _ -> True
-        _ -> False
-      unlent minted = minted {Face.staticAbilities = filter (not . lends) (Face.staticAbilities minted)}
+  let ownText modification = case modification of
+        Modification.GainAbility _ -> Modification.LoseAllAbilities Nothing
+        _ -> modification
+      unlent minted = minted {Face.staticAbilities = fmap (\ability -> ability {StaticAbility.modifications = fmap ownText (StaticAbility.modifications ability)}) (Face.staticAbilities minted)}
       reachable (kind, minted) = case kind of
         CardSpec.MintedToken -> unlent minted {Face.characteristicPT = Nothing}
         _ -> unlent minted

@@ -5496,10 +5496,12 @@ removableFromPlayers gs legal which fromRef = case (which, fromRef) of
   _ -> Map.empty
 
 -- CR 608.2d: does this answer divide the total among offered permanents, each
--- one it names getting at least one?
-distributes :: Natural.Type.Natural -> NonEmpty.NonEmpty ObjectId.ObjectId -> Map.Map ObjectId.ObjectId Natural.Type.Natural -> Bool
-distributes total offered answer =
-  Foldable.sum answer == total
+-- one it names getting at least one and no fewer named than the fewest? Naming
+-- none hands out nothing (CR 107.1c).
+distributes :: Natural.Type.Natural -> Natural.Type.Natural -> NonEmpty.NonEmpty ObjectId.ObjectId -> Map.Map ObjectId.ObjectId Natural.Type.Natural -> Bool
+distributes fewest total offered answer =
+  (Map.null answer || Foldable.sum answer == total)
+    && Natural.length answer >= fewest
     && Foldable.all (> 0) answer
     && Foldable.all (\x -> Foldable.elem x offered) (Map.keys answer)
 
@@ -5567,6 +5569,19 @@ rescopeRun resolving bodyDefined gs0 =
                 resolving
                 (GameState.objects gs)
           }
+
+-- CR 608.2c: one player's run of a process each player goes through in turn. It
+-- starts from what the slots in `bound` held before the first run (rescopeRun),
+-- and what it binds joins what the runs before it bound (joinRuns), for an
+-- instruction after the process to name. Takes the pre-process state.
+scopedRun :: ObjectId.ObjectId -> Set.Set SlotName.SlotName -> GameState.GameState -> Game.Type.Game a -> Game.Type.Game a
+scopedRun resolving bound gs0 run = do
+  let produced = producedAcross resolving bound gs0
+  earlier <- State.gets produced
+  State.modify' (rescopeRun resolving bound gs0)
+  result <- run
+  State.modify' (\gs -> joinRuns resolving [produced gs, earlier] gs)
+  pure result
 
 -- CR 701.8b: bind how many permanents a destruction actually destroyed into
 -- `slot` on `resolving`, readable as Quantity.InSlot. Binds a NUMBER, which
@@ -6322,7 +6337,8 @@ asOneControlEffect before gs =
 
 -- What an action's events end, return or start a clock on, observed before the
 -- next action reads the board (CR 608.2c), and what a cost paid on resolution
--- does (Resolve.Effect.payOffers). Nothing while an event is open
+-- does (Resolve.Effect.payOffers), or each part of one paid outside a resolution
+-- (Cost.payInOrder). Nothing while an event is open
 -- (Event.eventOpen): the members of one action act simultaneously (CR 608.2f),
 -- so a board partway through never exists, and whoever closes the event
 -- observes. data/scenarios's four the-fall-of-lord-konda-* Control Magic

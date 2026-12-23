@@ -151,6 +151,7 @@ import qualified Parun.Types.PendingSkipEffect as PendingSkipEffect
 import qualified Parun.Types.PendingTrigger as PendingTrigger
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseSelector as PhaseSelector
+import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerControl as PlayerControl
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PriorityWindow as PriorityWindow
@@ -184,6 +185,7 @@ import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TriggeringMove as TriggeringMove
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnMarker as TurnMarker
+import qualified Parun.Types.TurnOpening as TurnOpening
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnResume as TurnResume
 import qualified Parun.Types.TurnedFaceUpTrigger as TurnedFaceUpTrigger
@@ -1195,7 +1197,7 @@ placeBorne srcId pending = do
       seed = Map.unionWith Binding.mergeBinding (Binding.fromChoices Map.empty enteredX Seq.empty) bound
       selection =
         Modal.settle
-          (Condition.holds (Projection.fullView gs) (Target.slotContext Nothing (Just controller) False seed (Game.acquisitionFor Nothing srcId gs) srcId Nothing gs) gs srcId)
+          (Condition.holds (Projection.fullView gs) (Target.slotContext (TriggeredAbility.name ability) (Just controller) False seed (Game.acquisitionFor (TriggeredAbility.name ability) srcId gs) srcId Nothing gs) gs srcId)
           (Just . Target.countingBy Nothing (Just controller) seed srcId gs)
           (Modal.Type.selection modal)
       obj =
@@ -1213,7 +1215,7 @@ placeBorne srcId pending = do
                   TriggeredAbilitySource.delayed = PendingTrigger.delayed pending,
                   -- CR 607.5: the pair the ability belongs to, as it goes on the
                   -- stack. A delayed one belongs to none of the source's.
-                  TriggeredAbilitySource.acquisition = maybe (Game.acquisitionOf srcId gs) (const Acquisition.Own) (PendingTrigger.createdAt pending),
+                  TriggeredAbilitySource.acquisition = maybe (Game.acquisitionFor (TriggeredAbility.name ability) srcId gs) (const Acquisition.Own) (PendingTrigger.createdAt pending),
                   TriggeredAbilitySource.printed = Projection.unrewrittenTriggeredAbility srcId gs ability
                 }
           )
@@ -2946,7 +2948,12 @@ fileTurnBegan gs = case TurnRegisters.asTurnBegan (GameState.turn gs) of
     gs
       { GameState.turn =
           (GameState.turn gs)
-            { TurnRegisters.asTurnBegan = Just (Map.fromList (Maybe.mapMaybe (\oid -> fmap ((,) oid) (Event.lastKnownRecord gs oid)) (Set.toAscList (GameState.battlefield gs) <> filter (\oid -> Game.isCardObject oid gs) (Game.ownedMembers Zone.Hand Nothing gs))))
+            { TurnRegisters.asTurnBegan =
+                Just
+                  TurnOpening.MkTurnOpening
+                    { TurnOpening.objects = Map.fromList (Maybe.mapMaybe (\oid -> fmap ((,) oid) (Event.lastKnownRecord gs oid)) (Set.toAscList (GameState.battlefield gs) <> filter (\oid -> Game.isCardObject oid gs) (Game.ownedMembers Zone.Hand Nothing gs))),
+                      TurnOpening.lives = fmap Player.life (GameState.players gs)
+                    }
             }
       }
 

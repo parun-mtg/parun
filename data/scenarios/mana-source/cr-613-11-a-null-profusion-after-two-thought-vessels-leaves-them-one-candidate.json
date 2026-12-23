@@ -1,0 +1,126 @@
+{
+  "description": "CR 613.11 two Thought Vessels with a Null Profusion entered after both are one mana source",
+  "note": "The other half of cr-613-11-a-null-profusion-between-two-thought-vessels-parts-them.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Thought Vessel",
+            "label": "vesselA"
+          },
+          {
+            "card": "Thought Vessel",
+            "label": "vesselB"
+          },
+          {
+            "card": "Null Profusion",
+            "label": "profusion"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Bonesplitter",
+            "label": "splitter"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "battlefield": []
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$splitter",
+          "mana": [
+            "$vesselA",
+            null
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseManaSource",
+            "offer": {
+              "payer": "alice",
+              "cost": [
+                {
+                  "type": "Generic",
+                  "value": 1
+                }
+              ],
+              "sources": [
+                {
+                  "source": "$vesselA",
+                  "makes": [
+                    [
+                      {
+                        "type": "Colorless"
+                      }
+                    ]
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Tapped": {
+          "object": "$vesselA",
+          "tapped": true
+        }
+      }
+    }
+  ]
+}

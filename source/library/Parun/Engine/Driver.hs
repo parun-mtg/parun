@@ -245,7 +245,7 @@ subjectOf prompt = case prompt of
   Prompt.ChooseCounterRemovalAmong _ pid _ _ _ -> Just pid
   Prompt.ChooseCounterRemovalAtLeast _ pid _ _ _ -> Just pid
   Prompt.ChooseCounterRemovalUpTo _ pid _ _ _ -> Just pid
-  Prompt.ChooseDistribution _ pid _ _ _ -> Just pid
+  Prompt.ChooseDistribution _ pid _ _ _ _ -> Just pid
   Prompt.ChooseDivision _ pid _ _ _ -> Just pid
   Prompt.ChooseMixedCounterRemoval _ pid _ _ _ _ -> Just pid
   Prompt.ChoosePlayerCounterRemoval _ pid _ _ _ _ -> Just pid
@@ -347,7 +347,7 @@ deciderOf prompt = case prompt of
   Prompt.ChooseCounterRemovalAmong decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseCounterRemovalAtLeast decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseCounterRemovalUpTo decider _ _ _ _ -> Just (Decider.unwrap decider)
-  Prompt.ChooseDistribution decider _ _ _ _ -> Just (Decider.unwrap decider)
+  Prompt.ChooseDistribution decider _ _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseDivision decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseMixedCounterRemoval decider _ _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChoosePlayerCounterRemoval decider _ _ _ _ _ -> Just (Decider.unwrap decider)

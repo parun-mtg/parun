@@ -175,8 +175,9 @@ dueIn ending gs = case ending of
 -- Parun.Engine.Monarch.crown with the crowning's event group.
 --
 -- Runs after every action of a resolution (Resolve.Common.observeAction), since
--- a later instruction reads the board it leaves (CR 608.2c), and in the settle
--- loop for every other event. Austere Command's scenario
+-- a later instruction reads the board it leaves (CR 608.2c), after each part of a
+-- cost paid outside one (Cost.payInOrder, CR 601.2h), and in the settle loop for
+-- every other event. Austere Command's scenario
 -- cr-610-3-austere-command-destroys-the-creature-its-first-mode-returned-from-banishing-light
 -- proves the first. What it is NOT is a triggered ability -- rule 610.3 gives
 -- nobody a window to respond, and a return that used the stack could be

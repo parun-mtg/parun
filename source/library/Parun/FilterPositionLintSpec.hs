@@ -3853,6 +3853,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Curse of Thirst", 1), -- its damage amount
         ("Baki's Curse", 1), -- its damage amount, per creature of its loop
         ("Fiery Annihilation", 1), -- its second target slot
+        ("Hateful Eidolon", 1), -- its draw amount
         ("Curse of Misfortunes", 1), -- its search's filter, at AnyPermanent
         ("Witchbane Orb", 1) -- its Destroy's EachMatching
       ]

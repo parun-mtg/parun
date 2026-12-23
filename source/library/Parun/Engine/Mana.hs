@@ -852,7 +852,7 @@ triggerAdds pid gs pending = case PendingTrigger.source pending of
                 ManaUnit.restrictions = Set.fromList (Maybe.maybeToList (ManaAddition.restriction addition)),
                 ManaUnit.rider = ManaAddition.rider addition,
                 ManaUnit.spendTrigger = Production.spendTriggerOf (TriggeredAbility.name (PendingTrigger.ability pending)) controller source gs =<< ManaAddition.whenSpent addition,
-                ManaUnit.sourceChoices = Production.sourceChoicesOf source gs,
+                ManaUnit.sourceChoices = Production.sourceChoicesOf (Game.acquisitionOf source gs) source gs,
                 ManaUnit.sourceLastExiled = Production.lastExiledWith Nothing (Game.acquisitionOf source gs) source gs,
                 ManaUnit.producer = Production.producerOf sourceHere source gs,
                 ManaUnit.undecided = False
@@ -1606,7 +1606,15 @@ admitsUnder subject cost pid gs =
       board = case subject of
         PaymentSubject.Casting oid _ -> Game.asSpell pid oid gs
         _ -> gs
-      asked = fmap (\(half, oid) -> (half, Filter.contextIn board (Just pid) Nothing, Projection.viewOfObject oid board)) paidFor
+      -- CR 602.2a / 113.7a: the ability is on the stack before CR 601.2g's
+      -- mana abilities run, so a source one of them took away is read as it
+      -- last existed. data/scenarios'
+      -- secluded-courtyard-still-pays-for-a-creature-sacrificed-for-mana
+      -- proves it.
+      viewOf oid = case subject of
+        PaymentSubject.Activating {} -> Projection.viewOfAbilitySource oid board
+        _ -> Projection.viewOfObject oid board
+      asked = fmap (\(half, oid) -> (half, Filter.contextIn board (Just pid) Nothing, viewOf oid)) paidFor
       symbols = ManaCost.unwrap cost <> ManaCost.unwrap (ManaNarrowing.announcedCost (narrowingOf subject))
       contains kind = Foldable.any (ManaSymbolText.isOfKind kind) symbols
    in \unit ->

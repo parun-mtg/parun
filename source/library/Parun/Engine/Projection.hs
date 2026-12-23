@@ -1972,6 +1972,12 @@ viewWithLastKnown src gs oid =
 viewWithLastKnownAnywhere :: GameState.GameState -> Count.ViewOf
 viewWithLastKnownAnywhere gs = Count.orLastKnown (fullView gs) gs
 
+-- CR 113.7a: the source of an ability, live or as it last existed, in the zone
+-- it last existed in (CR 109.2's "creature" is a permanent). An object that has
+-- left without a record reads as `viewOfObject`'s blank.
+viewOfAbilitySource :: ObjectId.ObjectId -> GameState.GameState -> Filter.View
+viewOfAbilitySource oid gs = Maybe.fromMaybe (viewOfObject oid gs) (Count.orLastZoned (fullView gs) gs oid)
+
 -- CR 611.3a / 611.3b: the colours a departed object's damage is read as coming
 -- from, `record` being its zoned last-known view -- its own colours under every
 -- AsDamageSource change in effect NOW whose affected set admits the record, in
@@ -2150,6 +2156,13 @@ framedByBindings gs bindings = framedBySlots gs (Binding.recipientsBySlot (Bindi
 sourceContext :: GameState.GameState -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Context
 sourceContext gs perspective source =
   framedBy source gs (Filter.contextIn gs perspective (Just source))
+
+-- sourceContext as the ability of `source` named `reader` reads it: that name
+-- (Filter.reader) and the choices, exiles and notes of the acquisition it came
+-- with (CR 607.5, Game.acquisitionFor).
+sourceContextFor :: Maybe AbilityName.AbilityName -> GameState.GameState -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Context
+sourceContextFor reader gs perspective source =
+  (framedWith (SourceContext.choicesOf (Game.acquisitionFor reader source gs) source gs) source gs (Filter.contextIn gs perspective (Just source))) {Filter.reader = reader}
 
 -- SourceContext.framedBy through the projection plus withCharacteristicsOf:
 -- every source-derived field.

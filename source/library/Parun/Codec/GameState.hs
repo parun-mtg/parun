@@ -405,9 +405,9 @@ codec resolve =
       <*> Fields.defaulted "outsideCopies" Set.empty (Common.set ObjectId.codec) GameState.outsideCopies
       <*> Fields.defaulted "outsideFinds" Map.empty (Common.naturalMap ObjectId.codec OutsideCard.codec) GameState.outsideFinds
       <*> Fields.defaulted "copyStandIns" Map.empty (Common.naturalMap ObjectId.codec Timestamp.codec) GameState.copyStandIns
-      <*> Fields.defaulted "namedCopyChoices" Map.empty (Common.naturalMap ObjectId.codec (Common.set CardName.codec)) GameState.namedCopyChoices
+      <*> Fields.defaulted "namedCopyChoices" Map.empty (Common.naturalMap ObjectId.codec (Common.keyedList (Common.keyValue Acquisition.codec (Common.set CardName.codec)))) GameState.namedCopyChoices
       <*> Fields.defaulted "notedCards" Map.empty (Common.naturalMap ObjectId.codec PrintingId.codec) GameState.notedCards
-      <*> Fields.defaulted "notes" Map.empty (Common.naturalMap ObjectId.codec Noted.codec) GameState.notes
+      <*> Fields.defaulted "notes" Map.empty (Common.naturalMap ObjectId.codec (Common.keyedList (Common.keyValue Acquisition.codec Noted.codec))) GameState.notes
       <*> Fields.required "nextPrintingId" PrintingId.codec (Bookkeeping.nextPrintingId . GameState.bookkeeping)
       <*> Fields.required "nextTimestamp" Timestamp.codec (Bookkeeping.nextTimestamp . GameState.bookkeeping)
       <*> Fields.defaulted "sinceQuestion" LoopTally.Type.empty LoopTally.codec (Bookkeeping.sinceQuestion . GameState.bookkeeping)

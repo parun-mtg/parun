@@ -1584,7 +1584,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- The bound slot is a DEFINITION, not a read: see boundSlots below.
   Effect.Counter {} -> Map.empty
   Effect.PutCounters put -> joinSlots (fmap (quantitySlots . PutCountersPart.quantity) (Foldable.toList (PutCounters.parts put)))
-  Effect.Divide divide -> quantitySlots (Divide.quantity divide)
+  Effect.Divide divide -> joinSlots (fmap quantitySlots [Divide.quantity divide, Divide.fewest divide])
   -- CR 122.8 reads its tally off ONE object (or one event's, under
   -- Binding.thoseKinds), so `from` is read singly, where the
   -- destination is an ObjectRef and may sweep.
@@ -2614,7 +2614,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.RedirectDamage (RedirectDamage.MkRedirectDamage duration _ amount _ _ _ _ _ _ _ _ _) -> durationSlotsAreExhaustive duration && Foldable.all Quantity.slotsAreExhaustive amount
   Effect.Counter {} -> True
   Effect.PutCounters put -> Foldable.all (Quantity.slotsAreExhaustive . PutCountersPart.quantity) (PutCounters.parts put)
-  Effect.Divide divide -> Quantity.slotsAreExhaustive (Divide.quantity divide)
+  Effect.Divide divide -> Foldable.all Quantity.slotsAreExhaustive [Divide.quantity divide, Divide.fewest divide]
   -- No Quantity at all: CR 122.8 names neither a kind nor a count.
   Effect.PutCountersFrom {} -> True
   Effect.PutCounterOfEachKind {} -> True
@@ -2931,7 +2931,7 @@ hasRead wanted =
         Effect.RedirectDamage (RedirectDamage.MkRedirectDamage _ _ amount _ _ _ _ _ _ _ _ _) -> Foldable.any (Quantity.hasRead wanted) amount
         Effect.Counter {} -> False
         Effect.PutCounters put -> Foldable.any (Quantity.hasRead wanted . PutCountersPart.quantity) (PutCounters.parts put)
-        Effect.Divide divide -> Quantity.hasRead wanted (Divide.quantity divide)
+        Effect.Divide divide -> Foldable.any (Quantity.hasRead wanted) [Divide.quantity divide, Divide.fewest divide]
         Effect.PutCountersFrom {} -> False
         Effect.PutCounterOfEachKind {} -> False
         Effect.RemoveCounters (RemoveCounters.MkRemoveCounters _ quantity _ _) -> Quantity.hasRead wanted quantity
@@ -3568,7 +3568,7 @@ objectRefObjects legal resolving controller source gs ref = case ref of
     let hosts = objectRefObjects legal resolving controller source gs (ObjectRef.InSlot slot)
         departedWith host
           | Set.member host (GameState.battlefield gs) = Set.empty
-          | otherwise = maybe Set.empty LastKnown.attached (Game.lastKnownOf host gs)
+          | otherwise = maybe Set.empty (Map.keysSet . LastKnown.attached) (Game.lastKnownOf host gs)
         attachedTo host
           | Set.member host (GameState.battlefield gs) = Game.attachments host gs
           | otherwise = departedWith host
@@ -4404,19 +4404,21 @@ resolvingKind resolving gs = Maybe.fromMaybe StackObjectKind.Spell (Game.stackOb
 -- pair (Binding.isLinkedExile, CR 607.5). Nothing for every other kind of
 -- object, none of which carries a name a reference could state.
 resolvingAbilityName :: ObjectId.ObjectId -> GameState.GameState -> Maybe AbilityName.AbilityName
-resolvingAbilityName resolving gs = case fmap Object.source (Game.lookupObject resolving gs) of
-  Nothing -> Nothing
-  Just src -> case src of
-    Source.OfAbility a -> ActivatedAbility.name (ActivatedAbilitySource.ability a)
-    Source.OfTrigger t -> TriggeredAbility.name (TriggeredAbilitySource.ability t)
-    Source.OfInherentTrigger _ -> Nothing
-    Source.OfCard _ -> Nothing
-    Source.OfSpellCopy _ -> Nothing
-    Source.OfCardCopy _ -> Nothing
-    Source.OfMeld _ -> Nothing
-    Source.OfMerge _ -> Nothing
-    Source.OfToken _ -> Nothing
-    Source.OfEmblem _ -> Nothing
+resolvingAbilityName resolving gs = abilityNameOf . Object.source =<< Game.lookupObject resolving gs
+
+-- | resolvingAbilityName for a caller holding the object's source.
+abilityNameOf :: Source.Source -> Maybe AbilityName.AbilityName
+abilityNameOf src = case src of
+  Source.OfAbility a -> ActivatedAbility.name (ActivatedAbilitySource.ability a)
+  Source.OfTrigger t -> TriggeredAbility.name (TriggeredAbilitySource.ability t)
+  Source.OfInherentTrigger _ -> Nothing
+  Source.OfCard _ -> Nothing
+  Source.OfSpellCopy _ -> Nothing
+  Source.OfCardCopy _ -> Nothing
+  Source.OfMeld _ -> Nothing
+  Source.OfMerge _ -> Nothing
+  Source.OfToken _ -> Nothing
+  Source.OfEmblem _ -> Nothing
 
 -- | CR 115.1: every target requirement the spell or ability resolving as
 -- `resolving` could have, in every mode (Target.requirementsOf), with CR

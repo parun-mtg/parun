@@ -38,7 +38,9 @@
                               "right": {
                                 "type": "StartingLifeTotal",
                                 "value": {
-                                  "type": "Candidate"
+                                  "player": {
+                                    "type": "Candidate"
+                                  }
                                 }
                               }
                             }

@@ -58,23 +58,32 @@
                           },
                           "restriction": {
                             "activations": {
-                              "type": "Or",
+                              "type": "And",
                               "value": [
                                 {
-                                  "type": "HasSubtype",
-                                  "value": "Cleric"
+                                  "type": "Or",
+                                  "value": [
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Cleric"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Rogue"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Warrior"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Wizard"
+                                    }
+                                  ]
                                 },
                                 {
-                                  "type": "HasSubtype",
-                                  "value": "Rogue"
-                                },
-                                {
-                                  "type": "HasSubtype",
-                                  "value": "Warrior"
-                                },
-                                {
-                                  "type": "HasSubtype",
-                                  "value": "Wizard"
+                                  "type": "IsInZone",
+                                  "value": "Battlefield"
                                 }
                               ]
                             },

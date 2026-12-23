@@ -3128,7 +3128,7 @@ choiceCouldApply pid src criterion oid gs =
 -- Projection.project on `gs`.
 prototypedReading :: PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [GameState.GameState]
 prototypedReading here oid gs =
-  Monad.guard (not (Foldable.null (Keyword.prototypes (Map.keysSet (PC.keywords here))))) *> [gs {GameState.objects = Map.adjust (\o -> o {Object.prototyped = True}) oid (GameState.objects gs)}]
+  Monad.guard (not (Foldable.null (Keyword.prototypes (Map.keysSet (PC.keywords here))))) *> [Projection.stampPrototyped oid gs]
 
 -- choiceCouldApply's X half: does `criterion` name `oid` in some view its
 -- proposal can leave (proposedViews; CR 107.3b fixes X at 0 under FixedAtZero)?
@@ -5725,11 +5725,17 @@ spendManaAsThoughCasting here pid oid gs =
 -- data/scenarios'
 -- drana-and-linvala-pays-a-lent-ability-and-not-a-granted-one-as-any-color
 -- proves it.
+--
+-- CR 113.7a: a source that a mana ability of the payment took away is read as
+-- it last existed, for Parun.Engine.Mana.admitsUnder's reason. data/scenarios'
+-- agatha-s-soul-cauldron-still-pays-for-a-creature-sacrificed-for-mana proves it.
+-- The lender's half is a fence: Drana and Linvala's is an opponent's creature,
+-- which its activator cannot sacrifice for mana (CR 701.21a).
 spendManaAsThoughActivating :: [(RowSource.RowSource, SpendManaAsThough.SpendManaAsThough)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe ObjectId.ObjectId -> GameState.GameState -> [SpendManaAsThough.SpendManaAsThough]
 spendManaAsThoughActivating rows pid oid lender gs =
-  let view = Projection.viewOfObject oid gs
+  let view = Projection.viewOfAbilitySource oid gs
       lentBy context filter' = case lender of
-        Just card -> Filter.matches context (Projection.viewOfObject card gs) filter'
+        Just card -> Filter.matches context (Projection.viewOfAbilitySource card gs) filter'
         Nothing -> False
       namesSource (source, clause) = case SpendManaAsThough.scope clause of
         SpendScope.EveryPayment -> False

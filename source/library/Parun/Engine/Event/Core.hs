@@ -739,12 +739,17 @@ loop settle asOf batch diverting allowances applied0 prevented exiledBy shufflin
   let -- CR 614.4 / 614.12: an entry's rows are read off the live board, which
       -- holds the entering permanent, with what left in the same event. So is
       -- damage dealt in an event that took something first
-      -- (Resolve.Common.joinsPayments): the scenario
-      -- osseous-sticktwister-s-damage-is-doubled-by-a-furnace-of-rath-sacrificed-beside-it
-      -- proves it.
+      -- (Resolve.Common.joinsPayments), and so are the counters it gives (CR
+      -- 120.3b, 120.3d): the scenarios
+      -- osseous-sticktwister-s-damage-is-doubled-by-a-furnace-of-rath-sacrificed-beside-it,
+      -- osseous-sticktwister-s-infect-damage-gives-half-its-poison-beside-a-sacrificed-vorinclex
+      -- and osseous-sticktwister-s-infect-halves-its-counters-on-pariah-s-host-beside-vorinclex
+      -- prove it.
       gathered = case event of
         ProposedEvent.WouldEnter _ -> Game.withDeparted gs
         ProposedEvent.WouldDealDamage _ | Maybe.isNothing asOf -> Game.withDeparted gs
+        ProposedEvent.WouldPutCounters {} | Maybe.isNothing asOf -> Game.withDeparted gs
+        ProposedEvent.WouldPutPlayerCounters {} | Maybe.isNothing asOf -> Game.withDeparted gs
         _ -> asOf
       -- One walk of the board's rows for both collections below when they
       -- read the same board; see #11568.
@@ -4480,7 +4485,9 @@ putCounters cause oid kind n = fmap (Foldable.sum . Foldable.concatMap Map.elems
 -- of the kind put on it takes none (Solemnity, Melira, Sylvok Outcast), asked
 -- AHEAD of the loop: a placement that can't happen admits only a
 -- self-replacement (CR 614.17c), and no CounterR is one, so the loop is skipped
--- whole and Hardened Scales and Doubling Season are never ordered.
+-- whole and Hardened Scales and Doubling Season are never ordered. What left in
+-- the same event still says so (Game.eventBoard), proved by the scenario
+-- osseous-sticktwister-s-infect-puts-no-counters-on-pariah-s-host-beside-a-sacrificed-solemnity.
 --
 -- Loyalty on a permanent whose loyalty is its toughness moves that instead,
 -- past the loop (Modification.LoyaltyIsToughness).
@@ -4498,7 +4505,7 @@ putCountersTogether totalAtMost cause placements =
 putSharesTogether :: Maybe Natural.Type.Natural -> [(ObjectId.ObjectId, Map.Map CounterCause.CounterCause (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural))] -> Game.Type.Game [Map.Map CounterCause.CounterCause (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural)]
 putSharesTogether totalAtMost placements = do
   resolved <- Traversable.for placements $ \(oid, asked) -> do
-    gs <- State.get
+    gs <- State.gets Game.eventBoard
     let split = fmap (Map.partitionWithKey (\kind _ -> Counters.loyaltyAsToughness oid kind gs)) asked
         allowed = Map.filter (not . Map.null) (fmap (Map.filterWithKey (\kind _ -> not (CounterRestriction.prohibited oid kind gs)) . snd) split)
     settled <- if Map.null allowed then pure Nothing else resolveCounters oid allowed

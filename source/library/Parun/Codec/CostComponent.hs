@@ -39,6 +39,7 @@ import qualified Parun.Types.CardSelection as CardSelection.Type
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChosenQuality as ChosenQuality.Type
 import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.CostRole as CostRole
 import qualified Parun.Types.DiscardCause as DiscardCause
 import qualified Parun.Types.Filter as Filter.Type
 
@@ -102,7 +103,8 @@ codec keywordCodec =
       Arm.payload "MoveThisFrom" MoveThisFrom.codec CostComponent.MoveThisFrom (\x -> case x of CostComponent.MoveThisFrom y -> Just y; _ -> Nothing),
       Arm.payload "MoveCardsFromGraveyard" (MoveCardsFromGraveyard.codec keywordCodec) CostComponent.MoveCardsFromGraveyard (\x -> case x of CostComponent.MoveCardsFromGraveyard y -> Just y; _ -> Nothing),
       Arm.payload "ExileMaterials" (ExileMaterials.codec keywordCodec) CostComponent.ExileMaterials (\x -> case x of CostComponent.ExileMaterials y -> Just y; _ -> Nothing),
-      Arm.payload "CollectEvidence" CostAmount.codec CostComponent.CollectEvidence (\x -> case x of CostComponent.CollectEvidence y -> Just y; _ -> Nothing),
+      Arm.payload "CollectEvidence" CostAmount.codec (CostComponent.CollectEvidence CostRole.Additional) (\x -> case x of CostComponent.CollectEvidence CostRole.Additional y -> Just y; _ -> Nothing),
+      Arm.payload "CollectEvidenceInstead" CostAmount.codec (CostComponent.CollectEvidence CostRole.Alternative) (\x -> case x of CostComponent.CollectEvidence CostRole.Alternative y -> Just y; _ -> Nothing),
       Arm.nullary "CollectEvidenceOfTargets" CostComponent.CollectEvidenceOfTargets,
       Arm.payload "ExileCardsTotalling" (ExileCardsTotalling.codec keywordCodec) CostComponent.ExileCardsTotalling (\x -> case x of CostComponent.ExileCardsTotalling y -> Just y; _ -> Nothing),
       Arm.payload "ExileTopFromGraveyard" (ExileTopFromGraveyard.codec keywordCodec) CostComponent.ExileTopFromGraveyard (\x -> case x of CostComponent.ExileTopFromGraveyard y -> Just y; _ -> Nothing),
@@ -160,7 +162,8 @@ tagOf x = case x of
   CostComponent.MoveThisFrom {} -> "MoveThisFrom"
   CostComponent.MoveCardsFromGraveyard {} -> "MoveCardsFromGraveyard"
   CostComponent.ExileMaterials {} -> "ExileMaterials"
-  CostComponent.CollectEvidence {} -> "CollectEvidence"
+  CostComponent.CollectEvidence CostRole.Additional _ -> "CollectEvidence"
+  CostComponent.CollectEvidence CostRole.Alternative _ -> "CollectEvidenceInstead"
   CostComponent.CollectEvidenceOfTargets {} -> "CollectEvidenceOfTargets"
   CostComponent.ExileCardsTotalling {} -> "ExileCardsTotalling"
   CostComponent.ExileTopFromGraveyard {} -> "ExileTopFromGraveyard"

@@ -462,7 +462,7 @@ resolveSpellWith runSubgame oid = do
                         -- own arrival finds it already answered.
                         case facedVillainously picked cIdx clause of
                           Just (orElse, limbs) | gated -> do
-                            (answers2, ran2) <- villainousPass oid oid effectController idx legalNowForMay orElse limbs performLimb (answers, ran)
+                            (answers2, ran2) <- villainousPass oid oid effectController idx legalNowForMay orElse limbs (limbSlots indexedClauses limbs) performLimb (answers, ran)
                             pure (answers2, Map.insert (NonEmpty.head limbs) (False, Map.empty) picked, ran2)
                           _ -> do
                             (announced, committed, picked2) <- if gated then chosenBranch oid oid effectController idx cIdx legalNowForMay eligible (\x -> lookup x indexedClauses) picked clause else pure (Just Set.empty, Set.empty, picked)
@@ -991,7 +991,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
                         -- arrival finds it already answered.
                         case facedVillainously picked cIdx clause of
                           Just (orElse, limbs) | gated -> do
-                            (answers2, ran2) <- villainousPass stackId srcId effectController idx legalNowForMay orElse limbs performLimb (answers, ran)
+                            (answers2, ran2) <- villainousPass stackId srcId effectController idx legalNowForMay orElse limbs (limbSlots indexedClauses limbs) performLimb (answers, ran)
                             pure (answers2, Map.insert (NonEmpty.head limbs) (False, Map.empty) picked, ran2)
                           _ -> do
                             (announced, committed, picked2) <- if gated then chosenBranch stackId srcId effectController idx cIdx legalNowForMay eligible (\x -> lookup x indexedClauses) picked clause else pure (Just Set.empty, Set.empty, picked)
@@ -1495,6 +1495,10 @@ facedVillainously picked cIdx clause = case Clause.orElse clause of
         Just (orElse, limbs)
   _ -> Nothing
 
+-- The slots a villainous pair's limbs bind, villainousPass's scope.
+limbSlots :: (Foldable.Foldable f) => [(ClauseIndex.ClauseIndex, Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))] -> f ClauseIndex.ClauseIndex -> Set.Set SlotName.SlotName
+limbSlots indexedClauses = foldMap (\limb -> foldMap (definedSlots . Foldable.toList . Clause.effects) (lookup limb indexedClauses))
+
 -- CR 701.55d, an exception to rule 608.2e: "if more than one player is
 -- instructed to face a villainous choice, the entire process described in rule
 -- 701.55a is performed for each of those players one at a time in APNAP order".
@@ -1546,8 +1550,15 @@ facedVillainously picked cIdx clause = case Clause.orElse clause of
 -- controller's among one player's. The member is bound on the resolving object,
 -- where the limb reads it. The scenario
 -- hunted-by-the-family-is-faced-once-for-each-creature proves it.
-villainousPass :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> ModeIndex.ModeIndex -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> OrElse.OrElse -> NonEmpty.NonEmpty ClauseIndex.ClauseIndex -> (ClauseIndex.ClauseIndex -> Set.Set PlayerId.PlayerId -> acc -> Game.Type.Game acc) -> acc -> Game.Type.Game acc
-villainousPass resolving source controller idx legal orElse limbs performLimb acc0 =
+--
+-- CR 608.2c: what a limb binds (`bound`) is scoped to each performance
+-- (Common.scopedRun). The scenarios
+-- ensnared-by-the-mara-deals-no-damage-to-an-opponent-with-no-cards-to-exile
+-- and ensnared-by-the-mara-offers-no-second-cast-of-bob-s-card-when-carol-exiles-none
+-- prove it.
+villainousPass :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> ModeIndex.ModeIndex -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> OrElse.OrElse -> NonEmpty.NonEmpty ClauseIndex.ClauseIndex -> Set.Set SlotName.SlotName -> (ClauseIndex.ClauseIndex -> Set.Set PlayerId.PlayerId -> acc -> Game.Type.Game acc) -> acc -> Game.Type.Game acc
+villainousPass resolving source controller idx legal orElse limbs bound performLimb acc0 = do
+  gs0 <- State.get
   let -- CR 800.4g: another player makes the choice of one who has left, who
       -- still faces it: the departure scenario
       -- cr-800-4g-the-player-making-a-dead-player-s-villainous-choice-sacrifices-nothing.
@@ -1561,7 +1572,7 @@ villainousPass resolving source controller idx legal orElse limbs performLimb ac
               Just branch | Foldable.elem branch limbs -> branch
               _ -> NonEmpty.head limbs
         State.modify' (bindPlayersSlot resolving Binding.facingPlayers (Set.singleton chooser))
-        performed <- performLimb chosen (Set.singleton chooser) acc
+        performed <- Common.scopedRun resolving bound gs0 (performLimb chosen (Set.singleton chooser) acc)
         pure (performed, made |> (asked, Just chosen))
       -- One instruction to face the choice: every seat `chooser` names, in turn.
       instruct member legalHere acc = do
@@ -1735,15 +1746,24 @@ mayAndGate clause ask unasked offer unoffered = case (Clause.payGate clause, Cla
 -- seats are named once, as villainousPass's are. Parun.VoteSpec's "CR 101.4b
 -- each seat with no votes decides and puts its card before the next seat is
 -- asked" proves it; no card reads the union.
+--
+-- CR 608.2c: what the clause binds is scoped to each seat's run
+-- (Common.scopedRun), so a seat that finds nothing acts on nothing. The
+-- scenarios
+-- rootweaver-druid-leaves-bob-s-stranded-lands-alone-when-carol-finds-nothing
+-- and, for the names joined after the last seat,
+-- rootweaver-druid-hands-alice-one-land-of-each-opponent-s-find-and-shuffles-last
+-- prove it.
 mayPass :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe (Set.Set PlayerId.PlayerId) -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> (Maybe (Set.Set PlayerId.PlayerId) -> Seq.Seq (PlayerId.PlayerId, OptionalDecision.OptionalDecision) -> acc -> Game.Type.Game (acc, Seq.Seq (PlayerId.PlayerId, OptionalDecision.OptionalDecision), Bool)) -> acc -> Game.Type.Game acc
 mayPass resolving source controller legal announced clause attempt acc0 = case Clause.optionality clause of
   Optionality.Optional asker MayPass.SeatBySeat -> do
     gs <- State.get
     let seats = Common.announcedOnly announced (Common.apnapDecidersOf asker legal resolving source controller gs)
+        scoped = Common.scopedRun resolving (definedSlots (Foldable.toList (Clause.effects clause))) gs
     (acc, _, accepted) <-
       Foldable.foldlM
         ( \(accIn, made, acceptedIn) pid -> do
-            (accOut, made2, took) <- attempt (Just (Set.singleton pid)) made accIn
+            (accOut, made2, took) <- scoped (attempt (Just (Set.singleton pid)) made accIn)
             pure (accOut, made2, if took then Set.insert pid acceptedIn else acceptedIn)
         )
         (acc0, Seq.empty, Set.empty)

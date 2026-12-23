@@ -383,11 +383,12 @@ putCounters resolving source controller legal chosen put@PutCounters.MkPutCounte
 -- out. Untargeted, so the set is swept as this instruction is reached (CR
 -- 608.2c) and a permanent an earlier instruction tapped is in it (Crashing
 -- Wave). Bound as a group carrying its division, so a later instruction
--- reads each member's part as Quantity.Share. One candidate leaves one
--- division, and is not asked; a zero amount, no candidate or no seat divides
+-- reads each member's part as Quantity.Share. "Any number" includes none (CR
+-- 107.1c), so one candidate is asked about too, unless one must be chosen
+-- (Divide.fewest). A zero amount, no candidate, no seat or none chosen divides
 -- nothing and binds nothing.
 divide :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Divide.Divide -> Game.Type.Game ()
-divide resolving source controller legal (Divide.MkDivide quantity among chooser slot) = do
+divide resolving source controller legal (Divide.MkDivide quantity among chooser fewest slot) = do
   gs <- State.get
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
@@ -397,20 +398,23 @@ divide resolving source controller legal (Divide.MkDivide quantity among chooser
       asked <- Common.askedChooser resolving source controller legal chooser
       Foldable.for_ asked $ \pid -> do
         let total = Integer.toNaturalSaturating n
+            -- An uncountable fewest asks for none (CR 107.2).
+            needed = maybe 0 Integer.toNaturalSaturating (Quantity.evaluateFor viewOf context gs resolving source fewest)
             fallback = Map.singleton (NonEmpty.head offered) total
         division <- case offered of
-          _ :| [] -> pure fallback
+          _ :| [] | needed > 0 -> pure fallback
           _ -> do
             now <- State.get
-            answer <- Game.choose (Prompt.ChooseDistribution (Decide.deciderFor pid now) pid source total offered)
+            answer <- Game.choose (Prompt.ChooseDistribution (Decide.deciderFor pid now) pid source needed total offered)
             -- An answer that does not divide the total among offered
             -- objects takes the replay default rather than a repair. A
             -- regression fence, not a proved behaviour: the scenario runner
             -- refuses an unoffered answer before it reaches here.
-            pure (if Common.distributes total offered answer then answer else fallback)
+            pure (if Common.distributes needed total offered answer then answer else fallback)
         let members = filter (\x -> Map.member x division) candidates
             binding = (Binding.toObjects (Seq.fromList members)) {Binding.Type.division = Just (Map.mapKeys Recipient.ToObject division)}
-        State.modify' (Common.overHolderBindings resolving (Map.insert slot binding))
+        Monad.unless (Foldable.null members) $
+          State.modify' (Common.overHolderBindings resolving (Map.insert slot binding))
     _ -> pure ()
 
 putCountersFrom :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PutCountersFrom.PutCountersFrom -> Game.Type.Game ()
@@ -1802,11 +1806,12 @@ learn settle resolving source controller = Learn.learn settle controller resolvi
 -- permanent cloaked, ManifestDread's.
 --
 -- Named cards are asked or read ONCE, before any is cloaked (CR 608.2d), and
--- cloaked one at a time (CR 701.58e) in the order the ref names them, or in
--- the order Prompt.Shuffle answers when the payload shuffles them (Expose the
--- Culprit's face-down pile). A cloak takes only a card not yet on the
--- battlefield (CR 701.58a "a card"), so a named card goes to the first
--- instructed player alone. The board each cloak leaves is filed before the next
+-- cloaked one at a time out of a single library (CR 701.58e), together
+-- otherwise (CR 608.2f; the Expose the Culprit and Satoru scenario proves it),
+-- in the order the ref names them, or in the order Prompt.Shuffle answers
+-- when the payload shuffles them (Expose the Culprit's face-down pile). A cloak
+-- takes only a card not yet on the battlefield (CR 701.58a "a card"), so a
+-- named card goes to the first instructed player alone. The board each cloak leaves is filed before the next
 -- (CR 603.4): data/scenarios/trigger's Hide in Plain Sight scenario proves it.
 -- An EMPTY LIBRARY cloaks nothing: CR 701.58a names a
 -- card, and CR 609.3 leaves the rest of the effect to do as much as it can.
@@ -1821,10 +1826,19 @@ cloak settle resolving source controller legal chosen (Cloak.Type.MkCloak who ca
     Just batch@(_ : _ : _) | shuffled -> Just . Game.honourShuffle batch <$> Game.ask (Prompt.Shuffle batch)
     _ -> pure asked
   let uncloaked card g = maybe False ((/= Zone.Battlefield) . Object.zone) (Game.lookupObject card g)
+      oneLibrary cards_ g = case ListUtils.nubOrd (Maybe.mapMaybe (\card -> fmap (\obj -> (Object.zone obj, Object.owner obj)) (Game.lookupObject card g)) cards_) of
+        [(Zone.Library, _)] -> True
+        _ -> False
+      cloakNamed cloaker named = do
+        ready <- State.gets (\g -> filter (\card -> uncloaked card g) named)
+        apart <- State.gets (oneLibrary ready)
+        if apart || Foldable.length ready < 2
+          then cloakEach cloaker ready
+          else Cloak.cloakTogether settle cloaker ready <* State.modify' Trigger.fileBoards
       cloakEach cloaker = fmap Foldable.concat . traverse (\card -> State.gets (uncloaked card) >>= \ok -> if ok then Cloak.cloak settle cloaker card <* State.modify' Trigger.fileBoards else pure [])
   cloaked <- Traversable.for (inApnapOrder who) $ \cloaker -> case ordered of
     Nothing -> State.gets (take 1 . Game.cardsIn Zone.Library cloaker) >>= cloakEach cloaker
-    Just named -> cloakEach cloaker named
+    Just named -> cloakNamed cloaker named
   Common.bindObjects resolving mSlot (Foldable.concat cloaked)
 
 -- CR 701.62a: the named players each manifest dread this many times, the
