@@ -430,7 +430,7 @@ resolveSpellWith runSubgame oid = do
                               legalHere = instanceView (Map.mapWithKey legalSlot (Binding.targetsOf gateBindings))
                               boundHere = Map.keysSet (instanceView (Set.empty <$ gateBindings))
                           gated <- gateHolds effectController oid oid (instanceView (gateTargets slots legalSlot gateBindings)) gateBindings limb
-                          let act = asCostWhenNamed indexedClauses limbIdx (Common.applyClauseEffects oid oid applyOne (Foldable.toList (Clause.effects limb)))
+                          let act = asCostWhenNamed indexedClauses limbIdx (Common.applyClause (Resolve.Effect.settleWith runSubgame) oid oid applyOne limb)
                           before <- State.get
                           (_, _, admitted, answers2) <-
                             if gated
@@ -504,7 +504,7 @@ resolveSpellWith runSubgame oid = do
                                   -- earlier clauses bound (CR 608.2c). Both maps are projected into THIS
                                   -- instance's view (CR 700.2d) after legality is decided,
                                   -- since deciding it after the rename would miss in `slots`.
-                                  let act = asCostWhenNamed indexedClauses cIdx (Common.applyClauseEffects oid oid applyOne (Foldable.toList (Clause.effects clause)))
+                                  let act = asCostWhenNamed indexedClauses cIdx (Common.applyClause (Resolve.Effect.settleWith runSubgame) oid oid applyOne clause)
                                   before <- State.get
                                   (taken, made, admitted, answers2) <-
                                     if branch
@@ -956,7 +956,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
                       let legalHere = instanceView (Map.mapWithKey legalSlot (Binding.targetsOf gateBindings))
                           boundHere = Map.keysSet (instanceView (Set.empty <$ gateBindings))
                       gated <- gateHolds effectController stackId srcId (instanceView (gateTargets slots legalSlot gateBindings)) gateBindings limb
-                      let act = asCostWhenNamed indexedClauses limbIdx (Common.applyClauseEffects stackId srcId applyOne (Foldable.toList (Clause.effects limb)))
+                      let act = asCostWhenNamed indexedClauses limbIdx (Common.applyClause (Resolve.Effect.settleWith runSubgame) stackId srcId applyOne limb)
                       before <- State.get
                       (_, _, admitted, answers2) <-
                         if gated
@@ -1031,7 +1031,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
                                   -- printed order (mayAndGate), the cost against the
                                   -- START-of-resolution slots, to which Common.gateCostOf
                                   -- adds those earlier clauses bound (CR 608.2c).
-                                  let act = asCostWhenNamed indexedClauses cIdx (Common.applyClauseEffects stackId srcId applyOne (Foldable.toList (Clause.effects clause)))
+                                  let act = asCostWhenNamed indexedClauses cIdx (Common.applyClause (Resolve.Effect.settleWith runSubgame) stackId srcId applyOne clause)
                                   before <- State.get
                                   (taken, made, admitted, answers2) <-
                                     if branch

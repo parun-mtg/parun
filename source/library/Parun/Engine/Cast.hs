@@ -2,6 +2,7 @@
 
 module Parun.Engine.Cast where
 
+import qualified Control.Applicative as Applicative
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Containers.ListUtils as ListUtils
@@ -1984,7 +1985,12 @@ permitsCastPrepared pid oid gs = case Game.lookupObject oid gs of
 -- proves it.
 --
 -- Nor any face but the Adventure one under a permission to cast the card as an
--- Adventure (verbAdmits).
+-- Adventure (verbAdmits). Nor, CR 601.3e, a spell without the quality the
+-- permission states: Idol of Endurance's "a creature spell" admits an exiled
+-- Bonecrusher Giant and not Stomp. Judged on `board`, as
+-- PlayerEffect.mayCastFrom's is. The scenarios
+-- idol-of-endurance-casts-bonecrusher-giant-free-and-not-stomp and
+-- chandra-hopes-beacon-casts-stomp-and-not-bonecrusher-giant prove it.
 --
 -- A classification of the PERMISSION, never of the effect that wrote one --
 -- ExilePlayPermission.origin has two arms and neither names a card.
@@ -1993,6 +1999,7 @@ heldAdmits oid face board permission =
   not (Card.isAdventure face && ExilePlayPermission.origin permission == PlayPermissionOrigin.Adventure)
     && verbAdmits face permission
     && maybe True (not . Set.null) (unspentTypes (PC.cardTypes (Projection.project oid board)) permission)
+    && Filter.matches (Projection.sourceContext board (Just (ExilePlayPermission.player permission)) (ExilePlayPermission.source permission)) (Projection.viewOfObject oid board) (ExilePlayPermission.matching permission)
 
 -- CR 601.3 / 716.3: may `face` be cast under this permission's verb? Mosswood
 -- Dreadknight's "you may cast it ... as an Adventure" admits the Adventure face
@@ -2018,10 +2025,9 @@ verbPlaysLand verb = case verb of
   PermissionVerb.CastAsAdventure -> False
 
 -- CR 601.3: does some open permission in Object.playPermissions name this
--- player and admit this face under its verb (verbAdmits)? Asked of a cast from
--- a graveyard, where CR 716.3d's own permission never lies.
+-- player and admit this face (heldAdmits)? Asked of a cast from a graveyard.
 permitsCastUnderPermission :: PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Bool
-permitsCastUnderPermission pid oid face gs = Foldable.any (verbAdmits face) (Expiry.openPermissions pid oid gs)
+permitsCastUnderPermission pid oid face gs = Foldable.any (heldAdmits oid face gs) (Expiry.openPermissions pid oid gs)
 
 -- CR 601.3 / 205.2b: which of `types` a spell may still be cast as under this
 -- permission's per-type budget (PlayAllowance.EachCardTypeBut); Nothing for a
@@ -2607,7 +2613,7 @@ castableUnderHeld shared given pid oid name facing gs =
       -- the two boards apart, and the sweep is handed in only where that move
       -- leaves it as it is (Cost.castMoveQuiet).
       sharesSweep castAs =
-        castAs == CastAs.MkCastAs Nothing False
+        castAs == CastAs.MkCastAs Nothing False Nothing
           && facing == Facing.FaceUp
           && maybe False (\obj -> Maybe.isNothing (Game.copyStampOf obj) && not (Object.exiledFaceDown obj)) (Game.lookupObject oid gs)
           && maybe False (\card -> Foldable.length (Card.Type.faces card) == 1) (Game.cardOf oid gs)
@@ -4111,7 +4117,8 @@ ownGraveyardWays pid oid face gs family =
 
 -- CR 601.3 / 702.138a: what a cast for the cost of `castFor` is made under, the
 -- one answer the gate and castProposed read. Nothing where the keyword's own
--- sentence is the permission and the cost at once (escape, flashback, disturb):
+-- sentence is the permission and the cost at once (escape, flashback, disturb),
+-- or the permission beside another cost (CastAs.permittedBy):
 -- no way is chosen and none of a way's costs is paid. Otherwise castWays.
 candidateWays :: (ObjectId.ObjectId -> Bool) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe Zone.Zone -> Face.Face Card.Type.Card -> GameState.GameState -> CastAs.CastAs -> Maybe [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)]
 candidateWays rides pid oid zone face gs castAs =
@@ -4120,7 +4127,7 @@ candidateWays rides pid oid zone face gs castAs =
       -- only the back face (permitsDisturb).
       ownSentence keyword = not (Foldable.null (Keyword.permissionsFor cardTypes keyword)) || Keyword.familyOf keyword == Just KeywordFamily.Disturb
       castFor = CastAs.keyword castAs
-   in if Foldable.any ownSentence castFor
+   in if Maybe.isJust (CastAs.permittedBy castAs) || Foldable.any ownSentence castFor
         then Nothing
         -- CR 601.3e / 719.3a: the permissions naming the spell this
         -- candidate makes, read off the board its choice produces.
@@ -5196,9 +5203,15 @@ castProposed perform offerSpending pid oid sid printedFace castFrom preparedFor 
               -- is named by the spell the card has become.
               -- CR 118.9a: only the ways whose alternative cost, if any, this
               -- candidate can take, that leave the chosen modes legal
-              -- (settledFor), and that admit the spell it makes (wayAdmits).
-              let usable way = maybe False (\cost -> settledFor unfolded cost && admits unfolded {CandidateCost.cost = cost} way) (underAlternative allowed face (PlayerEffect.permissionAlternative way) unfolded)
-              permissionUsed <- choosePlayPermission pid sid (filter usable (fmap (fmap (\way@(src, grant) -> if src == oid then (sid, grant) else way)) (Maybe.fromMaybe [] ways)))
+              -- (settledFor), under which the announced cost is payable
+              -- (payableUnder), and that admit the spell it makes (wayAdmits).
+              -- The scenario
+              -- a-kicked-burst-lightning-elite-spellbinder-exiled-is-cast-under-yawgmoths-testament-unasked
+              -- proves the payability.
+              let usable costed@(way, _) = payableUnder unfolded costed && maybe False (\cost -> admits unfolded {CandidateCost.cost = cost} way) (underAlternative allowed face (PlayerEffect.permissionAlternative way) unfolded)
+                  costedWays = if Foldable.all Foldable.null ways then [] else wayCosts ways
+                  asSpell way@(src, grant) = if src == oid then (sid, grant) else way
+              permissionUsed <- choosePlayPermission pid sid (fmap (fmap asSpell . fst) (filter usable costedWays))
               let ridersUsed = riders permissionUsed
                   -- CR 601.3: whether that is the card's held permission, whose
                   -- terms the cast then has.
@@ -5966,7 +5979,7 @@ castProposed perform offerSpending pid oid sid printedFace castFrom preparedFor 
                               -- for CR 701.20a's brief time: none of its
                               -- extensions covers a target.
                               Foldable.traverse_ (Event.reveal RevealCause.Ordinary pid) drawn
-                              Monad.when (castFrom == Just Zone.Graveyard) (armCastFromGraveyard pid keywordsBefore castFor sid)
+                              Monad.when (castFrom == Just Zone.Graveyard) (armCastFromGraveyard pid keywordsBefore (CastAs.permittedBy castAs Applicative.<|> castFor) sid)
                               -- CR 903.8: the cast is now announced, so this is a
                               -- previous cast of it from the command zone
                               -- for every later one. Here rather than at CR 601.2a's

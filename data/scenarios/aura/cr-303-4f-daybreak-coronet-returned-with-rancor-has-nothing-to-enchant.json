@@ -1,0 +1,108 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Rancor"
+          },
+          {
+            "card": "Daybreak Coronet"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Replenish",
+            "label": "s"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "manaPool": "WCCC",
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 303.4f Daybreak Coronet returned with Rancor has nothing to enchant",
+  "final": [
+    {
+      "PowerToughness": {
+        "object": "$bears",
+        "power": 4,
+        "toughness": 2
+      }
+    },
+    {
+      "Count": {
+        "card": "Rancor",
+        "count": 1,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    },
+    {
+      "Count": {
+        "card": "Daybreak Coronet",
+        "count": 1,
+        "player": "alice",
+        "zone": "Graveyard"
+      }
+    }
+  ],
+  "note": "Daybreak Coronet's ruling (2018-12-07): with several Auras entering at once, it can't enchant a creature that isn't enchanted before they enter. Rancor goes to the graveyard first, so it is moved first.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$s"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

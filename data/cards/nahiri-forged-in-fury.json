@@ -121,15 +121,13 @@
                           "duration": {
                             "type": "UntilEndOfTurn"
                           },
+                          "matching": {
+                            "type": "HasSubtype",
+                            "value": "Equipment"
+                          },
                           "ref": {
-                            "type": "EachCardFromAmong",
-                            "value": {
-                              "filter": {
-                                "type": "HasSubtype",
-                                "value": "Equipment"
-                              },
-                              "slot": "exiled"
-                            }
+                            "type": "InSlot",
+                            "value": "exiled"
                           },
                           "verb": "Cast"
                         }

@@ -441,6 +441,9 @@ triggeredAbilityOffendsGiven armed inherited ability =
 --     two above, so Forsworn Paladin's "if mana from a Treasure was spent to
 --     activate this ability" is a slot read. Not `triggerSource`, which names
 --     the ability's SOURCE and carries the record of a different payment.
+--   * Binding.attachedHost: what the source was attached to as the ability was
+--     activated, so Plasma Caster's target is still judged against that creature
+--     once the Caster has moved.
 --   * Binding.variableX, and ONLY when the ability's own cost prints an {X}:
 --     CR 601.2b's "the player announces the value of that variable", measured
 --     against what CR 602.2b calls "an activated ability's analog to a spell's
@@ -543,7 +546,7 @@ activatedAbilityOffendsGiven armed ability =
           else Set.empty
       -- CR 115.10a: the player the activation announced (Lodestone Bauble).
       chosen = foldMap (Set.singleton . PlayerSlot.slot) (ActivatedAbility.chosenPlayer ability)
-   in CardSpec.modalSlotsOffend armed (Set.unions [Set.fromList [Binding.triggerSource, Binding.you, Binding.thisAbility], announcedX, defining, granter, chosen, sacrificed, tapped, tappedForTotal, exiled, exiledPermanents, totalled, discarded, graveyarded, milled, removed, CardSpec.payGateBound (ActivatedAbility.modal ability)]) (ActivatedAbility.modal ability)
+   in CardSpec.modalSlotsOffend armed (Set.unions [Set.fromList [Binding.triggerSource, Binding.you, Binding.thisAbility, Binding.attachedHost], announcedX, defining, granter, chosen, sacrificed, tapped, tappedForTotal, exiled, exiledPermanents, totalled, discarded, graveyarded, milled, removed, CardSpec.payGateBound (ActivatedAbility.modal ability)]) (ActivatedAbility.modal ability)
 
 -- Does this cost tap permanents to reach a THRESHOLD? Parun.CardSpec's
 -- turnedAsCost's shape, and the same reason one rule over: CR 601.2h's payment binds
@@ -2188,7 +2191,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "the lint itself catches a slot read only from a clause's condition" $ do
     let gated condition =
           Mode.MkMode
-            (Seq.fromList [Mint.mandatory (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Literal 1) Nothing Nothing))), Clause.MkClause Nothing (Just condition) Nothing Optionality.Mandatory Nothing (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Literal 1) Nothing Nothing)))])
+            (Seq.fromList [Mint.mandatory (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Literal 1) Nothing Nothing))), Clause.MkClause Nothing (Just condition) Nothing Optionality.Mandatory Nothing False (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Literal 1) Nothing Nothing)))])
             Map.empty
         atLeastOne measured = Condition.Type.Compares (Compares.MkCompares measured Comparison.AtLeast (Quantity.Type.Literal 1))
         -- "if that player has gained life this turn", the reference nested in the
@@ -2319,6 +2322,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                             PayGate.marks = Map.empty
                           }
                     )
+                    False
                     (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Literal 1) Nothing Nothing)))
                 )
             )
@@ -2825,7 +2829,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         atMostTen = Condition.Type.Compares (Compares.MkCompares (Quantity.Type.LifeTotal chosen) Comparison.AtMost (Quantity.Type.Literal 10))
         planted effect = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton effect)}
         pump = Effect.ModifyTarget (ModifyTarget.MkModifyTarget (Duration.ForAsLongAs atMostTen WhileLimit.Unlimited) (Modification.GainKeyword Keyword.Flying) (ObjectRef.EachMatching (Filter.Type.HasCardType CardType.Creature)) Nothing)
-        permission = Effect.GrantPlayFromExile (GrantPlayFromExile.MkGrantPlayFromExile Duration.UntilEndOfTurn (PlayerRef.Relative PlayerRelation.You) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled"))) ManaSpending.AsProduced Nothing (Just atMostTen) PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing [] GrantZone.Exile)
+        permission = Effect.GrantPlayFromExile (GrantPlayFromExile.MkGrantPlayFromExile Duration.UntilEndOfTurn (PlayerRef.Relative PlayerRelation.You) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled"))) ManaSpending.AsProduced Nothing (Just atMostTen) PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing [] GrantZone.Exile (Filter.Type.And []))
     Spec.assertBool s (not (CardSpec.anyFace chosenPlayerStoredOffends (Printing.card garland))) "the real Garland, Royal Kidnapper is accepted"
     Spec.assertBool s (not (CardSpec.anyFace chosenPlayerStoredOffends (Printing.card hama))) "the real Hama, the Bloodbender is accepted"
     Spec.assertBool s (chosenPlayerStoredOffends (planted pump)) "a for-as-long-as duration is rejected"

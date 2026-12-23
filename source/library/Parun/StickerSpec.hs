@@ -64,6 +64,7 @@ import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.Facing as Facing
+import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
@@ -607,7 +608,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
         (faeId, exiled) = S.addExiledCard fae S.alice base
         -- CR 601.3: an effect's permission to play it, under which the
         -- Adventure half may be cast from exile (CR 716.3d's own may not).
-        grant = ExilePlayPermission.MkExilePlayPermission S.alice S.noSource Expiry.Never ManaSpending.AnyType Nothing Nothing PlayPermissionOrigin.Granted PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing [] Nothing
+        grant = ExilePlayPermission.MkExilePlayPermission S.alice S.noSource Expiry.Never ManaSpending.AnyType Nothing Nothing PlayPermissionOrigin.Granted PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing [] Nothing (Filter.And [])
         permitted = exiled {GameState.objects = Map.adjust (\o -> o {Object.playPermissions = [grant]}) faeId (GameState.objects exiled)}
         stickered = Sticker.put S.alice faeId otter (Just 2) permitted
         granted = CardName.MkCardName (Text.pack "Granted")

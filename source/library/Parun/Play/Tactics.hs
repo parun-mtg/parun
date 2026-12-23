@@ -21,19 +21,29 @@ import qualified Data.Ord as Ord
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Combat as Combat
+import qualified Parun.Engine.Cost as Engine.Cost
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection.View
+import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Play.Polarity as Polarity
+import qualified Parun.Types.ActivatedAbility as ActivatedAbility
+import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Combat as Combat.Type
+import qualified Parun.Types.Cost as Cost
+import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
@@ -42,8 +52,12 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.Source as Source
 import qualified Parun.Types.TapState as TapState
+import qualified Parun.Types.TriggerEntry as TriggerEntry
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
 
 -- | The answer a rule of thumb gives a prompt its player decides for
@@ -78,7 +92,30 @@ judged asked =
           Prompt.ChooseCardInGraveyard _ pid _ candidates _ -> Just (prized pid candidates gs)
           Prompt.ChooseCardFromAmong _ pid _ candidates -> Just (prized pid candidates gs)
           Prompt.Search _ pid cards most -> Just (List.genericTake most (reverse (leastWanted pid cards gs)))
+          Prompt.ChooseX _ _ oid _ _ greatest | paidInMana oid gs -> Just (XDecision.Announces greatest)
+          Prompt.OrderTriggers _ _ entries -> Just (resolving entries)
+          Prompt.OrderCostComponents _ _ _ components -> Just (movingLast components)
           _ -> Nothing
+
+-- | Whether the spell or ability announced pays its X in mana (CR 107.3a),
+-- which its controller has back the next turn, rather than in life or cards.
+paidInMana :: ObjectId.ObjectId -> GameState.GameState -> Bool
+paidInMana oid gs = Foldable.elem ManaSymbol.Variable . foldMap ManaCost.unwrap $ case fmap Object.source (Game.lookupObject oid gs) of
+  Just (Source.OfAbility src) -> Cost.mana (ActivatedAbility.cost (ActivatedAbilitySource.ability src))
+  _ -> PC.manaCost (Projection.project oid gs)
+
+-- | The parts of a cost in the order paid (CR 601.2h): the one moving the
+-- source last, a source gone being no longer there to tap.
+movingLast :: [CostComponent.CostComponent Keyword.Keyword] -> [Natural.Type.Natural]
+movingLast = fmap fst . List.sortOn ((== Just True) . Engine.Cost.sourceOnly . snd) . zip [0 ..]
+
+-- | One player's triggers in the order put on the stack (CR 603.3b), the last
+-- resolving first: those adding a token, a permanent or a card
+-- (Polarity.adds) resolve before the rest, which may then reach it.
+resolving :: [TriggerEntry.TriggerEntry] -> [Natural.Type.Natural]
+resolving entries =
+  let adding = Foldable.any Polarity.adds . Modal.allEffects . TriggeredAbility.modal . TriggerEntry.ability
+   in fmap fst (List.sortOn (adding . snd) (zip [0 ..] entries))
 
 -- | The life total below which a player's life is guarded.
 frail :: Integer
@@ -246,6 +283,24 @@ assignment thresholds paid lethal power gs =
       cleared division = Damage.wellFormedAssignment thresholds power division && Damage.tiersCleared thresholds (Map.unionWith (+) paid division) Set.empty division
    in Foldable.find cleared (Maybe.catMaybes [through, amongst])
 
+-- | A harmful total divided among targets, at least 1 each (CR 601.2d): what
+-- destroys the creature worth most, or kills a player before any, then the
+-- next it stretches to, the rest to a player or else to the first of them.
+-- The targets favoured come first, and no other gets more than its 1.
+dividedHarm :: Natural.Type.Natural -> NonEmpty.NonEmpty Recipient.Recipient -> [Recipient.Recipient] -> GameState.GameState -> Map.Map Recipient.Recipient Natural.Type.Natural
+dividedHarm total targets favoured gs =
+  let aimed = Maybe.fromMaybe targets (NonEmpty.nonEmpty favoured)
+      -- What more than its 1 finishes a target, beside what that is worth.
+      finishing recipient = case recipient of
+        Recipient.ToCreature oid -> Just (worthOf gs oid, Natural.minusSaturating (Damage.lethalRemaining gs oid) 1)
+        Recipient.ToPlayer pid -> Just (1000, Integer.toNaturalSaturating (lifeOf pid gs - 1))
+        _ -> Nothing
+      ranked = List.sortOn (Ord.Down . fst . snd) (Maybe.mapMaybe (\recipient -> fmap ((,) recipient) (finishing recipient)) (NonEmpty.toList aimed))
+      spend (left, given) (recipient, (_, owed)) = if owed <= left then (left - owed, Map.insertWith (+) recipient owed given) else (left, given)
+      (over, finished) = Foldable.foldl' spend (Natural.minusSaturating total (Natural.length targets), Map.fromList (fmap (\recipient -> (recipient, 1)) (NonEmpty.toList targets))) ranked
+      rest = Foldable.asum [Foldable.find (Maybe.isJust . Recipient.playerOf) aimed, fmap fst (Maybe.listToMaybe ranked)]
+   in Map.insertWith (+) (Maybe.fromMaybe (NonEmpty.head aimed) rest) over finished
+
 -- | What a permanent is worth, from its characteristics: its mana value, with
 -- a creature's power, toughness and combat keywords, a land's place in its
 -- controller's mana and a planeswalker's standing abilities.
@@ -270,6 +325,13 @@ cheapest count candidates gs = Set.fromList (List.genericTake count (List.sortOn
 -- | The permanent worth most.
 dearest :: NonEmpty.NonEmpty ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId
 dearest candidates gs = Foldable.maximumBy (Ord.comparing (worthOf gs)) candidates
+
+-- | The permanent worth least, of those worth alike a tapped one before an
+-- untapped one and `source`, whose own effect asks, last.
+spared :: ObjectId.ObjectId -> NonEmpty.NonEmpty ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId
+spared source candidates gs =
+  let untapped oid = fmap Object.tapped (Game.lookupObject oid gs) == Just TapState.Untapped
+   in Foldable.minimumBy (Ord.comparing (\oid -> (worthOf gs oid, oid == source, untapped oid))) candidates
 
 -- | The object `pid` would rather take: their own card by 'leastWanted', any
 -- other object by 'worth', no land among cards.

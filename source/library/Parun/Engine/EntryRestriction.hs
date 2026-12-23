@@ -111,7 +111,10 @@ prohibited oid origin gs =
       -- Wolf Bay planeswalks away in the same resolution). Proved by
       -- data/scenarios/planechase's Bad Wolf Bay scenario.
       stored = Set.member oid (RestrictedCreatures.prohibited (Prohibition.EnterFrom origin) [oid] gs)
-   in stored || Foldable.any (\source -> fromPermanent source || fromGrant source) (Set.toList (GameState.battlefield gs))
+   in -- CR 614.17a / 614.17d: a permanent entering beside `oid` has no effect
+      -- that already exists (Projection.abilitySources). Proved by the scenario
+      -- entry-restriction/cr-614-17d-open-the-vaults-returns-urza-s-saga-beside-worms-of-the-earth.
+      stored || Foldable.any (\source -> fromPermanent source || fromGrant source) (Projection.abilitySources gs)
 
 -- CR 608.2d with CR 614.17d: would `oid`, put onto the battlefield under `under`
 -- as it now is, be refused there before any replacement applied (CR 614.17c)? The

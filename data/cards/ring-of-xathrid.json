@@ -129,10 +129,7 @@
                                   "value": "Creature"
                                 },
                                 {
-                                  "type": "HasAttached",
-                                  "value": {
-                                    "type": "IsSource"
-                                  }
+                                  "type": "IsHostOfSource"
                                 },
                                 {
                                   "type": "HasColor",

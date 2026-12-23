@@ -58,7 +58,7 @@
                       ]
                     },
                     "pool": {
-                      "type": "Creatures"
+                      "type": "Permanents"
                     }
                   },
                   "victim": {

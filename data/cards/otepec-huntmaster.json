@@ -45,7 +45,7 @@
                       "value": "Dinosaur"
                     },
                     "pool": {
-                      "type": "Creatures"
+                      "type": "Permanents"
                     }
                   }
                 }

@@ -48,7 +48,7 @@ import qualified Parun.Types.StackObjectKind as StackObjectKind
 -- (CR 615.5, 609.1), so what it does is caused by it though it left the stack
 -- (Parun.Engine.Resolve.Effect.runPreventionRider).
 --
--- What is NOT here is the prevented amount: that is a property of the
+-- What is NOT here is the damage's amount: that is a property of the
 -- APPLICATION rather than of the shield, so it rides Parun.Types.Prevention, and
 -- Parun.Engine.Resolve.Effect.runPreventionRider publishes it through
 -- Parun.Types.Scratch.ambientAmounts for Quantity.InSlot to read -- an ambient
@@ -62,6 +62,8 @@ data PreventionRider = MkPreventionRider
     kind :: Maybe StackObjectKind.StackObjectKind,
     -- | Parun.Types.PreventAllDamage.riderObligation, asked of `controller`
     -- once per run (Parun.Engine.Resolve.Effect.runPreventionRider).
-    obligation :: RiderObligation.RiderObligation
+    obligation :: RiderObligation.RiderObligation,
+    -- | Parun.Types.DamageR.eachSource, False for a floating shield's.
+    eachSource :: Bool
   }
   deriving (Eq, Ord, Show)

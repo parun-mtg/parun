@@ -1707,7 +1707,7 @@ lastKnownView peers oid gs lastKnown =
           Filter.arrivalSinceOwnLastTurn = Game.arrivalSinceOwnLastTurn oid gs,
           Filter.arrivalThisCombat = Game.arrivalThisCombat oid gs,
           Filter.enteredUnderThisTurn = Game.enteredUnderThisTurn oid (Just (LastKnown.controller lastKnown)) gs,
-          Filter.discardedThisTurn = Game.discardedThisTurn oid gs,
+          Filter.discardedThisTurn = Game.discardedThisTurn Nothing oid gs,
           -- Zoned as Projection.View.viewOfCharacteristics' is. A regression
           -- fence: no card asks it of an arrival that has left again.
           Filter.beforeMoveView = departedAs gs oid >>= orLastZoned peers gs,

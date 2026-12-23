@@ -3672,9 +3672,9 @@ landPlayOpen pid oid gs = case (Game.lookupObject oid gs, Game.castOrigin (Game.
 -- CR 702.187c: may `pid` play `oid` out of their graveyard under the card's own
 -- costless mayhem? It is in `pid`'s graveyard (rule 702.187c's "your
 -- graveyard"), has the keyword there (CR 702.187a, read off the projection, so
--- a granted instance counts), and `pid` discarded THIS object this turn -- CR
--- 400.7 makes a card that left the graveyard and came back a new object with no
--- discard behind it. Read live at the moment of the play, as the mayhem cast's
+-- a granted instance counts), and `pid` discarded this card this turn
+-- (Game.discardedThisTurn) -- CR 400.7 makes a card that left the graveyard and
+-- came back a new object with no discard behind it. Read live at the moment of the play, as the mayhem cast's
 -- own clause is (Parun.Engine.Cost.candidateCostsGiven).
 --
 -- A per-CARD permission read off the card, so Parun.Engine.Action.playableLands
@@ -3687,7 +3687,7 @@ mayPlayByMayhem pid oid gs = case Game.lookupObject oid gs of
       && Object.owner obj == pid
       -- The turn's log before the projection, which gathers the whole board
       -- for every card in the graveyard (#4698).
-      && Game.discardedThisTurnBy (Just pid) oid gs
+      && Game.discardedThisTurn (Just pid) oid gs
       && Keyword.hasCostlessMayhem (Map.keysSet (Projection.keywordsOf oid gs))
 
 -- CR 601.3 / 305.1: may `pid` `verb` `oid` out of their graveyard (CR 609.4a's

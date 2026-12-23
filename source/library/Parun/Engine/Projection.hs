@@ -7725,9 +7725,10 @@ colorsSpentOf oid gs = case Game.lookupObject oid gs of
 -- CR 122.1c: the pair of effects one or more shield counters create.
 --
 -- ONE of each however many counters are on it, per the rule's own "a single
--- replacement effect and a single prevention effect": the count is how many
--- times the pair may still be applied, and two counters must not offer CR
--- 616.1's choice two interchangeable candidates.
+-- replacement effect and a single prevention effect": the count is how many times
+-- the pair may still be applied, a batch of damage being one time
+-- (Replacement.shieldsApplied), and two counters must not offer CR 616.1's choice
+-- two interchangeable candidates.
 --
 -- Read off Object.counters rather than the projection: counters are not a
 -- characteristic (CR 109.3) and the pair is a rule rather than an ability, so
@@ -7764,11 +7765,11 @@ shieldOf oid gs =
               -- minted row carries no riders.
               Seq.empty
               False
+              False
           )
       ]
 
--- How many counters of this kind this object has: CR 122.1c's shield counters
--- are how many more events its pair may replace.
+-- How many counters of this kind this object has.
 counterCount :: CounterKind.CounterKind Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Natural.Type.Natural
 counterCount kind oid gs = Map.findWithDefault 0 kind (View.countersOf oid gs)
 
@@ -7888,7 +7889,7 @@ turnUpOf oid gs =
             DamagePattern.boundRecipient = Nothing,
             DamagePattern.whatAmount = Nothing
           }
-      damageRow matching = [ReplacementEffect.DamageR DamageR.MkDamageR {DamageR.matching = matching, DamageR.rewrite = DamageRewrite.TurnFaceUp, DamageR.riders = Seq.empty, DamageR.optional = False}]
+      damageRow matching = [ReplacementEffect.DamageR DamageR.MkDamageR {DamageR.matching = matching, DamageR.rewrite = DamageRewrite.TurnFaceUp, DamageR.riders = Seq.empty, DamageR.optional = False, DamageR.eachSource = False}]
       row event = case event of
         -- The candidate IS the row's source: the damage's source in the first,
         -- its recipient in the second.

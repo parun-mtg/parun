@@ -80,6 +80,11 @@ data GrantPlayFromExile = MkGrantPlayFromExile
     -- Durnan of the Yawning Portal\'s "that spell has undaunted".
     keywords :: [Keyword.Keyword],
     -- | CR 601.3: where the covered cards must lie to be granted.
-    zone :: GrantZone.GrantZone
+    zone :: GrantZone.GrantZone,
+    -- | CR 601.3e: which spells may be cast under it -- Idol of Endurance\'s
+    -- "you may cast a creature spell from among cards exiled with this
+    -- artifact" -- where `ref` names the cards. Matches everything where the
+    -- card says no quality of the spell.
+    matching :: Filter.Filter Keyword.Keyword
   }
   deriving (Eq, Ord, Show)

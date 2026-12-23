@@ -11,6 +11,7 @@ import qualified Data.Foldable as Foldable
 import qualified Data.Maybe as Maybe
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AffectedUnless as AffectedUnless
+import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.CountedDiscard as CountedDiscard
 import qualified Parun.Types.Counter as Counter
@@ -46,26 +47,51 @@ import qualified Parun.Types.Zone as Zone
 -- | The polarity of the first of `effects` that names the slot and has one,
 -- Nothing where none does.
 slotPolarity :: (Foldable t) => SlotName.SlotName -> t (Effect.Effect card ability) -> Maybe Polarity.Polarity
-slotPolarity slot = Maybe.listToMaybe . Maybe.mapMaybe (polarity slot) . Foldable.toList
+slotPolarity slot =
+  let objects ref = case ref of
+        ObjectRef.InSlot s -> s == slot
+        ObjectRef.AllOf refs -> Foldable.any objects refs
+        _ -> False
+      players ref = case ref of
+        PlayerRef.InSlot s -> s == slot
+        PlayerRef.EachInSlot s -> s == slot
+        _ -> False
+   in Maybe.listToMaybe . Maybe.mapMaybe (polarity objects players) . Foldable.toList
 
--- | Whether `effect` harms or helps what `slot` holds, Nothing where it names
--- the slot otherwise or not at all. It reads the effect's kind and its
+-- | The polarity of the first of `effects` that has one toward the permanents
+-- a player chooses as they run (CR 608.2d): those it names itself, or those an
+-- earlier choice among them bound.
+choicePolarity :: (Foldable t) => t (Effect.Effect card ability) -> Maybe Polarity.Polarity
+choicePolarity effects =
+  let bound = do
+        Effect.ChoosePermanents choice <- Foldable.toList effects
+        pure (ChoosePermanents.slot choice)
+      objects ref = case ref of
+        ObjectRef.ChosenPermanents _ -> True
+        ObjectRef.AllOf refs -> Foldable.any objects refs
+        _ -> False
+   in Foldable.asum (Maybe.listToMaybe (Maybe.mapMaybe (polarity objects (const False)) (Foldable.toList effects)) : fmap (\slot -> slotPolarity slot effects) bound)
+
+-- | Whether an effect adds an object or a card its later effects may reach: a
+-- token, a permanent put onto the battlefield or a draw.
+adds :: Effect.Effect card ability -> Bool
+adds effect = case effect of
+  Effect.Create _ -> True
+  Effect.MoveToZone m -> MoveToZone.zone m == Zone.Battlefield
+  Effect.Draw _ -> True
+  _ -> False
+
+-- | Whether `effect` harms or helps the objects or players it acts on where
+-- `names` or `player` holds of the reference to them, Nothing where it refers
+-- to them otherwise or not at all. It reads the effect's kind and its
 -- direction (a sign, a counter kind, a destination); every effect left out is
 -- unclassified, which leaves its targets to the random pick. A move to a hand
 -- reads as a bounce: a return from a graveyard targets its caster's own cards
 -- alone (Raise Dead). Parun.SearchSpec's table names the card behind each arm.
-polarity :: SlotName.SlotName -> Effect.Effect card ability -> Maybe Polarity.Polarity
-polarity slot effect =
+polarity :: (ObjectRef.ObjectRef -> Bool) -> (PlayerRef.PlayerRef -> Bool) -> Effect.Effect card ability -> Maybe Polarity.Polarity
+polarity names player effect =
   let harms named = if named then Just Polarity.Harms else Nothing
       helps named = if named then Just Polarity.Helps else Nothing
-      names ref = case ref of
-        ObjectRef.InSlot s -> s == slot
-        ObjectRef.AllOf refs -> Foldable.any names refs
-        _ -> False
-      player ref = case ref of
-        PlayerRef.InSlot s -> s == slot
-        PlayerRef.EachInSlot s -> s == slot
-        _ -> False
    in case effect of
         Effect.DealDamage d -> harms (Foldable.any (names . DamagePart.ref) (DealDamage.parts d))
         Effect.Destroy d -> harms (names (Destroy.ref d))

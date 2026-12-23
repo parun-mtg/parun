@@ -103,15 +103,13 @@
                               }
                             }
                           ],
+                          "matching": {
+                            "type": "HasCardType",
+                            "value": "Artifact"
+                          },
                           "ref": {
-                            "type": "EachCardFromAmong",
-                            "value": {
-                              "filter": {
-                                "type": "HasCardType",
-                                "value": "Artifact"
-                              },
-                              "slot": "exiled"
-                            }
+                            "type": "InSlot",
+                            "value": "exiled"
                           },
                           "upTo": {
                             "type": "Plays",

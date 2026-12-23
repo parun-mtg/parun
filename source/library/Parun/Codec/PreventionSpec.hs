@@ -38,10 +38,11 @@ spec s = Spec.describe s "Parun.Codec.Prevention" $ do
                   FloatingCandidate.timestamp = Timestamp.MkTimestamp 8
                 },
           Prevention.amounts = Map.singleton (ObjectId.MkObjectId 11) (Map.singleton (Recipient.ToPlayer (PlayerId.MkPlayerId 1)) 2),
+          Prevention.offered = Map.singleton (ObjectId.MkObjectId 11) (Map.singleton (Recipient.ToPlayer (PlayerId.MkPlayerId 1)) 3),
           Prevention.rider = Nothing
         }
       ( " {\"by\":{\"type\":\"OfFloating\",\"value\":{\"source\":3,\"timestamp\":8}}"
-          <> ",\"amounts\":[{\"key\":11,\"value\":[{\"key\":{\"type\":\"ToPlayer\",\"value\":1},\"value\":2}]}],\"rider\":null} "
+          <> ",\"amounts\":[{\"key\":11,\"value\":[{\"key\":{\"type\":\"ToPlayer\",\"value\":1},\"value\":2}]}],\"offered\":[{\"key\":11,\"value\":[{\"key\":{\"type\":\"ToPlayer\",\"value\":1},\"value\":3}]}],\"rider\":null} "
       )
   -- CR 615.5: the rider rides the prevention rather than the row that fired it,
   -- because a CR 615.7 shield spent to zero is dropped in the same application.
@@ -57,6 +58,7 @@ spec s = Spec.describe s "Parun.Codec.Prevention" $ do
                   FloatingCandidate.timestamp = Timestamp.MkTimestamp 6
                 },
           Prevention.amounts = Map.singleton (ObjectId.MkObjectId 12) (Map.singleton (Recipient.ToCreature (ObjectId.MkObjectId 7)) 4),
+          Prevention.offered = Map.singleton (ObjectId.MkObjectId 12) (Map.singleton (Recipient.ToCreature (ObjectId.MkObjectId 7)) 5),
           Prevention.rider =
             Just
               PreventionRider.MkPreventionRider
@@ -68,11 +70,13 @@ spec s = Spec.describe s "Parun.Codec.Prevention" $ do
                   PreventionRider.controller = PlayerId.MkPlayerId 1,
                   PreventionRider.source = ObjectId.MkObjectId 9,
                   PreventionRider.kind = Nothing,
-                  PreventionRider.obligation = RiderObligation.Mandatory
+                  PreventionRider.obligation = RiderObligation.Mandatory,
+                  PreventionRider.eachSource = False
                 }
         }
       ( " {\"by\":{\"type\":\"OfFloating\",\"value\":{\"source\":5,\"timestamp\":6}}"
           <> ",\"amounts\":[{\"key\":12,\"value\":[{\"key\":{\"type\":\"ToCreature\",\"value\":7},\"value\":4}]}]"
+          <> ",\"offered\":[{\"key\":12,\"value\":[{\"key\":{\"type\":\"ToCreature\",\"value\":7},\"value\":5}]}]"
           <> ",\"rider\":{\"effects\":[{\"type\":\"Proliferate\"}],\"targets\":{\"target\":[{\"type\":\"ToCreature\",\"value\":7}]},\"controller\":1,\"source\":9}} "
       )
   Spec.it s "has a schema" $

@@ -91,18 +91,16 @@
                           "duration": {
                             "type": "UntilEndOfTurn"
                           },
-                          "ref": {
-                            "type": "EachCardFromAmong",
+                          "matching": {
+                            "type": "Not",
                             "value": {
-                              "filter": {
-                                "type": "Not",
-                                "value": {
-                                  "type": "HasCardType",
-                                  "value": "Creature"
-                                }
-                              },
-                              "slot": "exiled"
+                              "type": "HasCardType",
+                              "value": "Creature"
                             }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "exiled"
                           },
                           "verb": "Cast"
                         }
