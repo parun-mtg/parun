@@ -1564,8 +1564,9 @@ damageableCardTypes = Set.fromList [CardType.Battle, CardType.Creature, CardType
 -- Does a fold over this shape count each object once, however many of its
 -- events matched? CR 510.2's double striker connects twice and is one creature
 -- (Excess's "for each creature"), and one source dealing damage three times
--- is one of Case of the Burning Masks' sources; every other shape's unit is the
--- event.
+-- is one of Case of the Burning Masks' sources. A creature attacking in two of a
+-- turn's combats (CR 508.1a) is one creature attacked with, Windbrisk Heights's
+-- ruling of 2007-10-01. Every other shape's unit is the event.
 oncePerObject :: EventShape.EventShape keyword -> Bool
 oncePerObject shape = case shape of
   EventShape.SourceDealtDamage {} -> True
@@ -1574,7 +1575,7 @@ oncePerObject shape = case shape of
   EventShape.MovedFrom {} -> False
   EventShape.CardArrivedIn {} -> False
   EventShape.SpellCast _ -> False
-  EventShape.AttackerDeclared _ -> False
+  EventShape.AttackerDeclared _ -> True
   EventShape.CountersMoved -> False
   EventShape.Sacrificed -> False
   EventShape.TurnedFaceUp -> False
