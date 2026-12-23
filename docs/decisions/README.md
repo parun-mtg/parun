@@ -266,6 +266,7 @@ exist and on an entry the index misses.
 - [A type noted for an earlier copy of Volo's Journal is not counted](a-type-noted-for-an-earlier-copy-of-volos-journal-is-not-counted.md)
 - [A permanent copying Garth One-Eye again starts his list over](a-permanent-copying-garth-one-eye-again-starts-his-list-over.md)
 - [A lent Callous Oppressor ability spares no creature type](a-lent-callous-oppressor-ability-spares-no-creature-type.md)
+- [A replacement about objects not of an undefined quality applies to none](a-replacement-about-objects-not-of-an-undefined-quality-applies-to-none.md)
 - [A Dragon chosen for two colours gets its counters in one placement](a-dragon-chosen-for-two-colours-gets-its-counters-in-one-placement.md)
 - [A reselected attacker takes its band along](a-reselected-attacker-takes-its-band-along.md)
 - [Whether two crew power offsets add](whether-two-crew-power-offsets-add.md)

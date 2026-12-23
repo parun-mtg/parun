@@ -2497,6 +2497,25 @@ readsProducer predicate = case predicate of
   Filter.PaidWithManaFromSource -> True
   _ -> Monoid.getAny (Const.getConst (Children.filterChildren (Children.descending (Const.Const . Monoid.Any . readsProducer)) predicate))
 
+-- CR 607.5a: does the Filter carry an atom reading a choice the context's
+-- source never made ("undefined")? Each such atom is vacuously False in
+-- matches, so a filter negating it or a count comparing it with zero holds,
+-- which is what a caller asks this to refuse.
+--
+-- Unprinted: a filter that also admits what no choice decides (an Or), or one
+-- for whose source colorless was chosen (CR 105.2c), which the context does not
+-- record, would need a finer answer.
+readsUndefinedChoice :: Context -> Filter.Filter keyword -> Bool
+readsUndefinedChoice context predicate = case predicate of
+  Filter.HasChosenName _ -> Map.null (sourceChosenNames context)
+  Filter.HasChosenColor _ | Set.null (sourceChosenColors context) -> True
+  Filter.HasChosenSubtype reading -> Foldable.null (foldMap (ChoiceOrdinal.chosenBy reading) (sourceChosenSubtype context))
+  Filter.HasChosenCardType ordinal -> Maybe.isNothing (ChoiceOrdinal.chosenAt ordinal =<< sourceChosenCardType context)
+  Filter.MeasureParity _ ParityOperand.ChosenParity -> Maybe.isNothing (sourceChosenNumber context)
+  Filter.Measures (Measures.MkMeasures _ _ Operand.ChosenNumber) -> Maybe.isNothing (sourceChosenNumber context)
+  Filter.HeldBy _ (ControllerRelation.NamedBySource SourcePlayer.Chosen) -> Map.notMember SourcePlayer.Chosen (sourcePlayers context)
+  _ -> Monoid.getAny (Const.getConst (Children.filterChildren (Children.descending (Const.Const . Monoid.Any . readsUndefinedChoice context)) predicate))
+
 -- | Whether a printed face's name, types, subtypes and colours decide the
 -- filter, so a card read that far (Parun.Codec.Card.decodeCharacteristics)
 -- answers it as the whole card does: CR 612.7's "nonlegendary creature card".

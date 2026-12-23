@@ -2284,9 +2284,14 @@ zoneCandidatesOnEntry zone pid owners filter_ gs =
 -- `gs` and is read as it last existed there rather than as the card it becomes in
 -- the graveyard (CR 400.7). For a CR 608.2f batch `gs` is the pre-batch board
 -- Replacement.applicable passed down, which is that same reading.
+--
+-- CR 607.5a: a row whose filter reads a choice never made for its source
+-- applies to nothing, a negated one (Ashling's Prerogative) included
+-- (docs/decisions/a-replacement-about-objects-not-of-an-undefined-quality-applies-to-none.md).
 matchesFiltered :: (ObjectId.ObjectId -> Filter.View) -> GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> Bool
 matchesFiltered viewOf gs candidate filter_ oid =
-  Filter.matches (candidateContext gs candidate) (viewOf oid) filter_
+  let context = candidateContext gs candidate
+   in Filter.matches context (viewOf oid) filter_ && not (Filter.readsUndefinedChoice context filter_)
 
 -- The Context a candidate's own Filters are read in: CR 109.5's "you" is the
 -- ROW's controller -- the baked one for a floating row, since deriving it from

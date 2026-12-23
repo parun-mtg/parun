@@ -34,6 +34,8 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardTally as CardTally
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastOrigin as CastOrigin
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
+import qualified Parun.Types.ChoiceReading as ChoiceReading
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ControlMargin as ControlMargin
@@ -1486,6 +1488,26 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
   -- CR 702.16k: what the carrier's chosen player CONTROLS, plus what they OWN
   -- that no other player controls. `blackCreature` is controlled by player 0 and
   -- owned by player 1, which is the one view that tells the two halves apart.
+  -- CR 607.5a: each choice left unmade, and the same atom once it is made.
+  Spec.describe s "readsUndefinedChoice" $ do
+    let undefinedUntil atom made label = do
+          Spec.assertBool s (Filter.readsUndefinedChoice self (Filter.Type.Not atom)) (label <> " unmade")
+          Spec.assertBool s (not (Filter.readsUndefinedChoice made (Filter.Type.Not atom))) (label <> " made")
+        chosenBySource = Filter.Type.HeldBy Holder.Controller (ControllerRelation.NamedBySource SourcePlayer.Chosen)
+        alice = PlayerId.MkPlayerId 0
+
+    Spec.it s "answers by whether the atom's own choice was made" $ do
+      undefinedUntil (Filter.Type.HasChosenName NameChooser.AnyChooser) self {Filter.sourceChosenNames = Map.singleton alice (Set.singleton (CardName.MkCardName (Text.pack "Shock")))} "name"
+      undefinedUntil (Filter.Type.HasChosenColor Nothing) self {Filter.sourceChosenColors = Set.singleton Color.Red} "color"
+      undefinedUntil (Filter.Type.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First)) self {Filter.sourceChosenSubtype = Just (Subtype.Island :| [])} "subtype"
+      undefinedUntil (Filter.Type.HasChosenCardType ChoiceOrdinal.First) self {Filter.sourceChosenCardType = Just (CardType.Land :| [])} "card type"
+      undefinedUntil (Filter.Type.MeasureParity Measure.ManaValue ParityOperand.ChosenParity) self {Filter.sourceChosenNumber = Just 2} "parity"
+      undefinedUntil (Filter.Type.Measures (Measures.MkMeasures Measure.ManaValue Comparison.Exactly Operand.ChosenNumber)) self {Filter.sourceChosenNumber = Just 2} "number"
+      undefinedUntil chosenBySource self {Filter.sourcePlayers = Map.singleton SourcePlayer.Chosen (Set.singleton alice)} "player"
+
+    Spec.it s "is False of a filter reading no choice" $ do
+      Spec.assertBool s (not (Filter.readsUndefinedChoice self (Filter.Type.Not (Filter.Type.HasColor Color.Red)))) "red"
+
   Spec.describe s "OfChosenPlayer" $ do
     let chose n = self {Filter.carrierChosenPlayer = Just (PlayerId.MkPlayerId n)}
         loose = blackCreature {Filter.controller = Nothing}
