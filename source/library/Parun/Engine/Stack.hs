@@ -48,7 +48,6 @@ import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControlDuration as ControlDuration
-import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.DelayedKind as DelayedKind
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.DiscardSubject as DiscardSubject
@@ -739,7 +738,8 @@ settlePromises oid gs = case Game.lookupObject oid gs of
            in (settledPaid, Map.union rekeyed unpromised)
         isPromiseOf something key = case key of
           PlayerChoice.Promised g _ -> g == something
-          PlayerChoice.ChosenPlayer -> False
+          PlayerChoice.ChosenPlayer _ -> False
+          PlayerChoice.OtherChosenPlayers _ -> False
           PlayerChoice.SecretChooser -> False
           PlayerChoice.Targeted {} -> False
         (paid', promises') = Foldable.foldl' settle (Object.paidCosts obj, promises) gifts
@@ -772,7 +772,7 @@ settleEvoke oid gs =
 functionsOnBattlefield :: Set.Set Subtype.Subtype -> Modification.Modification (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 functionsOnBattlefield subtypes modification = case modification of
   Modification.GainKeyword keyword -> Keyword.functionsOnBattlefield keyword
-  Modification.GainKeywordAtManaCost keyword -> Keyword.functionsOnBattlefield (Keyword.withCost keyword (Cost.MkCost Nothing []))
+  Modification.GainKeywordAtManaCost keyword -> Keyword.functionsOnBattlefield (Keyword.withCost keyword Nothing)
   Modification.GainAbility ability -> case ability of
     GrantedAbility.Triggered triggered -> Set.member Zone.Battlefield (Trigger.zonesFunctionedIn subtypes Map.empty triggered)
     GrantedAbility.Activated activated -> AbilityZone.functionsIn Zone.Battlefield Map.empty Zone.Battlefield activated

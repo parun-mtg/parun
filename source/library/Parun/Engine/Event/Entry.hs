@@ -85,7 +85,8 @@ unlinkLostPayments oid gs = case Game.lookupObject oid gs of
         paid = Map.filter (not . Map.null) (fmap (Map.filterWithKey (\which _ -> granted which)) (Object.paidCosts obj))
         promise choice = case choice of
           PlayerChoice.Promised _ which -> granted which
-          PlayerChoice.ChosenPlayer -> True
+          PlayerChoice.ChosenPlayer _ -> True
+          PlayerChoice.OtherChosenPlayers _ -> True
           PlayerChoice.SecretChooser -> True
           PlayerChoice.Targeted {} -> True
         promises = fmap (Map.filterWithKey (\choice _ -> promise choice)) (Object.chosenPlayers obj)

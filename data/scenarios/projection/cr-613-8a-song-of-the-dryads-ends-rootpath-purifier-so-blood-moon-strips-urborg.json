@@ -1,0 +1,65 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "forest"
+          },
+          {
+            "card": "Urborg, Tomb of Yawgmoth",
+            "label": "urborg"
+          },
+          {
+            "card": "Rootpath Purifier",
+            "label": "purifier"
+          },
+          {
+            "card": "Blood Moon"
+          },
+          {
+            "attached": "purifier",
+            "card": "Song of the Dryads"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 305.7/613.8a Song of the Dryads removes Rootpath Purifier's ability, so Blood Moon strips Urborg",
+  "note": "The Purifier's effect depends on Song's, which removes its ability (CR 305.7), so it never starts (CR 613.6). Urborg stays nonbasic, Blood Moon takes its ability, and the Forest gains no Swamp.",
+  "timeline": [
+    {
+      "check": {
+        "Subtypes": {
+          "object": "$forest",
+          "subtypes": [
+            "Forest"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Subtypes": {
+          "object": "$urborg",
+          "subtypes": [
+            "Mountain"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

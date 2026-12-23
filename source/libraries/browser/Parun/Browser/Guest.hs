@@ -12,12 +12,12 @@ import qualified Control.Monad as Monad
 import qualified Data.IORef as IORef
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
-import qualified GHC.Clock as Clock
 import qualified GHC.Stack as Stack
 import qualified Parun.Browser as Browser
 import qualified Parun.Browser.Hotseat as Hotseat
 import qualified Parun.Exceptions.Abandoned as Abandoned
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
+import qualified Parun.Extra.Clock as Clock
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Naming as Naming

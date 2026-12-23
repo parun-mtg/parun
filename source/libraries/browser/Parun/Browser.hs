@@ -16,10 +16,10 @@ import qualified Data.Maybe as Maybe
 import Data.Sequence (ViewL ((:<)), (|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
-import qualified GHC.Clock as Clock
 import qualified GHC.Stack as Stack
 import qualified Parun.Exceptions.Expired as Expired
 import qualified Parun.Exceptions.Interrupted as Interrupted
+import qualified Parun.Extra.Clock as Clock
 import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Text as Text.Extra

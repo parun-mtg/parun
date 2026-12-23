@@ -45,6 +45,8 @@ import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCountersPlaced as PlayerCountersPlaced
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProposedEvent as ProposedEvent
+import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SkipWindow as SkipWindow
 import qualified Parun.Types.TapState as TapState
@@ -262,7 +264,7 @@ resolveLifeGain settle pid n = do
 -- A cancelled event is unreachable -- no arm of Parun.Types.DieRollRewrite replaces
 -- the roll with nothing -- so the fallback is defensive, and in the direction rule
 -- 706.1 leaves standing: the instruction's own dice, none of them ignored.
-proposeDiceRoll :: (PlayerId.PlayerId -> NonEmpty.NonEmpty CoinFace.CoinFace -> [Natural.Type.Natural] -> Game.Type.Game (Maybe Natural.Type.Natural)) -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game (Either (Game.Type.Game (LandedThrow.LandedThrow [(Natural.Type.Natural, GameEvent.GameEvent)])) Throw.Throw)
+proposeDiceRoll :: (PlayerId.PlayerId -> NonEmpty.NonEmpty (Maybe Recipient.Recipient, CoinFace.CoinFace) -> [Natural.Type.Natural] -> Game.Type.Game (Maybe Natural.Type.Natural)) -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game (Either (Game.Type.Game (LandedThrow.LandedThrow [(Natural.Type.Natural, GameEvent.GameEvent)])) Throw.Throw)
 proposeDiceRoll reflip pid sides named ignore = do
   let proposed = Throw.MkThrow {Throw.thrower = pid, Throw.kind = ThrowKind.Dice sides, Throw.units = Seq.replicate (Natural.toIntSaturating named) 1, Throw.ignored = ignore, Throw.instead = False}
   if named == 0
@@ -276,7 +278,9 @@ proposeDiceRoll reflip pid sides named ignore = do
         ThrowKind.PlanarDie -> pure (Right settled)
         ThrowKind.Coins -> do
           statements <- Coin.statementsFor (Just (Throw.thrower settled))
-          land <- Flip.flipSettled reflip (Throw.thrower settled) False statements [(settled, Nothing)]
+          -- A coin for a die thrown for a member is the member's too.
+          member <- State.gets (Scratch.thrownFor . GameState.scratch)
+          land <- Flip.flipSettled reflip (Throw.thrower settled) statements [(member, settled, Nothing)]
           pure (Left (fmap (LandedThrow.finishing (pure . fmap (\(face, _, flipped) -> (Flip.resultOfFace face, flipped)) . Foldable.concat)) land))
 
 -- CR 705's flips of one instruction, whole: each player's number of coins, all
@@ -307,19 +311,20 @@ proposeDiceRoll reflip pid sides named ignore = do
 -- reminder, "it counts as rolling a die, not flipping a coin", so "whenever you
 -- win a coin flip" does not trigger.
 --
--- `owned` is whether each coin belongs to something its place names, and so is
--- told apart from every other (`Flip.flipSettled`).
-flipTogether :: Settle.Settle -> CoinReading.CoinReading -> Bool -> [(PlayerId.PlayerId, Natural.Type.Natural)] -> Game.Type.Game [[Bool]]
-flipTogether settle reading owned flippers = do
+-- Each player flips a coin for each entry of their list: the object or player
+-- the coin is for (Rakdos, the Showstopper), which the questions over it name,
+-- or Nothing.
+flipTogether :: Settle.Settle -> CoinReading.CoinReading -> [(PlayerId.PlayerId, [Maybe Recipient.Recipient])] -> Game.Type.Game [[Bool]]
+flipTogether settle reading flippers = do
   proposals <- Traversable.for (zip [0 :: Int ..] flippers) $ \(seat, (pid, coins)) -> do
     statements <- Coin.statementsFor (Just pid)
-    calls <- Monad.replicateM (Natural.toIntSaturating coins) $ case reading of
-      CoinReading.Wins -> fmap Just (Flip.callCoin pid)
-      CoinReading.Heads -> pure Nothing
-    let hit (place, (face, wins)) = case Monad.join (Maybe.listToMaybe (List.genericDrop place calls)) of
+    calls <- Traversable.for coins $ \member -> case reading of
+      CoinReading.Wins -> fmap ((,) member . Just) (Throwing.throwingFor member (Flip.callCoin pid))
+      CoinReading.Heads -> pure (member, Nothing)
+    let hit (place, (face, wins)) = case Maybe.listToMaybe (List.genericDrop place calls) >>= snd of
           Just called -> ((seat, place), wins || face == Just called)
           Nothing -> ((seat, place), face == Just CoinFace.Heads)
-    throws <- Core.proposeFlips settle pid owned calls statements
+    throws <- Core.proposeFlips settle pid calls statements
     pure (fmap (fmap (LandedThrow.finishing (pure . fmap hit))) throws)
   -- By flipper and then in the order called, a coin rolled for among them.
   settled <- fmap (Map.fromList . Foldable.concat) (Throwing.together (Foldable.concat proposals))

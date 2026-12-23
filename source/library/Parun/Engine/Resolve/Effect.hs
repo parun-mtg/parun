@@ -1718,7 +1718,7 @@ throwSettled runSubgame roll perDie = do
         let mCost = either ModifiedRoll.cost (Just . ActivatedAbility.cost . snd) kind
             ask = do
               gs <- State.get
-              answer <- Game.choose (Prompt.Rethrow (Decide.deciderFor payer gs) payer dice index mCost)
+              answer <- Game.choose (Prompt.Rethrow (Decide.deciderFor payer gs) payer (fmap ((,) (Scratch.thrownFor (GameState.scratch gs))) dice) index mCost)
               pure $ case answer of
                 OptionalDecision.Exercises -> Just ()
                 OptionalDecision.Declines -> Nothing
@@ -1987,8 +1987,9 @@ throwSettled runSubgame roll perDie = do
         answer <- ask
         case (answer, stated, mCost) of
           (Just taken, Just oid, Just cost) -> do
-            rollerWindow runSubgame roller payer cost
-            (paid, answered) <- payGateCost runSubgame (PaymentMoment.DuringResolution Seq.empty False) Map.empty (PaymentSubject.ForNeither Nothing ManaNarrowing.none) payer oid cost
+            (paid, answered) <- Throwing.throwingFor Nothing $ do
+              rollerWindow runSubgame roller payer cost
+              payGateCost runSubgame (PaymentMoment.DuringResolution Seq.empty False) Map.empty (PaymentSubject.ForNeither Nothing ManaNarrowing.none) payer oid cost
             Common.payAgain failed (taken, answered) paid (fmap (const taken)) (\failed' -> askPaying failed' roller payer stated mCost ask)
           _ -> pure answer
       duringRoll natural = Common.withThrowing (ThrowResult.DieCameUp natural)
@@ -2178,7 +2179,7 @@ throwSettled runSubgame roll perDie = do
         RerolledDice dice settle -> RerolledDice (fmap reopened dice) settle
         SharedDice key inner -> SharedDice key (reopened inner)
         TakenDie _ -> slot
-      shownAs = ThrownBeside.MkThrownBeside controller . fmap ThrowResult.DieCameUp
+      shownAs = ThrownBeside.MkThrownBeside controller . fmap ((,) Nothing . ThrowResult.DieCameUp)
       landedDice thrownFaces landed next slots =
         LandedThrow.MkLandedThrow
           { LandedThrow.showing = shownAs (fmap (either (\(_, number, _, _) -> number) (\(_, _, number, _, _) -> number)) (Foldable.concatMap slotDice slots)),
@@ -2439,11 +2440,11 @@ windowAbilities opened =
 -- first). The scenario
 -- coin/cr-705-1-goblin-bookie-reflips-one-of-krark-s-thumb-s-coins-before-the-flipper-keeps-one
 -- proves it.
-reflipWindow :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> NonEmpty.NonEmpty CoinFace.CoinFace -> [Natural.Type.Natural] -> Game.Type.Game (Maybe Natural.Type.Natural)
+reflipWindow :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> NonEmpty.NonEmpty (Maybe Recipient.Recipient, CoinFace.CoinFace) -> [Natural.Type.Natural] -> Game.Type.Game (Maybe Natural.Type.Natural)
 reflipWindow runSubgame flipper faces places = do
-  let shown = fmap ThrowResult.CoinCameUp faces
+  let shown = fmap (fmap ThrowResult.CoinCameUp) faces
       offering offers = do
-        standing <- Common.withThrowing (NonEmpty.head shown) (State.gets (\gs -> filter (\(payer, _, (oid, ability)) -> Activatable.activatable payer oid ability gs) offers))
+        standing <- Common.withThrowing (snd (NonEmpty.head shown)) (State.gets (\gs -> filter (\(payer, _, (oid, ability)) -> Activatable.activatable payer oid ability gs) offers))
         picked <- Dice.pickModifier flipper (const Nothing) standing
         case picked of
           Nothing -> pure Nothing
@@ -2458,7 +2459,7 @@ reflipWindow runSubgame flipper faces places = do
           case answer of
             OptionalDecision.Declines -> asking payer oid ability later
             OptionalDecision.Exercises -> do
-              let landed = Maybe.fromMaybe (NonEmpty.head shown) (Maybe.listToMaybe (List.genericDrop place (NonEmpty.toList shown)))
+              let landed = snd . Maybe.fromMaybe (NonEmpty.head shown) $ Maybe.listToMaybe (List.genericDrop place (NonEmpty.toList shown))
               requested <- Common.withThrowing landed $ do
                 activated <- activateWhileRolling runSubgame payer oid ability
                 after <- State.get
@@ -2509,7 +2510,7 @@ rollerWindow runSubgame roller payer cost =
 -- loop, so the whole activation runs with the entering permanents held off the
 -- battlefield (Common.withEnteringHeldOff, CR 614.12a).
 activateWhileRolling :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game Bool
-activateWhileRolling runSubgame pid oid ability = Common.withEnteringHeldOff . Event.activating $ do
+activateWhileRolling runSubgame pid oid ability = Throwing.throwingFor Nothing . Common.withEnteringHeldOff . Event.activating $ do
   before <- State.get
   -- CR 602.2b: recorded with no stack object to name, and under way as such.
   let activation = AbilityWasActivated.MkAbilityWasActivated {AbilityWasActivated.player = pid, AbilityWasActivated.ability = Nothing, AbilityWasActivated.source = oid, AbilityWasActivated.facts = Game.abilityFacts AbilityKind.NonManaAbility (Just ability), AbilityWasActivated.activationCost = Cost.Type.mana (ActivatedAbility.cost ability)}
@@ -2924,9 +2925,15 @@ loopOffers runSubgame resolving source controller offerOf legalFor consequence m
       joined = Monad.mfilter Consequence.joins consequence
       settleUp made = State.modify' (Common.foldPaid resolving (Foldable.foldr Binding.mergePaid Map.empty (Maybe.mapMaybe (snd . fst . snd) (Foldable.toList made))))
   made <- payRehearsed runSubgame source (const (Common.gateSubject resolving gate gs)) manaAlone True rehearse (fmap (\act made -> settleUp made *> Consequence.perform act (answersOf made)) joined) payers
-  Monad.when (Maybe.isNothing joined) $ do
-    settleUp made
-    Foldable.for_ consequence (\act -> Consequence.perform act (answersOf made))
+  Monad.when (Maybe.isNothing joined) (settleUp made)
+  -- CR 118.12 / 608.2c: payOffers' reading, the payments over before the body.
+  -- The scenario
+  -- cr-610-3-read-the-runes-discards-to-the-megrim-its-sacrificed-banishing-light-held
+  -- proves it. The board filed (CR 603.4) is a regression fence: no test reads
+  -- an intervening "if" off it.
+  Common.observeAction (settleWith runSubgame) (Just resolving)
+  State.modify' Trigger.fileBoards
+  Monad.when (Maybe.isNothing joined) (Foldable.for_ consequence (\act -> Consequence.perform act (answersOf made)))
   pure (answersOf made)
 
 -- CR 101.4 / 608.2e: `payers`, in the order given, each choose and then all pay.

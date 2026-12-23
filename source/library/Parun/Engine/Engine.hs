@@ -76,6 +76,7 @@ import qualified Parun.Engine.Plot as Plot
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Rad as Rad
+import qualified Parun.Engine.Referent as Referent
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Resolve.Common as Common
 import qualified Parun.Engine.Resolve.Effect as Resolve
@@ -1395,7 +1396,7 @@ placeBorne srcId pending = do
               -- ability that armed a delayed trigger rather than the trigger itself.
               --
               -- CR 201.5a / 608.2h: a granted ability's granter too, as
-              -- Activate.activateAbility binds it (Binding.setGranter).
+              -- Activate.activateAbility binds it (Referent.granterReferredTo).
               --
               -- Unprinted: a triggered target slot whose Filter reads the seat
               -- announcing it (SlotChooser.slot) would need that seat stamped
@@ -1404,7 +1405,7 @@ placeBorne srcId pending = do
               -- chooser's seat binding on a triggered ability" keeps it out of
               -- card data.
               let placedSource = maybe (Projection.copiableCharacteristics srcId gs) LastKnown.copiable (Game.lastKnownOf srcId gs)
-              State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.bindings = Binding.setGranter (TriggeredAbility.name (PendingTrigger.ability pending)) (Binding.setThisAbility abilId (Binding.setPlacedSourceCopy placedSource (Binding.setYou controller (Binding.setTriggerSource srcId (Map.unionWith Binding.mergeBinding (Target.stampDefendingPlayers srcId slots chosen g (Binding.setDivisions divisions (Binding.fromChoices chosen enteredX chosenModes))) (PendingTrigger.bindings pending))))))}) abilId (GameState.objects g)})
+              State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.bindings = maybe id Binding.setGranter (Referent.granterReferredTo (PendingTrigger.delayed pending) (Right (PendingTrigger.ability pending))) (Binding.setThisAbility abilId (Binding.setPlacedSourceCopy placedSource (Binding.setYou controller (Binding.setTriggerSource srcId (Map.unionWith Binding.mergeBinding (Target.stampDefendingPlayers srcId slots chosen g (Binding.setDivisions divisions (Binding.fromChoices chosen enteredX chosenModes))) (PendingTrigger.bindings pending))))))}) abilId (GameState.objects g)})
               -- CR 601.2c through CR 603.3d: each chosen object became a target, which
               -- is what CR 702.21a's ward watches. Raised only on an announcement the
               -- joint check accepted, so a re-asked answer never made anything a

@@ -24,6 +24,7 @@ import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.DivisionBound as DivisionBound
 import qualified Parun.Types.Filter as Filter
@@ -618,7 +619,7 @@ whomever =
 
 -- | "The chosen player", whom the source chose as it entered (CR 607.2d).
 chosenPlayer :: PlayerRef.PlayerRef
-chosenPlayer = PlayerRef.ChosenPlayerOfBound Target.selfSlot PlayerChoice.ChosenPlayer
+chosenPlayer = PlayerRef.ChosenPlayerOfBound Target.selfSlot (PlayerChoice.ChosenPlayer ChoiceOrdinal.First)
 
 -- | The chosen player by name, whom "that player" is after it.
 choosing :: Grammar PlayerRef.PlayerRef

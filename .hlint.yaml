@@ -57,9 +57,12 @@
   - name: toEnum
     within: []
     message: "Use a named total conversion, such as Data.Char.chr."
-  - name: Data.Text.Encoding.decodeUtf8
+  - name: [Data.Text.Encoding.decodeUtf8, "Data.Text.Encoding.decodeUtf8'", Data.Text.Encoding.decodeUtf8Lenient, Data.Text.Encoding.decodeUtf8With]
+    within: [Parun.Extra.Encoding]
+    message: "Use Parun.Extra.Encoding instead."
+  - name: Data.Text.breakOnAll
     within: []
-    message: "Use Data.Text.Encoding.decodeUtf8' instead."
+    message: "Use Parun.Extra.Text instead."
   - name: Control.Exception.throw
     within: []
     message: "Return Either, or use throwIO in IO."
@@ -113,6 +116,13 @@
   # parun ab's batches at once.
   - name: [Control.Concurrent]
     within: [Parun.Play.Ab, Parun.Test.Runner, Parun.Test.RunnerSpec]
+  # Missing from MicroHs, so each is imported in one place.
+  - name: [GHC.Clock]
+    within: [Parun.Extra.Clock]
+    message: "Use Parun.Extra.Clock instead."
+  - name: [Data.Text.Encoding.Error, Data.Text.Lazy.Encoding]
+    within: [Parun.Extra.Builder]
+    message: "Use Parun.Extra.Encoding or Parun.Extra.Builder instead."
 
 # Layers. Each layer is a set of namespaces under source/library/, and each
 # rule below names one layer's modules or one edge: the layers a layer may

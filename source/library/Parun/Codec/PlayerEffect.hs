@@ -31,6 +31,7 @@ import qualified Parun.Codec.LoyaltyGrant as LoyaltyGrant
 import qualified Parun.Codec.ManaFilter as ManaFilter
 import qualified Parun.Codec.ManaType as ManaType
 import qualified Parun.Codec.ModifiedRoll as ModifiedRoll
+import qualified Parun.Codec.Neighbor as Neighbor
 import qualified Parun.Codec.PlayAsCopy as PlayAsCopy
 import qualified Parun.Codec.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Codec.PlayerRelation as PlayerRelation
@@ -115,6 +116,8 @@ codec =
           (,)
             <$> Fields.required "matching" DamagePattern.codec fst
             <*> Fields.required "keyword" Keyword.codec snd
+      -- The exception absent is an attack on nobody (Angelic Arbiter).
+      attackBan = Fields.object (Fields.defaulted "except" Nothing (Common.maybe Neighbor.codec) id)
       castBan =
         Fields.object $
           (,)
@@ -175,7 +178,7 @@ codec =
           Arm.nullary "BlocksFromPiles" PlayerEffect.BlocksFromPiles,
           Arm.payload "YouChoose" handedDeclaration (uncurry PlayerEffect.YouChoose) (\x -> case x of PlayerEffect.YouChoose y z -> Just (y, z); _ -> Nothing),
           Arm.nullary "ExilesFoundWhileSearching" PlayerEffect.ExilesFoundWhileSearching,
-          Arm.nullary "CantAttackWithCreatures" PlayerEffect.CantAttackWithCreatures,
+          Arm.payload "CantAttackWithCreatures" attackBan PlayerEffect.CantAttackWithCreatures (\x -> case x of PlayerEffect.CantAttackWithCreatures y -> Just y; _ -> Nothing),
           Arm.payload "CostToAttack" AttackCost.codec PlayerEffect.CostToAttack (\x -> case x of PlayerEffect.CostToAttack y -> Just y; _ -> Nothing),
           Arm.payload "CostToBlock" BlockCost.codec PlayerEffect.CostToBlock (\x -> case x of PlayerEffect.CostToBlock y -> Just y; _ -> Nothing),
           Arm.payload "CantCastMatching" castBan (uncurry PlayerEffect.CantCastMatching) (\x -> case x of PlayerEffect.CantCastMatching y z -> Just (y, z); _ -> Nothing),
