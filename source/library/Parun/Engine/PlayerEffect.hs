@@ -5474,6 +5474,7 @@ paymentReaches which subject = case subject of
   PaymentSubject.Unlocking _ -> False
   PaymentSubject.TurningFaceUp {} -> False
   PaymentSubject.Foretelling _ -> False
+  PaymentSubject.SettingAside _ _ -> False
   PaymentSubject.ForNeither _ _ -> False
 
 -- CR 104.2b / 104.3: does an effect say this player can't win, or can't lose,
@@ -5697,6 +5698,7 @@ spendManaAsThoughForGiven general pid subject gs = case subject of
   PaymentSubject.Unlocking {} -> general
   PaymentSubject.TurningFaceUp {} -> general
   PaymentSubject.Foretelling {} -> general
+  PaymentSubject.SettingAside {} -> general
   PaymentSubject.ForNeither _ _ -> general
 
 -- spendManaAsThoughFor's clauses for a cast of `oid`, `here` being its

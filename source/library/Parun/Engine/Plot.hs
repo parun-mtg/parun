@@ -115,7 +115,7 @@ canPlot snapshot pid oid printed gs =
   Foldable.elem printed (plotCostsOf snapshot pid oid gs)
     && Turn.sorcerySpeedWindow pid gs
     && let (adjustments, cost) = plotCost pid oid printed gs
-           payableWith manaCost = Cost.actionPayableAt (PaymentSubject.ForNeither Nothing ManaNarrowing.none) 0 pid oid cost {Cost.Type.mana = manaCost} gs
+           payableWith manaCost = Cost.actionPayableAt (PaymentSubject.SettingAside oid ManaNarrowing.none) 0 pid oid cost {Cost.Type.mana = manaCost} gs
         in case Cost.Type.mana cost of
              Nothing -> payableWith Nothing
              Just manaCost -> Foldable.any (payableWith . Just) (Cost.totalManas adjustments manaCost)
@@ -194,7 +194,7 @@ plot perform pid oid printed = do
     -- The payment names the card by `oid`, as `before` -- the board its X and
     -- its gates are read against -- knows it.
     announced <- Cost.announceReductions pid oid before cost adjustments
-    paid <- Cost.payAction perform before (PaymentSubject.ForNeither Nothing ManaNarrowing.none) 0 pid oid (Cost.totalWith announced cost)
+    paid <- Cost.payAction perform before (PaymentSubject.SettingAside oid ManaNarrowing.none) 0 pid oid (Cost.totalWith announced cost)
     -- One stamp per arrival: the funnel answers with more than one only for a
     -- melded permanent leaving the battlefield (CR 713.8), and this special
     -- action exiles a card from a hand or a library.
