@@ -3668,6 +3668,14 @@ conditionHolds cands gs =
                in Foldable.foldl' solve unapplied (Graph.stronglyConnComp graph)
          in either byComponent id (settleFrom ordered unapplied)
       inTimestampOrder = List.sortOn (\c -> (gTimestamp c, gEffect c))
+      -- CR 614.12: while an entry loop runs, a clause is asked of the board the
+      -- permanent has yet to enter, and only that permanent is read live with
+      -- its own static abilities, as viewAsEntering has it. The scenario
+      -- cr-614-12-klothys-entering-does-not-count-her-own-symbols-for-riot
+      -- proves the board. The live read, and dropping that permanent's static
+      -- abilities from the rest, are regression fences.
+      board = boardAsEntering gs
+      subjects = Map.keysSet (Scratch.enteringSubjects (GameState.scratch gs))
       answerIn state c = maybe True (\k -> Map.findWithDefault True k state) (gEffect c)
       peerHolds c = answerIn (Map.Lazy.findWithDefault Map.empty (gLowest c) settled) c
       -- `sameLayer` answers a peer whose clause is decided at the asker's own
@@ -3685,8 +3693,11 @@ conditionHolds cands gs =
             through = case clauseReadsThrough clause of
               Just bound -> min lowest bound
               Nothing -> lowest
-            viewOf = viewAdmitting (View.controlGrants gs) (<= through) (filter lives others) gs
-         in Condition.holds viewOf (SourceContext.staticContext viewOf gs (View.controllerOf src gs) src) gs src clause
+            living = filter lives others
+            live = viewAdmitting (View.controlGrants gs) (<= through) living gs
+            beside = viewAdmitting (View.controlGrants board) (<= through) (filter (\c -> Set.notMember (gSource c) subjects) living) board
+            viewOf oid = if Set.member oid subjects then live oid else beside oid
+         in Condition.holds viewOf (SourceContext.staticContext viewOf gs (View.controllerOf src gs) src) board src clause
       -- An asker whose clause the sweep settled takes that answer rather than
       -- reading its peers again: in a layer holding a loop, one applied in
       -- timestamp order need not match a fresh read, and elsewhere the two

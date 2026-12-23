@@ -679,7 +679,8 @@ applyReplacements = applyReplacementsIn Settle.none Nothing Set.empty Set.empty
 --   4. Board membership -- a CARD-AUTHORED count, either in the clause that gates
 --      a row (Parun.Types.PrintedReplacement's, on a permanent's static ability,
 --      and Parun.Types.ActiveReplacement's, on the floating row a resolution
---      installed) or in the amount a rewrite places (the
+--      installed), in a static ability's "as long as" clause
+--      (Projection.conditionHolds), or in the amount a rewrite places (the
 --      EntryRewrite.WithCounters arm below). All of them fold over the
 --      battlefield, which holds the sibling whether or not its abilities function,
 --      so channel 3 does not reach them; and this is the one channel the loop's
