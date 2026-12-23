@@ -19,6 +19,7 @@ import qualified Parun.Engine.CostAdjustments as CostAdjustments.Engine
 import qualified Parun.Engine.Deploy as Deploy
 import qualified Parun.Engine.Earthbend as Earthbend
 import qualified Parun.Engine.Mint as Mint
+import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActOnPermanents as ActOnPermanents
@@ -218,6 +219,7 @@ import qualified Parun.Types.Onset as Onset
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.Optionality as Optionality
+import qualified Parun.Types.OwnPrice as OwnPrice
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame
 import qualified Parun.Types.Parity as Parity
 import qualified Parun.Types.ParityOperand as ParityOperand
@@ -3628,46 +3630,53 @@ madnessCostFor manaCost payload = case payload of
 
 -- CR 702.34a / 702.97a / 702.84a / 702.128a / 702.141a / 702.168a / 702.152a /
 -- 702.180a / 702.187b / 702.56a / 702.119a / 702.94a / 702.138a / 702.196a: the
--- keyword a Modification.GainKeywordAtManaCost names, carrying the [cost] it was
--- priced at. Parun.Engine.Projection supplies the receiving object's mana cost,
--- which a miracle's payload reduces (CR 118.7) and an escape's adds to, and
--- grantedBy bakes a beam me up's unreturnable.
-withCost :: CostKeyword.CostKeyword -> Cost.Cost Keyword.Keyword -> Keyword.Keyword
-withCost keyword cost = case keyword of
-  CostKeyword.Flashback -> Keyword.Flashback cost
-  CostKeyword.Scavenge -> Keyword.Scavenge cost
-  CostKeyword.Unearth -> Keyword.Unearth cost
-  CostKeyword.Embalm -> Keyword.Embalm cost
-  CostKeyword.Encore -> Keyword.Encore cost
-  CostKeyword.Disguise -> Keyword.Disguise cost
-  CostKeyword.Blitz -> Keyword.Blitz cost
-  CostKeyword.Harmonize -> Keyword.Harmonize cost
-  CostKeyword.Mayhem -> Keyword.Mayhem (Just cost)
-  CostKeyword.Replicate -> Keyword.Replicate cost
-  -- CR 702.119a's plain emerge: the victim is any creature.
-  CostKeyword.Emerge -> Keyword.Emerge (Emerge.MkEmerge cost Nothing)
-  -- Aminatou, Veil Piercer's "its mana cost reduced by {4}": a cost, never a
-  -- CR 601.2f reduction (Parun.Engine.CostAdjustments.reducedManaCost).
-  CostKeyword.Miracle reduction -> Keyword.Miracle cost {Cost.mana = fmap (CostAdjustments.Engine.reducedManaCost reduction) (Cost.mana cost)}
-  -- Confession Dial's "plus exile three other cards from your graveyard",
-  -- the component a printed escape cost states: the card itself is on the
-  -- stack from CR 601.2a, so "other" needs no clause.
-  CostKeyword.Escape count ->
-    Keyword.Escape
-      cost
-        { Cost.components =
-            Cost.components cost
-              <> [ CostComponent.MoveCardsFromGraveyard
-                     MoveCardsFromGraveyard.MkMoveCardsFromGraveyard
-                       { MoveCardsFromGraveyard.count = ObjectCount.Exactly (CostAmount.Fixed count),
-                         MoveCardsFromGraveyard.whichCards = Filter.And [],
-                         MoveCardsFromGraveyard.destination = CostDestination.Exile,
-                         MoveCardsFromGraveyard.players = PlayerScope.Related PlayerRelation.You,
-                         MoveCardsFromGraveyard.sharing = Nothing
-                       }
-                 ]
-        }
-  CostKeyword.BeamMeUp unreturnable -> Keyword.BeamMeUp (BeamMeUp.MkBeamMeUp cost unreturnable)
+-- keyword a Modification.GainKeywordAtManaCost names, its [cost] priced off the
+-- receiving object: its mana cost, which a miracle's payload reduces (CR 118.7)
+-- and an escape's adds to, or its mana value, which is 0 rather than unpayable
+-- with no mana cost (CR 202.3a) and announces no {X} (CR 107.3c). grantedBy
+-- bakes a beam me up's unreturnable. Nothing is a caller asking only which
+-- keyword this is.
+withCost :: CostKeyword.CostKeyword -> Maybe PC.ProjectedCharacteristics -> Keyword.Keyword
+withCost keyword receiver =
+  let stating mana = Cost.MkCost {Cost.mana = mana, Cost.components = []}
+      cost = stating (PC.manaCost =<< receiver)
+      generic n = ManaCost.MkManaCost (if n > 0 then [ManaSymbol.Generic (Integer.toNaturalSaturating n)] else [])
+   in case keyword of
+        CostKeyword.Flashback -> Keyword.Flashback cost
+        CostKeyword.Scavenge -> Keyword.Scavenge cost
+        CostKeyword.Unearth -> Keyword.Unearth cost
+        CostKeyword.Embalm -> Keyword.Embalm cost
+        CostKeyword.Encore OwnPrice.ManaCost -> Keyword.Encore cost
+        CostKeyword.Encore OwnPrice.ManaValue -> Keyword.Encore (stating (fmap generic (PC.manaValue =<< receiver)))
+        CostKeyword.Disguise -> Keyword.Disguise cost
+        CostKeyword.Blitz -> Keyword.Blitz cost
+        CostKeyword.Harmonize -> Keyword.Harmonize cost
+        CostKeyword.Mayhem -> Keyword.Mayhem (Just cost)
+        CostKeyword.Replicate -> Keyword.Replicate cost
+        -- CR 702.119a's plain emerge: the victim is any creature.
+        CostKeyword.Emerge -> Keyword.Emerge (Emerge.MkEmerge cost Nothing)
+        -- Aminatou, Veil Piercer's "its mana cost reduced by {4}": a cost, never a
+        -- CR 601.2f reduction (Parun.Engine.CostAdjustments.reducedManaCost).
+        CostKeyword.Miracle reduction -> Keyword.Miracle cost {Cost.mana = fmap (CostAdjustments.Engine.reducedManaCost reduction) (Cost.mana cost)}
+        -- Confession Dial's "plus exile three other cards from your graveyard",
+        -- the component a printed escape cost states: the card itself is on the
+        -- stack from CR 601.2a, so "other" needs no clause.
+        CostKeyword.Escape count ->
+          Keyword.Escape
+            cost
+              { Cost.components =
+                  Cost.components cost
+                    <> [ CostComponent.MoveCardsFromGraveyard
+                           MoveCardsFromGraveyard.MkMoveCardsFromGraveyard
+                             { MoveCardsFromGraveyard.count = ObjectCount.Exactly (CostAmount.Fixed count),
+                               MoveCardsFromGraveyard.whichCards = Filter.And [],
+                               MoveCardsFromGraveyard.destination = CostDestination.Exile,
+                               MoveCardsFromGraveyard.players = PlayerScope.Related PlayerRelation.You,
+                               MoveCardsFromGraveyard.sharing = Nothing
+                             }
+                       ]
+              }
+        CostKeyword.BeamMeUp unreturnable -> Keyword.BeamMeUp (BeamMeUp.MkBeamMeUp cost unreturnable)
 
 -- CR 702.102a: does this card's keyword set let both halves be cast as one fused
 -- split spell? Its one reader is Parun.Engine.Cast.fusedFaceOf, which asks it of

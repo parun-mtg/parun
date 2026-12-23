@@ -4625,7 +4625,7 @@ modificationFilters amounts modification = case modification of
     CostKeyword.Scavenge -> []
     CostKeyword.Unearth -> []
     CostKeyword.Embalm -> []
-    CostKeyword.Encore -> []
+    CostKeyword.Encore _ -> []
     CostKeyword.Disguise -> []
     CostKeyword.Blitz -> []
     CostKeyword.Harmonize -> []
