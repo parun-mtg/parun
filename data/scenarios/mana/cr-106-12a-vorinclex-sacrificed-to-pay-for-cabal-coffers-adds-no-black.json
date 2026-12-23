@@ -1,0 +1,92 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ashnod's Altar",
+            "label": "ashnods"
+          },
+          {
+            "card": "Cabal Coffers",
+            "label": "cabal"
+          },
+          {
+            "card": "Vorinclex, Voice of Hunger",
+            "label": "vorinclex"
+          },
+          {
+            "card": "Swamp",
+            "label": "swamp",
+            "tapped": true
+          },
+          {
+            "card": "Swamp",
+            "label": "swamp2",
+            "tapped": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Hymn to Tourach",
+            "label": "hymn"
+          },
+          {
+            "card": "Phyrexian Altar",
+            "label": "phyrexian"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 106.12a / 605.3a Vorinclex, Voice of Hunger sacrificed to pay for Cabal Coffers adds no {B} as it is tapped",
+  "note": "The Swamps are tapped, so Coffers makes the two they count: Hymn to Tourach is offered and Highway Robber is not.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $hymn",
+            "ActivateManaAbility $ashnods",
+            "ActivateManaAbility $cabal"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ashnod's Altar",
+            "label": "ashnods"
+          },
+          {
+            "card": "Izzet Signet",
+            "label": "izzet"
+          },
+          {
+            "card": "Kinnan, Bonder Prodigy",
+            "label": "kinnan"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Thran Dynamo",
+            "label": "thran"
+          },
+          {
+            "card": "Phyrexian Altar",
+            "label": "phyrexian"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 106.12a / 605.3a Kinnan, Bonder Prodigy sacrificed to pay for Izzet Signet adds nothing as it is tapped",
+  "note": "Ashnod's Altar makes {C}{C}, one of which the Signet turns into {U}{R}: three mana, so Phyrexian Altar is offered and Thran Dynamo is not.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $phyrexian",
+            "ActivateManaAbility $ashnods",
+            "ActivateManaAbility $izzet"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
