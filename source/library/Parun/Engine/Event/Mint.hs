@@ -307,12 +307,11 @@ placeDiverted oid zone position = do
 -- `orGraveyard` could not exile its count, never entered, so it is removed --
 -- as is one that became an Aura with nothing to enchant, which CR 303.4g's last
 -- sentence says "isn't created".
--- Not implemented: putting a refused token or conjured card into its owner's
--- graveyard, which only a "put into a graveyard from anywhere" trigger could
--- tell apart -- no card in data/cards/ creates or conjures a card carrying
--- either row (grep "PayToEnter" and "orGraveyard", 2026-12-18), and Heart
--- of Yavimaya copied by a token-copy effect would refute that. A minted
--- Frankenstein's Monster cannot: CR 107.3m makes its X 0, and exiling zero cards
--- never falls short.
+-- A refused token (Astral Dragon's copy of Heart of Yavimaya) never passes
+-- through its owner's graveyard, where it would cease to exist (CR 704.5d).
+-- Nothing in data/cards/ could tell: each ability reading what is "put into a
+-- graveyard from anywhere" reads a card or its own source. No card there
+-- conjures onto the battlefield a card carrying either row, which would stay in
+-- the graveyard.
 unmake :: ObjectId.ObjectId -> Game.Type.Game ()
 unmake oid = State.modify' (Game.deleteObject oid)

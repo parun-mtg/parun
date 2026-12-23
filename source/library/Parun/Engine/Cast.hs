@@ -5752,11 +5752,11 @@ castProposed perform offerSpending pid oid sid printedFace castFrom preparedFor 
                           -- total cost" word for word.
                           --
                           -- AHEAD of CR 702.51b's substitution in the composition:
-                          -- both reduce the same total, and no printing states
-                          -- assist beside convoke, delve or improvise (Scryfall
-                          -- keyword:assist, 2026-09-20, sixteen cards, none of them
-                          -- also stating one of the three), so no card can tell the
-                          -- two orders apart.
+                          -- convoke, delve and improvise are ways the caster pays,
+                          -- and the chosen player pays before the caster begins to.
+                          -- data/scenarios/cost's
+                          -- cr-702-132a-the-chosen-player-pays-before-teval-s-delve-covers-the-rest
+                          -- proves it.
                           assist <- Cost.offerAssist perform (PaymentSubject.Casting sid chosenNarrowing) pid sid paidCost
                           let assisting c = do
                                 assisted <- maybe (pure c) (\(h, _) -> Cost.payAssist h (PaymentSubject.Casting sid chosenNarrowing) sid c) assist

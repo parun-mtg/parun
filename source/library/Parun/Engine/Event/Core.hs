@@ -1660,8 +1660,9 @@ apply settle batch applied batchPrevented candidate event =
       -- paid, and the ones not yet moved are read off Scratch.enteringPending.
       -- Where no set does, the rule forbids every answer; it says nothing more,
       -- and the whole offer stands. A token batch's siblings are materialized
-      -- together and not read: no token-making card in data/cards/ copies a card
-      -- carrying this row (see `unmake`).
+      -- together and not read: copies of one card carrying this row (Astral
+      -- Dragon's of Heart of Yavimaya) make one demand, so no choice for one
+      -- starves another that a different choice would have left able to pay.
       --
       -- CR 118.3: too few candidates is no payment at all, not a partial one.
       -- CR 614.13a: the object entering and its siblings are not candidates, the
@@ -5268,15 +5269,12 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
               --
               -- Gated on the SETTLED destination rather than the requested one,
               -- so a CR 616.1 rewrite that redirects the move decides this too
-              -- (CR 614.6: the modified event is what happens). No pool board
-              -- makes the two differ: a redirect naming the battlefield
-              -- (synthetic-entry-interdiction's) is asked in the entry loop
-              -- instead, which unmakes the entry and moves the card afresh
-              -- (EntryRefusal.Diverted). The other direction is unreached too -- no
-              -- ReplacementEffect.ZoneChangeR in data/cards/ names the
-              -- battlefield as its own destination, and the one RULES-based
-              -- redirect in this funnel, rule 903.9b's CommandZone.offerCommandZone,
-              -- answers Zone.Command.
+              -- (CR 614.6: the modified event is what happens). Unproven: a
+              -- redirect watching the battlefield (synthetic-entry-interdiction's)
+              -- is asked in the entry loop instead, which unmakes the entry and
+              -- moves the card afresh (EntryRefusal.Diverted), and one onto it
+              -- (Loxodon Smiter's) replaces a discard, which names no controller,
+              -- so its owner is the default either way.
               --
               -- CR 400.7: Object.newIncarnation is the whole forgetting -- the
               -- entry controller (CR 110.2), the as-enters choices (CR 614.1c),
@@ -5482,10 +5480,10 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
                     -- up card, and an effect that names the rider on a move
                     -- somewhere else says something no rule reads.
                     --
-                    -- Nothing observes either gate today: the pool's one
-                    -- face-down exile names exile, and no replacement redirects
-                    -- it. Both are regression fences rather than proven
-                    -- behaviour -- dropping them leaves the suite green.
+                    -- Both gates are regression fences rather than proven
+                    -- behaviour: Yawgmoth's Testament sending Parallel Thoughts'
+                    -- pile to a library reaches them, but dropping them leaves
+                    -- the suite green.
                     Object.exiledFaceDown = concealed && dest == requestedDest && dest == Zone.Exile,
                     -- CR 406.3 / 607.2a: the player the instruction told to
                     -- exile it (Holder.Exiler), gated as `exiledFaceDown` is.
@@ -6124,9 +6122,9 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
               --
               -- Ungated on the settled destination, which is CR 701.24c and CR
               -- 701.24d rather than a shortcut: the library is shuffled even when
-              -- the object is not in it. Unreachable today in any case -- no row
-              -- in data/cards/ watches a destination another row has already
-              -- moved into a library.
+              -- the object is not in it. data/scenarios/commander's
+              -- cr-701-24c-darksteel-colossus-put-into-the-command-zone-still-has-its-library-shuffled
+              -- proves it, CR 903.9b moving the card on.
               --
               -- The OWNER's library, CR 400.3: every zone this funnel places into
               -- is keyed by owner, and `pid` is the id placeObject was handed.

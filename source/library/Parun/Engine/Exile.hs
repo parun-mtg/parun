@@ -49,8 +49,9 @@ import qualified Parun.Types.PlayerId as PlayerId
 -- and the stamp has the same lifetime -- it is per-incarnation state, so CR
 -- 400.7's fresh incarnation on the way out clears it at the same moment the rule
 -- ends the permission. That rule's OTHER ending -- the card becoming part of a
--- pile of cards that are shuffled -- has nothing to end: pileOf below builds the
--- piles, and no card in `data/cards/` shuffles one.
+-- pile of cards that are shuffled -- has nothing to end: a card that shuffles
+-- such a pile (Parallel Thoughts, Ghastly Conscription) does so in the
+-- resolution that exiles it, and none grants a look at it first.
 --
 -- Object.exileLookers is rule 406.3's OTHER grant, the one an instruction makes
 -- -- "once a player is allowed to look at a card exiled face down, that player

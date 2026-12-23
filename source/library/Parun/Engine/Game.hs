@@ -2394,10 +2394,8 @@ mergeComponentsOf :: Source.Source -> Seq.Seq PrintingId.PrintingId
 mergeComponentsOf source = case source of
   Source.OfMerge components -> fmap (printingOfComponent . ShownComponent.component) (Seq.fromList (NonEmpty.toList components))
   Source.OfMeld _ -> Seq.empty
-  -- No copy of a card parun mints is on the battlefield to be merged INTO: CR
-  -- 723.3c's stays in exile, and CR 707.12's producers in data/cards/ copy
-  -- instant and sorcery cards alone. A card offering a copy of a PERMANENT card
-  -- would refute that. Parun.Engine.Event.Merge.mergeComponents' own arm for it.
+  -- No copy of a card parun mints is on the battlefield to be merged INTO, as
+  -- Parun.Engine.Event.Merge.mergeComponents' own arm for it says.
   Source.OfCardCopy _ -> Seq.empty
   Source.OfCard _ -> Seq.empty
   Source.OfToken _ -> Seq.empty

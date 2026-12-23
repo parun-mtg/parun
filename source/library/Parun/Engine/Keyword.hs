@@ -2891,9 +2891,9 @@ numberOf keyword = case keyword of
 -- | CR 702.1: whether a card lending its activated abilities, and its
 -- triggered ones where `triggered`, lends an ability of this keyword. One
 -- that functions only in a hand or a graveyard counts (CR 113.6), though
--- nothing is minted for it. Unproven: no Filter in data/cards/ names such a
--- keyword (`jq` over HasKeyword and HasKeywordFamily, 2026-11-13); "creature
--- with cycling" would.
+-- nothing is minted for it: the scenario
+-- abandoned-sarcophagus-exiles-koh-the-face-stealer-with-borrowed-cycling proves
+-- it for a hand.
 lends :: Bool -> Keyword.Keyword -> Natural.Type.Natural -> Bool
 lends triggered keyword count =
   let expansion = expansionOf keyword
