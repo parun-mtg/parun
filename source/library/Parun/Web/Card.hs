@@ -988,9 +988,9 @@ data Reading = MkReading
   }
   deriving (Eq, Show)
 
--- | The view the sheet shows: the one picked while a side has it, else rendered where a side's
--- abilities have changed and the renderer words them, or no side has Oracle
--- text, else the Oracle text.
+-- | The view the sheet shows: the one picked, while a side has it; else
+-- rendered, where a side's abilities have changed and the renderer words them
+-- or no side has Oracle text; else the Oracle text.
 viewOf :: Reading -> Side.View
 viewOf reading = Maybe.fromMaybe (if Foldable.elem Side.MkRendered (fmap Side.opening (sides reading)) then Side.MkRendered else Side.MkOracle) (Monad.mfilter (\v -> Foldable.elem v (views (sides reading))) (choice reading))
 
