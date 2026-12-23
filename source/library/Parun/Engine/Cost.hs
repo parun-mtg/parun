@@ -7402,16 +7402,16 @@ groupActivations activations =
           ManaActivation.reversible = Foldable.all ManaActivation.reversible activations
         }
 
--- CR 724.7: the positions of the activations none of whose mana `spent` or a
--- later used activation took. Read newest first, since mana pays only for an
--- activation that finished later; where two equal units could have paid, the
--- newer is taken to have.
+-- CR 724.7: the positions of the activations none of whose mana is in `spent`,
+-- read newest first: where two equal units could have paid, the newer is taken
+-- to have. One whose mana paid for another activation is among them, and
+-- `reverseAmong` keeps it for as long as that one stands (CR 734.1's "unless").
 idleActivations :: [ManaUnit.ManaUnit] -> [ManaActivation.ManaActivation] -> Set.Set Int
 idleActivations spent activated =
   let step (i, activation) (wanted, idle) =
         let (used, left) = Foldable.foldl' takeWanted (False, wanted) (ManaActivation.added activation)
             takeWanted (found, units) unit = maybe (found, units) ((,) True) (takeUnit units unit)
-         in if used then (left <> ManaActivation.spent activation, idle) else (wanted, Set.insert i idle)
+         in if used then (left, idle) else (wanted, Set.insert i idle)
    in snd (Foldable.foldr step (spent, Set.empty) (zip [0 ..] activated))
 
 -- `held` less one `unit`, or Nothing where it holds none.
@@ -8993,11 +8993,13 @@ payManaWindowThen perform inFlight record subject spending pid paidFor substitut
             pure (True, extra, chosenLife, shutWindow {ManaWindow.payment = Just ManaPayment.MkManaPayment {ManaPayment.units = Mana.Type.unwrap spent, ManaPayment.cost = residual, ManaPayment.spending = residualSpending, ManaPayment.clauses = clauses}})
       -- CR 724.7: under Decide.landManaOnly an activation whose mana went unspent
       -- was not allowed, so it is taken back; the pool left beside `spent` is the
-      -- answer. The outermost window asks it for those nested in it, whose mana
-      -- may pay there. One spent in part stands with the rest of its mana
+      -- answer. The outermost window asks it for those nested in it, so that no
+      -- nested one hands back a stretch it undid; a fence, no test telling the two
+      -- apart. One spent in part stands with the rest of its mana
       -- (docs/decisions/what-word-of-command-leaves-of-mana-spent-in-part.md).
       -- The scenarios
-      -- cr-724-7-word-of-command-takes-back-a-land-whose-mana-the-cost-leaves and
+      -- cr-724-7-word-of-command-takes-back-a-land-whose-mana-the-cost-leaves,
+      -- cr-724-7-word-of-command-takes-back-a-land-another-lands-mana-ability-leaves and
       -- cr-724-7-word-of-command-keeps-a-land-tapped-for-another-lands-mana-ability
       -- prove it.
       takingBackIdle closed shutWindow spent left = do
