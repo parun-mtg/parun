@@ -3456,6 +3456,8 @@ castSpellWith perform timed offered offerAdmits applied widened pid oid name fac
           -- per-incarnation state, so this line is the only point where the
           -- permanent the copy was minted for is still nameable.
           preparedFor = Game.lookupObject oid before >>= Object.preparedCopyOf
+          -- The proposal board's reads, shared by the narrowings below.
+          MkProposalReads proposedHere proposedSpell proposedRows = proposalReads pid oid proposed
           -- Read off the PROPOSED state, so a face-down cast is priced at CR
           -- 702.37a's {3} rather than at the card's own mana cost -- the same
           -- candidate list `castable` gated the offer on.
@@ -3480,9 +3482,7 @@ castSpellWith perform timed offered offerAdmits applied widened pid oid name fac
           -- The increase the card's own permission states is no part of a
           -- candidate: castProposed charges it to a cast made under that
           -- permission alone (Cost.permissionCostChanges).
-          taxed = Commander.taxCandidates pid oid before
-          -- The proposal board's reads, shared by the narrowings below.
-          MkProposalReads proposedHere proposedSpell proposedRows = proposalReads pid oid proposed
+          taxed = Cost.plusCommanderTax proposedSpell pid oid proposed
           -- CR 601.2b's candidates, each still carrying the keyword ability
           -- that offered it (Cost.candidateCostsFor). The tag is what CR
           -- 702.34a's "if the flashback cost was paid" is asked of once the
