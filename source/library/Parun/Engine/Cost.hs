@@ -6423,9 +6423,10 @@ canPaySomeCompletionGiven slots subject spending costClauses sources board pid o
       totals = Foldable.concatMap fst completed
       owesLife = lifeOwedBy pid oid gs (Cost.components stated) > 0 || Foldable.any ((> 0) . snd) completed || Mana.sourcePayingLife sources
       sweeping state = let (pcs, off) = Projection.projectBoard state in Mana.supplySourcesGiven (stackedManaActivations (manaActivationsGiven (PlayerEffect.applying pid state))) (Projection.controlGrants state) pcs off pid state
-      -- Delve reads the graveyard a sacrifice for mana would first fill.
+      -- Delve reads the graveyard a sacrifice for mana would first fill, with a
+      -- card and no token (CR 111.7).
       helped = Foldable.or $ do
-        board_ <- [gs, Foldable.foldl' (movedToGraveyard pid) gs (take 1 (Set.toList (Mana.takeable sources)))]
+        board_ <- [gs, Foldable.foldl' (movedToGraveyard pid) gs (take 1 (Set.toList (arriving sources pid gs)))]
         fmap (offersSubstitutes . substitute (asItStands board_)) totals
       laterOn (state, from) =
         canPaySomeCompletionOn True slots subject spending (Mana.costClausesFor spending (Mana.sourceClauses from) pid subject state) from (Snapshot.onDemand state) pid oid total_ substitute fixed state

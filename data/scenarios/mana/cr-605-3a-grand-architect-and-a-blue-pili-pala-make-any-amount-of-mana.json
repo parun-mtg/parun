@@ -25,12 +25,12 @@
             "label": "hymn"
           },
           {
-            "card": "Fusion Elemental",
-            "label": "fusion"
+            "card": "Progenitus",
+            "label": "progenitus"
           },
           {
-            "card": "Scion of Ugin",
-            "label": "scion"
+            "card": "Kozilek, Butcher of Truth",
+            "label": "kozilek"
           }
         ],
         "library": [
@@ -71,7 +71,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 605.3a Grand Architect and a blue Pili-Pala make any amount of mana",
-  "note": "The Architect taps Pili-Pala for the {C}{C} that untaps it, each round adding one mana of any color. The Architect itself starts tapped, and the Island is tapped to turn Pili-Pala blue. No spell here costs over six, since a dearer one takes far longer to find payment for: see #14960.",
+  "note": "The Architect taps Pili-Pala for the {C}{C} that untaps it, each round adding one mana of any color. The Architect itself starts tapped, and the Island is tapped to turn Pili-Pala blue.",
   "timeline": [
     {
       "do": {
@@ -98,8 +98,8 @@
           "is": [
             "Pass",
             "Cast $hymn",
-            "Cast $fusion",
-            "Cast $scion",
+            "Cast $progenitus",
+            "Cast $kozilek",
             "Activate $arch",
             "ActivateManaAbility $arch",
             "ActivateManaAbility $pili"
