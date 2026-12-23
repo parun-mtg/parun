@@ -764,8 +764,7 @@ spellLine cardType supertypes subtypes =
 instantLine :: TypeLine.TypeLine
 instantLine = spellLine CardType.Instant Set.empty []
 
--- "You draw this many cards" -- the smallest payload an ability can carry, used
--- below only so that two abilities can be told apart by their effect.
+-- "You draw this many cards" -- the smallest payload an ability can carry.
 youDraw :: Integer -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
 youDraw n = Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Literal n) Nothing Nothing Nothing)
 
@@ -9984,6 +9983,21 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
           (cardResolutionEffects (S.combinedFace soulfireEruption))
       )
       [Zone.Exile]
+  -- cardCarrierEffects' two grant limbs, one Aura each: neither prints an effect
+  -- of its own, so the quoted ability's is all there is to find.
+  Spec.it s "CR 613.1f the sweep reaches a granted triggered ability's effect" $ do
+    sixthSense <- S.printingOf s registry "Sixth Sense"
+    Spec.assertEqWith s "the granted trigger's draw is swept" (cardCarrierEffects (S.combinedFace sixthSense)) [youDraw 1]
+  Spec.it s "CR 613.1f the sweep reaches a granted activated ability's effect" $ do
+    hermeticStudy <- S.printingOf s registry "Hermetic Study"
+    Spec.assertEqWith
+      s
+      "the granted activation's damage is swept"
+      ( do
+          Effect.DealDamage dealt <- cardCarrierEffects (S.combinedFace hermeticStudy)
+          fmap DamagePart.quantity (Foldable.toList (DealDamage.parts dealt))
+      )
+      [Quantity.Type.Literal 1]
   -- ONE sweep over the whole reserved set, replacing the five per-name
   -- cases this grew out of. Those five each filtered on
   -- Card.allTargetSlots, so they saw a card's spell modes and enchant slot
