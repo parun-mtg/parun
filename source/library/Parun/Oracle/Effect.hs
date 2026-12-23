@@ -675,31 +675,30 @@ baseForm phrase =
         pure bare
    in fmap (<> object) (Maybe.listToMaybe stem)
 
--- | "For each color, [instruction]": one move per color (CR 105.1), each of
--- its own slot, the slots alike but for the color their filters add (Rogues'
+-- | "For each color, [instruction]": one move over a slot per color (CR 105.1,
+-- 608.2f), the slots alike but for the color their filters add (Rogues'
 -- Gallery).
 perColor :: Target.Context -> Clause.Clause Card.Card Continuous.Ability -> [(Text.Text, [SlotName.SlotName])]
 perColor context c =
   let colorless (color, slot) = case TargetSlot.filter slot of
         Just (Filter.Type.And [base, Filter.Type.HasColor color']) | color' == color -> Just base
         _ -> Nothing
+      slotNamed ref = case ref of
+        ObjectRef.InSlot slot -> Just slot
+        _ -> Nothing
    in do
         Monad.guard (Maybe.isNothing (Clause.payGate c) && Clause.optionality c == Optionality.Mandatory)
-        let moves = do
-              Effect.MoveToZone m <- Foldable.toList (Clause.effects c)
-              ObjectRef.InSlot s <- [MoveToZone.ref m]
-              pure (s, m)
-        Monad.guard (Foldable.length moves == Seq.length (Clause.effects c))
-        (s, m) <- take 1 moves
-        slots <- Maybe.maybeToList (traverse ((\x -> Map.lookup x (Target.slots context)) . fst) moves)
+        [Effect.MoveToZone m] <- [Foldable.toList (Clause.effects c)]
+        ObjectRef.AllOf refs <- [MoveToZone.ref m]
+        s : others <- Maybe.maybeToList (traverse slotNamed (NonEmpty.toList refs))
+        slots <- Maybe.maybeToList (traverse (\x -> Map.lookup x (Target.slots context)) (s : others))
         first <- take 1 slots
         bases <- Maybe.maybeToList (traverse colorless (zip [minBound ..] slots))
         base <- take 1 bases
         Monad.guard (Foldable.length slots == Foldable.length [minBound .. maxBound :: Color.Color] && Foldable.all (== base) bases)
         Monad.guard (Foldable.all (\slot -> slot {TargetSlot.filter = Nothing} == first {TargetSlot.filter = Nothing}) slots)
-        Monad.guard (Foldable.all (\(s', m') -> m' == m {MoveToZone.ref = ObjectRef.InSlot s'}) moves)
         let context' = context {Target.slots = Map.insert s first {TargetSlot.filter = Just base} (Target.slots context)}
-        predicates <- instructions context' [Effect.MoveToZone m]
+        predicates <- instructions context' [Effect.MoveToZone m {MoveToZone.ref = ObjectRef.InSlot s}]
         (text, ms) <- joined context' (Foldable.foldr addedTogether [] predicates)
         reference <- Target.object context' Target.All (ObjectRef.InSlot s)
         -- The color qualifies the noun, ahead of the zone it is found in.
@@ -707,7 +706,7 @@ perColor context c =
         let (noun, zone) = Text.Extra.breakOn (Text.pack " from ") (Target.wording reference)
             text' = Text.Extra.replace wording (noun <> Text.pack " of that color" <> zone) text
         Monad.guard (text' /= text)
-        [(Text.pack "For each color, " <> lowered context text', ms <> fmap fst (drop 1 moves))]
+        [(Text.pack "For each color, " <> lowered context text', ms <> others)]
 
 -- | A condition a clause's instructions wait on, and whether its words name
 -- the source, which the instructions then call "it": "this spell was kicked"

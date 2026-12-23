@@ -257,42 +257,41 @@
                         "type": "MoveToZone",
                         "value": {
                           "ref": {
-                            "type": "InSlot",
-                            "value": "self"
-                          },
-                          "zone": "Exile"
-                        }
-                      },
-                      {
-                        "type": "MoveToZone",
-                        "value": {
-                          "ref": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "Or",
+                            "type": "AllOf",
+                            "value": [
+                              {
+                                "type": "InSlot",
+                                "value": "self"
+                              },
+                              {
+                                "type": "EachMatching",
+                                "value": {
+                                  "type": "And",
                                   "value": [
                                     {
-                                      "type": "HasCardType",
-                                      "value": "Artifact"
+                                      "type": "Or",
+                                      "value": [
+                                        {
+                                          "type": "HasCardType",
+                                          "value": "Artifact"
+                                        },
+                                        {
+                                          "type": "HasCardType",
+                                          "value": "Creature"
+                                        }
+                                      ]
                                     },
                                     {
-                                      "type": "HasCardType",
-                                      "value": "Creature"
+                                      "type": "HeldBy",
+                                      "value": {
+                                        "holder": "Controller",
+                                        "relation": "Opponent"
+                                      }
                                     }
                                   ]
-                                },
-                                {
-                                  "type": "HeldBy",
-                                  "value": {
-                                    "holder": "Controller",
-                                    "relation": "Opponent"
-                                  }
                                 }
-                              ]
-                            }
+                              }
+                            ]
                           },
                           "zone": "Exile"
                         }
