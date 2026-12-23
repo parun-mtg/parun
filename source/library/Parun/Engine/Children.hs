@@ -2516,6 +2516,7 @@ costAmountChildren :: (Applicative f) => CostChildren keyword f -> CostAmount.Co
 costAmountChildren c amount = case amount of
   CostAmount.Fixed _ -> pure amount
   CostAmount.Announced announced -> CostAmount.Announced <$> costSlot c announced
+  CostAmount.PlayerCount _ -> pure amount
 
 -- | How many objects a component takes: only an exact amount holds a child.
 objectCountChildren :: (Applicative f) => CostChildren keyword f -> ObjectCount.ObjectCount -> f ObjectCount.ObjectCount

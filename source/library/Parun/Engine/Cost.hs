@@ -2549,6 +2549,7 @@ plus base extra =
 -- part, as the total cost is determined: the named object's mana cost through
 -- the projection (CR 707.2), any {X} in it 0 (CR 107.3h). An object with no
 -- mana cost (CR 202.1b), or no host to name, leaves the cost unpayable.
+-- Every other amount read off the board is fixed first (`withPlayerCounts`).
 --
 -- One cost per card the cost's MoveCardsFromGraveyard component could move,
 -- where a PayManaCostOf names that card (Back from the Brink): CR 601.2f totals
@@ -2562,8 +2563,9 @@ plus base extra =
 -- exactly one card, answered unpayable here; Parun.AbilitySlotLintSpec's
 -- movedManaCostOffends keeps it out of card data.
 withManaCostsOf :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword -> [Cost.Cost Keyword.Type.Keyword]
-withManaCostsOf pid srcId gs cost =
-  let named = do
+withManaCostsOf pid srcId gs printed =
+  let cost = withPlayerCounts pid gs printed
+      named = do
         CostComponent.PayManaCostOf source <- Cost.components cost
         pure source
       kept = filter (\component -> case component of CostComponent.PayManaCostOf _ -> False; _ -> True) (Cost.components cost)
@@ -2598,6 +2600,21 @@ withManaCostsOf pid srcId gs cost =
    in do
         (components, moved) <- choices
         pure (Foldable.foldl' (\summed source -> plus summed Cost.MkCost {Cost.mana = manaOf moved source, Cost.components = []}) cost {Cost.components = components} named)
+
+-- CR 601.2f / 102.3: each amount counting players fixed to how many there are
+-- as the total cost is determined; one who has left the game isn't counted (CR
+-- 800.4a). The scenarios named for Araumi of the Dead Tide are the proof.
+--
+-- Unprinted: such an amount anywhere but in an activation cost of an ability
+-- that isn't a mana ability, unpayable here as it is never fixed;
+-- Parun.AbilitySlotLintSpec's playerCountOffends keeps it out of card data.
+withPlayerCounts :: PlayerId.PlayerId -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
+withPlayerCounts pid gs cost =
+  let fixed amount = case amount of
+        CostAmount.PlayerCount relation -> maybe amount (CostAmount.Fixed . Natural.length) (Players.related (Just pid) gs relation)
+        CostAmount.Fixed _ -> amount
+        CostAmount.Announced _ -> amount
+   in cost {Cost.components = fmap (Identity.runIdentity . CostAmount.Engine.traverseAmount (Identity.Identity . fixed)) (Cost.components cost)}
 
 -- CR 101.4's "Then the actions happen simultaneously" for one player's several
 -- CR 118.12 payments: `plus` over them, with every fixed life payment summed
@@ -2717,6 +2734,7 @@ amountMana :: CostAmount.CostAmount -> Maybe ManaCost.ManaCost
 amountMana amount = case amount of
   CostAmount.Fixed n -> Just (ManaCost.MkManaCost (Monad.guard (n > 0) *> [ManaSymbol.Generic n]))
   CostAmount.Announced _ -> Nothing
+  CostAmount.PlayerCount _ -> Nothing
 
 -- CR 601.2b: the variables OTHER than X this cost's components leave to be
 -- announced, in the order the components name them -- March of Wretched
@@ -2776,11 +2794,13 @@ announcingFor cost subject = case subject of
   PaymentSubject.Foretelling _ -> subject
 
 -- Does this component still carry ANY unannounced amount, X or another
--- variable? Such a component names nothing to pay yet (`payableAnnounced`).
+-- variable, or an unfixed count of players? Such a component names nothing to
+-- pay yet (`payableAnnounced`).
 componentUnannounced :: CostComponent.CostComponent Keyword.Type.Keyword -> Bool
 componentUnannounced =
   let isAnnounced amount = case amount of
         CostAmount.Announced _ -> True
+        CostAmount.PlayerCount _ -> True
         CostAmount.Fixed _ -> False
    in Monoid.getAny . Const.getConst . CostAmount.Engine.traverseAmount (Const.Const . Monoid.Any . isAnnounced)
 
@@ -3865,6 +3885,7 @@ tallyShareGiven tally viewOf candidate =
 exileTotalling :: ManaAbilityPerformer.ManaAbilityPerformer -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> ExileCardsTotalling.ExileCardsTotalling Keyword.Type.Keyword -> Game.Type.Game (Maybe (Set.Set ObjectId.ObjectId, [ObjectId.ObjectId]))
 exileTotalling perform slots pid oid exile@(ExileCardsTotalling.MkExileCardsTotalling amount comparison fewest tally _ _) = case amount of
   CostAmount.Announced _ -> pure Nothing
+  CostAmount.PlayerCount _ -> pure Nothing
   CostAmount.Fixed n -> do
     gs <- State.get
     let candidates = totallingCandidates slots pid oid exile gs
@@ -4461,7 +4482,7 @@ claimOfGiven board slots pid oid component gs =
                 then claim (ClaimAxis.Removal Zone.Battlefield) (Set.fromList candidates) n
                 else grouped (ClaimAxis.Removal Zone.Battlefield) Selection.KeptApart n (Target.objectDiffering axes gs) candidates
         -- Nothing until CR 601.2b fixes the count.
-        CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Announced _)) _ _) -> Nothing
+        CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly _) _ _) -> Nothing
         -- Nothing, the whole-hand discard's reason below: every matching
         -- permanent, none included, so it spends nothing another component
         -- could run short of. A FENCE: Soulblast states no other component
@@ -4486,7 +4507,7 @@ claimOfGiven board slots pid oid component gs =
                 Just trait -> grouped (ClaimAxis.Removal Zone.Hand) Selection.SharingOne n (\candidate -> Just (sharedValuesOf trait candidate gs)) candidates
                 Nothing -> claim (ClaimAxis.Removal Zone.Hand) (Set.fromList candidates) n
         -- Nothing until CR 601.2b fixes the count, Sacrifice's posture.
-        CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Announced _)) _ _ _) -> Nothing
+        CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly _) _ _ _) -> Nothing
         -- Nothing: a whole-hand discard is paid by whatever the hand
         -- holds, an empty one included, so it spends nothing another component
         -- could run short of. A FENCE: Slate of Ancestry states no other
@@ -4514,7 +4535,7 @@ claimOfGiven board slots pid oid component gs =
         CostComponent.MoveCardsFromHand (MoveCardsFromHand.MkMoveCardsFromHand (CostAmount.Fixed n) criterion _) ->
           claim (ClaimAxis.Removal Zone.Hand) (Set.fromList (moveFromHandCandidates slots pid oid criterion gs)) n
         -- Nothing until CR 601.2b fixes the count, Sacrifice's arm.
-        CostComponent.MoveCardsFromHand (MoveCardsFromHand.MkMoveCardsFromHand (CostAmount.Announced _) _ _) -> Nothing
+        CostComponent.MoveCardsFromHand _ -> Nothing
         -- One selection of `n` sharing an owner where they come from a single
         -- graveyard (CR 400.3), DiscardCards' grouping: two of Jötun Grunt's
         -- repetitions cannot both draw on a graveyard holding three cards.
@@ -4524,7 +4545,7 @@ claimOfGiven board slots pid oid component gs =
                 Just trait -> grouped (ClaimAxis.Removal Zone.Graveyard) Selection.SharingOne n (\candidate -> Just (sharedValuesOf trait candidate gs)) candidates
                 Nothing -> claim (ClaimAxis.Removal Zone.Graveyard) (Set.fromList candidates) n
         -- Nothing until CR 601.2b fixes the count, Sacrifice's arm.
-        CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (ObjectCount.Exactly (CostAmount.Announced _)) _ _ _ _) -> Nothing
+        CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (ObjectCount.Exactly _) _ _ _ _) -> Nothing
         -- Nothing: a whole-graveyard exile is paid by whatever the graveyards
         -- hold, an empty one included (Grip of Amnesia's 2004-10-04 ruling),
         -- DiscardCards' whole-hand reason above. A FENCE: Grip of Amnesia states
@@ -4564,11 +4585,11 @@ claimOfGiven board slots pid oid component gs =
                     then claim (ClaimAxis.Removal zone) (Set.fromList pool) fewest
                     else Nothing
         -- Nothing until CR 601.2b fixes the threshold, Sacrifice's arm.
-        CostComponent.ExileCardsTotalling (ExileCardsTotalling.MkExileCardsTotalling (CostAmount.Announced _) _ _ _ _ _) -> Nothing
+        CostComponent.ExileCardsTotalling _ -> Nothing
         -- The arm above over CR 701.59a's whole graveyard by mana value.
         CostComponent.CollectEvidence (CostAmount.Fixed n) -> claimOfGiven board slots pid oid (CostComponent.ExileCardsTotalling (evidenceExile n)) gs
         -- Nothing until CR 107.3f fixes the amount, Sacrifice's arm.
-        CostComponent.CollectEvidence (CostAmount.Announced _) -> Nothing
+        CostComponent.CollectEvidence _ -> Nothing
         -- The Fixed arm above at the amount these slots fix (fixComputed).
         CostComponent.CollectEvidenceOfTargets -> claimOfGiven board slots pid oid (fixComputed slots gs component) gs
         -- A pool of exactly the cards CR 404.2's order picked, or none.
@@ -4647,7 +4668,7 @@ claimOfGiven board slots pid oid component gs =
                 Just trait -> grouped (turnAxis becoming) Selection.SharingOne n (\candidate -> Just (sharedValuesOf trait candidate gs)) candidates
                 Nothing -> claim (turnAxis becoming) (Set.fromList candidates) n
         -- Nothing until CR 601.2b fixes the count, Sacrifice's arm.
-        CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Announced _) _ _ _) -> Nothing
+        CostComponent.TapPermanents _ -> Nothing
         -- The battlefield pool SacrificeThis and ReturnThis draw on, on their axis
         -- and not the tapping one: a permanent returned to hand is as gone from the
         -- battlefield as one sacrificed, so a cost that returns and a cost that
@@ -4661,7 +4682,7 @@ claimOfGiven board slots pid oid component gs =
         CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents (CostAmount.Fixed n) criterion) ->
           claim (ClaimAxis.Removal Zone.Battlefield) (Set.fromList (returnCandidatesGiven board slots pid oid criterion gs)) n
         -- Nothing until CR 601.2b fixes the count, Sacrifice's arm.
-        CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents (CostAmount.Announced _) _) -> Nothing
+        CostComponent.ReturnPermanents _ -> Nothing
         -- CR 406.2's exile out of the same pool, ReturnPermanents' reading, or
         -- out of the stack's spells on that zone's axis. A FENCE for the
         -- stack: Nivmagus Elemental's cost states one object-claiming component.
@@ -5461,7 +5482,7 @@ uncountedCeiling pid oid claims gs component =
         CostComponent.ExileCardsTotalling _ -> Just 1
         CostComponent.CollectEvidence (CostAmount.Fixed n) -> uncountedCeiling pid oid claims gs (CostComponent.ExileCardsTotalling (evidenceExile n))
         -- The guard's answer above, which this arm never reaches.
-        CostComponent.CollectEvidence (CostAmount.Announced _) -> Just 0
+        CostComponent.CollectEvidence _ -> Just 0
         -- The Fixed arm above at the amount no targets fix: CR 605.3b's mana ability has no
         -- CR 601.2c step (fixComputed).
         CostComponent.CollectEvidenceOfTargets -> uncountedCeiling pid oid claims gs (fixComputed Map.empty gs component)
@@ -6234,7 +6255,7 @@ lifeOwedByComponent pid oid gs component = case component of
   CostComponent.PayLife (CostAmount.Fixed n) -> n
   -- 0, an unannounced X naming no amount to owe. Not a claim that this component
   -- is free: `canPayComponent` refuses it outright.
-  CostComponent.PayLife (CostAmount.Announced _) -> 0
+  CostComponent.PayLife _ -> 0
   -- CR 118.3: shares a total with the life a mana ability spends. Parun.CostSpec's
   -- "CR 118.3 Murderous Betrayal's half and Mana Confluence's life are weighed
   -- together" is the proof.
@@ -6304,7 +6325,7 @@ energyOwedByComponent component = case component of
   CostComponent.PayEnergy (CostAmount.Fixed n) -> n
   -- 0, an unannounced PayLife's answer in lifeOwedByComponent and for its
   -- reason.
-  CostComponent.PayEnergy (CostAmount.Announced _) -> 0
+  CostComponent.PayEnergy _ -> 0
   CostComponent.PayLife _ -> 0
   CostComponent.PayComputedLife _ -> 0
   CostComponent.TapThis -> 0
@@ -6862,6 +6883,7 @@ payableAnnounced :: CostAmount.CostAmount -> (Natural.Type.Natural -> Bool) -> B
 payableAnnounced amount payable = case amount of
   CostAmount.Fixed n -> payable n
   CostAmount.Announced _ -> False
+  CostAmount.PlayerCount _ -> False
 
 -- The permanent a counter cost puts its counters on or takes them off: the one
 -- the cost is on, or the one object its slot names (CR 701.63a's "that
@@ -6880,6 +6902,7 @@ paidAnnounced :: CostAmount.CostAmount -> (Natural.Type.Natural -> Game.Type.Gam
 paidAnnounced amount pay' = case amount of
   CostAmount.Fixed n -> pay' n
   CostAmount.Announced _ -> pure Payment.Unpaid
+  CostAmount.PlayerCount _ -> pure Payment.Unpaid
 
 -- `paidAnnounced` over an ObjectCount: Every pays for `every`, the number of
 -- matching objects there are.
@@ -9869,7 +9892,7 @@ chosenFor moment slots pid oid free component = do
   let decider = Decide.deciderFor pid gs
       countOf count pool = case count of
         ObjectCount.Exactly (CostAmount.Fixed n) -> Just n
-        ObjectCount.Exactly (CostAmount.Announced _) -> Nothing
+        ObjectCount.Exactly _ -> Nothing
         ObjectCount.Every -> Just (Natural.length pool)
       -- Elided only when forced: a count of 0, or no more candidates than it.
       picking n pool asked admits
@@ -10943,7 +10966,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
         State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.CollectEvidence pid)))
         pure (Payment.Paid (Binding.paidObjects Binding.collectedEvidence (Set.map Recipient.ToObject chosen)))
   -- An unannounced amount is unpaid, payableAnnounced's fence.
-  CostComponent.CollectEvidence (CostAmount.Announced _) -> pure Payment.Unpaid
+  CostComponent.CollectEvidence _ -> pure Payment.Unpaid
   -- The Fixed arm above with its own filter and tally, and no keyword action (Baron
   -- Helmut Zemo). BINDS what ARRIVED in exile under Binding.totalledExiles,
   -- craftMaterials' reason: "copy those exiled cards" copies the cards in exile.

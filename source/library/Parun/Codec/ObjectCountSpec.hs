@@ -9,6 +9,7 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.ObjectCount as ObjectCount
+import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.SlotName as SlotName
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -25,6 +26,12 @@ spec s = Spec.describe s "Parun.Codec.ObjectCount" $ do
       ObjectCount.codec
       (ObjectCount.Exactly (CostAmount.Announced (SlotName.MkSlotName (Text.pack "x"))))
       " {\"type\":\"Announced\",\"value\":\"x\"} "
+  Spec.it s "PlayerCount" $
+    Common.assertCodec
+      s
+      ObjectCount.codec
+      (ObjectCount.Exactly (CostAmount.PlayerCount PlayerRelation.Opponent))
+      " {\"type\":\"PlayerCount\",\"value\":\"Opponent\"} "
   Spec.it s "Every" $
     Common.assertCodec
       s

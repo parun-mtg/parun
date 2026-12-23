@@ -229,6 +229,7 @@ announcing =
   let varying a = case a of
         CostAmount.Announced slot -> slot == Target.xSlot
         CostAmount.Fixed _ -> False
+        CostAmount.PlayerCount _ -> False
       several n = case n of
         ObjectCount.Exactly a -> varying a
         ObjectCount.Every -> False
@@ -341,6 +342,7 @@ component =
       number a = case a of
         CostAmount.Fixed n -> Just (toInteger n)
         CostAmount.Announced _ -> Nothing
+        CostAmount.PlayerCount _ -> Nothing
       amount = Grammar.choice [Grammar.embed fixed number Grammar.digits, variable]
       -- CR 107.14.
       energy = Grammar.choice [Grammar.embed fixed number (Number.symbols "{E}"), Grammar.exactly "X {E}" (CostAmount.Announced Target.xSlot)]
@@ -374,6 +376,7 @@ component =
       known a = case a of
         CostAmount.Fixed n -> Just n
         CostAmount.Announced _ -> Nothing
+        CostAmount.PlayerCount _ -> Nothing
       others g = Grammar.choice [Grammar.before "other " (Reference.other g), g]
       discarding how (n, f) = CostComponent.DiscardCards DiscardCards.MkDiscardCards {DiscardCards.count = ObjectCount.Exactly n, DiscardCards.whichCards = f, DiscardCards.selection = how, DiscardCards.sharing = Nothing}
       discarded c = case c of
@@ -403,8 +406,8 @@ component =
       -- An announced X is a RemoveCounters: Cost.componentDemandGrowsWith bounds
       -- that one by the counters there (CR 118.3).
       removing kind n = case n of
-        CostAmount.Fixed _ -> CostComponent.RemoveCountersFromThis CountersOnThis.MkCountersOnThis {CountersOnThis.kind = kind, CountersOnThis.count = n, CountersOnThis.holder = Nothing}
         CostAmount.Announced _ -> CostComponent.RemoveCounters CountersFromPermanents.MkCountersFromPermanents {CountersFromPermanents.count = ObjectCount.Exactly n, CountersFromPermanents.kind = WhichCounters.OfKind kind, CountersFromPermanents.whichPermanent = Filter.IsSource, CountersFromPermanents.spread = CounterSpread.FromAmong, CountersFromPermanents.partner = Nothing}
+        _ -> CostComponent.RemoveCountersFromThis CountersOnThis.MkCountersOnThis {CountersOnThis.kind = kind, CountersOnThis.count = n, CountersOnThis.holder = Nothing}
       removal kind =
         let named = Text.unpack (counterWord kind)
          in Grammar.embed
