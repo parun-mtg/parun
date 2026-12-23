@@ -6337,8 +6337,8 @@ asOneControlEffect before gs =
 
 -- What an action's events end, return or start a clock on, observed before the
 -- next action reads the board (CR 608.2c), and what a cost paid on resolution
--- does (Resolve.Effect.payOffers), or each part of one paid outside a resolution
--- (Cost.payInOrder). Nothing while an event is open
+-- does (Resolve.Effect.payOffers, loopOffers), or each part of one paid outside a
+-- resolution (Cost.payInOrder). Nothing while an event is open
 -- (Event.eventOpen): the members of one action act simultaneously (CR 608.2f),
 -- so a board partway through never exists, and whoever closes the event
 -- observes. data/scenarios's four the-fall-of-lord-konda-* Control Magic
