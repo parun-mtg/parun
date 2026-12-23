@@ -3663,11 +3663,15 @@ yourGraveyard = PlayerScope.Related PlayerRelation.You
 -- leave the MoveThisFrom component nothing to exile.
 materialCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 materialCandidates slots pid oid criterion gs =
+  materialsAmong (List.sort (Projection.controls pid gs)) slots pid oid criterion gs
+    <> exileCandidates slots pid oid yourGraveyard criterion gs
+
+-- Those of these objects meeting an ExileMaterials criterion, `oid` never one.
+materialsAmong :: [ObjectId.ObjectId] -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
+materialsAmong objects slots pid oid criterion gs =
   let context = Projection.framedBy oid gs (Projection.contextWithSlots gs (Just pid) (Just oid) slots)
       viewOf = Projection.viewsOf gs
-      matches candidate = candidate /= oid && Filter.matches context (viewOf candidate) criterion
-   in filter matches (List.sort (Projection.controls pid gs))
-        <> exileCandidates slots pid oid yourGraveyard criterion gs
+   in filter (\candidate -> candidate /= oid && Filter.matches context (viewOf candidate) criterion) objects
 
 -- CR 702.167a's [materials] as a list, "a Dinosaur, a Merfolk, a Pirate, and a
 -- Vampire": whether these objects meet every criterion, each by a different
@@ -4746,8 +4750,9 @@ paymentClaimsOfGiven board slots pid oid components gs = claimsOfGiven board slo
 -- cards or permanents one reveals, beholds, puts counters on or exiles from
 -- wherever they are.
 --
--- A card a mana ability sacrifices is still there for a craft or a forage, in
--- the graveyard they also draw on, and a token is not (CR 111.7).
+-- A card a mana ability sacrifices or discards is there for a craft or a forage,
+-- in the graveyard they also draw on, and a token is not (CR 111.7). None is
+-- milled for mana (CR 605.1a).
 stayingOf :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> GameState.GameState -> [Claim.Type.Claim]
 stayingOf board slots pid oid components gs =
   let staying candidates n = Claim.Type.MkClaim {Claim.Type.axis = ClaimAxis.Staying, Claim.Type.pool = Set.fromList candidates, Claim.Type.count = n, Claim.Type.selection = Nothing}
@@ -4764,19 +4769,24 @@ stayingOf board slots pid oid components gs =
         CostComponent.BeholdAndExile criterion -> Just (staying (beholdCandidates Nothing Zone.Hand slots pid oid criterion gs) 1)
         CostComponent.Blight blight -> Just (staying (maybe (Blight.payable pid gs) (\chosen -> plainCounterPool board slots oid chosen pid gs) (BlightCost.plain blight)) 1)
         CostComponent.ExileMaterials materials ->
-          let (cards, others) = List.partition survives (materialCandidates slots pid oid (ExileMaterials.whichObjects materials) gs)
+          let criterion = ExileMaterials.whichObjects materials
+              others = filter (\candidate -> Set.notMember candidate arriving) (materialCandidates slots pid oid criterion gs)
+              cards = materialsAmong (Set.toList arriving) slots pid oid criterion gs
            in Just (staying others (Natural.minusSaturating (ExileMaterials.count materials) (Natural.length cards)))
         CostComponent.Forage foods
-          | Set.size (Set.union (Set.fromList (Forage.exileCandidates pid gs)) (Set.filter survives sacrificeable)) >= 3 -> Nothing
+          | Set.size (Set.union (Set.fromList (Forage.exileCandidates pid gs)) arriving) >= 3 -> Nothing
           | otherwise -> Just (staying (filter (admitsFood pid oid foods gs) (Forage.foodCandidates pid gs)) 1)
         _ -> Nothing
-      -- A permanent whose card its owner's graveyard, this player's, would hold.
-      survives candidate = not (Game.isToken candidate gs) && Game.zoneOf candidate gs == Just Zone.Battlefield && fmap Object.owner (Game.lookupObject candidate gs) == Just pid
-      -- What this player's mana abilities could take.
-      sacrificeable =
+      -- The cards this player's mana abilities could put into their graveyard,
+      -- each from the battlefield or a hand; one exiled for mana is not among them.
+      arriving =
         let (pcs, off) = Projection.projectBoard gs
             capacity = midPayment (manaActivationsGiven (PlayerEffect.applying pid gs))
-         in Mana.takeable (Mana.supplySourcesGiven capacity (Projection.controlGrants gs) pcs off pid gs)
+            sources = Mana.supplySourcesGiven capacity (Projection.controlGrants gs) pcs off pid gs
+            filling source = filter ManaAbility.costFillsGraveyard (Foldable.concatMap (Cost.components . ManaOption.cost) (Production.manaOptionsOf (Just pid) source gs))
+            filled source = Set.unions (Maybe.mapMaybe (\component -> fmap Claim.Type.pool (claimOfGiven board Map.empty pid source component gs)) (filling source))
+         in Set.filter joins (Set.intersection (Mana.takeable sources) (Set.unions (fmap filled (Mana.sourceIds sources))))
+      joins candidate = not (Game.isToken candidate gs) && Foldable.elem (Game.zoneOf candidate gs) [Just Zone.Battlefield, Just Zone.Hand] && fmap Object.owner (Game.lookupObject candidate gs) == Just pid
    in (if rootedIn components then (staying [oid] 1 :) else id) (Maybe.mapMaybe candidatesOf components)
 
 -- CR 118.3: a player can't pay a cost without the resources to pay it fully. The
