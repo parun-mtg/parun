@@ -15,8 +15,10 @@
             "type": "CantBeCountered",
             "value": {
               "countered": {
-                "type": "And",
-                "value": []
+                "type": "Not",
+                "value": {
+                  "type": "IsAbility"
+                }
               }
             }
           },

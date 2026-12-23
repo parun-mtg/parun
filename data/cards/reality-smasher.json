@@ -36,6 +36,9 @@
           "condition": {
             "type": "BecomesTargeted",
             "value": {
+              "kinds": [
+                "Spell"
+              ],
               "relation": "Opponent"
             }
           },
