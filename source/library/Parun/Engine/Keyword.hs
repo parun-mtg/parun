@@ -5130,7 +5130,8 @@ mintedAttachRestrictionsOf = Foldable.concatMap mintedAttachRestrictionsFor . Ma
 -- started to apply").
 --
 -- CR 702.16a's "protection from each color among permanents you control"
--- likewise (Empty-Shrine Kannushi): `shared` answers a Filter.Shares anchor
+-- (Empty-Shrine Kannushi) and "each mana value among artifacts you control"
+-- (Rebbec, Architect of Ascension) likewise: `shared` answers a Filter.Shares anchor
 -- with the values it reads in the granter's frame (withShared), since unbaked
 -- the quality's "you" is the OTHER object's controller, and Earnest
 -- Fellowship's "each of its colors", the receiver's, which the host's frame
