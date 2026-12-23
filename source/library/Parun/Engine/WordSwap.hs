@@ -22,8 +22,9 @@ import qualified Parun.Types.WhichCounters as WhichCounters
 -- Parun.Engine.Projection.Rewrite.rewriteModification has, for a Filter. Parun.Engine.Resolve threads one call per Filter-carrying effect
 -- arm rather than learning what is inside each one.
 --
--- HasSubtype and HasColor are the atoms REWRITTEN here, and every keyword the
--- tree holds (rewriteKeyword); every nest is descended into. The rest name a
+-- HasSubtype and HasColor are the atoms REWRITTEN here, with every keyword the
+-- tree holds (rewriteKeyword) and every other colour word it states (Namor the
+-- Sub-Mariner's "blue mana symbols"); every nest is descended into. The rest name a
 -- card type, a supertype, a number, a relation, a status, a designation, a
 -- slot, or a keyword FAMILY, none of which a text changer's word families name
 -- (Parun.Types.WordFamily; CR 612.2's are examples). A family names no word:
@@ -55,7 +56,8 @@ rewrite pairs predicate = case predicate of
     Identity.runIdentity $
       Children.filterChildren
         (Children.descending (Identity.Identity . rewrite pairs))
-          { Children.keyword = Identity.Identity . rewriteKeyword pairs
+          { Children.keyword = Identity.Identity . rewriteKeyword pairs,
+            Children.colorWord = Identity.Identity . TextWord.colorAfter pairs
           }
         predicate
 

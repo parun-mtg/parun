@@ -327,17 +327,10 @@ composeWordChanges pairs =
 -- producing mana is never rewritten. Colorless is no colour (CR 105.4) and so no
 -- colour word.
 rewriteManaFilter :: [(TextWord.TextWord, TextWord.TextWord)] -> ManaFilter.ManaFilter -> ManaFilter.ManaFilter
-rewriteManaFilter pairs f = case f of
-  ManaFilter.Any -> f
-  ManaFilter.OfType t -> ManaFilter.OfType (rewriteWrittenManaType pairs t)
-  ManaFilter.NotOfType t -> ManaFilter.NotOfType (rewriteWrittenManaType pairs t)
-  -- A production tag is no colour word.
-  ManaFilter.Produced _ -> f
+rewriteManaFilter pairs = Identity.runIdentity . Children.manaFilterChildren (Identity.Identity . TextWord.Engine.colorAfter pairs)
 
 rewriteWrittenManaType :: [(TextWord.TextWord, TextWord.TextWord)] -> ManaType.ManaType -> ManaType.ManaType
-rewriteWrittenManaType pairs t = case t of
-  ManaType.Colored c -> ManaType.Colored (TextWord.Engine.colorAfter pairs c)
-  ManaType.Colorless -> t
+rewriteWrittenManaType pairs = Identity.runIdentity . Children.manaTypeChildren (Identity.Identity . TextWord.Engine.colorAfter pairs)
 
 -- The other half of CR 609.4b's clause is written as words too: Sunglasses of
 -- Urza's "white mana as though it were red mana".
@@ -631,10 +624,11 @@ replaceWholeWord from to =
 --
 -- Left as written, as before this walk was shared: an activated ability's
 -- keyword stamp (an origin, CR 702), a trigger's "only once" rider and a static
--- ability's lingering duration (a window). A granted rule ability (CR 613.11) is rewritten where its
--- gatherer reads it, off its source's text changes, and no card in data/cards
--- quotes one in a grant this walk reaches. Backup's is expanded at resolution
--- (Parun.Engine.Resolve.Common.expandGrant) and stored, where no rewrite runs.
+-- ability's lingering duration (a window). A granted rule ability (CR 613.11)
+-- is rewritten here, on its granter: its gatherer reads the grant with no text
+-- change (CR 612.3). The scenarios
+-- data/scenarios/text-change/cr-612-1-a-hacked-veiled-serpent-* and
+-- cr-612-1-an-evolved-whipgrass-entangler-counts-goblins prove it.
 abilityRewrites :: [(TextWord.TextWord, TextWord.TextWord)] -> Children.AbilityChildren Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) Identity.Identity
 abilityRewrites pairs =
   Children.abilityLeaves
@@ -649,6 +643,7 @@ abilityRewrites pairs =
       Children.abilityPlayerEffect = Identity.Identity . rewritePlayerEffect pairs,
       Children.abilityReplacement = Identity.Identity . rewriteReplacementEffect pairs,
       Children.abilityFilter = Identity.Identity . WordSwap.rewrite pairs,
+      Children.abilityRules = Identity.Identity . rewriteRuleAbilities pairs,
       Children.abilitySpendMana = Identity.Identity . rewriteSpendManaAsThough pairs
     }
 
@@ -984,7 +979,8 @@ rewriteQuantity pairs quantity = case quantity of
     Identity.runIdentity
       ( Children.quantityChildren
           (Children.descendingQuantities (Identity.Identity . rewriteQuantity pairs))
-            { Children.nest = Identity.Identity . WordSwap.rewrite pairs
+            { Children.nest = Identity.Identity . WordSwap.rewrite pairs,
+              Children.colorWord = Identity.Identity . TextWord.Engine.colorAfter pairs
             }
           quantity
       )

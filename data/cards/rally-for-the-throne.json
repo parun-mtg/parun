@@ -73,7 +73,8 @@
                             "type": "Colored",
                             "value": "White"
                           },
-                          "portion": "TotalCost"
+                          "portion": "TotalCost",
+                          "wording": "Written"
                         }
                       }
                     },

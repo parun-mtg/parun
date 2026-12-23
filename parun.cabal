@@ -565,6 +565,8 @@ library
     Parun.Codec.ColorSpec
     Parun.Codec.ColorSpread
     Parun.Codec.ColorSpreadSpec
+    Parun.Codec.ColorWording
+    Parun.Codec.ColorWordingSpec
     Parun.Codec.Combat
     Parun.Codec.CombatDamageAmount
     Parun.Codec.CombatDamageAmountSpec
@@ -3160,6 +3162,7 @@ library
     Parun.Types.ColorlessOption
     Parun.Types.ColorScope
     Parun.Types.ColorSpread
+    Parun.Types.ColorWording
     Parun.Types.Combat
     Parun.Types.CombatDamageAmount
     Parun.Types.CombatDamageObligation

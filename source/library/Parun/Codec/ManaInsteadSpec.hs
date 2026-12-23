@@ -7,6 +7,7 @@ import qualified Parun.Codec.ManaInstead as ManaInstead
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.ColorWording as ColorWording
 import qualified Parun.Types.ManaInstead as ManaInstead
 import qualified Parun.Types.ManaType as ManaType
 
@@ -16,8 +17,14 @@ spec s = Spec.describe s "Parun.Codec.ManaInstead" $ do
     Common.assertCodec
       s
       ManaInstead.codec
-      (ManaInstead.OfType (ManaType.Colored Color.Red))
-      " {\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Red\"}} "
+      (ManaInstead.OfType (ManaType.Colored Color.Red) ColorWording.Unwritten)
+      " {\"type\":\"OfType\",\"value\":{\"manaType\":{\"type\":\"Colored\",\"value\":\"Red\"}}} "
+  Spec.it s "OfType, a color word" $
+    Common.assertCodec
+      s
+      ManaInstead.codec
+      (ManaInstead.OfType (ManaType.Colored Color.White) ColorWording.Written)
+      " {\"type\":\"OfType\",\"value\":{\"manaType\":{\"type\":\"Colored\",\"value\":\"White\"},\"wording\":\"Written\"}} "
   Spec.it s "AnyColor" $
     Common.assertCodec
       s

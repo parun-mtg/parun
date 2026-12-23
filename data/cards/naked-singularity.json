@@ -34,8 +34,10 @@
               "produces": {
                 "type": "OfType",
                 "value": {
-                  "type": "Colored",
-                  "value": "Red"
+                  "manaType": {
+                    "type": "Colored",
+                    "value": "Red"
+                  }
                 }
               }
             }
@@ -52,8 +54,10 @@
               "produces": {
                 "type": "OfType",
                 "value": {
-                  "type": "Colored",
-                  "value": "Green"
+                  "manaType": {
+                    "type": "Colored",
+                    "value": "Green"
+                  }
                 }
               }
             }
@@ -70,8 +74,10 @@
               "produces": {
                 "type": "OfType",
                 "value": {
-                  "type": "Colored",
-                  "value": "White"
+                  "manaType": {
+                    "type": "Colored",
+                    "value": "White"
+                  }
                 }
               }
             }
@@ -88,8 +94,10 @@
               "produces": {
                 "type": "OfType",
                 "value": {
-                  "type": "Colored",
-                  "value": "Blue"
+                  "manaType": {
+                    "type": "Colored",
+                    "value": "Blue"
+                  }
                 }
               }
             }
@@ -106,8 +114,10 @@
               "produces": {
                 "type": "OfType",
                 "value": {
-                  "type": "Colored",
-                  "value": "Black"
+                  "manaType": {
+                    "type": "Colored",
+                    "value": "Black"
+                  }
                 }
               }
             }

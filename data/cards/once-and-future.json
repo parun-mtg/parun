@@ -34,7 +34,8 @@
                             "type": "Colored",
                             "value": "Green"
                           },
-                          "portion": "TotalCost"
+                          "portion": "TotalCost",
+                          "wording": "Written"
                         }
                       }
                     },
@@ -95,7 +96,8 @@
                             "type": "Colored",
                             "value": "Green"
                           },
-                          "portion": "TotalCost"
+                          "portion": "TotalCost",
+                          "wording": "Written"
                         }
                       }
                     },
