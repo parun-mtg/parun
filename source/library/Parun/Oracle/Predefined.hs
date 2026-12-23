@@ -167,7 +167,7 @@ yours :: Filter.Filter Keyword.Keyword
 yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
 
 draw, anyColor, notForSpells, exileTop, playExiled, fetch, grow :: Effect
-draw = Effect.Draw Draw.MkDraw {Draw.player = you, Draw.quantity = Quantity.Literal 1, Draw.slot = Nothing, Draw.drawers = Nothing}
+draw = Effect.Draw Draw.MkDraw {Draw.player = you, Draw.quantity = Quantity.Literal 1, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing}
 anyColor = mana (ManaProduction.AnyColor ColorSpread.OneColor) Nothing
 -- "This mana can't be spent to cast a nonartifact spell."
 notForSpells = mana (ManaProduction.OfType ManaType.Colorless) (Just (ManaRestriction.onlyCasts (Filter.Not (Filter.HasCardType CardType.Artifact))) {ManaRestriction.prohibits = True})
