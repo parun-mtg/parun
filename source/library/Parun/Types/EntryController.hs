@@ -2,6 +2,7 @@
 
 module Parun.Types.EntryController where
 
+import qualified Parun.Types.EntryDivision as EntryDivision
 import qualified Parun.Types.PlayerRef as PlayerRef
 
 -- | Who puts a permanent an effect puts onto the battlefield there, and whose
@@ -20,4 +21,8 @@ data EntryController
     -- Nothing its owner's -- Verdant Mastery's "under an opponent's control",
     -- undying's "under its owner's control".
     Stated (Maybe PlayerRef.PlayerRef)
+  | -- | CR 110.2a: one player puts every object there, some under a stated
+    -- player's control and the rest under their own -- Rootweaver Druid's "one
+    -- of those cards ... under your control and the rest ... under their control".
+    Divided EntryDivision.EntryDivision
   deriving (Eq, Ord, Show)

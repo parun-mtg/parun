@@ -993,6 +993,8 @@ library
     Parun.Codec.EntryBlockSpec
     Parun.Codec.EntryController
     Parun.Codec.EntryControllerSpec
+    Parun.Codec.EntryDivision
+    Parun.Codec.EntryDivisionSpec
     Parun.Codec.EntryExtent
     Parun.Codec.EntryExtentSpec
     Parun.Codec.EntryFlip
@@ -3397,6 +3399,7 @@ library
     Parun.Types.EntryBlock
     Parun.Types.EntryController
     Parun.Types.EntryCounter
+    Parun.Types.EntryDivision
     Parun.Types.EntryExtent
     Parun.Types.EntryFlip
     Parun.Types.EntryHost

@@ -4374,6 +4374,31 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         states = Foldable.any (Foldable.any printed . Face.oracleText) . Card.Type.faces . Printing.card . fst
     Spec.assertBool s (not (Foldable.null subjects)) "the pool has an and/or search to lint"
     Spec.assertEqWith s "each says it shuffles only if the library was searched" (fmap (S.nameOf . Printing.card . fst) (filter (not . states) subjects)) []
+  -- Unprinted: CR 110.2a's division on anything but a move onto the battlefield.
+  -- Create, CreateCopy and Meld read no EntryRiders.under, and an exile's names
+  -- one exiler.
+  Spec.it s "no effect divides control of what it moves unless it puts it onto the battlefield" $ do
+    let divides riders = case EntryRiders.under riders of
+          EntryController.Divided _ -> True
+          _ -> False
+        divided effect = case effect of
+          Effect.MoveToZone move -> divides (MoveToZone.riders move)
+          _ -> False
+        offends effect = case effect of
+          Effect.MoveToZone move -> divided effect && MoveToZone.zone move /= Zone.Battlefield
+          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _) -> divides riders
+          Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ riders _ _ _ _ _) -> divides riders
+          Effect.Meld (Meld.MkMeld _ _ riders) -> divides riders
+          _ -> False
+        effectsOf entry = Foldable.concatMap (Foldable.toList . CardSpec.surveyedResolutionEffects) (snd entry)
+        exiling effect = case effect of
+          Effect.MoveToZone move -> Effect.MoveToZone move {MoveToZone.zone = Zone.Exile}
+          _ -> effect
+        dividing = Foldable.concatMap (filter divided . effectsOf) pool
+    -- Guards against a vacuous sweep. Rootweaver Druid is the card that prints one.
+    Spec.assertBool s (not (Foldable.null dividing)) "the pool has a move dividing control of what it puts onto the battlefield"
+    Spec.assertBool s (Foldable.all (offends . exiling) dividing) "the lint sees a doctored Rootweaver Druid"
+    Spec.assertEqWith s "a division rides a move onto the battlefield" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any offends . effectsOf) pool)) []
   Spec.it s "no Create names an instructed player in its entry rider" $ do
     let offends effect = case effect of
           Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _) -> EntryRiders.under riders /= EntryRiders.under EntryRiders.defaultValue && EntryRiders.under riders /= EntryController.Stated Nothing
