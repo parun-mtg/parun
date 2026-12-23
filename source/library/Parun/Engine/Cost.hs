@@ -4855,8 +4855,11 @@ payableUnder board slots pid oid components gs supposed =
 -- Nothing where the cost's parts feed no reader.
 --
 -- A part paid in the second pass (a mill, a random discard) comes too late. Not
--- a token (CR 111.7), another player's card, or one a replacement sends
--- elsewhere (madness, Rest in Peace; CR 614.6).
+-- another player's card, or one a replacement sends elsewhere (madness, Rest in
+-- Peace; CR 614.6); a token is no card for a reader to take (Game.cardsIn).
+--
+-- Not implemented: a merged permanent, which arrives as each of its cards (CR
+-- 731.3), counts as one (#15161).
 --
 -- Parts whose pools overlap are weighed as one, so two asking different
 -- qualities over-admit where only one of them could move the card needed, and
@@ -4876,7 +4879,7 @@ selfFed slots pid oid components supposed = do
               _ -> fmap (\claim -> (Claim.Type.pool claim, Claim.objectsOf claim)) (claimOfGiven on slots pid oid component state)
       arrives card = case Game.lookupObject card reached of
         Just object
-          | Object.owner object == pid && not (Game.isToken card reached) && Object.zone object /= Zone.Graveyard ->
+          | Object.owner object == pid && Object.zone object /= Zone.Graveyard ->
               let cause = if Object.zone object == Zone.Hand then Just DiscardCause.Ordinary else Nothing
                   move = ProposedEvent.WouldChangeZone (ZoneChange.MkZoneChange card card (Object.zone object) Zone.Graveyard) cause LibraryPosition.defaultValue False
                in not (Foldable.any (diverts . ReplacementCandidate.effect) (Replacement.applicable affecting Nothing reached move))
@@ -8534,6 +8537,16 @@ paidInSecondPass slots pid oid gs component = case component of
   -- library, so the header's first pass holds it.
   CostComponent.BeholdAndExile _ -> False
 
+-- One pass's parts, paid in this order, and the slots they bind.
+--
+-- CR 607.2i: a part another effect's cost lent binds none. The slots are read by
+-- the paid-for object's own text, whose "the sacrificed creature" and "if
+-- evidence was collected" mean its own cost (Fling's ruling of 2019-10-04,
+-- Conspiracy Unraveler's of 2024-02-02). The cr-607-2i-* scenarios in
+-- data/scenarios/cost prove it.
+--
+-- Unprinted: a granted teamwork, whose taps Parun.Engine.Cast reads off
+-- Binding.tappedForTotalPower.
 payInOrder :: ManaAbilityPerformer.ManaAbilityPerformer -> PaymentMoment.PaymentMoment -> Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [Part] -> Game.Type.Game Payment.Payment
 payInOrder perform moment paidFor slots pid oid parts = case parts of
   [] -> pure bindsNothing
@@ -8545,7 +8558,8 @@ payInOrder perform moment paidFor slots pid oid parts = case parts of
     State.modify' Trigger.fileBoards
     -- CR 610.3 / 610.4: what this part ends or returns comes "immediately
     -- after" it, so before the next part and before the spell becomes cast (CR
-    -- 601.2i), and the board it leaves is filed in turn. A payment made during a
+    -- 601.2i), and the board it leaves is filed in turn, a fence: no scenario
+    -- reads an intervening "if" off a return. A payment made during a
     -- resolution is observed by it (Resolve.Common.observeAction). {T} alone
     -- moves nothing, and is every tap for mana. The two
     -- cr-610-3-*-freed-by-the-priest-* scenarios in data/scenarios/cost prove it.
@@ -8554,17 +8568,7 @@ payInOrder perform moment paidFor slots pid oid parts = case parts of
       State.modify' Trigger.fileBoards
     case outcome of
       Payment.Unpaid -> pure Payment.Unpaid
-      Payment.Paid bound -> fmap (mergeBound (if isLent part then lentBound bound else bound)) (payInOrder perform moment paidFor slots pid oid rest)
-
--- CR 607.2i: what a part another effect's cost lent binds. The reserved slots
--- are read by the paid-for object's own text, whose "the sacrificed creature"
--- and "if evidence was collected" mean its own cost (Fling's ruling of
--- 2019-10-04, Conspiracy Unraveler's of 2024-02-02), so none of them but the
--- one Parun.Engine.Cast reads for CR 601.2h's "tapped to pay" event, a granted
--- teamwork's among them. The cr-607-2i-* scenarios in data/scenarios/cost prove
--- it.
-lentBound :: Map.Map SlotName.SlotName Binding.Type.Binding -> Map.Map SlotName.SlotName Binding.Type.Binding
-lentBound bound = Map.restrictKeys bound (Set.singleton Binding.tappedForTotalPower)
+      Payment.Paid bound -> fmap (if isLent part then id else mergeBound bound) (payInOrder perform moment paidFor slots pid oid rest)
 
 -- Which of `components`, by position, are these `lent` ones: each takes the last
 -- it equals with every amount blanked, CR 601.2b's announced counts and X being
