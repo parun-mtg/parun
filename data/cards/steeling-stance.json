@@ -4,6 +4,11 @@
       "activatedAbilities": [
         {
           "cost": {
+            "components": [
+              {
+                "type": "RevealThis"
+              }
+            ],
             "mana": [
               {
                 "type": "OfType",
