@@ -91,24 +91,20 @@
                         "type": "OfferCast",
                         "value": {
                           "offer": {
-                            "restriction": {
-                              "type": "MeasureParity",
-                              "value": {
-                                "measure": "ManaValue",
-                                "parity": {
-                                  "type": "Printed",
-                                  "value": "Odd"
-                                }
-                              }
-                            },
                             "withoutPayingManaCost": true
                           },
                           "ref": {
                             "type": "EachCardFromAmong",
                             "value": {
                               "filter": {
-                                "type": "And",
-                                "value": []
+                                "type": "MeasureParity",
+                                "value": {
+                                  "measure": "ManaValue",
+                                  "parity": {
+                                    "type": "Printed",
+                                    "value": "Odd"
+                                  }
+                                }
                               },
                               "slot": "revealed"
                             }
