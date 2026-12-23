@@ -180,8 +180,8 @@ spec s registry = Spec.describe s "Bot" $ do
     let options = ReplaySpec.oneMana Color.Red :| [ReplaySpec.oneMana Color.Green, ReplaySpec.oneMana Color.Blue]
     Spec.assertEqWith s "yields" (drawn (Prompt.ChooseManaYield decider S.alice oid options)) (Set.fromList (NonEmpty.toList options))
 
-  -- CR 201.4: any name it is handed; Parun.Interpreter.policingCardNames
-  -- judges CR 201.4a, where the reference is.
+  -- CR 201.4: any name it is handed; Parun.Play.Game.bot judges CR 201.4a,
+  -- where the reference is.
   Spec.it s "CR 201.4 names a card from among the reference's names" $ do
     let names = fmap (CardName.MkCardName . Text.pack) ["Forest", "Grizzly Bears", "Hill Giant"]
     Spec.assertEqWith s "names" (drawnNaming names (Prompt.ChooseCardName decider S.alice oid (Filter.And []) Seq.empty)) (Set.fromList names)

@@ -405,9 +405,9 @@ spec s registry = Spec.describe s "Play" $ do
 
   -- CR 201.4 / 201.4a / 108.1: Null Chamber's two names, each chosen by a bot
   -- seat through Game.consulting over a reference of Plains, Goblin Piker and
-  -- Cancel. Plains is refused by the card's restriction and asked again, so
-  -- each seat names one of the other two, each over the seeds; each name is
-  -- looked up in that reference.
+  -- Cancel. The card's restriction forbids Plains, so each seat names one of
+  -- the other two, each over the seeds; each name is looked up in that
+  -- reference.
   Spec.it s "CR 201.4 a bot seat names a card the reference holds and the restriction allows" $ do
     plains <- S.printingOf s registry "Plains"
     mountain <- S.printingOf s registry "Mountain"
@@ -449,6 +449,29 @@ spec s registry = Spec.describe s "Play" $ do
           )
       )
       "CR 108.1 each name was looked up in the reference"
+
+  -- CR 201.4a: Alhammarret, High Arbiter offers alice's bot the two nonland
+  -- names bob's hand reveals, of a reference of five. Nothing asks the bot
+  -- again (Game.consulting is left out), so a first answer off that list would
+  -- leave no name chosen (Resolve.Common.chooseNameAmong).
+  Spec.it s "CR 201.4a a bot seat's first answer names a card its choice allows" $ do
+    island <- S.printingOf s registry "Island"
+    arbiter <- S.printingOf s registry "Alhammarret, High Arbiter"
+    revealed <- traverse (S.printingOf s registry) ["Island", "Goblin Piker", "Cancel"]
+    reference <- traverse (S.cardOf s registry) ["Island", "Goblin Piker", "Cancel", "Grizzly Bears", "Shock"]
+    let (held, oid) = S.handOne arbiter (S.landsInPlay island 7)
+        board = Foldable.foldl' (\gs printing -> snd (S.addHandCard printing S.bob gs)) held revealed
+        answer :: Asked.Asked GameState.GameState r -> Game.Play Identity.Identity r
+        answer asked = case Asked.prompt asked of
+          Prompt.ChooseCardName {} -> Answerer.unwrap (Game.bot (S.fixtureRegistry reference)) asked
+          p -> pure (S.identityAnswer p)
+        chosen seed = case Identity.runIdentity (Except.runExceptT (State.evalStateT (Engine.runGameAsked answer board (S.cast S.alice oid >> Stack.resolveTop >> Engine.settleForPriority)) (S.seeded seed))) of
+          Right (_, after) -> do
+            entered <- CastProhibitionSpec.enteredOne board after >>= (\x -> Game.Engine.lookupObject x after)
+            Just (foldMap Map.toList (Map.lookup Acquisition.Own (Object.chosenNames entered)))
+          Left _ -> Nothing
+        naming name = Just [(S.alice, Set.singleton (CardName.MkCardName (Text.pack name)))]
+    Spec.assertEqWith s "each revealed nonland name, and only those" (Set.fromList (fmap chosen [1 .. 32 :: Word.Word32])) (Set.fromList [naming "Goblin Piker", naming "Cancel"])
 
   Spec.it s "CR 103.1 a seat picked at random from the seed chooses to play first or draw" $ do
     let seeds = [0 .. 15 :: Word.Word32]
