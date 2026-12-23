@@ -2206,11 +2206,17 @@ effectReplacements =
               Children.onFaceDown = Const.Const . listedReplacements
             }
 
--- Every modal one face carries, in the four scopes cardSlotNamesCollide sweeps
--- plus its rooms -- the list that lint spells out inline, hoisted because the
--- either-or lint below needs the same one and a second copy would drift.
+-- Every modal one face carries: its spell, its activated, triggered and delayed
+-- abilities, and its rooms.
 faceModals :: Face.Face Card.Type.Card -> [Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
 faceModals card = faceOwnModals card <> fmap TriggeredAbility.modal (delayedDeclarations card)
+
+-- faceModals and every quoted ability's, whose text is printed on this card too.
+faceAndGrantedModals :: Face.Face Card.Type.Card -> [Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
+faceAndGrantedModals card =
+  faceModals card
+    <> fmap ActivatedAbility.modal (grantedActivatedAbilities card)
+    <> fmap TriggeredAbility.modal (grantedTriggeredAbilities card)
 
 -- faceModals without the delayed abilities.
 faceOwnModals :: Face.Face Card.Type.Card -> [Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
@@ -2749,10 +2755,7 @@ cardSlotNamesCollide :: Face.Face Card.Type.Card -> Bool
 cardSlotNamesCollide card =
   let modeSlots modal = fmap (Map.keysSet . Mode.targetSlots) (Foldable.toList (Modal.modes modal))
    in slotNamesCollide (Map.keysSet (Card.enchantSlotMap card) : Set.singleton Card.mutateSlot : modeSlots (Face.spell card))
-        || Foldable.any (slotNamesCollide . modeSlots . ActivatedAbility.modal) (Face.activatedAbilities card)
-        || Foldable.any (slotNamesCollide . modeSlots . TriggeredAbility.modal) (Face.triggeredAbilities card)
-        || Foldable.any (slotNamesCollide . modeSlots . TriggeredAbility.modal) (delayedDeclarations card)
-        || Foldable.any (slotNamesCollide . modeSlots . DungeonRoom.ability) (Face.rooms card)
+        || Foldable.any (slotNamesCollide . modeSlots) (faceAndGrantedModals card)
 
 -- A one-mode, targetless triggered ability running one effect under one
 -- condition -- the fixture the lint's own self-test misauthors on purpose. Kept
@@ -7158,7 +7161,7 @@ cardFilters card =
         <> Foldable.concatMap (Foldable.concatMap conditionFilters . castingPermissionConditions) (Face.castingPermissions card)
         <> Foldable.concatMap conditionFilters (counterabilityConditions (Face.counterability card))
         <> Foldable.concatMap (slotlessCost . specialActionFilters) (Face.specialActions card)
-        <> ruleAbilitiesFilters (Projection.ruleAbilitiesOfFace card)
+        <> ruleAbilitiesFilters (Face.ruleAbilities card)
         <> ( do
                CommanderDeckRule.AnyColorIdentity matching <- Set.toList (Face.commanderDeckRules card)
                pure (Unframed, matching)
@@ -7433,6 +7436,11 @@ conjureCard face = Effect.Conjure (Conjure.MkConjure Conjure.defaultQuantity (Co
 -- The same fanout for a lint that GATHERS rather than decides.
 overFaces :: (Face.Face Card.Type.Card -> [a]) -> Card.Type.Card -> [a]
 overFaces f = Foldable.concatMap f . NonEmpty.toList . Card.Type.faces
+
+-- Every activated ability a printing's faces and the faces they mint print,
+-- beside the printing's name.
+namedActivatedAbilities :: Printing.Printing -> [(CardName.CardName, ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
+namedActivatedAbilities printing = fmap ((,) (S.nameOf (Printing.card printing))) (overFaces (Foldable.concatMap Face.activatedAbilities . withMinted) (Printing.card printing))
 
 -- Every claim parun makes about how its own card files are authored, swept over
 -- the whole corpus. A sweep alone proves nothing about the lint it runs -- a
@@ -8066,20 +8074,12 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     ps <- S.allPrintings s corpus
     let declaring modal =
           Foldable.length (filter (not . Map.null . Mode.targetSlots) (Foldable.toList (Modal.modes modal)))
-        -- Every modal cardSlotNamesCollide sweeps, so the guard below ranges over
-        -- the same four scopes the lint does rather than over the spell alone.
-        modalsOf card =
-          Face.spell card
-            : fmap ActivatedAbility.modal (Face.activatedAbilities card)
-              <> fmap TriggeredAbility.modal (Face.triggeredAbilities card)
-              <> fmap TriggeredAbility.modal (delayedDeclarations card)
-              <> fmap DungeonRoom.ability (Foldable.toList (Face.rooms card))
-        offenders = filter (anyFace cardSlotNamesCollide . Printing.card) ps
+        offenders = filter (anyFaceOrMinted cardSlotNamesCollide . Printing.card) ps
     -- Guards against passing vacuously: a pool whose every modal had at most one
     -- slot-declaring mode could not collide whatever the lint said. Dream's Grip
     -- is the spell that makes it real; Aether Channeler's triggered ability is
     -- the multi-mode ability nearest to it, with one declaring mode of three.
-    Spec.assertBool s (Foldable.any (Foldable.any ((> 1) . declaring) . overFaces modalsOf . Printing.card) ps) "the pool has a modal with two slot-declaring modes"
+    Spec.assertBool s (Foldable.any (Foldable.any ((> 1) . declaring) . overFaces faceAndGrantedModals . Printing.card) ps) "the pool has a modal with two slot-declaring modes"
     Spec.assertEqWith s "no fused mode slot" (fmap (S.nameOf . Printing.card) offenders) []
   -- The sweep above passes because the pool is authored correctly, so it proves
   -- nothing about the lint. The REJECTING direction is proven here, against
@@ -8092,7 +8092,11 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         tap slot = Effect.Tap (Tap.plain (ObjectRef.InSlot slot))
         shared = modalActivated [lintMode [tap creature] [creature], lintMode [tap creature] [creature]]
         distinct = modalActivated [lintMode [tap creature] [creature], lintMode [tap victim] [victim]]
-        collides = anyFace cardSlotNamesCollide . Printing.card
+        collides = anyFaceOrMinted cardSlotNamesCollide
+        sharing = (vanillaFace "Sharer" instantLine) {Face.activatedAbilities = [shared]}
+        melding result = Effect.Meld (Meld.MkMeld (plantedRef "me") (oneFaced result) EntryRiders.defaultValue)
+        quoting ability = oneFaced ((vanillaFace "Granter" instantLine) {Face.spell = lintModal [Effect.ModifyTarget (ModifyTarget.MkModifyTarget Duration.UntilEndOfTurn (Modification.GainAbility ability) (plantedRef "mt") Nothing)] []})
+        sharedTrigger = (oneEffectTrigger (TriggerCondition.Enters EntersTrigger.defaultValue) (tap creature)) {TriggeredAbility.modal = ActivatedAbility.modal shared}
         -- Dream's Grip's own two modes, renamed to one shared slot: the exact
         -- authoring the card avoids, and the CR 702.42a fusion it would cause.
         face = S.combinedFace dreamsGrip
@@ -8101,7 +8105,12 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (cardSlotNamesCollide (face {Face.activatedAbilities = [shared]})) "two modes sharing one name are rejected"
     Spec.assertBool s (not (cardSlotNamesCollide (face {Face.activatedAbilities = [distinct]}))) "and two modes naming distinct slots are accepted"
     Spec.assertBool s (cardSlotNamesCollide fused) "Dream's Grip with both modes on one slot is rejected"
-    Spec.assertBool s (not (collides dreamsGrip)) "and the real card, naming them 'tapped' and 'untapped', is accepted"
+    Spec.assertBool s (not (collides (Printing.card dreamsGrip))) "and the real card, naming them 'tapped' and 'untapped', is accepted"
+    Spec.assertBool s (collides (mintingSpell melding sharing)) "a melded permanent's modes sharing one name are rejected"
+    Spec.assertBool s (collides (mintingSpell createToken sharing)) "and a token's"
+    Spec.assertBool s (collides (quoting (GrantedAbility.Activated shared))) "and a quoted activated ability's"
+    Spec.assertBool s (collides (quoting (GrantedAbility.Triggered sharedTrigger))) "and a quoted triggered ability's"
+    Spec.assertBool s (not (collides (quoting (GrantedAbility.Activated distinct)))) "and a quoted ability naming distinct slots is accepted"
     -- CR 702.140a's slot, which Card.modesTargetSlotsGiven fuses into the SPELL's
     -- modes the way CR 303.4a's enchant slot is: a spell mode named `mutate`
     -- would be shadowed on any card that also carried the keyword, so the lint
@@ -8112,7 +8121,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- divided slot's own targets is dealt.
   Spec.it s "no card's division goes unread or is read elsewhere" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFace cardDivisionsDangle . Printing.card) ps
+    let offenders = filter (anyFaceOrMinted cardDivisionsDangle . Printing.card) ps
     Spec.assertBool s (Foldable.any (anyFace (Foldable.any (Foldable.any (Foldable.any (Maybe.isJust . TargetSlot.divided) . Mode.targetSlots) . Modal.modes) . faceModals) . Printing.card) ps) "the pool has a divided slot"
     Spec.assertEqWith s "no dangling division" (fmap (S.nameOf . Printing.card) offenders) []
   -- And the rejecting direction, against Forked Lightning misauthored on
@@ -8188,7 +8197,8 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     elves <- S.printingOf s registry "Llanowar Elves"
     let face = S.combinedFace pact
         remembering = Foldable.any ((/= ModeMemory.NoMemory) . Modal.memory . TriggeredAbility.modal) . Face.triggeredAbilities
-        offenders = filter (anyFace cardRemembersUnread . Printing.card) ps
+        sweeps = anyFaceOrMinted cardRemembersUnread
+        offenders = filter (sweeps . Printing.card) ps
         onSpell = face {Face.spell = (Face.spell face) {Modal.memory = ModeMemory.ObjectLifetime}}
         elvesFace = S.combinedFace elves
         onMana = elvesFace {Face.activatedAbilities = fmap (\ability -> ability {ActivatedAbility.modal = (ActivatedAbility.modal ability) {Modal.memory = ModeMemory.ObjectLifetime}}) (Face.activatedAbilities elvesFace)}
@@ -8196,6 +8206,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (cardRemembersUnread (S.combinedFace porridge))) "Three Bowls of Porridge's activated ability remembers, and is accepted"
     Spec.assertBool s (cardRemembersUnread onSpell) "a spell's memory is rejected"
     Spec.assertBool s (Foldable.any ManaAbility.isManaAbility (Face.activatedAbilities elvesFace) && cardRemembersUnread onMana) "a mana ability's memory is rejected"
+    Spec.assertBool s (sweeps (mintingSpell createToken onMana)) "and a token's is rejected"
     Spec.assertEqWith s "no spell or mana ability remembers" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 603.2h's qualified clause, by ordinal: the corpus half, and the rejecting
   -- direction against Planetarium of Wan Shi Tong misauthored on purpose.
@@ -8204,10 +8215,12 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     planetarium <- S.printingOf s registry "Planetarium of Wan Shi Tong"
     let face = S.combinedFace planetarium
         renamed n = face {Face.triggeredAbilities = fmap (\ability -> ability {TriggeredAbility.limit = TriggerLimit.PerTurn (SpentOn.TakingInstruction (ClauseIndex.MkClauseIndex n))}) (Face.triggeredAbilities face)}
-        offenders = filter (anyFace cardLimitDangles . Printing.card) ps
+        sweeps = anyFaceOrMinted cardLimitDangles
+        offenders = filter (sweeps . Printing.card) ps
     Spec.assertBool s (not (Foldable.null (Face.triggeredAbilities face)) && not (cardLimitDangles face)) "Planetarium's limit names its second clause, and is accepted"
     Spec.assertBool s (not (cardLimitDangles (renamed 0))) "as is one naming its first"
     Spec.assertBool s (cardLimitDangles (renamed 2)) "one naming a third clause is rejected"
+    Spec.assertBool s (sweeps (mintingSpell createToken (renamed 2))) "and so is a token's"
     Spec.assertEqWith s "no dangling limit" (fmap (S.nameOf . Printing.card) offenders) []
   -- TriggeredAbility.checked qualifies a condition; with none it is a key that
   -- says nothing. The doctored Quakebringer proves the lint is not vacuous.
@@ -8493,7 +8506,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "no card's either-or names a sibling that does not name it back" $ do
     ps <- S.allPrintings s corpus
     let branching = Foldable.any (Foldable.any (Maybe.isJust . Clause.orElse) . Mode.clauses) . Modal.modes
-        offenders = filter (anyFace cardBranchesAreAsymmetric . Printing.card) ps
+        offenders = filter (anyFaceOrMinted cardBranchesAreAsymmetric . Printing.card) ps
     -- Guards against passing vacuously: a pool where no clause branches at all
     -- could not offend whatever the lint said. Twiddle, Teardrop Kami, Keys to
     -- the House, Worms of the Earth, Great Intelligence's Plan and Shifting
@@ -9585,8 +9598,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- announces no mode, target or X and does nothing but throw again.
   Spec.it s "every ability activated inside a die roll or coin flip is one untargeted rethrow" $ do
     ps <- S.allPrintings s corpus
-    let abilitiesOf p = fmap ((,) (Face.name (S.combinedFace p))) (Face.activatedAbilities (S.combinedFace p))
-        windowed = Foldable.concatMap (filter (Foldable.elem ActivationRestriction.DuringThrow . ActivatedAbility.restrictions . snd) . abilitiesOf) ps
+    let windowed = Foldable.concatMap (filter (Foldable.elem ActivationRestriction.DuringThrow . ActivatedAbility.restrictions . snd) . namedActivatedAbilities) ps
         offends (_, ab) =
           let modal = ActivatedAbility.modal ab
            in Foldable.length (Modal.modes modal) /= 1
@@ -9601,8 +9613,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- ActivatedAbility.cost.
   Spec.it s "CR 602.2b a cost choice is printed only on a stack ability, and its {T} and zone stay in the shared cost" $ do
     ps <- S.allPrintings s corpus
-    let abilitiesOf p = fmap ((,) (Face.name (S.combinedFace p))) (Face.activatedAbilities (S.combinedFace p))
-        choosing = Foldable.concatMap (filter (not . Foldable.null . ActivatedAbility.costChoices . snd) . abilitiesOf) ps
+    let choosing = Foldable.concatMap (filter (not . Foldable.null . ActivatedAbility.costChoices . snd) . namedActivatedAbilities) ps
         offends (_, ab) =
           ManaAbility.isManaAbility ab
             || Foldable.elem ActivationRestriction.DuringThrow (ActivatedAbility.restrictions ab)
@@ -9611,8 +9622,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "none is a mana ability or a rethrow, or taps or names a zone in one option" (fmap fst (filter offends choosing)) []
   Spec.it s "CR 602.2b every activated ability that reads X declares {X} in its own cost" $ do
     ps <- S.allPrintings s corpus
-    let abilitiesOf p = fmap ((,) (Face.name (S.combinedFace p))) (Face.activatedAbilities (S.combinedFace p))
-        abilities = Foldable.concatMap abilitiesOf ps
+    let abilities = Foldable.concatMap namedActivatedAbilities ps
         -- CR 607.2e's note reads what the {X} was PAID with rather than X
         -- itself, Ice Cauldron's ruling, so it declares an X no effect reads.
         -- Illusionary Mask's offer reads the same thing (CastOffer's
@@ -9657,7 +9667,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         abilityGates f = Foldable.concatMap (payGatesOf . TriggeredAbility.modal) (triggers f) <> Foldable.concatMap (payGatesOf . ActivatedAbility.modal) (Face.activatedAbilities f) <> payGatesOf (Face.spell f)
         offends f = Foldable.any unchosen (triggers f) || Foldable.any idle (abilityGates f)
         chooses f = Foldable.any (Foldable.any (Maybe.isJust . PayGate.x) . payGatesOf . TriggeredAbility.modal) (triggers f)
-    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace offends . Printing.card) ps)) []
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFaceOrMinted offends . Printing.card) ps)) []
     Spec.assertBool s (Foldable.any (anyFace chooses . Printing.card) ps) "the pool has a trigger choosing its gate's X"
   -- Unprinted: a chosen X (GateX.Chosen) another player pays, or on a CR
   -- 608.2f loop's per-member offer. Parun.Engine.Resolve.Common.chooseGateX

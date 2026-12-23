@@ -71,6 +71,7 @@ import qualified Parun.Types.Power as Power
 import qualified Parun.Types.PregameExile as PregameExile
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.RulePermission as RulePermission
 import qualified Parun.Types.SpecialAction as SpecialAction
 import qualified Parun.Types.StaticAbility as StaticAbility
@@ -795,3 +796,48 @@ defaultSpell =
 -- matters only to a rule that says each instance acts separately (CR 702.85c).
 keywordSet :: Face card -> Set.Set Keyword.Keyword
 keywordSet = Map.keysSet . keywords
+
+-- | The sixteen lists of rules a printed face declares.
+ruleAbilities :: Face card -> RuleAbilities.RuleAbilities
+ruleAbilities face =
+  RuleAbilities.MkRuleAbilities
+    { RuleAbilities.activationProhibitions = activationProhibitions face,
+      RuleAbilities.attachRestrictions = attachRestrictions face,
+      RuleAbilities.attackCosts = attackCosts face,
+      RuleAbilities.rulePermissions = rulePermissions face,
+      RuleAbilities.attackRequirements = attackRequirements face,
+      RuleAbilities.blockCosts = blockCosts face,
+      RuleAbilities.blockPermissions = blockPermissions face,
+      RuleAbilities.blockRequirements = blockRequirements face,
+      RuleAbilities.combatRestrictions = combatRestrictions face,
+      RuleAbilities.counterRestrictions = counterRestrictions face,
+      RuleAbilities.keywordCostRestrictions = keywordCostRestrictions face,
+      RuleAbilities.entryRestrictions = entryRestrictions face,
+      RuleAbilities.objectRestrictions = objectRestrictions face,
+      RuleAbilities.targetRestrictions = targetRestrictions face,
+      RuleAbilities.untapRestrictions = untapRestrictions face,
+      RuleAbilities.counterLimits = counterLimits face
+    }
+
+-- | 'ruleAbilities''s inverse: the face with its sixteen lists replaced by
+-- these. Matched positionally, so a seventeenth family fails to compile here.
+withRuleAbilities :: RuleAbilities.RuleAbilities -> Face card -> Face card
+withRuleAbilities (RuleAbilities.MkRuleAbilities prohibitions attach attacking permissions attacks blocking extra blocks combat counters keywordCosts entries objects targets untaps limits) face =
+  face
+    { activationProhibitions = prohibitions,
+      attachRestrictions = attach,
+      attackCosts = attacking,
+      rulePermissions = permissions,
+      attackRequirements = attacks,
+      blockCosts = blocking,
+      blockPermissions = extra,
+      blockRequirements = blocks,
+      combatRestrictions = combat,
+      counterRestrictions = counters,
+      keywordCostRestrictions = keywordCosts,
+      entryRestrictions = entries,
+      objectRestrictions = objects,
+      targetRestrictions = targets,
+      untapRestrictions = untaps,
+      counterLimits = limits
+    }

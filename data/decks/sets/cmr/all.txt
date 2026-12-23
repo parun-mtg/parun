@@ -1,0 +1,531 @@
+1 Abomination of Llanowar
+1 Abrade
+1 Acidic Slime
+1 Aesi, Tyrant of Gyre Strait
+1 Akiri, Line-Slinger
+1 Akroma's Will
+1 Akroma, Vision of Ixidor
+1 Alena, Kessig Trapper
+1 Alharu, Solemn Ritualist
+1 Amareth, the Lustrous
+1 Ambush Viper
+1 Amorphous Axe
+1 Amphin Mutineer
+1 Anara, Wolvid Familiar
+1 Ancestral Blade
+1 Ancient Animus
+1 Angel of the Dawn
+1 Angelic Armaments
+1 Angelic Gift
+1 Annoyed Altisaur
+1 Anointer of Valor
+1 Apex Devastator
+1 Aqueous Form
+1 Araumi of the Dead Tide
+1 Arcane Denial
+1 Arcane Signet
+1 Archelos, Lagoon Mystic
+1 Archon of Coronation
+1 Ardenn, Intrepid Archaeologist
+1 Armillary Sphere
+1 Armix, Filigree Thrasher
+1 Armorcraft Judge
+1 Armored Skyhunter
+1 Armory of Iroas
+1 Aurora Phoenix
+1 Austere Command
+1 Aven Surveyor
+1 Avenger of Zendikar
+1 Averna, the Chaos Bloom
+1 Azure Fleet Admiral
+1 Beast Within
+1 Belbe, Corrupted Observer
+1 Bell Borca, Spectral Sergeant
+1 Benevolent Blessing
+1 Biowaste Blob
+1 Bitter Revelation
+1 Blackblade Reforged
+1 Bladebrand
+1 Bladegriff Prototype
+1 Blasphemous Act
+1 Blazing Sunsteel
+1 Blighted Woodland
+1 Blim, Comedic Genius
+1 Boarding Party
+1 Body of Knowledge
+1 Bonesplitter
+1 Boros Charm
+1 Boros Garrison
+1 Boros Guildgate
+1 Boros Signet
+1 Brago, King Eternal
+1 Brass Herald
+1 Brass Squire
+1 Brazen Freebooter
+1 Breeches, Brazen Plunderer
+1 Briarblade Adept
+1 Brinelin, the Moon Kraken
+1 Bruse Tarl, Boorish Herder
+1 Burning Anger
+1 Burnished Hart
+1 Cage of Hands
+1 Captain Vargus Wrath
+1 Captain's Call
+1 Cast Down
+1 Champion of the Flame
+1 Charcoal Diamond
+1 Coastline Marauders
+1 Codex Shredder
+1 Coercive Recruiter
+1 Coiling Oracle
+1 Colfenor, the Last Yew
+1 Comet Storm
+1 Command Beacon
+1 Command Tower
+1 Commander's Plate
+1 Commander's Sphere
+1 Compulsive Research
+1 Condemn
+1 Confiscate
+1 Coral Atoll
+1 Corpse Churn
+1 Counterspell
+1 Court Street Denizen
+1 Court of Ambition
+1 Court of Bounty
+1 Court of Cunning
+1 Court of Grace
+1 Court of Ire
+1 Crimson Fleet Commodore
+1 Crow of Dark Tidings
+1 Crushing Vines
+1 Cultivate
+1 Cuombajj Witches
+1 Danitha Capashen, Paragon
+1 Dargo, the Shipwrecker
+1 Daring Saboteur
+1 Dawn Charm
+1 Dawnglade Regent
+1 Defiant Salvager
+1 Deflecting Palm
+1 Demonic Lore
+1 Deranged Assistant
+1 Derevi, Empyrial Tactician
+1 Dhund Operative
+1 Disenchant
+1 Dispeller's Capsule
+1 Doomed Traveler
+1 Dragon Egg
+1 Dragon Mantle
+1 Dreamstone Hedron
+1 Dualcaster Mage
+1 Elder Deep-Fiend
+1 Eligeth, Crossroads Augur
+1 Elvish Doomsayer
+1 Elvish Dreadlord
+1 Elvish Visionary
+1 Emberwilde Captain
+1 Encroaching Wastes
+1 Entourage of Trest
+1 Esior, Wardwing Familiar
+1 Eternal Witness
+1 Evolving Wilds
+1 Expedite
+1 Explore
+1 Explorer's Scope
+1 Explosion of Riches
+1 Exquisite Huntmaster
+1 Eyeblight Assassin
+1 Eyeblight Cullers
+1 Eyeblight Massacre
+1 Fact or Fiction
+1 Faith Unbroken
+1 Faith's Fetters
+1 Fall from Favor
+1 Falthis, Shadowcat Familiar
+1 Farhaven Elf
+1 Fathom Fleet Swordjack
+1 Fathom Mage
+1 Feast of Succession
+1 Fencing Ace
+1 Fertilid
+1 Fiery Cannonade
+1 Filigree Familiar
+1 Fin-Clade Fugitives
+1 Fire Diamond
+1 Fireshrieker
+1 First Response
+1 Fists of Flame
+1 Flamekin Herald
+1 Fleshbag Marauder
+1 Flickerwisp
+1 Flood of Recollection
+1 Forceful Denial
+1 Forest
+1 Forgotten Cave
+1 Foundry Inspector
+1 Frenzied Saddlebrute
+1 Furnace Celebration
+1 Fyndhorn Elves
+1 Galestrike
+1 Generous Gift
+1 Ghastly Demise
+1 Ghen, Arcanum Weaver
+1 Ghost of Ramirez DePietro
+1 Gift of Paradise
+1 Gilanra, Caller of Wirewood
+1 Gilt-Leaf Winnower
+1 Glacian, Powerstone Engineer
+1 Gnostro, Voice of the Crags
+1 Goblin Trailblazer
+1 Golem Artisan
+1 Gor Muldrak, Amphinologist
+1 Grafted Wargear
+1 Growth Spiral
+1 Guildless Commons
+1 Halana, Kessig Ranger
+1 Hamza, Guardian of Arashin
+1 Hans Eriksson
+1 Harmonize
+1 Haunted Cloak
+1 Hellkite Courser
+1 Hero's Blade
+1 Horizon Scholar
+1 Horizon Stone
+1 Howling Golem
+1 Hullbreacher
+1 Humble Defector
+1 Hunter's Insight
+1 Ich-Tekik, Salvage Splicer
+1 Ikra Shidiqi, the Usurper
+1 Immaculate Magistrate
+1 Imoti, Celebrant of Bounty
+1 Imperious Perfect
+1 Impulsive Pilferer
+1 Ingenuity Engine
+1 Inspiring Roar
+1 Intangible Virtue
+1 Interpret the Signs
+1 Into the Roil
+1 Iona's Judgment
+1 Ior Ruin Expedition
+1 Ironclad Slayer
+1 Ishai, Ojutai Dragonspeaker
+1 Island
+1 Ivy Lane Denizen
+1 Jalum Tome
+1 Jared Carthalion, True Heir
+1 Jaya's Immolating Inferno
+1 Jeska's Will
+1 Jeska, Thrice Reborn
+1 Jeweled Lotus
+1 Jungle Basin
+1 Juri, Master of the Revue
+1 Kamahl's Will
+1 Kamahl, Heart of Krosa
+1 Kangee's Lieutenant
+1 Kangee, Sky Warden
+1 Karador, Ghost Chieftain
+1 Karametra, God of Harvests
+1 Kediss, Emberclaw Familiar
+1 Keeper of the Accord
+1 Keleth, Sunmane Familiar
+1 Keskit, the Flesh Sculptor
+1 Khalni Heart Expedition
+1 Kinsbaile Courier
+1 Kitesail Corsair
+1 Kitesail Skirmisher
+1 Kodama of the East Tree
+1 Kodama's Reach
+1 Kor Cartographer
+1 Krark, the Thumbless
+1 Kraum, Ludevic's Opus
+1 Kwain, Itinerant Meddler
+1 Kydele, Chosen of Kruphix
+1 Laboratory Drudge
+1 Lathiel, the Bounteous Dawn
+1 Liesa, Shroud of Dusk
+1 Lifecrafter's Gift
+1 Lightning-Rig Crew
+1 Livio, Oathsworn Sentinel
+1 Loreseeker's Stone
+1 Loxodon Warhammer
+1 Ludevic, Necro-Alchemist
+1 Lumengrid Gargoyle
+1 Lys Alana Bowmaster
+1 Maalfeld Twins
+1 Maelstrom Colossus
+1 Maelstrom Wanderer
+1 Magus of the Order
+1 Make a Stand
+1 Makeshift Munitions
+1 Malcolm, Keen-Eyed Navigator
+1 Mana Confluence
+1 Mana Drain
+1 Marath, Will of the Wild
+1 Marble Diamond
+1 Martial Coup
+1 Mask of Avacyn
+1 Mask of Memory
+1 Master Warcraft
+1 Meloku the Clouded Mirror
+1 Memorial to Genius
+1 Memorial to War
+1 Merchant Raiders
+1 Meteor Golem
+1 Meteoric Mace
+1 Miara, Thorn of the Glade
+1 Mindless Automaton
+1 Mnemonic Deluge
+1 Molder Beast
+1 Molimo, Maro-Sorcerer
+1 Monstrous Onslaught
+1 Moss Diamond
+1 Mountain
+1 Muldrotha, the Gravetide
+1 Mulldrifter
+1 Murder
+1 Murkfiend Liege
+1 Myriad Landscape
+1 Nadier's Nightblade
+1 Nadier, Agent of the Duskenel
+1 Najeela, the Blade-Blossom
+1 Natural Reclamation
+1 Necrotic Hex
+1 Nekusar, the Mindrazer
+1 Nevinyrral's Disk
+1 Nevinyrral, Urborg Tyrant
+1 Nezahal, Primal Tide
+1 Nightshade Harvester
+1 Ninth Bridge Patrol
+1 Noxious Dragon
+1 Null Caller
+1 Numa, Joraga Chieftain
+1 Nymris, Oona's Trickster
+1 Obeka, Brute Chronologist
+1 Odric, Lunarch Marshal
+1 Omenspeaker
+1 On Serra's Wings
+1 Opal Palace
+1 Open the Armory
+1 Opposition Agent
+1 Ordeal of Nylea
+1 Oreskos Explorer
+1 Orzhov Advokist
+1 Palace Sentinels
+1 Path of Ancestry
+1 Patron of the Valiant
+1 Peel from Reality
+1 Pennon Blade
+1 Perilous Myr
+1 Phyrexian Rager
+1 Phyrexian Triniform
+1 Pilgrim's Eye
+1 Pirate's Cutlass
+1 Plague Reaver
+1 Plains
+1 Port Razer
+1 Portent of Betrayal
+1 Prava of the Steel Legion
+1 Preordain
+1 Pride of the Perfect
+1 Profane Transfusion
+1 Promise of Tomorrow
+1 Prophetic Prism
+1 Prosperous Pirates
+1 Prossh, Skyraider of Kher
+1 Prying Eyes
+1 Queen Marchesa
+1 Radiant, Serra Archangel
+1 Raise the Alarm
+1 Rakdos, Lord of Riots
+1 Rakshasa Debaser
+1 Ramos, Dragon Engine
+1 Rampaging Baloths
+1 Rampant Growth
+1 Ramunap Excavator
+1 Ravos, Soultender
+1 Rebbec, Architect of Ascension
+1 Reclamation Sage
+1 Rejuvenating Springs
+1 Relentless Assault
+1 Relic Seeker
+1 Reliquary Tower
+1 Renegade Tactics
+1 Reshape the Earth
+1 Response // Resurgence
+1 Retreat to Kazandu
+1 Return to Dust
+1 Revenant
+1 Reyav, Master Smith
+1 Reyhan, Last of the Abzan
+1 Ring of Thune
+1 Ring of Valkas
+1 Rings of Brighthearth
+1 Ripscale Predator
+1 Rograkh, Son of Rohgahh
+1 Rogue's Passage
+1 Rootweaver Druid
+1 Rummaging Goblin
+1 Run Away Together
+1 Rupture Spire
+1 Sailor of Means
+1 Sakashima of a Thousand Faces
+1 Sakashima's Protege
+1 Sakashima's Will
+1 Sandstone Oracle
+1 Sanitarium Skeleton
+1 Scaled Behemoth
+1 Scholar of Stars
+1 Scholar of the Ages
+1 Scourge of Fleets
+1 Scrapdiver Serpent
+1 Scroll Rack
+1 Scrounging Bandar
+1 Search for Tomorrow
+1 Secluded Steppe
+1 Seer's Lantern
+1 Seer's Sundial
+1 Sengir, the Dark Baron
+1 Sentinel Spider
+1 Seraph of Dawn
+1 Seraphic Greatsword
+1 Sharktocrab
+1 Shimmer Myr
+1 Shipbreaker Kraken
+1 Siani, Eye of the Storm
+1 Sidar Kondo of Jamuraa
+1 Sifter Wurm
+1 Sigarda's Aid
+1 Silas Renn, Seeker Adept
+1 Silverback Shaman
+1 Simic Charm
+1 Simic Growth Chamber
+1 Simic Guildgate
+1 Simic Signet
+1 Simic Sky Swallower
+1 Siren Stormtamer
+1 Sisay's Ring
+1 Skaab Goliath
+1 Skilled Animator
+1 Sky Diamond
+1 Skyraker Giant
+1 Skywhaler's Shot
+1 Slash the Ranks
+1 Slaughter the Strong
+1 Slayers' Stronghold
+1 Slinn Voda, the Rising Deep
+1 Slith Ascendant
+1 Slurrk, All-Ingesting
+1 Sol Ring
+1 Soul of Eternity
+1 Soul's Fire
+1 Soul's Might
+1 Soulfire Eruption
+1 Spark Harvest
+1 Sparktongue Dragon
+1 Spectator Seating
+1 Spectral Searchlight
+1 Sphinx of Uthuun
+1 Sphinx of the Second Sun
+1 Spirit Mantle
+1 Spitting Image
+1 Spontaneous Mutation
+1 Sporemound
+1 Squad Captain
+1 Sram, Senior Edificer
+1 Staff of Domination
+1 Staunch Throneguard
+1 Stingerfling Spider
+1 Stone Quarry
+1 Stonefury
+1 Stormtide Leviathan
+1 Strategic Planning
+1 Strength of the Pack
+1 Stumpsquall Hydra
+1 Sunforger
+1 Sunhome, Fortress of the Legion
+1 Sunset Pyramid
+1 Supernatural Stamina
+1 Supreme Will
+1 Sweet-Gum Recluse
+1 Swiftfoot Boots
+1 Sword of Vengeance
+1 Swords to Plowshares
+1 Szat's Will
+1 Tana, the Bloodsower
+1 Temur Battle Rage
+1 Terastodon
+1 Terramorphic Expanse
+1 Tevesh Szat, Doom of Fools
+1 Thalisse, Reverent Medium
+1 The Prismatic Piper
+1 Thirst for Knowledge
+1 Thorn of the Black Rose
+1 Thornwood Falls
+1 Thought Vessel
+1 Thrasios, Triton Hero
+1 Three Visits
+1 Tiana, Ship's Caretaker
+1 Timely Ward
+1 Toggo, Goblin Weaponsmith
+1 Tormod, the Desecrator
+1 Training Center
+1 Transguild Promenade
+1 Trench Behemoth
+1 Triumphant Reckoning
+1 Tromokratis
+1 Trove Tracker
+1 Trusty Packbeast
+1 Tuya Bearclaw
+1 Tymna the Weaver
+1 Unbreakable Formation
+1 Undergrowth Stadium
+1 Undying Rage
+1 Universal Solvent
+1 Unquestioned Authority
+1 Urban Evolution
+1 Valakut Invoker
+1 Valorous Stance
+1 Vampiric Tutor
+1 Vault of Champions
+1 Verdant Sun's Avatar
+1 Vial Smasher the Fierce
+1 Victimize
+1 Viscera Seer
+1 Vivid Creek
+1 Vivid Grove
+1 Volcanic Dragon
+1 Volcanic Fallout
+1 Volcanic Torrent
+1 Vow of Duty
+1 Vow of Flight
+1 Vow of Lightning
+1 Vow of Torment
+1 Vow of Wildness
+1 War Room
+1 Warden of Evos Isle
+1 Wear // Tear
+1 Welding Sparks
+1 Wheel of Misfortune
+1 Whelming Wave
+1 White Sun's Zenith
+1 Wickerbough Elder
+1 Wild Celebrants
+1 Wild Ricochet
+1 Wildheart Invoker
+1 Wildsize
+1 Wind-Scarred Crag
+1 Winds of Rath
+1 Woodland Stream
+1 Word of Seizing
+1 Workshop Assistant
+1 Wrong Turn
+1 Wyleth, Soul of Steel
+1 Xenagos, God of Revels
+1 Yavimaya Elder
+1 Yuriko, the Tiger's Shadow
+1 Yurlok of Scorch Thrash
+1 Zara, Renegade Recruiter
+1 Zedruu the Greathearted
+1 Zur the Enchanter

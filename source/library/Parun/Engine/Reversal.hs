@@ -227,6 +227,7 @@ withoutAnnouncement before entry between closed =
         heldBoards <- fmap (take (Foldable.length (boards before)) (boards closed) <>) (traverse boardWithout (drop (Foldable.length (boards entry)) (boards closed)))
         boardAsCast <- mapOf (Snapshots.boardAsCast . GameState.snapshots)
         enclosingEvent <- one (Snapshots.enclosingEvent . GameState.snapshots)
+        boardAsEntryBegan <- one (Snapshots.boardAsEntryBegan . GameState.snapshots)
         unbegunRows <- one (Snapshots.unbegunRows . GameState.snapshots)
         waitingPeriods <- mapOfMaps (Snapshots.waitingPeriods . GameState.snapshots)
         -- CR 400.2: what a player has seen, which no reversal takes back.
@@ -523,6 +524,7 @@ withoutAnnouncement before entry between closed =
                     Snapshots.heldBoards = heldBoards,
                     Snapshots.boardAsCast = boardAsCast,
                     Snapshots.enclosingEvent = enclosingEvent,
+                    Snapshots.boardAsEntryBegan = boardAsEntryBegan,
                     Snapshots.unbegunRows = unbegunRows,
                     Snapshots.waitingPeriods = waitingPeriods,
                     Snapshots.handSights = handSights

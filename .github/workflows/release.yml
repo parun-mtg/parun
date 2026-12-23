@@ -92,6 +92,8 @@ jobs:
           {
             echo "Each platform's archive holds the \`parun\` binary and the \`data\` directory it reads: run \`parun\` from the archive's directory, or pass \`--data\` that directory's path."
             echo
+            echo "\`parun-manabrew-$VERSION.tgz\` is Parun as an engine for [Manabrew](https://github.com/witchesofthehill/manabrew), which npm installs by its URL."
+            echo
             echo "$generated"
           } > notes.md
           gh release create "v$VERSION" assets/* \

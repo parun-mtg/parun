@@ -2497,6 +2497,25 @@ readsProducer predicate = case predicate of
   Filter.PaidWithManaFromSource -> True
   _ -> Monoid.getAny (Const.getConst (Children.filterChildren (Children.descending (Const.Const . Monoid.Any . readsProducer)) predicate))
 
+-- CR 607.5a: does the Filter carry an atom reading a choice the context's
+-- source never made ("undefined")? Each such atom is vacuously False in
+-- matches, so a filter negating it or a count comparing it with zero holds,
+-- which is what a caller asks this to refuse.
+--
+-- Unprinted: a filter that also admits what no choice decides (an Or), or one
+-- for whose source colorless was chosen (CR 105.2c), which the context does not
+-- record, would need a finer answer.
+readsUndefinedChoice :: Context -> Filter.Filter keyword -> Bool
+readsUndefinedChoice context predicate = case predicate of
+  Filter.HasChosenName _ -> Map.null (sourceChosenNames context)
+  Filter.HasChosenColor _ | Set.null (sourceChosenColors context) -> True
+  Filter.HasChosenSubtype reading -> Foldable.null (foldMap (ChoiceOrdinal.chosenBy reading) (sourceChosenSubtype context))
+  Filter.HasChosenCardType ordinal -> Maybe.isNothing (ChoiceOrdinal.chosenAt ordinal =<< sourceChosenCardType context)
+  Filter.MeasureParity _ ParityOperand.ChosenParity -> Maybe.isNothing (sourceChosenNumber context)
+  Filter.Measures (Measures.MkMeasures _ _ Operand.ChosenNumber) -> Maybe.isNothing (sourceChosenNumber context)
+  Filter.HeldBy _ (ControllerRelation.NamedBySource SourcePlayer.Chosen) -> Map.notMember SourcePlayer.Chosen (sourcePlayers context)
+  _ -> Monoid.getAny (Const.getConst (Children.filterChildren (Children.descending (Const.Const . Monoid.Any . readsUndefinedChoice context)) predicate))
+
 -- | Whether a printed face's name, types, subtypes and colours decide the
 -- filter, so a card read that far (Parun.Codec.Card.decodeCharacteristics)
 -- answers it as the whole card does: CR 612.7's "nonlegendary creature card".
@@ -3684,7 +3703,9 @@ matches context view predicate = case predicate of
           DeclaredRole.Blocked Nothing -> declared (DeclaredRole.Blocked Nothing)
           -- The partner under the unchanged context, DealtDamageThisTurn's posture.
           DeclaredRole.Blocked (Just partner) -> partnered BlockRole.Blocker BlockRoads.ExceptEntering partner
-          DeclaredRole.BlockedBy roads partner -> partnered BlockRole.Attacker roads partner
+          -- CR 509.1h: an effect blocks with no creature, so no partner stands for it.
+          DeclaredRole.BlockedBy Nothing -> declared (DeclaredRole.BlockedBy Nothing)
+          DeclaredRole.BlockedBy (Just (roads, partner)) -> partnered BlockRole.Attacker roads partner
           DeclaredRole.Enlisted -> declared DeclaredRole.Enlisted
   -- CR 508.1a: the controller as the view stands. A card with none (CR 108.4)
   -- has left the battlefield since any attack, a new object (CR 400.7), so its
@@ -5175,7 +5196,7 @@ blockPartner :: DeclaredRole.DeclaredRole defender partner -> Maybe partner
 blockPartner role = case role of
   DeclaredRole.Attacked _ _ -> Nothing
   DeclaredRole.Blocked partner -> partner
-  DeclaredRole.BlockedBy _ partner -> Just partner
+  DeclaredRole.BlockedBy partner -> fmap snd partner
   DeclaredRole.Enlisted -> Nothing
 
 -- CR 614.12 / 614.17d: does this pattern confine itself to its own source ("this

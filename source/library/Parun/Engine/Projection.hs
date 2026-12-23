@@ -25,6 +25,7 @@ import qualified Data.Monoid as Monoid
 import qualified Data.Ord as Ord
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.AbilityZone as AbilityZone
 import qualified Parun.Engine.Battle as Battle
@@ -169,7 +170,6 @@ import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.ProjectedCharacteristics as PC
-import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
@@ -456,20 +456,13 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
                 Just (fmap Filter.Type.HasCardType (Set.toList (foldMap (Filter.cardTypesAmong among) (admitted group (Filter.exiledViews context)))))
               _ -> Nothing
             baked = Keyword.grantedBy src chosen (Game.currentChoice Chosen.Colorless src gs) (Game.currentChoice Chosen.Subtype src gs) (Game.currentChoice Chosen.CardType src gs) (NonEmpty.last <$> Game.currentChoice Chosen.Number src gs) (View.controllerOf src gs) already shared k
-            -- A granted "protection from each of" no values is no ability:
-            -- Earnest Fellowship's ruling (2004-10-04), "a creature with no
-            -- color does not gain any Protection ability". The scenarios
-            -- earnest-fellowship-grants-a-colorless-creature-no-ability and
-            -- earnest-fellowship-grants-a-colored-creature-an-ability prove it.
-            grantsNothing = case k of
-              Keyword.Type.Protection protection
-                | Filter.Type.Shares trait anchor <- Protection.quality protection -> maybe False Foldable.null (shared trait anchor)
-              _ -> False
          in -- CR 113.11: no effect or keyword counter adds a keyword the
             -- object can't have, whichever came first. The scenarios under
             -- data/scenarios/archetype-of-courage prove the static grant, the
-            -- counter and the resolution.
-            if grantsNothing || barred (PC.barredKeywords receiver) baked
+            -- counter and the resolution. CR 607.5a: a quality baked empty is no
+            -- ability, which the granted-ability cr-607-5a scenarios and
+            -- earnest-fellowship-grants-a-colorless-creature-no-ability prove.
+            if Keyword.qualityAdmitsNothing baked || barred (PC.barredKeywords receiver) baked
               then receiver
               else receiver {PC.keywords = Map.insertWith (+) baked 1 (PC.keywords receiver)}
    in case m of
@@ -3094,11 +3087,16 @@ liveGiven functioning setEffs oid gs =
       -- the card type from, which the setter does nothing to (CR 205.3d; the scenario
       -- cr-613-8a-a-land-one-with-the-stars-made-no-land-keeps-its-ability-under-jinx).
       -- With nothing applying first, layer 1 answers and no projection is spent.
+      -- The setter's own parts are stamped last, the question being what it leaves
+      -- as it applies: a setter giving the Land type itself strips the permanent
+      -- whatever an older or newer effect does to that type. The projection scenarios
+      -- cr-305-7-song-of-the-dryads-strips-an-urborg-* prove it.
       reaches parts src aff =
         let landWith ps = hasLandType (projectWith (<= Layer.Type) ps oid gs)
          in if Foldable.null parts
               then affectsBase src oid aff gs && (hasLandType (View.copiableCharacteristics oid gs) || landWith (setterPartsOf statics src aff gs))
-              else affectsGiven (baseView gs) src oid aff (projectWith (<= Layer.Type) parts oid gs) gs && landWith (parts <> setterPartsOf statics src aff gs)
+              else affectsGiven (baseView gs) src oid aff (projectWith (<= Layer.Type) parts oid gs) gs && landWith (parts <> fmap (stampedAfter parts) (setterPartsOf statics src aff gs))
+      stampedAfter parts part = part {gTimestamp = Timestamp.MkTimestamp (1 + Foldable.foldl' max 0 (fmap (Timestamp.unwrap . gTimestamp) parts))}
       -- CR 613.6: an ability of `oid`'s own that applied first had started
       -- applying, so the strip does not stop it: one the setter depends on for
       -- what it applies to (CR 613.8a), Ashaya's, which keeps her animation
@@ -3873,6 +3871,18 @@ boardAsEntering gs =
    in if Set.null entering
         then gs
         else returned {GameState.battlefield = Set.difference (GameState.battlefield gs) entering, GameState.objects = cards}
+
+-- CR 614.12: the board a replacement row's condition is judged on:
+-- boardAsEntering's, and for an entry row boardJudgingEntry's.
+boardJudging :: ReplacementEffect.ReplacementEffect card ability effect -> GameState.GameState -> GameState.GameState
+boardJudging effect = case effect of
+  ReplacementEffect.EntryR _ -> boardJudgingEntry
+  _ -> boardAsEntering
+
+-- CR 614.12: the board a condition on an entry is judged on: boardAsEntering's,
+-- with the life totals the event began on (Game.lifeAsEntryBegan).
+boardJudgingEntry :: GameState.GameState -> GameState.GameState
+boardJudgingEntry = Game.lifeAsEntryBegan . boardAsEntering
 
 -- CR 614.12 / 113.6: `base` for a determination made while an entry loop runs.
 -- A running loop's subject is materialized but not on the battlefield, so its
@@ -7798,7 +7808,7 @@ replacementsOfGiven pcs zone oid gs =
 --
 -- CR 614.12: a card-authored condition reads the board an entering permanent
 -- would arrive on, which holds neither the permanent itself nor the ones arriving
--- beside it -- boardAsEntering -- and the view is viewAsEntering's: the
+-- beside it -- boardJudging -- and the view is viewAsEntering's: the
 -- permanent's own characteristics are exactly what CR 614.12 asks to be read "as
 -- it would exist on the battlefield", and its static abilities reach no other
 -- permanent the condition reads.
@@ -7828,7 +7838,7 @@ printedRowLives oid gs pr =
         _ -> context
    in case PrintedReplacement.condition pr of
         Nothing -> True
-        Just cond -> Condition.holds (viewAsEntering fullView gs) (entryX (sourceContext gs (View.controllerOf oid gs) oid)) (boardAsEntering gs) oid cond
+        Just cond -> Condition.holds (viewAsEntering fullView gs) (entryX (sourceContext gs (View.controllerOf oid gs) oid)) (boardJudging (PrintedReplacement.effect pr) gs) oid cond
 
 -- CR 113.6b: does this printed replacement row function from `zone`?
 -- functionsFromZone's twin for rows, with the same empty-set reading -- a row
@@ -8132,6 +8142,23 @@ intrinsicReplacementsOf announcedX phyrexianLifePaid castUsing pc =
     -- rule 715.3b substitutes for it on a Saga with read ahead -- minted off the
     -- same projection as CR 306.5b's, and lost the same way.
     <> Saga.entryReplacementsOf pc
+
+-- CR 614.4: replacementsAffecting for an entry, with the rows of what the
+-- event's own entries took off the battlefield, and those it gave others (riot
+-- from Rhythm of the Wild). A row still there without them keeps its live CR
+-- 611.3a clause, so a condition reads the board as each entry applies:
+-- Blackcleave Cliffs once Dryad Arbor is devoured.
+-- docs/decisions/whether-an-entry-s-effects-outlast-what-the-same-event-removes.md.
+-- Proved by the cr-614-12-rescuer-sphinx-* and cr-614-4-* scenarios in
+-- data/scenarios/entry-replacement.
+replacementsEntering :: GameState.GameState -> [AffectingRow]
+replacementsEntering gs =
+  let live = replacementsAffecting (Game.eventBoard gs)
+      standing = Map.fromListWith (flip (<>)) (fmap (\(lives, row) -> (row, [lives])) live)
+      rejudged now (lives, row) = case Map.lookup row now of
+        Just (judged : later) -> (Map.insert row later now, (judged, row))
+        _ -> (now, (lives, row))
+   in maybe live (snd . Traversable.mapAccumL rejudged standing . replacementsAffecting) (Game.withEntryDeparted gs)
 
 -- One row replacementsAffecting answers: whether its CR 611.3a clause holds,
 -- and its source, provenance and effect.

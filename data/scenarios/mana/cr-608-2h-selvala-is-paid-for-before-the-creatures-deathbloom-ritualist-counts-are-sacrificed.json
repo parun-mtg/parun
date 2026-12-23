@@ -1,0 +1,96 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "f"
+          },
+          {
+            "card": "Selvala, Heart of the Wilds",
+            "label": "sel",
+            "ready": true
+          },
+          {
+            "card": "Deathbloom Ritualist",
+            "label": "rit",
+            "ready": true
+          },
+          {
+            "card": "Phyrexian Altar",
+            "label": "altar"
+          },
+          {
+            "card": "Colossal Dreadmaw",
+            "label": "maw"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Kozilek, Butcher of Truth",
+            "label": "koz"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 608.2h Selvala is paid for before the creatures Deathbloom Ritualist counts are sacrificed",
+  "note": "The Forest pays Selvala, who makes six with the Dreadmaw there; Phyrexian Altar's sacrifices of both make two and let the Ritualist make two more, and its own sacrifice makes one more, past the {10} Kozilek costs.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $koz",
+            "ActivateManaAbility $f",
+            "ActivateManaAbility $sel",
+            "ActivateManaAbility $rit",
+            "ActivateManaAbility $altar"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

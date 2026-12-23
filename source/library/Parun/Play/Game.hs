@@ -50,10 +50,15 @@ type Play m = State.StateT Generator.Generator (Except.ExceptT Text.Text m)
 -- PlaySpec's Alhammarret case is the proof.
 bot :: (Monad m) => Registry.Registry m -> Answerer.Answerer (Asked.Asked GameState.GameState) (Play m)
 bot registry = Answerer.MkAnswerer $ \asked -> do
-  names <- case Asked.prompt asked of
-    Prompt.ChooseCardName _ chooser _ restriction _ -> Interpreter.fetched halted (Interpreter.cardNames (reference registry) (Asked.game asked) chooser restriction)
-    _ -> pure []
+  names <- nameable registry asked
   Answerer.unwrap (Driver.seated (Bot.bot names) Chance.chance) asked
+
+-- | CR 201.4: every card name a prompt to name a card allows; none for any
+-- other prompt.
+nameable :: (Monad m) => Registry.Registry m -> Asked.Asked GameState.GameState r -> Play m [CardName.CardName]
+nameable registry asked = case Asked.prompt asked of
+  Prompt.ChooseCardName _ chooser _ restriction _ -> Interpreter.fetched halted (Interpreter.cardNames (reference registry) (Asked.game asked) chooser restriction)
+  _ -> pure []
 
 -- | The goldfish: passes priority every time and takes the least eventful
 -- answer to every other prompt its seat decides (Script.passing), naming a

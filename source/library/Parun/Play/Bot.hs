@@ -76,7 +76,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.DeclareAttackers _ _ attackers -> Monad.filterM (const coin) attackers
   -- CR 508.1e / 702.22c: any disjoint bands of the attackers; the engine drops
   -- a band the rules do not allow (Parun.Engine.Combat's legalBand).
-  Prompt.DeclareBands _ _ attackers -> fmap (List.sort . fmap Set.fromList . filter ((> 1) . Foldable.length)) (partition attackers)
+  Prompt.DeclareBands _ _ attackers -> fmap (List.sort . fmap Set.fromList . filter ((> 1) . Foldable.length)) (partition (fmap fst attackers))
   Prompt.ChooseAttackTarget _ _ _ targets -> Generator.pick targets
   Prompt.DeclareBlockers _ _ blockers _ ->
     fmap (Map.fromList . Maybe.catMaybes) . Traversable.for blockers $ \(blocker, blockable) ->

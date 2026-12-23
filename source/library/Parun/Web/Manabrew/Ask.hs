@@ -29,6 +29,7 @@ import qualified Parun.Play.Protocol as Protocol
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Types.AbilityView as AbilityView
 import qualified Parun.Types.AttackTarget as AttackTarget
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaType as ManaType
@@ -80,6 +81,8 @@ data Until
 -- | A question to a seat whose board it is shown beside.
 data Context = MkContext
   { board :: View.Board,
+    -- | CR 201.4: the names it allows, where it is to name a card.
+    nameable :: [CardName.CardName],
     request :: Request.Request
   }
 
@@ -104,9 +107,6 @@ answer = MkAnswer MkPlain
 
 -- | The prompt a question is asked as; Nothing for one the protocol cannot
 -- ask.
---
--- Naming a card (CR 201.4) is not implemented: the protocol has no prompt for
--- typed text (#10207).
 ask :: Context -> Maybe Ask
 ask context =
   let kind = kindOf context
@@ -124,7 +124,7 @@ ask context =
         "ChooseProliferate" -> proliferate context
         "DeclareBands" -> bands context
         "ChooseTimeTravel" -> timeTravel context
-        "ChooseCardName" -> Nothing
+        "ChooseCardName" -> cardName context
         "ChooseOptional" -> Just (boolean context (sourced context (Text.pack "use its optional effect?")) ("Exercises", "Yes") ("Declines", "No"))
         "ReverseManaAbilities" -> Just (boolean context (Text.pack "That action was reversed. Reverse the mana ability of " <> names context (Maybe.fromMaybe [] (listAt "sources" context)) <> Text.pack " too?") ("Exercises", "Yes") ("Declines", "No"))
         _
@@ -463,6 +463,15 @@ action context = do
               pure (MkAnswer extra pass)
       }
 
+-- | CR 201.4: a card's name, picked from every one allowed: the protocol has no
+-- prompt for typed text. Nothing where none is allowed.
+cardName :: Context -> Maybe Ask
+cardName context = do
+  Monad.guard (not (Foldable.null (nameable context)))
+  pure . selection (titled (heading context) (Request.problem (request context))) (fmap (\name -> (R.Text (CardName.unwrap name), CardName.unwrap name)) (nameable context)) 1 1 $ \picked -> case picked of
+    [name] -> Right (answer name)
+    _ -> Wire.invalid "one name must be chosen"
+
 -- | An action by its id.
 acting :: [(Text.Text, Step)] -> Value.Value -> Either Wire.Problem Step
 acting offered output = do
@@ -511,7 +520,7 @@ payment context = do
             source,
             Wire.fields
               [ ("id", Just (Value.text name)),
-                ("type", Just (Value.string "activateAbility")),
+                ("type", Just (Value.string "activateManaAbility")),
                 ("cardId", Just (Value.text (Wire.card oid))),
                 ("abilityIndex", Just (Value.integer 0)),
                 ("description", Just (Value.text (Text.pack "Tap " <> nameOf context source <> Text.pack " for mana"))),

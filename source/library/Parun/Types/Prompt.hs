@@ -520,8 +520,9 @@ data Prompt r where
   -- one candidate.
   ChooseAttackTarget :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty AttackTarget.AttackTarget -> Prompt AttackTarget.AttackTarget
   -- | CR 508.1e / 702.22c: which of the chosen attackers are banded with which,
-  -- each set one band. Raised only where a legal band exists.
-  DeclareBands :: Decider.Decider -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Prompt [Set.Set ObjectId.ObjectId]
+  -- each set one band, each attacker beside what CR 508.1b announced it
+  -- attacks. Raised only where a legal band exists.
+  DeclareBands :: Decider.Decider -> PlayerId.PlayerId -> [(ObjectId.ObjectId, AttackTarget.AttackTarget)] -> Prompt [Set.Set ObjectId.ObjectId]
   -- | CR 508.1g / 701.43d: whether one chosen attacker with exert is exerted;
   -- never elided, CR 701.43b making an exerted creature exertable again.
   ChooseExert :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Prompt OptionalDecision.OptionalDecision

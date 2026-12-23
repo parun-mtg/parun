@@ -1,0 +1,101 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "f"
+          },
+          {
+            "attached": "f",
+            "card": "Wild Growth",
+            "label": "wild"
+          },
+          {
+            "card": "Selvala, Heart of the Wilds",
+            "label": "sel",
+            "ready": true
+          },
+          {
+            "card": "Deathbloom Ritualist",
+            "label": "rit",
+            "ready": true
+          },
+          {
+            "card": "Phyrexian Altar",
+            "label": "altar"
+          },
+          {
+            "card": "Colossal Dreadmaw",
+            "label": "maw"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Blightsteel Colossus",
+            "label": "bc"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 605.4a Wild Growth adds to the Forest that pays for Selvala ahead of a sacrifice",
+  "note": "The enchanted Forest makes {G}{G}, one for Selvala's six; three sacrifices to Phyrexian Altar and the Ritualist's two make the rest of Blightsteel Colossus's {12}, which without the trigger is one short.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $bc",
+            "ActivateManaAbility $f",
+            "ActivateManaAbility $sel",
+            "ActivateManaAbility $rit",
+            "ActivateManaAbility $altar"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

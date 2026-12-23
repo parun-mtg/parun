@@ -737,7 +737,8 @@ loop :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId 
 loop settle asOf batch diverting allowances applied0 prevented exiledBy shuffling arriving split event = do
   gs <- State.get
   let -- CR 614.4 / 614.12: an entry's rows are read off the live board, which
-      -- holds the entering permanent, with what left in the same event. So is
+      -- holds the entering permanent, with what left in the same event, by an
+      -- entry of it included (Projection.replacementsEntering). So is
       -- damage dealt in an event that took something first
       -- (Resolve.Common.joinsPayments), and so are the counters it gives (CR
       -- 120.3b, 120.3d): the scenarios
@@ -746,14 +747,16 @@ loop settle asOf batch diverting allowances applied0 prevented exiledBy shufflin
       -- and osseous-sticktwister-s-infect-halves-its-counters-on-pariah-s-host-beside-vorinclex
       -- prove it.
       gathered = case event of
-        ProposedEvent.WouldEnter _ -> Game.withDeparted gs
+        ProposedEvent.WouldEnter _ -> Foldable.asum [Game.withEntryDeparted gs, Game.withDeparted gs]
         ProposedEvent.WouldDealDamage _ | Maybe.isNothing asOf -> Game.withDeparted gs
         ProposedEvent.WouldPutCounters {} | Maybe.isNothing asOf -> Game.withDeparted gs
         ProposedEvent.WouldPutPlayerCounters {} | Maybe.isNothing asOf -> Game.withDeparted gs
         _ -> asOf
       -- One walk of the board's rows for both collections below when they
       -- read the same board; see #11568.
-      here = Projection.replacementsAffecting (Maybe.fromMaybe gs gathered)
+      here = case event of
+        ProposedEvent.WouldEnter _ -> Projection.replacementsEntering gs
+        _ -> Projection.replacementsAffecting (Maybe.fromMaybe gs gathered)
       -- What a damage row counts is read off the board its rows are: the
       -- scenario
       -- osseous-sticktwister-s-damage-is-prevented-by-a-battletide-alchemist-sacrificed-beside-it
@@ -2360,7 +2363,7 @@ apply settle batch applied batchPrevented candidate event =
         let bought = Foldable.for_ counters (Counters.placeEntryCounters candidate oid . WithCounters.counters)
             declined = do
               now <- State.get
-              let waived = Foldable.any (Condition.holds (Projection.viewAsEntering Projection.fullView now) (Replacement.candidateContext now candidate) (Projection.boardAsEntering now) oid) unless_
+              let waived = Foldable.any (Condition.holds (Projection.viewAsEntering Projection.fullView now) (Replacement.candidateContext now candidate) (Projection.boardJudgingEntry now) oid) unless_
               case counters of
                 Nothing -> Monad.unless waived (Status.enterTapState TapState.Tapped oid)
                 Just _ -> Monad.when waived bought
@@ -4349,7 +4352,7 @@ apply settle batch applied batchPrevented candidate event =
 --
 -- The LIVE board (`Nothing`), even when the zone change containing this entry
 -- belongs to a CR 608.2f batch, but for what an earlier instruction of the same
--- event took off it (Game.withDeparted): the entering object is not on the
+-- event took off it (Game.withDeparted), or an entry of it did (Game.withEntryDeparted): the entering object is not on the
 -- pre-batch board at all, and CR 614.12 asks about now rather than about when
 -- the containing event began. CR 616.1g recognizes an entry like this as an
 -- event CONTAINED within another rather than a second member of the batch, but
@@ -4380,6 +4383,7 @@ runEntry settle diverting origin given oid = do
   -- door's player.
   beforePutters <- State.gets (Scratch.enteringPutters . GameState.scratch)
   putter <- State.gets (\gs -> fmap (\obj -> entryPutter (Scratch.putting (GameState.scratch gs)) (Object.enteredUnder obj) (Object.owner obj)) (Game.lookupObject oid gs))
+  State.modify' (Game.beginEntryEvent batch oid)
   State.modify' (Game.amidEntry origin batch oid)
   State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.enteringPutters = maybe id (Map.insert oid) putter beforePutters, Scratch.putting = Nothing}})
   since <- State.gets (Bookkeeping.nextTimestamp . GameState.bookkeeping)
@@ -4394,6 +4398,7 @@ runEntry settle diverting origin given oid = do
         State.modify' (Carry.forgetSince since oid)
         State.modify' (\gs -> gs {GameState.stored = (GameState.stored gs) {StoredEffects.delayedTriggers = Seq.filter (\entry -> not (DelayedTrigger.source entry == oid && Trigger.isReflexive entry)) (StoredEffects.delayedTriggers (GameState.stored gs))}})
         State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.enteringBeside = before, Scratch.enteringSubjects = beforeSubjects, Scratch.enteringPutters = beforePutters}})
+        State.modify' Game.endEntryEvent
       -- CR 614.17d: which entry prohibitions apply is read off the permanent as
       -- it would exist on the battlefield, which is where it is materialized;
       -- changeZoneAttaching's gate reads the card in its previous zone instead.
@@ -4432,6 +4437,7 @@ runEntry settle diverting origin given oid = do
       Counters.flushEnteringCounters oid
       Entry.designateProtector oid
       State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.enteringBeside = before, Scratch.enteringSubjects = beforeSubjects, Scratch.enteringPutters = beforePutters}})
+      State.modify' Game.endEntryEvent
       -- CR 614.12 / 608.2f: an entered member of a simultaneous batch is still
       -- in the zone it left for a later member's count (Scratch.enteredFrom),
       -- kept only while an arrivingTogether scope is open, which a member of a
@@ -5676,11 +5682,10 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
           -- scenario aura/cr-303-4f-daybreak-coronet-returned-with-rancor-has-nothing-to-enchant
           -- proves it. Attach.entryHostsFor sweeps the battlefield,
           -- the graveyards and the players still in the game, and
-          -- Attach.attachmentFor reads Projection.subtypesOf and Game.faceOf, both
-          -- of which answer for an object in any zone. Its CONTROLLER is the one
-          -- read that does not: a card there has none (CR 109.4), so both judge
-          -- the Aura as `chooser`'s (Attach.enteringUnder) -- CR 109.5's "you" on
-          -- its enchant ability and CR 702.16k's "Auras that player controls".
+          -- both it and Attach.attachmentFor judge the Aura as the permanent it
+          -- will be, on the battlefield as `chooser`'s (Attach.enteringUnder) --
+          -- CR 109.5's "you" on its enchant ability and CR 702.16k's "Auras that
+          -- player controls".
           -- Parun.AuraSpec's Crime // Punishment cases prove it. Its FACE is
           -- the other: the gate, the offer and the tag read `showing`, the card
           -- showing `entryFace` (CR 712.11a), so Journey to Eternity returned

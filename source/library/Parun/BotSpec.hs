@@ -310,7 +310,7 @@ spec s registry = Spec.describe s "Bot" $ do
             Monad.guard (a < b)
             Monad.guard (disjoint a b)
             pure [a, b]
-    Spec.assertEqWith s "bands" (drawn (Prompt.DeclareBands decider S.alice attackers)) (Set.fromList (fmap (List.sort . fmap Set.fromList) declarations))
+    Spec.assertEqWith s "bands" (drawn (Prompt.DeclareBands decider S.alice (fmap (\attacker -> (attacker, AttackTarget.OfPlayer S.bob)) attackers))) (Set.fromList (fmap (List.sort . fmap Set.fromList) declarations))
 
   -- CR 612.2: Sleight of Mind swaps any color word for any other.
   Spec.it s "swaps any two different words of the family" $ do
@@ -644,7 +644,7 @@ spec s registry = Spec.describe s "Bot" $ do
   Spec.it s "picks any index into the offer" $ do
     let gained who = GameEvent.LifeGained (LifeChange.MkLifeChange who 4 True Nothing Nothing)
         shape power = EntryOption.MkEntryOption {EntryOption.power = power, EntryOption.toughness = 3, EntryOption.keywords = Set.empty, EntryOption.subtypes = Set.empty, EntryOption.cardTypes = Set.empty}
-        entry source = ReplacementEntry.MkReplacementEntry (ObjectId.MkObjectId source) (ReplacementEffect.PerformerR (PerformerR.MkPerformerR PlayerInstruction.Assemble (Filter.And []) (InstructionRewrite.Scaled (Scaling.Multiply 2))))
+        entry source = ReplacementEntry.MkReplacementEntry (ObjectId.MkObjectId source) (ReplacementEffect.PerformerR (PerformerR.MkPerformerR PlayerInstruction.Assemble (Filter.And []) (InstructionRewrite.Scaled (Scaling.Multiply 2)))) Nothing
     Spec.assertEqWith s "occurrences" (drawn (Prompt.ChooseDelayedTriggerEvent decider S.alice oid (gained S.alice :| [gained S.bob]))) (Set.fromList [0, 1])
     Spec.assertEqWith s "die results" (drawn (Prompt.ChooseDieResult decider S.alice Nothing ((3, S.alice, [], []) :| [(5, S.alice, [], []), (5, S.alice, [], [])]))) (Set.fromList [0, 1, 2])
     Spec.assertEqWith s "entry options" (drawn (Prompt.ChooseEntryOption decider S.alice oid [shape 3, shape 2])) (Set.fromList [0, 1])

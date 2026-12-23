@@ -37,7 +37,7 @@
             "unless": {
               "type": "Compares",
               "value": {
-                "comparison": "Exactly",
+                "comparison": "AtMost",
                 "measured": {
                   "type": "IsMonarch",
                   "value": {

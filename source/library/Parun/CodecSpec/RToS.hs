@@ -109,6 +109,7 @@ import qualified Parun.Codec.SourceSpec
 import qualified Parun.Codec.SpecialActionSpec
 import qualified Parun.Codec.SpeedDecreaseSpec
 import qualified Parun.Codec.SpellCastSpec
+import qualified Parun.Codec.SpellExileSpec
 import qualified Parun.Codec.SpellTallySpec
 import qualified Parun.Codec.SpellWasCastSpec
 import qualified Parun.Codec.SpellWasCopiedSpec
@@ -243,6 +244,7 @@ spec s = do
   Parun.Codec.SlotStepSpec.spec s
   Parun.Codec.SoleDesignationSpec.spec s
   Parun.Codec.SourceChoicesSpec.spec s
+  Parun.Codec.SpellExileSpec.spec s
   Parun.Codec.SourceDealtDamageSpec.spec s
   Parun.Codec.SourcePlayerSpec.spec s
   Parun.Codec.SourceSpec.spec s

@@ -155,6 +155,7 @@ import qualified Parun.Types.SearchPlace as SearchPlace
 import qualified Parun.Types.Seat as Seat
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SpellExile as SpellExile
 import qualified Parun.Types.Staged as Staged
 import qualified Parun.Types.StoredResult as StoredResult
 import qualified Parun.Types.Subtype as Subtype
@@ -510,7 +511,8 @@ spec s registry = Spec.describe s "Protocol" $ do
         came who face = GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = who, DieResult.result = face, DieResult.reading = RollReading.NaturalResult}
         carried who face = R.Object [(Text.pack "thrower", Reply.encode Reply.player Protocol.namer who), (Text.pack "events", R.Array [Reply.encode (Reply.viaCodec Codec.GameEvent.codec) Protocol.namer (came who face)])]
         ballot = BallotChoice.ForWord . SlotName.MkSlotName . Text.pack
-        tapped = ReplacementEntry.MkReplacementEntry looked (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.EntersTapState TapState.Tapped)))
+        tapped = ReplacementEntry.MkReplacementEntry looked (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.EntersTapState TapState.Tapped))) Nothing
+        exiled = ReplacementEntry.MkReplacementEntry looked (ReplacementEntry.effect tapped) . Just
         hit = DamageEvent.MkDamageEvent o7 (Recipient.ToPlayer S.bob) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing DamageKind.Noncombat False
         hidden = GameEvent.Looked (Looked.MkLooked S.bob looked (Projection.project looked gs) (Set.singleton S.bob))
         hillGiant = CardName.MkCardName (Text.pack "Hill Giant")
@@ -518,6 +520,7 @@ spec s registry = Spec.describe s "Protocol" $ do
         hand = HandActionIndex.MkHandActionIndex
         shape = EntryOption.MkEntryOption 1 6 Set.empty Set.empty Set.empty
     Spec.assertEqWith s "CR 616.1 a replacement by its source and Oracle text" (offered (Prompt.ChooseReplacement alice S.alice [tapped, tapped])) (Right ([0, 1], entries (replicate 2 (R.Object [(Text.pack "source", PromptOffer.object Protocol.namer looked), (Text.pack "text", R.Text (Text.pack "Hill Giant enters tapped."))]))))
+    Spec.assertEqWith s "CR 702.88a / 716.3d rebound's exile and an Adventure's by name" (offered (Prompt.ChooseReplacement alice S.alice [exiled SpellExile.Adventure, exiled SpellExile.Rebound])) (Right ([0, 1], entries (fmap (\name -> R.Object [(Text.pack "source", PromptOffer.object Protocol.namer looked), (Text.pack "text", R.Text (Text.pack name))]) ["Adventure", "Rebound"])))
     Spec.assertEqWith s "CR 614.1c an entry option as its shape" (fmap (fmap (fmap (fmap (Codec.decode Codec.EntryOption.codec . Codec.Reply.toValue)) . (>>= arrayOf))) (offered (Prompt.ChooseEntryOption alice S.alice o7 [shape]))) (Right ([0], Just [Right shape]))
     Spec.assertEqWith s "CR 603.7b an event the seat saw, and null for one it did not" (offered (Prompt.ChooseDelayedTriggerEvent alice S.alice o7 (GameEvent.DamageDealt hit :| [hidden]))) (Right ([0, 1], entries [Reply.encode (Reply.viaCodec Codec.GameEvent.codec) Protocol.namer (GameEvent.DamageDealt hit), R.Null]))
     Spec.assertEqWith s "CR 706.2b a modifier by its object and its die's result and place, null for none" (offered (Prompt.ChooseRollModifier alice S.alice ((Just o7, Just (1, 3)) :| [(Nothing, Nothing)]))) (Right ([0, 1], entries [R.Object [(Text.pack "source", PromptOffer.object Protocol.namer o7), (Text.pack "result", R.Number 3), (Text.pack "place", R.Number 1)], R.Object [(Text.pack "source", R.Null), (Text.pack "result", R.Null), (Text.pack "place", R.Null)]]))
@@ -598,7 +601,7 @@ spec s registry = Spec.describe s "Protocol" $ do
         zones = Prompt.ChooseSearchZones alice S.alice (Set.fromList [SearchPlace.InZone Zone.Graveyard, SearchPlace.OutsideTheGame])
         pool = OutsideCard.InPool printing
         outside = Prompt.ChooseFromOutsideTheGame alice S.alice ((pool, 2) :| []) 1 2
-        bands = Prompt.DeclareBands alice S.alice [o9, card]
+        bands = Prompt.DeclareBands alice S.alice (fmap (\oid -> (oid, AttackTarget.OfPlayer S.bob)) [o9, card])
         scry = Prompt.ChooseScry alice S.alice [card, other]
     Spec.assertEqWith s "CR 700.2a the legal modes by index" (among modes) [R.Number 0, R.Number 2]
     Spec.assertEqWith s "CR 700.2d as many as the selection takes, one chosen again" (told modes ["least", "most", "repeats"]) [Just (R.Number 2), Just (R.Number 2), Just (R.Boolean True)]
@@ -971,6 +974,60 @@ spec s registry = Spec.describe s "Protocol" $ do
         Spec.assertEqWith s "problems" (problemsOf "DeclareAttackers" sent) [Nothing, refused, refused]
         Spec.assertEqWith s "each attacks where announced" (Combat.Type.attackers (TurnRegisters.combat (GameState.turn after))) (Map.fromList [(construct, AttackTarget.OfPlaneswalker jaceId), (bear, AttackTarget.OfPlayer S.bob)])
       _ -> Spec.assertFailure s "fixture should give alice two creatures and bob a Jace"
+
+  Spec.it s "CR 702.22c-d an illegal band is refused with why, and asked again however often it is repeated" $ do
+    hero <- S.printingOf s registry "Benalish Hero"
+    piker <- S.printingOf s registry "Goblin Piker"
+    bears <- S.printingOf s registry "Grizzly Bears"
+    jace <- S.printingOf s registry "Jace Beleren"
+    case S.combatBoardOf [hero, piker, bears] [jace] of
+      (gs, [banding, first, second], [jaceId]) -> do
+        let board = S.addCounter CounterKind.Loyalty 3 jaceId gs
+            alice = Decider.MkDecider S.alice
+            attacking = [banding, first, second]
+            targets = [AttackTarget.OfPlayer S.bob, AttackTarget.OfPlaneswalker jaceId]
+            at oid = Protocol.encodeAnswer (Prompt.ChooseAttackTarget alice S.alice oid (AttackTarget.OfPlayer S.bob :| [AttackTarget.OfPlaneswalker jaceId]))
+            bands = Protocol.encodeAnswer (Prompt.DeclareBands alice S.alice (fmap (\oid -> (oid, AttackTarget.OfPlayer S.bob)) attacking)) . fmap Set.fromList
+            -- The Bears attack `target`, the others bob.
+            declared target answers =
+              declaringByKind
+                [ ("DeclareAttackers", ([], Protocol.encodeAnswer (Prompt.DeclareAttackers alice S.alice attacking) attacking)),
+                  ("ChooseAttackTarget", (fmap (uncurry at) [(banding, AttackTarget.OfPlayer S.bob), (first, AttackTarget.OfPlayer S.bob), (second, target)], at second target)),
+                  ("DeclareBands", (fmap bands answers, bands []))
+                ]
+                board
+            banded = Combat.Type.bands . TurnRegisters.combat . GameState.turn
+            refused why = Just (Text.pack ("the declaration of bands is illegal: " <> why))
+            unbanded = "Goblin Piker and Grizzly Bears can't band together"
+            (sent, after) =
+              declared
+                (AttackTarget.OfPlayer S.bob)
+                [ [[first, second]],
+                  [[first, second]],
+                  [attacking],
+                  [[banding, first], [banding, second]],
+                  [[banding, first], [first, second]],
+                  [[banding]],
+                  [[banding, first]]
+                ]
+            (apart, afterApart) = declared (AttackTarget.OfPlaneswalker jaceId) [[[banding, second]], [[banding, first]]]
+        Spec.assertEqWith s "the targets" (Combat.declarableTargets board) targets
+        Spec.assertEqWith
+          s
+          "problems"
+          (problemsOf "DeclareBands" sent)
+          [ Nothing,
+            refused unbanded,
+            refused unbanded,
+            refused "Benalish Hero, Goblin Piker and Grizzly Bears can't band together",
+            refused "Benalish Hero can't be in more than one band",
+            refused unbanded,
+            refused "a band needs at least two creatures"
+          ]
+        Spec.assertEqWith s "the legal band stands" (banded after) [Set.fromList [banding, first]]
+        Spec.assertEqWith s "CR 702.22d problems" (problemsOf "DeclareBands" apart) [Nothing, refused "Benalish Hero and Grizzly Bears aren't attacking the same thing"]
+        Spec.assertEqWith s "CR 702.22d the legal band stands" (banded afterApart) [Set.fromList [banding, first]]
+      _ -> Spec.assertFailure s "fixture should give alice three creatures and bob a Jace"
 
   Spec.it s "CR 508.1b-d an announcement that would make the declaration illegal is never offered, so nothing is rewound" $ do
     siren <- S.printingOf s registry "Alluring Siren"

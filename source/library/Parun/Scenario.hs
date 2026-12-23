@@ -1632,7 +1632,7 @@ withinOffer prompt chosen = case prompt of
   Prompt.Type.ChoosePile _ _ _ piles _ -> Foldable.elem chosen piles
   Prompt.Type.ChooseFromOutsideTheGame _ _ cards least most -> Foldable.all (\y -> Foldable.elem y (fmap fst cards)) chosen && least <= List.genericLength chosen && List.genericLength chosen <= most
   Prompt.Type.DeclareAttackers _ _ attackers -> Foldable.all (\y -> Foldable.elem y attackers) chosen
-  Prompt.Type.DeclareBands _ _ attackers -> Foldable.all (Foldable.all (\y -> Foldable.elem y attackers)) chosen
+  Prompt.Type.DeclareBands _ _ attackers -> Foldable.all (Foldable.all (\y -> Foldable.elem y (fmap fst attackers))) chosen
   Prompt.Type.DividePiles _ _ creatures _ -> Foldable.all (Foldable.all (\y -> Foldable.elem y creatures)) chosen
   Prompt.Type.DeclareBlockers _ _ blockers attackers -> Foldable.all (\y -> Foldable.elem y (fmap fst blockers)) (Map.keys chosen) && Foldable.all (Foldable.all (\y -> Foldable.elem y attackers)) chosen
   Prompt.Type.ChooseTargets _ _ _ offered -> Map.isSubmapOfBy (\picked (_, legal) -> Set.isSubsetOf picked legal) chosen offered

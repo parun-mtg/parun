@@ -61,7 +61,6 @@ import qualified Parun.Engine.ManaAbility as ManaAbility
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.Projection as Projection
-import qualified Parun.Engine.Projection.View as Projection.View
 import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.QuantitySlot as QuantitySlot
 import qualified Parun.Engine.Resolve as Resolve
@@ -652,7 +651,7 @@ manaExileLinkOffends surveyed =
 stillResolvesOffends :: Face.Face Card.Type.Card -> Bool
 stillResolvesOffends face =
   let rides = (== IllegalTarget.StillResolves) . TargetSlot.illegal
-      abilities = drop 1 (CardSpec.faceModals face) <> fmap ActivatedAbility.modal (CardSpec.grantedActivatedAbilities face) <> fmap TriggeredAbility.modal (CardSpec.grantedTriggeredAbilities face)
+      abilities = drop 1 (CardSpec.faceAndGrantedModals face)
       shared modal =
         let slots = foldMap (Map.elems . Mode.targetSlots) (Modal.modes modal)
          in Foldable.any rides slots && (Foldable.length (Modal.modes modal) /= 1 || Foldable.length slots /= 1)
@@ -1042,7 +1041,7 @@ siblingBoundOffends mode =
 -- Every modal a face carries, printed or granted.
 siblingBoundCardOffends :: Face.Face Card.Type.Card -> Bool
 siblingBoundCardOffends face =
-  Foldable.any (Foldable.any siblingBoundOffends . Modal.modes) (CardSpec.faceModals face <> fmap ActivatedAbility.modal (CardSpec.grantedActivatedAbilities face) <> fmap TriggeredAbility.modal (CardSpec.grantedTriggeredAbilities face))
+  Foldable.any (Foldable.any siblingBoundOffends . Modal.modes) (CardSpec.faceAndGrantedModals face)
 
 -- Does this mode count a slot by a sibling whose own count reads a slot, in a
 -- chain or a loop (Target.siblingCountOffered's Unprinted paragraph)?
@@ -1056,7 +1055,7 @@ chainedSiblingCountOffends mode =
 -- Every modal a face carries, printed or granted, against chainedSiblingCountOffends.
 chainedSiblingCountCardOffends :: Face.Face Card.Type.Card -> Bool
 chainedSiblingCountCardOffends face =
-  Foldable.any (Foldable.any chainedSiblingCountOffends . Modal.modes) (CardSpec.faceModals face <> fmap ActivatedAbility.modal (CardSpec.grantedActivatedAbilities face) <> fmap TriggeredAbility.modal (CardSpec.grantedTriggeredAbilities face))
+  Foldable.any (Foldable.any chainedSiblingCountOffends . Modal.modes) (CardSpec.faceAndGrantedModals face)
 
 -- Does a spell or activated ability of this face, printed or granted, have a
 -- mode reading a sibling mode's target slot (Target.crossModeReads)? Only a
@@ -1128,7 +1127,7 @@ chosenSubtypeCardOffends face =
       entwined = Monad.guard (not (Foldable.null (Keyword.Engine.entwineCosts (Map.keysSet (Face.keywords face))))) *> [printed]
       together = Modal.selections (Set.fromList (Foldable.toList printed)) (Modal.selection spell) <> entwined
       counted picked = Foldable.sum (fmap count (Maybe.mapMaybe (\x -> Modal.modeAtIndex x spell) (Foldable.toList picked)))
-      abilities = drop 1 (CardSpec.faceModals face) <> fmap ActivatedAbility.modal (CardSpec.grantedActivatedAbilities face) <> fmap TriggeredAbility.modal (CardSpec.grantedTriggeredAbilities face)
+      abilities = drop 1 (CardSpec.faceAndGrantedModals face)
    in Foldable.any ((> 1) . counted) together || Foldable.any (Foldable.any ((> 0) . count) . Modal.modes) abilities
 
 abilitySlotLintSpec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> [(Printing.Printing, [CardSpec.Surveyed])] -> n ()
@@ -2433,7 +2432,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         faceAbilities face = fmap ((,) face) (Face.activatedAbilities face <> fmap baked (CardSpec.grantedActivatedAbilities face))
         -- Over withMinted, each ability against what its own activation binds:
         -- the Clue a card creates is activated as the Clue's.
-        cardAbilities card = Foldable.concatMap faceAbilities (CardSpec.withMinted (Card.combined card))
+        cardAbilities = CardSpec.overFaces (Foldable.concatMap faceAbilities . CardSpec.withMinted)
         abilitiesOf p = fmap ((,) (Face.name (S.combinedFace p))) (cardAbilities (Printing.card p))
         abilities = Foldable.concatMap abilitiesOf ps
         readsAnySlot (_, ab) = not (Foldable.all (Map.null . Resolve.slotsOf) (Modal.allEffects (ActivatedAbility.modal ab)))
@@ -2492,11 +2491,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "every slot that may take more than one target is read where a set fits" $ do
     ps <- S.allPrintings s corpus
     let carriers p =
-          let face = S.combinedFace p
-           in fmap ((,) (Face.name face)) $
-                Face.spell face
-                  : fmap ActivatedAbility.modal (Face.activatedAbilities face)
-                    <> fmap TriggeredAbility.modal (Face.triggeredAbilities face)
+          fmap ((,) (S.nameOf (Printing.card p))) (CardSpec.overFaces (Foldable.concatMap CardSpec.faceAndGrantedModals . CardSpec.withMinted) (Printing.card p))
         modals = Foldable.concatMap carriers ps
         takesSeveral (_, modal) =
           Foldable.any (Foldable.any (SlotCount.plural . TargetSlot.count) . Mode.targetSlots) (Modal.modes modal)
@@ -2901,7 +2896,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (grantedActivatorOffends static) "a static grant's activator naming you is rejected"
   Spec.it s "every slot a static ability reads is one its frame seeds" $ do
     ps <- S.allPrintings s corpus
-    let strays p = (S.nameOf (Printing.card p), foldMap faceStaticStrays (CardSpec.withMinted (Card.combined (Printing.card p))))
+    let strays p = (S.nameOf (Printing.card p), foldMap faceStaticStrays (CardSpec.overFaces CardSpec.withMinted (Printing.card p)))
         readsOf name = do
           p <- S.printingOf s registry name
           pure (foldMap (\ability -> (staticConditionReads ability, staticEffectReads ability)) (Face.staticAbilities (S.combinedFace p)))
@@ -2941,7 +2936,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       [Set.empty, Set.singleton Binding.devoured]
   Spec.it s "every slot a player static ability reads is one its frame seeds" $ do
     ps <- S.allPrintings s corpus
-    let strays p = (S.nameOf (Printing.card p), foldMap facePlayerStrays (CardSpec.withMinted (Card.combined (Printing.card p))))
+    let strays p = (S.nameOf (Printing.card p), foldMap facePlayerStrays (CardSpec.overFaces CardSpec.withMinted (Printing.card p)))
         readsOf name = do
           p <- S.printingOf s registry name
           pure (foldMap (\ability -> (playerConditionReads ability, playerEffectReads (PlayerStaticAbility.effect ability))) (Face.playerAbilities (S.combinedFace p)))
@@ -3345,7 +3340,7 @@ abilityNameOffends surveyed =
 -- so a Filter.HasAbility read of such a name is an unprinted shape.
 printedUnreadCarrier :: Face.Face Card.Type.Card -> AbilityName.AbilityName -> Bool
 printedUnreadCarrier face name =
-  let rules = Projection.View.ruleAbilitiesOfFace face
+  let rules = Face.ruleAbilities face
    in Foldable.elem (Just name) (fmap StaticAbility.name (Face.staticAbilities face))
         || Foldable.elem (Just name) (fmap PlayerStaticAbility.name (Face.playerAbilities face))
         || RuleAbilities.Engine.keepNamed (/= Just name) rules /= rules

@@ -330,6 +330,7 @@ arrivingTogether body = do
       result <- body
       arrangeArrivals
       State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.enteredFrom = Map.empty}})
+      State.modify' Game.endEntryEvent
       State.modify' Replacement.spendHeld
       pure result
 
@@ -499,10 +500,12 @@ amongPending under members body = do
 -- beside a teammate's Frontier Mastodon, its Goblin King pair; a devour beside
 -- a teammate's devour, Frontier Mastodon or Putrid Pals is left unasked by the
 -- cr-805-6 Thunder-Thrash Elder scenarios there. A permanent already there is
--- what decides in the cr-616-1 Grizzly Bears and Master Biomancer pairs,
--- stripped by Sin or devoured, and the Barkhide Troll and Conclave Mentor pair;
--- the two "bears-beside" scenarios leave it unasked, and the Bears and Elder
--- exhumed pair takes the seats' order.
+-- what decides in the cr-616-1 pair of Grizzly Bears and a Master Biomancer
+-- stripped by Sin; the two "bears-beside" scenarios leave it unasked. A life
+-- payment beside a condition on life totals (cr-614-12-lakeside-shack-*), and a
+-- devour of the permanent whose effect applies (the cr-614-4 scenarios), are
+-- unasked too:
+-- docs/decisions/whether-an-entry-s-effects-outlast-what-the-same-event-removes.md.
 --
 -- enterLots calls this over one event's lots, each lot through its first
 -- token: a lot's members are copies of one shape, whose orders are
@@ -556,6 +559,7 @@ together body = do
       result <- body
       batch <- State.gets (Maybe.fromMaybe EnteringTogether.empty . Scratch.enteringTogether . GameState.scratch)
       State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.enteringTogether = Nothing}})
+      State.modify' Game.endEntryEvent
       Restamp.settle (Bookkeeping.nextTimestamp (GameState.bookkeeping before)) (Foldable.toList (EnteringTogether.arrivals batch))
       Foldable.traverse_ (recordMintedArrival Zone.Battlefield) (EnteringTogether.minted batch)
       State.modify' (wouldHaveCreated (EnteringTogether.creators batch))

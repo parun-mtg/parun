@@ -7,13 +7,14 @@ import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
+import qualified Parun.Types.SpellExile as SpellExile
 
 -- | CR 616.1: ONE CANDIDATE of the choice of which applicable replacement or
 -- prevention effect to apply next. Parun.Types.ReplacementCandidate is the
 -- engine's own record of such an instance; this is the part of it the player
 -- being asked is shown.
 --
--- Two fields of that record's six, and the obligation the choice puts on the
+-- Three of that record's fields, and the obligation the choice puts on the
 -- pair is that EQUAL ENTRIES IMPLY INTERCHANGEABLE CANDIDATES -- interchangeable
 -- being Parun.Engine.Replacement.choose's own `distinguishing`. The four dropped
 -- fields each satisfy it:
@@ -55,6 +56,9 @@ import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 -- the prompt is raised at all only when some other pair in the list differs.
 data ReplacementEntry = MkReplacementEntry
   { source :: ObjectId.ObjectId,
-    effect :: ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))
+    effect :: ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)),
+    -- | CR 702.88a / 716.3d: what tells rebound's exile of a spell from its
+    -- Adventure's, equal in both fields above.
+    spellExile :: Maybe SpellExile.SpellExile
   }
   deriving (Eq, Ord, Show)

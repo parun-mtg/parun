@@ -29,6 +29,7 @@ import qualified Parun.Oracle.Keyword as Oracle.Keyword
 import qualified Parun.Oracle.Predefined as Predefined
 import qualified Parun.Oracle.Syntax.Ability as Ability
 import qualified Parun.Oracle.Syntax.Cost as Cost
+import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Static as Static
@@ -37,10 +38,15 @@ import qualified Parun.Slug as Slug
 import qualified Parun.Spec as Spec
 import qualified Parun.Trustworthy.Directory as Directory
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
+import qualified Parun.Types.AffectedUnless as AffectedUnless
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
+import qualified Parun.Types.CombatRestriction as CombatRestriction
+import qualified Parun.Types.Compares as Compares
+import qualified Parun.Types.Comparison as Comparison
+import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Face as Face
@@ -49,14 +55,18 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.OptionalCost as OptionalCost
+import qualified Parun.Types.PlayerRef as PlayerRef
+import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TypeLine as TypeLine
+import qualified Parun.Types.Zone as Zone
 
 spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> [(FilePath, Either Text.Text Card.Card)] -> n ()
 spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
@@ -242,6 +252,86 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
           Spec.assertEqWith s (text <> " (nothing chosen)") (read_ Scope.empty) []
       )
 
+  -- CR 508.1c, CR 508.1d, CR 509.1b, CR 509.1c: each read one way and worded the
+  -- same.
+  Spec.it s "reads limits on attacking and blocking" $
+    Foldable.for_
+      [ "~ can block only creatures with flying.",
+        "~ can't block creatures with power 2 or greater.",
+        "Cowards can't block Warriors.",
+        "~ can't attack or block alone.",
+        "~ can't attack alone.",
+        "Creatures with flying can't attack you or planeswalkers you control.",
+        "Creatures with power 2 or less can't attack you.",
+        "~ can't be blocked by more than one creature.",
+        "~ can't be blocked except by three or more creatures.",
+        "~ can't be blocked except by creatures with flying or reach.",
+        "~ can't be blocked by creatures with greater power.",
+        "Creatures with power less than ~'s power can't block it.",
+        "Creatures with power less than ~'s power can't block creatures you control.",
+        "Creatures with flying can't block creatures you control.",
+        "~ must be blocked if able.",
+        "~ blocks each combat if able.",
+        "~ attacks or blocks each combat if able.",
+        "All creatures able to block ~ do so.",
+        "All Walls able to block ~ do so.",
+        "~ can block an additional creature each combat.",
+        "~ can block an additional seven creatures each combat.",
+        "~ can block any number of creatures.",
+        "No more than one creature can attack each combat.",
+        "No more than two creatures can attack you each combat.",
+        "No more than one creature can block each combat.",
+        "Creatures you control can attack as though they didn't have defender.",
+        "~ can block creatures with shadow as though it had shadow.",
+        "Creatures with islandwalk can be blocked as though they didn't have islandwalk.",
+        "~ can't attack unless defending player controls an Island.",
+        "~ can't attack if defending player controls an untapped land.",
+        "~ can't attack unless you control more creatures than defending player.",
+        "~ can't block unless you control more creatures than attacking player.",
+        "~ can't attack or block unless you control another creature with power 4 or greater.",
+        "~ can't attack unless you've cast a creature spell this turn.",
+        "~ can't be blocked as long as defending player controls an artifact.",
+        "~ can't be blocked as long as you've drawn two or more cards this turn.",
+        "~ can't be blocked as long as it's attacking alone.",
+        "As long as ~'s power is 4 or greater, it can attack as though it didn't have defender.",
+        "~ can attack as though it didn't have defender as long as there are four or more card types among cards in your graveyard.",
+        "During your turn, ~ has hexproof and can't be blocked.",
+        "As long as there are seven or more cards in your graveyard, ~ gets +2/+2 and can't block."
+      ]
+      ( \text -> do
+          let scope = Scope.empty {Scope.permanent = True}
+              read_ = Ability.parse scope [] (Text.toLower (Text.pack text))
+          Spec.assertEqWith s text (Foldable.length read_) 1
+          Spec.assertBool s (Foldable.all (Foldable.elem (Text.pack text) . Ability.render (Text.pack Reference.self) scope) read_) (text <> ": worded otherwise")
+      )
+
+  -- The gate "unless" names lifts a restriction and the one "as long as" names
+  -- imposes it (CR 508.1c), so each is the other's opposite.
+  Spec.it s "reads what lifts a restriction apart from what imposes it" $ do
+    let gates text = do
+          Ability.Static x <- Ability.parse Scope.empty [] (Text.toLower (Text.pack text))
+          CombatRestriction.CantAttack a <- RuleAbilities.combatRestrictions (Static.rules x)
+          [AffectedUnless.unless a]
+        hand comparison k = Just (Condition.Compares (Compares.MkCompares (Quantity.Count (Count.members Zone.Hand (PlayerRef.Relative PlayerRelation.You) (Filter.And []))) comparison (Quantity.Literal k)))
+    Spec.assertEqWith s "unless" (gates "~ can't attack unless you have seven or more cards in hand.") [hand Comparison.AtLeast 7]
+    Spec.assertEqWith s "as long as" (gates "~ can't attack as long as you have seven or more cards in hand.") [hand Comparison.AtMost 6]
+    Spec.assertEqWith s "if" (gates "~ can't attack if you have seven or more cards in hand.") [hand Comparison.AtMost 6]
+
+  -- Only a rule on attacking or blocking has a defending player (CR 508.5) or an
+  -- "unless" to ask about, and whose a creature is is asked of the source's
+  -- controller, not the blocker's (CR 109.5).
+  Spec.it s "reads no gate or description a sentence has no place for" $
+    Foldable.for_
+      [ "~ gets +1/+1 as long as defending player controls an Island.",
+        "~ gets +1/+1 unless you control an artifact.",
+        "Creatures with islandwalk can be blocked as though they didn't have swampwalk.",
+        "Creatures with flying can be blocked as though they didn't have flying.",
+        "~ can't block creatures you control.",
+        "Creatures you control can't be blocked by creatures with greater power.",
+        "~ has cascade as long as you control an artifact."
+      ]
+      (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty [] (Text.toLower (Text.pack text))) [])
+
   -- CR 118.8: each read one way and worded the same.
   Spec.it s "reads an additional cost" $
     Foldable.for_
@@ -337,7 +427,7 @@ unsaid face passages =
       keywords = Set.fromList (Foldable.concatMap (\a -> case a of Ability.Keywords ks -> fmap Meaning.keyword ks; _ -> []) first)
       parts = Set.fromList (Foldable.concatMap (\a -> case a of Ability.Static x -> Meaning.partsOf x; _ -> []) first)
       -- Whatever no passage could say.
-      rest = face {Face.power = Nothing, Face.toughness = Nothing, Face.loyalty = Nothing, Face.defense = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.enchant = [], Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.replacementEffects = [], Face.playerAbilities = [], Face.staticAbilities = [], Face.combatRestrictions = [], Face.attackRequirements = [], Face.untapRestrictions = [], Face.activationProhibitions = [], Face.counterability = Counterability.Counterable, Face.additionalCosts = [], Face.additionalCostChoices = [], Face.optionalCosts = [], Face.characteristicPT = Nothing}
+      rest = Face.withRuleAbilities mempty face {Face.power = Nothing, Face.toughness = Nothing, Face.loyalty = Nothing, Face.defense = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.enchant = [], Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.replacementEffects = [], Face.playerAbilities = [], Face.staticAbilities = [], Face.counterability = Counterability.Counterable, Face.additionalCosts = [], Face.additionalCostChoices = [], Face.optionalCosts = [], Face.characteristicPT = Nothing}
    in Monad.guard whole
         *> ( fmap (Text.pack . show) (filter silent (held face))
                <> fmap Text.pack (Set.toList (Set.difference (Set.map Meaning.keyword (Map.keysSet (Face.keywords face))) keywords))
@@ -382,7 +472,7 @@ held face =
 
 -- | What a face says of permanents and lays down for them.
 ruledBy :: Face.Face Card.Card -> Static.Statics
-ruledBy face = Static.MkStatics {Static.changes = Face.staticAbilities face, Static.restrictions = Face.combatRestrictions face, Static.requirements = Face.attackRequirements face, Static.untapping = Face.untapRestrictions face, Static.prohibitions = Face.activationProhibitions face}
+ruledBy face = Static.MkStatics {Static.changes = Face.staticAbilities face, Static.rules = Face.ruleAbilities face}
 
 -- | What a characteristic-defining ability says of the numbers the face prints
 -- as stars, for one of both or one of each.
