@@ -100,6 +100,41 @@
                     "value": {
                       "body": [
                         {
+                          "type": "BindAmount",
+                          "value": {
+                            "quantity": {
+                              "type": "Count",
+                              "value": {
+                                "aggregation": {
+                                  "type": "Greatest",
+                                  "value": {
+                                    "type": "Measure",
+                                    "value": "ManaValue"
+                                  }
+                                },
+                                "filter": {
+                                  "type": "HeldByBound",
+                                  "value": {
+                                    "holder": "Controller",
+                                    "slot": "player"
+                                  }
+                                },
+                                "scope": {
+                                  "type": "InZone",
+                                  "value": {
+                                    "player": {
+                                      "type": "Relative",
+                                      "value": "AnyPlayer"
+                                    },
+                                    "zone": "Battlefield"
+                                  }
+                                }
+                              }
+                            },
+                            "slot": "greatest"
+                          }
+                        },
+                        {
                           "type": "ChoosePermanents",
                           "value": {
                             "permanents": {
@@ -130,11 +165,8 @@
                                       "comparison": "AtLeast",
                                       "measure": "ManaValue",
                                       "operand": {
-                                        "type": "OfEachOtherCandidate",
-                                        "value": {
-                                          "measure": "ManaValue",
-                                          "scope": "SameController"
-                                        }
+                                        "type": "AmountInSlot",
+                                        "value": "greatest"
                                       }
                                     }
                                   }

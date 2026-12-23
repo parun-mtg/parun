@@ -28,18 +28,11 @@
                       "ref": {
                         "type": "EachMatching",
                         "value": {
-                          "type": "And",
+                          "type": "Or",
                           "value": [
                             {
-                              "type": "Not",
-                              "value": {
-                                "type": "HasCardType",
-                                "value": "Land"
-                              }
-                            },
-                            {
-                              "type": "IsInZone",
-                              "value": "Battlefield"
+                              "type": "IsBound",
+                              "value": "target"
                             },
                             {
                               "type": "Shares",
