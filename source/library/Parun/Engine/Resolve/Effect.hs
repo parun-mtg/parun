@@ -616,7 +616,7 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
                 -- Cost.plusComponents, the funnel Cast.payableCostAt measures
                 -- through. Parun.InvestigateSpec's "CR 118.8c an additional cost
                 -- another effect applies excuses the cast too" proves it.
-                let excused = Foldable.any ((\cost -> Cost.statesHiddenQuality (Cost.plusComponents (Cost.spellAdjustments (Cost.asSpellProjected caster oid proposed) (Cost.announcedRecords cost) Map.empty caster oid proposed) cost)) . CandidateCost.cost) candidates
+                let excused = Foldable.any ((\cost -> Cost.statesHiddenQuality (Cost.plusComponents (Cost.spellAdjustments (Cost.asSpellProjected caster oid proposed) cost Map.empty caster oid proposed) cost)) . CandidateCost.cost) candidates
                  in Just (oid, name, facing, candidates, excused, admitsAtValue, Cast.announcementNarrows caster oid candidates proposed)
               else Nothing
       -- EVERY object the reference names, each contributing one entry per

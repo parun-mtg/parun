@@ -3569,6 +3569,7 @@ library
     Parun.Types.Key
     Parun.Types.Keyword
     Parun.Types.KeywordCost
+    Parun.Types.KeywordCostChange
     Parun.Types.KeywordCostPart
     Parun.Types.KeywordCostRestriction
     Parun.Types.KeywordCount
