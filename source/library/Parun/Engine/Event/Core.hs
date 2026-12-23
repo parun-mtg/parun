@@ -3823,8 +3823,8 @@ apply settle batch applied batchPrevented candidate event =
       Replacement.consume (ReplacementCandidate.identity candidate)
       gs <- State.get
       let pat = CounterR.matching counterR
-          scaled = Replacement.scaleShares gs candidate counterR (Just . CounterCause.putter) (Replacement.matchingShares gs candidate pat (Replacement.matchingCounters pat) shares)
-      pure (Just (ProposedEvent.WouldPutCounters oid (Map.unionWith Map.union scaled shares)))
+          matched = Replacement.matchingShares gs candidate pat (Replacement.matchingCounters pat) shares
+      pure (Just (ProposedEvent.WouldPutCounters oid (Replacement.replaceShares gs candidate counterR matched shares)))
     -- CR 122.1: the same rewrite against a player -- Vorinclex, Monstrous Raider's
     -- "on a permanent or player". Through the same `scale`, so the two recipients
     -- cannot disagree about what doubling or halving means.
@@ -3848,8 +3848,7 @@ apply settle batch applied batchPrevented candidate event =
           matched = Replacement.matchingShares before candidate pat (Replacement.matchingPlayerCounters pat) shares
       Monad.when (CounterR.barsAdditional counterR) . Foldable.for_ (foldMap Map.keysSet matched) $ \kind -> State.modify' (Counters.barPlayerCounters candidate pid kind)
       gs <- State.get
-      let scaled = Replacement.scaleShares gs candidate counterR (Just . CounterCause.putter) matched
-      pure (Just (ProposedEvent.WouldPutPlayerCounters pid (Map.unionWith Map.union scaled shares)))
+      pure (Just (ProposedEvent.WouldPutPlayerCounters pid (Replacement.replaceShares gs candidate counterR matched shares)))
     -- CR 614.16 at the ENTRY level: the counters this permanent is entering with,
     -- scaled where they sit -- in the pending map, before flushEnteringCounters
     -- places them. The same rewrite as the arm above, one level up, which is what
@@ -3893,7 +3892,11 @@ apply settle batch applied batchPrevented candidate event =
     -- Doubling Season scenarios are the proof, both orders.
     --
     -- CR 614.16: an effects-only row scales only the lots an effect makes
-    -- (Replacement.reachesLot), and a lot this row appends is one.
+    -- (Replacement.reachesLot). A lot this row appends is one, and so is one it
+    -- scales, swaps or takes, a cost's before. Proved by the scenarios
+    -- turntimber-ranger-wolf-is-doubled-by-anointed-procession-once-mondrak-has-doubled-it,
+    -- turntimber-ranger-wolf-divine-visitation-makes-an-angel-is-doubled-by-anointed-procession
+    -- and anointed-procession-doubles-the-cost-wolf-its-controller-s-crafty-cutpurse-takes.
     --
     -- CR 614.1a: Ojer Taq, Deepest Foundation's "three times that many of those
     -- tokens" scales only the lots its whatToken matches; another lot of the
@@ -3978,14 +3981,14 @@ apply settle batch applied batchPrevented candidate event =
               -- Each token of a scaled lot is its own die:
               -- docs/decisions/whether-die-creatures-a-doubled-creation-makes-share-a-die.md.
               scaleLot factor lot
-                | matched lot = lot {TokenLot.count = Replacement.scale gs candidate factor (TokenLot.count lot)}
+                | matched lot = lot {TokenLot.count = Replacement.scale gs candidate factor (TokenLot.count lot), TokenLot.byEffect = True}
                 | otherwise = lot
               scaled = maybe lots (\factor -> fmap (scaleLot factor) lots) scaling
               lotOf card n = TokenLot.MkTokenLot {TokenLot.card = card, TokenLot.copy = Nothing, TokenLot.count = n, TokenLot.byEffect = True, TokenLot.die = Nothing}
               -- A substitute is a different token (CR 614.6): the replaced
               -- token, and the die it would have been, never exist.
               swapFor card copy lot
-                | matched lot = lot {TokenLot.card = card, TokenLot.copy = copy, TokenLot.die = Nothing}
+                | matched lot = lot {TokenLot.card = card, TokenLot.copy = copy, TokenLot.byEffect = True, TokenLot.die = Nothing}
                 | otherwise = lot
               appended = case plus of
                 Nothing -> scaled
@@ -4010,7 +4013,12 @@ apply settle batch applied batchPrevented candidate event =
                 Just (TokenPlus.InsteadCopies _) -> case picked >>= \src -> (,) src <$> Copy.copiedTokenCard src gs of
                   Just (src, card) -> fmap (swapFor card (Just ((Copy.copiedToken src gs) {TokenCopy.values = Copy.copiedSnapshot src gs}))) scaled
                   Nothing -> scaled
-          pure (Just (ProposedEvent.WouldCreateTokens creator (if underYourControl then who else controller) appended))
+              took lot = lot {TokenLot.byEffect = True}
+              event' =
+                if underYourControl
+                  then ProposedEvent.WouldCreateTokens creator who (fmap took appended)
+                  else ProposedEvent.WouldCreateTokens creator controller appended
+          pure (Just event')
     -- Unreachable: `applies` admits TokenR only against WouldCreateTokens.
     (ReplacementEffect.TokenR {}, _) -> pure (Just event)
     -- CR 614.1b / 614.10: a skip is "instead of doing X, do nothing", so the
@@ -4438,7 +4446,8 @@ putCounters cause oid kind n = fmap (Foldable.sum . Foldable.concatMap Map.elems
 -- past the loop (Modification.LoyaltyIsToughness).
 putCountersTogether :: Maybe Natural.Type.Natural -> CounterCause.CounterCause -> [(ObjectId.ObjectId, Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural)] -> Game.Type.Game [Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural]
 putCountersTogether totalAtMost cause placements =
-  fmap (fmap (Map.findWithDefault Map.empty cause)) (putSharesTogether totalAtMost (fmap (fmap (Map.singleton cause)) placements))
+  -- Every share, one a replacement made its own included (Replacement.replaceShares).
+  fmap (fmap (Map.unionsWith (+))) (putSharesTogether totalAtMost (fmap (fmap (Map.singleton cause)) placements))
 
 -- `putCountersTogether` where several players put counters at once, each share
 -- under its own cause: teammates' infect damage (CR 510.2). One event per

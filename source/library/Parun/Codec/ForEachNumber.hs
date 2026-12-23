@@ -25,3 +25,4 @@ codec effectCodec =
       <*> Fields.required "slot" SlotName.codec ForEachNumber.slot
       <*> Fields.required "body" (Common.seq effectCodec) ForEachNumber.body
       <*> Fields.defaulted "payGate" Nothing (Common.maybe PayGate.codec) ForEachNumber.payGate
+      <*> Fields.defaulted "individually" False Common.boolean ForEachNumber.individually

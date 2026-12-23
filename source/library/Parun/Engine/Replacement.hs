@@ -2456,6 +2456,19 @@ scaleShares gs candidate counterR putterOf shares =
         CounterSubject.ByEffect _ -> ofTotal
         CounterSubject.ByAnything -> ofTotal
 
+-- CR 614.16: a placement's shares once a counter row has applied to `matched`,
+-- those it reaches (matchingShares). What the row changed, its own effect now
+-- puts, the putter unchanged, so an "if an effect would put" row not applicable
+-- to a cost's or a rule's counters is to these (CR 616.2). Proved by the
+-- scenarios planeswalker/cr-614-16-doubling-season-doubles-a-loyalty-cost-pir-increased
+-- and doubling-season-doubles-a-sagas-turn-based-lore-counter-once-pir-has-increased-it.
+replaceShares :: (Ord kind) => GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> CounterR.CounterR -> Map.Map CounterCause.CounterCause (Map.Map kind Natural.Type.Natural) -> Map.Map CounterCause.CounterCause (Map.Map kind Natural.Type.Natural) -> Map.Map CounterCause.CounterCause (Map.Map kind Natural.Type.Natural)
+replaceShares gs candidate counterR matched shares =
+  let scaled = scaleShares gs candidate counterR (Just . CounterCause.putter) matched
+      byTheRow = Map.mapKeysWith (Map.unionWith (+)) (CounterCause.ByEffect . CounterCause.putter) scaled
+      untouched = Map.filter (not . Map.null) (Map.unionWith Map.difference shares matched)
+   in Map.unionWith (Map.unionWith (+)) untouched byTheRow
+
 -- Change the total of each kind over a placement's shares. No rule says whose
 -- counters are added or taken: in APNAP order (CR 101.4) each putter keeps what
 -- the new total has room for, and the first puts whatever it adds.

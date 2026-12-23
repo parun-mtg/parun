@@ -32,6 +32,13 @@ data ForEachNumber effect = MkForEachNumber
     -- Nothing is the ungated loop.
     -- Proved by the scenario
     -- delaying-shield-loses-1-life-per-delay-counter-left-unpaid.
-    payGate :: Maybe PayGate.PayGate
+    payGate :: Maybe PayGate.PayGate,
+    -- | CR 608.2c: True where each number is an action of its own, "proliferate
+    -- X times", so its events stand apart from the next number's, as
+    -- Parun.Types.ForEach's `individually` has a member's. False makes the
+    -- loop one event (Rottenmouth Viper's ruling of 2024-07-26).
+    -- Proved by the scenario
+    -- the-great-goblin-pings-for-each-of-expansion-algorithms-proliferations.
+    individually :: Bool
   }
   deriving (Eq, Ord, Show)
