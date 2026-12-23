@@ -184,8 +184,11 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
    in case Count.Type.scope count of
         Scope.InZone (InZone.MkInZone zone ref) -> do
           pids <- playersFor viewOf context gs (zoneHolder context ref)
-          let ids = residents viewOf zone pids gs
-              kept = Maybe.mapMaybe (\oid -> fmap ((,) (Just oid)) (keep predicate context (viewOf oid))) ids
+          let onceAttached = if zone == Zone.Battlefield then lastAttached viewOf context gs predicate else Map.empty
+              here = filter (\oid -> Map.notMember oid onceAttached) (residents viewOf zone pids gs)
+              inRange view = Foldable.any (\pid -> Foldable.elem pid pids) (Filter.controller view)
+              candidates = fmap (\oid -> (oid, viewOf oid)) here <> fmap (fmap Just) (Map.toList (Map.filter inRange onceAttached))
+              kept = Maybe.mapMaybe (\(oid, view) -> fmap ((,) (Just oid)) (keep predicate context view)) candidates
           pure (aggregate quantityOf (Filter.evaluatedView context) aggregation kept)
         -- CR 608.2i: the event log. Views of the object that MOVED come from each
         -- event's stored snapshot (CR 608.2h last-known information), never from a
@@ -362,6 +365,19 @@ residents viewOf zone pids gs
   | heldByController zone = filter (\oid -> Foldable.any (\pid -> Foldable.elem pid pids) (viewOf oid >>= Filter.controller)) (Game.ownedMembers zone Nothing gs)
   | Foldable.elem zone [Zone.Library, Zone.Graveyard, Zone.Hand, Zone.Exile] = Foldable.concatMap (\pid -> Game.cardsIn zone pid gs) pids
   | otherwise = Foldable.concatMap (\pid -> Game.zoneMembers zone pid gs) pids
+
+-- CR 608.2h / 113.7a: what was attached to each departed host the filter
+-- anchors its candidates to, as the host's record says it left, each seated on
+-- that host again: CR 704.5m has buried an Aura and CR 704.5n unattached an
+-- Equipment by the time a trigger resolves. An attacher still here is read as
+-- it is now, one gone too as it last was. A host still on the battlefield is
+-- read live, by the residents. The kemba-killed-in-response-* and
+-- valduk-killed-in-response-* scenarios prove it.
+lastAttached :: ViewOf -> Filter.Context -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> Map.Map ObjectId.ObjectId Filter.View
+lastAttached viewOf context gs predicate =
+  let seated host attacher = fmap (\view -> (attacher, view {Filter.attachedTo = Just (Recipient.ToObject host)})) (orLastZoned viewOf gs attacher)
+      attachers host = foldMap (Set.toList . LastKnown.attached) (Game.lastKnownOf host gs)
+   in Map.fromList (foldMap (\host -> Maybe.mapMaybe (seated host) (attachers host)) (Filter.requiredHosts context predicate))
 
 -- CR 108.4 / 110.2: the zones whose objects have controllers, so whose copy of
 -- the zone holds one is a question of control rather than of ownership.
