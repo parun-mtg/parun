@@ -99,8 +99,8 @@ data Scope = MkScope
     victim :: [Text.Text],
     -- | What the source chose as it entered, but for a choice of several.
     choices :: Set.Set Choice,
-    -- | What "that much" and "that many" are: the amount the event befell in (CR
-    -- 603.2).
+    -- | What "that much" and "that many" are: the amount of the event that
+    -- triggered.
     much :: Maybe Quantity.Quantity
   }
   deriving (Eq, Ord, Show)

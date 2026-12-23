@@ -171,6 +171,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         "teamwork 3",
         "partner\8212father & son",
         "equip planeswalker {1}",
+        "equip shaman, warlock, or wizard {1}",
         "equip commander {3}",
         "equip creature token {1}",
         "devour land 3",
@@ -426,7 +427,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         Spec.assertEqWith s "the names" (fmap (fmap (Text.unpack . AbilityName.unwrap) . Map.keys . Face.delayedAbilities) made) [["when you do", "when you do 2"]]
         Spec.assertEqWith s "what each says" (Foldable.concatMap (\f -> misread (Reflexive.inlinedFace f) (Oracle.readings f)) made) []
 
-  -- CR 603.2: "that much" and "that many" are the amount of the event.
+  -- "That much" and "that many" are the amount of the event.
   Spec.it s "reads the amount of an event" $
     Foldable.for_
       [ "Whenever ~ is dealt damage, it deals that much damage to any target.",
@@ -450,7 +451,9 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     Foldable.for_
       [ "You gain that much life.",
         "Whenever ~ attacks, draw that many cards.",
-        "When ~ enters, ~ deals that much damage to any target."
+        "When ~ enters, ~ deals that much damage to any target.",
+        -- A filter says nothing of whether what dealt it was a permanent.
+        "Whenever a creature deals damage to a player, you gain that much life."
       ]
       (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty [] (Text.toLower (Text.pack text))) [])
 

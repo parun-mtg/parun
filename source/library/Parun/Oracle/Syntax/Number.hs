@@ -35,7 +35,7 @@ x =
               | otherwise -> Monad.guard (maybe True (== q) (Scope.defined s)) *> Grammar.render named s {Scope.defined = Just q} ()
         }
 
--- | "That much" or "that many": the amount an event befell in (CR 603.2).
+-- | "That much" or "that many": the amount of the event before it.
 thatMuch :: String -> Grammar Quantity.Quantity
 thatMuch words_ =
   let named = Grammar.word words_

@@ -288,7 +288,7 @@ permanent slot verb make match =
         . about [slot]
         $ Grammar.embed make match (Grammar.after (Grammar.choice [Cost.articled Noun.Permanent, included]) (" " <> verb))
 
--- | An event in an amount, which "that much" is after it (CR 603.2).
+-- | An event in an amount, which "that much" is after it.
 amounting :: Grammar a -> Grammar a
 amounting = noting (\s -> s {Scope.much = Just (Quantity.InSlot Target.thatMuchSlot)})
 
