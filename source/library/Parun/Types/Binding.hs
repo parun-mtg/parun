@@ -103,9 +103,9 @@ data Binding = MkBinding
     -- 122.6). Nothing for an undivided slot.
     division :: Maybe (Map.Map Recipient.Recipient Natural.Natural),
     -- | CR 608.2f: the `amount` each member of a loop bound under this name, for
-    -- a later loop of the same resolution to read member by member -- Mutalith
-    -- Vortex Beast's "for each flip you lose, this creature deals 3 damage to
-    -- that player". Written by Parun.Engine.Resolve.Arms.Zones's forEach as the
+    -- a later loop of the same resolution to read member by member -- Liege of
+    -- the Hollows' "then each player creates a number of ... tokens equal to
+    -- the amount of mana they paid this way". Written by Parun.Engine.Resolve.Arms.Zones's forEach as the
     -- loop ends, and by its vote beside a word's tally, each voter's own
     -- ballots for it, and beside an object vote's objects, each voted-for
     -- object's tally (CR 701.38a); Nothing for every other slot.

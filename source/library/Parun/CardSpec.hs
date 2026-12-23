@@ -7822,15 +7822,16 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (stripsHandAbilities (reaching (Affected.MatchingAnywhere (Filter.Type.HasCardType CardType.Land)))) "lands in every zone losing all abilities is rejected"
     Spec.assertBool s (not (stripsHandAbilities (reaching (Affected.Matching (Filter.Type.And []))))) "permanents losing all abilities is accepted"
     Spec.assertBool s (stripsHandAbilities landSubtype) "CR 305.7 a land type set in every zone is rejected"
-  -- Parun.Types.FlipCoin's `each` gives each object one coin by one flipper;
-  -- several coins an object, or several flippers, would leave unsaid which coin
-  -- is the object's. No printed card writes either.
-  Spec.it s "a per-object coin flip is one coin by its controller" $ do
+  -- Parun.Types.FlipCoin's `each` gives each object or player one coin by one
+  -- flipper; several coins an owner, or several flippers save where each flips
+  -- their own (Goblin Assassin), would leave unsaid which coin is the owner's.
+  -- No printed card writes either.
+  Spec.it s "a per-owner coin flip is one coin, by its controller or by its owner" $ do
     let offends effect = case effect of
-          Effect.FlipCoin flipCoin -> Maybe.isJust (FlipCoin.each flipCoin) && (FlipCoin.count flipCoin /= FlipCoin.defaultCount || FlipCoin.flipper flipCoin /= FlipCoin.defaultFlipper)
+          Effect.FlipCoin flipCoin -> Maybe.isJust (FlipCoin.each flipCoin) && (FlipCoin.count flipCoin /= FlipCoin.defaultCount || (FlipCoin.flipper flipCoin /= FlipCoin.defaultFlipper && FlipCoin.each flipCoin /= Just FlipCoin.eachFlipper))
           _ -> False
         offenders = fmap fst (filter (Foldable.any (Foldable.any offends . surveyedAuthoredEffects) . snd) pool)
-    Spec.assertEqWith s "no card flips a per-object coin otherwise" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "no card flips a per-owner coin otherwise" (fmap (S.nameOf . Printing.card) offenders) []
     rakdos <- S.printingOf s registry "Rakdos, the Showstopper"
     let flips = do
           Effect.FlipCoin flipCoin <- cardAuthoredEffects (S.combinedFace rakdos)

@@ -2162,6 +2162,8 @@ library
     Parun.Codec.TextWordSpec
     Parun.Codec.TheseDiscard
     Parun.Codec.TheseDiscardSpec
+    Parun.Codec.ThrownBeside
+    Parun.Codec.ThrownBesideSpec
     Parun.Codec.ThrowResult
     Parun.Codec.ThrowResultSpec
     Parun.Codec.Timed
@@ -2589,6 +2591,7 @@ library
     Parun.Engine.Target
     Parun.Engine.TargetRestriction
     Parun.Engine.TextWord
+    Parun.Engine.Throwing
     Parun.Engine.TimeTravel
     Parun.Engine.Turn
     Parun.Engine.UntapRestriction
@@ -3505,6 +3508,7 @@ library
     Parun.Types.KindStep
     Parun.Types.Label
     Parun.Types.LandAllowance
+    Parun.Types.LandedThrow
     Parun.Types.LandOrNonland
     Parun.Types.LandPlayed
     Parun.Types.LastKnown
@@ -4051,6 +4055,7 @@ library
     Parun.Types.Threshold
     Parun.Types.Throw
     Parun.Types.ThrowKind
+    Parun.Types.ThrownBeside
     Parun.Types.ThrowResult
     Parun.Types.Ties
     Parun.Types.Timed

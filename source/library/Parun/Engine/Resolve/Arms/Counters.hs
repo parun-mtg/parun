@@ -128,6 +128,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KindStep as KindStep
+import qualified Parun.Types.LandedThrow as LandedThrow
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
@@ -1733,8 +1734,8 @@ chaosEnsues resolving source controller legal ref = case ref of
 
 -- CR 901.9: the resolving controller rolls the planar die, which CR 901.9's
 -- cost does not count.
-rollPlanarDie :: (Throw.Throw -> Game.Type.Game [Natural.Type.Natural]) -> PlayerId.PlayerId -> Game.Type.Game ()
-rollPlanarDie thrown = Planechase.rollFor thrown PlanarRollCause.Instruction
+rollPlanarDie :: (Throw.Throw -> Game.Type.Game (LandedThrow.LandedThrow [Natural.Type.Natural])) -> PlayerId.PlayerId -> Game.Type.Game ()
+rollPlanarDie throw = Planechase.rollFor throw PlanarRollCause.Instruction
 
 abandon :: ObjectId.ObjectId -> Game.Type.Game ()
 abandon = Archenemy.abandon

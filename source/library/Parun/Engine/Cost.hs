@@ -45,7 +45,6 @@ import qualified Parun.Engine.BoundSlots as BoundSlots
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Claim as Claim
-import qualified Parun.Engine.Coin as Coin
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.CostAdjustments as CostAdjustments.Engine
@@ -136,6 +135,7 @@ import qualified Parun.Types.Claim as Claim.Type
 import qualified Parun.Types.ClaimAxis as ClaimAxis
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
+import qualified Parun.Types.CoinReading as CoinReading
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ComputedLife as ComputedLife
@@ -10231,7 +10231,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
     admitted <- State.gets (admitsFood pid oid foods)
     did <- Forage.forage (ManaAbilityPerformer.settle perform) admitted pid oid
     pure (if did then bindsNothing else Payment.Unpaid)
-  -- CR 705.1's flip as a payment, through Event.flipWinLoseCoin so a cost's coin
+  -- CR 705.1's flip as a payment, through Event.flipTogether so a cost's coin
   -- is the same CR 705.1 event an effect's coin is -- Karplusan Minotaur's own
   -- two triggers watch the flip its cumulative upkeep pays.
   --
@@ -10248,8 +10248,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- coin/cr-614-6-pokey-rolls-a-d20-to-pay-karplusan-minotaur-s-cumulative-upkeep
   -- is the proof.
   CostComponent.FlipCoin -> do
-    statements <- Coin.statementsFor (Just pid)
-    _ <- Event.flipWinLoseCoin (ManaAbilityPerformer.settle perform) pid statements
+    _ <- Event.flipTogether (ManaAbilityPerformer.settle perform) CoinReading.Wins False [(pid, 1)]
     pure bindsNothing
   -- CR 702.174a's first ability, paid by naming the opponent the gift is
   -- promised to, through Prompt.ChooseOpponent carrying the promise it records,
