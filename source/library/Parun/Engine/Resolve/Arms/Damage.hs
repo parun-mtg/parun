@@ -123,6 +123,7 @@ import qualified Parun.Types.LandedThrow as LandedThrow
 import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LoopPick as LoopPick
+import qualified Parun.Types.LoopPool as LoopPool
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
 import qualified Parun.Types.ManaAdded as ManaAdded
@@ -206,6 +207,7 @@ dealDamage runPreventionRiders settleWith runSubgame resolving source controller
         Nothing -> [(source, Slots.effectContext gs resolving controller source legal bindings)]
         Just slot ->
           fmap (\oid -> (oid, Slots.effectContextNaming slot oid gs resolving controller source legal bindings)) (ListUtils.nubOrd (Slots.objectRefObjects legal resolving controller source gs (Maybe.fromMaybe (ObjectRef.InSlot slot) sweep)))
+  pool <- State.gets (Scratch.loopPool . GameState.scratch)
   (dealtEvents, excessDealt) <- do
     -- HOW MUCH, read ONCE PER RECIPIENT off the clause that named it: Acidic
     -- Soil's "damage to each player equal to the number of lands they
@@ -254,18 +256,13 @@ dealDamage runPreventionRiders settleWith runSubgame resolving source controller
         -- CR 120.4a, and BEFORE applyDamage's CR 120.4b, against the same
         -- pre-effect state every amount was read against.
         rewritten = Damage.redirectExcess gs excess events
-    if Foldable.null rewritten
-      then pure ([], 0)
-      else do
-        -- ONE batch, not one call per recipient: CR 608.2f's "each such
-        -- action is processed simultaneously".
-        settled <- Damage.applyDamage (settleWith runSubgame) rewritten
-        -- CR 614.1a: what a run-effects rewrite put in a replaced event's
-        -- place runs inside this resolution too, and before the riders below.
-        Settle.queued (settleWith runSubgame)
-        -- CR 615.5's "immediately afterward": a shield this damage spent runs
-        -- its additional effect inside this resolution.
-        runPreventionRiders runSubgame
+    case pool of
+      -- One member's part of a loop's damage, dealt with every other's as the
+      -- pass ends (Common.dealingTogether).
+      Just (LoopPool.Damage earlier) -> ([], 0) <$ State.modify' (Common.setPool (Just (LoopPool.Damage (earlier <> Seq.fromList rewritten))))
+      _ | Foldable.null rewritten -> pure ([], 0)
+      _ -> do
+        settled <- dealBatch runPreventionRiders settleWith runSubgame rewritten
         -- "This way" is what this instruction's dealer dealt (CR 120.1): a
         -- redirect keeps the dealer, and Eye for an Eye's added damage is its
         -- own, the scenario eye-for-an-eye-damage-back-is-not-damage-dealt-this-way.
@@ -296,6 +293,18 @@ dealDamage runPreventionRiders settleWith runSubgame resolving source controller
             { Binding.Type.objects = if Foldable.null hit then Nothing else Just (Seq.fromList hit)
             }
     Monad.unless (Foldable.null hit && Set.null players) (State.modify' (Common.overHolderBindings resolving (Map.insert slot binding)))
+
+-- CR 608.2f's "each such action is processed simultaneously": deal these events
+-- as ONE batch, not one call per recipient, answering what was dealt, and run
+-- what follows from it inside this resolution. CR 614.1a: what a run-effects
+-- rewrite put in a replaced event's place comes first, then CR 615.5's
+-- "immediately afterward", the additional effect of a shield this damage spent.
+dealBatch :: (Game.Type.Game Result.Result -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> Settle.Settle) -> Game.Type.Game Result.Result -> [DamageEvent.DamageEvent] -> Game.Type.Game [DamageEvent.DamageEvent]
+dealBatch runPreventionRiders settleWith runSubgame events = do
+  settled <- Damage.applyDamage (settleWith runSubgame) events
+  Settle.queued (settleWith runSubgame)
+  runPreventionRiders runSubgame
+  pure settled
 
 -- CR 701.14. Every clause of the rule is one line here, and none of them is a
 -- read of what the effect IS: the amounts come off the projection, the kind is
@@ -358,13 +367,7 @@ fight runPreventionRiders settleWith runSubgame resolving controller legal paylo
       if Foldable.null events
         then pure 0
         else do
-          settled <- Damage.applyDamage (settleWith runSubgame) events
-          -- The DealDamage arm's two drains, and for its reasons: a fight is an
-          -- ordinary damage event, so a rewrite or a shield that applied to it
-          -- runs inside this resolution rather than waiting for the next one.
-          -- CR 614.1a's instead-effects first, then CR 615.5's riders.
-          Settle.queued (settleWith runSubgame)
-          runPreventionRiders runSubgame
+          settled <- dealBatch runPreventionRiders settleWith runSubgame events
           -- CR 120.10, the DealDamage arm's reading: what the first creature
           -- SETTLED on the second (CR 120.4b), against the second's bar on the
           -- board the fight began on, which counts damage already marked and

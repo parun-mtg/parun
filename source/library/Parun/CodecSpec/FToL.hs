@@ -131,6 +131,7 @@ import qualified Parun.Codec.LookedSpec
 import qualified Parun.Codec.LoopMembersSpec
 import qualified Parun.Codec.LoopOrderSpec
 import qualified Parun.Codec.LoopPickSpec
+import qualified Parun.Codec.LoopPoolSpec
 import qualified Parun.Codec.LoopTallySpec
 import qualified Parun.Codec.LoyaltyClauseSpec
 import qualified Parun.Codec.LoyaltyGrantSpec
@@ -259,6 +260,7 @@ spec s = do
   Parun.Codec.LoopMembersSpec.spec s
   Parun.Codec.LoopOrderSpec.spec s
   Parun.Codec.LoopPickSpec.spec s
+  Parun.Codec.LoopPoolSpec.spec s
   Parun.Codec.LoopTallySpec.spec s
   Parun.Codec.LoyaltyClauseSpec.spec s
   Parun.Codec.LoyaltyGrantSpec.spec s

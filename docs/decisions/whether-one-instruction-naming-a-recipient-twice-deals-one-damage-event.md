@@ -25,7 +25,8 @@
   from it carries the row as applied. A part moved alone onto a recipient hit
   by that source, whose damage was all moved off before the row was answered
   for it, has no answer there, so it keeps another player's answer as applied
-  and nobody is asked, though joined parts there are.
+  and nobody is asked, though joined parts there are. A loop's one action is one
+  moment too: Stench of Evil deals a player one event for all their lands.
 - **Rejected**: Two events, which applies CR 615.10 twice; Savage Alliance's two
   events come from two instructions, which agrees with this. A key without the
   source: combat and fights have several dealers.
@@ -60,5 +61,7 @@
   `temple-altisaurs-prevent-all-of-a-part-moved-onto-a-dinosaur-they-let-1-through-to`;
   and a trampler's damage to the planeswalker blocking it, assigned to it as
   both, at `Parun.Engine.Damage.dealWave`, proved by
-  `torbran-adds-to-a-trampler-s-damage-to-the-planeswalker-blocking-it-once`.
-- **Issue**: #2586, #6251, #6267, #11783, #11788, #11791, #11810, #15005.
+  `torbran-adds-to-a-trampler-s-damage-to-the-planeswalker-blocking-it-once`;
+  and a loop's damage at `Parun.Engine.Resolve.Common.settlePool`, proved by
+  `stench-of-evil-deals-one-event-for-two-lands-under-artists-talent`.
+- **Issue**: #2586, #6251, #6267, #11783, #11788, #11791, #11810, #15005, #15264.

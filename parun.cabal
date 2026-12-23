@@ -717,6 +717,8 @@ library
     Parun.Codec.Counter
     Parun.Codec.Counterability
     Parun.Codec.CounterabilitySpec
+    Parun.Codec.CounterCause
+    Parun.Codec.CounterCauseSpec
     Parun.Codec.CounterChange
     Parun.Codec.CounterChangeSpec
     Parun.Codec.CounterDestination
@@ -1359,6 +1361,8 @@ library
     Parun.Codec.LoopOrderSpec
     Parun.Codec.LoopPick
     Parun.Codec.LoopPickSpec
+    Parun.Codec.LoopPool
+    Parun.Codec.LoopPoolSpec
     Parun.Codec.LoopTally
     Parun.Codec.LoopTallySpec
     Parun.Codec.Loyalty
@@ -3620,6 +3624,7 @@ library
     Parun.Types.LoopMembers
     Parun.Types.LoopOrder
     Parun.Types.LoopPick
+    Parun.Types.LoopPool
     Parun.Types.LoopTally
     Parun.Types.LoopTrail
     Parun.Types.LossCause

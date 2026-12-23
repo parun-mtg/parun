@@ -171,6 +171,7 @@ import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.DeferredLot as DeferredLot
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
+import qualified Parun.Types.Departure as Departure.Type
 import qualified Parun.Types.Designate as Designate
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Destroy as Destroy
@@ -230,6 +231,7 @@ import qualified Parun.Types.LimitedAct as LimitedAct
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.LoopPick as LoopPick
+import qualified Parun.Types.LoopPool as LoopPool
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
@@ -677,33 +679,112 @@ readsOneBoard effect = case effect of
 -- permanent's last known information (CR 608.2h), the replacements and entry
 -- prohibitions in force and the hosts an Aura may take are the ones from before
 -- any member's went, or from the start of the event the loop is itself part of
--- (joinsPayments). Any other action reads the live board. The Giant
--- Albatross and Oath of Lim-Dûl scenarios ending neither-was-alone and
--- neither-attacker-was-alone prove it, and for a move
+-- (joinsPayments). The Giant Albatross and Oath of Lim-Dûl scenarios ending
+-- neither-was-alone and neither-attacker-was-alone prove it, and for a move
 -- aura/cr-303-4f-retether-returns-rancor-beside-tattoo-ward and
 -- entry-restriction/cr-614-17a-show-and-tell-puts-a-land-in-beside-worms-of-the-earth.
+--
+-- A loss of life, a loss of the game or a placement of counters is pooled instead
+-- (poolFor), and made for every member as the pass ends.
 onOneBoard :: Settle.Settle -> Effect.Effect card ability -> Game.Type.Game a -> Game.Type.Game a
-onOneBoard settle effect act
-  | Effect.LoseLife loss <- effect = poolingLosses settle (LifeLoss.cause loss) act
-  | readsOneBoard effect = do
-      board <- State.get
-      if Maybe.isJust (Snapshots.enclosingEvent (GameState.snapshots board))
-        then act
-        else Event.asPartOf board DestructionCause.ByEffect act
-  | otherwise = act
+onOneBoard settle effect act = case poolFor effect of
+  -- Pooled around the pass's bracket instead (dealingTogether).
+  Just (LoopPool.Damage {}) -> act
+  Just pool -> pooling pool act (settlePool settle (\_ -> pure ()))
+  Nothing
+    | readsOneBoard effect -> do
+        board <- State.get
+        if Maybe.isJust (Snapshots.enclosingEvent (GameState.snapshots board))
+          then act
+          else Event.asPartOf board DestructionCause.ByEffect act
+    | otherwise -> act
 
--- CR 608.2f: run `act`, a loop's losses of life, with every loss it makes
--- happening together as it ends (loseTogether).
-poolingLosses :: Settle.Settle -> LifeLossCause.LifeLossCause -> Game.Type.Game a -> Game.Type.Game a
-poolingLosses settle cause act = do
-  outer <- State.gets (Scratch.pooledLosses . GameState.scratch)
-  let set pool gs = gs {GameState.scratch = (GameState.scratch gs) {Scratch.pooledLosses = pool}}
-  State.modify' (set (Just Map.empty))
+-- CR 608.2f: run `act`, a loop's one action over all its members, with the
+-- damage it deals dealt by `deal` as one batch once it ends, the pass's event
+-- bracket closed: each source's lifelink is a life gain event of its own (CR
+-- 702.15e), outside the batch's (Parun.Engine.Damage.applyDamage).
+-- The scenario rakdos-charm-with-two-lifelinkers-is-two-life-gain-events proves it.
+dealingTogether :: ([DamageEvent.DamageEvent] -> Game.Type.Game ()) -> Effect.Effect card ability -> Game.Type.Game a -> Game.Type.Game a
+dealingTogether deal effect act = case poolFor effect of
+  Just pool@(LoopPool.Damage {}) -> pooling pool act (settlePool Settle.none deal)
+  _ -> act
+
+-- CR 608.2f: the empty pool a loop's pass over this instruction fills, one part
+-- per member, where the instruction is one that happens for every member at
+-- once; Nothing for any other. Each part is measured as it joins, before
+-- anything pooled has happened (CR 608.2h).
+--
+-- One that records what it did for its own member must know that now, so it is
+-- not pooled: Agitator Ant's counted placements, whose number no counter
+-- changes. Unprinted: damage or a life loss that does so, or a limit on
+-- counters, in a loop processed together; Parun.CardSpec's "CR 608.2f no loop
+-- tallies what its members do together" keeps them out of card data.
+poolFor :: Effect.Effect card ability -> Maybe LoopPool.LoopPool
+poolFor effect = case effect of
+  Effect.LoseLife loss | Maybe.isNothing (LifeLoss.tally loss) -> Just (LoopPool.Losses (LifeLoss.cause loss) Map.empty)
+  Effect.DealDamage damage | Foldable.all Maybe.isNothing [DealDamage.tally damage, DealDamage.damaged damage, DealDamage.excessTally damage] -> Just (LoopPool.Damage Seq.empty)
+  Effect.PutCounters put | Maybe.isNothing (PutCounters.slot put), Maybe.isNothing (PutCounters.totalAtMost put) -> Just (LoopPool.Counters Seq.empty)
+  Effect.LoseGame {} -> Just (LoopPool.Losers Set.empty)
+  _ -> Nothing
+
+-- CR 608.2f: does a loop's pass over this instruction come out the same in any
+-- order, since it happens for every member at once (poolFor) and asks nothing
+-- as each part joins? An instruction whose reference might ask keeps the
+-- order's prompt.
+orderless :: Effect.Effect card ability -> Bool
+orderless effect =
+  let swept ref = case ref of
+        ObjectRef.InSlot {} -> True
+        ObjectRef.EachMatching {} -> True
+        ObjectRef.EachCardFromAmong {} -> True
+        ObjectRef.HostOfBound {} -> True
+        ObjectRef.Players {} -> True
+        _ -> False
+      asksKind = case effect of
+        Effect.PutCounters put -> not (Foldable.all (Foldable.null . PutCountersPart.alternatives) (PutCounters.parts put))
+        _ -> False
+   in Maybe.isJust (poolFor effect) && not asksKind && Foldable.all swept (Slots.effectObjectRefs effect)
+
+-- Run `act` with `pool` open, then `settling` over what it put there, with the
+-- pool closed again.
+pooling :: LoopPool.LoopPool -> Game.Type.Game a -> (LoopPool.LoopPool -> Game.Type.Game ()) -> Game.Type.Game a
+pooling pool act settling = do
+  outer <- State.gets (Scratch.loopPool . GameState.scratch)
+  State.modify' (setPool (Just pool))
   result <- act
-  pool <- State.gets (Maybe.fromMaybe Map.empty . Scratch.pooledLosses . GameState.scratch)
-  State.modify' (set outer)
-  Monad.void (loseTogether settle cause pool)
+  filled <- State.gets (Maybe.fromMaybe pool . Scratch.loopPool . GameState.scratch)
+  State.modify' (setPool outer)
+  settling filled
   pure result
+
+setPool :: Maybe LoopPool.LoopPool -> GameState.GameState -> GameState.GameState
+setPool pool gs = gs {GameState.scratch = (GameState.scratch gs) {Scratch.loopPool = pool}}
+
+-- CR 608.2f: make what a pass pooled happen, for every member at once.
+--
+-- Damage is one event per source and recipient
+-- (docs/decisions/whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md),
+-- and counters one placement per permanent, each putter's share its own
+-- (docs/decisions/a-dragon-chosen-for-two-colours-gets-its-counters-in-one-placement.md).
+-- The players who lose the game leave it together, so losing all of them is CR
+-- 104.4a's draw.
+settlePool :: Settle.Settle -> ([DamageEvent.DamageEvent] -> Game.Type.Game ()) -> LoopPool.LoopPool -> Game.Type.Game ()
+settlePool settle deal pool = case pool of
+  LoopPool.Losses cause losses -> Monad.void (loseTogether settle cause losses)
+  LoopPool.Damage events -> deal (Replacement.oneEventPerRecipient (Foldable.toList events))
+  LoopPool.Counters shares -> do
+    let summed = Map.fromListWith (Map.unionWith (Map.unionWith (+))) (Foldable.toList shares)
+        placements = Maybe.mapMaybe (\oid -> fmap ((,) oid) (Map.lookup oid summed)) (ListUtils.nubOrd (fmap fst (Foldable.toList shares)))
+    Monad.unless (Foldable.null placements) . Monad.void . Event.simultaneously $ Event.putSharesTogether Nothing placements
+  LoopPool.Losers losers -> loseGameTogether losers
+
+-- CR 104.3e / 104.4a: these players lose the game at once, leaving in APNAP
+-- order (CR 608.2f).
+loseGameTogether :: Set.Set PlayerId.PlayerId -> Game.Type.Game ()
+loseGameTogether losers = do
+  gs <- State.get
+  let alive = Set.fromList (Game.stillPlaying gs)
+  Departure.leaveGameTogether True Departure.Type.Lost (filter (\pid -> Set.member pid losers && Set.member pid alive) (Game.apnapOrder gs))
 
 -- CR 119.3: each player's losses made at once, answering how much life was lost
 -- in all, settled together in APNAP order (Event.settleLosses): the scenarios
