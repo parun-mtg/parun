@@ -92,24 +92,8 @@
                                         {
                                           "type": "HasAttached",
                                           "value": {
-                                            "type": "And",
-                                            "value": [
-                                              {
-                                                "type": "HasSubtype",
-                                                "value": "Equipment"
-                                              },
-                                              {
-                                                "type": "Shares",
-                                                "value": {
-                                                  "anchor": {
-                                                    "type": "Host"
-                                                  },
-                                                  "trait": {
-                                                    "type": "Controller"
-                                                  }
-                                                }
-                                              }
-                                            ]
+                                            "type": "HasSubtype",
+                                            "value": "Equipment"
                                           }
                                         },
                                         {

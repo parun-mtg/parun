@@ -54,6 +54,13 @@
               {
                 "effects": [
                   {
+                    "type": "Untap",
+                    "value": {
+                      "type": "InSlot",
+                      "value": "target"
+                    }
+                  },
+                  {
                     "type": "GainControl",
                     "value": {
                       "duration": {
@@ -63,13 +70,6 @@
                         "type": "InSlot",
                         "value": "target"
                       }
-                    }
-                  },
-                  {
-                    "type": "Untap",
-                    "value": {
-                      "type": "InSlot",
-                      "value": "target"
                     }
                   },
                   {
