@@ -636,17 +636,11 @@ data Response
     -- transcript against the wrong one would read an allocation as a
     -- permutation.
     AllocatedDamage [Natural.Natural]
-  | -- | CR 601.2h: the order a player chose to pay a cost's parts in, as a
+  | -- | CR 601.2h / 508.1j / 509.1f: the order a player chose to pay a cost's parts in, as a
     -- permutation of the offered indices. A separate constructor from the two
     -- above, though the payload has the same shape: replaying a transcript
     -- against the wrong one would reorder a trigger batch instead of a payment.
     OrderedCostComponents [Natural.Natural]
-  | -- | CR 508.1j / 509.1f: the order a payer chose to pay a combat toll's
-    -- charges in, as a permutation of the offered indices. A separate
-    -- constructor from the one above for its reason: replaying a transcript
-    -- against the wrong one would reorder one cost's parts instead of the
-    -- taxing permanents.
-    OrderedCombatTolls [Natural.Natural]
   | -- | CR 713.8a: the order a melded permanent's owner chose to put its two
     -- cards into their graveyard or library in, as a permutation of the offered
     -- indices. A separate constructor from the ones above for their reason:

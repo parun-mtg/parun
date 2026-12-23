@@ -65,9 +65,12 @@ data Affected
   | -- | Matching with the battlefield gate INVERTED: any object matching the
     -- Filter that is not on the battlefield. Teferi, Mage of Zhalfir's "creature
     -- cards you own that aren't on the battlefield" is the pool's first such
-    -- clause standing alone, which is why it is an arm of its own: Maskwood
-    -- Nexus and Arcane Adaptation print the same words BESIDE a battlefield
-    -- clause, so their two sentences together are exactly MatchingAnywhere.
+    -- clause standing alone, which is why it is an arm of its own. Maskwood
+    -- Nexus and Arcane Adaptation print the same words beside "creatures you
+    -- control" and "creature spells you control", so theirs is one
+    -- MatchingAnywhere whose Filter asks the controller on the battlefield and
+    -- the stack, and the owner of a card anywhere else or on the stack (CR
+    -- 112.1).
     --
     -- Reaches every zone but the battlefield -- a hand, a library, a graveyard,
     -- exile, the command zone and the stack -- which is what the printed phrase

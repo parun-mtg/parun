@@ -241,7 +241,6 @@ encode p answer = case p of
   Prompt.OrderTriggers {} -> Response.OrderedTriggers answer
   Prompt.AllocateDamage {} -> Response.AllocatedDamage answer
   Prompt.OrderCostComponents {} -> Response.OrderedCostComponents answer
-  Prompt.OrderCombatTolls {} -> Response.OrderedCombatTolls answer
   Prompt.OrderComponentCards {} -> Response.OrderedComponentCards answer
   Prompt.ChooseStickerKeeper {} -> Response.ChoseStickerKeeper answer
   Prompt.ChooseTokenKind {} -> Response.ChoseTokenKind answer
@@ -685,9 +684,6 @@ decode p response = case p of
     _ -> Nothing
   Prompt.OrderCostComponents {} -> case response of
     Response.OrderedCostComponents order -> Just order
-    _ -> Nothing
-  Prompt.OrderCombatTolls {} -> case response of
-    Response.OrderedCombatTolls order -> Just order
     _ -> Nothing
   Prompt.OrderComponentCards {} -> case response of
     Response.OrderedComponentCards order -> Just order
@@ -1344,10 +1340,7 @@ defaultAnswer p = case p of
     snd (Traversable.mapAccumL (\left event -> let spend = min left (DamageEvent.amount event) in (left - spend, spend)) countdown events)
   -- CR 601.2h: likewise, and it is the cost's PRINTED order -- what parun paid in
   -- before the order became the payer's to choose.
-  Prompt.OrderCostComponents _ _ _ components -> zipWith const [0 ..] components
-  -- CR 508.1j / 509.1f: likewise, and it is the order the charges were gathered
-  -- in -- what parun paid in before the order became the payer's to choose.
-  Prompt.OrderCombatTolls _ _ tags -> zipWith const [0 ..] tags
+  Prompt.OrderCostComponents _ _ components -> zipWith const [0 ..] components
   -- CR 713.8a: likewise, and it is the order the cards melded in -- what parun
   -- put them down in before the arrangement became the owner's to choose. The
   -- rule says "MAY arrange", so this identity is a real answer rather than a

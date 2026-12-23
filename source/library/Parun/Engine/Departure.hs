@@ -379,8 +379,11 @@ objectsLeaveWith asOf pid gs =
       -- the move. Parun.FaceDownSpec's "CR 708.9 the Witness draws when a
       -- face-down permanent's owner leaves the game" proves it.
       revealed = Foldable.concatMap (Event.leavingReveals asOf) owned
+      -- CR 701.3d: ahead of the LeftTheGame events, as the zone-change funnel
+      -- records it ahead of the move. leaveAll files the CR 603.10c board.
+      unattached = Maybe.mapMaybe (Event.leavingUnattachment asOf) owned
    in Event.simultaneouslyPure
-        (\g -> Foldable.foldl' (flip Event.recordEvent) (Foldable.foldl' (flip Event.recordEvent) g revealed) departures)
+        (\g -> Foldable.foldl' (flip Event.recordEvent) g (revealed <> unattached <> departures))
         recorded
 
 -- CR 800.4a, second clause: any effects which give that player control of

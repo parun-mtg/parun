@@ -141,6 +141,7 @@
                               }
                             }
                           ],
+                          "individually": true,
                           "ref": {
                             "type": "ChosenCardFromAmong",
                             "value": {

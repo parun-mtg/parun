@@ -111,6 +111,7 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.UntapHold as UntapHold
 import qualified Parun.Types.UntapRestriction as UntapRestriction
 import qualified Parun.Types.WithCounters as WithCounters
+import qualified Parun.Types.Zone as Zone
 
 type Grammar = Reference.Grammar
 
@@ -500,7 +501,11 @@ animated =
 -- spells you control and creature cards you own that aren't on the battlefield."
 everywhere :: Grammar Statics
 everywhere =
-  let creatures = Affected.MatchingAnywhere (Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)])
+  let heldBy holder = Filter.HeldBy holder (ControllerRelation.Related PlayerRelation.You)
+      battlefield = Filter.IsInZone Zone.Battlefield
+      controlled = Filter.And [heldBy Holder.Controller, Filter.Or [battlefield, Filter.IsInZone Zone.Stack]]
+      owned = Filter.And [heldBy Holder.Owner, Filter.IsCard, Filter.Not battlefield]
+      creatures = Affected.MatchingAnywhere (Filter.And [Filter.HasCardType CardType.Creature, Filter.Or [controlled, owned]])
       make ms = traverse (either Just (const Nothing)) ms >>= NonEmpty.nonEmpty >>= \changed -> Just mempty {changes = [while creatures Nothing changed]}
       match s = case changes s of
         [a] | StaticAbility.affected a == creatures -> Just (fmap Left (Foldable.toList (StaticAbility.modifications a)))

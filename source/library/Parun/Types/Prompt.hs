@@ -1046,16 +1046,13 @@ data Prompt r where
   -- play of it is made under (Nothing = none of them); asked only
   -- where two would differ (#5294).
   ChooseHeldPermission :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty (Maybe ExilePlayPermission.ExilePlayPermission) -> Prompt (Maybe ExilePlayPermission.ExilePlayPermission)
-  -- | CR 601.2h: the order the non-mana instructions of a total cost are paid
-  -- in, each the components it is written as (CostComponent.OneInstruction), a
-  -- permutation of their printed indices, once per pass
+  -- | CR 601.2h / 508.1j / 509.1f: the order the non-mana instructions of a
+  -- total cost are paid in, each the components it is written as
+  -- (CostComponent.OneInstruction) beside the object whose cost it is part of, a
+  -- permutation of their indices, once per pass
   -- (Parun.Engine.Cost.paidInSecondPass); asked only where observable
   -- (Parun.Engine.Cost.orderPass).
-  OrderCostComponents :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> [NonEmpty.NonEmpty (CostComponent.CostComponent Keyword.Keyword)] -> Prompt [Natural.Natural]
-  -- | CR 508.1j / 509.1f: the order a combat toll's charges are paid in, one
-  -- entry per taxing permanent; asked only where observable
-  -- (Parun.Engine.Cost.tollOrderObservable).
-  OrderCombatTolls :: Decider.Decider -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Prompt [Natural.Natural]
+  OrderCostComponents :: Decider.Decider -> PlayerId.PlayerId -> [(ObjectId.ObjectId, NonEmpty.NonEmpty (CostComponent.CostComponent Keyword.Keyword))] -> Prompt [Natural.Natural]
   -- | CR 713.8a: the order the owner puts a melded permanent's component cards
   -- into their graveyard or library, first named put in first. CR 731.3a says
   -- the sentence again for a merged permanent, so the name is the

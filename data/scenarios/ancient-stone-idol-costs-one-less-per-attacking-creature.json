@@ -1,0 +1,178 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Grizzly Bears",
+            "label": "a",
+            "ready": true
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "b",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "alice-land2"
+          },
+          {
+            "card": "Forest",
+            "label": "alice-land3"
+          },
+          {
+            "card": "Forest",
+            "label": "alice-land4"
+          },
+          {
+            "card": "Forest",
+            "label": "alice-land5"
+          },
+          {
+            "card": "Forest",
+            "label": "alice-land6"
+          },
+          {
+            "card": "Forest",
+            "label": "alice-land7"
+          },
+          {
+            "card": "Forest",
+            "label": "alice-land8"
+          },
+          {
+            "card": "Forest",
+            "label": "alice-land9"
+          },
+          {
+            "card": "Hill Giant"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Ancient Stone Idol",
+            "label": "idol"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Hill Giant"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "BeginningOfCombat"
+  },
+  "description": "CR 601.2f: Ancient Stone Idol costs {1} less for each attacking creature",
+  "note": "Alice's two attackers make the {10} spell cost {8}, exactly her untapped lands; neither player's idle Hill Giant counts. A cheaper cast would leave mana in her pool.",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$a",
+          "$b"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$alice-land2",
+            "$alice-land3",
+            "$alice-land4",
+            "$alice-land5",
+            "$alice-land6",
+            "$alice-land7",
+            "$alice-land8",
+            "$alice-land9"
+          ],
+          "object": "$idol"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "ManaPool",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Ancient Stone Idol",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    }
+  ]
+}

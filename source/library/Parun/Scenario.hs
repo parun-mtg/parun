@@ -1657,12 +1657,11 @@ withinOffer prompt chosen = case prompt of
   Prompt.Type.OrderTimestamps _ _ objects -> permutationOf objects chosen
   Prompt.Type.OrderManaActivations _ _ objects -> permutationOf objects chosen
   Prompt.Type.OrderEntries _ _ objects -> permutationOf objects chosen
-  Prompt.Type.OrderCombatTolls _ _ objects -> permutationOf objects chosen
   Prompt.Type.OrderComponentCards _ _ _ printings -> permutationOf printings chosen
   Prompt.Type.ChooseStickerKeeper _ _ printings -> chosen < Natural.length printings
   Prompt.Type.ChooseTokenKind _ _ _ kinds -> chosen < Natural.length kinds
   Prompt.Type.KeepHand _ _ hands -> chosen < Natural.length hands
-  Prompt.Type.OrderCostComponents _ _ _ components -> permutationOf components chosen
+  Prompt.Type.OrderCostComponents _ _ components -> permutationOf components chosen
   Prompt.Type.OrderForEach _ _ _ recipients -> permutationOf recipients chosen
   Prompt.Type.ArrangeLibraryCards _ _ objects -> permutationOf objects chosen
   Prompt.Type.ArrangeLibraryArrivals _ _ _ objects -> permutationOf objects chosen
@@ -2023,7 +2022,7 @@ answerActionChoice key verb choices asked =
         -- A PERMUTATION is the only legal answer, so the order is checked
         -- against the printed indices rather than trusted: one naming an index
         -- twice would pay one component twice and skip another.
-        Prompt.Type.OrderCostComponents _ _ _ components -> case Choices.costOrder choices of
+        Prompt.Type.OrderCostComponents _ _ components -> case Choices.costOrder choices of
           Just order
             | List.sort order == fmap fst (zip [0 ..] components) -> do
                 updateChoices (\current -> current {Choices.costOrder = Nothing})

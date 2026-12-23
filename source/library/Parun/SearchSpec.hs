@@ -784,7 +784,7 @@ spec s registry =
 
         Spec.it s "CR 601.2h the tactical policy taps a Blood token and discards before sacrificing it, so no activation is reversed" $ do
           gs <- castingAtLife s registry ["Voldaren Epicure", "Mountain", "Mountain"] ["Mountain", "Mountain"] [] 20
-          ordered <- Foldable.concat <$> tactically s gs (\_ prompt answer -> case prompt of Prompt.OrderCostComponents _ _ _ instructions -> Just (Foldable.concatMap (Foldable.toList . List.genericIndex instructions) answer); _ -> Nothing)
+          ordered <- Foldable.concat <$> tactically s gs (\_ prompt answer -> case prompt of Prompt.OrderCostComponents _ _ parts -> Just (Foldable.concatMap (Foldable.toList . snd . List.genericIndex parts) answer); _ -> Nothing)
           Spec.assertBool s (not (Foldable.null ordered)) "a Blood activated in some seed"
           Spec.assertEqWith s "the sacrifice last" (fmap (take 1 . reverse) ordered) ([CostComponent.SacrificeThis] <$ ordered)
 
