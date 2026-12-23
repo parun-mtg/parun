@@ -781,10 +781,10 @@ loop settle asOf batch diverting allowances applied0 prevented exiledBy shufflin
         Foldable.all ((== ReplacementBucket.Other) . Replacement.bucketOf) bucket -> do
           let redirects = snd (Step.freshCandidates here gathered gs (Set.insert oid batch) Map.empty Set.empty mempty Map.empty (Mint.enteringFrom from oid))
               isRedirect candidate = Foldable.any ((== ReplacementCandidate.identity candidate) . ReplacementCandidate.identity) redirects
-              continue redirected = case redirected of
+              continue (redirected, shuffles) = case redirected of
                 Just (ProposedEvent.WouldChangeZone zc _ _ _)
                   | ZoneChange.to zc == Zone.Battlefield -> loop settle asOf batch Nothing allowances applied prevented exiledBy shuffling arriving split event
-                _ -> pure (redirected, [], prevented, exiledBy, shuffling, arriving, split, applied)
+                _ -> pure (redirected, [], prevented, exiledBy, shuffling || shuffles, arriving, split, applied)
           if Foldable.null bucket || Foldable.null redirects || not (Foldable.all ((== ReplacementBucket.Other) . Replacement.bucketOf) redirects)
             then continue =<< divertEntry gathered batch from oid
             else do
@@ -792,8 +792,8 @@ loop settle asOf batch diverting allowances applied0 prevented exiledBy shufflin
               case picked of
                 Just candidate
                   | isRedirect candidate -> do
-                      (redirected, _, _, _, _, _, _, _) <- applyChosen Settle.none gathered (Set.insert oid batch) Nothing Map.empty Set.empty mempty Nothing False [] Map.empty candidate (Mint.enteringFrom from oid)
-                      continue redirected
+                      (redirected, _, _, _, shuffles, _, _, _) <- applyChosen Settle.none gathered (Set.insert oid batch) Nothing Map.empty Set.empty mempty Nothing False [] Map.empty candidate (Mint.enteringFrom from oid)
+                      continue (redirected, shuffles)
                   | otherwise -> applyPicked settle asOf batch diverting allowances applied prevented exiledBy shuffling arriving split gs event candidate
                 -- Unreachable: the offer is non-empty, so `choose` picks.
                 Nothing -> pure (Just event, [], prevented, exiledBy, shuffling, arriving, split, applied)
@@ -4299,7 +4299,7 @@ apply settle batch applied batchPrevented candidate event =
 --
 -- `diverting` is the zone the battlefield-bound zone-change redirects read the
 -- object leaving: the battlefield for a minted object, which leaves none, and
--- Nothing for a meld, which is offered none.
+-- the zone its cards were in for a meld.
 --
 -- `settle` is drawSeries', for the draws a life payment on entry can become
 -- (CR 614.11a), and carries the roll and reflip window of an as-enters flip
@@ -4361,7 +4361,7 @@ runEntry settle diverting origin given oid = do
       -- Asked BEFORE the loop too, since CR 614.17c lets no other replacement
       -- modify an entry that can't happen, and again AFTER it, since what the
       -- loop applied (Clone's copy, CR 707.5) counts. Each road's `diverting` is
-      -- the zone the move is from; a meld passes none, Event.meld having asked.
+      -- the zone the move is from.
       -- data/scenarios/entry-restriction's Worms of the Earth scenarios prove
       -- it: the Ashaya one the first ask, the Dryad Arbor ones the second.
       barred :: Game.Type.Game Bool
@@ -4370,19 +4370,22 @@ runEntry settle diverting origin given oid = do
   outcome <-
     if barredBefore
       then pure Nothing
-      else (\(settled, _, _, _, _, _, _, _) -> settled) <$> loop settle Nothing batch diverting Map.empty Set.empty mempty Nothing False [] Map.empty (ProposedEvent.WouldEnter oid)
+      else (\(settled, _, _, _, shuffles, _, _, _) -> fmap (\event -> (event, shuffles)) settled) <$> loop settle Nothing batch diverting Map.empty Set.empty mempty Nothing False [] Map.empty (ProposedEvent.WouldEnter oid)
   barredAfter <- case outcome of
-    Just (ProposedEvent.WouldChangeZone {}) -> pure False
+    Just (ProposedEvent.WouldChangeZone {}, _) -> pure False
     Just _ -> barred
     Nothing -> pure barredBefore
   case outcome of
     _ | barredAfter -> do
       abandon
       pure (Just EntryRefusal.Prohibited)
-    Just (ProposedEvent.WouldChangeZone zc _ position _) -> do
+    Just (ProposedEvent.WouldChangeZone zc _ position _, shuffles) -> do
       abandon
+      -- Unprinted: a redirect that shuffles a minted object into a library.
+      -- Don't Blink is the pool's only shuffling redirect of an entry
+      -- (2026-12-23), and what it takes comes from exile.
       Monad.when (diverting == Just Zone.Battlefield) (Mint.placeDiverted oid (ZoneChange.to zc) position)
-      pure (Just (EntryRefusal.Diverted (ZoneChange.to zc) position))
+      pure (Just (EntryRefusal.Diverted (ZoneChange.to zc) position shuffles))
     _ -> do
       -- Inside the span, so the host sweep sees the subject and its siblings as
       -- materialized but not entered, exactly as the loop's own arms do.
@@ -6204,9 +6207,13 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
                       -- it landed, as for a redirect the loop above settled. Proved
                       -- by the scenario
                       -- hallowed-moonlight-exiles-a-card-that-enters-as-a-copy-of-a-creature.
-                      Just (EntryRefusal.Diverted zone end) -> do
+                      -- CR 701.24a: the redirect's shuffle follows that move
+                      -- (dont-blink-shuffles-the-library-a-blinked-creature-goes-into).
+                      Just (EntryRefusal.Diverted zone end shuffles) -> do
                         State.modify' (Carry.unenter unentered oid newId)
-                        changeZoneWithCause settle discarded Nothing asOf batch oid zone end Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried resolving Seq.empty
+                        landed <- changeZoneWithCause settle discarded Nothing asOf batch oid zone end Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried resolving Seq.empty
+                        Monad.when shuffles (Library.shuffleForEntry pid)
+                        pure landed
                     pure (fmap (\r -> (r, if fromZone == Zone.Stack || Mint.isDiverted r then fallen else Seq.empty)) refusal)
               -- Read off the refusal and not off whether `newId` still names an
               -- object: the graveyard move above re-mints from the rolled-back
@@ -6629,10 +6636,12 @@ removing removal oid move = do
 -- battlefield (CR 614.12), a copy and its entry controller included. `batch` is
 -- runEntry's and `sources` the board `loop` gathers the entry's rows from; the
 -- subject joins `batch`, since it is not yet there to offer its own
--- rows (Containment Priest's ruling of 2021-03-19).
-divertEntry :: Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Zone.Zone -> ObjectId.ObjectId -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent)
-divertEntry sources batch from oid =
-  applyReplacementsIn Settle.none sources (Set.insert oid batch) Set.empty (Mint.enteringFrom from oid)
+-- rows (Containment Priest's ruling of 2021-03-19). The Bool is CR 701.24's
+-- shuffle, as resolveZoneChange reports it.
+divertEntry :: Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Zone.Zone -> ObjectId.ObjectId -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, Bool)
+divertEntry sources batch from oid = do
+  (redirected, _, _, _, shuffles, _, _, _) <- applyReplacementsFully Settle.none sources (Set.insert oid batch) Map.empty Set.empty (Mint.enteringFrom from oid)
+  pure (redirected, shuffles)
 
 -- CR 121.2 / 614.11a: `n` individual draws by `pid`, with `settle` run after
 -- each, so what a replacement queued in a draw's place (Forbidden Crypt's loss,
