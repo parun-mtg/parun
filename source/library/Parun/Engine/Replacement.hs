@@ -55,7 +55,9 @@ import qualified Parun.Engine.Expiry as Expiry.Engine
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Interchangeable.Mentions as Mentions
+import qualified Parun.Engine.Interchangeable.OwnSource as OwnSource
 import qualified Parun.Engine.Keyword as Keyword
+import qualified Parun.Engine.LinkReaders as LinkReaders
 import qualified Parun.Engine.ManaFilter as ManaFilter
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Plane as Plane
@@ -2635,8 +2637,11 @@ readsApplier re = case re of
   -- before Event.apply runs (Rest in Peace, Leyline of the Void). CR 701.20's
   -- reveal rider does not change the answer: it shows the MOVING object's owner
   -- (CR 400.3), never the row's controller. An OPTIONAL row does read it:
-  -- Event.apply asks the candidate's controller its "you may".
-  ReplacementEffect.ZoneChangeR r -> ZoneChangeR.optional r
+  -- Event.apply asks the candidate's controller its "you may". So do the riders
+  -- and a computed count of arrival counters (CR 109.5: Kalitas's "you" gets the
+  -- Zombie). Proved by the scenario
+  -- two-players-kalitases-ask-which-one-exiles-the-creature.
+  ReplacementEffect.ZoneChangeR r -> ZoneChangeR.optional r || Foldable.any (OwnSource.effectReads OwnSource.Controller) (ZoneChangeR.riders r) || computedCounters r
   -- CR 707.5 / 109.5: the eligible filter's "you" is the candidate's
   -- controller (legalCopyTargets reads candidateContext), but readsSource
   -- already folds the source in for this arm, and two rows on one source share
@@ -2791,8 +2796,8 @@ readsApplier re = case re of
   -- way, but not the same CR 615.13 preventions: X=3 then X=1 against 2 damage
   -- is one prevention, the other order two. An OPTIONAL row reads it too:
   -- Event.apply asks the candidate's controller its "you may", ZoneChangeR's
-  -- answer.
-  ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ optional _) -> optional || computedAmount rewrite
+  -- answer. Effects run instead (CR 614.1a) read it where OwnSource says so.
+  ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ optional _) -> optional || computedAmount rewrite || Foldable.any (OwnSource.effectReads OwnSource.Controller) (runInstead rewrite)
   -- CR 701.19a acts on the creature being destroyed and names no player; an
   -- instead-effect, umbra armor's destruction of its Aura among them, runs as
   -- the row's controller (CR 109.5), GameLossR's answer, and so does a
@@ -3147,7 +3152,12 @@ readsSource effect = case effect of
   -- are not a choice" and "CR 616.1 two wishes sharing a colour with
   -- differently coloured sources are a choice" prove them.
   ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.FromOutsideTheGame payload)) -> Filter.readsSourceValues (FromOutsideTheGame.filter payload)
-  ReplacementEffect.ZoneChangeR {} -> False
+  -- CR 616.1: a rider acting on its own card (Ravenous Slime's counters). Two
+  -- Rests in Peace have none. What a later ability reads of the exile is
+  -- `linkedSource`'s. Proved by the scenarios
+  -- two-ravenous-slimes-ask-which-one-grows and
+  -- stone-of-erech-beside-miserys-shadow-asks-nothing.
+  ReplacementEffect.ZoneChangeR r -> Foldable.any (OwnSource.effectReads OwnSource.Source) (ZoneChangeR.riders r) || computedCounters r
   -- CR 707.5: the object copied is read relative to the source (Essence of the
   -- Wild's "this creature", Infinite Reflection's "enchanted creature"), so
   -- two such rows on different sources make different copies and the entering
@@ -3155,9 +3165,14 @@ readsSource effect = case effect of
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.AsCopy _)) -> True
   ReplacementEffect.EntryR (EntryR.MkEntryR matching (EntryRewrite.InOrder _ rewrites)) -> Foldable.any (readsSource . ReplacementEffect.EntryR . EntryR.MkEntryR matching) rewrites
   ReplacementEffect.EntryR {} -> False
-  -- A computed scaling reads the source (computedScaling); nothing else here does.
+  -- A computed scaling reads the source (computedScaling), and so do effects
+  -- run instead that act on their own card (Force Bubble's counters), though not
+  -- Crumbling Sanctuary's. A printed redirection's destination is `movesTo`'s.
+  -- Proved by the scenarios
+  -- two-force-bubbles-ask-which-takes-the-depletion-counters and
+  -- two-crumbling-sanctuaries-ask-nothing.
   ReplacementEffect.DamageR (DamageR.MkDamageR _ (DamageRewrite.Scale scaling) _ _ _) -> computedScaling scaling
-  ReplacementEffect.DamageR {} -> False
+  ReplacementEffect.DamageR r -> Foldable.any (OwnSource.effectReads OwnSource.Source) (runInstead (DamageR.rewrite r))
   -- CR 702.89a's "destroy this Aura" and Crackling Emergence's "sacrifice this
   -- Aura" act on the row's own source, so two such Auras on one permanent leave
   -- different boards and its controller is asked which applies (CR 616.1). The
@@ -3212,6 +3227,20 @@ readsSource effect = case effect of
   -- The effects run from the row's source, GameLossR's answer.
   ReplacementEffect.PhaseR (PhaseR.MkPhaseR _ (PhaseRewrite.MaySkipFor _)) -> True
 
+-- CR 614.1a: the effects a damage rewrite runs in the damage's place, its "If
+-- you can't" among them.
+runInstead :: Rewrite -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
+runInstead rewrite = case rewrite of
+  DamageRewrite.RunEffects effects ifCant -> effects <> ifCant
+  _ -> Seq.empty
+
+-- Is a count of arrival counters (ZoneChangeR.counters) read against the row
+-- rather than printed as a number?
+computedCounters :: ZoneChangeR.ZoneChangeR effect -> Bool
+computedCounters r = case ZoneChangeR.counters r of
+  Nothing -> False
+  Just (WithCounters.MkWithCounters counts) -> Foldable.any (\count -> case count of Quantity.Type.Literal _ -> False; _ -> True) counts
+
 instructionRewriteReadsSource :: InstructionRewrite.InstructionRewrite -> Bool
 instructionRewriteReadsSource rewrite = case rewrite of
   InstructionRewrite.Scaled scaling -> computedScaling scaling
@@ -3257,7 +3286,8 @@ instructionRewriteReadsSource rewrite = case rewrite of
 -- to the same zone whichever applies, so asking about them would raise a
 -- question the rules leave nothing to decide.
 --
--- `source` is folded in CONDITIONALLY, by `readsSource` above, for the reason
+-- `source` is folded in CONDITIONALLY, by `readsSource` above and `movesTo` and
+-- `linkedSource` below, for the reason
 -- `controller` is: unconditionally would ask about two Rest in Peace that exile
 -- the same card to the same zone whichever applies.
 --
@@ -3311,11 +3341,54 @@ interchangeable gs candidates =
           -- its shield (`watchingShield`).
           fmap (\choices -> choices {SourceChoices.resolution = Nothing}) (ReplacementCandidate.choices c),
           watchingShield gs c,
+          movesTo gs c,
+          performedSlots c,
+          linkedSource gs c,
           fmap (\rider -> (PreventionRider.effects rider, Map.delete Binding.triggerSource (PreventionRider.targets rider), PreventionRider.controller rider)) (ReplacementCandidate.rider c)
         )
    in case candidates of
         [] -> True
         first : rest -> Foldable.all (\c -> distinguishing c == distinguishing first) rest || oneSentenceOfChoices candidates
+
+-- CR 614.9: where a printed redirection would move the damage, so that two
+-- Pariahs on one creature are no choice and two on different creatures are.
+-- Proved by the scenarios two-pariahs-ask-which-enchanted-creature-takes-the-damage
+-- and two-pariahs-on-one-creature-ask-nothing.
+movesTo :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> Maybe Recipient.Recipient
+movesTo gs c = case damageRewriteOf c of
+  Just (DamageRewrite.RedirectMatching filter_) -> printedDestination gs c filter_
+  _ -> Nothing
+
+-- CR 601.2c: what the slots its performed effects read hold, for a row whose
+-- installing resolution bound them. Proved by the scenario
+-- two-proxy-strikes-on-one-creature-ask-which-victim-is-destroyed.
+performedSlots :: ReplacementCandidate.ReplacementCandidate -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)
+performedSlots c = Map.restrictKeys (ReplacementCandidate.slots c) (slotsNamed (performedEffects c))
+
+-- The effects applying this row runs itself, beside its rewrite: those run in
+-- the damage's place, or beside a zone change.
+performedEffects :: ReplacementCandidate.ReplacementCandidate -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
+performedEffects c = case ReplacementCandidate.effect c of
+  ReplacementEffect.ZoneChangeR r -> ZoneChangeR.riders r
+  _ -> foldMap runInstead (damageRewriteOf c)
+
+slotsNamed :: Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Set.Set SlotName.SlotName
+slotsNamed = foldMap (Mentions.effectNames Mentions.slotReads (const mempty) (Mentions.grantedAbilityNames Mentions.slotReads (const mempty)))
+
+-- CR 607.2b: this row's source, where the source can read what the row does as
+-- linked to it: the card a redirect into exile exiles (Step.exiledByAfter), or
+-- the cards and counters its performed effects move. Gisa returns only what her
+-- own effect exiled, and Stone of Erech reads nothing of its.
+linkedSource :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> Maybe ObjectId.ObjectId
+linkedSource gs c =
+  let source = ReplacementCandidate.source c
+      performs = not (Foldable.null (performedEffects c))
+      exiles = case ReplacementCandidate.effect c of
+        ReplacementEffect.ZoneChangeR r -> ZoneChangeR.destination r == Zone.Exile
+        _ -> False
+   in if ((exiles || performs) && LinkReaders.readsOwnExiles gs source) || (performs && LinkReaders.readsOwnLinks gs source)
+        then Just source
+        else Nothing
 
 -- CR 603.7 / 616.1: the delayed "when it regenerates this way" abilities
 -- (with their sources and CR 603.7e controllers) the resolution that installed
@@ -5733,31 +5806,58 @@ isOneUse candidate = fmap snd (ReplacementCandidate.lifetime candidate) == Just 
 tookEarlier :: Tally -> ReplacementCandidate.ReplacementCandidate -> Bool
 tookEarlier (_, passed) candidate = Foldable.any (\(by, left) -> by == ReplacementCandidate.identity candidate && DamageEvent.amount left == 0) passed
 
--- CR 616.1: the rows offered for this event, without each one-use row passed
--- over for another earlier in the batch. A one-use row that took one hit takes
--- every simultaneous hit it reaches, so a second row that reached the hit taken
--- is left nothing of this one, and keeps its use. One answer covers one
+-- CR 616.1 / 700.1: the rows offered for this event, without each row passed
+-- over for another earlier in the batch. A row whose text takes everything dealt
+-- at once as its one event (`sweeps`) and took one hit takes every simultaneous
+-- hit it reaches, so a second such row that reached the hit taken is left
+-- nothing of this one, and a one-use row keeps its use. One answer covers one
 -- chooser's hits, and another player's are theirs to choose for:
--- docs/decisions/which-simultaneous-hits-the-chosen-of-two-one-use-replacements-covers.md.
+-- docs/decisions/which-simultaneous-hits-the-chosen-of-two-one-use-replacements-covers.md
+-- and docs/decisions/whether-one-choice-between-damage-replacements-covers-simultaneous-damage.md.
 --
 -- The earlier hit is asked about at this event's amount, its own being recorded
--- as 0.
+-- as 0. The first row to have taken a hit is never passed over, so some row of
+-- those here always stays. A row speaking of one damaged creature (Vigor)
+-- neither passes over nor is passed over for another recipient's hit
+-- (`everyRecipient`).
 withoutPassedOver :: GameState.GameState -> Tally -> ProposedEvent.ProposedEvent -> [ReplacementCandidate.ReplacementCandidate] -> [ReplacementCandidate.ReplacementCandidate]
 withoutPassedOver gs (_, passed) event rows = case event of
   ProposedEvent.WouldDealDamage de ->
-    let offered = Set.fromList (fmap ReplacementCandidate.identity (filter isOneUse rows))
-        taken = filter (\(by, left) -> Set.member by offered && DamageEvent.amount left == 0 && chooser left == chooser de) passed
-        chooser = chooserOf gs . ProposedEvent.WouldDealDamage
+    let chooser = chooserOf gs . ProposedEvent.WouldDealDamage
+        covers row left = everyRecipient row || Recipient.sameReferent (DamageEvent.target left) (DamageEvent.target de)
+        taken = do
+          (by, left) <- passed
+          Monad.guard (DamageEvent.amount left == 0 && chooser left == chooser de)
+          row <- filter ((== by) . ReplacementCandidate.identity) rows
+          Monad.guard (sweeps row && covers row left)
+          pure (by, left)
         viewOf = Projection.viewsOf gs
         grants = Projection.controlGrants gs
         reached row (_, left) = applies viewOf grants gs (ProposedEvent.WouldDealDamage left {DamageEvent.amount = DamageEvent.amount de}) row
         passedOver row =
-          isOneUse row
-            && Foldable.any takesWhole (damageRewriteOf row)
-            && Foldable.notElem (ReplacementCandidate.identity row) (fmap fst taken)
-            && Foldable.any (reached row) taken
+          sweeps row
+            && Foldable.any (\hit -> covers row (snd hit) && reached row hit) (takeWhile ((/= ReplacementCandidate.identity row) . fst) taken)
      in if Foldable.null taken then rows else filter (not . passedOver) rows
   _ -> rows
+
+-- CR 700.1: does this row take all the damage dealt at once as its one event? A
+-- one-use row does (CR 614.3), and so does one worded "if damage would be dealt"
+-- or "all damage that would be dealt"; not one worded for a source
+-- (DamageR.eachSource), nor a "may" (`earlierAnswer`). Proved by the scenarios
+-- force-bubble-beside-pariah-is-one-choice-for-simultaneous-combat-damage and
+-- nine-lives-beside-pariah-is-a-choice-for-each-source.
+sweeps :: ReplacementCandidate.ReplacementCandidate -> Bool
+sweeps row = case ReplacementCandidate.effect row of
+  ReplacementEffect.DamageR r -> takesWhole (DamageR.rewrite r) && (isOneUse row || not (DamageR.optional r || DamageR.eachSource r))
+  _ -> False
+
+-- CR 700.1: is every recipient's damage one event to this row? Not to one whose
+-- additional effect names the damaged creature, Vigor's "another creature you
+-- control" (Parun.Engine.Resolve.Effect.preventionRuns runs it once for each).
+-- Proved by the scenarios two-vigors-are-a-choice-for-each-damaged-creature and
+-- two-gideons-sacrifices-are-one-choice-for-a-player-and-their-creature.
+everyRecipient :: ReplacementCandidate.ReplacementCandidate -> Bool
+everyRecipient row = isOneUse row || not (Set.member Binding.became (foldMap (slotsNamed . PreventionRider.effects) (ReplacementCandidate.rider row)))
 
 -- Does this rewrite take all of an event's damage off its recipient: preventing
 -- it, moving it or running effects instead? The rows `withoutPassedOver` weighs.
@@ -5766,7 +5866,7 @@ takesWhole rewrite = case rewrite of
   DamageRewrite.PreventAll -> True
   DamageRewrite.Redirect _ -> True
   DamageRewrite.RunEffects _ _ -> True
-  DamageRewrite.RedirectMatching _ -> False
+  DamageRewrite.RedirectMatching _ -> True
   DamageRewrite.RedirectNext _ _ -> False
   DamageRewrite.PreventAllBut _ -> False
   DamageRewrite.PreventHalf _ -> False

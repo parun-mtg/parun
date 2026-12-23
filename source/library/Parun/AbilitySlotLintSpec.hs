@@ -3026,11 +3026,11 @@ faceStaticStrays face = foldMap staticAbilityStrays (Face.staticAbilities face <
 
 -- The slots a static ability's condition reads.
 staticConditionReads :: StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set SlotName.SlotName
-staticConditionReads = foldMap (Mentions.conditionNames slotReads) . StaticAbility.condition
+staticConditionReads = foldMap (Mentions.conditionNames Mentions.slotReads) . StaticAbility.condition
 
 -- The slots the rest of a static ability reads, short of the abilities it grants.
 staticEffectReads :: StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set SlotName.SlotName
-staticEffectReads ability = Mentions.staticAbilityNames slotReads (const Set.empty) ability {StaticAbility.condition = Nothing}
+staticEffectReads ability = Mentions.staticAbilityNames Mentions.slotReads (const Set.empty) ability {StaticAbility.condition = Nothing}
 
 -- CR 604.1, a player static ability's frames (Parun.Engine.PlayerEffect's
 -- rowsOf and each effect's judge):
@@ -3076,26 +3076,11 @@ facePlayerStrays face = foldMap playerAbilityStrays (Face.playerAbilities face <
 
 -- The slots a player static ability's condition reads.
 playerConditionReads :: PlayerStaticAbility.PlayerStaticAbility -> Set.Set SlotName.SlotName
-playerConditionReads = foldMap (Mentions.conditionNames slotReads) . PlayerStaticAbility.condition
+playerConditionReads = foldMap (Mentions.conditionNames Mentions.slotReads) . PlayerStaticAbility.condition
 
 -- The slots a player effect reads.
 playerEffectReads :: PlayerEffect.PlayerEffect -> Set.Set SlotName.SlotName
-playerEffectReads = Mentions.playerEffectNames slotReads
-
--- Mentions' walk asked for the slots a tree reads and nothing else.
-slotReads :: Mentions.Asking (Set.Set SlotName.SlotName)
-slotReads =
-  Mentions.MkAsking
-    { Mentions.names = const Set.empty,
-      Mentions.context = Set.empty,
-      Mentions.slotRead = Set.singleton,
-      Mentions.keyed = Set.empty,
-      Mentions.history = const Set.empty,
-      Mentions.prevention = Set.empty,
-      Mentions.sourceLinks = Set.empty,
-      Mentions.defending = Set.empty,
-      Mentions.melded = id
-    }
+playerEffectReads = Mentions.playerEffectNames Mentions.slotReads
 
 -- Unprinted: a static lend of bound objects (LentCards.Bound), which names no
 -- resolution's slots, so Parun.Engine.Projection lends nothing for it. Only a
