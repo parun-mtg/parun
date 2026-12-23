@@ -29,34 +29,45 @@
       ],
       "name": "Shielding Plax",
       "oracleText": "({G/U} can be paid with either {G} or {U}.)\nEnchant creature\nWhen this Aura enters, draw a card.\nEnchanted creature can't be the target of spells or abilities your opponents control.",
-      "staticAbilities": [
+      "targetRestrictions": [
         {
           "affected": {
-            "type": "Matching",
+            "type": "Attached"
+          },
+          "aimers": {
+            "type": "HeldBy",
             "value": {
-              "type": "And",
-              "value": [
-                {
-                  "type": "HasCardType",
-                  "value": "Creature"
-                },
-                {
-                  "type": "HasAttached",
-                  "value": {
-                    "type": "IsSource"
-                  }
-                }
-              ]
+              "holder": "Controller",
+              "relation": "Opponent"
             }
           },
-          "modifications": [
-            {
-              "type": "GainKeyword",
-              "value": {
-                "type": "Hexproof"
-              }
+          "kind": "Spell"
+        },
+        {
+          "affected": {
+            "type": "Attached"
+          },
+          "aimers": {
+            "type": "HeldBy",
+            "value": {
+              "holder": "Controller",
+              "relation": "Opponent"
             }
-          ]
+          },
+          "kind": "ActivatedAbility"
+        },
+        {
+          "affected": {
+            "type": "Attached"
+          },
+          "aimers": {
+            "type": "HeldBy",
+            "value": {
+              "holder": "Controller",
+              "relation": "Opponent"
+            }
+          },
+          "kind": "TriggeredAbility"
         }
       ],
       "triggeredAbilities": [

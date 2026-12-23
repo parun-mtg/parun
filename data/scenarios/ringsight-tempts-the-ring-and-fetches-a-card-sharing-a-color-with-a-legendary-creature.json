@@ -137,6 +137,20 @@
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Savannah Lions"
+          ],
+          "of": "Witnessed",
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

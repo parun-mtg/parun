@@ -1,22 +1,6 @@
 {
   "faces": [
     {
-      "keywords": [
-        {
-          "type": "Cycling",
-          "value": {
-            "cost": {
-              "mana": [
-                {
-                  "type": "Generic",
-                  "value": 1
-                }
-              ]
-            },
-            "searchFor": null
-          }
-        }
-      ],
       "manaCost": [
         {
           "type": "Generic",

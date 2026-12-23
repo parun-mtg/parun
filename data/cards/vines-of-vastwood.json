@@ -35,20 +35,95 @@
               {
                 "effects": [
                   {
-                    "type": "ModifyTarget",
+                    "type": "AffectPlayers",
                     "value": {
                       "duration": {
                         "type": "UntilEndOfTurn"
                       },
-                      "modification": {
-                        "type": "GainKeyword",
+                      "effect": {
+                        "type": "RestrictTargeting",
                         "value": {
-                          "type": "Hexproof"
+                          "affected": {
+                            "type": "IsBound",
+                            "value": "target"
+                          },
+                          "aimers": {
+                            "type": "HeldBy",
+                            "value": {
+                              "holder": "Controller",
+                              "relation": "Opponent"
+                            }
+                          },
+                          "kind": "Spell"
                         }
                       },
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "target"
+                      "players": {
+                        "type": "Scoped",
+                        "value": {
+                          "type": "AnyPlayer"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "AffectPlayers",
+                    "value": {
+                      "duration": {
+                        "type": "UntilEndOfTurn"
+                      },
+                      "effect": {
+                        "type": "RestrictTargeting",
+                        "value": {
+                          "affected": {
+                            "type": "IsBound",
+                            "value": "target"
+                          },
+                          "aimers": {
+                            "type": "HeldBy",
+                            "value": {
+                              "holder": "Controller",
+                              "relation": "Opponent"
+                            }
+                          },
+                          "kind": "ActivatedAbility"
+                        }
+                      },
+                      "players": {
+                        "type": "Scoped",
+                        "value": {
+                          "type": "AnyPlayer"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "AffectPlayers",
+                    "value": {
+                      "duration": {
+                        "type": "UntilEndOfTurn"
+                      },
+                      "effect": {
+                        "type": "RestrictTargeting",
+                        "value": {
+                          "affected": {
+                            "type": "IsBound",
+                            "value": "target"
+                          },
+                          "aimers": {
+                            "type": "HeldBy",
+                            "value": {
+                              "holder": "Controller",
+                              "relation": "Opponent"
+                            }
+                          },
+                          "kind": "TriggeredAbility"
+                        }
+                      },
+                      "players": {
+                        "type": "Scoped",
+                        "value": {
+                          "type": "AnyPlayer"
+                        }
                       }
                     }
                   }

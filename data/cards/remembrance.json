@@ -62,7 +62,7 @@
                       {
                         "type": "Search",
                         "value": {
-                          "destination": "Hand",
+                          "destination": "RevealThenHand",
                           "filter": {
                             "type": "Shares",
                             "value": {
