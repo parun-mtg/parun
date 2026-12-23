@@ -219,7 +219,7 @@ knownHand pid gs seat =
                     GameEvent.LeftTheGame left
                       | not saw && LeftTheGame.from left == Zone.Hand && ofSeat (LeftTheGame.object left) -> known
                     _ -> go known sought older
-        _ -> Map.union known (sighted sought)
+        _ -> known
       -- As it arrived, so a hidden change to it since is not shown; a melded
       -- permanent's later cards (CR 713.8), which the move does not snapshot,
       -- by their copiable values.
