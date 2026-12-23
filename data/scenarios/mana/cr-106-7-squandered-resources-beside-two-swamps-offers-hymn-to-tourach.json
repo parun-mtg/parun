@@ -1,0 +1,83 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Squandered Resources",
+            "label": "squandered"
+          },
+          {
+            "card": "Swamp",
+            "label": "swamp",
+            "tapped": true
+          },
+          {
+            "card": "Swamp",
+            "label": "swamp2",
+            "tapped": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Hymn to Tourach",
+            "label": "hymn"
+          },
+          {
+            "card": "Dimir Charm",
+            "label": "dimir"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 106.7 / 601.2g Squandered Resources sacrifices two Swamps for Hymn to Tourach",
+  "note": "The control for the Island and the Swamp.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $hymn",
+            "ActivateManaAbility $squandered"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

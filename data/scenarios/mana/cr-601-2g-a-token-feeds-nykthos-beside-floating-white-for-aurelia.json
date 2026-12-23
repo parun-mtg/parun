@@ -1,0 +1,84 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Nykthos, Shrine to Nyx",
+            "label": "nykthos"
+          },
+          {
+            "card": "Ashnod's Altar",
+            "label": "ashnods"
+          },
+          {
+            "card": "Highland Giant",
+            "label": "highland"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "grizzly",
+            "token": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Aurelia, the Warleader",
+            "label": "aurelia"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "manaPool": "WW",
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2g / 605.3a / 608.2h A token sacrificed to Ashnod's Altar pays for Nykthos while two floating {W} wait for Aurelia, the Warleader",
+  "note": "Highland Giant is counted for {R}{R} and then sacrificed too.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $aurelia",
+            "ActivateManaAbility $nykthos",
+            "ActivateManaAbility $ashnods"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

@@ -1,0 +1,95 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Nykthos, Shrine to Nyx",
+            "label": "nykthos"
+          },
+          {
+            "card": "Ashnod's Altar",
+            "label": "ashnods"
+          },
+          {
+            "card": "Nyxborn Seaguard",
+            "label": "nyxborn"
+          },
+          {
+            "card": "Memnite",
+            "label": "memnite",
+            "token": true
+          },
+          {
+            "card": "Darksteel Relic",
+            "label": "darksteel"
+          },
+          {
+            "card": "Darksteel Relic",
+            "label": "darksteel2"
+          },
+          {
+            "card": "Sphere of Resistance",
+            "label": "sphere"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Bastion Inventor",
+            "label": "bastion"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.126a / 605.3a / 608.2h Four artifacts tapped for improvise pay what Nykthos, fed by Ashnod's Altar, leaves of Bastion Inventor",
+  "note": "Memnite pays for Nykthos, which makes {U}{U}; Nyxborn Seaguard makes {C}{C}; the Altar, two Darksteel Relics and Sphere of Resistance tap for the last four. No mana alone comes to eight.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $bastion",
+            "ActivateManaAbility $nykthos",
+            "ActivateManaAbility $ashnods"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

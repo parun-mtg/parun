@@ -5071,7 +5071,9 @@ harmOf pid oid ability gs =
 --
 -- `owesLife` is whether the payment could spend life, `named` the types of mana
 -- it tells apart, `most` how much of it the cost asks for, past which another
--- activation adds nothing, `claimed` what its other parts take, and `paidFor`
+-- activation adds nothing, `reaches` whether all a board's sources could add
+-- comes to the cost (`couldReach`), without which feeding one buys nothing,
+-- `claimed` what its other parts take, and `paidFor`
 -- the objects it is paid for, which no activation here takes. `sweep` is
 -- the payer's sources on a board and `swept` its answer for `gs`; each board
 -- comes with its own.
@@ -5082,8 +5084,8 @@ harmOf pid oid ability gs =
 --
 -- None exiling something for its mana, or returning it: scanning data/cards/ on
 -- 2026-12-23 for a mana ability one of those makes add more found none.
-madeFirst :: PaymentSubject.PaymentSubject -> (GameState.GameState -> Mana.Sources) -> Bool -> Set.Set ManaType.ManaType -> Natural.Type.Natural -> [Claim.Type.Claim] -> [ObjectId.ObjectId] -> Mana.Sources -> PlayerId.PlayerId -> GameState.GameState -> [(GameState.GameState, Mana.Sources)]
-madeFirst subject sweep owesLife named most claimed paidFor swept pid gs =
+madeFirst :: PaymentSubject.PaymentSubject -> (GameState.GameState -> Mana.Sources) -> ((GameState.GameState, Mana.Sources) -> Bool) -> Bool -> Set.Set ManaType.ManaType -> Natural.Type.Natural -> [Claim.Type.Claim] -> [ObjectId.ObjectId] -> Mana.Sources -> PlayerId.PlayerId -> GameState.GameState -> [(GameState.GameState, Mana.Sources)]
+madeFirst subject sweep reaches owesLife named most claimed paidFor swept pid gs =
   let reading = Mana.sourceReading swept
       gainers = if owesLife || not (Set.null reading) then Mana.sourceGaining swept else Set.empty
       lifeOf = maybe 0 Player.life . Map.lookup pid . GameState.players
@@ -5091,6 +5093,8 @@ madeFirst subject sweep owesLife named most claimed paidFor swept pid gs =
       outputs from = fmap Mana.outputOf (Map.restrictKeys (Map.fromList (zip (Mana.sourceIds from) (Mana.sourceSupplies from))) reading)
       improves before after = Foldable.or (Map.mapWithKey (\source output -> Mana.exceeds output (Map.findWithDefault Map.empty source before)) after)
       floating board = Production.unitsOf (Game.poolOf pid board)
+      -- The mana made here: what floated already may be wanted elsewhere.
+      added board = Natural.minusSaturating (Natural.length (floating board)) (Natural.length (floating gs))
       -- What the rest of a payment could tell of a board: two alike in it differ
       -- only in which of several objects is left, none of them a mana source.
       told (board, from) =
@@ -5131,10 +5135,11 @@ madeFirst subject sweep owesLife named most claimed paidFor swept pid gs =
             standing = outputs from
             supplied = zip (Mana.sourceIds from) (Mana.sourceSupplies from)
             eaters = eatersOf ahead (board, from)
-            hungry source = Natural.length (floating board) < Foldable.foldl' max 0 eaters || Set.member source (Mana.sourceTurning from) && not (Set.null (Set.delete source (Mana.takeable from)))
+            hungry source = added board < Foldable.foldl' max 0 eaters || Set.member source (Mana.sourceTurning from) && not (Set.null (Set.delete source (Mana.takeable from)))
             -- The mana the abilities a sacrifice would spoil could still want.
-            wanting = Foldable.sum (Map.restrictKeys (eatersOf True (board, from)) (Map.keysSet (Mana.sourceSpoiled from)))
-            feeds = Natural.length (floating board) < wanting
+            -- One nothing could spoil is fed by the payment walk itself.
+            wanting = Foldable.sum (Map.restrictKeys (eatersOf True (board, from)) (Map.keysSet (Map.filter (not . Set.null) (Mana.sourceSpoiled from))))
+            feeds = added board < wanting && reaches (board, from)
             -- A source's claim on itself alone tells it from no other.
             drawing =
               claimed <> do
@@ -5228,12 +5233,13 @@ madeFirst subject sweep owesLife named most claimed paidFor swept pid gs =
         let fresh = filter (\each -> Set.notMember (told each) seen) (ListUtils.nubOrdOn told level)
          in if n == 0 || Foldable.null fresh then [] else fresh <> onward ahead (n - 1) (Set.union seen (Set.fromList (fmap told fresh))) (Foldable.concatMap (fmap snd . stepsFrom ahead) fresh)
       start = (gs, swept)
-      ahead_ = Foldable.any fst (stepsFrom False start) && not (Map.null (eatersOf True start))
+      ahead_ = not (Map.null (eatersOf True start)) && Foldable.any fst plainly
+      plainly = stepsFrom False start
       -- What pays for an activation here is made by others.
       spare = Foldable.sum (fmap (+ 1) (eatersOf ahead_ start))
    in if Set.null reading && Set.null gainers && Map.null (eatersOf False start) && Set.null (Mana.sourceTurning swept)
         then []
-        else onward ahead_ (most + spare) Set.empty (fmap snd (stepsFrom ahead_ start))
+        else onward ahead_ (most + spare) Set.empty (fmap snd (if ahead_ then stepsFrom True start else plainly))
 
 -- `madeFirst` for a payment made mid-announcement: whether one of these totals
 -- of a cost, paid beside these components with this much life committed, is
@@ -5249,12 +5255,24 @@ payableLater subject spending pid charges manaCost total_ swept gs =
       boards =
         filter
           (\(board, _) -> Foldable.all (\(oid, components) -> componentsPayable Map.empty pid oid components board) charges)
-          (madeFirst subject (midPaymentSources pid) owesLife (Mana.typesNamed spending totals swept) (mostAsked totals) (claims gs) (fmap fst charges) swept pid gs)
+          (madeFirst subject (midPaymentSources pid) (couldReach subject spending False totals pid) owesLife (Mana.typesNamed spending totals swept) (mostAsked totals) (claims gs) (fmap fst charges) swept pid gs)
       energy = Foldable.sum (fmap (energyOwedBy . snd) charges)
       counters board = Foldable.concatMap (\(oid, components) -> counterClaimsOf Map.empty pid oid components board) charges
    in \under life totalled ->
         not (requiresNoMana totalled)
           && Foldable.any (\(board, from) -> Mana.canPayCommittingGiven subject under (Mana.costClausesFor under (Mana.sourceClauses from) pid subject board) from (fst (Projection.projectBoard board)) pid (owed board + life) energy (counters board) (claims board) totalled board) boards
+
+-- Whether everything these sources and the pool could add, spending nothing,
+-- comes to one of these totals (Mana.ceilingAdmits), or something but mana
+-- could pay part of them (`helped`).
+couldReach :: PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> Bool -> [ManaCost.ManaCost] -> PlayerId.PlayerId -> (GameState.GameState, Mana.Sources) -> Bool
+couldReach subject spending helped totals pid (board, from) =
+  let clauses = Mana.costClausesFor spending (Mana.sourceClauses from) pid subject board
+   in helped || Foldable.any (\each -> Mana.ceilingAdmits spending clauses from pid each board) totals
+
+-- Does this offer hold an entry past the one substituting nothing?
+offersSubstitutes :: [(ManaCost.ManaCost, [(Keyword.Substitute, Natural.Type.Natural)])] -> Bool
+offersSubstitutes = not . Foldable.null . drop 1
 
 -- The most mana any of these costs asks for.
 mostAsked :: [ManaCost.ManaCost] -> Natural.Type.Natural
@@ -5484,7 +5502,7 @@ canPayReading slots subject pid oid stated gs =
         || not (Foldable.all requiresNoMana totals)
           && Foldable.any
             (\(board, from) -> canPayFrom True from slots subject pid oid fixed board)
-            (madeFirst subject (midPaymentSources pid) owesLife (Mana.typesNamed ManaSpending.AsProduced totals swept) (mostAsked totals) (claimsOf slots pid oid components gs) [oid] swept pid gs)
+            (madeFirst subject (midPaymentSources pid) (couldReach subject ManaSpending.AsProduced (Foldable.any (offersSubstitutes . statedSubstitutions components slots pid oid gs) totals) totals pid) owesLife (Mana.typesNamed ManaSpending.AsProduced totals swept) (mostAsked totals) (claimsOf slots pid oid components gs) [oid] swept pid gs)
 
 -- `canPayReading` on this board alone, `sources` its midPaymentSources; `opened`
 -- where the board is one an open mana window left (`madeFirst`), so a cost
@@ -5736,7 +5754,8 @@ manaActivationsOn grants rows effects sources measure pcs pid oid printedCost re
               Activations.carried = 0,
               Activations.rooted = rootedIn (Cost.components cost),
               Activations.untaps = Foldable.elem CostComponent.UntapThis (Cost.components cost),
-              Activations.turned = leftOf (repeatsOf pid oid [ManaCost.MkManaCost [ManaSymbol.Generic 1]] cost {Cost.components = filter (not . turns) (Cost.components cost)} gs)
+              Activations.turned = leftOf (repeatsOf pid oid [ManaCost.MkManaCost [ManaSymbol.Generic 1]] cost {Cost.components = filter (not . turns) (Cost.components cost)} gs),
+              Activations.needs = Set.empty
             }
         else Mana.noActivations
 
@@ -6365,11 +6384,15 @@ canPaySomeCompletionGiven slots subject spending costClauses sources board pid o
       totals = Foldable.concatMap fst completed
       owesLife = lifeOwedBy pid oid gs (Cost.components stated) > 0 || Foldable.any ((> 0) . snd) completed || Mana.sourcePayingLife sources
       sweeping state = let (pcs, off) = Projection.projectBoard state in Mana.supplySourcesGiven (stackedManaActivations (manaActivationsGiven (PlayerEffect.applying pid state))) (Projection.controlGrants state) pcs off pid state
+      -- Delve reads the graveyard a sacrifice for mana would first fill.
+      helped = Foldable.or $ do
+        board_ <- [gs, Foldable.foldl' (movedToGraveyard pid) gs (take 1 (Set.toList (Mana.takeable sources)))]
+        fmap (offersSubstitutes . substitute (asItStands board_)) totals
       laterOn (state, from) =
         canPaySomeCompletionOn True slots subject spending (Mana.costClausesFor spending (Mana.sourceClauses from) pid subject state) from (Snapshot.onDemand state) pid oid total_ substitute fixed state
    in canPaySomeCompletionOn False slots subject spending costClauses sources board pid oid total_ substitute stated gs
         || not (Foldable.all requiresNoMana totals)
-          && Foldable.any laterOn (madeFirst subject sweeping owesLife (Mana.typesNamed spending totals sources) (mostAsked totals) (claimsOfGiven board slots pid oid (Cost.components stated) gs) [oid] sources pid gs)
+          && Foldable.any laterOn (madeFirst subject sweeping (couldReach subject spending helped totals pid) owesLife (Mana.typesNamed spending totals sources) (mostAsked totals) (claimsOfGiven board slots pid oid (Cost.components stated) gs) [oid] sources pid gs)
 
 -- `canPaySomeCompletionGiven` on this board alone; `opened` as `canPayFrom`'s.
 canPaySomeCompletionOn :: Bool -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> Mana.Sources -> Snapshot.Snapshot -> PlayerId.PlayerId -> ObjectId.ObjectId -> (ManaCost.ManaCost -> [ManaCost.ManaCost]) -> (Supposition -> ManaCost.ManaCost -> [(ManaCost.ManaCost, [(Keyword.Substitute, Natural.Type.Natural)])]) -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> Bool

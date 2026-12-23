@@ -1,0 +1,91 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ashnod's Altar",
+            "label": "ashnods"
+          },
+          {
+            "card": "Izzet Signet",
+            "label": "izzet"
+          },
+          {
+            "card": "Kinnan, Bonder Prodigy",
+            "label": "kinnan"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "grizzly"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Thran Dynamo",
+            "label": "thran"
+          },
+          {
+            "card": "Wurmcoil Engine",
+            "label": "wurmcoil"
+          },
+          {
+            "card": "Myr Battlesphere",
+            "label": "myr"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 106.12a / 605.4a Kinnan, Bonder Prodigy adds to Izzet Signet's mana where Grizzly Bears pays for it, then is sacrificed too",
+  "note": "{C}{C} less one, {U}{R} and Kinnan's one, and {C}{C} for Kinnan: six mana, and not Myr Battlesphere's seven.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $thran",
+            "Cast $wurmcoil",
+            "ActivateManaAbility $ashnods",
+            "ActivateManaAbility $izzet"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

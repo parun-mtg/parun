@@ -1,0 +1,91 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "forest"
+          },
+          {
+            "card": "Selvala, Heart of the Wilds",
+            "label": "selvala",
+            "ready": true
+          },
+          {
+            "card": "Deathbloom Ritualist",
+            "label": "deathbloom",
+            "ready": true
+          },
+          {
+            "card": "Phyrexian Altar",
+            "label": "phyrexian"
+          },
+          {
+            "card": "Alpine Grizzly",
+            "label": "alpine"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Kozilek, Butcher of Truth",
+            "label": "kozilek"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "manaPool": "C",
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2g / 605.3a / 608.2h A Forest pays for Selvala, Heart of the Wilds though a {C} floats",
+  "note": "Selvala's four, the {C}, two sacrifices, Deathbloom Ritualist's two and its own sacrifice: the {10} Kozilek costs and no more.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $kozilek",
+            "ActivateManaAbility $forest",
+            "ActivateManaAbility $selvala",
+            "ActivateManaAbility $deathbloom",
+            "ActivateManaAbility $phyrexian"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

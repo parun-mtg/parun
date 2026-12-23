@@ -755,6 +755,14 @@ manaRewrites gs =
             reached (candidate, row) = watches producing tapped candidate row && Foldable.any (\view -> Filter.matches (candidateContext gs candidate) view (ManaR.matching row)) (viewOf oid)
          in outcomes producing (filter reached rows) units
 
+-- The permanents holding such a row.
+manaReplacers :: GameState.GameState -> Set.Set ObjectId.ObjectId
+manaReplacers gs = Set.fromList $ do
+  (_, (source, _, effect)) <- Projection.replacementsAffecting gs
+  case effect of
+    ReplacementEffect.ManaR {} -> pure source
+    _ -> []
+
 -- CR 614.1a: a unit a spell or ability `controller` controls adds from `oid`
 -- as it resolves, retyped by the first outcome of the ManaR rows applying:
 -- Resolve.Arms.Damage.addMana's, a cost's and Parun.Engine.Mana's measure of
