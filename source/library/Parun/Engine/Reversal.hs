@@ -382,6 +382,7 @@ withoutAnnouncement before entry between closed =
         activating <- one (Scratch.activating . GameState.scratch)
         removing <- one (Scratch.removing . GameState.scratch)
         casting <- one (Scratch.casting . GameState.scratch)
+        mustCast <- one (Scratch.mustCast . GameState.scratch)
         -- Written only once a reversal is over, which no announcement spans.
         undone <- one (Bookkeeping.undone . GameState.bookkeeping)
         pure
@@ -479,6 +480,7 @@ withoutAnnouncement before entry between closed =
                     Scratch.openSearches = openSearches,
                     Scratch.activating = activating,
                     Scratch.casting = casting,
+                    Scratch.mustCast = mustCast,
                     Scratch.replacementAcquisitions = replacementAcquisitions,
                     Scratch.substituting = substituting,
                     Scratch.spentReplacements = spentReplacements,

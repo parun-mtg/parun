@@ -118,7 +118,6 @@ import qualified Parun.Types.PaymentSubject as PaymentSubject
 import qualified Parun.Types.PendingTrigger as PendingTrigger
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PhyrexianPayment as PhyrexianPayment
-import qualified Parun.Types.PlayerControl as PlayerControl
 import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -1319,14 +1318,18 @@ manaSourcesGiven inFlight capacity grants pcs off effects pid gs =
       -- filter is the identity.
       --
       -- Rule 724.7's other half -- "and only if mana they produce is spent to
-      -- ... play that card" -- needs no line here: a CR 724.2 control lives
-      -- inside one resolution, and the only payment window inside Word of
-      -- Command's is the cast it forces.
+      -- ... play that card" -- is the payment's (Cost.payManaWindowThen, and
+      -- Cost.reverseAmong for a cast taken back).
       --
       -- The types are the PROJECTED ones (CR 613), so a Song of the Dryads'd
       -- Sol Ring is a land here and a Dryad Arbor is one too.
-      landsOnly = maybe False PlayerControl.manaFromLandsOnly (Map.lookup pid (GameState.control gs) >>= Decide.effective)
-      isLand oid = maybe False (Set.member CardType.Land . PC.cardTypes) (Map.lookup oid pcs)
+      -- Projected here where the caller handed in no board (Cost.tapForManaWith's
+      -- gate), or a land's mana ability costing mana could not be paid for; the
+      -- scenario
+      -- cr-724-7-word-of-command-keeps-a-land-tapped-for-another-lands-mana-ability
+      -- proves it.
+      landsOnly = Decide.landManaOnly pid gs
+      isLand oid = Set.member CardType.Land (PC.cardTypes (Maybe.fromMaybe (Projection.project oid gs) (Map.lookup oid pcs)))
    in filter (\oid -> isSource oid && (not landsOnly || (isLand oid && Set.member oid mine))) (own <> others <> offBoard)
 
 -- | CR 602.2's candidates manaSourcesGiven asks of their routes, and the board

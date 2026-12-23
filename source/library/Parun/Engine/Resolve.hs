@@ -1172,7 +1172,8 @@ namedAsCost indexed cIdx = Foldable.any (Foldable.elem cIdx . foldMap namedByIfT
 -- cost": Standstill's sacrifice of a Standstill already gone is no payment. So
 -- it is recorded only when the board shows the payment, between `before` (ahead
 -- of its CR 118.12 gate) and `after` -- CR 603.12's own test,
--- `happenedBetween`. An optional one needs no such test: CR 608.2d already
+-- `happenedBetween`, or for an offered cast whether one was made
+-- (Common.carriedOut). An optional one needs no such test: CR 608.2d already
 -- declines it where it is impossible (`exercises`), and a draw out of a
 -- face-down pile names only a card it admits
 -- (docs/decisions/a-resolution-time-draw-out-of-a-face-down-pile.md).
@@ -1184,7 +1185,7 @@ namedAsCost indexed cIdx = Foldable.any (Foldable.elem cIdx . foldMap namedByIfT
 recordTaken :: Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool -> GameState.GameState -> GameState.GameState -> ClauseIndex.ClauseIndex -> Set.Set ClauseIndex.ClauseIndex -> Set.Set ClauseIndex.ClauseIndex
 recordTaken clause admitted before after cIdx ran =
   let happened = case Clause.optionality clause of
-        Optionality.Mandatory -> Common.happenedBetween before after
+        Optionality.Mandatory -> Common.carriedOut (Clause.effects clause) before after
         Optionality.Optional _ _ -> True
    in if admitted && happened then Set.insert cIdx ran else ran
 

@@ -607,14 +607,15 @@ applyClauseStep resolving source applyOne previous effect = do
   Monad.unless skipped (applyOne effect)
   after <- State.get
   let ahead = maybe False (\asked -> aheadOfNext asked && admitsNone asked) previous
-  pure (MkAsked before after (ahead || choosesAnyNumber effect) (Children.choiceAhead effect))
+  pure (MkAsked (carriedOut [effect] before after) before after (ahead || choosesAnyNumber effect) (Children.choiceAhead effect))
 
 -- One instruction of applyClauseEffects' fold, as the next one asks about it:
--- the states it ran between, whether its choice -- or one written ahead of it
+-- whether it happened (`carriedOut`), the states it ran between, whether its choice -- or one written ahead of it
 -- (Children.choiceAhead) -- admitted choosing none, and whether it is itself such a
 -- choice.
 data Asked = MkAsked
-  { askedBefore :: GameState.GameState,
+  { happened :: Bool,
+    askedBefore :: GameState.GameState,
     askedAfter :: GameState.GameState,
     admitsNone :: Bool,
     aheadOfNext :: Bool
@@ -624,7 +625,7 @@ data Asked = MkAsked
 instructionDone :: Asked -> Bool
 instructionDone asked =
   admitsNone asked
-    || ( happenedBetween (askedBefore asked) (askedAfter asked)
+    || ( happened asked
            && Bookkeeping.fellShort (GameState.bookkeeping (askedAfter asked)) == Bookkeeping.fellShort (GameState.bookkeeping (askedBefore asked))
        )
 
@@ -855,6 +856,25 @@ happenedBetween before after =
           }
    in Seq.length (TurnRegisters.events (GameState.turn after)) > Seq.length (TurnRegisters.events (GameState.turn before))
         || comparable before /= comparable after
+
+-- Whether these instructions happened between the two states, as "if you do" and
+-- "when you do" ask it: `happenedBetween`, but where every one only offers a
+-- cast or a play (Children.offersPlay), whether a spell became cast (CR 601.2i)
+-- or a land was played. A cast taken back is no cast, though the mana abilities
+-- CR 734.1 lets its player keep are a difference. The scenarios
+-- cr-601-2-helmut-zemo-gets-no-counter-for-a-cast-taken-back and
+-- cr-601-2-chandra-torch-of-defiance-deals-two-when-the-cast-is-taken-back
+-- prove it.
+carriedOut :: (Foldable t) => t (Effect.Effect card ability) -> GameState.GameState -> GameState.GameState -> Bool
+carriedOut effects before after =
+  let logged = TurnRegisters.events . GameState.turn
+      isPlay event = case event of
+        GameEvent.SpellCast {} -> True
+        GameEvent.LandPlayed {} -> True
+        _ -> False
+   in if not (Foldable.null effects) && Foldable.all Children.offersPlay effects
+        then Foldable.any (isPlay . LoggedEvent.event) (Seq.drop (Seq.length (logged before)) (logged after))
+        else happenedBetween before after
 
 -- CR 603.12: does this instruction create a REFLEXIVE triggered ability? The arm
 -- is resolved exactly as the arm itself resolves it (Projection.armedDelayedAbility,

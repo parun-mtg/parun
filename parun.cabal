@@ -3731,6 +3731,7 @@ library
     Parun.Types.Observer
     Parun.Types.OfferCast
     Parun.Types.OfferNamedCopy
+    Parun.Types.OfferOutcome
     Parun.Types.OnePer
     Parun.Types.Onset
     Parun.Types.OpenSearch

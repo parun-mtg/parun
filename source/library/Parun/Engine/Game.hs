@@ -661,6 +661,7 @@ blankScratch =
       Scratch.openSearches = Seq.empty,
       Scratch.activating = [],
       Scratch.casting = [],
+      Scratch.mustCast = Set.empty,
       Scratch.replacementAcquisitions = Map.empty,
       Scratch.substituting = Map.empty,
       Scratch.spentReplacements = Set.empty,

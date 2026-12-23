@@ -160,6 +160,7 @@ import qualified Parun.Types.ControlSlots as ControlSlots
 import qualified Parun.Types.ControlSubject as ControlSubject
 import qualified Parun.Types.ControlTrigger as ControlTrigger
 import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.CopyChoice as CopyChoice
 import qualified Parun.Types.CopyClause as CopyClause
 import qualified Parun.Types.CopyDomain as CopyDomain
 import qualified Parun.Types.CopyException as CopyException
@@ -4882,6 +4883,15 @@ choiceAhead :: Effect.Effect card ability -> Bool
 choiceAhead effect = case effect of
   Effect.ChoosePermanents {} -> True
   Effect.Divide {} -> True
+  _ -> False
+
+-- CR 608.2g: an instruction that offers a cast or a play, which is carried out
+-- by the spell cast or the land played and nothing else.
+offersPlay :: Effect.Effect card ability -> Bool
+offersPlay effect = case effect of
+  Effect.OfferCast {} -> True
+  Effect.OfferNamedCopy named -> OfferNamedCopy.choice named == CopyChoice.CastOne
+  Effect.OfferNotedCopy {} -> True
   _ -> False
 
 -- CR 608.2d: an instruction that makes a choice and takes no action: a choice
