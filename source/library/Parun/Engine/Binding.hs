@@ -1816,6 +1816,18 @@ combatDamager = SlotName.MkSlotName (Text.pack "thatDamager")
 combatDamagers :: SlotName.SlotName
 combatDamagers = SlotName.MkSlotName (Text.pack "thoseDamagers")
 
+-- CR 603.2c: the reserved slot under which the players a "to one or more
+-- players" damage trigger's occurrence hit are bound -- Breeches, Brazen
+-- Plunderer's "each of those opponents' libraries". Stamped by
+-- Parun.Engine.Event.Binding.eventBindings one player per GameEvent.DamageDealt,
+-- which batchBindings unites into the occurrence's set.
+--
+-- SEVERAL players, `gatePlayers`' reason: PlayerRef.EachInSlot reads them and
+-- Quantity.BoundCount counts them. Not `triggerPlayer`, which holds one and
+-- splits a batch by it. Not a target, so CR 608.2b re-validates nothing.
+damagedPlayers :: SlotName.SlotName
+damagedPlayers = SlotName.MkSlotName (Text.pack "thoseDamagedPlayers")
+
 -- CR 702.134c: the reserved slot under which the creature that WAS MENTORED is
 -- bound -- Aegis of the Legion's "put a shield counter on that creature". Stamped
 -- by Parun.Engine.Event.Binding.eventBindings off GameEvent.Mentored, alongside
@@ -2104,6 +2116,10 @@ setCombatDamager oid = Map.insert combatDamager (toObject oid)
 -- Bind objects under the reserved combatDamagers slot (CR 603.2c).
 setCombatDamagers :: Seq.Seq ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setCombatDamagers oids = Map.insert combatDamagers (toObjects oids)
+
+-- Bind players under the reserved damagedPlayers slot (CR 603.2c).
+setDamagedPlayers :: Set.Set PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
+setDamagedPlayers pids = Map.insert damagedPlayers (toPlayers pids)
 
 -- Bind an object under the reserved mentoredCreature slot (CR 702.134c).
 setMentoredCreature :: ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
