@@ -1554,7 +1554,12 @@ withDeparted gs = do
 entryBoard :: GameState.GameState -> GameState.GameState
 entryBoard gs
   | Map.null (Scratch.enteringSubjects (GameState.scratch gs)) = gs
-  | otherwise = Maybe.fromMaybe gs (withDeparted gs)
+  | otherwise = eventBoard gs
+
+-- CR 614.4 / 615.12: the board what damage asks is judged on: withDeparted's,
+-- the live one where nothing departed.
+eventBoard :: GameState.GameState -> GameState.GameState
+eventBoard gs = Maybe.fromMaybe gs (withDeparted gs)
 
 -- CR 608.2f / 614.12: what enters beside `oid`: the `given` siblings, and
 -- inside one action (Parun.Engine.Event.Record.together) what an EARLIER call
@@ -3754,7 +3759,7 @@ opponentsOf you gs = filter (areOpponents gs you) (stillPlaying gs)
 -- A loop's choices (Parun.Engine.Resolve.Arms.Zones.forEach), draws
 -- (Event.inDrawOrder), simultaneous as-enters effects (Event.orderEntries) and
 -- a damage batch's CR 616.1 choices (Event.settleThreads) ask the team its
--- order instead. Parun.Engine.Damage.processDamage's life losses settle in seat
+-- order instead. Event.settleLosses' life losses settle in seat
 -- order, a choice of no one's:
 -- docs/decisions/how-teammates-life-floors-share-one-damage-event.md.
 --

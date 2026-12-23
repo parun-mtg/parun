@@ -179,7 +179,11 @@ import qualified Parun.Types.Zone as Zone
 
 dealDamage :: (Game.Type.Game Result.Result -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> Settle.Settle) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> DealDamage.DealDamage -> Game.Type.Game ()
 dealDamage runPreventionRiders settleWith runSubgame resolving source controller legal (DealDamage.MkDealDamage parts dealer sweep excess mTally mDamaged mExcessTally unpreventable) = do
-  gs <- State.get
+  -- CR 101.4 / 608.2h: judged on the board the event it is part of began on,
+  -- where a payment is part of it too (Common.joinsPayments): the scenario
+  -- osseous-sticktwister-s-damage-counts-a-weakness-sacrificed-beside-it
+  -- proves it.
+  gs <- Common.actionBoard resolving source
   let viewOf = Slots.effectViewOf resolving source legal gs
       -- CR 120.1a: damage only to a battle, creature, or planeswalker, so every
       -- object an ObjectRef names goes through Damage.damageRecipient and none

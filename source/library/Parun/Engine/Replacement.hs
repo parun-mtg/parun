@@ -5391,7 +5391,7 @@ groupPreventions ps =
 -- since spent some of it.
 orderBatch :: [PlayerId.PlayerId] -> Tally -> (DamageThread -> Bool) -> (DamageThread -> Int) -> (a -> (DamageThread, Allowances) -> Game.Type.Game a) -> a -> [DamageThread] -> Game.Type.Game (a, [DamageThread])
 orderBatch order tally asked turnOf settle start threads = do
-  gs <- State.get
+  gs <- State.gets Game.eventBoard
   -- Sorted FIRST: `contested` and `allocations` both report batch positions, so
   -- they have to see the list `askOne` will splice into.
   let sorted = byApnap order gs threads
@@ -5624,7 +5624,7 @@ reservations tally gs settlesAfter threads =
 claimSurplus :: Tally -> Allowances -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Game.Type.Game Allowances
 claimSurplus tally allowances candidate event = case (Map.lookup (ReplacementCandidate.identity candidate) allowances, event) of
   (Just (least, most, later), ProposedEvent.WouldDealDamage de) | least < most -> do
-    gs <- State.get
+    gs <- State.gets Game.eventBoard
     let amount = DamageEvent.amount de
         lo = min amount least
         unclaimed left = left - min left later
