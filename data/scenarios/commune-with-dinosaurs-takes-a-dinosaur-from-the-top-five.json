@@ -129,12 +129,12 @@
     {
       "do": {
         "Answer": {
-          "prompt": "Shuffle",
+          "prompt": "ArrangeLibraryArrivals",
           "with": [
-            "$bears",
-            "$isl",
-            "$swp",
-            "$pl"
+            3,
+            1,
+            0,
+            2
           ]
         }
       },
@@ -193,6 +193,26 @@
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Library",
+          "is": [
+            "$mtn",
+            "$bottomless",
+            "Swamp",
+            "Grizzly Bears",
+            "Island#11",
+            "Plains"
+          ]
+        }
+      }
     }
   ]
 }

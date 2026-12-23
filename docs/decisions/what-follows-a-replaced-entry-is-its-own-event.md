@@ -33,7 +33,8 @@
   `land-equilibrium/cr-614-12-rise-of-the-dark-realms-s-sacrifice-sees-ashaya-s-batch-mate`,
   `land-equilibrium/cr-614-6-rampant-growth-shuffles-in-the-land-wheel-of-sun-and-moon-put-on-the-bottom`,
   `land-equilibrium/cr-614-6-natural-balance-shuffles-in-the-land-wheel-of-sun-and-moon-put-on-the-bottom`,
-  `land-equilibrium/cr-614-6-chaotic-transformation-shuffles-in-the-land-wheel-of-sun-and-moon-put-on-the-bottom`
+  `land-equilibrium/cr-614-6-chaotic-transformation-shuffles-in-the-land-wheel-of-sun-and-moon-put-on-the-bottom`,
+  `land-equilibrium/cr-614-6-chaos-is-my-plaything-puts-the-rest-beneath-the-land-it-sacrificed`
   and
-  `land-equilibrium/cr-614-6-chaos-is-my-plaything-puts-the-rest-beneath-the-land-it-sacrificed`.
+  `land-equilibrium/cr-614-6-chaos-mutation-puts-the-rest-beneath-the-land-it-sacrificed`.
 - **Issue**: #13817, #13832, #13841.

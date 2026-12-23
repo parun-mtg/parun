@@ -102,11 +102,11 @@
     {
       "do": {
         "Answer": {
-          "prompt": "Shuffle",
+          "prompt": "ArrangeLibraryArrivals",
           "with": [
-            "$bolt",
-            "$forest",
-            "$div"
+            2,
+            0,
+            1
           ]
         }
       },
