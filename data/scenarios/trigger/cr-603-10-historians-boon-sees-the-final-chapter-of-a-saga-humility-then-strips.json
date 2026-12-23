@@ -152,6 +152,21 @@
     },
     {
       "check": {
+        "View": {
+          "is": [
+            "trigger of $boon",
+            "trigger of $boon",
+            "trigger of The Elder Dragon War"
+          ],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
         "Count": {
           "card": "Humility",
           "count": 1,
