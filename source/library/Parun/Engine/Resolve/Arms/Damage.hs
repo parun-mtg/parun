@@ -339,9 +339,15 @@ fight runPreventionRiders settleWith runSubgame resolving controller legal paylo
       -- Each creature fought, whatever damage it dealt: a 0-power fighter
       -- still fights (CR 701.14a). One act for a self-fight (CR 701.14c).
       -- data/scenarios/foe-razer-regent-grows-each-creature-you-control-that-fought.json
+      -- proves it. They fight simultaneously (CR 608.2f), so the acts are one
+      -- event group:
+      -- data/scenarios/card-trigger/neyith-of-the-dire-hunt-draws-once-when-two-creatures-you-control-fight.json
       -- proves it.
-      Foldable.for_ (ListUtils.nubOrd (Foldable.concatMap (\((one, _), (two, _)) -> [one, two]) pairs)) $ \oid ->
-        State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Fight oid Nothing Nothing [])))
+      State.modify' . Event.simultaneouslyPure $ \g ->
+        Foldable.foldl'
+          (\h oid -> Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Fight oid Nothing Nothing [])) h)
+          g
+          (ListUtils.nubOrd (Foldable.concatMap (\((one, _), (two, _)) -> [one, two]) pairs))
       -- ONE batch: CR 701.14a's "each of those creatures deals damage" is one
       -- action, so the two blows land simultaneously and a creature that dies
       -- to the first still dealt the second. A paired fight's pairs share it,
