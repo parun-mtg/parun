@@ -5,7 +5,7 @@ module Parun.Codec.DrawSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Draw as Draw
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -17,13 +17,13 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Draw" $ do
   -- A draw nothing looks back at omits the slot key; one that does writes it.
   Spec.it s "MkDraw, no slot: the key is omitted" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Draw.codec
       (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 2) Nothing Nothing Nothing)
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":2}} "
   Spec.it s "MkDraw, CR 121.1's drawn card remembered: the key is written" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Draw.codec
       ( Draw.MkDraw
@@ -35,7 +35,7 @@ spec s = Spec.describe s "Parun.Codec.Draw" $ do
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":1},\"slot\":\"drawn\"} "
   Spec.it s "MkDraw, the players who drew remembered: the key is written" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Draw.codec
       ( Draw.MkDraw
@@ -47,7 +47,7 @@ spec s = Spec.describe s "Parun.Codec.Draw" $ do
       )
       " {\"drawers\":\"drew\",\"player\":{\"type\":\"Relative\",\"value\":\"Opponent\"},\"quantity\":{\"type\":\"Literal\",\"value\":1}} "
   Spec.it s "MkDraw, every card drawn this way remembered: the key is written" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Draw.codec
       ( Draw.MkDraw
@@ -58,4 +58,4 @@ spec s = Spec.describe s "Parun.Codec.Draw" $ do
           (Just (SlotName.MkSlotName (Text.pack "drawn")))
       )
       " {\"counted\":\"drawn\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":1}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s Draw.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Draw.codec

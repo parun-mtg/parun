@@ -7,6 +7,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CreateEmblem as CreateEmblem
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CreateEmblem as CreateEmblem
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -23,16 +24,16 @@ spec s = Spec.describe s "Parun.Codec.CreateEmblem" $ do
   -- CR 114.2 under CR 109.5's default "you", elided: every emblem in the pool
   -- but Garruk, Apex Predator's.
   Spec.it s "MkCreateEmblem, you elided" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CreateEmblem.MkCreateEmblem (Text.pack "Emblem") (PlayerRef.Relative PlayerRelation.You))
       " {\"card\":\"Emblem\"} "
   -- Garruk, Apex Predator's "target opponent gets an emblem".
   Spec.it s "MkCreateEmblem, a target player" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (CreateEmblem.MkCreateEmblem (Text.pack "Emblem") (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
       " {\"card\":\"Emblem\",\"player\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

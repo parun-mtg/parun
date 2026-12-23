@@ -353,7 +353,6 @@ import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Types.RemoveFromCombat as RemoveFromCombat
 import qualified Parun.Types.Repeat as Repeat
-import qualified Parun.Types.Replace as Replace
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.RequireAttack as RequireAttack
 import qualified Parun.Types.RequireBlock as RequireBlock
@@ -1055,24 +1054,6 @@ turnSkipOffends card =
 -- | A SkipPhase naming any whole turn and never spent.
 unspentTurnSkip :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 unspentTurnSkip = maybe False ((== Uses.Unlimited) . SkipPhase.uses) . turnSkip
-
--- Is this a one-use damage replacement whose own effects read the replaced
--- damage: its amount, or its recipient off the event rather than a target slot?
-oneUseReadsDamage :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
-oneUseReadsDamage effect =
-  Foldable.any
-    (Foldable.any (\slot -> Foldable.elem slot [Binding.eventAmount, Binding.sparedPermanent, Binding.triggerPlayer]) . Map.keys . Resolve.slotsOf)
-    (oneUseDamageEffects effect)
-
--- The effects a one-use damage replacement runs in the damage's place; empty
--- for any other effect.
-oneUseDamageEffects :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
-oneUseDamageEffects effect = case effect of
-  Effect.Replace replace
-    | Replace.uses replace == Uses.Once,
-      ReplacementEffect.DamageR (DamageR.MkDamageR _ (DamageRewrite.RunEffects effects ifCant) _ _ _) <- Replace.effect replace ->
-        Foldable.toList (effects <> ifCant)
-  _ -> []
 
 -- | The whole beginning phase as a PhaseSelector encodes.
 beginningPhaseJson :: Value.Value
@@ -3910,6 +3891,27 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "Shrouded Lore's Repeat is refused exactly when doctored with an opponent paying"
       (fmap (\doctor -> fmap (offends . Effect.Repeat . doctor) lore) [id, opponentPays])
       [[False], [True]]
+  -- CR 121.2b: whether a "may" can be taken is asked before its clause runs
+  -- (Resolve.exercises), so a draw whose amount that clause binds can't be
+  -- judged against a draw limit: an earlier clause binds it (Horrid
+  -- Shadowspinner).
+  Spec.it s "CR 121.2b no card binds an optional draw's amount in the draw's own clause" $ do
+    let offendsIn clause =
+          Clause.optionality clause /= Optionality.Mandatory
+            && Foldable.or (zipWith drawsBound (List.scanl (\defined effect -> Set.union defined (Resolve.boundSlots effect)) Set.empty (Foldable.toList (Clause.effects clause))) (Foldable.toList (Clause.effects clause)))
+        drawsBound defined effect = case effect of
+          Effect.Draw draw -> Foldable.any (\slot -> Set.member slot defined) (Map.keys (Resolve.quantitySlots (Draw.quantity draw)))
+          _ -> False
+        offends face = Foldable.any (Foldable.any (Foldable.any offendsIn . Mode.clauses) . Modal.modes) (CardSpec.faceModals face)
+        offenders = filter (CardSpec.anyFace offends . Printing.card . fst) pool
+    Spec.assertEqWith s "every optional draw's amount is known when it is offered" (fmap (S.nameOf . Printing.card . fst) offenders) []
+    shadowspinner <- S.combinedFace <$> S.printingOf s registry "Horrid Shadowspinner"
+    let fused clauses = case Foldable.toList clauses of
+          bind : draw : rest -> Seq.fromList (draw {Clause.effects = Clause.effects bind <> Clause.effects draw} : rest)
+          _ -> clauses
+        fuse ability = ability {TriggeredAbility.modal = (TriggeredAbility.modal ability) {Modal.modes = fmap (\mode -> mode {Mode.clauses = fused (Mode.clauses mode)}) (Modal.modes (TriggeredAbility.modal ability))}}
+        doctored = shadowspinner {Face.triggeredAbilities = fmap fuse (Face.triggeredAbilities shadowspinner)}
+    Spec.assertEqWith s "Horrid Shadowspinner is refused exactly when its two clauses are one" (fmap offends [shadowspinner, doctored]) [False, True]
   -- CR 603.12a: a "when you do" after a creation triggers once for each time
   -- the tokens it names were made, so one armed bare, next after the creation,
   -- triggers once whatever a replacement made of it (Ajani, Nacatl Avenger's
@@ -4578,22 +4580,6 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             ReplacementEffect.PhaseR phasePattern {PhaseR.phases = (PhaseR.phases phasePattern) {PhasePattern.whosePhase = ControllerRelation.Neighbor (Neighbor.MkNeighbor SeatSide.Leftward PlayerRelation.AnyPlayer) Nothing}}
           other -> other
     Spec.assertBool s (Foldable.any (engineOnlyOffends . toTheLeft) (CardSpec.cardReplacementEffects card)) "and so is one watching the player to your left"
-  -- Unprinted: Parun.Engine.Event.Core queues a one-use damage replacement's
-  -- effects once, off the first of the simultaneous hits it replaces, so one
-  -- reading "that much" would need them summed. Soul Echo's reads it for the
-  -- whole turn; made one-use, it is rejected.
-  Spec.it s "no one-use damage replacement's effects read the damage" $ do
-    soulEcho <- S.printingOf s registry "Soul Echo"
-    let offenders = fmap fst (filter (Foldable.any (Foldable.any oneUseReadsDamage . CardSpec.surveyedAuthoredEffects) . snd) pool)
-        seen = fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any (Foldable.any (not . Foldable.null . oneUseDamageEffects) . CardSpec.surveyedAuthoredEffects) . snd) pool)
-        authored = CardSpec.cardAuthoredEffects (S.combinedFace soulEcho)
-        once effect = case effect of
-          Effect.Replace replace -> Effect.Replace replace {Replace.uses = Uses.Once}
-          other -> other
-    Spec.assertBool s (Foldable.elem (CardName.MkCardName (Text.pack "Kill-Suit Cultist")) seen) "the sweep sees Kill-Suit Cultist's"
-    Spec.assertEqWith s "none reads it" (fmap (S.nameOf . Printing.card) offenders) []
-    Spec.assertBool s (not (Foldable.any oneUseReadsDamage authored)) "the real Soul Echo is accepted"
-    Spec.assertBool s (Foldable.any (oneUseReadsDamage . once) authored) "and the same card made one-use is rejected"
   -- CR 500.11 / 614.10a: Engine.walkToNextTurn and takeMarkedTurn look again
   -- after every skipped turn, so a mandatory turn skip that is never spent would
   -- loop them forever. See turnSkipOffends.

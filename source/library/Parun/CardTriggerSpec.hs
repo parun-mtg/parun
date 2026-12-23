@@ -140,7 +140,6 @@ boggartPranksterSpec s registry =
           Maybe.fromMaybe (NonEmpty.head options) (Foldable.find (\t -> List.lookup oid plan == Just t) (NonEmpty.toList options))
         Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter (== Recipient.ToObject aim) . snd) sets
         _ -> S.aggressiveAnswer p
-      atBlockers = S.runToStep (Phase.Combat CombatStep.DeclareBlockers)
       sentAt gs = Combat.Type.attackers (TurnRegisters.combat (GameState.turn gs))
       -- alice's Prankster and Piker, bob empty. Both Goblins, both untapped and
       -- Settled, so both are legal attackers and both are legal targets.
@@ -169,7 +168,7 @@ boggartPranksterSpec s registry =
           built <- plainBoard
           case built of
             Just (pranksterId, pikerId, gs) -> do
-              let after = atBlockers (answering [(pranksterId, AttackTarget.OfPlayer S.bob), (pikerId, AttackTarget.OfPlayer S.bob)] pranksterId) gs
+              let after = S.atBlockers (answering [(pranksterId, AttackTarget.OfPlayer S.bob), (pikerId, AttackTarget.OfPlayer S.bob)] pranksterId) gs
               Spec.assertEqWith s "the Prankster took ONE +1/+0" (S.powerToughnessOf pranksterId after) (Just (2, 3))
               Spec.assertEqWith s "and the Piker, which the trigger did not target, took none" (S.powerToughnessOf pikerId after) (Just (2, 1))
               Spec.assertEqWith s "CR 508.1b both Goblins really were declared attacking bob" (sentAt after) (Map.fromList [(pranksterId, AttackTarget.OfPlayer S.bob), (pikerId, AttackTarget.OfPlayer S.bob)])
@@ -181,7 +180,7 @@ boggartPranksterSpec s registry =
           built <- splitBoard
           case built of
             Just (pranksterId, pikerId, walker, gs) -> do
-              let after = atBlockers (answering [(pranksterId, AttackTarget.OfPlayer S.bob), (pikerId, AttackTarget.OfPlaneswalker walker)] pranksterId) gs
+              let after = S.atBlockers (answering [(pranksterId, AttackTarget.OfPlayer S.bob), (pikerId, AttackTarget.OfPlaneswalker walker)] pranksterId) gs
               Spec.assertEqWith s "the Prankster took ONE +1/+0" (S.powerToughnessOf pranksterId after) (Just (2, 3))
               Spec.assertEqWith s "and the Piker took none" (S.powerToughnessOf pikerId after) (Just (2, 1))
               Spec.assertEqWith s "CR 508.1b and the declaration really did name two different targets" (sentAt after) (Map.fromList [(pranksterId, AttackTarget.OfPlayer S.bob), (pikerId, AttackTarget.OfPlaneswalker walker)])
@@ -247,7 +246,6 @@ avatarRokuSpec s registry =
           a : _ -> a
           [] -> A.Pass
         _ -> S.aggressiveAnswer p
-      atBlockers = S.runToStep (Phase.Combat CombatStep.DeclareBlockers)
       sentAt gs = Combat.Type.attackers (TurnRegisters.combat (GameState.turn gs))
       -- alice's Roku, bob's Piker, and NO lands on either side.
       fixture = do
@@ -274,7 +272,7 @@ avatarRokuSpec s registry =
           built <- fixture
           case built of
             Just (rokuId, pikerId, gs) -> do
-              let after = atBlockers (answering S.alice rokuId) (bobsTurn gs)
+              let after = S.atBlockers (answering S.alice rokuId) (bobsTurn gs)
               Spec.assertEqWith s "Roku spent the six {R} bob's declaration added, twice" (S.powerToughnessOf rokuId after) (Just (12, 6))
               Spec.assertEqWith s "CR 508.1 and it was bob's Piker that was declared, at alice" (sentAt after) (Map.fromList [(pikerId, AttackTarget.OfPlayer S.alice)])
             Nothing -> Spec.assertFailure s "fixture should give alice a Roku and bob a Piker"
@@ -293,7 +291,6 @@ tyvarAttackSpec s registry =
       answering plan p = case p of
         Prompt.DeclareAttackers _ _ ids -> filter (\oid -> Foldable.elem oid plan) ids
         _ -> S.aggressiveAnswer p
-      atBlockers = S.runToStep (Phase.Combat CombatStep.DeclareBlockers)
       sentAt gs = Combat.Type.attackers (TurnRegisters.combat (GameState.turn gs))
       deathtouch = Projection.hasKeyword Keyword.Deathtouch
    in Spec.describe s "Tyvar the Bellicose, attacking"
@@ -304,7 +301,7 @@ tyvarAttackSpec s registry =
           piker <- S.printingOf s registry "Goblin Piker"
           case S.combatBoardOf [tyvar, elves, elves, piker] [] of
             (gs, [tyvarId, attackingElf, homeElf, pikerId], []) -> do
-              let after = atBlockers (answering [attackingElf, pikerId]) gs
+              let after = S.atBlockers (answering [attackingElf, pikerId]) gs
               Spec.assertBool s (deathtouch attackingElf after) "CR 508.3c the Elf that attacked gained deathtouch"
               Spec.assertBool s (not (deathtouch pikerId after)) "the Piker attacked but is no Elf, so it gained nothing"
               Spec.assertBool s (not (deathtouch homeElf after)) "an Elf alice controls that did not attack gained nothing"
@@ -326,7 +323,6 @@ lightmineFieldSpec s registry =
       answering plan p = case p of
         Prompt.DeclareAttackers _ _ ids -> filter (\oid -> Foldable.elem oid plan) ids
         _ -> S.aggressiveAnswer p
-      atBlockers = S.runToStep (Phase.Combat CombatStep.DeclareBlockers)
       damageOn oid gs = fmap Object.damage (Game.lookupObject oid gs)
    in Spec.describe s "Lightmine Field"
         . Spec.it s "CR 508.3c each of those creatures is dealt damage equal to the number attacking"
@@ -337,7 +333,7 @@ lightmineFieldSpec s registry =
           elves <- S.printingOf s registry "Llanowar Elves"
           case S.combatBoardOf [field, giant, piker, elves] [] of
             (gs, [_, giantId, pikerId, elfId], []) -> do
-              let after = atBlockers (answering [giantId, pikerId]) gs
+              let after = S.atBlockers (answering [giantId, pikerId]) gs
               Spec.assertEqWith s "CR 508.3c the Giant, one of those creatures, has two damage marked" (damageOn giantId after) (Just 2)
               Spec.assertBool s (not (S.onBattlefield pikerId after)) "the Piker, the other, took two and died"
               Spec.assertEqWith s "the Elf did not attack, so it was dealt nothing" (damageOn elfId after) (Just 0)
@@ -390,7 +386,6 @@ screamingSwarmSpec s registry =
         Prompt.DeclareAttackers _ _ ids -> filter (\oid -> Foldable.elem oid plan) ids
         Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter (== Recipient.ToPlayer S.bob) . snd) sets
         _ -> S.aggressiveAnswer p
-      atBlockers = S.runToStep (Phase.Combat CombatStep.DeclareBlockers)
    in Spec.describe s "Screaming Swarm"
         . Spec.it s "CR 608.2i the target player mills one card per creature attacked with"
         $ do
@@ -402,7 +397,7 @@ screamingSwarmSpec s registry =
           case S.combatBoardOf [swarm, giant, piker, elves] [] of
             (gs, [_, giantId, pikerId, _], []) -> do
               let stocked = Foldable.foldl' (\g _ -> snd (S.addLibraryCard island S.bob g)) gs [1 :: Int .. 5]
-                  after = atBlockers (answering [giantId, pikerId]) stocked
+                  after = S.atBlockers (answering [giantId, pikerId]) stocked
               Spec.assertEqWith s "CR 701.17a bob milled two, one per attacker" (Foldable.length (Game.zoneMembers Zone.Graveyard S.bob after)) 2
               Spec.assertEqWith s "and three stay in his library" (Foldable.length (Game.zoneMembers Zone.Library S.bob after)) 3
               Spec.assertEqWith s "alice milled nothing" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
@@ -492,7 +487,6 @@ everWatchingThresholdSpec s registry =
         Prompt.DeclareAttackers _ _ ids -> filter (== attacker) ids
         Prompt.ChooseAttackTarget _ _ _ options -> Maybe.fromMaybe (NonEmpty.head options) (Foldable.find (== target) (NonEmpty.toList options))
         _ -> S.aggressiveAnswer p
-      atBlockers = S.runToStep (Phase.Combat CombatStep.DeclareBlockers)
       sentAt gs = Combat.Type.attackers (TurnRegisters.combat (GameState.turn gs))
       -- How many of rule 508.3d's triggers CR 603.2 wrote down. Rule 603.4's
       -- first sentence is why this is 0 on the silent board rather than 1: the
@@ -546,7 +540,7 @@ everWatchingThresholdSpec s registry =
           built <- fixture
           case built of
             Just (_, pikerId, gs) -> do
-              let after = atBlockers (answering pikerId (AttackTarget.OfPlayer S.carol)) (bobAttacking S.carol gs)
+              let after = S.atBlockers (answering pikerId (AttackTarget.OfPlayer S.carol)) (bobAttacking S.carol gs)
               Spec.assertEqWith s "CR 121.1 alice drew nothing" (S.handSize S.alice after) 0
               Spec.assertEqWith s "CR 603.4 and the ability did not trigger at all" (fired after) 0
               Spec.assertEqWith s "CR 508.1 and the Piker was declared at carol" (sentAt after) (Map.fromList [(pikerId, AttackTarget.OfPlayer S.carol)])
@@ -614,7 +608,6 @@ seiferSpec s registry =
           let wanted = if oid == one then AttackTarget.OfPlayer S.bob else AttackTarget.OfPlaneswalker jace
            in Maybe.fromMaybe (NonEmpty.head options) (Foldable.find (== wanted) (NonEmpty.toList options))
         _ -> answering one (AttackTarget.OfPlayer S.bob) victim p
-      atBlockers = S.runToStep (Phase.Combat CombatStep.DeclareBlockers)
       sentAt gs = Combat.Type.attackers (TurnRegisters.combat (GameState.turn gs))
       -- How many of rule 508.3e's triggers CR 603.2 wrote down. Read off the log
       -- rather than at gameplay level because a trigger this condition should
@@ -631,7 +624,7 @@ seiferSpec s registry =
           (gs, mine, theirs) <- board ["Llanowar Elves", "Seifer, Balamb Rival"] ["Hill Giant", "Hill Giant"]
           case (mine, theirs) of
             ([elves, _], [first, second]) -> do
-              let after = atBlockers (answering elves (AttackTarget.OfPlayer S.bob) second) gs
+              let after = S.atBlockers (answering elves (AttackTarget.OfPlayer S.bob) second) gs
               Spec.assertEqWith s "CR 701.15a the named Giant is goaded by Seifer's controller" (Goad.goadedBy second after) (Set.singleton S.alice)
               Spec.assertEqWith s "and the Giant the trigger did not name is not" (Goad.goadedBy first after) Set.empty
               -- "That player controls" is bob's, so alice's own attacker was
@@ -652,7 +645,7 @@ seiferSpec s registry =
           case (mine, theirs) of
             ([elves, _], [first, second, jace]) -> do
               let ready = S.addCounter CounterKind.Loyalty 3 jace gs
-                  after = atBlockers (answering elves (AttackTarget.OfPlaneswalker jace) second) ready
+                  after = S.atBlockers (answering elves (AttackTarget.OfPlaneswalker jace) second) ready
               Spec.assertEqWith s "CR 508.3e no trigger at all" (fired after) 0
               Spec.assertEqWith s "CR 701.15a and neither Giant is goaded" (Goad.goadedBy second after, Goad.goadedBy first after) (Set.empty, Set.empty)
               Spec.assertEqWith s "and the attack really was declared at Jace" (sentAt after) (Map.fromList [(elves, AttackTarget.OfPlaneswalker jace)])
@@ -666,7 +659,7 @@ seiferSpec s registry =
           (gs, mine, theirs) <- board ["Llanowar Elves"] ["Hill Giant", "Hill Giant", "Seifer, Balamb Rival"]
           case (mine, theirs) of
             ([elves], [first, second, _]) -> do
-              let after = atBlockers (answering elves (AttackTarget.OfPlayer S.bob) second) gs
+              let after = S.atBlockers (answering elves (AttackTarget.OfPlayer S.bob) second) gs
               Spec.assertEqWith s "CR 701.15a neither Giant is goaded" (Goad.goadedBy second after, Goad.goadedBy first after) (Set.empty, Set.empty)
               Spec.assertEqWith s "CR 508.3e and no trigger fired to be removed" (fired after) 0
               Spec.assertEqWith s "and the Elves really was declared at bob" (sentAt after) (Map.fromList [(elves, AttackTarget.OfPlayer S.bob)])
@@ -688,7 +681,7 @@ seiferSpec s registry =
           case (mine, theirs) of
             ([one, two, _], [_, second, jace]) -> do
               let ready = S.addCounter CounterKind.Loyalty 3 jace gs
-                  after = atBlockers (splitting one two jace second) ready
+                  after = S.atBlockers (splitting one two jace second) ready
               Spec.assertEqWith s "one trigger from the one attacked PLAYER" (fired after) 1
               Spec.assertEqWith s "CR 701.15a and the Giant it named is goaded" (Goad.goadedBy second after) (Set.singleton S.alice)
               Spec.assertEqWith s "CR 508.1b and the declaration really did split" (sentAt after) (Map.fromList [(one, AttackTarget.OfPlayer S.bob), (two, AttackTarget.OfPlaneswalker jace)])
@@ -732,7 +725,6 @@ nornsDecreeSpec s registry =
         Prompt.DeclareAttackers _ _ ids -> filter (\x -> Foldable.elem x attackers) ids
         Prompt.ChooseAttackTarget _ _ _ options -> Maybe.fromMaybe (NonEmpty.head options) (Foldable.find (== AttackTarget.OfPlayer defender) (NonEmpty.toList options))
         _ -> S.aggressiveAnswer p
-      atBlockers = S.runToStep (Phase.Combat CombatStep.DeclareBlockers)
       sentAt gs = Combat.Type.attackers (TurnRegisters.combat (GameState.turn gs))
       hands gs = (S.handSize S.alice gs, S.handSize S.bob gs, S.handSize S.carol gs)
       poison gs = (S.playerCounterOf PlayerCounterKind.Poison S.alice gs, S.playerCounterOf PlayerCounterKind.Poison S.bob gs, S.playerCounterOf PlayerCounterKind.Poison S.carol gs)
@@ -754,7 +746,7 @@ nornsDecreeSpec s registry =
           (gs, mine, _, _) <- fixture [S.carol]
           case mine of
             [first, second] -> do
-              let after = atBlockers (answering S.carol [first, second]) gs
+              let after = S.atBlockers (answering S.carol [first, second]) gs
               Spec.assertEqWith s "CR 121.1 alice drew the card and neither other seat did" (hands after) (1, 0, 0)
               Spec.assertEqWith s "CR 508.3d one trigger for the one declaration, however many creatures were in it" (fired after) 1
               Spec.assertEqWith s "CR 508.1b and both Pikers really were declared at carol" (sentAt after) (Map.fromList [(first, AttackTarget.OfPlayer S.carol), (second, AttackTarget.OfPlayer S.carol)])
@@ -766,7 +758,7 @@ nornsDecreeSpec s registry =
           (gs, mine, _, _) <- fixture [S.bob, S.carol]
           case mine of
             [first, second] -> do
-              let after = atBlockers (answering S.bob [first, second]) gs
+              let after = S.atBlockers (answering S.bob [first, second]) gs
               Spec.assertEqWith s "CR 121.1 alice still drew the card, and bob none" (hands after) (1, 0, 0)
               Spec.assertEqWith s "CR 508.1b and both Pikers really were declared at bob" (sentAt after) (Map.fromList [(first, AttackTarget.OfPlayer S.bob), (second, AttackTarget.OfPlayer S.bob)])
             _ -> Spec.assertFailure s "fixture should give alice two Pikers"
@@ -777,7 +769,7 @@ nornsDecreeSpec s registry =
           (gs, mine, _, _) <- fixture [S.bob]
           case mine of
             [first, second] -> do
-              let after = atBlockers (answering S.carol [first, second]) gs
+              let after = S.atBlockers (answering S.carol [first, second]) gs
               Spec.assertEqWith s "CR 603.4 nobody drew" (hands after) (0, 0, 0)
               Spec.assertEqWith s "CR 508.1b and both Pikers really were declared at carol" (sentAt after) (Map.fromList [(first, AttackTarget.OfPlayer S.carol), (second, AttackTarget.OfPlayer S.carol)])
             _ -> Spec.assertFailure s "fixture should give alice two Pikers"

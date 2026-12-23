@@ -8,7 +8,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TriggeredAbilitySource as TriggeredAbilitySource
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Acquisition as Acquisition
@@ -56,7 +56,7 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbilitySource" $ do
   -- `source`, and Parun.Codec.InherentTriggerSource's is `controller`: the two
   -- records carry the same ability under different first fields.
   Spec.it s "a triggered ability and the id of what it came from" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TriggeredAbilitySource.codec
       TriggeredAbilitySource.MkTriggeredAbilitySource
@@ -71,7 +71,7 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbilitySource" $ do
   -- CR 603.7a: the same record for an ability that fired from a delayed entry,
   -- which is the one case the key is present for.
   Spec.it s "a delayed triggered ability, which carries when it was created" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TriggeredAbilitySource.codec
       TriggeredAbilitySource.MkTriggeredAbilitySource
@@ -85,7 +85,7 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbilitySource" $ do
       " {\"source\":6,\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}},\"createdAt\":3} "
   -- CR 113.7a: the delayed declarations frozen as the ability triggered.
   Spec.it s "a triggered ability carrying its source's delayed declarations" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TriggeredAbilitySource.codec
       TriggeredAbilitySource.MkTriggeredAbilitySource
@@ -100,7 +100,7 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbilitySource" $ do
   -- CR 607.5: an ability a copy effect gave its source, which is the one case
   -- the key is present for.
   Spec.it s "a triggered ability a copy effect gave its source" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TriggeredAbilitySource.codec
       TriggeredAbilitySource.MkTriggeredAbilitySource
@@ -114,7 +114,7 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbilitySource" $ do
       " {\"source\":6,\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}},\"acquisition\":{\"type\":\"Copied\",\"value\":4}} "
   -- CR 612.1: the ability as printed, present only where a text change rewrote it.
   Spec.it s "a triggered ability a text change rewrote" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TriggeredAbilitySource.codec
       TriggeredAbilitySource.MkTriggeredAbilitySource
@@ -127,4 +127,4 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbilitySource" $ do
         }
       " {\"source\":6,\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}},\"printed\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s TriggeredAbilitySource.codec
+    CommonSpec.assertHasSchema s TriggeredAbilitySource.codec

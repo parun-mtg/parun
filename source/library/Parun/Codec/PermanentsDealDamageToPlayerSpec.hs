@@ -4,7 +4,7 @@ module Parun.Codec.PermanentsDealDamageToPlayerSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PermanentsDealDamageToPlayer as PermanentsDealDamageToPlayer
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
@@ -23,7 +23,7 @@ spec s = Spec.describe s "Parun.Codec.PermanentsDealDamageToPlayer" $ do
   -- and CR 109.5's "you" as the damaged player. The two relation keys name
   -- different relations, so a codec that crossed them would not round-trip.
   Spec.it s "MkPermanentsDealDamageToPlayer, combat damage to you" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PermanentsDealDamageToPlayer.codec
       ( PermanentsDealDamageToPlayer.MkPermanentsDealDamageToPlayer
@@ -40,7 +40,7 @@ spec s = Spec.describe s "Parun.Codec.PermanentsDealDamageToPlayer" $ do
   -- "To one or more players" of damage of any kind: of the two defaulted keys,
   -- only the one set appears.
   Spec.it s "MkPermanentsDealDamageToPlayer, one or more players" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PermanentsDealDamageToPlayer.codec
       ( PermanentsDealDamageToPlayer.MkPermanentsDealDamageToPlayer
@@ -56,7 +56,7 @@ spec s = Spec.describe s "Parun.Codec.PermanentsDealDamageToPlayer" $ do
       " {\"filter\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}},\"oneOrMorePlayers\":true,\"recipient\":\"AnyPlayer\"} "
   -- Witch-king of Angmar's payload: damagers naming no controller.
   Spec.it s "MkPermanentsDealDamageToPlayer, any controller" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PermanentsDealDamageToPlayer.codec
       ( PermanentsDealDamageToPlayer.MkPermanentsDealDamageToPlayer
@@ -72,7 +72,7 @@ spec s = Spec.describe s "Parun.Codec.PermanentsDealDamageToPlayer" $ do
       " {\"anyController\":true,\"filter\":{\"type\":\"And\",\"value\":[]},\"kind\":\"Combat\",\"recipient\":\"You\"} "
   -- Zurgo and Ojutai's "to a player or battle".
   Spec.it s "MkPermanentsDealDamageToPlayer, or battle" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PermanentsDealDamageToPlayer.codec
       ( PermanentsDealDamageToPlayer.MkPermanentsDealDamageToPlayer
@@ -88,7 +88,7 @@ spec s = Spec.describe s "Parun.Codec.PermanentsDealDamageToPlayer" $ do
       " {\"filter\":{\"type\":\"And\",\"value\":[]},\"kind\":\"Combat\",\"orBattle\":true,\"recipient\":\"AnyPlayer\"} "
   -- Tamiyo, Upriser Crowned's "while you're the monarch".
   Spec.it s "MkPermanentsDealDamageToPlayer, while" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PermanentsDealDamageToPlayer.codec
       ( PermanentsDealDamageToPlayer.MkPermanentsDealDamageToPlayer
@@ -102,4 +102,4 @@ spec s = Spec.describe s "Parun.Codec.PermanentsDealDamageToPlayer" $ do
           }
       )
       " {\"anyController\":true,\"filter\":{\"type\":\"And\",\"value\":[]},\"kind\":\"Combat\",\"recipient\":\"You\",\"while\":{\"type\":\"Compares\",\"value\":{\"comparison\":\"Exactly\",\"measured\":{\"type\":\"Literal\",\"value\":0},\"threshold\":{\"type\":\"Literal\",\"value\":0}}}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s PermanentsDealDamageToPlayer.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PermanentsDealDamageToPlayer.codec

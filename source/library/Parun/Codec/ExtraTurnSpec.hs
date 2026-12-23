@@ -5,7 +5,7 @@ module Parun.Codec.ExtraTurnSpec where
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ExtraTurn as ExtraTurn
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.ExtraTurn as ExtraTurn
@@ -19,7 +19,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ExtraTurn" $ do
   -- CR 500.7 with nothing skipped -- Time Warp.
   Spec.it s "a turn that skips nothing" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ExtraTurn.codec
       ExtraTurn.MkExtraTurn
@@ -32,7 +32,7 @@ spec s = Spec.describe s "Parun.Codec.ExtraTurn" $ do
   -- CR 500.11's skip, travelling WITH the turn rather than referencing it --
   -- Savor the Moment's "skip the untap step of that turn".
   Spec.it s "a turn whose untap step is skipped" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ExtraTurn.codec
       ExtraTurn.MkExtraTurn
@@ -43,4 +43,4 @@ spec s = Spec.describe s "Parun.Codec.ExtraTurn" $ do
         }
       " {\"taker\":2,\"source\":5,\"skipped\":[{\"type\":\"Step\",\"value\":{\"type\":\"Beginning\",\"value\":\"Untap\"}}],\"createdAt\":11} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s ExtraTurn.codec
+    CommonSpec.assertHasSchema s ExtraTurn.codec

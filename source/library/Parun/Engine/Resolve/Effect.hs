@@ -830,7 +830,7 @@ applyOneEffect runSubgame resolving source controller legal chosen effect = case
   Effect.MakeForetold payload -> Zones.makeForetold resolving source controller legal payload
   Effect.MakeWarped payload -> Zones.makeWarped resolving source controller legal payload
   Effect.Heal payload -> Zones.healArm resolving source controller legal payload
-  Effect.ForEach payload -> Zones.forEach (settleWith runSubgame) applyEffectWith memberOffers (announceWith runSubgame resolving source controller) runSubgame resolving source controller legal chosen payload
+  Effect.ForEach payload -> Zones.forEach (settleWith runSubgame) (Monad.void . Damage.dealBatch runPreventionRiders settleWith runSubgame) applyEffectWith memberOffers (announceWith runSubgame resolving source controller) runSubgame resolving source controller legal chosen payload
   Effect.ForEachNumber payload -> Zones.forEachNumber (settleWith runSubgame) applyLoopBody numberOffers (announceWith runSubgame resolving source controller) runSubgame resolving source controller legal chosen payload
   Effect.Repeat payload -> Zones.repeatArm applyLoopBody (instructionGatePaid runSubgame resolving source controller legal) runSubgame resolving source controller legal chosen payload
   Effect.RepeatIf payload -> Zones.repeatIf applyLoopBody runSubgame resolving source controller legal chosen payload
@@ -1266,7 +1266,8 @@ settleWith runSubgame =
       Settle.observed = Common.observeAction (settleWith runSubgame) Nothing
     }
 
--- One replaced damage event's effects, in printed order.
+-- One queued row's effects, in printed order: for damage, one run for all of a
+-- batch it replaced, or a source's or a recipient's share (Replacement.joinInsteads).
 --
 -- `resolving` and `source` are both the row's own source (CR 113.7),
 -- runPreventionRider's posture. Every slot the row carries is treated as a LEGAL

@@ -4,7 +4,7 @@ module Parun.Codec.ZoneChangeSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ZoneChange as ZoneChange
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Zone as Zone
@@ -17,7 +17,7 @@ spec s = Spec.describe s "Parun.Codec.ZoneChange" $ do
   -- fixture that repeated either pair would round-trip a codec that swapped
   -- them. CR 400.7 gives a moved object a new id, which is the case here.
   Spec.it s "MkZoneChange, a new id on arrival" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ZoneChange.codec
       ( ZoneChange.MkZoneChange
@@ -31,7 +31,7 @@ spec s = Spec.describe s "Parun.Codec.ZoneChange" $ do
   -- The same id on both sides, which is ProposedEvent.WouldChangeZone's shape:
   -- nothing has moved yet, so nothing "became" anything.
   Spec.it s "MkZoneChange, the same id throughout" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ZoneChange.codec
       ( ZoneChange.MkZoneChange
@@ -42,4 +42,4 @@ spec s = Spec.describe s "Parun.Codec.ZoneChange" $ do
           }
       )
       " {\"departed\":3,\"object\":3,\"from\":\"Library\",\"to\":\"Graveyard\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s ZoneChange.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ZoneChange.codec

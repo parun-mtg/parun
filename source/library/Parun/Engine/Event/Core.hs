@@ -195,6 +195,7 @@ import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.NumberFloor as NumberFloor
 import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.OrTapped as OrTapped
@@ -979,8 +980,13 @@ stepChosen settle batch applied prevented exiledBy shuffling arriving split cand
   --
   -- CR 615.10's floor is read off the same pair: what the row let through
   -- counts against it for the rest of the batch (Replacement.floorLeft).
-  let prevented1 = prevented <> (Maybe.maybeToList (Replacement.preventionBy inert candidate event outcome), Maybe.maybeToList (Replacement.passageBy candidate event outcome))
-  let applied1 = Set.insert (ReplacementCandidate.identity candidate) applied
+  let applied1 = Step.spentWith candidate applied
+      prevented1 =
+        prevented
+          <> ( Maybe.maybeToList (Replacement.preventionBy inert candidate event outcome),
+               Maybe.maybeToList (Replacement.passageBy candidate event outcome),
+               Maybe.maybeToList (Replacement.insteadBy applied1 (Scratch.causing (GameState.scratch gs)) candidate event outcome)
+             )
   pure $ case outcome of
     Nothing -> Left (Nothing, [], prevented1, exiledBy, shuffling, arriving, split, applied1)
     -- CR 614.9 / 615.7: damage moved onto another recipient goes back to the
@@ -1235,7 +1241,7 @@ apply settle batch applied batchPrevented candidate event =
       -- it can be elided in the one case those never reach -- an offer of one
       -- member, where nothing is left to decide (CR 102.2's lone opponent).
       --
-      -- Written to Object.chosenPlayers, NOT to the copiable snapshot -- see
+      -- Written to ObjectChoices.players, NOT to the copiable snapshot -- see
       -- EntryRewrite.ChoosePlayer.
       EntryRewrite.ChoosePlayer ordinal relation -> do
         Choice.choosePlayerAs candidate ordinal relation oid
@@ -1245,7 +1251,7 @@ apply settle batch applied batchPrevented candidate event =
       -- ask anything: the card names its controller and one opponent, and CR
       -- 101.4 puts their two simultaneous choices in APNAP order.
       --
-      -- Written to Object.chosenNames, NOT to the copiable snapshot -- see
+      -- Written to ObjectChoices.names, NOT to the copiable snapshot -- see
       -- EntryRewrite.ChooseCardNames.
       EntryRewrite.ChooseCardNames restriction -> do
         gs <- State.get
@@ -2857,59 +2863,17 @@ apply settle batch applied batchPrevented candidate event =
           -- that installed the row is long gone (CR 400.7); see
           -- Parun.Types.PendingReplacementEffect.
           --
-          -- The row's SLOTS carry CR 601.2c's target forward, which is what makes
-          -- "that creature" nameable at the event (Parun.Types.ActiveReplacement.slots).
-          -- A static row has none, so the event's object recipient goes under
-          -- Binding.sparedPermanent, its player recipient under Binding.triggerPlayer,
-          -- its amount under Binding.eventAmount and the row's source under
-          -- Binding.triggerSource (CR 614.6, 113.7): Soul-Scar Mage's "that many
-          -- -1/-1 counters on that creature", Undead Alchemist's "that player
-          -- mills that many cards", Delaying Shield's "that many delay counters on
-          -- this enchantment".
-          --
-          -- A one-use row replaces every simultaneous hit it reaches, Redirect's
-          -- posture above, and its effects run once for them all
-          -- (docs/decisions/whether-a-one-use-replacement-covers-every-simultaneous-hit.md;
-          -- the scenario kill-suit-cultist-destroys-once-for-two-simultaneous-hits).
-          --
-          -- Unprinted: a one-use row whose effects read the damage's amount or
-          -- recipient would need the hits joined; these are queued off the first
-          -- (Parun.EffectLintSpec's "no one-use damage replacement's effects read
-          -- the damage").
-          DamageRewrite.RunEffects effects ifCant -> do
+          -- Replacement.insteadBy builds what the row owes for this event, and
+          -- Event.Deal.resolveDamageBatch queues it joined with the rest of the
+          -- batch's, a static row's as a one-use row's
+          -- (docs/decisions/how-many-times-a-preventions-additional-effect-runs.md,
+          -- docs/decisions/whether-a-one-use-replacement-covers-every-simultaneous-hit.md;
+          -- the scenarios
+          -- lichenthrope-beside-vizier-of-remedies-dies-to-two-blockers-in-one-placement-of-counters
+          -- and kill-suit-cultist-destroys-once-for-two-simultaneous-hits).
+          DamageRewrite.RunEffects _ _ -> do
             Replacement.holdUse (ReplacementCandidate.identity candidate)
-            case ReplacementCandidate.controller candidate of
-              _ | Replacement.isOneUse candidate && Replacement.tookEarlier batchPrevented candidate -> pure Nothing
-              -- CR 109.5 has nobody to answer with: a permanent-sourced candidate
-              -- whose source has left the board (see ReplacementCandidate.controller).
-              -- The damage is replaced all the same -- CR 614.1's "instead" is not
-              -- conditional on the performer -- and nothing runs.
-              Nothing -> pure Nothing
-              Just controller -> do
-                State.modify' $ \g ->
-                  g
-                    { GameState.stored =
-                        (GameState.stored g)
-                          { StoredEffects.pendingReplacementEffects =
-                              StoredEffects.pendingReplacementEffects (GameState.stored g)
-                                |> PendingReplacementEffect.MkPendingReplacementEffect
-                                  { PendingReplacementEffect.effects = effects,
-                                    PendingReplacementEffect.ifCant = ifCant,
-                                    PendingReplacementEffect.targets =
-                                      maybe id (Map.insert Binding.sparedPermanent . Set.singleton . Recipient.ToObject) (Recipient.objectOf (DamageEvent.target de))
-                                        . maybe id (Map.insert Binding.triggerPlayer . Set.singleton . Recipient.ToPlayer) (Recipient.playerOf (DamageEvent.target de))
-                                        . Map.insert Binding.triggerSource (Set.singleton (Recipient.ToObject (ReplacementCandidate.source candidate)))
-                                        $ ReplacementCandidate.slots candidate,
-                                    PendingReplacementEffect.controller = controller,
-                                    PendingReplacementEffect.source = ReplacementCandidate.source candidate,
-                                    PendingReplacementEffect.origin = PendingOrigin.Ordinary,
-                                    PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g),
-                                    PendingReplacementEffect.amount = Just (DamageEvent.amount de),
-                                    PendingReplacementEffect.spent = Step.spentWith candidate applied
-                                  }
-                          }
-                    }
-                pure Nothing
+            pure Nothing
           -- CR 614.1a / Illusionary Mask: "instead it's turned face up and ... deals
           -- damage, is dealt damage". The row's own permanent turns face up, and the
           -- event goes on unchanged: the loop's next pass re-collects against a
@@ -5624,30 +5588,33 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
                     -- CR 305.1: who played it as a land, `under` (CR 110.2), the
                     -- one door passing CarryOver.Played being the land play's.
                     Object.landPlayedBy = if carrying == CarryOver.Played && dest == Zone.Battlefield then under else Nothing,
-                    -- CR 400.7d a sixth time, and CR 702.174b is the ability that
-                    -- references it: the opponent the caster chose to pay each
-                    -- instance of rule 702.174a's gift cost, which "the chosen
-                    -- player" then names on the permanent the spell became.
-                    --
-                    -- The field's OTHER writer stamps the permanent itself as it
-                    -- enters (CR 614.1c, Stuffy Doll), and this carry cannot reach
-                    -- that one: a spell that chose nobody carries Nothing, which
-                    -- leaves whatever the entry rewrite wrote.
-                    --
-                    -- BATTLEFIELD ONLY, `paidCosts`' gate and for its reason: rule
-                    -- 400.7d speaks about a permanent, and a countered gift spell
-                    -- becomes a card whose enters trigger never fires.
-                    Object.chosenPlayers = if resolvedOnto then Object.chosenPlayers obj else Map.empty,
-                    -- CR 400.7d a seventh time: the type a cost chose
-                    -- (CostComponent.ChooseQuality), which Caller of the Hunt's
-                    -- characteristic-defining ability reads on the permanent.
-                    -- `chosenPlayers`' gate, and an entry rewrite's choice is
-                    -- written after it, as there.
-                    --
-                    -- Unprinted: another quality a permanent spell's cost
-                    -- chose. Parun.CardSpec's "no permanent card chooses a
-                    -- quality other than a subtype as a cost" keeps it out.
-                    Object.chosenSubtype = if resolvedOnto then Object.chosenSubtype obj else Map.empty,
+                    Object.chosen =
+                      (Object.chosen arriving)
+                        { -- CR 400.7d a sixth time, and CR 702.174b is the ability that
+                          -- references it: the opponent the caster chose to pay each
+                          -- instance of rule 702.174a's gift cost, which "the chosen
+                          -- player" then names on the permanent the spell became.
+                          --
+                          -- The field's OTHER writer stamps the permanent itself as it
+                          -- enters (CR 614.1c, Stuffy Doll), and this carry cannot reach
+                          -- that one: a spell that chose nobody carries Nothing, which
+                          -- leaves whatever the entry rewrite wrote.
+                          --
+                          -- BATTLEFIELD ONLY, `paidCosts`' gate and for its reason: rule
+                          -- 400.7d speaks about a permanent, and a countered gift spell
+                          -- becomes a card whose enters trigger never fires.
+                          ObjectChoices.players = if resolvedOnto then ObjectChoices.players (Object.chosen obj) else Map.empty,
+                          -- CR 400.7d a seventh time: the type a cost chose
+                          -- (CostComponent.ChooseQuality), which Caller of the Hunt's
+                          -- characteristic-defining ability reads on the permanent.
+                          -- `players`' gate, and an entry rewrite's choice is
+                          -- written after it, as there.
+                          --
+                          -- Unprinted: another quality a permanent spell's cost
+                          -- chose. Parun.CardSpec's "no permanent card chooses a
+                          -- quality other than a subtype as a cost" keeps it out.
+                          ObjectChoices.subtype = if resolvedOnto then ObjectChoices.subtype (Object.chosen obj) else Map.empty
+                        },
                     -- CR 123.5 / 400.7m: stickers stay on an object moving to
                     -- a public zone and apply to the new object; a hidden zone
                     -- drops them. Restamped after placeObject (CR 613.7k).

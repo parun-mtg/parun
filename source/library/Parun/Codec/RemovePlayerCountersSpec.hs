@@ -5,7 +5,7 @@ module Parun.Codec.RemovePlayerCountersSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.RemovePlayerCounters as RemovePlayerCounters
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -17,7 +17,7 @@ import qualified Parun.Types.SlotName as SlotName
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.RemovePlayerCounters" $ do
   Spec.it s "no tally, the three keys alone" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       RemovePlayerCounters.codec
       ( RemovePlayerCounters.MkRemovePlayerCounters
@@ -29,7 +29,7 @@ spec s = Spec.describe s "Parun.Codec.RemovePlayerCounters" $ do
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"kind\":\"Rad\",\"quantity\":{\"type\":\"Literal\",\"value\":2}} "
   Spec.it s "a tally, Leeches' \"that much\"" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       RemovePlayerCounters.codec
       ( RemovePlayerCounters.MkRemovePlayerCounters
@@ -40,4 +40,4 @@ spec s = Spec.describe s "Parun.Codec.RemovePlayerCounters" $ do
           }
       )
       " {\"player\":{\"type\":\"InSlot\",\"value\":\"target\"},\"kind\":\"Poison\",\"quantity\":{\"type\":\"Literal\",\"value\":3},\"tally\":\"lost\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s RemovePlayerCounters.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s RemovePlayerCounters.codec

@@ -7,7 +7,7 @@ import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
 import qualified Parun.Codec.SpellWasCast as SpellWasCast
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Color as Color
@@ -31,7 +31,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.SpellWasCast" $ do
   -- CR 601.2i, with the stack object's characteristics as of the cast.
   Spec.it s "MkSpellWasCast, every key" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       SpellWasCast.codec
       ( SpellWasCast.MkSpellWasCast
@@ -65,4 +65,4 @@ spec s = Spec.describe s "Parun.Codec.SpellWasCast" $ do
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
           <> ",\"controller\":1,\"owner\":1,\"zone\":\"Battlefield\"}],\"permission\":5}"
       )
-  Spec.it s "has a schema" $ Common.assertHasSchema s SpellWasCast.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s SpellWasCast.codec

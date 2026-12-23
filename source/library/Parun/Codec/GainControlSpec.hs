@@ -5,7 +5,7 @@ module Parun.Codec.GainControlSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.GainControl as GainControl
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.GainControl as GainControl
@@ -17,7 +17,7 @@ import qualified Parun.Types.SlotName as SlotName
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.GainControl" $ do
   Spec.it s "MkGainControl, to the effect's controller elided" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       GainControl.codec
       ( GainControl.MkGainControl
@@ -29,7 +29,7 @@ spec s = Spec.describe s "Parun.Codec.GainControl" $ do
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
   Spec.it s "MkGainControl, to a named player, binding a slot" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       GainControl.codec
       ( GainControl.MkGainControl
@@ -40,4 +40,4 @@ spec s = Spec.describe s "Parun.Codec.GainControl" $ do
           }
       )
       " {\"duration\":{\"type\":\"Indefinite\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"slot\":\"taken\",\"to\":{\"type\":\"InSlot\",\"value\":\"teammate\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s GainControl.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s GainControl.codec

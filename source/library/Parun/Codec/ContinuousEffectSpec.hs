@@ -8,6 +8,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ContinuousEffect as ContinuousEffect
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.CardType as CardType
@@ -30,7 +31,7 @@ spec s = Spec.describe s "Parun.Codec.ContinuousEffect" $ do
   -- CR 611.2 with CR 611.2c's fixed set: the objects were chosen as the effect
   -- began, so they are ids rather than a filter.
   Spec.it s "a stored effect over a fixed set of objects" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ContinuousEffect.MkContinuousEffect
@@ -45,7 +46,7 @@ spec s = Spec.describe s "Parun.Codec.ContinuousEffect" $ do
   -- the shape a Titania's Song row keeps after CR 604.2 has taken its source
   -- away (StaticAbility.lingers).
   Spec.it s "a lingering effect over a matcher" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ContinuousEffect.MkContinuousEffect
@@ -57,4 +58,4 @@ spec s = Spec.describe s "Parun.Codec.ContinuousEffect" $ do
         }
       " {\"source\":4,\"timestamp\":5,\"expiry\":{\"type\":\"Never\"},\"modification\":{\"type\":\"LoseAllAbilities\"},\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Artifact\"}}} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s codec
+    CommonSpec.assertHasSchema s codec

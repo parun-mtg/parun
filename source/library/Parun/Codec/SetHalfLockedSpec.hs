@@ -5,7 +5,7 @@ module Parun.Codec.SetHalfLockedSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.SetHalfLocked as SetHalfLocked
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.SetHalfLocked as SetHalfLocked
@@ -15,7 +15,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.SetHalfLocked" $ do
   -- CR 709.5g: lock a half of the ref's permanent.
   Spec.it s "MkSetHalfLocked, the lock setting" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       SetHalfLocked.codec
       ( SetHalfLocked.MkSetHalfLocked
@@ -29,7 +29,7 @@ spec s = Spec.describe s "Parun.Codec.SetHalfLocked" $ do
   -- the wire tells them apart by one key each and a card that wrote the wrong one
   -- reads as the other rule, or as the other quantity.
   Spec.it s "MkSetHalfLocked, the unlock setting" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       SetHalfLocked.codec
       ( SetHalfLocked.MkSetHalfLocked
@@ -39,4 +39,4 @@ spec s = Spec.describe s "Parun.Codec.SetHalfLocked" $ do
           }
       )
       " {\"every\":true,\"locked\":false,\"ref\":{\"type\":\"InSlot\",\"value\":\"self\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s SetHalfLocked.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s SetHalfLocked.codec

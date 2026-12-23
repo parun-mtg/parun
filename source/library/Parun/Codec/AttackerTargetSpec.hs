@@ -4,7 +4,7 @@ module Parun.Codec.AttackerTargetSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AttackerTarget as AttackerTarget
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AttackerTarget as AttackerTarget
 import qualified Parun.Types.CardType as CardType
@@ -22,15 +22,15 @@ import qualified Parun.Types.SoleDesignation as SoleDesignation
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AttackerTarget" $ do
   Spec.it s "AnyTarget" $
-    Common.assertCodec s AttackerTarget.codec AttackerTarget.AnyTarget " {\"type\":\"AnyTarget\"} "
+    CommonSpec.assertCodec s AttackerTarget.codec AttackerTarget.AnyTarget " {\"type\":\"AnyTarget\"} "
   Spec.it s "Defending" $
-    Common.assertCodec s AttackerTarget.codec (AttackerTarget.Defending PlayerRelation.You) " {\"type\":\"Defending\",\"value\":\"You\"} "
+    CommonSpec.assertCodec s AttackerTarget.codec (AttackerTarget.Defending PlayerRelation.You) " {\"type\":\"Defending\",\"value\":\"You\"} "
   Spec.it s "Permanent" $
-    Common.assertCodec s AttackerTarget.codec (AttackerTarget.Permanent (Filter.HasCardType CardType.Battle)) " {\"type\":\"Permanent\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Battle\"}} "
+    CommonSpec.assertCodec s AttackerTarget.codec (AttackerTarget.Permanent (Filter.HasCardType CardType.Battle)) " {\"type\":\"Permanent\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Battle\"}} "
   Spec.it s "PlayerWho" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AttackerTarget.codec
       (AttackerTarget.PlayerWho (Condition.Compares (Compares.MkCompares (Quantity.IsMonarch (Crowned.MkCrowned (SoleDesignation.Crown Crown.Monarch) PlayerRef.Candidate)) Comparison.AtLeast (Quantity.Literal 1))))
       " {\"type\":\"PlayerWho\",\"value\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"IsMonarch\",\"value\":{\"player\":{\"type\":\"Candidate\"}}},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":1}}}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s AttackerTarget.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AttackerTarget.codec

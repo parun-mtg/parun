@@ -94,7 +94,7 @@ judged asked =
           Prompt.Search _ pid cards most -> Just (List.genericTake most (reverse (leastWanted pid cards gs)))
           Prompt.ChooseX _ _ oid _ _ greatest | paidInMana oid gs -> Just (XDecision.Announces greatest)
           Prompt.OrderTriggers _ _ entries -> Just (resolving entries)
-          Prompt.OrderCostComponents _ _ _ components -> Just (movingLast components)
+          Prompt.OrderCostComponents _ _ parts -> Just (movingLast (fmap snd parts))
           _ -> Nothing
 
 -- | Whether the spell or ability announced pays its X in mana (CR 107.3a),

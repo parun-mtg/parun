@@ -4,7 +4,7 @@ module Parun.Codec.ObjectRestrictionSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ObjectRestriction as ObjectRestriction
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.CardType as CardType
@@ -22,7 +22,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRestriction" $ do
   -- CR 108.3's owner -- so this round-trips the HeldBy Owner atom in the position a
   -- card actually writes it, not only as a bare filter.
   Spec.it s "MkObjectRestriction" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectRestriction.codec
       ( ObjectRestriction.MkObjectRestriction
@@ -38,4 +38,4 @@ spec s = Spec.describe s "Parun.Codec.ObjectRestriction" $ do
           Nothing
       )
       " {\"action\":{\"type\":\"Sacrifice\"},\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"And\",\"value\":[{\"type\":\"HasCardType\",\"value\":\"Creature\"},{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}},{\"type\":\"Not\",\"value\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Owner\",\"relation\":\"You\"}}}]}}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s ObjectRestriction.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ObjectRestriction.codec

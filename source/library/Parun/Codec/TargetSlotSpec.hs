@@ -6,7 +6,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TargetSlot as TargetSlot
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
@@ -34,46 +34,46 @@ import qualified Parun.Types.ZoneScope as ZoneScope
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TargetSlot" $ do
   Spec.it s "a required spec: bare pool" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TargetSlot.codec
       (TargetSlot.required Pool.Creatures Nothing)
       " {\"pool\":{\"type\":\"Creatures\"}} "
   Spec.it s "a required spec: filtered pool" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TargetSlot.codec
       (TargetSlot.required Pool.Permanents (Just (Filter.HasCardType CardType.Artifact)))
       " {\"pool\":{\"type\":\"Permanents\"},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Artifact\"}} "
   Spec.it s "a slot narrowed only as the spell is cast" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TargetSlot.codec
       ((TargetSlot.required Pool.Creatures Nothing) {TargetSlot.asCast = Just (Filter.HasCardType CardType.Artifact)})
       " {\"pool\":{\"type\":\"Creatures\"},\"asCast\":{\"type\":\"HasCardType\",\"value\":\"Artifact\"}} "
   Spec.it s "a required spec: \"another\" (Not IsSource)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TargetSlot.codec
       (TargetSlot.required Pool.Permanents (Just (Filter.And [Filter.Not (Filter.HasCardType CardType.Land), Filter.Not Filter.IsSource])))
       " {\"pool\":{\"type\":\"Permanents\"},\"filter\":{\"type\":\"And\",\"value\":[{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}},{\"type\":\"Not\",\"value\":{\"type\":\"IsSource\"}}]}} "
   -- CR 601.2c: a slot randomness fills (Furnace Layer).
   Spec.it s "a required spec: selected at random" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TargetSlot.codec
       ((TargetSlot.required Pool.Players Nothing) {TargetSlot.selection = CardSelection.AtRandom})
       " {\"pool\":{\"type\":\"Players\"},\"selection\":\"AtRandom\"} "
   -- CR 115.1: a slot another player announces, its chooser binding no seat.
   Spec.it s "a required spec: chosen by an opponent" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TargetSlot.codec
       (TargetSlot.chosenBy (PlayerRef.Relative PlayerRelation.Opponent) (TargetSlot.required Pool.AnyTarget Nothing))
       " {\"pool\":{\"type\":\"AnyTarget\"},\"chooser\":{\"player\":{\"type\":\"Relative\",\"value\":\"Opponent\"}}} "
   -- CR 115.2 clause (a): a target slot over a graveyard, tagged with WHOSE.
   Spec.it s "a required spec: over a graveyard" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TargetSlot.codec
       (TargetSlot.required (Pool.CardsInGraveyard (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You))) (Just (Filter.HasCardType CardType.Creature)))
@@ -81,7 +81,7 @@ spec s = Spec.describe s "Parun.Codec.TargetSlot" $ do
   -- CR 115.2 clause (a)'s other zone: no PlayerScope (CR 400.1's shared zone)
   -- and no Filter.
   Spec.it s "a required spec: over exile, scopeless and unfiltered" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TargetSlot.codec
       (TargetSlot.required Pool.CardsInExile Nothing)
@@ -89,13 +89,13 @@ spec s = Spec.describe s "Parun.Codec.TargetSlot" $ do
   -- CR 115.6's "up to one target", and CR 601.2c's larger count: the two cases
   -- that spend the count key.
   Spec.it s "an up-to-one spec" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TargetSlot.codec
       (TargetSlot.upTo 1 Pool.Creatures Nothing)
       " {\"pool\":{\"type\":\"Creatures\"},\"count\":{\"type\":\"Printed\",\"value\":{\"least\":0,\"most\":1}}} "
   Spec.it s "an up-to-two spec" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TargetSlot.codec
       (TargetSlot.upTo 2 Pool.Creatures Nothing)
@@ -103,7 +103,7 @@ spec s = Spec.describe s "Parun.Codec.TargetSlot" $ do
   -- CR 601.2c's variable number of targets: the count is the X announced at CR
   -- 601.2b rather than anything printed (Rot-Curse Rakshasa).
   Spec.it s "a spec counting the announced X" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TargetSlot.codec
       (TargetSlot.announcedX Pool.Creatures Nothing)
@@ -111,14 +111,14 @@ spec s = Spec.describe s "Parun.Codec.TargetSlot" $ do
   -- CR 601.2c's "for each opponent": the one case that spends the perPlayer key
   -- (Riptide Gearhulk).
   Spec.it s "a per-opponent spec" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TargetSlot.codec
       (TargetSlot.forEachPlayer PlayerRelation.Opponent (SlotName.MkSlotName (Text.pack "thatPlayer")) (TargetSlot.upTo 1 Pool.Permanents Nothing))
       " {\"pool\":{\"type\":\"Permanents\"},\"count\":{\"type\":\"Printed\",\"value\":{\"least\":0,\"most\":1}},\"perPlayer\":{\"players\":\"Opponent\",\"slot\":\"thatPlayer\"}} "
   -- CR 601.2c's seat bound for the slot's own Filter (Evangelize).
   Spec.it s "a spec binding its chooser" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TargetSlot.codec
       ((TargetSlot.required Pool.Creatures Nothing) {TargetSlot.chooser = Just (SlotChooser.MkSlotChooser (PlayerRef.Relative PlayerRelation.Opponent) (Just (SlotName.MkSlotName (Text.pack "chooser"))))})
@@ -126,14 +126,14 @@ spec s = Spec.describe s "Parun.Codec.TargetSlot" $ do
   -- CR 601.2d's divided slot: the one case that spends the divided key (Forked
   -- Lightning).
   Spec.it s "a divided spec" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TargetSlot.codec
       ((TargetSlot.required Pool.Creatures Nothing) {TargetSlot.count = SlotCount.Printed (TargetCount.MkTargetCount 1 (Just 3)), TargetSlot.divided = Just (Quantity.Literal 4)})
       " {\"pool\":{\"type\":\"Creatures\"},\"count\":{\"type\":\"Printed\",\"value\":{\"least\":1,\"most\":3}},\"divided\":{\"type\":\"Literal\",\"value\":4}} "
   -- CR 601.2d's division of up to a total (Lathiel, the Bounteous Dawn).
   Spec.it s "a spec dividing up to its total" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TargetSlot.codec
       ((TargetSlot.anyNumber Pool.Creatures Nothing) {TargetSlot.divided = Just (Quantity.Literal 4), TargetSlot.dividedBound = DivisionBound.UpTo})
@@ -141,7 +141,7 @@ spec s = Spec.describe s "Parun.Codec.TargetSlot" $ do
   -- CR 601.2c's capped total: the one case that spends the total key (Fire
   -- Lord Sozin).
   Spec.it s "a total spec" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TargetSlot.codec
       ((TargetSlot.anyNumber Pool.Creatures Nothing) {TargetSlot.total = Just TotalCap.MkTotalCap {TotalCap.weight = Quantity.Measure Measure.ManaValue, TotalCap.most = Quantity.Literal 6}})
@@ -152,7 +152,7 @@ spec s = Spec.describe s "Parun.Codec.TargetSlot" $ do
   -- case -- Parun.Json.Object is a list of pairs, so the order written is the
   -- order rendered.
   Spec.it s "codecMap keys by slot name, in ascending order" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TargetSlot.codecMap
       ( Map.fromList
@@ -161,5 +161,5 @@ spec s = Spec.describe s "Parun.Codec.TargetSlot" $ do
           ]
       )
       " {\"a-slot\":{\"pool\":{\"type\":\"Creatures\"}},\"z-slot\":{\"pool\":{\"type\":\"Players\"}}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s TargetSlot.codec
-  Spec.it s "the map has a schema" $ Common.assertHasSchema s TargetSlot.codecMap
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s TargetSlot.codec
+  Spec.it s "the map has a schema" $ CommonSpec.assertHasSchema s TargetSlot.codecMap

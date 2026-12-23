@@ -5,7 +5,7 @@ module Parun.Codec.ProhibitSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Prohibit as Prohibit
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -18,7 +18,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Prohibit" $ do
   -- CR 509.1b. Every key.
   Spec.it s "MkProhibit, every key" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Prohibit.codec
       ( Prohibit.MkProhibit
@@ -28,4 +28,4 @@ spec s = Spec.describe s "Parun.Codec.Prohibit" $ do
           }
       )
       " {\"what\":{\"type\":\"Block\"},\"duration\":{\"type\":\"UntilEndOfTurn\"},\"affected\":{\"type\":\"Named\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s Prohibit.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Prohibit.codec

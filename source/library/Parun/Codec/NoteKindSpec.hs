@@ -4,7 +4,7 @@ module Parun.Codec.NoteKindSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.NoteKind as NoteKind
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.NoteKind as NoteKind
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -14,21 +14,21 @@ import qualified Parun.Types.Quantity as Quantity
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.NoteKind" $ do
   Spec.it s "ManaSpent" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       NoteKind.codec
       NoteKind.ManaSpent
       " {\"type\":\"ManaSpent\"} "
   Spec.it s "Number" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       NoteKind.codec
       (NoteKind.Number (Quantity.LifeTotal (PlayerRef.Relative PlayerRelation.You)) Nothing)
       " {\"type\":\"Number\",\"value\":{\"quantity\":{\"type\":\"LifeTotal\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}}}} "
   Spec.it s "Number for a player" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       NoteKind.codec
       (NoteKind.Number (Quantity.Literal 19) (Just (PlayerRef.Relative PlayerRelation.You)))
       " {\"type\":\"Number\",\"value\":{\"for\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":19}}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s NoteKind.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s NoteKind.codec

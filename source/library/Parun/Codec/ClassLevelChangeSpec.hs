@@ -4,7 +4,7 @@ module Parun.Codec.ClassLevelChangeSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ClassLevelChange as ClassLevelChange
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.ClassLevelChange as ClassLevelChange
@@ -17,7 +17,7 @@ spec s = Spec.describe s "Parun.Codec.ClassLevelChange" $ do
   -- and AFTER deliberately differ here -- a symmetric fixture would round-trip a
   -- codec that swapped them.
   Spec.it s "MkClassLevelChange, every key" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ClassLevelChange.codec
       ( ClassLevelChange.MkClassLevelChange
@@ -27,4 +27,4 @@ spec s = Spec.describe s "Parun.Codec.ClassLevelChange" $ do
           }
       )
       " {\"object\":1,\"before\":1,\"after\":3} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s ClassLevelChange.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ClassLevelChange.codec

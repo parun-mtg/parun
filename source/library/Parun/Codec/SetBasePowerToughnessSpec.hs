@@ -4,7 +4,7 @@ module Parun.Codec.SetBasePowerToughnessSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.SetBasePowerToughness as SetBasePowerToughness
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
@@ -13,7 +13,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.SetBasePowerToughness" $ do
   -- CR 613.1g, layer 7b. Asymmetric on purpose: a swapped codec would round-trip an equal pair.
   Spec.it s "MkSetBasePowerToughness" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       SetBasePowerToughness.codec
       ( SetBasePowerToughness.MkSetBasePowerToughness
@@ -24,7 +24,7 @@ spec s = Spec.describe s "Parun.Codec.SetBasePowerToughness" $ do
       " {\"power\":{\"type\":\"Literal\",\"value\":1},\"toughness\":{\"type\":\"Literal\",\"value\":2}} "
   -- CR 613.4b's "and/or": an absent half is omitted, not written as null.
   Spec.it s "toughness only" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       SetBasePowerToughness.codec
       ( SetBasePowerToughness.MkSetBasePowerToughness
@@ -33,4 +33,4 @@ spec s = Spec.describe s "Parun.Codec.SetBasePowerToughness" $ do
           }
       )
       " {\"toughness\":{\"type\":\"Literal\",\"value\":2}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s SetBasePowerToughness.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s SetBasePowerToughness.codec

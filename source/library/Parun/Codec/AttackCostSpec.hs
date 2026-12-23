@@ -17,6 +17,7 @@ import qualified Parun.Codec.AttackCostScope as AttackCostScope
 import qualified Parun.Codec.PerCreature as PerCreature
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Aggregation as Aggregation
@@ -58,7 +59,7 @@ spec s =
         -- The subject is every creature, since only a creature can be declared as an
         -- attacker, and the cost is ONE attacker's share (CR 508.1h totals them).
         Spec.it s "MkAttackCost" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             AttackCost.codec
             ( AttackCost.MkAttackCost
@@ -71,7 +72,7 @@ spec s =
         -- Sphere of Safety's half of the type: two protected kinds and a counted share, the
         -- two arms Ghostly Prison's literal above does not reach.
         Spec.it s "MkAttackCost with a counted share and two protected kinds" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             AttackCost.codec
             ( AttackCost.MkAttackCost
@@ -92,7 +93,7 @@ spec s =
         -- Exalted Dragon's half: a share with no mana and a component, which is CR
         -- 508.1h's list past "paying mana". The subject is the Dragon itself.
         Spec.it s "MkAttackCost with a non-mana share" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             AttackCost.codec
             ( AttackCost.MkAttackCost
@@ -109,12 +110,12 @@ spec s =
             " {\"perAttacker\":{\"type\":\"Fixed\",\"value\":{\"components\":[{\"type\":\"Sacrifice\",\"value\":{\"count\":{\"type\":\"Fixed\",\"value\":1},\"whichPermanents\":{\"type\":\"HasCardType\",\"value\":\"Land\"}}}],\"mana\":[]}},\"scope\":{\"type\":\"EveryAttack\"},\"subject\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}}} "
         -- Onakke Oathkeeper's scope, which the literals above do not write.
         Spec.it s "the scope round trips the planeswalkers alone" $
-          Common.assertCodec s AttackCostScope.codec (AttackCostScope.Protecting (Set.singleton AttackTargetKind.OfPlaneswalker)) " {\"type\":\"Protecting\",\"value\":[\"OfPlaneswalker\"]} "
+          CommonSpec.assertCodec s AttackCostScope.codec (AttackCostScope.Protecting (Set.singleton AttackTargetKind.OfPlaneswalker)) " {\"type\":\"Protecting\",\"value\":[\"OfPlaneswalker\"]} "
         Spec.it s "the scope rejects a battle" $ rejectsScope "{\"type\":\"Protecting\",\"value\":[\"OfPlayer\",\"OfBattle\"]}"
         Spec.it s "the scope rejects no kind" $ rejectsScope "{\"type\":\"Protecting\",\"value\":[]}"
         -- Archangel of Tithes: CR 611.3a's "as long as this creature is untapped".
         Spec.it s "MkAttackCost with a while" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             AttackCost.codec
             ( AttackCost.MkAttackCost
@@ -138,6 +139,6 @@ spec s =
                 )
             )
             " {\"perAttacker\":{\"type\":\"Fixed\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}},\"scope\":{\"type\":\"Protecting\",\"value\":[\"OfPlayer\",\"OfPlaneswalker\"]},\"subject\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"while\":{\"type\":\"Compares\",\"value\":{\"comparison\":\"AtLeast\",\"measured\":{\"type\":\"Count\",\"value\":{\"aggregation\":{\"type\":\"Members\"},\"filter\":{\"type\":\"And\",\"value\":[{\"type\":\"IsSource\"},{\"type\":\"Not\",\"value\":{\"type\":\"IsTapped\"}}]},\"scope\":{\"type\":\"InZone\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"},\"zone\":\"Battlefield\"}}}},\"threshold\":{\"type\":\"Literal\",\"value\":1}}}} "
-        Spec.it s "has a schema" $ Common.assertHasSchema s AttackCost.codec
-        Spec.it s "the scope has a schema" $ Common.assertHasSchema s AttackCostScope.codec
-        Spec.it s "the share has a schema" $ Common.assertHasSchema s PerCreature.codec
+        Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AttackCost.codec
+        Spec.it s "the scope has a schema" $ CommonSpec.assertHasSchema s AttackCostScope.codec
+        Spec.it s "the share has a schema" $ CommonSpec.assertHasSchema s PerCreature.codec

@@ -7,7 +7,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Backup as Backup
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Backup as Backup
 import qualified Parun.Types.Keyword as Keyword
@@ -21,15 +21,15 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Backup" $ do
   -- CR 702.165a: backup printed first, so nothing sits above it.
   Spec.it s "MkBackup with nothing above" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Backup.MkBackup {Backup.count = 2, Backup.printedAbove = Set.empty})
       " {\"count\":2} "
   Spec.it s "MkBackup with flash above" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (Backup.MkBackup {Backup.count = 1, Backup.printedAbove = Set.singleton Keyword.Flash})
       " {\"count\":1,\"printedAbove\":[{\"type\":\"Flash\"}]} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

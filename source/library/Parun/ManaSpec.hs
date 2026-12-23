@@ -316,6 +316,7 @@ manaSpec s registry = Spec.describe s "Mana" $ do
     forest <- S.printingOf s registry "Forest"
     let green = ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Green)]
         bogus = ObjectId.MkObjectId 9999
+        liar :: Prompt.Prompt r -> r
         liar p = case p of
           Prompt.ChooseManaSource {} -> Just bogus
           _ -> S.identityAnswer p

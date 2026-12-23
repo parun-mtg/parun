@@ -5,7 +5,7 @@ module Parun.Codec.StepOfSeatsSpec where
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.StepOfSeats as StepOfSeats
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.EndingStep as EndingStep
@@ -18,7 +18,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.StepOfSeats" $ do
   -- CR 611.2a.
   Spec.it s "MkStepOfSeats, both keys, seats ascending" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       StepOfSeats.codec
       ( StepOfSeats.MkStepOfSeats
@@ -29,7 +29,7 @@ spec s = Spec.describe s "Parun.Codec.StepOfSeats" $ do
       )
       " {\"step\":{\"type\":\"Ending\",\"value\":\"EndStep\"},\"seats\":[0,2]} "
   Spec.it s "MkStepOfSeats ending a later turn's step" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       StepOfSeats.codec
       ( StepOfSeats.MkStepOfSeats
@@ -39,4 +39,4 @@ spec s = Spec.describe s "Parun.Codec.StepOfSeats" $ do
           }
       )
       " {\"step\":{\"type\":\"Beginning\",\"value\":\"Upkeep\"},\"seats\":[1],\"endsAfter\":{\"turn\":3,\"begun\":1}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s StepOfSeats.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s StepOfSeats.codec

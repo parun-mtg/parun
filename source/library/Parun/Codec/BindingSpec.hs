@@ -11,7 +11,7 @@ import qualified Parun.Codec.Binding as Binding
 import qualified Parun.Codec.ManaSpec as ManaSpec
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Binding as Binding
 import qualified Parun.Types.CounterKind as CounterKind
@@ -29,7 +29,7 @@ import qualified Parun.Types.StickerRef as StickerRef
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Binding" $ do
   Spec.it s "MkBinding, the empty binding" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Binding.codec
       Binding.empty
@@ -38,7 +38,7 @@ spec s = Spec.describe s "Parun.Codec.Binding" $ do
   -- slot carries all nine fields at once. The stand-in snapshot is needed
   -- because this layer cannot reach the registry or Projection.project.
   Spec.it s "MkBinding, every field populated" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Binding.codec
       ( Binding.MkBinding
@@ -71,7 +71,7 @@ spec s = Spec.describe s "Parun.Codec.Binding" $ do
   -- than Map.toAscList fails this case -- Parun.Json.Object is a list of pairs,
   -- so the order written is the order rendered.
   Spec.it s "toJsonMap/fromJsonMap sorts by slot name" $
-    Common.assertJsonCodec
+    CommonSpec.assertJsonCodec
       s
       (Codec.encode Binding.codecMap)
       (Codec.decode Binding.codecMap)

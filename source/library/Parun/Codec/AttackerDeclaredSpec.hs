@@ -6,7 +6,7 @@ import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AttackerDeclared as AttackerDeclared
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.AttackerDeclared as AttackerDeclared
@@ -21,7 +21,7 @@ spec s = Spec.describe s "Parun.Codec.AttackerDeclared" $ do
   -- size. The battle attacked is not the defending player's own id, which is CR
   -- 310.9d's substitution and the reason both fields are on the wire.
   Spec.it s "MkAttackerDeclared, every key" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AttackerDeclared.codec
       ( AttackerDeclared.MkAttackerDeclared
@@ -46,4 +46,4 @@ spec s = Spec.describe s "Parun.Codec.AttackerDeclared" $ do
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
           <> ",\"controller\":0,\"owner\":1,\"zone\":\"Battlefield\"}} "
       )
-  Spec.it s "has a schema" $ Common.assertHasSchema s AttackerDeclared.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AttackerDeclared.codec

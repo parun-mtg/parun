@@ -18,6 +18,7 @@ import qualified Parun.Types.EntryOrigin as EntryOrigin
 import qualified Parun.Types.FloatingCandidate as FloatingCandidate
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LoopPick as LoopPick
+import qualified Parun.Types.LoopPool as LoopPool
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OpenSearch as OpenSearch
 import qualified Parun.Types.PlayerId as PlayerId
@@ -158,10 +159,10 @@ data Scratch = MkScratch
     -- states by that name is a player's choice (BecameTarget.chosen).
     -- Empty at every priority window.
     choosingLoops :: !(Set.Set SlotName.SlotName),
-    -- | CR 608.2f: Nothing outside a loop whose one action is a loss of life;
-    -- inside one, each player's losses so far, which happen together as it ends
-    -- (Parun.Engine.Resolve.Common.poolingLosses).
-    pooledLosses :: !(Maybe (Map.Map PlayerId.PlayerId (Seq.Seq Natural.Natural))),
+    -- | CR 608.2f: Nothing outside a loop's pass whose action happens for all its
+    -- members together; inside one, what they have put toward it so far
+    -- (Parun.Engine.Resolve.Common.poolFor).
+    loopPool :: !(Maybe LoopPool.LoopPool),
     -- | CR 706.2 / 705.1: what the die whose modification step is open, or the
     -- coin just flipped, came up, while Parun.Engine.Resolve.Effect offers to
     -- throw it again; Nothing otherwise.

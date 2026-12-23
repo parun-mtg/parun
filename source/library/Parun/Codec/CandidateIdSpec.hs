@@ -5,7 +5,7 @@ module Parun.Codec.CandidateIdSpec where
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CandidateId as CandidateId
 import qualified Parun.Codec.PermanentCandidateSpec as PermanentCandidateSpec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CandidateId as CandidateId
 import qualified Parun.Types.FloatingCandidate as FloatingCandidate
@@ -18,7 +18,7 @@ import qualified Parun.Types.Timestamp as Timestamp
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CandidateId" $ do
   Spec.it s "OfPermanent" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CandidateId.codec
       ( CandidateId.OfPermanent
@@ -31,7 +31,7 @@ spec s = Spec.describe s "Parun.Codec.CandidateId" $ do
       )
       " {\"type\":\"OfPermanent\",\"value\":{\"source\":4,\"provenance\":\"Printed\",\"effect\":{\"type\":\"ZoneChangeR\",\"value\":{\"matching\":{\"whenDestination\":\"Graveyard\"},\"destination\":\"Exile\"}},\"ordinal\":0}} "
   Spec.it s "OfFloating" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CandidateId.codec
       ( CandidateId.OfFloating
@@ -42,4 +42,4 @@ spec s = Spec.describe s "Parun.Codec.CandidateId" $ do
       )
       " {\"type\":\"OfFloating\",\"value\":{\"source\":3,\"timestamp\":8}} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s CandidateId.codec
+    CommonSpec.assertHasSchema s CandidateId.codec

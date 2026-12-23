@@ -19,6 +19,9 @@
           {
             "card": "Mountain",
             "label": "m4"
+          },
+          {
+            "card": "Hill Giant"
           }
         ],
         "hand": [
@@ -66,6 +69,9 @@
             "card": "Grizzly Bears",
             "label": "b2",
             "ready": true
+          },
+          {
+            "card": "Hill Giant"
           }
         ],
         "library": [
@@ -101,7 +107,7 @@
     "turn": 2
   },
   "description": "CR 601.2f / 117.7 / 603.7: Stone Idol Trap costs {1} less for each attacking creature, and its 6/12 Construct token is exiled at the beginning of your next end step, not the current opponent's",
-  "note": "Bob attacks with two Grizzly Bears on his turn 2; Alice casts the Trap for {3}{R} (two attackers, any player's) and the Construct, an artifact creature that tramples, stays through Bob's end step and is exiled at the end step of Alice's turn 3 (still there at its upkeep).",
+  "note": "Bob attacks with two Grizzly Bears on his turn 2; Alice casts the Trap for {3}{R} (two attackers, any player's; neither player's idle Hill Giant counts) and the Construct, an artifact creature that tramples, stays through Bob's end step and is exiled at the end step of Alice's turn 3 (still there at its upkeep). A cheaper cast would leave mana in her pool.",
   "timeline": [
     {
       "do": {
@@ -124,6 +130,18 @@
             "$m4"
           ],
           "object": "$trap"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 2
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "ManaPool",
+          "player": "alice"
         }
       },
       "player": "alice",

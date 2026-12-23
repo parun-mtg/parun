@@ -4,7 +4,7 @@ module Parun.Codec.AttackLimitUnlessSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AttackLimitUnless as AttackLimitUnless
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AttackLimitScope as AttackLimitScope
 import qualified Parun.Types.AttackLimitUnless as AttackLimitUnless
@@ -20,20 +20,20 @@ spec s = Spec.describe s "Parun.Codec.AttackLimitUnless" $ do
   -- "limit" and not "affected": a bound names no creature, and the key set is
   -- what tells a reader of the card file which payload shape this is.
   Spec.it s "MkAttackLimitUnless, defenders and unless elided" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AttackLimitUnless.codec
       (AttackLimitUnless.MkAttackLimitUnless {AttackLimitUnless.limit = 1, AttackLimitUnless.defenders = Nothing, AttackLimitUnless.unless = Nothing})
       " {\"limit\":1} "
   -- CR 802.3a: the scoped bound, which is what Crawlspace writes.
   Spec.it s "MkAttackLimitUnless, defenders written" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AttackLimitUnless.codec
       (AttackLimitUnless.MkAttackLimitUnless {AttackLimitUnless.limit = 2, AttackLimitUnless.defenders = Just (AttackLimitScope.Players (PlayerScope.Related PlayerRelation.You)), AttackLimitUnless.unless = Nothing})
       " {\"limit\":2,\"defenders\":{\"type\":\"Players\",\"value\":{\"type\":\"You\"}}} "
   Spec.it s "MkAttackLimitUnless, unless written" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AttackLimitUnless.codec
       ( AttackLimitUnless.MkAttackLimitUnless
@@ -46,4 +46,4 @@ spec s = Spec.describe s "Parun.Codec.AttackLimitUnless" $ do
           }
       )
       " {\"limit\":3,\"unless\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Literal\",\"value\":1},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":1}}}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s AttackLimitUnless.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AttackLimitUnless.codec

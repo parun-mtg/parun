@@ -10,6 +10,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ForEachNumber as ForEachNumber
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostChoice as CostChoice
@@ -33,7 +34,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ForEachNumber" $ do
   -- Ornate Imitations' shape: up to the spell's X.
   Spec.it s "MkForEachNumber" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( ForEachNumber.MkForEachNumber
@@ -47,7 +48,7 @@ spec s = Spec.describe s "Parun.Codec.ForEachNumber" $ do
       " {\"upTo\":{\"type\":\"InSlot\",\"value\":\"X\"},\"slot\":\"number\",\"body\":[\"first\",\"second\"]} "
   -- Expansion Algorithm's "proliferate X times".
   Spec.it s "MkForEachNumber processed individually" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( ForEachNumber.MkForEachNumber
@@ -62,7 +63,7 @@ spec s = Spec.describe s "Parun.Codec.ForEachNumber" $ do
   -- Delaying Shield's "for each delay counter removed this way, you lose 1
   -- life unless you pay {1}{W}": CR 118.12a's gate offered per number.
   Spec.it s "MkForEachNumber with a pay gate" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( ForEachNumber.MkForEachNumber
@@ -87,4 +88,4 @@ spec s = Spec.describe s "Parun.Codec.ForEachNumber" $ do
           }
       )
       " {\"upTo\":{\"type\":\"InSlot\",\"value\":\"removed\"},\"slot\":\"number\",\"body\":[\"lose\"],\"payGate\":{\"payer\":{\"type\":\"Relative\",\"value\":\"You\"},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]},\"branch\":\"IfNotPaid\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

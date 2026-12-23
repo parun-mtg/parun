@@ -4,7 +4,7 @@ module Parun.Codec.CounterRestrictionSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CounterRestriction as CounterRestriction
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.CardType as CardType
@@ -20,7 +20,7 @@ spec s = Spec.describe s "Parun.Codec.CounterRestriction" $ do
   -- Solemnity's second sentence (CR 101.2 / CR 122.6), which names no kind, so
   -- the key is absent -- the wire form data/cards/solemnity.json writes.
   Spec.it s "MkCounterRestriction, no kind named" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CounterRestriction.codec
       ( CounterRestriction.MkCounterRestriction
@@ -30,7 +30,7 @@ spec s = Spec.describe s "Parun.Codec.CounterRestriction" $ do
       " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   -- Melira, Sylvok Outcast's second sentence, which names one.
   Spec.it s "MkCounterRestriction, a named kind" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CounterRestriction.codec
       ( CounterRestriction.MkCounterRestriction
@@ -38,4 +38,4 @@ spec s = Spec.describe s "Parun.Codec.CounterRestriction" $ do
           (Just CounterKind.MinusOneMinusOne)
       )
       " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}}},\"kind\":{\"type\":\"MinusOneMinusOne\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s CounterRestriction.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CounterRestriction.codec

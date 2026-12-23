@@ -4,7 +4,7 @@ module Parun.Codec.SkipPhaseSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.SkipPhase as SkipPhase
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.PhaseSelector as PhaseSelector
@@ -21,7 +21,7 @@ spec s = Spec.describe s "Parun.Codec.SkipPhase" $ do
   -- CR 614.10a: the next occurrence, so both lifetime keys and the count are
   -- omitted.
   Spec.it s "MkSkipPhase, the next occurrence" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       SkipPhase.codec
       ( SkipPhase.Type.MkSkipPhase
@@ -35,7 +35,7 @@ spec s = Spec.describe s "Parun.Codec.SkipPhase" $ do
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"selector\":{\"type\":\"CombatPhase\"}} "
   -- CR 614.3: every occurrence inside a window, so both keys are written.
   Spec.it s "MkSkipPhase, every occurrence in a window" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       SkipPhase.codec
       ( SkipPhase.Type.MkSkipPhase
@@ -49,7 +49,7 @@ spec s = Spec.describe s "Parun.Codec.SkipPhase" $ do
       " {\"duration\":{\"type\":\"DuringYourNextTurn\"},\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"selector\":{\"type\":\"CombatPhase\"},\"uses\":\"Unlimited\"} "
   -- CR 614.10a: Eater of Days' "your next two turns", the count written.
   Spec.it s "MkSkipPhase, the next two turns" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       SkipPhase.codec
       ( SkipPhase.Type.MkSkipPhase
@@ -61,4 +61,4 @@ spec s = Spec.describe s "Parun.Codec.SkipPhase" $ do
           }
       )
       " {\"count\":{\"type\":\"Literal\",\"value\":2},\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"selector\":{\"type\":\"Turn\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s SkipPhase.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s SkipPhase.codec

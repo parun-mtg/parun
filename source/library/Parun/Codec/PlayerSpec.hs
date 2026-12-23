@@ -8,7 +8,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Player as Player
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardIdentity as CardIdentity
 import qualified Parun.Types.CardName as CardName
@@ -37,7 +37,7 @@ spec s = Spec.describe s "Parun.Codec.Player" $ do
   -- default, so this literal is where the OMISSION is pinned: a field switched
   -- back to 'Fields.required' reappears in it.
   Spec.it s "a player at the start of an ordinary game" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Player.codec
       Player.MkPlayer
@@ -75,7 +75,7 @@ spec s = Spec.describe s "Parun.Codec.Player" $ do
   -- TWO commanders, which is CR 702.124a's partner deck: `commander` is a set and
   -- `commanderCasts` a map keyed per commander, so the round trip has to keep both apart.
   Spec.it s "a departed Commander player with counters, speed and dungeon" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Player.codec
       Player.MkPlayer
@@ -119,4 +119,4 @@ spec s = Spec.describe s "Parun.Codec.Player" $ do
           <> ",\"graveyardOrder\":\"Matters\",\"crankCounter\":\"Sprocket1\"} "
       )
   Spec.it s "has a schema" $
-    Common.assertHasSchema s Player.codec
+    CommonSpec.assertHasSchema s Player.codec

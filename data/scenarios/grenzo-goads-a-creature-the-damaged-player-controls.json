@@ -93,11 +93,46 @@
           }
         ],
         "name": "bob"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "piker"
+          }
+        ],
+        "library": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "name": "carol"
       }
     ],
     "step": "BeginningOfCombat"
   },
-  "description": "Grenzo's first mode goads a creature of the damaged player, which then must attack",
+  "description": "Grenzo's first mode goads only a creature of the damaged player, which then must attack another player",
   "timeline": [
     {
       "do": {
@@ -106,6 +141,15 @@
         ]
       },
       "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseAttackTarget": "$bob"
+      },
+      "player": "alice",
+      "source": "$giant",
       "step": "DeclareAttackers",
       "turn": 1
     },
@@ -127,6 +171,18 @@
         }
       },
       "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "ChooseTargets": {
+          "target": [
+            "$piker"
+          ]
+        }
+      },
       "step": "CombatDamage",
       "turn": 1
     },
@@ -164,7 +220,7 @@
       "do": {
         "Block": {}
       },
-      "player": "alice",
+      "player": "carol",
       "step": "DeclareBlockers",
       "turn": 2
     },
@@ -172,7 +228,7 @@
       "check": {
         "Life": {
           "life": 18,
-          "player": "alice"
+          "player": "carol"
         }
       },
       "player": "bob",

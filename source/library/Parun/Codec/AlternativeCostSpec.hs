@@ -5,7 +5,7 @@ module Parun.Codec.AlternativeCostSpec where
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AlternativeCost as AlternativeCost
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AlternativeCost as AlternativeCost
 import qualified Parun.Types.Color as Color
@@ -33,7 +33,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AlternativeCost" $ do
   -- CR 118.9's ordinary case, Fireblast's: no condition, so the key is omitted.
   Spec.it s "an unconditioned alternative omits the condition key" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AlternativeCost.codec
       AlternativeCost.MkAlternativeCost
@@ -47,7 +47,7 @@ spec s = Spec.describe s "Parun.Codec.AlternativeCost" $ do
   -- decoder could lose, so it is round-tripped alongside a mana part that is not
   -- {0}.
   Spec.it s "a conditioned alternative round-trips its condition" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AlternativeCost.codec
       AlternativeCost.MkAlternativeCost
@@ -70,7 +70,7 @@ spec s = Spec.describe s "Parun.Codec.AlternativeCost" $ do
       " {\"condition\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"CardsDiscarded\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":1}}},\"cost\":{\"mana\":[{\"type\":\"Hybrid\",\"value\":{\"left\":{\"type\":\"Colored\",\"value\":\"Black\"},\"right\":{\"type\":\"Colored\",\"value\":\"Red\"}}}]}} "
   -- Security Rhox's "Spend only mana produced by Treasures to cast it this way".
   Spec.it s "a spend rule round-trips" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AlternativeCost.codec
       AlternativeCost.MkAlternativeCost
@@ -79,4 +79,4 @@ spec s = Spec.describe s "Parun.Codec.AlternativeCost" $ do
           AlternativeCost.spendOnly = Just (ManaSpecification.ProducedBy (Set.singleton (ProductionTag.Subtype Subtype.Treasure)))
         }
       " {\"cost\":{\"mana\":[]},\"spendOnly\":{\"type\":\"ProducedBy\",\"value\":[{\"Subtype\":\"Treasure\"}]}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s AlternativeCost.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AlternativeCost.codec

@@ -400,7 +400,7 @@ runedHaloBoard plains halo curse =
 --
 -- CAST rather than S.addPermanent, castChamber's reason: the choice happens only
 -- on the entry path (Event.runEntry), so a Halo placed straight onto the
--- battlefield has an empty chosenNames and protects from nothing.
+-- battlefield has empty ObjectChoices.names and protects from nothing.
 castHalo :: (Stack.HasCallStack) => CardName.CardName -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
 castHalo name gs oid =
   let answer :: Prompt.Prompt r -> r

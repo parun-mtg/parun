@@ -764,8 +764,7 @@ spellLine cardType supertypes subtypes =
 instantLine :: TypeLine.TypeLine
 instantLine = spellLine CardType.Instant Set.empty []
 
--- "You draw this many cards" -- the smallest payload an ability can carry, used
--- below only so that two abilities can be told apart by their effect.
+-- "You draw this many cards" -- the smallest payload an ability can carry.
 youDraw :: Integer -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
 youDraw n = Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Literal n) Nothing Nothing Nothing)
 
@@ -7732,8 +7731,9 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "no roll binds an other result it cannot name" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 608.2f, kept as a rule rather than as a card's default, in both
   -- directions. An action that can't be processed simultaneously makes its loop
-  -- owe ForEach.individually: a draw (CR 121.2) and a repeated read or mill (CR
-  -- 701.17a) of one library's top, rule 608.2f's own Soulfire Eruption example.
+  -- owe ForEach.individually: a draw (CR 121.2), a cast (CR 608.2g) and a
+  -- repeated read or mill (CR 701.17a) of one library's top, rule 608.2f's own
+  -- Soulfire Eruption example.
   -- The loop's own member's library is not one, each member's being another
   -- library.
   -- Every other action is processed for every member at once, so a loop saying
@@ -7751,6 +7751,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
           _ -> False
         sequentialAction loop effect = case effect of
           Effect.Draw {} -> True
+          Effect.OfferCast {} -> True
           Effect.MoveToZone move -> sharedLibrary loop (MoveToZone.ref move)
           Effect.Mill mill -> notTheMember loop (Mill.player mill)
           _ -> False
@@ -7803,6 +7804,31 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "no card writes either" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any (Foldable.any offends . loopsOf . surveyedResolutionEffects) . snd) pool)) []
     Spec.assertEqWith s "a doctored Possessed Portal offered to every opponent is caught" (fmap (offends . opponents) printed) [True]
     Spec.assertEqWith s "and one with a body for paying, one member at a time" (fmap (offends . branching) printed) [True]
+  -- Parun.Engine.Resolve.Common.poolFor makes a pass's damage, losses and counters
+  -- happen together, so what one member's part did is not known as its body
+  -- runs. A loop over numbers has no pool for damage.
+  Spec.it s "CR 608.2f no loop tallies what its members do together" $ do
+    ps <- S.allPrintings s corpus
+    brawl <- S.printingOf s registry "Alpha Brawl"
+    let bodyOf face =
+          Foldable.concatMap
+            ( \effect -> case effect of
+                Effect.ForEach loop | not (ForEach.individually loop) -> fmap ((,) False) (Foldable.toList (Children.loopBodies loop))
+                Effect.ForEachNumber loop | not (ForEachNumber.individually loop) -> fmap ((,) True) (Foldable.toList (ForEachNumber.body loop))
+                _ -> []
+            )
+            (cardResolutionEffects face)
+        unpooled numbered effect = case effect of
+          Effect.DealDamage {} -> numbered || Maybe.isNothing (Resolve.Common.poolFor effect)
+          Effect.LoseLife {} -> Maybe.isNothing (Resolve.Common.poolFor effect)
+          Effect.PutCounters put -> Maybe.isJust (PutCounters.totalAtMost put)
+          _ -> False
+        offends (numbered, effect) = Foldable.any (unpooled numbered) (effectWithNested effect)
+        printed = bodyOf (S.combinedFace brawl)
+        tallied (numbered, effect) = (numbered, case effect of Effect.DealDamage damage -> Effect.DealDamage damage {DealDamage.tally = Just (SlotName.MkSlotName (Text.pack "dealt"))}; _ -> effect)
+    Spec.assertEqWith s "no card writes one" (fmap (S.nameOf . Printing.card) (filter (anyFace (Foldable.any offends . bodyOf) . Printing.card) ps)) []
+    Spec.assertEqWith s "a doctored Alpha Brawl counting its damage is caught" (fmap (offends . tallied) printed) [True, True]
+    Spec.assertEqWith s "and one dealing it once for each number" (fmap (\(_, effect) -> offends (True, effect)) printed) [True, True]
   -- CR 101.4 / 608.2e: a loop over several players makes each choice for every
   -- member before it acts, but only a choice that is an instruction of its own
   -- (Parun.Engine.Children.choosesOnly). One made inside the action is made as
@@ -9959,6 +9985,21 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
           (cardResolutionEffects (S.combinedFace soulfireEruption))
       )
       [Zone.Exile]
+  -- cardCarrierEffects' two grant limbs, one Aura each: neither prints an effect
+  -- of its own, so the quoted ability's is all there is to find.
+  Spec.it s "CR 613.1f the sweep reaches a granted triggered ability's effect" $ do
+    sixthSense <- S.printingOf s registry "Sixth Sense"
+    Spec.assertEqWith s "the granted trigger's draw is swept" (cardCarrierEffects (S.combinedFace sixthSense)) [youDraw 1]
+  Spec.it s "CR 613.1f the sweep reaches a granted activated ability's effect" $ do
+    hermeticStudy <- S.printingOf s registry "Hermetic Study"
+    Spec.assertEqWith
+      s
+      "the granted activation's damage is swept"
+      ( do
+          Effect.DealDamage dealt <- cardCarrierEffects (S.combinedFace hermeticStudy)
+          fmap DamagePart.quantity (Foldable.toList (DealDamage.parts dealt))
+      )
+      [Quantity.Type.Literal 1]
   -- ONE sweep over the whole reserved set, replacing the five per-name
   -- cases this grew out of. Those five each filtered on
   -- Card.allTargetSlots, so they saw a card's spell modes and enchant slot

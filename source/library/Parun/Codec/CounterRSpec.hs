@@ -4,7 +4,7 @@ module Parun.Codec.CounterRSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CounterR as CounterR
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ControllerRelation as ControllerRelation
@@ -22,7 +22,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CounterR" $ do
   -- CR 614.16: Hardened Scales adds one more +1/+1 counter.
   Spec.it s "MkCounterR" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CounterR.codec
       ( CounterR.MkCounterR
@@ -43,7 +43,7 @@ spec s = Spec.describe s "Parun.Codec.CounterR" $ do
   -- CR 614.1a: Melira, the Living Cure -- one poison counter instead, and no
   -- more this turn.
   Spec.it s "Melira, the Living Cure (a player kind, exactly one, barred after)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CounterR.codec
       ( CounterR.MkCounterR
@@ -61,4 +61,4 @@ spec s = Spec.describe s "Parun.Codec.CounterR" $ do
           }
       )
       " {\"matching\":{\"subject\":{\"type\":\"ByAnything\"},\"onWhat\":{\"type\":\"Or\",\"value\":[]},\"onWho\":{\"type\":\"You\"},\"whichPlayerKind\":\"Poison\"},\"scaling\":{\"type\":\"Exactly\",\"value\":{\"type\":\"Literal\",\"value\":1}},\"barsAdditional\":true} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s CounterR.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CounterR.codec

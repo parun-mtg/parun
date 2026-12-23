@@ -5,7 +5,7 @@ module Parun.Codec.DamagePreventedSpec where
 import qualified Data.Map as Map
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.DamagePrevented as DamagePrevented
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CandidateId as CandidateId
 import qualified Parun.Types.DamagePrevented as DamagePrevented
@@ -26,7 +26,7 @@ spec s = Spec.describe s "Parun.Codec.DamagePrevented" $ do
   -- source, and each source's map a 'Common.multiset' ascending by recipient, so
   -- ToCreature precedes ToPlayer.
   Spec.it s "MkDamagePrevented, every key" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       DamagePrevented.codec
       ( DamagePrevented.MkDamagePrevented
@@ -53,4 +53,4 @@ spec s = Spec.describe s "Parun.Codec.DamagePrevented" $ do
           <> ",{\"key\":13,\"value\":[{\"key\":{\"type\":\"ToCreature\",\"value\":5},\"value\":1}"
           <> ",{\"key\":{\"type\":\"ToPlayer\",\"value\":0},\"value\":3}]}]} "
       )
-  Spec.it s "has a schema" $ Common.assertHasSchema s DamagePrevented.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s DamagePrevented.codec

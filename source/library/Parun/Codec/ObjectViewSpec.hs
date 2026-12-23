@@ -11,7 +11,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ObjectView as ObjectView
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
 import qualified Parun.Codec.TriggeredAbilitySourceSpec as TriggeredAbilitySourceSpec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityView as AbilityView
 import qualified Parun.Types.Acquisition as Acquisition
@@ -22,6 +22,7 @@ import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ModeIndex as ModeIndex
+import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectLink as ObjectLink
 import qualified Parun.Types.ObjectView as ObjectView
@@ -37,7 +38,7 @@ import qualified Parun.Types.TapState as TapState
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ObjectView" $ do
   Spec.it s "a seen object" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectView.codec
       (hidden {ObjectView.characteristics = Just ProjectedCharacteristicsSpec.testCharacteristics})
@@ -46,30 +47,30 @@ spec s = Spec.describe s "Parun.Codec.ObjectView" $ do
           <> ",\"face\":null,\"foretellCostReduction\":null,\"ability\":null,\"targets\":[]}"
       )
   Spec.it s "an ability on the stack" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectView.codec
       (hidden {ObjectView.ability = Just (AbilityView.MkAbilityView (Just (ObjectId.MkObjectId 5)) (StackedAbility.Triggered TriggeredAbilitySourceSpec.ability))})
       "{\"object\":7,\"owner\":0,\"controller\":1,\"tapped\":true,\"damage\":2,\"counters\":[],\"attachedTo\":null,\"characteristics\":null,\"face\":null,\"foretellCostReduction\":null,\"ability\":{\"source\":5,\"ability\":{\"type\":\"Triggered\",\"value\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}}},\"targets\":[]}"
   Spec.it s "a spell on the stack with a target" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectView.codec
       (hidden {ObjectView.targets = [Recipient.ToCreature (ObjectId.MkObjectId 3)]})
       "{\"object\":7,\"owner\":0,\"controller\":1,\"tapped\":true,\"damage\":2,\"counters\":[],\"attachedTo\":null,\"characteristics\":null,\"face\":null,\"foretellCostReduction\":null,\"ability\":null,\"targets\":[{\"type\":\"ToCreature\",\"value\":3}]}"
   Spec.it s "CR 700.2d a modal spell on the stack with a mode chosen twice" $
-    Common.assertCodec s ObjectView.codec hidden {ObjectView.modes = Seq.fromList (fmap ModeIndex.MkModeIndex [0, 2, 2])} (Common.withMembers hiddenJson "\"modes\":[0,2,2]")
+    CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.modes = Seq.fromList (fmap ModeIndex.MkModeIndex [0, 2, 2])} (CommonSpec.withMembers hiddenJson "\"modes\":[0,2,2]")
   -- CR 302.6: a creature that came under its controller's control this turn.
   Spec.it s "a summoning-sick creature" $
-    Common.assertCodec s ObjectView.codec hidden {ObjectView.summoningSick = True} (Common.withMembers hiddenJson "\"summoningSick\":true")
+    CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.summoningSick = True} (CommonSpec.withMembers hiddenJson "\"summoningSick\":true")
   Spec.it s "a hidden object" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectView.codec
       hidden
       hiddenJson
   Spec.it s "a face-down object its seat may look at" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectView.codec
       (hidden {ObjectView.face = Just ProjectedCharacteristicsSpec.testCharacteristics})
@@ -78,45 +79,48 @@ spec s = Spec.describe s "Parun.Codec.ObjectView" $ do
           <> ",\"foretellCostReduction\":null,\"ability\":null,\"targets\":[]}"
       )
   Spec.it s "a foretold card given a foretell cost" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectView.codec
       (hidden {ObjectView.foretellCostReduction = Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])})
       "{\"object\":7,\"owner\":0,\"controller\":1,\"tapped\":true,\"damage\":2,\"counters\":[],\"attachedTo\":null,\"characteristics\":null,\"face\":null,\"foretellCostReduction\":[{\"type\":\"Generic\",\"value\":2}],\"ability\":null,\"targets\":[]}"
   Spec.it s "an object with a secret choice" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectView.codec
       ( hidden
-          { ObjectView.chosenSubtype = Map.singleton Acquisition.Own (NonEmpty.singleton Subtype.Merfolk),
-            ObjectView.chosenPlayers = Map.singleton Acquisition.Own (Map.singleton PlayerChoice.SecretChooser (PlayerId.MkPlayerId 0))
+          { ObjectView.chosen =
+              ObjectChoices.empty
+                { ObjectChoices.subtype = Map.singleton Acquisition.Own (NonEmpty.singleton Subtype.Merfolk),
+                  ObjectChoices.players = Map.singleton Acquisition.Own (Map.singleton PlayerChoice.SecretChooser (PlayerId.MkPlayerId 0))
+                }
           }
       )
-      (Common.withMembers hiddenJson "\"chosenSubtype\":[{\"key\":{\"type\":\"Own\"},\"value\":[\"Merfolk\"]}],\"chosenPlayers\":[{\"key\":{\"type\":\"Own\"},\"value\":[{\"key\":{\"type\":\"SecretChooser\"},\"value\":0}]}]")
+      (CommonSpec.withMembers hiddenJson "\"chosenSubtype\":[{\"key\":{\"type\":\"Own\"},\"value\":[\"Merfolk\"]}],\"chosenPlayers\":[{\"key\":{\"type\":\"Own\"},\"value\":[{\"key\":{\"type\":\"SecretChooser\"},\"value\":0}]}]")
   -- CR 701.54b / 310.9 / 717.2b / 709.5c / 720.3b / 309.4.
   Spec.it s "a permanent's designations" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ObjectView.codec
       hidden {ObjectView.ringBearerFor = Just (PlayerId.MkPlayerId 1), ObjectView.protector = Just (PlayerId.MkPlayerId 0), ObjectView.classLevel = Just (ClassLevel.MkClassLevel 2), ObjectView.unlockedHalves = Set.singleton RoomHalf.LeftHalf, ObjectView.designations = Set.singleton Designation.Solved, ObjectView.ventureRoom = Just (RoomIndex.MkRoomIndex 3)}
-      (Common.withMembers hiddenJson "\"ringBearerFor\":1,\"protector\":0,\"classLevel\":2,\"unlockedHalves\":[\"LeftHalf\"],\"designations\":[\"Solved\"],\"ventureRoom\":3")
+      (CommonSpec.withMembers hiddenJson "\"ringBearerFor\":1,\"protector\":0,\"classLevel\":2,\"unlockedHalves\":[\"LeftHalf\"],\"designations\":[\"Solved\"],\"ventureRoom\":3")
   -- CR 716.3d: a card exiled as its Adventure resolved.
   Spec.it s "a card on an adventure" $
-    Common.assertCodec s ObjectView.codec hidden {ObjectView.onAdventure = True} (Common.withMembers hiddenJson "\"onAdventure\":true")
+    CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.onAdventure = True} (CommonSpec.withMembers hiddenJson "\"onAdventure\":true")
   Spec.it s "an object its own static abilities affect" $
-    Common.assertCodec s ObjectView.codec hidden {ObjectView.ownEffects = Just ProjectedCharacteristicsSpec.testCharacteristics} (Common.withMembers hiddenJson ("\"ownEffects\":" <> ProjectedCharacteristicsSpec.testCharacteristicsJson))
+    CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.ownEffects = Just ProjectedCharacteristicsSpec.testCharacteristics} (CommonSpec.withMembers hiddenJson ("\"ownEffects\":" <> ProjectedCharacteristicsSpec.testCharacteristicsJson))
   Spec.it s "CR 208.3 an uncrewed Vehicle's printed power and toughness" $
-    Common.assertCodec s ObjectView.codec hidden {ObjectView.printedPowerToughness = Just (7, 11)} (Common.withMembers hiddenJson "\"printedPowerToughness\":[7,11]")
+    CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.printedPowerToughness = Just (7, 11)} (CommonSpec.withMembers hiddenJson "\"printedPowerToughness\":[7,11]")
   -- CR 731.2 / 708.5: a card merged under it and a face-down one the seat may not look at.
   Spec.it s "a merged permanent" $
-    Common.assertCodec s ObjectView.codec hidden {ObjectView.merged = Seq.fromList [Just (CardName.MkCardName (Text.pack "Silent Arbiter")), Nothing]} (Common.withMembers hiddenJson "\"merged\":[\"Silent Arbiter\",null]")
+    CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.merged = Seq.fromList [Just (CardName.MkCardName (Text.pack "Silent Arbiter")), Nothing]} (CommonSpec.withMembers hiddenJson "\"merged\":[\"Silent Arbiter\",null]")
   Spec.it s "CR 707.2 a permanent a copy effect changed" $
-    Common.assertCodec s ObjectView.codec hidden {ObjectView.beneathCopy = Just (CardName.MkCardName (Text.pack "Shore Leave Planet"))} (Common.withMembers hiddenJson "\"beneathCopy\":\"Shore Leave Planet\"")
+    CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.beneathCopy = Just (CardName.MkCardName (Text.pack "Shore Leave Planet"))} (CommonSpec.withMembers hiddenJson "\"beneathCopy\":\"Shore Leave Planet\"")
   Spec.it s "CR 607.2a a card exiled with a permanent" $
-    Common.assertCodec s ObjectView.codec hidden {ObjectView.links = Seq.singleton (ObjectLink.ExiledWith (ObjectId.MkObjectId 3))} (Common.withMembers hiddenJson "\"links\":[{\"type\":\"ExiledWith\",\"value\":3}]")
+    CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.links = Seq.singleton (ObjectLink.ExiledWith (ObjectId.MkObjectId 3))} (CommonSpec.withMembers hiddenJson "\"links\":[{\"type\":\"ExiledWith\",\"value\":3}]")
   Spec.it s "CR 903.8 a commander's tax" $
-    Common.assertCodec s ObjectView.codec hidden {ObjectView.commanderTax = Just (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 4])) [])} (Common.withMembers hiddenJson "\"commanderTax\":{\"mana\":[{\"type\":\"Generic\",\"value\":4}]}")
-  Spec.it s "has a schema" $ Common.assertHasSchema s ObjectView.codec
+    CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.commanderTax = Just (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 4])) [])} (CommonSpec.withMembers hiddenJson "\"commanderTax\":{\"mana\":[{\"type\":\"Generic\",\"value\":4}]}")
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ObjectView.codec
 
 -- Tapped and damaged, so neither status key encodes a default.
 hidden :: ObjectView.ObjectView
@@ -148,15 +152,7 @@ hidden =
       ObjectView.designations = Set.empty,
       ObjectView.onAdventure = False,
       ObjectView.ventureRoom = Nothing,
-      ObjectView.chosenColors = Map.empty,
-      ObjectView.chosenColorless = Map.empty,
-      ObjectView.chosenSubtype = Map.empty,
-      ObjectView.chosenCardType = Map.empty,
-      ObjectView.chosenNames = Map.empty,
-      ObjectView.chosenPlayers = Map.empty,
-      ObjectView.chosenNumber = Map.empty,
-      ObjectView.chosenNumberBy = Map.empty,
-      ObjectView.chosenObjects = Map.empty,
+      ObjectView.chosen = ObjectChoices.empty,
       ObjectView.commanderTax = Nothing
     }
 

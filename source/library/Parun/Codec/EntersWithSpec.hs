@@ -10,6 +10,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.EntersWith as EntersWith
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.EntersWith as EntersWith
@@ -27,7 +28,7 @@ spec s = Spec.describe s "Parun.Codec.EntersWith" $ do
   -- CR 614.1c, Faerie Squadron's "it enters with two +1/+1 counters on it and
   -- with flying" -- one sentence, one row.
   Spec.it s "counters and keywords" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntersWith.codec Common.text)
       (EntersWith.MkEntersWith (Just (WithCounters.one CounterKind.PlusOnePlusOne (Quantity.Literal 2))) (Set.singleton Keyword.Flying) Seq.empty Set.empty)
@@ -35,7 +36,7 @@ spec s = Spec.describe s "Parun.Codec.EntersWith" $ do
   -- CR 614.1c naming a keyword alone, which is the clause with its counter half
   -- unprinted.
   Spec.it s "keywords alone, the counters key omitted" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntersWith.codec Common.text)
       (EntersWith.MkEntersWith Nothing (Set.singleton Keyword.Haste) Seq.empty Set.empty)
@@ -43,7 +44,7 @@ spec s = Spec.describe s "Parun.Codec.EntersWith" $ do
   -- CR 614.1c, Degavolver's "it enters with two +1/+1 counters on it and with
   -- 'Pay 3 life: Regenerate this creature.'" -- a quoted ability, no keyword.
   Spec.it s "counters and a quoted ability, the keywords key omitted" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntersWith.codec Common.text)
       (EntersWith.MkEntersWith (Just (WithCounters.one CounterKind.PlusOnePlusOne (Quantity.Literal 2))) Set.empty (Seq.singleton (Text.pack "quoted")) Set.empty)
@@ -51,7 +52,7 @@ spec s = Spec.describe s "Parun.Codec.EntersWith" $ do
   -- CR 614.1c / 205.1b, Master Biomancer's "enters with ... +1/+1 counters on
   -- it ... and as a Mutant in addition to its other types".
   Spec.it s "counters and a creature type" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntersWith.codec Common.text)
       (EntersWith.MkEntersWith (Just (WithCounters.one CounterKind.PlusOnePlusOne (Quantity.Literal 2))) Set.empty Seq.empty (Set.singleton Subtype.Mutant))
@@ -71,4 +72,4 @@ spec s = Spec.describe s "Parun.Codec.EntersWith" $ do
       s
       (Either.isLeft (Codec.decode (EntersWith.codec Common.text) =<< Common.parse (Text.pack "{\"creatureTypes\":[\"Forest\"]}")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ Common.assertHasSchema s (EntersWith.codec Common.text)
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (EntersWith.codec Common.text)

@@ -6,7 +6,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.Reinforce as Reinforce
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.Keyword as Keyword
@@ -23,7 +23,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Reinforce" $ do
   -- CR 702.77a: "Reinforce 2--{1}". The amount and the cost are independent halves of the printing.
   Spec.it s "MkReinforce" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Reinforce.MkReinforce
@@ -35,7 +35,7 @@ spec s = Spec.describe s "Parun.Codec.Reinforce" $ do
   -- Swell of Courage's "Reinforce X--{X}{W}{W}": no amount key, read as the X
   -- announced with the cost.
   Spec.it s "MkReinforce with X" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Reinforce.MkReinforce
@@ -44,4 +44,4 @@ spec s = Spec.describe s "Parun.Codec.Reinforce" $ do
           }
       )
       " {\"cost\":{\"mana\":[{\"type\":\"Variable\"}]}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

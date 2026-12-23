@@ -8,6 +8,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PreventNextDamage as PreventNextDamage
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.DamageKind as DamageKind
@@ -32,7 +33,7 @@ spec s = Spec.describe s "Parun.Codec.PreventNextDamage" $ do
   -- CR 615.7's shield naming no kind and carrying no CR 615.5 clause, which is
   -- Mending Hands: both optional keys are elided rather than written out.
   Spec.it s "MkPreventNextDamage, kind and riders elided" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( PreventNextDamage.MkPreventNextDamage
@@ -51,7 +52,7 @@ spec s = Spec.describe s "Parun.Codec.PreventNextDamage" $ do
   -- Decorated Griffin's "combat" and Test of Faith's CR 615.5 additional effect,
   -- together.
   Spec.it s "MkPreventNextDamage, kind and riders written" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( PreventNextDamage.MkPreventNextDamage
@@ -72,7 +73,7 @@ spec s = Spec.describe s "Parun.Codec.PreventNextDamage" $ do
   -- the chosen source must have. Elided and present-but-trivial are different
   -- shields, so the round trip has to keep them apart.
   Spec.it s "MkPreventNextDamage, CR 609.7a's chosen source" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( PreventNextDamage.MkPreventNextDamage
@@ -93,7 +94,7 @@ spec s = Spec.describe s "Parun.Codec.PreventNextDamage" $ do
   -- halves are written and "ref" is absent -- the shape that decodes to one
   -- shared CR 615.7 pool instead of one shield per recipient.
   Spec.it s "MkPreventNextDamage, a described recipient side and no ref" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( PreventNextDamage.MkPreventNextDamage
@@ -109,4 +110,4 @@ spec s = Spec.describe s "Parun.Codec.PreventNextDamage" $ do
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"whatRecipient\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}},\"whoRecipient\":\"You\",\"quantity\":{\"type\":\"Literal\",\"value\":3}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

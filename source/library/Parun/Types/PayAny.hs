@@ -16,7 +16,7 @@ data PayAny = MkPayAny
     slot :: SlotName.SlotName,
     -- | CR 607.2d: whether another ability of the source refers to the amount
     -- (Maralen of the Mornsong Avatar's "the amount of life paid with"), which
-    -- is then written to Object.chosenNumber for Quantity.ChosenNumber to read.
+    -- is then written to ObjectChoices.number for Quantity.ChosenNumber to read.
     linked :: Bool,
     -- | The ONE player who pays and names the amount: CR 109.5's "you" by
     -- default, the member of a CR 608.2f loop over the players for Plague of

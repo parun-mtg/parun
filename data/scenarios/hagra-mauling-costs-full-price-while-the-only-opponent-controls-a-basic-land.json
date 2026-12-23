@@ -137,7 +137,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 601.2f / 118.7: Hagra Mauling costs {1} less to cast only while no opponent controls a basic land",
+  "description": "CR 601.2f / 118.7: Hagra Mauling costs full price while its caster's only opponent controls a basic land",
   "note": "While bob controls a Forest the Mauling costs four, so three mana is refused; once Stone Rain destroys the Forest it costs three.",
   "timeline": [
     {

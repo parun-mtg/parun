@@ -5,7 +5,7 @@ module Parun.Codec.MoveCountersSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.MoveCounters as MoveCounters
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.CardType as CardType
@@ -24,7 +24,7 @@ spec s = Spec.describe s "Parun.Codec.MoveCounters" $ do
   -- names no kind, moves one and is not looked back at, so both defaults hold and
   -- this is the wire form data/cards/agents-toolkit.json writes.
   Spec.it s "MkMoveCounters, no kind named" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       MoveCounters.codec
       ( MoveCounters.MkMoveCounters
@@ -37,7 +37,7 @@ spec s = Spec.describe s "Parun.Codec.MoveCounters" $ do
       " {\"from\":{\"type\":\"InSlot\",\"value\":\"self\"},\"to\":{\"type\":\"InSlot\",\"value\":\"became\"}} "
   -- Explorer's Cache's "move a +1/+1 counter" names one.
   Spec.it s "MkMoveCounters, a named kind" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       MoveCounters.codec
       ( MoveCounters.MkMoveCounters
@@ -52,7 +52,7 @@ spec s = Spec.describe s "Parun.Codec.MoveCounters" $ do
   -- every kind crosses. This is the wire form data/cards/fate-transfer.json
   -- writes.
   Spec.it s "MkMoveCounters, every kind" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       MoveCounters.codec
       ( MoveCounters.MkMoveCounters
@@ -68,7 +68,7 @@ spec s = Spec.describe s "Parun.Codec.MoveCounters" $ do
   -- object a slot names, and `slot` is where what actually moved is written back.
   -- This is the wire form data/cards/black-panther-wakandan-king.json writes.
   Spec.it s "MkMoveCounters, a whole tally moved and counted" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       MoveCounters.codec
       ( MoveCounters.MkMoveCounters
@@ -95,7 +95,7 @@ spec s = Spec.describe s "Parun.Codec.MoveCounters" $ do
   -- -- Arm.tagged forces a constructor's tag and not its arm, and an unarmed tag
   -- encodes as {}.
   Spec.it s "MkMoveCounters, a whole tally off a group" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       MoveCounters.codec
       ( MoveCounters.MkMoveCounters
@@ -111,7 +111,7 @@ spec s = Spec.describe s "Parun.Codec.MoveCounters" $ do
   -- which is the case that forces the destination to be an ObjectRef rather than
   -- a slot. This is the wire form data/cards/forgotten-ancient.json writes.
   Spec.it s "MkMoveCounters, a group of destinations" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       MoveCounters.codec
       ( MoveCounters.MkMoveCounters
@@ -122,4 +122,4 @@ spec s = Spec.describe s "Parun.Codec.MoveCounters" $ do
           }
       )
       " {\"from\":{\"type\":\"InSlot\",\"value\":\"self\"},\"kinds\":{\"type\":\"AnyNumberOfKind\",\"value\":{\"type\":\"PlusOnePlusOne\"}},\"to\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"And\",\"value\":[{\"type\":\"HasCardType\",\"value\":\"Creature\"},{\"type\":\"Not\",\"value\":{\"type\":\"IsSource\"}}]}}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s MoveCounters.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s MoveCounters.codec

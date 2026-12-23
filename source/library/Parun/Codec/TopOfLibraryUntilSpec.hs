@@ -8,6 +8,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TopOfLibraryUntil as TopOfLibraryUntil
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Filter as Filter
@@ -24,7 +25,7 @@ spec s = Spec.describe s "Parun.Codec.TopOfLibraryUntil" $ do
   -- Treasure Hunt's "until you reveal a nonland card": one match, written as a
   -- literal.
   Spec.it s "MkTopOfLibraryUntil, all three keys" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TopOfLibraryUntil.codec
       ( TopOfLibraryUntil.MkTopOfLibraryUntil
@@ -40,7 +41,7 @@ spec s = Spec.describe s "Parun.Codec.TopOfLibraryUntil" $ do
   -- Open the Way's "until you reveal X land cards": the count is CR 601.2b's
   -- announced X, read from the slot casting filled.
   Spec.it s "MkTopOfLibraryUntil carries the announced X Open the Way needs" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TopOfLibraryUntil.codec
       ( TopOfLibraryUntil.MkTopOfLibraryUntil
@@ -56,7 +57,7 @@ spec s = Spec.describe s "Parun.Codec.TopOfLibraryUntil" $ do
   -- Improvisation Capstone's "until you exile cards with total mana value 4 or
   -- greater": every card matches and weighs its mana value.
   Spec.it s "MkTopOfLibraryUntil carries the weight Improvisation Capstone needs" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TopOfLibraryUntil.codec
       ( TopOfLibraryUntil.MkTopOfLibraryUntil
@@ -72,7 +73,7 @@ spec s = Spec.describe s "Parun.Codec.TopOfLibraryUntil" $ do
   -- Thought Dissector's "until an artifact card or X cards are revealed,
   -- whichever comes first": the cap in cards beside the one match.
   Spec.it s "MkTopOfLibraryUntil carries the cap Thought Dissector needs" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TopOfLibraryUntil.codec
       ( TopOfLibraryUntil.MkTopOfLibraryUntil
@@ -100,7 +101,7 @@ spec s = Spec.describe s "Parun.Codec.TopOfLibraryUntil" $ do
       "expected a decode failure"
   -- The Fertile Lands of Saulvinia's "until you reveal a plane card" (CR 901.3).
   Spec.it s "MkTopOfLibraryUntil, a side deck" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TopOfLibraryUntil.codec
       ( TopOfLibraryUntil.MkTopOfLibraryUntil
@@ -113,4 +114,4 @@ spec s = Spec.describe s "Parun.Codec.TopOfLibraryUntil" $ do
           }
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Plane\"},\"count\":{\"type\":\"Literal\",\"value\":1},\"deck\":\"Planar\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s TopOfLibraryUntil.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s TopOfLibraryUntil.codec

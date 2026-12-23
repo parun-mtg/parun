@@ -12,7 +12,7 @@ import qualified Parun.Codec.ActivatedAbilitySourceSpec as ActivatedAbilitySourc
 import qualified Parun.Codec.Object as Object
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
 import qualified Parun.Codec.TriggeredAbilitySourceSpec as TriggeredAbilitySourceSpec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Binding as Binding
@@ -49,6 +49,7 @@ import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PermissionCost as PermissionCost
 import qualified Parun.Types.PermissionVerb as PermissionVerb
@@ -85,7 +86,7 @@ spec s = Spec.describe s "Parun.Codec.Object" $ do
   -- back to 'Fields.required' reappears here. `plotted` is absent against the
   -- Just 0 below, which CR 702.170a makes two different cards rather than one.
   Spec.it s "a card in a hand" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Object.codec
       (Object.new (PlayerId.MkPlayerId 1) (Source.OfCard (PrintingId.MkPrintingId 2)) Zone.Hand (Timestamp.MkTimestamp 3))
@@ -105,7 +106,7 @@ spec s = Spec.describe s "Parun.Codec.Object" $ do
   -- zero would lose it, which the field's own absent-means-zero convention
   -- (Parun.Types.Object) would make look harmless.
   Spec.it s "a permanent carrying every axis at once" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Object.codec
       Object.MkObject
@@ -151,15 +152,18 @@ spec s = Spec.describe s "Parun.Codec.Object" $ do
               ],
           Object.counterTimestamps = Map.singleton CounterKind.PlusOnePlusOne (Timestamp.MkTimestamp 7),
           Object.attachedTo = Just (Recipient.ToCreature (ObjectId.MkObjectId 8)),
-          Object.chosenColors = Map.singleton Acquisition.Own (Set.singleton Color.Red),
-          Object.chosenColorless = Map.empty,
-          Object.chosenSubtype = Map.singleton (Acquisition.Copied (Timestamp.MkTimestamp 43)) (Subtype.Goblin :| [Subtype.Elf]),
-          Object.chosenCardType = Map.singleton Acquisition.Own (CardType.Creature :| [CardType.Land]),
-          Object.chosenNumber = Map.singleton Acquisition.Own (5 :| [7]),
-          Object.chosenNumberBy = Map.singleton Acquisition.Own (Map.singleton (PlayerId.MkPlayerId 3) 2),
-          Object.chosenObjects = Map.singleton Acquisition.Own (Set.singleton (ObjectId.MkObjectId 11)),
-          Object.chosenNames = Map.singleton Acquisition.Own (Map.singleton (PlayerId.MkPlayerId 29) (Set.singleton (CardName.MkCardName (Text.pack "Mountain")))),
-          Object.chosenPlayers = Map.singleton Acquisition.Own (Map.fromList [(PlayerChoice.ChosenPlayer ChoiceOrdinal.First, PlayerId.MkPlayerId 9), (PlayerChoice.Promised Gift.Card (KeywordInstance.Granted (ObjectId.MkObjectId 4) (Timestamp.MkTimestamp 6) 2), PlayerId.MkPlayerId 10)]),
+          Object.chosen =
+            ObjectChoices.MkObjectChoices
+              { ObjectChoices.colors = Map.singleton Acquisition.Own (Set.singleton Color.Red),
+                ObjectChoices.colorless = Map.empty,
+                ObjectChoices.subtype = Map.singleton (Acquisition.Copied (Timestamp.MkTimestamp 43)) (Subtype.Goblin :| [Subtype.Elf]),
+                ObjectChoices.cardType = Map.singleton Acquisition.Own (CardType.Creature :| [CardType.Land]),
+                ObjectChoices.number = Map.singleton Acquisition.Own (5 :| [7]),
+                ObjectChoices.numberBy = Map.singleton Acquisition.Own (Map.singleton (PlayerId.MkPlayerId 3) 2),
+                ObjectChoices.objects = Map.singleton Acquisition.Own (Set.singleton (ObjectId.MkObjectId 11)),
+                ObjectChoices.names = Map.singleton Acquisition.Own (Map.singleton (PlayerId.MkPlayerId 29) (Set.singleton (CardName.MkCardName (Text.pack "Mountain")))),
+                ObjectChoices.players = Map.singleton Acquisition.Own (Map.fromList [(PlayerChoice.ChosenPlayer ChoiceOrdinal.First, PlayerId.MkPlayerId 9), (PlayerChoice.Promised Gift.Card (KeywordInstance.Granted (ObjectId.MkObjectId 4) (Timestamp.MkTimestamp 6) 2), PlayerId.MkPlayerId 10)])
+              },
           Object.timestamp = Timestamp.MkTimestamp 10,
           Object.face = Just (CardName.MkCardName (Text.pack "Delver of Secrets")),
           Object.turnedOverAt = Just (Timestamp.MkTimestamp 11),
@@ -315,4 +319,4 @@ spec s = Spec.describe s "Parun.Codec.Object" $ do
           <> ",{\"key\":{\"type\":\"Triggered\",\"value\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}},\"value\":{\"2\":3}}]} "
       )
   Spec.it s "has a schema" $
-    Common.assertHasSchema s Object.codec
+    CommonSpec.assertHasSchema s Object.codec

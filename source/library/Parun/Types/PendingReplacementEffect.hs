@@ -57,8 +57,9 @@ data PendingReplacementEffect = MkPendingReplacementEffect
     -- (Parun.Engine.Resolve.Effect.runDamageRewriteEffect). See
     -- docs/decisions/which-spell-or-ability-causes-a-gain-or-a-draw-a-replacement-substitutes.md.
     replaced :: Maybe Cause.Cause,
-    -- | CR 614.6: the replaced event's amount, read as Binding.eventAmount while
-    -- the effects run (Soul-Scar Mage's "that many"); Nothing where the queuer
+    -- | CR 614.6: the replaced event's amount, all of what a damage row's run
+    -- covers (Parun.Engine.Replacement.joinInsteads), read as
+    -- Binding.eventAmount while the effects run (Soul-Scar Mage's "that many"); Nothing where the queuer
     -- supplies none.
     amount :: Maybe Natural.Natural,
     -- | CR 614.5: the rows that had their opportunity at the replaced event,

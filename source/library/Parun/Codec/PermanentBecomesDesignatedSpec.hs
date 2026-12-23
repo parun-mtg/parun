@@ -4,7 +4,7 @@ module Parun.Codec.PermanentBecomesDesignatedSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PermanentBecomesDesignated as PermanentBecomesDesignated
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Designation as Designation
@@ -16,7 +16,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PermanentBecomesDesignated" $ do
   Spec.it s "MkPermanentBecomesDesignated, Renowned over a controlled set" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PermanentBecomesDesignated.codec
       ( PermanentBecomesDesignated.MkPermanentBecomesDesignated
@@ -27,7 +27,7 @@ spec s = Spec.describe s "Parun.Codec.PermanentBecomesDesignated" $ do
       " {\"designation\":\"Renowned\",\"filter\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}}} "
   -- The other designation, over the source itself.
   Spec.it s "MkPermanentBecomesDesignated, Monstrous over the source" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PermanentBecomesDesignated.codec
       ( PermanentBecomesDesignated.MkPermanentBecomesDesignated
@@ -36,4 +36,4 @@ spec s = Spec.describe s "Parun.Codec.PermanentBecomesDesignated" $ do
           }
       )
       " {\"designation\":\"Monstrous\",\"filter\":{\"type\":\"IsSource\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s PermanentBecomesDesignated.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PermanentBecomesDesignated.codec

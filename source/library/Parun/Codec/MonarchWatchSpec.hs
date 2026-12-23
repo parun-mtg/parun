@@ -4,7 +4,7 @@ module Parun.Codec.MonarchWatchSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.MonarchWatch as MonarchWatch
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.MonarchWatch as MonarchWatch
@@ -14,7 +14,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.MonarchWatch" $ do
   -- CR 726: the watch is armed and nothing has happened yet.
   Spec.it s "a watch nothing has satisfied" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       MonarchWatch.codec
       MonarchWatch.MkMonarchWatch
@@ -26,7 +26,7 @@ spec s = Spec.describe s "Parun.Codec.MonarchWatch" $ do
   -- opponent and back inside one resolution still frees the prisoner (#208), so
   -- a state written between the crowning and the settle has to carry the true.
   Spec.it s "a watch an opponent's crowning has satisfied" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       MonarchWatch.codec
       MonarchWatch.MkMonarchWatch
@@ -35,4 +35,4 @@ spec s = Spec.describe s "Parun.Codec.MonarchWatch" $ do
         }
       " {\"controller\":2,\"due\":7} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s MonarchWatch.codec
+    CommonSpec.assertHasSchema s MonarchWatch.codec

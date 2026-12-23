@@ -4,7 +4,7 @@ module Parun.Codec.CantSearchLibrariesSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CantSearchLibraries as CantSearchLibraries
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CantSearchLibraries as CantSearchLibraries
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -15,7 +15,7 @@ spec s = Spec.describe s "Parun.Codec.CantSearchLibraries" $ do
   -- Leonin Arbiter's unqualified "players can't search libraries": no library
   -- narrowed and no cause narrowed.
   Spec.it s "MkCantSearchLibraries unqualified" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CantSearchLibraries.codec
       CantSearchLibraries.MkCantSearchLibraries
@@ -25,7 +25,7 @@ spec s = Spec.describe s "Parun.Codec.CantSearchLibraries" $ do
       " {\"library\":{\"type\":\"AnyPlayer\"},\"cause\":{\"type\":\"AnyPlayer\"}} "
   -- Ashiok, Dream Render: both axes narrowed to the prohibited player.
   Spec.it s "MkCantSearchLibraries narrowed on both axes" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CantSearchLibraries.codec
       CantSearchLibraries.MkCantSearchLibraries
@@ -37,7 +37,7 @@ spec s = Spec.describe s "Parun.Codec.CantSearchLibraries" $ do
   -- value, so neither tells a swapped pair apart. This one does: no printing
   -- narrows the axes differently, and the case exists to pin which key is which.
   Spec.it s "MkCantSearchLibraries narrowed differently on each axis" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CantSearchLibraries.codec
       CantSearchLibraries.MkCantSearchLibraries
@@ -45,4 +45,4 @@ spec s = Spec.describe s "Parun.Codec.CantSearchLibraries" $ do
           CantSearchLibraries.cause = PlayerScope.Related PlayerRelation.Opponent
         }
       " {\"library\":{\"type\":\"You\"},\"cause\":{\"type\":\"Opponent\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s CantSearchLibraries.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CantSearchLibraries.codec

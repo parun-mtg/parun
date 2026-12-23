@@ -102,7 +102,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 608.2h, 611.2d: Teyo's last ability activated again with the other direction leaves the first effect its own",
-  "note": "docs/decisions/whether-teyos-second-choice-of-direction-moves-the-first-effect.md. The Chain Veil lets alice choose left and then right; the two effects name bob and carol, so her Goblin Piker can attack neither.",
+  "note": "The Chain Veil lets alice choose left and then right; the two effects name bob and carol, so her Goblin Piker can attack neither.",
   "timeline": [
     {
       "do": {

@@ -11,6 +11,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.GrantedAbility as GrantedAbility
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
@@ -76,7 +77,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.GrantedAbility" $ do
   -- Presence of Gond's "{T}: ..." reduced to its cost.
   Spec.it s "Activated" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( GrantedAbility.Activated
@@ -99,7 +100,7 @@ spec s = Spec.describe s "Parun.Codec.GrantedAbility" $ do
   -- Sixth Sense's "Whenever this creature deals combat damage to a player, ..."
   -- reduced to its condition.
   Spec.it s "Triggered" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( GrantedAbility.Triggered
@@ -119,7 +120,7 @@ spec s = Spec.describe s "Parun.Codec.GrantedAbility" $ do
   -- Streetwise Negotiator's "This creature assigns combat damage equal to its
   -- toughness rather than its power", as backup hands it over.
   Spec.it s "Static" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( GrantedAbility.Static
@@ -137,7 +138,7 @@ spec s = Spec.describe s "Parun.Codec.GrantedAbility" $ do
   -- Chomping Kavu's "This creature can't be blocked by creatures with power 2
   -- or less", as backup hands it over.
   Spec.it s "Rules" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( GrantedAbility.Rules
@@ -149,14 +150,14 @@ spec s = Spec.describe s "Parun.Codec.GrantedAbility" $ do
       " {\"type\":\"Rules\",\"value\":{\"combatRestrictions\":[{\"type\":\"CantBeBlockedBy\",\"value\":{\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}},\"blockers\":{\"type\":\"Measures\",\"value\":{\"measure\":\"Power\",\"comparison\":\"AtMost\",\"operand\":{\"type\":\"Literal\",\"value\":2}}}}}]}} "
   -- CR 613.11: Nerd Rage's "You have no maximum hand size".
   Spec.it s "Player" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (GrantedAbility.Player (PlayerStaticAbility.MkPlayerStaticAbility (PlayerScope.Related PlayerRelation.You) Nothing Set.empty Nothing PlayerEffect.NoMaximumHandSize))
       " {\"type\":\"Player\",\"value\":{\"scope\":{\"type\":\"You\"},\"effect\":{\"type\":\"NoMaximumHandSize\"}}} "
   -- CR 601.2f: Richlau, Headmaster's "This spell costs {1} less to cast".
   Spec.it s "SelfCostReduction" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (GrantedAbility.SelfCostReduction (CostReduction.MkCostReduction (ManaCost.MkManaCost [ManaSymbol.Generic 1]) [] (Quantity.Literal 1) Nothing Nothing False CostDirection.Less))
@@ -164,7 +165,7 @@ spec s = Spec.describe s "Parun.Codec.GrantedAbility" $ do
   -- CR 118.9: Mine Security's "You may pay {0} rather than pay this spell's
   -- mana cost".
   Spec.it s "SelfAlternativeCost" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (GrantedAbility.SelfAlternativeCost (AlternativeCost.MkAlternativeCost Nothing (Cost.MkCost (Just (ManaCost.MkManaCost [])) []) Nothing))
@@ -172,9 +173,9 @@ spec s = Spec.describe s "Parun.Codec.GrantedAbility" $ do
   -- CR 609.4b: Tome of the Infinite's "You may spend mana as though it were mana
   -- of any color to cast this spell", one color shown.
   Spec.it s "SelfSpendManaAsThough" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       (GrantedAbility.SelfSpendManaAsThough (SpendManaAsThough.MkSpendManaAsThough ManaFilter.Any (Set.singleton (ManaType.Colored Color.Red)) False SpendScope.EveryPayment False))
       " {\"type\":\"SelfSpendManaAsThough\",\"value\":{\"which\":{\"type\":\"Any\"},\"asThough\":[{\"type\":\"Colored\",\"value\":\"Red\"}],\"only\":false}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

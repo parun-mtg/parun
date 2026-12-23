@@ -161,7 +161,6 @@ data PromptKind
   | ChoosePlayer
   | ChooseActivePlayer
   | OrderTriggers
-  | OrderDamage
   | AllocateDamage
   | ChooseReplacement
   | ChooseSacrifices
@@ -181,7 +180,6 @@ data PromptKind
   | ChoosePlayPermission
   | ChooseHeldPermission
   | OrderCostComponents
-  | OrderCombatTolls
   | OrderComponentCards
   | ChooseStickerKeeper
   | ChooseTokenKind

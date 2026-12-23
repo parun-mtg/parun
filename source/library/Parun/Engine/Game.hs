@@ -119,6 +119,7 @@ import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.Noted as Noted
 import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PastTurn as PastTurn
 import qualified Parun.Types.PermanentActed as PermanentActed
@@ -655,7 +656,7 @@ blankScratch =
       Scratch.actionTops = Nothing,
       Scratch.loopPicks = Nothing,
       Scratch.choosingLoops = Set.empty,
-      Scratch.pooledLosses = Nothing,
+      Scratch.loopPool = Nothing,
       Scratch.throwing = Nothing,
       Scratch.rethrowRequested = False,
       Scratch.thrownBeside = Seq.empty,
@@ -767,10 +768,8 @@ isNontraditional card =
 -- "for each" groups (Parun.Engine.Resolve), CR 601.2h's cost components and the
 -- combat tolls beside them (Parun.Engine.Cost), and the arrangement of a melded
 -- permanent's component cards and CR 401.4 / 404.3's arrivals
--- (Parun.Engine.Event.Core). Not every ordering prompt:
--- Prompt.OrderDamage spells this body out inline in
--- Parun.Engine.Replacement.askOne, and Prompt.Shuffle -- the sibling branch of the
--- CR 401.4 site named above -- answers with object ids and goes through
+-- (Parun.Engine.Event.Core). Not every ordering prompt: Prompt.Shuffle -- the
+-- sibling branch of the CR 401.4 site named above -- answers with object ids and goes through
 -- honourShuffle instead.
 permute :: [a] -> [Natural.Type.Natural] -> [a]
 permute xs order =
@@ -1263,7 +1262,7 @@ attackTargetWithLastKnown oid gs = Monad.join (liveOrLastKnown (const (attackTar
 -- The fallback is proved by the Kindred Boon scenario in data/scenarios/activate
 -- and Conundrum Sphinx's CR 608.2h scenario under data/scenarios.
 choiceWithLastKnown :: Chosen.Chosen a -> Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> Maybe a
-choiceWithLastKnown field acquisition oid gs = Map.lookup acquisition =<< liveOrLastKnown (objectChoices field) (lastKnownChoices field) oid gs
+choiceWithLastKnown field acquisition oid gs = Map.lookup acquisition =<< liveOrLastKnown (choicesIn field . Object.chosen) (choicesIn field . LastKnown.chosen) oid gs
 
 -- | CR 607.1: the players slot `target` of `oid`'s triggered ability `ability`,
 -- acquired as `acquisition`, targets: each instance still on the stack, live,
@@ -1299,7 +1298,7 @@ playersTargeted gs =
 -- source. Nothing for an id naming no object, and for a choice those abilities
 -- never made (CR 607.5a).
 currentChoice :: Chosen.Chosen a -> ObjectId.ObjectId -> GameState.GameState -> Maybe a
-currentChoice field oid gs = Map.lookup (acquisitionOf oid gs) . objectChoices field =<< lookupObject oid gs
+currentChoice field oid gs = Map.lookup (acquisitionOf oid gs) . choicesIn field . Object.chosen =<< lookupObject oid gs
 
 -- | CR 607.2d: "the chosen player" of this object's current abilities
 -- (PlayerChoice.ChosenPlayer), its first, Nothing where it chose nobody.
@@ -1317,8 +1316,8 @@ chosenPlayersAmong choices = Set.fromList (Maybe.mapMaybe (\ordinal -> Map.looku
 -- read back.
 recordChoice :: Chosen.Chosen a -> Acquisition.Acquisition -> (Maybe a -> Maybe a) -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 recordChoice field acquisition change =
-  let changed = Map.alter change acquisition
-   in overLiveOrLastKnown (overObjectChoices field changed) (overLastKnownChoices field changed)
+  let changed = overChoicesIn field (Map.alter change acquisition)
+   in overLiveOrLastKnown (\o -> o {Object.chosen = changed (Object.chosen o)}) (\lk -> lk {LastKnown.chosen = changed (LastKnown.chosen lk)})
 
 -- | CR 607.2d: the choice `field` holds on `oid` for the abilities acquired as
 -- `acquisition`, put back as `before` held it: the end of a choice that was
@@ -1340,65 +1339,39 @@ handChoices acquisition from to gs =
 -- copy of `o` that reads its choices as `to`.
 rekeyChoices :: Acquisition.Acquisition -> Acquisition.Acquisition -> Object.Object -> Object.Object
 rekeyChoices from to =
-  let rekey :: Chosen.Chosen a -> Object.Object -> Object.Object
-      rekey field = overObjectChoices field (maybe Map.empty (Map.singleton to) . Map.lookup from)
-   in everyChoice rekey
+  let rekey :: Chosen.Chosen a -> ObjectChoices.ObjectChoices -> ObjectChoices.ObjectChoices
+      rekey field = overChoicesIn field (maybe Map.empty (Map.singleton to) . Map.lookup from)
+   in \o -> o {Object.chosen = everyChoice rekey (Object.chosen o)}
 
 -- | `f` applied for every Chosen field in turn.
 everyChoice :: (forall a. Chosen.Chosen a -> b -> b) -> b -> b
 everyChoice f = f Chosen.Colors . f Chosen.Colorless . f Chosen.Subtype . f Chosen.CardType . f Chosen.Names . f Chosen.Players . f Chosen.Number . f Chosen.NumberBy . f Chosen.Objects
 
--- | The Object field `field` names.
-objectChoices :: Chosen.Chosen a -> Object.Object -> Map.Map Acquisition.Acquisition a
-objectChoices field = case field of
-  Chosen.Colors -> Object.chosenColors
-  Chosen.Colorless -> Object.chosenColorless
-  Chosen.Subtype -> Object.chosenSubtype
-  Chosen.CardType -> Object.chosenCardType
-  Chosen.Names -> Object.chosenNames
-  Chosen.Players -> Object.chosenPlayers
-  Chosen.Number -> Object.chosenNumber
-  Chosen.NumberBy -> Object.chosenNumberBy
-  Chosen.Objects -> Object.chosenObjects
+-- | The ObjectChoices field `field` names.
+choicesIn :: Chosen.Chosen a -> ObjectChoices.ObjectChoices -> Map.Map Acquisition.Acquisition a
+choicesIn field = case field of
+  Chosen.Colors -> ObjectChoices.colors
+  Chosen.Colorless -> ObjectChoices.colorless
+  Chosen.Subtype -> ObjectChoices.subtype
+  Chosen.CardType -> ObjectChoices.cardType
+  Chosen.Names -> ObjectChoices.names
+  Chosen.Players -> ObjectChoices.players
+  Chosen.Number -> ObjectChoices.number
+  Chosen.NumberBy -> ObjectChoices.numberBy
+  Chosen.Objects -> ObjectChoices.objects
 
--- | objectChoices' field, rewritten.
-overObjectChoices :: Chosen.Chosen a -> (Map.Map Acquisition.Acquisition a -> Map.Map Acquisition.Acquisition a) -> Object.Object -> Object.Object
-overObjectChoices field f o = case field of
-  Chosen.Colors -> o {Object.chosenColors = f (Object.chosenColors o)}
-  Chosen.Colorless -> o {Object.chosenColorless = f (Object.chosenColorless o)}
-  Chosen.Subtype -> o {Object.chosenSubtype = f (Object.chosenSubtype o)}
-  Chosen.CardType -> o {Object.chosenCardType = f (Object.chosenCardType o)}
-  Chosen.Names -> o {Object.chosenNames = f (Object.chosenNames o)}
-  Chosen.Players -> o {Object.chosenPlayers = f (Object.chosenPlayers o)}
-  Chosen.Number -> o {Object.chosenNumber = f (Object.chosenNumber o)}
-  Chosen.NumberBy -> o {Object.chosenNumberBy = f (Object.chosenNumberBy o)}
-  Chosen.Objects -> o {Object.chosenObjects = f (Object.chosenObjects o)}
-
--- | The LastKnown field `field` names: objectChoices' as the object left.
-lastKnownChoices :: Chosen.Chosen a -> LastKnown.LastKnown -> Map.Map Acquisition.Acquisition a
-lastKnownChoices field = case field of
-  Chosen.Colors -> LastKnown.chosenColors
-  Chosen.Colorless -> LastKnown.chosenColorless
-  Chosen.Subtype -> LastKnown.chosenSubtype
-  Chosen.CardType -> LastKnown.chosenCardType
-  Chosen.Names -> LastKnown.chosenNames
-  Chosen.Players -> LastKnown.chosenPlayers
-  Chosen.Number -> LastKnown.chosenNumber
-  Chosen.NumberBy -> LastKnown.chosenNumberBy
-  Chosen.Objects -> LastKnown.chosenObjects
-
--- | lastKnownChoices' field, rewritten.
-overLastKnownChoices :: Chosen.Chosen a -> (Map.Map Acquisition.Acquisition a -> Map.Map Acquisition.Acquisition a) -> LastKnown.LastKnown -> LastKnown.LastKnown
-overLastKnownChoices field f lk = case field of
-  Chosen.Colors -> lk {LastKnown.chosenColors = f (LastKnown.chosenColors lk)}
-  Chosen.Colorless -> lk {LastKnown.chosenColorless = f (LastKnown.chosenColorless lk)}
-  Chosen.Subtype -> lk {LastKnown.chosenSubtype = f (LastKnown.chosenSubtype lk)}
-  Chosen.CardType -> lk {LastKnown.chosenCardType = f (LastKnown.chosenCardType lk)}
-  Chosen.Names -> lk {LastKnown.chosenNames = f (LastKnown.chosenNames lk)}
-  Chosen.Players -> lk {LastKnown.chosenPlayers = f (LastKnown.chosenPlayers lk)}
-  Chosen.Number -> lk {LastKnown.chosenNumber = f (LastKnown.chosenNumber lk)}
-  Chosen.NumberBy -> lk {LastKnown.chosenNumberBy = f (LastKnown.chosenNumberBy lk)}
-  Chosen.Objects -> lk {LastKnown.chosenObjects = f (LastKnown.chosenObjects lk)}
+-- | choicesIn's field, rewritten.
+overChoicesIn :: Chosen.Chosen a -> (Map.Map Acquisition.Acquisition a -> Map.Map Acquisition.Acquisition a) -> ObjectChoices.ObjectChoices -> ObjectChoices.ObjectChoices
+overChoicesIn field f o = case field of
+  Chosen.Colors -> o {ObjectChoices.colors = f (ObjectChoices.colors o)}
+  Chosen.Colorless -> o {ObjectChoices.colorless = f (ObjectChoices.colorless o)}
+  Chosen.Subtype -> o {ObjectChoices.subtype = f (ObjectChoices.subtype o)}
+  Chosen.CardType -> o {ObjectChoices.cardType = f (ObjectChoices.cardType o)}
+  Chosen.Names -> o {ObjectChoices.names = f (ObjectChoices.names o)}
+  Chosen.Players -> o {ObjectChoices.players = f (ObjectChoices.players o)}
+  Chosen.Number -> o {ObjectChoices.number = f (ObjectChoices.number o)}
+  Chosen.NumberBy -> o {ObjectChoices.numberBy = f (ObjectChoices.numberBy o)}
+  Chosen.Objects -> o {ObjectChoices.objects = f (ObjectChoices.objects o)}
 
 -- CR 509.1g: is this creature blocking? Combat.blockers is keyed by ATTACKER, so
 -- the answer is membership in some attacker's set rather than a key lookup, or
@@ -1452,7 +1425,7 @@ hostOf oid gs = lookupObject oid gs >>= Object.attachedTo >>= Recipient.objectOf
 enchantedPlayerOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
 enchantedPlayerOf oid gs = lookupObject oid gs >>= Object.attachedTo >>= Recipient.playerOf
 
--- CR 607.2f: the choosers whose last word (Object.chosenNumberBy) is the one at position `n`.
+-- CR 607.2f: the choosers whose last word (ObjectChoices.numberBy) is the one at position `n`.
 lastChoseWord :: Natural.Type.Natural -> Maybe (Map.Map PlayerId.PlayerId Natural.Type.Natural) -> Set.Set PlayerId.PlayerId
 lastChoseWord n = foldMap (Map.keysSet . Map.filter (== n))
 
@@ -3594,8 +3567,9 @@ isDoubleFacedCard oid gs = maybe False Card.isDoubleFaced (cardOf oid gs)
 -- text says: a token awaiting CR 704.5d sits in the zone without being one.
 -- data/scenarios' deadly-brew-offers-no-token-a-thief-sacrificed,
 -- sutured-ghoul-exiles-no-token-polymorph-destroyed,
--- superior-spider-man-copies-no-token-polymorph-destroyed and
--- recoil-discards-no-token-it-returned prove it.
+-- superior-spider-man-copies-no-token-polymorph-destroyed,
+-- recoil-discards-no-token-it-returned and
+-- worldpurge-offers-no-token-it-returned-as-a-card-to-keep prove it.
 cardsIn :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 cardsIn zone pid gs = filter (\x -> isCardObject x gs) (zoneMembers zone pid gs)
 
@@ -4832,9 +4806,8 @@ hostAsLastExisted bearer gs = do
   pure host
 
 -- CR 400.7's zone change itself, whatever its ends -- the exhaustive case its
--- readers share (arrivalIn, enteredBattlefieldChange, diedChange,
--- Event.Trigger's becameInPublicZone), so a new GameEvent constructor is
--- classified once rather than in each of them.
+-- readers share (arrivalIn, enteredBattlefieldChange, diedChange), so a
+-- new GameEvent constructor is classified once rather than in each of them.
 movedChange :: GameEvent.GameEvent -> Maybe ZoneChange.ZoneChange
 movedChange event = case event of
   GameEvent.Moved (Moved.MkMoved change _ _ _ _ _ _ _ _ _ _ _) -> Just change

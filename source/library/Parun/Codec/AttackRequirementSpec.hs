@@ -8,6 +8,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AttackRequirement as AttackRequirement
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Aggregation as Aggregation
@@ -36,7 +37,7 @@ spec s = Spec.describe s "Parun.Codec.AttackRequirement" $ do
   -- player): AttachedPlayerControls, unlike BlockRequirement's Attached/Matching
   -- pair, since an attacking requirement's subject can be a whole controlled set.
   Spec.it s "MkAttackRequirement" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AttackRequirement.codec
       (AttackRequirement.MkAttackRequirement (Affected.AttachedPlayerControls (Filter.HasCardType CardType.Creature)) Nothing Nothing Nothing CandidateScope.SameController RequirementArity.EachSubject)
@@ -45,7 +46,7 @@ spec s = Spec.describe s "Parun.Codec.AttackRequirement" $ do
   -- if some condition is met", written as an "as long as" clause (CR 611.3a)
   -- over the cards in the controller's graveyard.
   Spec.it s "a gated requirement" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AttackRequirement.codec
       ( AttackRequirement.MkAttackRequirement
@@ -74,7 +75,7 @@ spec s = Spec.describe s "Parun.Codec.AttackRequirement" $ do
   -- Public Enemy's shape: CR 508.1d's OBJECT axis, which
   -- Parun.Types.ActiveAttackRequirement used to be the only carrier of.
   Spec.it s "a requirement naming whom to attack" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AttackRequirement.codec
       ( AttackRequirement.MkAttackRequirement
@@ -89,7 +90,7 @@ spec s = Spec.describe s "Parun.Codec.AttackRequirement" $ do
   -- Seeker of Slaanesh's shape: CR 508.1d read as ONE requirement over every
   -- creature an opponent controls, obeyed by attacking with any one of them.
   Spec.it s "a group requirement" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AttackRequirement.codec
       ( AttackRequirement.MkAttackRequirement
@@ -104,7 +105,7 @@ spec s = Spec.describe s "Parun.Codec.AttackRequirement" $ do
   -- War's Toll's shape: CR 508.1d's second reading where the condition is the
   -- declaration itself.
   Spec.it s "a requirement conditioned on an attack" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AttackRequirement.codec
       ( AttackRequirement.MkAttackRequirement
@@ -119,7 +120,7 @@ spec s = Spec.describe s "Parun.Codec.AttackRequirement" $ do
   -- Magnetic Web's shape: the same, with any named creature's attack obliging
   -- every subject creature, whoever controls it (CR 805.10b).
   Spec.it s "a requirement conditioned on any controller's attack" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AttackRequirement.codec
       ( AttackRequirement.MkAttackRequirement
@@ -146,7 +147,7 @@ spec s = Spec.describe s "Parun.Codec.AttackRequirement" $ do
       s
       (Either.isLeft (Codec.decode AttackRequirement.codec =<< Common.parse (Text.pack "{\"subject\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}},\"ifAttacking\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}},\"arity\":\"AnySubject\"}")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ Common.assertHasSchema s AttackRequirement.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AttackRequirement.codec
 
 opponentsCreatures :: Affected.Affected
 opponentsCreatures = Affected.Matching (Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)])

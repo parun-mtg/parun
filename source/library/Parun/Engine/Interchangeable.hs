@@ -92,6 +92,7 @@ import qualified Parun.Types.MeldSource as MeldSource
 import qualified Parun.Types.MergeComponent as MergeComponent
 import qualified Parun.Types.MonarchWatch as MonarchWatch
 import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.PastActivation as PastActivation
@@ -1169,9 +1170,9 @@ namedByAnother oid gs =
         other /= oid
           && ( (Object.attachedTo obj >>= Recipient.objectOf) == Just oid
                  || Foldable.any (bindingNames oid) (Map.elems (Object.bindings obj))
-                 || Foldable.any (Monoid.getAny . Mentions.playerChoiceNames (unread oid)) (foldMap Map.keys (Object.chosenPlayers obj))
+                 || Foldable.any (Monoid.getAny . Mentions.playerChoiceNames (unread oid)) (foldMap Map.keys (ObjectChoices.players (Object.chosen obj)))
                  || Foldable.any (Monoid.getAny . Mentions.keywordInstanceNames (unread oid)) (Object.castInstance obj)
-                 || Foldable.any (Set.member oid) (Object.chosenObjects obj)
+                 || Foldable.any (Set.member oid) (ObjectChoices.objects (Object.chosen obj))
                  || Object.creator obj == Just oid
                  || Map.member oid (Object.damageBySource obj)
                  || textNames oid gs obj

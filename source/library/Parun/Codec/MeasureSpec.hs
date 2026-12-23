@@ -6,7 +6,7 @@ import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Measure as Measure
 import qualified Parun.JsonCodec.Arm as Arm
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.Measure as Measure
@@ -14,13 +14,13 @@ import qualified Parun.Types.Measure as Measure
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Measure" $ do
   Spec.it s "ManaValue" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Measure.codec
       Measure.ManaValue
       " \"ManaValue\" "
   Spec.it s "TotalKeywordValue" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Measure.codec
       (Measure.TotalKeywordValue KeywordFamily.Bushido)
@@ -32,5 +32,5 @@ spec s = Spec.describe s "Parun.Codec.Measure" $ do
       s
       (Set.fromList (fmap Measure.tagOf Measure.every))
       (Set.fromList (fmap Arm.tag Measure.arms))
-  Spec.it s "round trips every constructor" $ Common.assertValuesCodec s Measure.codec Measure.every
-  Spec.it s "has a schema" $ Common.assertHasSchema s Measure.codec
+  Spec.it s "round trips every constructor" $ CommonSpec.assertValuesCodec s Measure.codec Measure.every
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Measure.codec

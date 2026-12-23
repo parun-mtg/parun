@@ -9,6 +9,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CostModifier as CostModifier
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
@@ -34,7 +35,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CostModifier" $ do
   -- Every Maybe criterion absent: Thalia's shape, and no key written for any.
   Spec.it s "a spell increase" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CostModifier.codec
       (CostModifier.Type.MkCostModifier CostSubject.Spells (Filter.Not (Filter.HasCardType CardType.Creature)) Nothing Nothing Nothing CountedAgainst.ChangeSource Nothing (CostChange.Increase (ManaCost.MkManaCost [ManaSymbol.Generic 1])))
@@ -42,7 +43,7 @@ spec s = Spec.describe s "Parun.Codec.CostModifier" $ do
   -- Every criterion present on the activation subject: Professor Hojo's first,
   -- Zirda's kind, Dwarven Mauler's target, Henzie's count, Heartstone's floor.
   Spec.it s "an activation reduction with every criterion" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CostModifier.codec
       ( CostModifier.Type.MkCostModifier
@@ -58,14 +59,14 @@ spec s = Spec.describe s "Parun.Codec.CostModifier" $ do
       " {\"subject\":{\"type\":\"Activations\",\"value\":{\"whichKind\":\"NonManaAbility\"}},\"matching\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"whichTargets\":{\"type\":\"IsSource\"},\"perTarget\":{\"matching\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"perEach\":{\"type\":\"CommanderCasts\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"countedAgainst\":\"PaidFor\",\"onlyNth\":{\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"ordinal\":1},\"change\":{\"type\":\"Reduce\",\"value\":{\"amount\":[{\"type\":\"Generic\",\"value\":2}],\"atLeast\":1}}} "
   -- Uthros Psionicist's second spell.
   Spec.it s "a spell reduction for the second each turn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CostModifier.codec
       (CostModifier.Type.MkCostModifier CostSubject.Spells (Filter.HasCardType CardType.Creature) Nothing Nothing Nothing CountedAgainst.ChangeSource (Just (TurnOrdinal.MkTurnOrdinal (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) 2)) (CostChange.Reduce (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic 2]) 0 Nothing)))
       " {\"subject\":{\"type\":\"Spells\"},\"matching\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"onlyNth\":{\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"ordinal\":2},\"change\":{\"type\":\"Reduce\",\"value\":{\"amount\":[{\"type\":\"Generic\",\"value\":2}]}}} "
   -- Trinisphere's floor.
   Spec.it s "a spell floor" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CostModifier.codec
       (CostModifier.Type.MkCostModifier CostSubject.Spells (Filter.And []) Nothing Nothing Nothing CountedAgainst.ChangeSource Nothing (CostChange.AtLeast 3))
@@ -170,7 +171,7 @@ spec s = Spec.describe s "Parun.Codec.CostModifier" $ do
               && Either.isLeft (decodeKeyword "Buyback" ",\"perTarget\":{\"matching\":{\"type\":\"IsSource\"}}" reduce)
           )
           "expected a decode failure only off generic mana, unfloored and unconfined, for every object, reading no target"
-  Spec.it s "has a schema" $ Common.assertHasSchema s CostModifier.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CostModifier.codec
 
 -- An activation reduction limited to the nth each turn, its criteria as given.
 decodeActivation :: String -> Int -> Either Text.Text CostModifier.Type.CostModifier

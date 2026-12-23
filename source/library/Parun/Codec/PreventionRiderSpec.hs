@@ -8,7 +8,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PreventionRider as PreventionRider
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.ObjectId as ObjectId
@@ -26,7 +26,7 @@ spec s = Spec.describe s "Parun.Codec.PreventionRider" $ do
   -- so it is on the wire rather than re-derived -- CR 400.7 has replaced the
   -- installing spell by then.
   Spec.it s "a rider, its snapshotted targets, who performs it, what installed it, whether it is optional, and whether it runs for each source" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PreventionRider.codec
       PreventionRider.MkPreventionRider
@@ -43,4 +43,4 @@ spec s = Spec.describe s "Parun.Codec.PreventionRider" $ do
         }
       " {\"effects\":[{\"type\":\"Proliferate\"}],\"targets\":{\"target\":[{\"type\":\"ToCreature\",\"value\":4}]},\"controller\":1,\"source\":9,\"kind\":\"Spell\",\"obligation\":\"Optional\",\"eachSource\":true} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s PreventionRider.codec
+    CommonSpec.assertHasSchema s PreventionRider.codec

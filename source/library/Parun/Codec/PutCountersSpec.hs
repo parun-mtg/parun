@@ -8,6 +8,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PutCounters as PutCounters
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Keyword as Keyword
@@ -22,7 +23,7 @@ spec s = Spec.describe s "Parun.Codec.PutCounters" $ do
   -- An ObjectRef and not a bare slot, which is what lets Renegade Krasis' swept
   -- set be written (CR 115.10a).
   Spec.it s "MkPutCounters, all three keys" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PutCounters.codec
       ( PutCounters.MkPutCounters
@@ -38,7 +39,7 @@ spec s = Spec.describe s "Parun.Codec.PutCounters" $ do
       )
       " {\"kind\":{\"type\":\"PlusOnePlusOne\"},\"quantity\":{\"type\":\"Literal\",\"value\":1},\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
   Spec.it s "MkPutCounters, a limit on the total" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PutCounters.codec
       ( PutCounters.MkPutCounters
@@ -54,7 +55,7 @@ spec s = Spec.describe s "Parun.Codec.PutCounters" $ do
       )
       " {\"kind\":{\"type\":\"PlusOnePlusOne\"},\"quantity\":{\"type\":\"Literal\",\"value\":1},\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"totalAtMost\":7} "
   Spec.it s "MkPutCounters, the placed permanents bound" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PutCounters.codec
       ( PutCounters.MkPutCounters
@@ -70,7 +71,7 @@ spec s = Spec.describe s "Parun.Codec.PutCounters" $ do
       )
       " {\"kind\":{\"type\":\"PlusOnePlusOne\"},\"quantity\":{\"type\":\"Literal\",\"value\":1},\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"slot\":\"placed\"} "
   Spec.it s "MkPutCounters, a choice of kinds" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PutCounters.codec
       ( PutCounters.MkPutCounters
@@ -86,7 +87,7 @@ spec s = Spec.describe s "Parun.Codec.PutCounters" $ do
       )
       " {\"kind\":{\"type\":\"Keyword\",\"value\":{\"type\":\"Reach\"}},\"alternatives\":[{\"type\":\"Keyword\",\"value\":{\"type\":\"Vigilance\"}},{\"type\":\"Keyword\",\"value\":{\"type\":\"Trample\"}}],\"quantity\":{\"type\":\"Literal\",\"value\":1},\"ref\":{\"type\":\"InSlot\",\"value\":\"token\"}} "
   Spec.it s "MkPutCounters, a second kind in the same action" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PutCounters.codec
       ( PutCounters.MkPutCounters
@@ -109,4 +110,4 @@ spec s = Spec.describe s "Parun.Codec.PutCounters" $ do
   -- Unprinted: further placements beside a limit or a slot, so refused.
   Spec.it s "rejects also beside totalAtMost" $ refuses ",\"totalAtMost\":7"
   Spec.it s "rejects also beside slot" $ refuses ",\"slot\":\"placed\""
-  Spec.it s "has a schema" $ Common.assertHasSchema s PutCounters.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PutCounters.codec

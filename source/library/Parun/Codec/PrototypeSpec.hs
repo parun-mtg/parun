@@ -5,7 +5,7 @@ module Parun.Codec.PrototypeSpec where
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Prototype as Prototype
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ManaCost as ManaCost
@@ -17,7 +17,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Prototype" $ do
   -- CR 719.1: Autonomous Assembler's inset frame, "Prototype {1}{W} -- 2/2".
   Spec.it s "MkPrototype" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Prototype.codec
       ( Prototype.MkPrototype
@@ -37,4 +37,4 @@ spec s = Spec.describe s "Parun.Codec.Prototype" $ do
           /= Codec.encode Prototype.codec (Prototype.MkPrototype (ManaCost.MkManaCost [ManaSymbol.Generic 1, ManaSymbol.OfType ManaType.Colorless]) 2 2)
       )
       "{1}{W} and {1}{C} encode differently"
-  Spec.it s "has a schema" $ Common.assertHasSchema s Prototype.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Prototype.codec

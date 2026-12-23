@@ -9,6 +9,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CostChange as CostChange
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AppliedReduction as AppliedReduction
 import qualified Parun.Types.CardType as CardType
@@ -34,57 +35,57 @@ import qualified Parun.Types.WithCounters as WithCounters
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CostChange" $ do
   Spec.it s "Increase, Thalia's" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CostChange.codec
       (CostChange.Type.Increase (ManaCost.MkManaCost [ManaSymbol.Generic 2]))
       " {\"type\":\"Increase\",\"value\":[{\"type\":\"Generic\",\"value\":2}]} "
   Spec.it s "Increase, Derelor's" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CostChange.codec
       (CostChange.Type.Increase (ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Black)]))
       " {\"type\":\"Increase\",\"value\":[{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Black\"}}]} "
   -- The rules' defaults, no floor and CR 118.7b-d's spill, write no key.
   Spec.it s "Reduce, Sapphire Medallion's" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CostChange.codec
       (CostChange.Type.Reduce (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic 1]) 0 Nothing))
       " {\"type\":\"Reduce\",\"value\":{\"amount\":[{\"type\":\"Generic\",\"value\":1}]}} "
   Spec.it s "Reduce, Edgewalker's coloured mana only" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CostChange.codec
       (CostChange.Type.Reduce (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.White)]) 0 (Just (ManaFilter.NotOfType ManaType.Colorless))))
       " {\"type\":\"Reduce\",\"value\":{\"amount\":[{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"White\"}}],\"reducesOnly\":{\"type\":\"NotOfType\",\"value\":{\"type\":\"Colorless\"}}}} "
   Spec.it s "Reduce, Heartstone's floor" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CostChange.codec
       (CostChange.Type.Reduce (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic 1]) 1 Nothing))
       " {\"type\":\"Reduce\",\"value\":{\"amount\":[{\"type\":\"Generic\",\"value\":1}],\"atLeast\":1}} "
   -- A scale of Once writes no key.
   Spec.it s "Add, Brutal Suppression's" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CostChange.codec
       (CostChange.Type.Add (CostAddition.MkCostAddition [CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.HasCardType CardType.Land) Set.empty)] CostScale.Once Nothing Nothing))
       " {\"type\":\"Add\",\"value\":{\"components\":[{\"type\":\"Sacrifice\",\"value\":{\"count\":{\"type\":\"Fixed\",\"value\":1},\"whichPermanents\":{\"type\":\"HasCardType\",\"value\":\"Land\"}}}]}} "
   Spec.it s "Add, Drought's scale" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CostChange.codec
       (CostChange.Type.Add (CostAddition.MkCostAddition [] (CostScale.PerColoredSymbol Color.Black) Nothing Nothing))
       " {\"type\":\"Add\",\"value\":{\"components\":[],\"scale\":{\"type\":\"PerColoredSymbol\",\"value\":\"Black\"}}} "
   Spec.it s "Add, Defiler of Dreams' optional life with its reduction" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CostChange.codec
       (CostChange.Type.Add (CostAddition.MkCostAddition [CostComponent.PayLife (CostAmount.Fixed 2)] CostScale.Once (Just (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Blue)]) 0 (Just (ManaFilter.OfType (ManaType.Colored Color.Blue))))) Nothing))
       " {\"type\":\"Add\",\"value\":{\"components\":[{\"type\":\"PayLife\",\"value\":{\"type\":\"Fixed\",\"value\":2}}],\"optional\":{\"amount\":[{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Blue\"}}],\"reducesOnly\":{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Blue\"}}}}} "
   Spec.it s "Add, Chorus of the Conclave's optional mana with its entry counters" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CostChange.codec
       (CostChange.Type.Add (CostAddition.MkCostAddition [CostComponent.PayManaCostOf (ManaCostSource.Amount (CostAmount.Announced manaPaid))] CostScale.Once (Just (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost []) 0 Nothing)) (Just (WithCounters.one CounterKind.PlusOnePlusOne (Quantity.InSlot manaPaid)))))
@@ -99,7 +100,7 @@ spec s = Spec.describe s "Parun.Codec.CostChange" $ do
       s
       (Either.isLeft (Codec.decode CostChange.codec =<< Common.parse (Text.pack "{\"type\":\"Reduce\",\"value\":{\"amount\":[{\"type\":\"Generic\",\"value\":1}],\"reducesOnly\":{\"type\":\"Produced\",\"value\":\"Snow\"}}}")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ Common.assertHasSchema s CostChange.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CostChange.codec
 
 manaPaid :: SlotName.SlotName
 manaPaid = SlotName.MkSlotName (Text.pack "manaPaid")

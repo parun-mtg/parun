@@ -6,7 +6,7 @@ import qualified Data.Sequence as Seq
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Arrival as Arrival
 import qualified Parun.Codec.ArrivalEnd as ArrivalEnd
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Arrival as Arrival
 import qualified Parun.Types.ArrivalEnd as ArrivalEnd
@@ -17,7 +17,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Arrival" $ do
   Spec.it s "a melded pair at the bottom of a library" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Arrival.codec
       Arrival.MkArrival
@@ -27,7 +27,7 @@ spec s = Spec.describe s "Parun.Codec.Arrival" $ do
         }
       " {\"cards\":[7,4],\"end\":{\"type\":\"IntoLibrary\",\"value\":\"Bottom\"},\"owner\":1} "
   Spec.it s "one card onto a graveyard" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Arrival.codec
       Arrival.MkArrival
@@ -37,6 +37,6 @@ spec s = Spec.describe s "Parun.Codec.Arrival" $ do
         }
       " {\"cards\":[9],\"end\":{\"type\":\"OntoGraveyard\"},\"owner\":2} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s Arrival.codec
+    CommonSpec.assertHasSchema s Arrival.codec
   Spec.it s "ArrivalEnd has a schema" $
-    Common.assertHasSchema s ArrivalEnd.codec
+    CommonSpec.assertHasSchema s ArrivalEnd.codec

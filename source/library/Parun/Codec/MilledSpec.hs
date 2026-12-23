@@ -5,7 +5,7 @@ module Parun.Codec.MilledSpec where
 import qualified Data.Sequence as Seq
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Milled as Milled
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Milled as Milled
 import qualified Parun.Types.ObjectId as ObjectId
@@ -16,7 +16,7 @@ spec s = Spec.describe s "Parun.Codec.Milled" $ do
   -- Two cards in one event, milled "all at once" (Contaminated Drink's ruling),
   -- the reason the payload holds a sequence rather than one card.
   Spec.it s "MkMilled" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Milled.codec
       ( Milled.MkMilled
@@ -25,4 +25,4 @@ spec s = Spec.describe s "Parun.Codec.Milled" $ do
           }
       )
       " {\"player\":0,\"cards\":[7,8]} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s Milled.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Milled.codec
