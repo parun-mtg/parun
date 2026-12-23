@@ -4283,7 +4283,6 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             ("Crackling Doom", 1),
             ("Culling Scales", 1), -- a target slot
             ("Desecrator Hag", 1), -- a ChosenCardInGraveyard
-            ("Dispersal", 1),
             ("Draconic Fealty", 1), -- a ChosenCardInHand
             ("Drop of Honey", 1),
             ("End of the Hunt", 1),

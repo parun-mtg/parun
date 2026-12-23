@@ -58,18 +58,27 @@
                               "value": "Battlefield"
                             },
                             {
-                              "type": "Shares",
-                              "value": {
-                                "anchor": {
-                                  "type": "Bound",
-                                  "value": {
-                                    "slot": "target"
-                                  }
+                              "type": "Or",
+                              "value": [
+                                {
+                                  "type": "IsBound",
+                                  "value": "target"
                                 },
-                                "trait": {
-                                  "type": "Name"
+                                {
+                                  "type": "Shares",
+                                  "value": {
+                                    "anchor": {
+                                      "type": "Bound",
+                                      "value": {
+                                        "slot": "target"
+                                      }
+                                    },
+                                    "trait": {
+                                      "type": "Name"
+                                    }
+                                  }
                                 }
-                              }
+                              ]
                             }
                           ]
                         }

@@ -90,27 +90,39 @@
                                 "type": "UpTo"
                               },
                               "filter": {
-                                "type": "Or",
+                                "type": "And",
                                 "value": [
                                   {
-                                    "type": "HasCardType",
-                                    "value": "Artifact"
+                                    "type": "Not",
+                                    "value": {
+                                      "type": "HasCardType",
+                                      "value": "Land"
+                                    }
                                   },
                                   {
-                                    "type": "HasCardType",
-                                    "value": "Battle"
-                                  },
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Creature"
-                                  },
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Enchantment"
-                                  },
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Planeswalker"
+                                    "type": "Or",
+                                    "value": [
+                                      {
+                                        "type": "HasCardType",
+                                        "value": "Artifact"
+                                      },
+                                      {
+                                        "type": "HasCardType",
+                                        "value": "Battle"
+                                      },
+                                      {
+                                        "type": "HasCardType",
+                                        "value": "Creature"
+                                      },
+                                      {
+                                        "type": "HasCardType",
+                                        "value": "Enchantment"
+                                      },
+                                      {
+                                        "type": "HasCardType",
+                                        "value": "Planeswalker"
+                                      }
+                                    ]
                                   }
                                 ]
                               },
