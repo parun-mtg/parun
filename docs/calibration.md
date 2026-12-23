@@ -197,6 +197,37 @@ $PARUN ab --jobs 4 --decks precon --cutoff 40 --finals 1=2 --finals 2=0 finals-2
   each deal's seed and game number, which `parun match --seed` replays.
 - Both bots come from one build. Two versions of the code need two.
 
+### Finals at the play budget, 2026-12-23
+
+`--finals 2` against `--finals 0` at `--cutoff 40`, over core-set precons,
+stopped after about two hours of games on four cores:
+
+```
+parun ab --jobs 16 --decks precon --batch 2 --max-batches 16 --limit 1200 \
+  --cutoff 40 --finals 1=2 --finals 2=0 finals-2-against-0
+```
+
+| Verdict | Deals | Won both ways | Lost both ways | Split | Left out | Game win rate | Sign test p |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| undecided | 64 | 5 | 9 | 49 | 1 | 46.8% | 0.424 |
+
+The log likelihood ratio, -2.92, ends just short of "not better" at -2.94. So
+nothing here says finals help, and 14 deals that count can't say they hurt. The
+deal left out holds a game that never finished (#15013). 49 of the 63 deals
+finished were split, over 32 pairings: most of these games go to the deck or the draw. The
+batches were played in several sittings, up to 4, 8 or 16 at once.
+
+What finals cost, both seats at the same setting and the two settings side by
+side on one machine, the CPU time including loading the cards:
+
+| Decks | Games each | CPU seconds a turn, `--finals 2` | `--finals 0` |
+| --- | --- | --- | --- |
+| Mono Red against Rakdos Madness | 8 | 3.6 | 1.8 |
+| Mystical Might against Vampire Onslaught (M12) | 6 | 1.8 | 1.2 |
+| Nature's Fury against Presence of Mind (M10) | 6 | 2.6 | 1.8 |
+
+`parun play` and the web client keep playing without finals.
+
 ## Fitting the evaluation weights
 
 `parun fit` fits the search bot's evaluation weights (`Parun.Types.Weights`)

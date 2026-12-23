@@ -3,6 +3,7 @@
 module Parun.Play.AbSpec where
 
 import qualified Control.Exception as Exception
+import qualified Control.Monad as Monad
 import qualified Data.ByteString as ByteString
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
@@ -19,6 +20,7 @@ import qualified Parun.Trustworthy.Directory as Directory
 import qualified Parun.Types.AbDeal as AbDeal
 import qualified Parun.Types.AbEnding as AbEnding
 import qualified Parun.Types.AbPairing as AbPairing
+import qualified System.Timeout as Timeout
 
 spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> n ()
 spec s = Spec.describe s "Parun.Play.Ab" $ do
@@ -36,8 +38,8 @@ spec s = Spec.describe s "Parun.Play.Ab" $ do
     case thrown of
       AbEnding.Failed reason -> Spec.assertBool s (Text.isInfixOf (Text.pack "engine") reason) "its reason kept"
       _ -> Spec.assertFailure s "a thrown game with a result"
-    endless <- Ab.finished 1 (Exception.evaluate (AbEnding.Drawn (Foldable.foldl' (\n _ -> mod (n + 1) 7) 0 (repeat ()))))
-    Spec.assertEqWith s "endless" endless (AbEnding.Failed (Text.pack "no result in 1 seconds"))
+    endless <- Timeout.timeout 20000000 . Ab.finished 1 $ Monad.forever Directory.getTemporaryDirectory
+    Spec.assertEqWith s "endless, and within its limit" endless (Just (AbEnding.Failed (Text.pack "no result in 1 seconds")))
     killed <- Exception.try (Ab.finished 60 (Exception.throwIO Exception.UserInterrupt))
     Spec.assertEqWith s "killed" (either Just (const Nothing) killed) (Just Exception.UserInterrupt)
 
