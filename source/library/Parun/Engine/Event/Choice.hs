@@ -55,6 +55,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
 import qualified Parun.Types.SecretChoice as SecretChoice
+import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 
 -- CR 614.1c / 701.27i / 701.32b: an "as [this permanent] enters" (Stuffy
 -- Doll), "as [this permanent] transforms" (Shinryu, Transcendent Rival) or "as
@@ -209,7 +210,7 @@ chooseQuality quality chooser reader acquisition oid = case quality of
         )
           <> (Monad.guard (Maybe.isJust colorless) *> [AnnouncedChoice.MkColorless])
       )
-  ChosenQuality.Subtype ordinal distinct family except among -> do
+  ChosenQuality.Subtype (SubtypeChoice.MkSubtypeChoice ordinal distinct family except among) -> do
     gs <- State.get
     let earlier = ChoiceOrdinal.before ordinal (Game.choiceWithLastKnown Chosen.Subtype acquisition oid gs)
         -- docs/decisions/illusionary-terrains-two-basic-land-types-differ.md.

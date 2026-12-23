@@ -156,6 +156,7 @@ import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter.Type
+import qualified Parun.Types.FlashPermission as FlashPermission
 import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
@@ -1013,8 +1014,8 @@ castArmedAbilities :: Face.Face Card.Type.Card -> Set.Set AbilityName.AbilityNam
 castArmedAbilities card =
   Set.fromList
     ( do
-        CastingPermission.CastAsThoughItHadFlash _ _ _ (Just name) _ <- Face.castingPermissions card
-        pure name
+        CastingPermission.CastAsThoughItHadFlash permission <- Face.castingPermissions card
+        Maybe.maybeToList (FlashPermission.outsideSorceryTiming permission)
     )
 
 -- The sixth half: the reserved slot Parun.Engine.Cast.armCastUnder binds the

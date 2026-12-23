@@ -52,6 +52,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.FilterPerspective as FilterPerspective
 import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.HoldsBound as HoldsBound
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordCostPart as KeywordCostPart
@@ -317,7 +318,7 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
     Common.assertCodec
       s
       codec
-      (Filter.HoldsBoundAtLeast Holder.Controller BoundReading.BeforeMove 2 (SlotName.MkSlotName (Text.pack "discarded")) (Filter.Not (Filter.HasCardType CardType.Land)))
+      (Filter.HoldsBoundAtLeast (HoldsBound.MkHoldsBound Holder.Controller BoundReading.BeforeMove 2 (SlotName.MkSlotName (Text.pack "discarded")) (Filter.Not (Filter.HasCardType CardType.Land))))
       " {\"type\":\"HoldsBoundAtLeast\",\"value\":{\"atLeast\":2,\"filter\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}},\"holder\":\"Controller\",\"reading\":\"BeforeMove\",\"slot\":\"discarded\"}} "
   Spec.it s "IsSource" $
     Common.assertCodec

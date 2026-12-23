@@ -20,7 +20,6 @@ import qualified Parun.Types.CardTally as CardTally
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CardsFromHand as CardsFromHand
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
-import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChosenCounters as ChosenCounters
 import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.Color as Color
@@ -66,6 +65,7 @@ import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.TapForTotalPower as TapForTotalPower
 import qualified Parun.Types.TapPermanents as TapPermanents
@@ -547,7 +547,7 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
     Common.assertCodec
       s
       codec
-      (CostComponent.ChooseQuality (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.CreatureType [] Nothing))
+      (CostComponent.ChooseQuality (ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.CreatureType)))
       " {\"type\":\"ChooseQuality\",\"value\":{\"type\":\"Subtype\",\"value\":{\"family\":\"CreatureType\"}}} "
     Common.assertCodec
       s

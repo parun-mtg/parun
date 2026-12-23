@@ -173,6 +173,7 @@ import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapState as TapState
@@ -490,7 +491,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
   -- The same fence for ChooseQuality's "among" slot (Volo's Journal).
   Spec.it s "CR 205.3m slotsOf reads the slot a ChooseQuality draws subtypes from" $ do
     let slot = SlotName.MkSlotName (Text.pack "thatSpell")
-        quality = ChosenQuality.Subtype ChoiceOrdinal.Latest ChoiceDistinct.Distinct SubtypeFamily.CreatureType [] Nothing
+        quality = ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.CreatureType) {SubtypeChoice.ordinal = ChoiceOrdinal.Latest, SubtypeChoice.distinct = ChoiceDistinct.Distinct}
         named among = Resolve.slotsOf (Effect.ChooseQuality (ChooseQuality.MkChooseQuality quality True False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You)) among))
     Spec.assertEqWith s "the among slot is a read" (named (Just slot)) (Map.singleton slot SlotArity.Many)
     Spec.assertEqWith s "and the whole family reads none" (named Nothing) Map.empty
