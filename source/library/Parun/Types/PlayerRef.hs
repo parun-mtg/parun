@@ -161,7 +161,7 @@ data PlayerRef
     -- hidden zone, the effect uses the object's last known information" is the
     -- clause this arm rests on, and Parun.Engine.Players.named answers it
     -- through the controller read its caller supplies: a resolution's is
-    -- Parun.Engine.Projection.controllerWithLastKnown, a count's the last-known
+    -- Parun.Engine.Projection.controllerAsMoved, a count's the last-known
     -- aware view its own caller hands it.
     --
     -- Undeterminable where no view can answer, which is Candidate's posture: a

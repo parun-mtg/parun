@@ -1695,12 +1695,12 @@ objectRefRecipients legal resolving controller source gs ref = case ref of
 -- The seats' order is CR 101.4's APNAP order unless `start` names the seat a
 -- card says to start with (Thieves' Auction's "starting with you"), and then it
 -- is turn order from that seat.
-forEachOrder :: ObjectId.ObjectId -> Maybe PlayerId.PlayerId -> (Maybe PlayerId.PlayerId -> Maybe PlayerId.PlayerId) -> [Recipient.Recipient] -> Game.Type.Game [Recipient.Recipient]
-forEachOrder resolving start chooserFor recipients = do
+forEachOrder :: ObjectId.ObjectId -> ObjectId.ObjectId -> Maybe PlayerId.PlayerId -> (Maybe PlayerId.PlayerId -> Maybe PlayerId.PlayerId) -> [Recipient.Recipient] -> Game.Type.Game [Recipient.Recipient]
+forEachOrder resolving source start chooserFor recipients = do
   gs <- State.get
   let order = maybe (Game.apnapOrder gs) (\x -> Game.turnOrderFrom x gs) start
       last_ = Foldable.length order
-      seatOf = recipientSeat gs
+      seatOf = recipientSeat source gs
       rank recipient = maybe last_ (\pid -> Maybe.fromMaybe last_ (List.elemIndex pid order)) (seatOf recipient)
       groups = List.groupBy (\a b -> rank a == rank b) (List.sortOn (\recipient -> (rank recipient, recipient)) recipients)
       pick group = case Maybe.listToMaybe group >>= chooserFor . seatOf of
@@ -1721,16 +1721,17 @@ askOrder resolving chooser shown members = case members of
 -- controller (CR 110.2) -- and CR 608.2h's last known information for an object
 -- the board no longer holds, which is reachable rather than defensive (CR
 -- 400.7): Effect.ForEach walks the permanents a destruction already removed.
--- Read as playerRefPlayers reads it (Slots.controllerAsMoved), so the order and
--- the printed "its controller" agree about a stolen creature's exiled card.
+-- Read as playerRefPlayers reads it (Projection.controllerAsMoved) for the
+-- effect's `source`, so the order and the printed "its controller" agree about a
+-- stolen creature's exiled card.
 -- CR 701.44c asks for the same read by name, and reading it here is what keeps
 -- this and exploreOne agreeing about whose a departed permanent is.
 -- Nothing only where neither answer exists; each caller says what it does with
 -- that.
-recipientSeat :: GameState.GameState -> Recipient.Recipient -> Maybe PlayerId.PlayerId
-recipientSeat gs recipient = case recipient of
+recipientSeat :: ObjectId.ObjectId -> GameState.GameState -> Recipient.Recipient -> Maybe PlayerId.PlayerId
+recipientSeat source gs recipient = case recipient of
   Recipient.ToPlayer pid -> Just pid
-  _ -> Recipient.objectOf recipient >>= \oid -> Slots.controllerAsMoved oid gs
+  _ -> Recipient.objectOf recipient >>= \oid -> Projection.controllerAsMoved source oid gs
 
 -- CR 701.21a: which player one Effect.Sacrifice instructs, as a pairing rather
 -- than a performance -- the whole sweep goes to Event.sacrificeAll as one CR

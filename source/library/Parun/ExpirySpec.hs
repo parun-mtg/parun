@@ -663,9 +663,10 @@ cannonadeSpec s = Spec.describe s "BrazenCannonade" $ do
 -- and can only ever be the caster's, where this one is the exiled card's owner
 -- and so is bob's on the leg alice aims at him.
 --
--- "Its owner" is written as PlayerRef.HolderOfBound Controller: CR 108.4 leaves a card
--- in exile with no controller and CR 108.4a then answers with its owner, so the
--- two readings cannot come apart for a card this spell has already moved.
+-- "Its owner" is written as PlayerRef.HolderOfBound Owner. Bob owns and controls
+-- the permanent here; the scenario
+-- suspend-aggression-lets-a-stolen-creatures-owner-play-it-until-the-end-of-their-next-turn
+-- has the two come apart (CR 608.2h).
 --
 -- ALICE CASTS ON BOB'S TURN, which is what makes the two readings disagree at
 -- gameplay level. The spell resolves on turn 2, so the window is bob's turn 4

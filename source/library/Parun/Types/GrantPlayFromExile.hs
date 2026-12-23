@@ -37,8 +37,9 @@ import qualified Parun.Types.TapState as TapState
 -- not the Lair's controller. Parun.Types.OfferCast's `caster` is the same field
 -- one opcode over, and takes the same default: CR 109.5's "you", the resolving
 -- controller. Suspend Aggression's "its owner" is the third spelling, and the
--- one that needs no "you" at all -- CR 108.4a answers the controller of a card
--- already in exile with its owner, so PlayerRef.HolderOfBound says it.
+-- one that needs no "you" at all: PlayerRef.HolderOfBound Owner, which Controller
+-- does not stand in for once the effect exiled a permanent somebody else
+-- controlled (CR 608.2h).
 --
 -- ONE seat, since Parun.Types.ExilePlayPermission holds one (CR 716.3d: "that
 -- card ... that player"). So Parun.Engine.Resolve.Arms.Zones's arm grants nothing for

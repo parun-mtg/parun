@@ -82,6 +82,7 @@ import qualified Parun.Types.CardAbilities as CardAbilities
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastWindow as CastWindow
+import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChangeWord as ChangeWord
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
@@ -150,6 +151,7 @@ import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
+import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.NameInsertion as NameInsertion
 import qualified Parun.Types.NameSource as NameSource
 import qualified Parun.Types.Object as Object
@@ -204,6 +206,7 @@ import qualified Parun.Types.UntapR as UntapR
 import qualified Parun.Types.UntapRewrite as UntapRewrite
 import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
+import qualified Parun.Types.ZoneChange as ZoneChange
 import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
 import qualified Parun.Types.ZoneChangeR as ZoneChangeR
 
@@ -2298,6 +2301,31 @@ standingAt atEvent oid view
 -- naming neither. CR 702.15b is why a departed source's controller is wanted.
 controllerWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
 controllerWithLastKnown oid gs = Filter.controller =<< viewWithLastKnownAnywhere gs oid
+
+-- CR 608.2h: controllerWithLastKnown as an effect of `source` reads it. A card
+-- with no controller (CR 108.4) that an effect of `source` made out of a
+-- permanent or spell answers with who last controlled that: Winds of Abandon's
+-- "for each creature exiled this way, its controller", whose slot names the
+-- arrivals. A card anything else moved is a new object (CR 400.7) and keeps CR
+-- 108.4a's owner, however recently it moved. The scenarios
+-- martyrs-cry-draws-for-the-player-who-controlled-a-stolen-creature,
+-- winds-of-abandon-overloaded-* and
+-- retether-orders-an-aura-another-player-last-controlled-with-your-others prove
+-- it.
+--
+-- By source rather than by resolution, since a delayed or reflexive ability
+-- shares its creator's (CR 603.7d, 603.12).
+controllerAsMoved :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
+controllerAsMoved source oid gs =
+  let uncontrolled = maybe False (not . Count.heldByController . Object.zone) (Game.lookupObject oid gs)
+      departed = do
+        Monad.guard uncontrolled
+        moved <- Count.arrivingMove gs oid
+        Monad.guard (fmap Cause.source (Moved.causedBy moved) == Just source)
+        record <- Game.lastKnownOf (ZoneChange.departed (Moved.change moved)) gs
+        Monad.guard (Count.heldByController (LastKnown.zone record))
+        Just (LastKnown.controller record)
+   in Foldable.asum [departed, controllerWithLastKnown oid gs]
 
 -- `project` with CR 608.2h's fallback, for a reader that wants what the view does
 -- not carry: keyword COUNTS (CR 702.164b's toxic total, Event.damageEvent),

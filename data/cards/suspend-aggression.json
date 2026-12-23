@@ -70,7 +70,7 @@
                               "value": {
                                 "type": "HolderOfBound",
                                 "value": {
-                                  "holder": "Controller",
+                                  "holder": "Owner",
                                   "hop": "Itself",
                                   "slot": "exiledCard"
                                 }
@@ -79,7 +79,7 @@
                             "player": {
                               "type": "HolderOfBound",
                               "value": {
-                                "holder": "Controller",
+                                "holder": "Owner",
                                 "hop": "Itself",
                                 "slot": "exiledCard"
                               }

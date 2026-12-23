@@ -43,6 +43,7 @@ import qualified Parun.CardSpec as CardSpec
 import qualified Parun.Codec.CastOffer as CastOffer
 import qualified Parun.Codec.Keyword as Keyword.Codec
 import qualified Parun.Codec.PhaseSelector as PhaseSelector.Codec
+import qualified Parun.Codec.PlayerRef as PlayerRef.Codec
 import qualified Parun.Codec.PlayerScope as PlayerScope.Codec
 import qualified Parun.Codec.Quantity as Quantity.Codec
 import qualified Parun.Codec.RuleWaiver as RuleWaiver.Codec
@@ -5685,6 +5686,24 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (CardSpec.anyFace offends (Printing.card farmer))) "the real Orcish Farmer is accepted"
     Spec.assertBool s (not (offends (planted StepEdge.Begins))) "a bound controller's step beginning is accepted"
     Spec.assertBool s (offends (planted StepEdge.Ends)) "a bound controller's step end is rejected"
+  -- CR 108.3 / 108.4a, swept over the pool. See ownerAsControllerOffends.
+  Spec.it s "CR 108.4a no card reads a controller where its text names only an owner" $ do
+    let offenders = fmap fst (filter (Foldable.any ownerAsControllerOffends . snd) pool)
+    Spec.assertEqWith s "a printed owner is read as one" (fmap (S.nameOf . Printing.card) offenders) []
+  -- The REJECTING direction: Extirpate's text over a controller read, and
+  -- Swords to Plowshares' over a read of the card the permanent became.
+  Spec.it s "the lint itself catches a printed owner read as a controller" $ do
+    extirpate <- S.printingOf s registry "Extirpate"
+    swords <- S.printingOf s registry "Swords to Plowshares"
+    let offends = ownerAsControllerOffends . CardSpec.survey
+        gaining slot = Effect.GainLife (PlayerQuantity.MkPlayerQuantity (PlayerRef.HolderOfBound Holder.Controller Hop.Itself slot) (Quantity.Type.Literal 1))
+        planted slot face = face {Face.spell = Mint.oneMode (Seq.singleton (gaining slot))}
+        target = SlotName.MkSlotName (Text.pack "target")
+        caught slot = CardSpec.anyFace (offends . planted slot) . Printing.card
+    Spec.assertBool s (not (CardSpec.anyFace offends (Printing.card extirpate))) "the real Extirpate is accepted"
+    Spec.assertBool s (caught target extirpate) "a controller read under Extirpate's text is rejected"
+    Spec.assertBool s (not (caught target swords)) "one under Swords to Plowshares' text is accepted"
+    Spec.assertBool s (caught Binding.departedCard swords) "one of the departed permanent's card is rejected"
   -- CR 500.8, swept over the pool. See thatCombatPhaseOffends.
   Spec.it s "CR 500.8 no card writes during or at that combat phase without adding one" $ do
     let writes = (/= 0) . CardSpec.surveyedAtoms (Text.pack "DuringThatCombatPhase")
@@ -6111,6 +6130,27 @@ boundStepEnds =
         Value.Boolean _ -> 0
         Value.Number _ -> 0
    in CardSpec.surveyedWalk (Text.pack "UntilNextStepOf") walk
+
+-- Does the face read the controller of a bound object where its text names an
+-- owner and neither a controller nor any other player (CR 108.3; Extirpate's
+-- "its owner's graveyard"), or of the card a departed permanent became, which
+-- has none (CR 108.4a) and whose permanent has a slot of its own
+-- (Binding.departedPermanent)?
+ownerAsControllerOffends :: CardSpec.Surveyed -> Bool
+ownerAsControllerOffends card =
+  let text = maybe Text.empty Normalise.withoutReminders (Face.oracleText (CardSpec.surveyedFace card))
+      says needle = Text.isInfixOf (Text.pack needle) text
+      onlyOwner = says "owner" && not (Foldable.any says ["control", "opponent", "a player", "each player", "players"])
+      reads_ slots = onlyOwner || Foldable.elem Binding.departedCard slots
+   in writesTagged
+        PlayerRef.Codec.codec
+        ["HolderOfBound", "HoldersOfBound"]
+        ( \ref -> case ref of
+            PlayerRef.HolderOfBound Holder.Controller Hop.Itself slot -> reads_ [slot]
+            PlayerRef.HoldersOfBound Holder.Controller Hop.Itself slots -> reads_ (Foldable.toList slots)
+            _ -> False
+        )
+        card
 
 -- The duration of each effect this face writes on a carrier that asks
 -- Expiry.begun.

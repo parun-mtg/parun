@@ -37,7 +37,7 @@
                       "owner": {
                         "type": "HolderOfBound",
                         "value": {
-                          "holder": "Controller",
+                          "holder": "Owner",
                           "hop": "Itself",
                           "slot": "target"
                         }
