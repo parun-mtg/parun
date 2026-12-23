@@ -15,6 +15,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.AbilityTrait as AbilityTrait
+import qualified Parun.Types.ActedOn as ActedOn
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.Actor as Actor
 import qualified Parun.Types.AloneAmong as AloneAmong
@@ -67,6 +68,7 @@ import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.NameChooser as NameChooser
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Operand as Operand
+import qualified Parun.Types.PairedAction as PairedAction
 import qualified Parun.Types.ParityOperand as ParityOperand
 import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PlayerId as PlayerId
@@ -594,12 +596,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       Filter.CouldAttackThisTurn
       " {\"type\":\"CouldAttackThisTurn\"} "
-  Spec.it s "CrewedThisTurn" $
+  Spec.it s "ActedOnThisTurn" $
     Common.assertCodec
       s
       codec
-      (Filter.CrewedThisTurn Actor.Source)
-      " {\"type\":\"CrewedThisTurn\",\"value\":{\"type\":\"Source\"}} "
+      (Filter.ActedOnThisTurn (ActedOn.MkActedOn {ActedOn.action = PairedAction.Crew, ActedOn.actor = Actor.Source}))
+      " {\"type\":\"ActedOnThisTurn\",\"value\":{\"action\":\"Crew\",\"actor\":{\"type\":\"Source\"}}} "
   Spec.it s "ConvokedSourceThisTurn" $
     Common.assertCodec
       s

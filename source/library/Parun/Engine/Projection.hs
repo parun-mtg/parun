@@ -2226,7 +2226,7 @@ withCharacteristicsFrom view object gs context =
       Filter.sourceCreatureTypes = foldMap (Set.filter Subtype.isCreatureType . Filter.subtypes) view,
       Filter.sourceDealtDamage = Count.dealtDamageTo object gs,
       Filter.sourceDealtDamageEarlier = Count.dealtDamageEarlier object gs,
-      Filter.sourceCrewed = Count.crewedThisTurn object gs,
+      Filter.sourceActedOn = Count.actedOnThisTurn object gs,
       Filter.sourceBefore = Count.departedAs gs object,
       Filter.sourceBlocked = foldMap Filter.blocked view,
       Filter.sourceBandmates = foldMap Filter.bandmates view
@@ -5668,7 +5668,7 @@ filterReads f = case f of
     | Maybe.isJust (EnteredZone.under entered) -> Set.singleton Controller
     | otherwise -> Set.empty
   Filter.Type.CountersMovedThisTurn _ _ -> Set.empty
-  Filter.Type.CrewedThisTurn _ -> Set.empty
+  Filter.Type.ActedOnThisTurn _ -> Set.empty
   Filter.Type.ConvokedSourceThisTurn -> Set.empty
   Filter.Type.TappedToPaySourceThisTurn _ -> Set.empty
   -- Reads the CONTROLLER, which layer 2 moves: CR 302.6's continuity claim is
@@ -6020,7 +6020,7 @@ filterReadsPeers f = case f of
   Filter.Type.DealtDamageTo _ -> False
   Filter.Type.EnteredThisTurn _ -> False
   Filter.Type.CountersMovedThisTurn _ _ -> False
-  Filter.Type.CrewedThisTurn _ -> False
+  Filter.Type.ActedOnThisTurn _ -> False
   Filter.Type.ConvokedSourceThisTurn -> False
   Filter.Type.TappedToPaySourceThisTurn _ -> False
   Filter.Type.ControlledSinceTurnBegan -> False

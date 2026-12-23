@@ -293,7 +293,7 @@ alike gs x y =
               -- Paired: the tuple is at its Eq instance's width.
               (Filter.Engine.arrivalThisTurn view, Filter.Engine.enteredUnderThisTurn view, Filter.Engine.discardedThisTurn view),
               (Filter.Engine.arrivalSinceOwnLastTurn view, Filter.Engine.arrivalThisCombat view),
-              Filter.Engine.crewedThisTurn view,
+              Filter.Engine.actedOnThisTurn view,
               Filter.Engine.convokedThisTurn view,
               Filter.Engine.tappedToPayThisTurn view,
               Filter.Engine.countersMovedThisTurn view,
@@ -332,7 +332,8 @@ alike gs x y =
 -- 702.51c, 400.7d), and was tapped to pay for its abilities (CR 602.2b,
 -- 702.171c). Each is a relation atom's
 -- answer read off ANOTHER object's view with this one as the source --
--- DealtDamageTo's Source party, CrewedThisTurn,
+-- DealtDamageTo's Source party, ActedOnThisTurn's Crew (an exploited creature is
+-- gone, CR 702.110b, so never a candidate),
 -- ConvokedSourceThisTurn, TappedToPaySourceThisTurn -- so two candidates whose own
 -- views agree are still different options when these differ. Compared rather
 -- than searched, so two objects the same creature damaged stay alike.

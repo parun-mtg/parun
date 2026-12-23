@@ -2088,10 +2088,10 @@ stubView table oid =
                 Filter.arrivalThisCombat = Nothing,
                 Filter.enteredUnderThisTurn = Nothing,
                 Filter.discardedThisTurn = False,
-                -- CR 702.122c: the table registers no crewing, and no Count in
-                -- the pool filters by one, so CrewedThisTurn is vacuously
-                -- False against this stub.
-                Filter.crewedThisTurn = Set.empty,
+                -- CR 702.122c / 702.110b: the table registers no crewing or
+                -- exploiting, so ActedOnThisTurn is vacuously False against
+                -- this stub.
+                Filter.actedOnThisTurn = Set.empty,
                 -- CR 702.51c: the table registers no convoking either, the
                 -- field above's reason, so ConvokedSourceThisTurn is vacuously
                 -- False against this stub.

@@ -83,6 +83,7 @@ import qualified Parun.Types.Discarded as Discarded
 import qualified Parun.Types.DistinctOf as DistinctOf
 import qualified Parun.Types.Enlisted as Enlisted
 import qualified Parun.Types.EventShape as EventShape
+import qualified Parun.Types.Exploited as Exploited
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.FilterPerspective as FilterPerspective
@@ -109,6 +110,7 @@ import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
+import qualified Parun.Types.PairedAction as PairedAction
 import qualified Parun.Types.PastActivation as PastActivation
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
@@ -1727,7 +1729,7 @@ lastKnownView peers oid gs lastKnown =
           -- Zoned as Projection.View.viewOfCharacteristics' is. A regression
           -- fence: no card asks it of an arrival that has left again.
           Filter.beforeMoveView = departedAs gs oid >>= orLastZoned peers gs,
-          Filter.crewedThisTurn = crewedThisTurn oid gs,
+          Filter.actedOnThisTurn = actedOnThisTurn oid gs,
           -- CR 601.2i: a countered spell keeps its place in the turn's casts.
           Filter.castOrdinal = Game.castOrdinalOf oid gs,
           Filter.convokedThisTurn = convokedThisTurn oid gs,
@@ -1924,21 +1926,24 @@ actedThisTurn oid gs =
         _ -> Nothing
    in Set.fromList (Maybe.mapMaybe (actOf . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))
 
--- CR 702.122c / 608.2i: the Vehicles this object crewed this turn -- the half of
--- the relation one object can answer; Parun.Engine.Filter's CrewedThisTurn
--- compares a candidate's against the source, or the source's against the
--- candidate.
+-- CR 702.122c / 702.110b / 608.2i: what this object crewed or exploited this
+-- turn -- the half of the relation one object can answer; Parun.Engine.Filter's
+-- ActedOnThisTurn compares a candidate's against the source, or the source's
+-- against the candidate.
 -- GameEvent.Crewed is written as the cost is paid, so a crew ability that never
--- resolves still leaves the relation behind.
-crewedThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Set.Set ObjectId.ObjectId
-crewedThisTurn oid gs =
-  let crewedByIt event = case event of
+-- resolves still leaves the relation behind. An exploited creature is named as
+-- the permanent it was (CR 400.7).
+actedOnThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Set.Set (PairedAction.PairedAction, ObjectId.ObjectId)
+actedOnThisTurn oid gs =
+  let doneByIt event = case event of
         GameEvent.Crewed crewed
-          | Set.member oid (Crewing.crewedBy crewed) -> Just (Crewing.vehicle crewed)
+          | Set.member oid (Crewing.crewedBy crewed) -> Just (PairedAction.Crew, Crewing.vehicle crewed)
+        GameEvent.Exploited exploit
+          | Exploited.exploiter exploit == oid -> Just (PairedAction.Exploit, Exploited.exploited exploit)
         _ -> Nothing
-   in Set.fromList (Maybe.mapMaybe (crewedByIt . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))
+   in Set.fromList (Maybe.mapMaybe (doneByIt . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))
 
--- CR 602.2b / 601.2h: crewedThisTurn over every tap cost, for the sources
+-- CR 602.2b / 601.2h: actedOnThisTurn over every tap cost, for the sources
 -- whose abilities this object was tapped to pay for, each beside the keyword
 -- whose cost it was (CR 702.171c's saddling).
 tappedToPayThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Set.Set (ObjectId.ObjectId, Maybe KeywordFamily.KeywordFamily)
@@ -2248,7 +2253,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       Filter.discardedThisTurn = False,
       -- CR 702.122c relates two OBJECTS, and this view describes a snapshot
       -- rather than one -- `leftLibraryThisTurn` above's reason again.
-      Filter.crewedThisTurn = Set.empty,
+      Filter.actedOnThisTurn = Set.empty,
       Filter.convokedThisTurn = Set.empty,
       Filter.tappedToPayThisTurn = Set.empty,
       Filter.countersMovedThisTurn = Map.empty,

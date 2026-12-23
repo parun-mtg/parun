@@ -14,6 +14,7 @@ import qualified Parun.Types.AbilityAddsMana as AbilityAddsMana
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.AbilityWatch as AbilityWatch
 import qualified Parun.Types.ActOnPermanents as ActOnPermanents
+import qualified Parun.Types.ActedOn as ActedOn
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.ActivateManaAbilities as ActivateManaAbilities
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
@@ -426,6 +427,7 @@ import qualified Parun.Types.OrElse as OrElse
 import qualified Parun.Types.OrElseLoop as OrElseLoop
 import qualified Parun.Types.OrTapped as OrTapped
 import qualified Parun.Types.PaidExpiry as PaidExpiry
+import qualified Parun.Types.PairedAction as PairedAction
 import qualified Parun.Types.PayAny as PayAny
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PayToEnter as PayToEnter
@@ -772,7 +774,7 @@ filterChildren children predicate = case predicate of
   Filter.CouldAttackThisTurn -> pure predicate
   Filter.LeftLibraryThisTurn _ -> pure predicate
   Filter.CantPayKeywordCost _ -> pure predicate
-  Filter.CrewedThisTurn crewer -> fmap Filter.CrewedThisTurn (actorChildren children crewer)
+  Filter.ActedOnThisTurn (ActedOn.MkActedOn action actor) -> fmap (Filter.ActedOnThisTurn . ActedOn.MkActedOn action) (actorChildren children actor)
   Filter.ConvokedSourceThisTurn -> pure predicate
   Filter.TappedToPaySourceThisTurn _ -> pure predicate
   Filter.DealtDamageThisTurn kind by excess n -> fmap (\by' -> Filter.DealtDamageThisTurn kind by' excess n) (traverse (nest children) by)
@@ -2007,7 +2009,7 @@ triggerConditionChildren c condition = case condition of
   TriggerCondition.AttachedCreatureMentors -> pure condition
   TriggerCondition.Exploits (ExploitTrigger.MkExploitTrigger exploiter exploited) -> fmap TriggerCondition.Exploits (ExploitTrigger.MkExploitTrigger <$> actingChildren c exploiter <*> triggerFilter c exploited)
   TriggerCondition.Crews role -> case role of
-    CrewRole.Vehicle frequency -> fmap (TriggerCondition.Crews . CrewRole.Vehicle) (triggerFrequency c HistoryRead.Crews frequency)
+    CrewRole.Vehicle frequency -> fmap (TriggerCondition.Crews . CrewRole.Vehicle) (triggerFrequency c (HistoryRead.PairedActs PairedAction.Crew) frequency)
     CrewRole.Crewer _ -> pure condition
     CrewRole.Enlister -> pure condition
   TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger acts batching cause whileCasting) -> fmap TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger <$> playerActsOnChildren c acts <*> pure batching <*> pure cause <*> traverse (triggerDesignator c) whileCasting)

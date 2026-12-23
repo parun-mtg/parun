@@ -15,6 +15,7 @@ import qualified Parun.Codec.AbilityWasActivatedSpec
 import qualified Parun.Codec.AbilityWatchSpec
 import qualified Parun.Codec.AcquisitionSpec
 import qualified Parun.Codec.ActOnPermanentsSpec
+import qualified Parun.Codec.ActedOnSpec
 import qualified Parun.Codec.ActingPermanentSpec
 import qualified Parun.Codec.ActivateManaAbilitiesSpec
 import qualified Parun.Codec.ActivatedAbilitySourceSpec
@@ -142,6 +143,7 @@ spec s = do
   Parun.Codec.AbilityTraitSpec.spec s
   Parun.Codec.AbilityTriggeredSpec.spec s
   Parun.Codec.AcquisitionSpec.spec s
+  Parun.Codec.ActedOnSpec.spec s
   Parun.Codec.ActingPermanentSpec.spec s
   Parun.Codec.ActivatedAbilitySourceSpec.spec s
   Parun.Codec.ActivatedAbilitySpec.spec s

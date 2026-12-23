@@ -71,6 +71,7 @@ import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PairedAction as PairedAction
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.Player as Player
@@ -582,7 +583,6 @@ records reading event = case reading of
   HistoryRead.Convokes -> convoked event
   HistoryRead.CounterMoves -> countersMoved event
   HistoryRead.Counterings -> spellOrAbilityCountered event
-  HistoryRead.Crews -> crewed event
   HistoryRead.Crimes -> Maybe.isJust (Game.criminal event)
   HistoryRead.Damage -> dealtDamage event
   HistoryRead.Deaths -> Maybe.isJust (Game.diedChange event)
@@ -603,6 +603,8 @@ records reading event = case reading of
   HistoryRead.Regenerations -> Maybe.isJust (Game.regeneratedOf event)
   HistoryRead.Resolutions -> Maybe.isJust (Game.abilityResolved event)
   HistoryRead.Sacrifices -> sacrificed event
+  HistoryRead.PairedActs PairedAction.Crew -> crewed event
+  HistoryRead.PairedActs PairedAction.Exploit -> exploited event
   HistoryRead.PermanentActs action -> permanentActed action event
   HistoryRead.TapsToPay -> tappedToPay event
   HistoryRead.StepBegins -> stepBegan event
@@ -681,6 +683,12 @@ crewed :: GameEvent.GameEvent -> Bool
 crewed event = case event of
   GameEvent.Crewed {} -> True
   GameEvent.BecameCrewed {} -> True
+  _ -> False
+
+-- No test observes it: a loop would have to exploit each time round.
+exploited :: GameEvent.GameEvent -> Bool
+exploited event = case event of
+  GameEvent.Exploited {} -> True
   _ -> False
 
 -- No test observes it: only a loop spanning combat phases enlists (CR 508.1g).
