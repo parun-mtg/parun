@@ -640,6 +640,7 @@ blankScratch =
       Scratch.actionTops = Nothing,
       Scratch.loopPicks = Nothing,
       Scratch.choosingLoops = Set.empty,
+      Scratch.pooledLosses = Nothing,
       Scratch.throwing = Nothing,
       Scratch.rethrowRequested = False,
       Scratch.thrownBeside = Seq.empty,

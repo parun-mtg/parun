@@ -3100,6 +3100,7 @@ library
     Parun.Types.ChooseQuality
     Parun.Types.Chooser
     Parun.Types.Chosen
+    Parun.Types.ChosenAhead
     Parun.Types.ChosenCardFromAmong
     Parun.Types.ChosenCardInGraveyard
     Parun.Types.ChosenCardInHand
@@ -3153,6 +3154,7 @@ library
     Parun.Types.ConjureDestination
     Parun.Types.ConjureEntry
     Parun.Types.Connive
+    Parun.Types.Consequence
     Parun.Types.ContinuousEffect
     Parun.Types.ControlChanged
     Parun.Types.ControlClock

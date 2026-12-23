@@ -22,122 +22,13 @@
                         "value": {
                           "body": [
                             {
-                              "type": "Search",
+                              "type": "BindPlayers",
                               "value": {
-                                "destination": "RevealThenHand",
-                                "filter": {
-                                  "type": "And",
-                                  "value": [
-                                    {
-                                      "type": "HasCardType",
-                                      "value": "Land"
-                                    },
-                                    {
-                                      "type": "HasSupertype",
-                                      "value": "Basic"
-                                    }
-                                  ]
-                                },
-                                "owner": {
+                                "players": {
                                   "type": "InSlot",
                                   "value": "player"
                                 },
-                                "quantity": {
-                                  "type": "Plus",
-                                  "value": {
-                                    "left": {
-                                      "type": "Count",
-                                      "value": {
-                                        "aggregation": {
-                                          "type": "Greatest",
-                                          "value": {
-                                            "type": "Count",
-                                            "value": {
-                                              "aggregation": {
-                                                "type": "Members"
-                                              },
-                                              "filter": {
-                                                "type": "And",
-                                                "value": [
-                                                  {
-                                                    "type": "HasCardType",
-                                                    "value": "Land"
-                                                  },
-                                                  {
-                                                    "type": "HeldByRecipient",
-                                                    "value": "Controller"
-                                                  }
-                                                ]
-                                              },
-                                              "scope": {
-                                                "type": "InZone",
-                                                "value": {
-                                                  "player": {
-                                                    "type": "Relative",
-                                                    "value": "AnyPlayer"
-                                                  },
-                                                  "zone": "Battlefield"
-                                                }
-                                              }
-                                            }
-                                          }
-                                        },
-                                        "filter": {
-                                          "type": "And",
-                                          "value": []
-                                        },
-                                        "scope": {
-                                          "type": "OverPlayers",
-                                          "value": {
-                                            "type": "Relative",
-                                            "value": "AnyPlayer"
-                                          }
-                                        }
-                                      }
-                                    },
-                                    "right": {
-                                      "type": "Negate",
-                                      "value": {
-                                        "type": "Count",
-                                        "value": {
-                                          "aggregation": {
-                                            "type": "Members"
-                                          },
-                                          "filter": {
-                                            "type": "And",
-                                            "value": [
-                                              {
-                                                "type": "HasCardType",
-                                                "value": "Land"
-                                              },
-                                              {
-                                                "type": "HeldByBound",
-                                                "value": {
-                                                  "holder": "Controller",
-                                                  "slot": "player"
-                                                }
-                                              }
-                                            ]
-                                          },
-                                          "scope": {
-                                            "type": "InZone",
-                                            "value": {
-                                              "player": {
-                                                "type": "Relative",
-                                                "value": "AnyPlayer"
-                                              },
-                                              "zone": "Battlefield"
-                                            }
-                                          }
-                                        }
-                                      }
-                                    }
-                                  }
-                                },
-                                "searcher": {
-                                  "type": "InSlot",
-                                  "value": "player"
-                                }
+                                "slot": "searchers"
                               }
                             }
                           ],
@@ -256,6 +147,125 @@
                             }
                           },
                           "slot": "player"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "effects": [
+                      {
+                        "type": "Search",
+                        "value": {
+                          "destination": "RevealThenHand",
+                          "filter": {
+                            "type": "And",
+                            "value": [
+                              {
+                                "type": "HasCardType",
+                                "value": "Land"
+                              },
+                              {
+                                "type": "HasSupertype",
+                                "value": "Basic"
+                              }
+                            ]
+                          },
+                          "owner": {
+                            "type": "Candidate"
+                          },
+                          "quantity": {
+                            "type": "Plus",
+                            "value": {
+                              "left": {
+                                "type": "Count",
+                                "value": {
+                                  "aggregation": {
+                                    "type": "Greatest",
+                                    "value": {
+                                      "type": "Count",
+                                      "value": {
+                                        "aggregation": {
+                                          "type": "Members"
+                                        },
+                                        "filter": {
+                                          "type": "And",
+                                          "value": [
+                                            {
+                                              "type": "HasCardType",
+                                              "value": "Land"
+                                            },
+                                            {
+                                              "type": "HeldByRecipient",
+                                              "value": "Controller"
+                                            }
+                                          ]
+                                        },
+                                        "scope": {
+                                          "type": "InZone",
+                                          "value": {
+                                            "player": {
+                                              "type": "Relative",
+                                              "value": "AnyPlayer"
+                                            },
+                                            "zone": "Battlefield"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "filter": {
+                                    "type": "And",
+                                    "value": []
+                                  },
+                                  "scope": {
+                                    "type": "OverPlayers",
+                                    "value": {
+                                      "type": "Relative",
+                                      "value": "AnyPlayer"
+                                    }
+                                  }
+                                }
+                              },
+                              "right": {
+                                "type": "Negate",
+                                "value": {
+                                  "type": "Count",
+                                  "value": {
+                                    "aggregation": {
+                                      "type": "Members"
+                                    },
+                                    "filter": {
+                                      "type": "And",
+                                      "value": [
+                                        {
+                                          "type": "HasCardType",
+                                          "value": "Land"
+                                        },
+                                        {
+                                          "type": "HeldByRecipient",
+                                          "value": "Controller"
+                                        }
+                                      ]
+                                    },
+                                    "scope": {
+                                      "type": "InZone",
+                                      "value": {
+                                        "player": {
+                                          "type": "Relative",
+                                          "value": "AnyPlayer"
+                                        },
+                                        "zone": "Battlefield"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "searcher": {
+                            "type": "EachInSlot",
+                            "value": "searchers"
+                          }
                         }
                       }
                     ]

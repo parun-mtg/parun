@@ -60,6 +60,7 @@
                           }
                         }
                       ],
+                      "individually": true,
                       "payGate": {
                         "branch": "IfNonePaid",
                         "cost": {

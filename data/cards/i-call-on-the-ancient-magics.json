@@ -18,42 +18,24 @@
                   {
                     "effects": [
                       {
-                        "type": "ForEach",
+                        "type": "Search",
                         "value": {
-                          "body": [
-                            {
-                              "type": "Search",
-                              "value": {
-                                "destination": "RevealThenHand",
-                                "filter": {
-                                  "type": "And",
-                                  "value": []
-                                },
-                                "owner": {
-                                  "type": "InSlot",
-                                  "value": "player"
-                                },
-                                "quantity": {
-                                  "type": "Literal",
-                                  "value": 1
-                                },
-                                "searcher": {
-                                  "type": "InSlot",
-                                  "value": "player"
-                                }
-                              }
-                            }
-                          ],
-                          "ref": {
-                            "type": "Players",
-                            "value": {
-                              "players": {
-                                "type": "Relative",
-                                "value": "AnotherPlayer"
-                              }
-                            }
+                          "destination": "RevealThenHand",
+                          "filter": {
+                            "type": "And",
+                            "value": []
                           },
-                          "slot": "player"
+                          "owner": {
+                            "type": "Candidate"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          },
+                          "searcher": {
+                            "type": "Relative",
+                            "value": "AnotherPlayer"
+                          }
                         }
                       }
                     ]

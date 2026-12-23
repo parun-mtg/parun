@@ -21,8 +21,9 @@ data EnclosingEvent state = MkEnclosingEvent
     -- destruction among the queued effects inherits.
     cause :: !DestructionCause.DestructionCause,
     -- | CR 614.4 / 614.17a: the permanents the clause's instructions so far have
-    -- taken off the battlefield (Parun.Engine.Resolve.Common.applyClause), whose
-    -- effects a later instruction's entry is still subject to
+    -- taken off the battlefield (Parun.Engine.Resolve.Common.applyClause), or an
+    -- offer's payments (Parun.Engine.Resolve.Effect.payRehearsed), whose effects
+    -- a later instruction's entry or damage is still subject to
     -- (Parun.Engine.Event.Core.withDeparted). Empty for any other event.
     departed :: !(Set.Set ObjectId.ObjectId)
   }
