@@ -50,93 +50,89 @@
               "type": "ModifyPowerToughness",
               "value": {
                 "power": {
-                  "type": "AgainstExiledPile",
+                  "type": "Count",
                   "value": {
-                    "pile": {
-                      "type": "OwnAbilities"
+                    "aggregation": {
+                      "type": "Members"
                     },
-                    "quantity": {
-                      "type": "Count",
-                      "value": {
-                        "aggregation": {
-                          "type": "Members"
+                    "filter": {
+                      "type": "And",
+                      "value": [
+                        {
+                          "type": "HasCardType",
+                          "value": "Land"
                         },
-                        "filter": {
-                          "type": "And",
-                          "value": [
-                            {
-                              "type": "HasCardType",
-                              "value": "Land"
-                            },
-                            {
-                              "type": "Shares",
+                        {
+                          "type": "Shares",
+                          "value": {
+                            "anchor": {
+                              "type": "AnyExiledCard",
                               "value": {
-                                "anchor": {
-                                  "type": "Evaluated"
-                                },
-                                "trait": {
-                                  "type": "Name"
+                                "type": "IsExiledWithSource",
+                                "value": {
+                                  "type": "OwnAbilities"
                                 }
                               }
-                            }
-                          ]
-                        },
-                        "scope": {
-                          "type": "InZone",
-                          "value": {
-                            "player": {
-                              "type": "Relative",
-                              "value": "AnyPlayer"
                             },
-                            "zone": "Battlefield"
+                            "trait": {
+                              "type": "Name"
+                            }
                           }
                         }
+                      ]
+                    },
+                    "scope": {
+                      "type": "InZone",
+                      "value": {
+                        "player": {
+                          "type": "Relative",
+                          "value": "AnyPlayer"
+                        },
+                        "zone": "Battlefield"
                       }
                     }
                   }
                 },
                 "toughness": {
-                  "type": "AgainstExiledPile",
+                  "type": "Count",
                   "value": {
-                    "pile": {
-                      "type": "OwnAbilities"
+                    "aggregation": {
+                      "type": "Members"
                     },
-                    "quantity": {
-                      "type": "Count",
-                      "value": {
-                        "aggregation": {
-                          "type": "Members"
+                    "filter": {
+                      "type": "And",
+                      "value": [
+                        {
+                          "type": "HasCardType",
+                          "value": "Land"
                         },
-                        "filter": {
-                          "type": "And",
-                          "value": [
-                            {
-                              "type": "HasCardType",
-                              "value": "Land"
-                            },
-                            {
-                              "type": "Shares",
+                        {
+                          "type": "Shares",
+                          "value": {
+                            "anchor": {
+                              "type": "AnyExiledCard",
                               "value": {
-                                "anchor": {
-                                  "type": "Evaluated"
-                                },
-                                "trait": {
-                                  "type": "Name"
+                                "type": "IsExiledWithSource",
+                                "value": {
+                                  "type": "OwnAbilities"
                                 }
                               }
-                            }
-                          ]
-                        },
-                        "scope": {
-                          "type": "InZone",
-                          "value": {
-                            "player": {
-                              "type": "Relative",
-                              "value": "AnyPlayer"
                             },
-                            "zone": "Battlefield"
+                            "trait": {
+                              "type": "Name"
+                            }
                           }
                         }
+                      ]
+                    },
+                    "scope": {
+                      "type": "InZone",
+                      "value": {
+                        "player": {
+                          "type": "Relative",
+                          "value": "AnyPlayer"
+                        },
+                        "zone": "Battlefield"
                       }
                     }
                   }

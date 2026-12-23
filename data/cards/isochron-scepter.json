@@ -36,6 +36,9 @@
                                 "type": "OwnAbilities"
                               }
                             }
+                          },
+                          "repetition": {
+                            "type": "AnyNumber"
                           }
                         }
                       }

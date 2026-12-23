@@ -76,22 +76,29 @@
                   {
                     "effects": [
                       {
+                        "type": "ChoosePermanents",
+                        "value": {
+                          "permanents": {
+                            "filter": {
+                              "type": "IsExiledWithSource",
+                              "value": {
+                                "type": "OwnAbilities"
+                              }
+                            },
+                            "zone": "Exile"
+                          },
+                          "slot": "chosen"
+                        }
+                      },
+                      {
                         "type": "GrantPlayFromExile",
                         "value": {
                           "duration": {
                             "type": "UntilEndOfTurn"
                           },
                           "ref": {
-                            "type": "EachCardInExiledPile",
-                            "value": {
-                              "pile": {
-                                "type": "OwnAbilities"
-                              }
-                            }
-                          },
-                          "upTo": {
-                            "type": "Plays",
-                            "value": 1
+                            "type": "InSlot",
+                            "value": "chosen"
                           }
                         }
                       }

@@ -117,6 +117,9 @@
                               }
                             }
                           },
+                          "repetition": {
+                            "type": "AnyNumber"
+                          },
                           "verb": "Play"
                         }
                       }
