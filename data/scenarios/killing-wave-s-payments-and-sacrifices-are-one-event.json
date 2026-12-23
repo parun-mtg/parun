@@ -1,5 +1,5 @@
 {
-  "description": "CR 101.4 / 603.2: Killing Wave has bob pay 2 life and carol sacrifice Bloodthirsty Conqueror at the same time (ruling of 2012-05-01), so it is gone when the loss has happened and does not trigger",
+  "description": "CR 101.4 / 603.10: Killing Wave has bob pay 2 life and carol sacrifice Bloodthirsty Conqueror at the same time (ruling of 2012-05-01), so it is gone when the loss has happened and does not trigger",
   "board": {
     "active": "alice",
     "step": "PrecombatMain",
