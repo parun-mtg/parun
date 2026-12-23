@@ -3158,8 +3158,9 @@ matches context view predicate = case predicate of
   -- CR 702.1 / CR 109.3: abilities ARE a characteristic, so this is the same kind
   -- of read HasCardType is -- off the projection where there is one, which is what
   -- makes "target creature with flying" (Plummet, CR 702.9) track a grant and a
-  -- Humility alike rather than the printed type line.
-  Filter.HasKeyword k -> Map.member k (keywords view)
+  -- Humility alike rather than the printed type line. A landwalk finds every
+  -- kind of it (Keyword.landwalkIsKindOf).
+  Filter.HasKeyword k -> Keyword.hasAmong k (keywords view)
   -- CR 702.164a and CR 702.14a: the same read one step coarser, asking which
   -- keyword each ability IS rather than how it is written -- so Flensing Raptor's
   -- "creature you control with toxic" reaches toxic 1 and toxic 3 alike.
@@ -4163,7 +4164,7 @@ bakeCost slot object =
 --
 -- NO DESCENT INTO A KEYWORD, unlike WordSwap.rewrite, and the difference is
 -- load-bearing: HasKeyword compares its keyword against the PROJECTION's keyword
--- map by equality, so baking a player into a Filter one carries would produce a
+-- map as written, so baking a player into a Filter one carries would produce a
 -- key the projection can never hold. There is no reading of a card under which a
 -- keyword's own criterion names a trigger's player anyway -- CR 702.14c's
 -- criterion is a land description.

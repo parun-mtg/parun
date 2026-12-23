@@ -150,6 +150,7 @@ exist and on an entry the index misses.
 - [Whose cards Yawgmoth's Testament sends from exile to the library](whose-cards-yawgmoths-testament-sends-from-exile-to-the-library.md)
 - [Plots That Span Centuries replaces a named scheme's set in motion with three off the deck](plots-that-span-centuries-replaces-a-named-schemes-set-in-motion-with-three-off-the-deck.md)
 - [An Aura with enchant creature names no qualifier](an-aura-with-enchant-creature-names-no-qualifier.md)
+- [Whether losing or ignoring a landwalk reaches its snow kind](whether-losing-or-ignoring-a-landwalk-reaches-its-snow-kind.md)
 - [Whether a bestowed permanent that is no Aura as it comes off its host stays bestowed](whether-a-bestowed-permanent-that-is-no-aura-as-it-comes-off-its-host-stays-bestowed.md)
 - [Whether Fumble takes a bestowed Aura that its own bounce made a creature](whether-fumble-takes-a-bestowed-aura-that-its-own-bounce-made-a-creature.md)
 - [Points of bushido sum every bushido instance](points-of-bushido-sum-every-bushido-instance.md)
