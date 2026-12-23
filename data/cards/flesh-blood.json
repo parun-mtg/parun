@@ -52,13 +52,23 @@
                         "type": "PlusOnePlusOne"
                       },
                       "quantity": {
-                        "type": "AgainstSlot",
+                        "type": "Count",
                         "value": {
-                          "quantity": {
-                            "type": "Measure",
-                            "value": "Power"
+                          "aggregation": {
+                            "type": "Total",
+                            "value": {
+                              "type": "Measure",
+                              "value": "Power"
+                            }
                           },
-                          "slot": "exiled"
+                          "filter": {
+                            "type": "And",
+                            "value": []
+                          },
+                          "scope": {
+                            "type": "OverBoundBeforeMove",
+                            "value": "exiled"
+                          }
                         }
                       },
                       "ref": {

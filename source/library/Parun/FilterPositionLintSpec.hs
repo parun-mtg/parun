@@ -4009,7 +4009,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- filter: Mockingbird.
     --
     -- Less than, against the mana value, in a dies trigger's slot whose amount
-    -- totals the creature that died (the trigger's "became"): Jackdaw Savior.
+    -- reads the creature that died as it last was: Jackdaw Savior.
     -- The same in a sacrifice trigger's slot, against the sacrificed creature's
     -- last-known mana value: Riveteers Ascendancy.
     -- The same in an enters trigger's slot, totalling the creature that

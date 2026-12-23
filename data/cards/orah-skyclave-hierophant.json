@@ -113,7 +113,7 @@
                       "type": "Count",
                       "value": {
                         "aggregation": {
-                          "type": "Total",
+                          "type": "Greatest",
                           "value": {
                             "type": "Measure",
                             "value": "ManaValue"
@@ -124,7 +124,7 @@
                           "value": []
                         },
                         "scope": {
-                          "type": "OverBound",
+                          "type": "OverBoundBeforeMove",
                           "value": "became"
                         }
                       }
