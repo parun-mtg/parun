@@ -11,7 +11,7 @@ import qualified Parun.Types.LimitedAct as LimitedAct
 
 -- | What Parun.Types.PlayerEffect's Cant arm says a player can't do (CR 101.2):
 -- the restrictions that name an act, and at most who may not cause it, each
--- asked of the player ahead of the act by Parun.Engine.PlayerEffect.forbids.
+-- asked of the player ahead of the act by Parun.Engine.PlayerEffect.
 data ForbiddenAct
   = -- | CR 119.7 / Giant Cindermaw, Platinum Emperion.
     --
@@ -50,4 +50,7 @@ data ForbiddenAct
   | -- | CR 609.1 / 101.2 / Tamiyo, Collector of Tales; The Master, Multiplied:
     -- being caused to perform the act by a spell or ability the payload names.
     CausedTo ForbiddenCausing.ForbiddenCausing
+  | -- | CR 509.1b / Mirri, Weatherlight Duelist: blocking with more than this
+    -- many creatures in one declaration (Parun.Engine.CombatRestriction.playerBlockLimit).
+    BlockWithMoreThan Natural.Natural
   deriving (Eq, Ord, Show)
