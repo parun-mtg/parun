@@ -2320,21 +2320,12 @@ asking kind offer = (requestFor (Setup.emptyGame S.bothPlayers) (Prompt.ChooseAc
 corpusSpec :: (Stack.HasCallStack, MonadIO.MonadIO n) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> n ()
 corpusSpec dataRoot s registry = Spec.describe s "WebQuestion" $ do
   let root = Load.rootIn dataRoot
-      pooled = InvalidCorpus.MkInvalidCorpus root ["this case enumerates no pool"]
-      unpooled = registry {Registry.cards = pure (Left pooled), Registry.characteristics = pure (Left pooled)}
-      enumerates = Foldable.any (\stop -> case stop of Left (Failure.MkInvalidCorpus corpus) -> corpus == pooled; _ -> False)
-      -- The first of the paths whose replay enumerates no pool, with its stops.
-      firstOf kind paths = case paths of
-        [] -> pure Nothing
-        path : rest -> do
-          stops <- stopsAbout unpooled kind path
-          if enumerates stops then firstOf kind rest else pure (Just (path, stops))
   scan <- MonadIO.liftIO (once (scenariosByKind root))
   Spec.describe s "every kind of question the scenarios answer has a form" . Foldable.for_ [minBound .. maxBound] $ \promptKind -> do
     let kind = Scenario.Prompt.nameOf promptKind
     Spec.it s (Text.unpack kind) $ do
       byLength <- scan
-      found <- firstOf kind (Map.findWithDefault [] kind byLength)
+      found <- firstUnpooled registry kind (Map.findWithDefault [] kind byLength)
       case found of
         Nothing -> Spec.assertBool s (Map.notMember kind byLength || Foldable.elem kind poolOnlyKinds) "only poolOnlyKinds lack a scenario that enumerates no pool"
         Just (path, stops) -> Spec.assertEqWith s "typed" (ListUtils.nubOrd (formless path stops)) []
@@ -2399,6 +2390,21 @@ scenariosByKind root = do
       Map.empty
       paths
   pure (fmap (fmap snd . Set.toAscList) byLength)
+
+-- | The first of the scenarios whose replay enumerates no card pool, with its
+-- stops about the kind (stopsAbout).
+firstUnpooled :: Registry.Registry IO -> Text.Text -> [FilePath] -> IO (Maybe (FilePath, [Either Failure.ScenarioFailure Stop.Stop]))
+firstUnpooled registry kind paths =
+  let pooled = InvalidCorpus.MkInvalidCorpus "" ["this case enumerates no pool"]
+      unpooled = registry {Registry.cards = pure (Left pooled), Registry.characteristics = pure (Left pooled)}
+      enumerated stop = case stop of
+        Left (Failure.MkInvalidCorpus corpus) -> corpus == pooled
+        _ -> False
+   in case paths of
+        [] -> pure Nothing
+        path : rest -> do
+          stops <- stopsAbout unpooled kind path
+          if Foldable.any enumerated stops then firstUnpooled registry kind rest else pure (Just (path, stops))
 
 -- | A scenario replayed to the stops about its first answer to the kind, each
 -- going on from the run the stop before it kept (Scenario.replay); none for

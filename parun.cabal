@@ -4277,6 +4277,11 @@ library
     Parun.Web.LobbySpec
     Parun.Web.Log
     Parun.Web.Mana
+    Parun.Web.Manabrew.Ask
+    Parun.Web.Manabrew.Match
+    Parun.Web.Manabrew.Paused
+    Parun.Web.Manabrew.View
+    Parun.Web.Manabrew.Wire
     Parun.Web.ManaSpec
     Parun.Web.Name
     Parun.Web.NameSpec
@@ -4298,6 +4303,7 @@ library
     Parun.Web.Side
     Parun.Web.Wire
     Parun.Web.WireSpec
+    Parun.WebManabrewSpec
     Parun.WebQuestionSpec
     Parun.Weights
     Parun.Zepto

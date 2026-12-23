@@ -263,6 +263,7 @@ import qualified Parun.Web.RouteSpec
 import qualified Parun.Web.ScenarioSpec
 import qualified Parun.Web.SeatSpec
 import qualified Parun.Web.WireSpec
+import qualified Parun.WebManabrewSpec
 import qualified Parun.WebQuestionSpec
 import qualified Parun.ZeptoSpec
 import qualified Parun.ZoneChangeSpec
@@ -550,6 +551,8 @@ spec s dataRoot reference corpus = do
   Parun.Web.ScenarioSpec.spec s
   Parun.Web.SeatSpec.spec s
   Parun.Web.WireSpec.spec s
+  Parun.WebManabrewSpec.spec s registry
+  Parun.WebManabrewSpec.corpusSpec dataRoot s registry
   Parun.WebQuestionSpec.spec s registry
   Parun.WebQuestionSpec.corpusSpec dataRoot s registry
   Parun.WebQuestionSpec.subgameSpec dataRoot s registry
