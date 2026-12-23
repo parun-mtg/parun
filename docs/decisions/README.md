@@ -237,6 +237,7 @@ exist and on an entry the index misses.
 - [Where a skipped Grand Melee turn leaves its marker](where-a-skipped-grand-melee-turn-leaves-its-marker.md)
 - [The middle seat of an even-sized Emperor team](the-middle-seat-of-an-even-sized-emperor-team.md)
 - [What Goblin Bookie's reflip is](what-goblin-bookies-reflip-is.md)
+- [Whether two printings of a card are one option](whether-two-printings-of-a-card-are-one-option.md)
 - [Which printing a deck list's bare name brings](which-printing-a-deck-lists-bare-name-brings.md)
 - [What a short attack spends of Desert Were-Worm's first time](what-a-short-attack-spends-of-desert-were-worms-first-time.md)
 - [Whether copying an activation that never reached the stack copies anything](whether-copying-an-activation-that-never-reached-the-stack-copies-anything.md)

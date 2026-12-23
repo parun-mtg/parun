@@ -65,6 +65,8 @@ import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.Power as Power
+import qualified Parun.Types.PrintedCard as PrintedCard
+import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Recipient as Recipient
@@ -85,6 +87,7 @@ import qualified Parun.Web.Element as Element
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Icon as Icon
 import qualified Parun.Web.Mana as Mana
+import qualified Parun.Web.Printed as Printed
 import qualified Parun.Web.Side as Side
 
 -- | How a tile looks beyond the object itself, and what tapping it sends.
@@ -721,11 +724,13 @@ stats o = case ObjectView.characteristics o of
 -- (ObjectView.merged); or why the card data could not say. Rendered, the
 -- faces the object has say what its abilities are now (wording), as one side
 -- where it has several and their abilities differ from what they print; every
--- other face says what its own card data does.
-sidesOf :: (CardName.CardName -> Either e (Maybe Card.Card)) -> ObjectView.ObjectView -> Either e [Side.Side]
-sidesOf lookUp o = do
+-- other face says what its own card data does. Last, its physical cards'
+-- faces, saying what `texts` has printed on them (printedSides).
+sidesOf :: Printed.Texts -> (CardName.CardName -> Either e (Maybe Card.Card)) -> ObjectView.ObjectView -> Either e [Side.Side]
+sidesOf texts lookUp o = do
   let names = Wording.cardNames o
   looked <- traverse lookUp (Set.toList names)
+  physical <- traverse (printedSides texts lookUp) (Foldable.toList (ObjectView.printed o))
   under <- traverse (traverse (\n -> fmap ((,) n) (lookUp n))) (Foldable.toList (ObjectView.merged o))
   -- Every face printed on the card, those it shows first: a double-faced
   -- card's other face, a flip card's other half and an adventure are on the
@@ -773,6 +778,8 @@ sidesOf lookUp o = do
                           Side.standing = Side.MkCurrent,
                           Side.oracle = Nothing,
                           Side.rendered = Nothing,
+                          Side.printed = Nothing,
+                          Side.printing = Nothing,
                           Side.opening = Side.MkOracle,
                           Side.outOfDate = False
                         }
@@ -788,7 +795,28 @@ sidesOf lookUp o = do
         Nothing -> printedSide (Text.pack "A face-down card") Side.MkMerged []
       -- Over merged cards that have Oracle text, it keeps its place without any.
       bare = fmap (\x -> if Foldable.null under then x else x {Side.oracle = Just []}) (unprinted (foldMap abilityLines now))
-  pure ((if Foldable.null faces then bare else faced) <> fmap merged under)
+  pure ((if Foldable.null faces then bare else faced) <> fmap merged under <> Foldable.concat physical)
+
+-- | A physical card's faces, a side each, in the printed view alone: a Clone
+-- copying Serra Angel is still Clone's cardboard (CR 707.2).
+printedSides :: Printed.Texts -> (CardName.CardName -> Either e (Maybe Card.Card)) -> PrintedCard.PrintedCard -> Either e [Side.Side]
+printedSides texts lookUp physical = do
+  card <- lookUp (PrintedCard.name physical)
+  let identity = PrintedCard.identity physical
+      faces = maybe [Nothing] (fmap Just . Foldable.toList . Card.faces) card
+      side face text =
+        Side.MkSide
+          { Side.name = CardName.unwrap (maybe (PrintedCard.name physical) Face.name face),
+            Side.face = face,
+            Side.standing = Side.MkOnCard,
+            Side.oracle = Nothing,
+            Side.rendered = Nothing,
+            Side.printed = Just text,
+            Side.printing = Just identity,
+            Side.opening = Side.MkOracle,
+            Side.outOfDate = False
+          }
+  pure (zipWith side faces (Printed.linesOf texts identity (Foldable.length faces)))
 
 -- | A side reading these faces, each as its own card data has it: its Oracle
 -- text, or that data rendered.
@@ -800,6 +828,8 @@ printedSide name standing faces =
       Side.standing = standing,
       Side.oracle = Just (Foldable.concatMap printed faces),
       Side.rendered = Just (Foldable.concatMap (\f -> said (rendering False (printedMana f) f)) faces),
+      Side.printed = Nothing,
+      Side.printing = Nothing,
       Side.opening = Side.MkOracle,
       Side.outOfDate = False
     }
@@ -826,6 +856,7 @@ flatten xs =
         Side.MkOther -> " (other face)"
         Side.MkLocked -> " (locked)"
         Side.MkMerged -> " (merged under it)"
+        Side.MkOnCard -> " (as printed)"
       heading x = Monad.guard (not (Text.null (Side.name x))) *> [Side.name x <> Text.pack (suffix x <> ":")]
       body (x, text) = (Monad.guard (Side.outOfDate x) *> [outOfDate]) <> text
    in case Maybe.mapMaybe (\x -> fmap ((,) x) (Side.textIn (Side.opening x) x)) xs of
@@ -836,7 +867,7 @@ flatten xs =
 -- each: their Oracle text, or the renderer's wording where their abilities
 -- have changed.
 oracle :: (CardName.CardName -> Either e (Maybe Card.Card)) -> ObjectView.ObjectView -> Either e [Text.Text]
-oracle lookUp o = fmap flatten (sidesOf lookUp o)
+oracle lookUp o = fmap flatten (sidesOf Printed.MkComing lookUp o)
 
 -- | A face's printed Oracle text, a line each.
 printed :: Face.Face Card.Card -> [Text.Text]
@@ -1005,6 +1036,7 @@ switcher switch shown xs =
   let label v = case v of
         Side.MkOracle -> ("Oracle", "The card's Oracle text, which no effect changes")
         Side.MkRendered -> ("Rendered", "The abilities it has now, as Parun words them")
+        Side.MkPrinted -> ("Printed", "The words printed on this printing of the card")
       option v =
         let on = v == shown
             (name, tip) = label v
@@ -1021,7 +1053,7 @@ switcher switch shown xs =
 -- emblem's abilities (abilityLines), or why the card data could not say. It
 -- has no Oracle text to switch to.
 unprinted :: [Text.Text] -> [Side.Side]
-unprinted xs = [Side.MkSide {Side.name = Text.empty, Side.face = Nothing, Side.standing = Side.MkCurrent, Side.oracle = Nothing, Side.rendered = Just xs, Side.opening = Side.MkRendered, Side.outOfDate = False}]
+unprinted xs = [Side.MkSide {Side.name = Text.empty, Side.face = Nothing, Side.standing = Side.MkCurrent, Side.oracle = Nothing, Side.rendered = Just xs, Side.printed = Nothing, Side.printing = Nothing, Side.opening = Side.MkRendered, Side.outOfDate = False}]
 
 -- | Where the sheet reads a face's characteristics: the object as it is now
 -- (its projection), or a face as printed.
@@ -1073,11 +1105,16 @@ sheet naming texts view o reading actions switch close =
                  )
               <> over
               <> ( do
+                     Monad.guard (shown == Side.MkPrinted)
+                     identity <- Maybe.maybeToList (Side.printing x)
+                     [Element.el "p" ["printing"] [Element.attr "title" (Text.pack "Set code and collector number")] [Element.text (PrintingIdentity.set identity <> Text.singleton ' ' <> PrintingIdentity.number identity)]]
+                 )
+              <> ( do
                      text <- Maybe.maybeToList (Side.textIn shown x)
                      Monad.guard (not (Foldable.null text))
                      [Element.el "div" ["oracle"] [] (Mana.oracle [] text)]
                  )
-              <> ( let corner = if lively then badges o <> stats o else foldMap printedStats (Side.face x)
+              <> ( let corner = (if lively then badges o else []) <> (if lively && shown /= Side.MkPrinted then stats o else foldMap printedStats (Side.face x))
                     in Monad.guard (not (Foldable.null corner)) *> [Element.el "div" ["stats-row"] [] corner]
                  )
       colourOf x = maybe "c-none" colour (sourceOf x)
@@ -1109,6 +1146,7 @@ standingWord x = case x of
   Side.MkOther -> "Other face"
   Side.MkLocked -> "Locked"
   Side.MkMerged -> "Merged under it"
+  Side.MkOnCard -> "As printed"
 
 -- | A face's name and cost, then its full type line: the object's now where
 -- the face is read off it, else as printed; a face card data does not print

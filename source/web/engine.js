@@ -155,7 +155,8 @@ globalThis.parunForget = (slug) => {
 // The data's chunks (script/build-web.sh), fetched one at a time in this
 // order, each merged into /data and then named to Haskell
 // (Parun.Browser.nextInput), a failed one with a leading "!". The scenarios
-// are fetched only when Haskell asks for them (parunWant), as a replay does.
+// and the printed texts are fetched only when Haskell asks for them
+// (parunWant), as a replay and a card's sheet do.
 const urls = {
   decks: "./decks.tar.gz",
   "cards-0": "./cards-0.tar.gz",
@@ -164,6 +165,7 @@ const urls = {
   "cards-3": "./cards-3.tar.gz",
   rules: "./rules.tar.gz",
   scenarios: "./scenarios.tar.gz",
+  printed: "./printed.tar.gz",
 };
 const queue = ["decks", "cards-0", "cards-1", "cards-2", "cards-3", "rules"];
 // The page's loading screen counts the cards' chunks as they arrive.
@@ -202,6 +204,8 @@ async function fetchAll() {
     } catch (problem) {
       console.warn(problem);
       arrivals.push(`!${name}`);
+      // Its sheet offers another try (Parun.Web.Printed).
+      if (name === "printed") asked.delete(name);
     }
     globalThis.parunWake?.();
   }

@@ -177,6 +177,7 @@ import qualified Parun.PlayerViewSpec
 import qualified Parun.PowerToughnessSpec
 import qualified Parun.PreparationSpec
 import qualified Parun.PreventionSpec
+import qualified Parun.PrintingSpec
 import qualified Parun.ProjectionSpec
 import qualified Parun.ProtocolSpec
 import qualified Parun.PutCounterSpec
@@ -459,6 +460,7 @@ spec s dataRoot reference corpus = do
   Parun.PowerToughnessSpec.spec s registry
   Parun.PreparationSpec.spec s registry
   Parun.PreventionSpec.spec s registry
+  Parun.PrintingSpec.spec s dataRoot registry
   Parun.ProjectionSpec.spec s registry
   Parun.PutCounterSpec.spec s registry
   Parun.RadSpec.spec s registry

@@ -7,6 +7,7 @@ module Parun.Web.Side where
 import qualified Data.Text as Text
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 
 -- | A text the reader may have a sheet show.
 data View
@@ -14,6 +15,8 @@ data View
     MkOracle
   | -- | The renderer's wording (Parun.Oracle) of the abilities it has now.
     MkRendered
+  | -- | The words printed on the physical card (ObjectView.printed).
+    MkPrinted
   deriving (Bounded, Enum, Eq, Show)
 
 -- | How a face stands to the object now.
@@ -26,6 +29,8 @@ data Standing
     MkLocked
   | -- | A card merged under the object (CR 731.2).
     MkMerged
+  | -- | A face of the physical card, whatever the object is now.
+    MkOnCard
   deriving (Eq, Show)
 
 data Side = MkSide
@@ -38,6 +43,9 @@ data Side = MkSide
     -- view leaves it out. Each is worked out only when read.
     oracle :: Maybe [Text.Text],
     rendered :: Maybe [Text.Text],
+    printed :: Maybe [Text.Text],
+    -- | Which printing `printed` is the text of.
+    printing :: Maybe PrintingIdentity.PrintingIdentity,
     -- | The view that says what it is now, before the reader picks one.
     opening :: View,
     -- | Whether its abilities have changed and the renderer can't word them
@@ -51,3 +59,4 @@ textIn :: View -> Side -> Maybe [Text.Text]
 textIn view = case view of
   MkOracle -> oracle
   MkRendered -> rendered
+  MkPrinted -> printed

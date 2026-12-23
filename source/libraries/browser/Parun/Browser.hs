@@ -24,12 +24,14 @@ import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.PrintedTexts as PrintedTexts
 import qualified Parun.Trustworthy.Wasm as Prim
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Web.Diff as Diff
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Link as Link
 import qualified Parun.Web.Patch as Patch
+import qualified Parun.Web.Printed as Printed
 import qualified Parun.Web.Route as Route
 import qualified Parun.Web.Wire as Wire
 
@@ -46,7 +48,9 @@ dataRoot = DataRoot.MkDataRoot "/data"
 -- channel is waited on (meanwhile), whether what they say is held for a
 -- game set aside (aside), when, on the monotonic clock in seconds, waiting
 -- gives up (within), the data channel whose word gives it up (heeding), and
--- what reads each data channel heard while the page waits (hearing).
+-- what reads each data channel heard while the page waits (hearing), what
+-- it has of the printed texts (printed), and the message that says their
+-- chunk came or failed, with whether it came once it has.
 data Page msg = MkPage
   { shown :: IORef.IORef (Seq.Seq (Wire.Shown msg)),
     taken :: IORef.IORef (Seq.Seq (msg, Text.Text)),
@@ -56,6 +60,8 @@ data Page msg = MkPage
     held :: IORef.IORef Bool,
     due :: IORef.IORef (Maybe Double),
     heeded :: IORef.IORef (Maybe Int),
+    texts :: IORef.IORef Printed.Texts,
+    texting :: IORef.IORef (Maybe msg, Maybe Bool),
     hearers :: IORef.IORef (Map.Map Int (IO ()))
   }
 
@@ -71,7 +77,7 @@ data Linked = MkLinked
   deriving (Eq, Show)
 
 -- | A chunk of the data directory (engine.js) merged into it, or failed:
--- "decks", "cards-0" to "cards-3", "rules" or "scenarios".
+-- "decks", "cards-0" to "cards-3", "rules", "scenarios" or "printed".
 data Arrival
   = MkArrived Text.Text
   | MkFailed Text.Text
@@ -86,7 +92,7 @@ data Input msg
 -- | A page showing nothing yet, its events listened for.
 mount :: (Eq msg) => IO (Page msg)
 mount = do
-  page <- MkPage <$> IORef.newIORef Seq.empty <*> IORef.newIORef Seq.empty <*> IORef.newIORef Seq.empty <*> IORef.newIORef Seq.empty <*> IORef.newIORef Nothing <*> IORef.newIORef False <*> IORef.newIORef Nothing <*> IORef.newIORef Nothing <*> IORef.newIORef Map.empty
+  page <- MkPage <$> IORef.newIORef Seq.empty <*> IORef.newIORef Seq.empty <*> IORef.newIORef Seq.empty <*> IORef.newIORef Seq.empty <*> IORef.newIORef Nothing <*> IORef.newIORef False <*> IORef.newIORef Nothing <*> IORef.newIORef Nothing <*> IORef.newIORef Printed.MkComing <*> IORef.newIORef (Nothing, Nothing) <*> IORef.newIORef Map.empty
   listen =<< wrap (dispatch page)
   pure page
 
@@ -113,9 +119,11 @@ latest history = case Seq.viewr history of
   _ Seq.:> x -> Just x
   Seq.EmptyR -> Nothing
 
--- | The next event the shown view's handlers take, waiting for one.
+-- | The next event the shown view's handlers take, waiting for one, the
+-- printed texts coming (askPrinted) among them.
 next :: (Stack.HasCallStack) => Page msg -> IO (msg, Text.Text)
 next page = do
+  collect page
   queued <- IORef.atomicModifyIORef' (taken page) $ \events -> case Seq.viewl events of
     event :< rest -> (rest, Just event)
     Seq.EmptyL -> (events, Nothing)
@@ -143,8 +151,45 @@ arrivals page = do
   collect page
   fmap Foldable.toList . IORef.atomicModifyIORef' (arrived page) $ \cs -> (Seq.empty, cs)
 
--- | Asks the worker to fetch this chunk next (engine.js), the scenarios
--- only once asked for.
+-- | Asks for the printed texts, unless the page has them, `msg` taken as an
+-- event once they come or fail; asking again after they failed tries anew.
+askPrinted :: Page msg -> msg -> IO ()
+askPrinted page msg = do
+  now <- printed page
+  case now of
+    Printed.MkHeld _ -> pure ()
+    _ -> do
+      IORef.writeIORef (texts page) Printed.MkComing
+      IORef.modifyIORef' (texting page) (\(_, came) -> (Just msg, if came == Just False then Nothing else came))
+      want printedChunk
+
+-- | What the page has of the printed texts, read here once they have come.
+printed :: Page msg -> IO Printed.Texts
+printed page = do
+  collect page
+  now <- IORef.readIORef (texts page)
+  (_, came) <- IORef.readIORef (texting page)
+  case (now, came) of
+    (Printed.MkComing, Just True) -> do
+      began <- Clock.getMonotonicTime
+      read' <- Exception.try (PrintedTexts.load (PrintedTexts.pathIn dataRoot))
+      let failed problem = Printed.MkFailed <$ logLine (Text.pack "The printed texts did not load: " <> problem)
+      loaded <- case read' of
+        Left problem -> failed (Text.pack (Exception.displayException (problem :: Exception.IOException)))
+        Right decoded -> either failed (pure . Printed.MkHeld) decoded
+      IORef.writeIORef (texts page) loaded
+      ended <- Clock.getMonotonicTime
+      logLine (Text.pack ("Read the printed texts in " <> show (ended - began) <> " s"))
+      pure loaded
+    (Printed.MkComing, Just False) -> Printed.MkFailed <$ IORef.writeIORef (texts page) Printed.MkFailed
+    _ -> pure now
+
+-- | The printed texts' chunk (script/build-web.sh).
+printedChunk :: Text.Text
+printedChunk = Text.pack "printed"
+
+-- | Asks the worker to fetch this chunk next (engine.js), the scenarios and
+-- the printed texts only once asked for.
 want :: Text.Text -> IO ()
 want = wantChunk . Prim.toJSString . Text.unpack
 
@@ -240,12 +285,17 @@ clock :: IO (Integer, Integer)
 clock = (,) <$> fmap (round :: Double -> Integer) nowJs <*> fmap toInteger aheadJs
 
 -- | Moves the chunks the worker named since last asked onto the page's own
--- queue.
+-- queue, and takes the message waiting on the printed texts' (askPrinted) as
+-- an event.
 collect :: Page msg -> IO ()
 collect page = do
   names <- fmap (Text.lines . Text.pack . Prim.fromJSString) takeArrivals
   let arrival n = maybe (MkArrived n) MkFailed (Text.stripPrefix (Text.pack "!") n)
   Monad.unless (Foldable.null names) . IORef.atomicModifyIORef' (arrived page) $ \cs -> (cs <> Seq.fromList (fmap arrival names), ())
+  let came = Maybe.listToMaybe (Maybe.mapMaybe (\n -> if n == printedChunk then Just True else if n == Text.cons '!' printedChunk then Just False else Nothing) names)
+  Foldable.for_ came $ \well -> do
+    waiting <- IORef.atomicModifyIORef' (texting page) (\(msg, _) -> ((Nothing, Just well), msg))
+    Foldable.for_ waiting $ \msg -> IORef.atomicModifyIORef' (taken page) $ \events -> (events |> (msg, Text.empty), ())
 
 -- | What a data channel said first since last asked, without waiting;
 -- nothing while a game is set aside (aside).
@@ -344,7 +394,7 @@ linkClose = closeJs
 
 -- | Whether an event taken waits to be read.
 pending :: Page msg -> IO Bool
-pending page = not . Seq.null <$> IORef.readIORef (taken page)
+pending page = collect page >> not . Seq.null <$> IORef.readIORef (taken page)
 
 -- | Gives the page a turn: its events reach the handlers before this returns.
 pause :: IO ()

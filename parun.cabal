@@ -19,6 +19,7 @@ extra-source-files:
   data/formats/*.json
   data/legalities.json
   data/oracle-unrendered/*.txt
+  data/printed-texts.json
   data/printings.json
   data/scenario-manifest.json
   data/scenarios/**/*.json
@@ -1818,11 +1819,16 @@ library
     Parun.Codec.PreventionSpec
     Parun.Codec.PreventNextDamage
     Parun.Codec.PreventNextDamageSpec
+    Parun.Codec.PrintedCard
+    Parun.Codec.PrintedCardSpec
     Parun.Codec.PrintedReplacement
     Parun.Codec.PrintedReplacementSpec
+    Parun.Codec.PrintedTexts
+    Parun.Codec.PrintedTextsSpec
     Parun.Codec.Printing
     Parun.Codec.PrintingEntry
     Parun.Codec.PrintingId
+    Parun.Codec.PrintingIdentity
     Parun.Codec.PrintingIdSpec
     Parun.Codec.PrintingSpec
     Parun.Codec.PrintingTable
@@ -2854,6 +2860,8 @@ library
     Parun.PowerToughnessSpec
     Parun.PreparationSpec
     Parun.PreventionSpec
+    Parun.PrintedTexts
+    Parun.PrintingSpec
     Parun.ProjectionSpec
     Parun.ProtocolSpec
     Parun.PutCounterSpec
@@ -3910,10 +3918,13 @@ library
     Parun.Types.Prevention
     Parun.Types.PreventionRider
     Parun.Types.PreventNextDamage
+    Parun.Types.PrintedCard
     Parun.Types.PrintedReplacement
+    Parun.Types.PrintedTexts
     Parun.Types.Printing
     Parun.Types.PrintingEntry
     Parun.Types.PrintingId
+    Parun.Types.PrintingIdentity
     Parun.Types.PrintingTable
     Parun.Types.PriorityWindow
     Parun.Types.ProducedType
@@ -4318,6 +4329,7 @@ library
     Parun.Web.Navigate
     Parun.Web.NavigateSpec
     Parun.Web.Patch
+    Parun.Web.Printed
     Parun.Web.Question
     Parun.Web.Rejoin
     Parun.Web.RejoinSpec

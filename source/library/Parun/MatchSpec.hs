@@ -44,7 +44,6 @@ import qualified Parun.Types.MatchOptions as MatchOptions
 import qualified Parun.Types.Persona as Persona
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Position as Position
-import qualified Parun.Types.PrintingTable as PrintingTable
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.Scenario as Scenario.Type
 import qualified Parun.Types.SearchBudget as SearchBudget
@@ -165,4 +164,4 @@ firstToAct = fmap (When.player . Timed.when) . Foldable.find ((== 1) . When.turn
 
 -- The scenario a match game saves as, read back.
 saved :: (Stack.HasCallStack) => NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> Seq.Seq Timed.Timed -> Scenario.Type.Scenario
-saved matchup timeline = Either.either (error . Text.unpack) id (Codec.decode Codec.Scenario.codec (Codec.encode Codec.Scenario.codec (Command.saved PrintingTable.empty Text.empty GameSettings.plain Map.empty Nothing matchup timeline)))
+saved matchup timeline = Either.either (error . Text.unpack) id (Codec.decode Codec.Scenario.codec (Codec.encode Codec.Scenario.codec (Command.saved (S.fixtureRegistry [] :: Registry.Registry Maybe) Text.empty GameSettings.plain Map.empty Nothing matchup timeline)))

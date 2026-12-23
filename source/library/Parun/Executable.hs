@@ -194,7 +194,7 @@ deck dataRoot format poolPath path = do
         pure (Text.pack (file <> ": ") <> DeckList.explain (const Nothing) problem)
   (checked, problems) <- Legality.report dataRoot GameSettings.plain format (fmap (Legality.poolOf . DeckList.deck) pool) listed
   case poolProblems <> fmap (Text.pack (path <> ": ") <>) problems of
-    [] -> TextIO.putStr (DeckList.render (Registry.printings registry) checked (DeckList.deck listed))
+    [] -> TextIO.putStr (DeckList.render registry checked (DeckList.deck listed))
     reported -> do
       Foldable.traverse_ (TextIO.hPutStrLn IO.stderr) reported
       Exit.exitFailure

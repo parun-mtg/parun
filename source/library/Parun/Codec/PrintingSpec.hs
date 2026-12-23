@@ -18,6 +18,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 
 -- | The whole record, spelled once: 'Printing.codec' writes it, and so does
 -- 'Printing.reference'\'s Inline arm.
@@ -38,6 +39,10 @@ circledMountain = (Printing.ofCard CardSpec.mountainCard) {Printing.circled = Se
 
 circledMountainJson :: String
 circledMountainJson = CommonSpec.withMembers mountainJson "\"circled\":[\"White\",\"Green\"]"
+
+-- | A Mountain from a deck list, which names its printing.
+printedMountain :: Printing.Printing
+printedMountain = (Printing.ofCard CardSpec.mountainCard) {Printing.identity = Just (PrintingIdentity.MkPrintingIdentity (Text.pack "LEA") (Text.pack "292"))}
 
 mountainName :: CardName.CardName
 mountainName = CardName.MkCardName (Text.pack "Mountain")
@@ -124,6 +129,20 @@ spec s = Spec.describe s "Parun.Codec.Printing" $ do
       (Printing.reference knowsMountain)
       circledMountain
       (" {\"type\":\"Inline\",\"value\":" <> circledMountainJson <> "} ")
+  -- Every card a deck list brought says its printing, so a saved state writes
+  -- it as a name still.
+  Spec.it s "a printing's identity is written beside its name" $
+    CommonSpec.assertCodec
+      s
+      (Printing.reference knowsMountain)
+      printedMountain
+      " {\"type\":\"Printed\",\"value\":{\"name\":\"Mountain\",\"identity\":{\"set\":\"LEA\",\"number\":\"292\"}}} "
+  Spec.it s "a printing's identity is written beside a card no resolver can reproduce" $
+    CommonSpec.assertCodec
+      s
+      (Printing.reference (const Nothing))
+      printedMountain
+      (" {\"type\":\"Inline\",\"value\":" <> CommonSpec.withMembers mountainJson "\"identity\":{\"set\":\"LEA\",\"number\":\"292\"}" <> "} ")
   -- Not a round trip: a Named printing the resolver cannot answer for has no
   -- card to decode to, and guessing is the one thing this format exists to
   -- prevent.

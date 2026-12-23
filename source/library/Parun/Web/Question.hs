@@ -97,6 +97,8 @@ data Event
     MkClose
   | -- | Shows the card's text in this view (Card.choice).
     MkSwitch Side.View
+  | -- | The printed texts asked for came, or failed to (Parun.Web.Printed).
+    MkPrintedTexts
   | -- | Concedes the game (CR 104.3a): at once where that decides it
     -- (decisive) or the seat has priority (atPriority), else passes now,
     -- and the hotseat answers its next concession question yes.
@@ -1095,6 +1097,7 @@ step naming request picked event typed = case event of
   MkRead _ -> MkPicking picked
   MkClose -> MkPicking picked
   MkSwitch _ -> MkPicking picked
+  MkPrintedTexts -> MkPicking picked
   MkFocus _ -> MkPicking picked
   MkPeek _ -> MkPicking picked
   MkUnpeek -> MkPicking picked

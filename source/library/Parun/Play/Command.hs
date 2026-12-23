@@ -71,7 +71,6 @@ import qualified Parun.Types.Observer as Observer
 import qualified Parun.Types.PlayOptions as PlayOptions
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
-import qualified Parun.Types.PrintingTable as PrintingTable
 import qualified Parun.Types.Program as Program
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Reply as R
@@ -253,7 +252,7 @@ game report client send stored kept watchers breathe options prior registry sett
       ask chooser among = fmap (fmap ((+ 1) . PlayerId.unwrap)) (Protocol.playOrDraw send (idOf chooser) (fmap idOf among))
   (starter, generator) <- State.runStateT (Game.starter report ask numbers options) (Generator.fromKey seed)
   let orders = Map.fromList (fmap (\n -> (idOf n, GraveyardOrder.Matters)) (Set.toList (PlayOptions.arrangesGraveyard options)))
-      record = saved (Registry.printings registry) (Text.pack "Played with " <> client <> Text.pack ", seed " <> Key.toHex seed <> Text.pack ".") settings orders (starter >>= fmap idOf . snd)
+      record = saved registry (Text.pack "Played with " <> client <> Text.pack ", seed " <> Key.toHex seed <> Text.pack ".") settings orders (starter >>= fmap idOf . snd)
   case starter of
     -- No seat chose who plays first: the game never began.
     Nothing -> pure (Left (Text.pack "end of input"), record (seated 1 decks) Seq.empty)
@@ -432,8 +431,8 @@ labels count = Map.fromList (fmap (\n -> (idOf n, Label.MkLabel (Text.pack ("pla
 -- its graveyard order in `orders`, the seat `picked` at random to choose the
 -- starting player named, if one was (CR 103.1), and its answers' entries
 -- recorded in `timeline`, replays as.
-saved :: PrintingTable.PrintingTable -> Text.Text -> GameSettings.GameSettings -> Map.Map PlayerId.PlayerId GraveyardOrder.GraveyardOrder -> Maybe PlayerId.PlayerId -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> Seq.Seq Timed.Timed -> Scenario.Scenario
-saved table description settings orders picked matchup = Record.scenario table description settings picked (fmap (\(pid, deck) -> (pid, Record.labelOf (labels (Natural.length matchup)) pid, Map.findWithDefault GraveyardOrder.Indifferent pid orders, deck)) matchup)
+saved :: Registry.Registry m -> Text.Text -> GameSettings.GameSettings -> Map.Map PlayerId.PlayerId GraveyardOrder.GraveyardOrder -> Maybe PlayerId.PlayerId -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> Seq.Seq Timed.Timed -> Scenario.Scenario
+saved registry description settings orders picked matchup = Record.scenario registry description settings picked (fmap (\(pid, deck) -> (pid, Record.labelOf (labels (Natural.length matchup)) pid, Map.findWithDefault GraveyardOrder.Indifferent pid orders, deck)) matchup)
 
 -- | Writes a scenario to `path`.
 save :: FilePath -> Scenario.Scenario -> IO ()

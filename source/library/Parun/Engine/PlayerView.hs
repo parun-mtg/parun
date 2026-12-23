@@ -70,6 +70,9 @@ import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView
+import qualified Parun.Types.PrintedCard as PrintedCard
+import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.ReturnEnding as ReturnEnding
 import qualified Parun.Types.ReturnWatch as ReturnWatch
@@ -234,7 +237,8 @@ knownHand pid gs seat =
         else Maybe.mapMaybe (\oid -> fmap (asLastSeen seat oid) (Map.lookup oid remembered)) held
 
 -- | An object the viewer cannot see now by the characteristics it was last
--- seen with, and nothing else of it.
+-- seen with, and nothing else of it: which printing it was is theirs to
+-- remember (docs/decisions/whether-two-printings-of-a-card-are-one-option.md).
 asLastSeen :: PlayerId.PlayerId -> ObjectId.ObjectId -> ProjectedCharacteristics.ProjectedCharacteristics -> ObjectView.ObjectView
 asLastSeen owner oid c =
   ObjectView.MkObjectView
@@ -252,6 +256,7 @@ asLastSeen owner oid c =
       ObjectView.printedPowerToughness = Nothing,
       ObjectView.merged = Seq.empty,
       ObjectView.beneathCopy = Nothing,
+      ObjectView.printed = Seq.empty,
       ObjectView.ability = Nothing,
       ObjectView.targets = [],
       ObjectView.modes = Seq.empty,
@@ -276,7 +281,8 @@ asLastSeen owner oid c =
 -- under its own static abilities alone; the cards merged under a merged
 -- permanent (CR 731.2); a noncreature permanent's copiable power and
 -- toughness (CR 208.3); what a permanent a copy effect changed is beneath it,
--- for a seat that sees it face up (CR 707.2); the foretell cost it was given
+-- for a seat that sees it face up (CR 707.2); the physical cards it is, for
+-- a seat that may see them; the foretell cost it was given
 -- with it (CR 702.143e); what an ability came from; what a stack
 -- object targets and the modes chosen for it, which CR 601.2b-c / 602.2b /
 -- 603.3c-d announce to every seat;
@@ -361,6 +367,11 @@ objectView pid gs oid = do
         ObjectView.printedPowerToughness = printedPT,
         ObjectView.merged = Seq.fromList (Maybe.mapMaybe named under),
         ObjectView.beneathCopy = if seen && not faceDown then beneathCopy else Nothing,
+        ObjectView.printed = case Object.source object of
+          Source.OfMerge (top NonEmpty.:| _) -> foldMap (printedCards gs) ((if seen then [top] else []) <> filter mayLookAt under)
+          Source.OfMeld _ | seen -> printedIn gs (Game.componentsOf (Object.source object))
+          Source.OfCard card | seen && Maybe.isNothing (Object.duplicate object) -> printedAs gs card
+          _ -> Seq.empty,
         ObjectView.foretellCostReduction =
           if seen
             then Object.foretellCostReduction object
@@ -454,6 +465,26 @@ componentName gs component = case ShownComponent.face component of
   Nothing -> case ShownComponent.component component of
     MergeComponent.OfCard card | Just duplicate <- ComponentCard.duplicate card -> Set.lookupMin (ProjectedCharacteristics.names duplicate)
     other -> fmap (Face.name . NonEmpty.head . Card.faces) (Game.cardOfPrinting (Game.printingOfComponent other) gs)
+
+-- | The physical cards of a merged permanent's component, a melded one's two
+-- (CR 713.8).
+printedCards :: GameState.GameState -> ShownComponent.ShownComponent -> Seq.Seq PrintedCard.PrintedCard
+printedCards gs = printedIn gs . Game.cardComponentsOf . ShownComponent.component
+
+-- | These components' physical cards: none for a token, nor for a conjured
+-- duplicate, which has the original's printing and is no card printed.
+printedIn :: GameState.GameState -> Seq.Seq MergeComponent.MergeComponent -> Seq.Seq PrintedCard.PrintedCard
+printedIn gs = foldMap $ \component -> case component of
+  MergeComponent.OfCard card | Maybe.isNothing (ComponentCard.duplicate card) -> printedAs gs (ComponentCard.printing card)
+  _ -> Seq.empty
+
+-- | The physical card of this printing, if it is one in particular
+-- (Printing.identity).
+printedAs :: GameState.GameState -> PrintingId.PrintingId -> Seq.Seq PrintedCard.PrintedCard
+printedAs gs card = maybe Seq.empty Seq.singleton $ do
+  printing <- Game.printingOf card gs
+  identity <- Printing.identity printing
+  pure (PrintedCard.MkPrintedCard (Face.name (NonEmpty.head (Card.faces (Printing.card printing)))) identity)
 
 -- | CR 113.7a / 602.2a: an ability on the stack by its source, where `pid` may
 -- know that object: one in a public zone, one `pid` sees in a hidden zone, or
