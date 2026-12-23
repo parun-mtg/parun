@@ -59,8 +59,23 @@
                               "type": "Sacrifice",
                               "value": {
                                 "ref": {
-                                  "type": "InSlot",
-                                  "value": "host"
+                                  "type": "EachMatching",
+                                  "value": {
+                                    "type": "And",
+                                    "value": [
+                                      {
+                                        "type": "IsBound",
+                                        "value": "thatHost"
+                                      },
+                                      {
+                                        "type": "HeldByBound",
+                                        "value": {
+                                          "holder": "Controller",
+                                          "slot": "thatPlayer"
+                                        }
+                                      }
+                                    ]
+                                  }
                                 },
                                 "sacrificer": "PermanentController"
                               }
@@ -77,12 +92,8 @@
                               ]
                             },
                             "payer": {
-                              "type": "HolderOfBound",
-                              "value": {
-                                "holder": "Controller",
-                                "hop": "Itself",
-                                "slot": "host"
-                              }
+                              "type": "InSlot",
+                              "value": "thatPlayer"
                             }
                           },
                           "ref": {

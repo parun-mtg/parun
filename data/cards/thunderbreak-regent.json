@@ -85,12 +85,8 @@
                                 "type": "Players",
                                 "value": {
                                   "players": {
-                                    "type": "HolderOfBound",
-                                    "value": {
-                                      "holder": "Controller",
-                                      "hop": "Itself",
-                                      "slot": "thatTargetingObject"
-                                    }
+                                    "type": "InSlot",
+                                    "value": "thatPlayer"
                                   }
                                 }
                               }

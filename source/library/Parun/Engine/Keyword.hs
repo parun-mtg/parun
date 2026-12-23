@@ -160,7 +160,6 @@ import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.GrantLookAtExiled as GrantLookAtExiled
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
-import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.Hybrid as Hybrid
 import qualified Parun.Types.IfTaken as IfTaken
@@ -7002,9 +7001,9 @@ training =
 -- the offer, paid at RESOLUTION (CR 118.12). Optionality.Mandatory, since that
 -- offer IS the only choice rule 702.21a gives.
 --
--- THE PAYER IS THE TARGETER'S CONTROLLER, not the bearer's, so the same
--- Binding.targetingObject slot answers both halves of the sentence; Binding.you
--- would offer the cost to the wrong player. That slot is NOT a target slot: rule
+-- THE PAYER IS WHO CONTROLLED THE TARGETER AS IT TARGETED, "that player", whom
+-- the event names under Binding.triggerPlayer; whoever controls it by resolution
+-- may be someone else. Binding.targetingObject is NOT a target slot: rule
 -- 702.21a targets nothing, so nothing here is re-checked at CR 608.2b and a
 -- shroud-bearing spell is countered as readily as any other.
 --
@@ -7019,7 +7018,7 @@ ward w =
       -- player pays" is CR 118.12a's "may", and one clause makes its own offer.
       gate =
         PayGate.MkPayGate
-          { PayGate.payer = PlayerRef.HolderOfBound Holder.Controller Hop.Itself Binding.targetingObject,
+          { PayGate.payer = PlayerRef.InSlot Binding.triggerPlayer,
             PayGate.grouping = PayerGrouping.Severally,
             PayGate.cost = CostChoice.MkCostChoice (Ward.cost w),
             PayGate.basis = Nothing,

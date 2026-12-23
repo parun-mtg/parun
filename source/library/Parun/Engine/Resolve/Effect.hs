@@ -2977,7 +2977,7 @@ payRehearsed runSubgame source subjectOf inTurn looped rehearse joined payers = 
 -- last known board can still answer yes. Ward is the reachable case: rule
 -- 702.21a targets nothing, so CR 608.2b never empties Binding.targetingObject
 -- and the trigger resolves after the targeter has gone, with
--- PlayerRef.HolderOfBound naming them through CR 608.2h.
+-- Binding.triggerPlayer naming them still.
 -- Parun.DepartureSpec's "CR 800.4f a departed player is not offered a ward cost,
 -- and does not pay it" proves this arm.
 --

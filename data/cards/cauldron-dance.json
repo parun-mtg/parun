@@ -201,7 +201,8 @@
                                           "ref": {
                                             "type": "InSlot",
                                             "value": "creature"
-                                          }
+                                          },
+                                          "sacrificer": "PermanentController"
                                         }
                                       }
                                     ]

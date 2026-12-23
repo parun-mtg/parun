@@ -57,8 +57,7 @@
                           "ref": {
                             "type": "InSlot",
                             "value": "self"
-                          },
-                          "sacrificer": "PermanentController"
+                          }
                         }
                       }
                     ]

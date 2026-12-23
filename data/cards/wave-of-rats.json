@@ -104,6 +104,11 @@
                             "type": "InSlot",
                             "value": "became"
                           },
+                          "riders": {
+                            "under": {
+                              "type": "Owner"
+                            }
+                          },
                           "zone": "Battlefield"
                         }
                       }

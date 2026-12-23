@@ -87,12 +87,8 @@
                         "type": "CopyStackObject",
                         "value": {
                           "copier": {
-                            "type": "HolderOfBound",
-                            "value": {
-                              "holder": "Controller",
-                              "hop": "Itself",
-                              "slot": "thatSpell"
-                            }
+                            "type": "InSlot",
+                            "value": "thatPlayer"
                           },
                           "ref": {
                             "type": "InSlot",
