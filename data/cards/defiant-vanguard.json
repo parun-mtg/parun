@@ -142,7 +142,7 @@
                                     {
                                       "type": "DeclaredThisTurn",
                                       "value": {
-                                        "type": "BlockedBy",
+                                        "type": "BlockedByExceptEntering",
                                         "value": {
                                           "type": "IsSource"
                                         }

@@ -40,6 +40,7 @@ import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AnchorPool as AnchorPool
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.AttackWindow as AttackWindow
+import qualified Parun.Types.BlockRoads as BlockRoads
 import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.BlockStatus as BlockStatus
 import qualified Parun.Types.BoundMeasure as BoundMeasure
@@ -446,9 +447,9 @@ data View = MkView
     -- CR 509.3b / 509.3d / 608.2i: each block this candidate was part of this
     -- turn, by its role in it, with the partner as it stood at the block
     -- (Parun.Engine.Count.blocksThisTurn), beside the narrowest window the
-    -- block falls in. LAZY for `declaredThisTurn`'s reason, and in its spine
+    -- block falls in (`windowReaches`) and the narrowest roads (`roadsReach`). LAZY for `declaredThisTurn`'s reason, and in its spine
     -- for `attachedViews`'.
-    blocksThisTurn :: [(AttackWindow.AttackWindow, BlockRole.BlockRole, View)],
+    blocksThisTurn :: [(AttackWindow.AttackWindow, BlockRoads.BlockRoads, BlockRole.BlockRole, View)],
     -- CR 508.1a: the players during whose own most recent turn this candidate
     -- was declared as an attacker (Game.attackedInOwnLastTurns). Keyed rather
     -- than one answer, `arrivalSinceOwnLastTurn`'s reason: the
@@ -1538,7 +1539,7 @@ data Context = MkContext
     -- lazy for its reason.
     sourceBefore :: Maybe ObjectId.ObjectId,
     -- CR 509.1g: the attackers the SOURCE is blocking (View.blocked's answer
-    -- for the source), for BlockPartnerOfSource Attacker. Through last known
+    -- for the source), for IsBlockPartnerOf Source Attacker. Through last known
     -- information once it has left (CR 608.2b, 608.2h), when CR 506.4 has
     -- pruned it from Combat.blockers. Filled with sourceMeasures, and lazy for
     -- its reason.
@@ -2733,8 +2734,8 @@ heldBy holder view = case holder of
 --
 -- Unprinted: a pair the Context carries no anchored values for, answered
 -- Nothing. Parun.FilterPositionLintSpec's "no card writes a Shares,
--- IsAttachedTo, IsPairedWith or HasChosenColor anchor the filter context
--- carries no values for" keeps it out of card data.
+-- IsAttachedTo, IsPairedWith, IsBlockPartnerOf or HasChosenColor anchor the
+-- filter context carries no values for" keeps it out of card data.
 sharesAnchored :: Trait.Trait -> Anchor.Anchor (Filter.Filter Keyword.Type.Keyword) -> Maybe (Context -> View -> Bool)
 sharesAnchored trait anchor =
   let meets a b = not (Set.disjoint a b)
@@ -3034,15 +3035,16 @@ anchoredHosts context anchor = case anchor of
   Anchor.Spliced _ -> Set.empty
   Anchor.SpentMana -> Set.empty
 
--- CR 702.95b: is a candidate's partner the anchored object -- the match's
--- source, or the object a slot of this resolution holds (CR 608.2c), read off
--- Filter.slotObjects with no vacuous answer: a slot nobody filled holds no
--- partner. The scenarios named for Joint Assault prove Bound.
-pairedAnchored :: Anchor.Anchor nested -> Maybe (Context -> ObjectId.ObjectId -> Bool)
-pairedAnchored anchor = case anchor of
+-- CR 702.95b / 509.1g: is a candidate's partner, paired or in a block, the
+-- anchored object -- the match's source, or an object a slot of this resolution
+-- holds (CR 608.2c), read off Filter.slotObjects with no vacuous answer: a slot
+-- nobody filled holds no partner. The scenarios named for Joint Assault and
+-- Trial prove Bound.
+objectAnchored :: Anchor.Anchor nested -> Maybe (Context -> ObjectId.ObjectId -> Bool)
+objectAnchored anchor = case anchor of
   Anchor.Source -> Just (\context partner -> source context == Just partner)
   Anchor.Bound Nothing slot -> Just (\context partner -> Set.member partner (Map.findWithDefault Set.empty slot (slotObjects context)))
-  -- Unprinted: a pairing anchored anywhere else. Parun.FilterPositionLintSpec's
+  -- Unprinted: a pairing or a block anchored anywhere else. Parun.FilterPositionLintSpec's
   -- unread-anchor lint keeps it out of card data.
   Anchor.Bound (Just _) _ -> Nothing
   Anchor.Evaluated -> Nothing
@@ -3667,7 +3669,7 @@ matches context view predicate = case predicate of
   -- ThisCombat keeps only what the combat phase in progress logged (CR 511.3).
   Filter.DeclaredThisTurn window role ->
     let declared r = Foldable.any (\(w, r') -> r' == r && windowReaches window w) (declaredThisTurn view)
-        partnered side partner = Foldable.any (\(w, r, v) -> r == side && windowReaches window w && matches context v partner) (blocksThisTurn view)
+        partnered side roads partner = Foldable.any (\(w, x, r, v) -> r == side && windowReaches window w && roadsReach roads x && matches context v partner) (blocksThisTurn view)
      in case role of
           DeclaredRole.Attacked kind Nothing -> declared (DeclaredRole.Attacked kind Nothing)
           -- CR 508.6: the defending player the declaration recorded, judged
@@ -3681,8 +3683,8 @@ matches context view predicate = case predicate of
               (declaredThisTurn view)
           DeclaredRole.Blocked Nothing -> declared (DeclaredRole.Blocked Nothing)
           -- The partner under the unchanged context, DealtDamageThisTurn's posture.
-          DeclaredRole.Blocked (Just partner) -> partnered BlockRole.Blocker partner
-          DeclaredRole.BlockedBy partner -> partnered BlockRole.Attacker partner
+          DeclaredRole.Blocked (Just partner) -> partnered BlockRole.Blocker BlockRoads.ExceptEntering partner
+          DeclaredRole.BlockedBy roads partner -> partnered BlockRole.Attacker roads partner
           DeclaredRole.Enlisted -> declared DeclaredRole.Enlisted
   -- CR 508.1a: the controller as the view stands. A card with none (CR 108.4)
   -- has left the battlefield since any attack, a new object (CR 400.7), so its
@@ -4028,23 +4030,26 @@ matches context view predicate = case predicate of
   -- candidate's own partner against the anchor. Both creatures carry the
   -- record, so this answers from either side; vacuously False where the candidate
   -- is unpaired or nothing fills the anchor.
-  Filter.IsPairedWith anchor -> case (paired view, pairedAnchored anchor) of
+  Filter.IsPairedWith anchor -> case (paired view, objectAnchored anchor) of
     (Just pairing, Just anchored) -> anchored context (Pairing.partner pairing)
     _ -> False
-  -- CR 509.1g: the source is among the candidate's blockers (Attacker), or
-  -- among the attackers the candidate blocks (Blocker). Vacuously False where
-  -- no source frames the match.
+  -- CR 509.1g: the anchored object is among the candidate's blockers
+  -- (Attacker), or among the attackers the candidate blocks (Blocker).
+  -- Vacuously False where nothing fills the anchor.
   --
-  -- Attacker also asks the source's side (sourceBlocked): CR 506.4 prunes a
+  -- Source Attacker also asks the source's side (sourceBlocked): CR 506.4 prunes a
   -- departed blocker from the candidate's set, and CR 608.2b / 608.2h read the
   -- source as it last existed. A departed attacker's key stays, so Blocker
   -- needs no such fallback. The scenarios
   -- steadfast-armasaur-killed-in-response-still-hits-the-creature-it-blocked
   -- and greater-werewolf-killed-in-response-still-weakens-the-creature-it-blocked
-  -- are the proof.
-  Filter.BlockPartnerOfSource role -> case role of
-    BlockRole.Attacker -> maybe False (\x -> Set.member x (blockers view)) (source context) || maybe False (\x -> Set.member x (sourceBlocked context)) (identity view)
-    BlockRole.Blocker -> maybe False (\x -> Set.member x (blocked view)) (source context)
+  -- are the proof. No card tells the Source test apart: Trial, the one Bound
+  -- writer, is a spell, which blocks nothing.
+  Filter.IsBlockPartnerOf anchor role ->
+    let anchoredAmong ids = maybe False (\anchored -> Foldable.any (anchored context) ids) (objectAnchored anchor)
+     in case role of
+          BlockRole.Attacker -> anchoredAmong (blockers view) || (anchor == Anchor.Source && maybe False (\x -> Set.member x (sourceBlocked context)) (identity view))
+          BlockRole.Blocker -> anchoredAmong (blocked view)
   -- CR 702.22c: the candidate is among the source's bandmates, which already
   -- excludes the source itself and any creature removed from combat (CR
   -- 702.22f). Asked from the source's side alone, so a departed source answers
@@ -4459,7 +4464,7 @@ manaValueThresholds predicate = case predicate of
   Filter.IsRingBearer -> []
   Filter.IsPaired -> []
   Filter.IsPairedWith anchor -> foldMap manaValueThresholds (anchorFilter anchor)
-  Filter.BlockPartnerOfSource _ -> []
+  Filter.IsBlockPartnerOf anchor _ -> foldMap manaValueThresholds (anchorFilter anchor)
   Filter.BandmateOfSource -> []
   Filter.HasDesignation _ -> []
   Filter.HasCounters {} -> []
@@ -4677,7 +4682,7 @@ statesAQuality predicate = case predicate of
   Filter.IsRingBearer -> True
   Filter.IsPaired -> True
   Filter.IsPairedWith _ -> True
-  Filter.BlockPartnerOfSource _ -> True
+  Filter.IsBlockPartnerOf _ _ -> True
   Filter.BandmateOfSource -> True
   Filter.HasDesignation _ -> True
   Filter.HasCounters {} -> True
@@ -4873,7 +4878,7 @@ readsSourceValues predicate = case predicate of
   Filter.IsRingBearer -> False
   Filter.IsPaired -> False
   Filter.IsPairedWith anchor -> Foldable.any readsSourceValues (anchorFilter anchor)
-  Filter.BlockPartnerOfSource _ -> False
+  Filter.IsBlockPartnerOf anchor _ -> Foldable.any readsSourceValues (anchorFilter anchor)
   Filter.BandmateOfSource -> False
   Filter.HasDesignation _ -> False
   Filter.HasCounters _ operand _ -> operandReadsSource operand
@@ -5032,7 +5037,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.IsRingBearer {} -> False
   Filter.IsPaired {} -> False
   Filter.IsPairedWith {} -> False
-  Filter.BlockPartnerOfSource {} -> False
+  Filter.IsBlockPartnerOf {} -> False
   Filter.BandmateOfSource -> False
   Filter.HasDesignation {} -> False
   Filter.HasCounters {} -> False
@@ -5160,12 +5165,17 @@ manaCostKey cost =
 windowReaches :: AttackWindow.AttackWindow -> AttackWindow.AttackWindow -> Bool
 windowReaches query entry = query == AttackWindow.ThisTurn || entry == AttackWindow.ThisCombat
 
+-- CR 509.3d / 509.4: whether a query over the first roads reaches a block whose
+-- narrowest roads are the second.
+roadsReach :: BlockRoads.BlockRoads -> BlockRoads.BlockRoads -> Bool
+roadsReach query entry = query == BlockRoads.AnyRoad || entry == BlockRoads.ExceptEntering
+
 -- CR 509.3f: the filter a DeclaredThisTurn role asks of a block partner, if any.
 blockPartner :: DeclaredRole.DeclaredRole defender partner -> Maybe partner
 blockPartner role = case role of
   DeclaredRole.Attacked _ _ -> Nothing
   DeclaredRole.Blocked partner -> partner
-  DeclaredRole.BlockedBy partner -> Just partner
+  DeclaredRole.BlockedBy _ partner -> Just partner
   DeclaredRole.Enlisted -> Nothing
 
 -- CR 614.12 / 614.17d: does this pattern confine itself to its own source ("this

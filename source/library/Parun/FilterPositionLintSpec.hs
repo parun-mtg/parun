@@ -85,6 +85,7 @@ import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BecomesTapState as BecomesTapState
 import qualified Parun.Types.Behold as Behold
 import qualified Parun.Types.BlockCost as BlockCost
+import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.BoundMeasure as BoundMeasure
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.CandidateScope as CandidateScope
@@ -797,7 +798,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.IsRingBearer {} -> False
   Filter.Type.IsPaired {} -> False
   Filter.Type.IsPairedWith {} -> False
-  Filter.Type.BlockPartnerOfSource {} -> False
+  Filter.Type.IsBlockPartnerOf {} -> False
   Filter.Type.BandmateOfSource {} -> False
   Filter.Type.HasDesignation {} -> False
   Filter.Type.HasCounters {} -> False
@@ -2684,23 +2685,24 @@ evaluatedAtoms value =
     + decodedAtoms "Shares" (\atom -> case atom of Filter.Type.Shares _ Anchor.Evaluated -> True; _ -> False) value
     + decodedAtoms "IsAttachedTo" (== Filter.Type.IsAttachedTo Anchor.Evaluated) value
 
--- How many Filter.Shares, Filter.IsAttachedTo, Filter.IsPairedWith and anchored
--- Filter.HasChosenColor atoms in an encoding pair an anchor with a reading
+-- How many Filter.Shares, Filter.IsAttachedTo, Filter.IsPairedWith,
+-- Filter.IsBlockPartnerOf and anchored Filter.HasChosenColor atoms in an encoding pair an anchor with a reading
 -- Parun.Engine.Filter has none for -- sharesAnchored's Nothing (at Color, for
--- HasChosenColor), attachedAnchored's and pairedAnchored's, which
+-- HasChosenColor), attachedAnchored's and objectAnchored's, which
 -- Filter.matches answers False -- and how many it carries in all.
 unreadAnchorCounts :: Value.Value -> (Int, Int)
 unreadAnchorCounts value =
   let unread atom = case atom of
         Filter.Type.Shares trait anchor -> Maybe.isNothing (Filter.sharesAnchored trait anchor)
         Filter.Type.IsAttachedTo anchor -> Maybe.isNothing (Filter.attachedAnchored anchor)
-        Filter.Type.IsPairedWith anchor -> Maybe.isNothing (Filter.pairedAnchored anchor)
+        Filter.Type.IsPairedWith anchor -> Maybe.isNothing (Filter.objectAnchored anchor)
+        Filter.Type.IsBlockPartnerOf anchor _ -> Maybe.isNothing (Filter.objectAnchored anchor)
         Filter.Type.HasChosenColor anchor -> Foldable.any (Maybe.isNothing . Filter.sharesAnchored Trait.Color) anchor
         _ -> False
       anchoredChoice wanted atom = case atom of
         Filter.Type.HasChosenColor (Just _) -> wanted atom
         _ -> False
-      count wanted = decodedAtoms "Shares" wanted value + decodedAtoms "IsAttachedTo" wanted value + decodedAtoms "IsPairedWith" wanted value + decodedAtoms "HasChosenColor" (anchoredChoice wanted) value
+      count wanted = decodedAtoms "Shares" wanted value + decodedAtoms "IsAttachedTo" wanted value + decodedAtoms "IsPairedWith" wanted value + decodedAtoms "IsBlockPartnerOf" wanted value + decodedAtoms "HasChosenColor" (anchoredChoice wanted) value
    in (count unread, count (const True))
 
 -- How many of those atoms this card carries in a Count's filter, a damage
@@ -4930,7 +4932,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- A pair Filter.matches has no reading for answers False wherever it sits,
   -- so it is rejected outright rather than by position. Unprinted: the card
   -- that needs such a pair adds its reading.
-  Spec.it s "no card writes a Shares, IsAttachedTo, IsPairedWith or HasChosenColor anchor the filter context carries no values for" $ do
+  Spec.it s "no card writes a Shares, IsAttachedTo, IsPairedWith, IsBlockPartnerOf or HasChosenColor anchor the filter context carries no values for" $ do
     let encodedFace = CardSpec.encodeFace
         offenders = fmap fst (filter (Foldable.any unreadAnchorOffends . snd) pool)
     Spec.assertEqWith s "every anchored atom has a reading" (fmap (S.nameOf . Printing.card) offenders) []
@@ -4973,6 +4975,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "a planted IsAttachedTo at a narrowed Bound is unread" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.IsAttachedTo (Anchor.Bound (Just Holder.Controller) slot))))) (1, 1)
     Spec.assertEqWith s "a planted IsPairedWith Bound is read" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.IsPairedWith (Anchor.Bound Nothing slot))))) (0, 1)
     Spec.assertEqWith s "a planted IsPairedWith Evaluated is unread" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.IsPairedWith Anchor.Evaluated)))) (1, 1)
+    Spec.assertEqWith s "a planted IsBlockPartnerOf Bound is read" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.IsBlockPartnerOf (Anchor.Bound Nothing slot) BlockRole.Attacker)))) (0, 1)
+    Spec.assertEqWith s "a planted IsBlockPartnerOf Evaluated is unread" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.IsBlockPartnerOf Anchor.Evaluated BlockRole.Attacker)))) (1, 1)
   -- CR 702.33d: a kicker tally names one of the face's OWN kicker keywords,
   -- joined to Parun.Engine.Cast's per-keyword map by structural equality. See
   -- timesPaidOffends for why this is read off the encoding.
@@ -5773,7 +5777,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- (Replacement.candidateContext, Camel's recipient); empty in the CR 613 layer
   -- fold and a bare Filter.contextFor, so a card's affected set would be a
   -- silent False.
-  -- BlockPartnerOfSource needs no fence: its sourceBlocked half is only the
+  -- IsBlockPartnerOf Source needs no fence: its sourceBlocked half is only the
   -- departed source's fallback, and the live half reads Context.source, which
   -- every position fills (Alms Beast's affected set).
   Spec.it s "CR 702.22c no card asks its source's bandmates outside the positions that fill them" $ do

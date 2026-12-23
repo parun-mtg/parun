@@ -71,8 +71,22 @@
                               "ref": {
                                 "type": "EachMatching",
                                 "value": {
-                                  "type": "BlockPartnerOfSource",
-                                  "value": "Attacker"
+                                  "type": "And",
+                                  "value": [
+                                    {
+                                      "type": "HasCardType",
+                                      "value": "Creature"
+                                    },
+                                    {
+                                      "type": "DeclaredThisCombat",
+                                      "value": {
+                                        "type": "BlockedByExceptEntering",
+                                        "value": {
+                                          "type": "IsSource"
+                                        }
+                                      }
+                                    }
+                                  ]
                                 }
                               }
                             }

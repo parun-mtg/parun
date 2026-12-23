@@ -442,7 +442,7 @@ filterNames asking criterion = case criterion of
       DeclaredRole.Attacked _ _ -> history asking HistoryRead.Attacks
       DeclaredRole.Blocked Nothing -> history asking HistoryRead.Blockers
       DeclaredRole.Blocked (Just partner) -> history asking HistoryRead.BlockPairs <> filterNames asking partner
-      DeclaredRole.BlockedBy partner -> history asking HistoryRead.BlockPairs <> filterNames asking partner
+      DeclaredRole.BlockedBy _ partner -> history asking HistoryRead.BlockPairs <> filterNames asking partner
       DeclaredRole.Enlisted -> history asking HistoryRead.Enlists
   Filter.CouldAttackThisTurn -> keyed asking
   -- A finished turn's log, which no loop of this turn can grow (turnHistory's

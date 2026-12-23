@@ -5925,7 +5925,7 @@ filterReads f = case f of
   Filter.Type.IsRingBearer -> Set.empty
   Filter.Type.IsPaired -> Set.empty
   Filter.Type.IsPairedWith anchor -> foldMap filterReads (Filter.anchorFilter anchor)
-  Filter.Type.BlockPartnerOfSource _ -> Set.empty
+  Filter.Type.IsBlockPartnerOf anchor _ -> foldMap filterReads (Filter.anchorFilter anchor)
   Filter.Type.BandmateOfSource -> Set.empty
   -- Reads nothing, for that atom's reason. What CR 701.60c hangs off `Suspected`
   -- IS in layer 6, but that is what the designation WRITES, not what this reads.
@@ -6162,7 +6162,7 @@ filterReadsPeers f = case f of
   Filter.Type.IsRingBearer -> False
   Filter.Type.IsPaired -> False
   Filter.Type.IsPairedWith anchor -> Maybe.isJust (Filter.anchorFilter anchor)
-  Filter.Type.BlockPartnerOfSource _ -> False
+  Filter.Type.IsBlockPartnerOf anchor _ -> Maybe.isJust (Filter.anchorFilter anchor)
   Filter.Type.BandmateOfSource -> False
   Filter.Type.HasDesignation _ -> False
   Filter.Type.HasCounters _ operand _ -> operandReadsOthers operand

@@ -70,8 +70,13 @@
                                     "type": "Members"
                                   },
                                   "filter": {
-                                    "type": "BlockPartnerOfSource",
-                                    "value": "Attacker"
+                                    "type": "IsBlockPartnerOf",
+                                    "value": {
+                                      "anchor": {
+                                        "type": "Source"
+                                      },
+                                      "role": "Attacker"
+                                    }
                                   },
                                   "scope": {
                                     "type": "InZone",
@@ -92,8 +97,13 @@
                                     "type": "Members"
                                   },
                                   "filter": {
-                                    "type": "BlockPartnerOfSource",
-                                    "value": "Attacker"
+                                    "type": "IsBlockPartnerOf",
+                                    "value": {
+                                      "anchor": {
+                                        "type": "Source"
+                                      },
+                                      "role": "Attacker"
+                                    }
                                   },
                                   "scope": {
                                     "type": "InZone",

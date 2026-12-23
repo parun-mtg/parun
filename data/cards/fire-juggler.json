@@ -77,8 +77,13 @@
                                   "type": "And",
                                   "value": [
                                     {
-                                      "type": "BlockPartnerOfSource",
-                                      "value": "Blocker"
+                                      "type": "IsBlockPartnerOf",
+                                      "value": {
+                                        "anchor": {
+                                          "type": "Source"
+                                        },
+                                        "role": "Blocker"
+                                      }
                                     },
                                     {
                                       "type": "HasCardType",

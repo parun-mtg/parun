@@ -41,8 +41,13 @@
                 "targetSlots": {
                   "target": {
                     "filter": {
-                      "type": "BlockPartnerOfSource",
-                      "value": "Blocker"
+                      "type": "IsBlockPartnerOf",
+                      "value": {
+                        "anchor": {
+                          "type": "Source"
+                        },
+                        "role": "Blocker"
+                      }
                     },
                     "pool": {
                       "type": "Creatures"

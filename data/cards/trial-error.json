@@ -48,21 +48,15 @@
                                   }
                                 },
                                 {
-                                  "type": "DeclaredThisCombat",
+                                  "type": "IsBlockPartnerOf",
                                   "value": {
-                                    "type": "BlockedBy",
-                                    "value": {
-                                      "type": "And",
-                                      "value": [
-                                        {
-                                          "type": "IsBound",
-                                          "value": "target"
-                                        },
-                                        {
-                                          "type": "DeclaredBlockerThisCombat"
-                                        }
-                                      ]
-                                    }
+                                    "anchor": {
+                                      "type": "Bound",
+                                      "value": {
+                                        "slot": "target"
+                                      }
+                                    },
+                                    "role": "Attacker"
                                   }
                                 }
                               ]

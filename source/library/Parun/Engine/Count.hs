@@ -54,6 +54,7 @@ import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.AttackerDeclared as AttackerDeclared
 import qualified Parun.Types.BecameBlocking as BecameBlocking
 import qualified Parun.Types.BlockProducer as BlockProducer
+import qualified Parun.Types.BlockRoads as BlockRoads
 import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.BlocksDeclared as BlocksDeclared
 import qualified Parun.Types.BoundReading as BoundReading
@@ -1888,21 +1889,22 @@ windowedEventsThisTurn gs =
 -- by its role in it, with the partner as it stood at the block
 -- (snapshotOverLive), so a partner that has since died or stopped matching
 -- answers as it was (Time to Reflect's rulings of 2017-04-18). On CR 509.4's
--- road only the blocker's entry is left out: a creature put onto the
--- battlefield blocking never "blocked", but the attacker was blocked by it (CR
--- 509.3d).
-blocksThisTurn :: ViewOf -> ObjectId.ObjectId -> GameState.GameState -> [(AttackWindow.AttackWindow, BlockRole.BlockRole, Filter.View)]
-blocksThisTurn viewOf oid gs = fmap (\(window, role, snapshot) -> (window, role, snapshotOverLive viewOf gs snapshot)) (blockPartnersThisTurn oid gs)
+-- road the blocker, which never "blocked", has no entry; the attacker's says so,
+-- since it was blocked by that creature (CR 509.3d) without that creature
+-- having blocked it.
+blocksThisTurn :: ViewOf -> ObjectId.ObjectId -> GameState.GameState -> [(AttackWindow.AttackWindow, BlockRoads.BlockRoads, BlockRole.BlockRole, Filter.View)]
+blocksThisTurn viewOf oid gs = fmap (\(window, roads, role, snapshot) -> (window, roads, role, snapshotOverLive viewOf gs snapshot)) (blockPartnersThisTurn oid gs)
 
 -- `blocksThisTurn`'s blocks, each partner as the snapshot the block recorded,
 -- before it is laid over the live view, beside the block's narrowest window
 -- (`windowedEventsThisTurn`).
-blockPartnersThisTurn :: ObjectId.ObjectId -> GameState.GameState -> [(AttackWindow.AttackWindow, BlockRole.BlockRole, ObjectSnapshot.ObjectSnapshot)]
+blockPartnersThisTurn :: ObjectId.ObjectId -> GameState.GameState -> [(AttackWindow.AttackWindow, BlockRoads.BlockRoads, BlockRole.BlockRole, ObjectSnapshot.ObjectSnapshot)]
 blockPartnersThisTurn oid gs =
   let partnered (window, event) = case event of
         GameEvent.BecameBlocking b ->
-          (Monad.guard ((BecameBlocking.blocker b == oid) && (BecameBlocking.producer b /= BlockProducer.PutOntoBattlefield)) *> [(window, BlockRole.Blocker, BecameBlocking.attackerSnapshot b)])
-            <> (Monad.guard (BecameBlocking.attacker b == oid) *> [(window, BlockRole.Attacker, BecameBlocking.blockerSnapshot b)])
+          let roads = if BecameBlocking.producer b == BlockProducer.PutOntoBattlefield then BlockRoads.AnyRoad else BlockRoads.ExceptEntering
+           in (Monad.guard ((BecameBlocking.blocker b == oid) && (roads == BlockRoads.ExceptEntering)) *> [(window, roads, BlockRole.Blocker, BecameBlocking.attackerSnapshot b)])
+                <> (Monad.guard (BecameBlocking.attacker b == oid) *> [(window, roads, BlockRole.Attacker, BecameBlocking.blockerSnapshot b)])
         _ -> []
    in foldMap partnered (windowedEventsThisTurn gs)
 
