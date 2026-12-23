@@ -5142,7 +5142,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.BlocksFromPiles -> []
   PlayerEffect.YouChoose _ _ -> []
   PlayerEffect.ExilesFoundWhileSearching -> []
-  PlayerEffect.CantAttackWithCreatures -> []
+  PlayerEffect.CantAttackWithCreatures _ -> []
   -- CR 508.1h: the taxed creatures, a counted share's and an "as long as"'s
   -- Filters, as ruleAbilitiesFilters reads a printed cost's.
   PlayerEffect.CostToAttack cost ->

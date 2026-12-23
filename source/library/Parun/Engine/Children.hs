@@ -2741,7 +2741,7 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.YouChoose _ _ -> pure effect
   PlayerEffect.BlocksFromPiles -> pure effect
   PlayerEffect.ExilesFoundWhileSearching -> pure effect
-  PlayerEffect.CantAttackWithCreatures -> pure effect
+  PlayerEffect.CantAttackWithCreatures _ -> pure effect
   PlayerEffect.CostToAttack cost -> PlayerEffect.CostToAttack <$> playerAttackCost c cost
   PlayerEffect.CostToBlock cost -> PlayerEffect.CostToBlock <$> playerBlockCost c cost
   PlayerEffect.CantCastMatching filter_ amount -> PlayerEffect.CantCastMatching <$> playerFilter c filter_ <*> traverse (playerQuantity c) amount
