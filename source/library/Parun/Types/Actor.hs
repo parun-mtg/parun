@@ -6,7 +6,7 @@ import qualified Parun.Types.SlotName as SlotName
 
 -- | Which end of a relation atom acted: the candidate, the evaluation's source,
 -- or an object a slot binds (Parun.Types.DealtDamageTo's dealer,
--- Filter.CrewedThisTurn's crewer).
+-- Parun.Types.ActedOn's actor).
 data Actor
   = -- | The candidate itself -- Brine Hag's "each creature that dealt damage to
     -- it", Subterranean Schooner's "creature that crewed it".
@@ -18,7 +18,8 @@ data Actor
   | -- | An object this slot binds -- Glen Elendra's first target, whose combat
     -- damage names "that player".
     --
-    -- Unprinted: a crewer naming a slot; Parun.FilterPositionLintSpec's "CR
-    -- 702.122c no card names a slot as a crewer" keeps it out of card data.
+    -- Unprinted: an ActedOn actor naming a slot;
+    -- Parun.FilterPositionLintSpec's "CR 702.122c no card names a slot as the
+    -- actor" keeps it out of card data.
     InSlot SlotName.SlotName
   deriving (Eq, Ord, Show)

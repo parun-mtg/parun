@@ -101,9 +101,12 @@
                       "value": "Vehicle"
                     },
                     {
-                      "type": "CrewedThisTurn",
+                      "type": "ActedOnThisTurn",
                       "value": {
-                        "type": "Source"
+                        "action": "Crew",
+                        "actor": {
+                          "type": "Source"
+                        }
                       }
                     }
                   ]

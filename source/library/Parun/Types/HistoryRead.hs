@@ -3,6 +3,7 @@
 module Parun.Types.HistoryRead where
 
 import qualified Data.Set as Set
+import qualified Parun.Types.PairedAction as PairedAction
 import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PlayerAction as PlayerAction
 
@@ -34,8 +35,6 @@ data HistoryRead
     CounterMoves
   | -- | Spells and abilities countered (CR 701.6a).
     Counterings
-  | -- | Vehicles crewed, and creatures crewing them (CR 702.122a).
-    Crews
   | -- | Crimes committed (CR 700.13).
     Crimes
   | -- | Damage dealt (CR 120.1).
@@ -76,6 +75,9 @@ data HistoryRead
     Resolutions
   | -- | Permanents sacrificed (CR 701.21a).
     Sacrifices
+  | -- | Acts of this kind one permanent did to another (CR 702.110b, 702.122c),
+    -- Parun.Types.PairedAction.
+    PairedActs PairedAction.PairedAction
   | -- | Acts of this kind a permanent performed (CR 603.2),
     -- Parun.Types.PermanentAction.
     PermanentActs PermanentAction.PermanentAction

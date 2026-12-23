@@ -260,7 +260,7 @@ viewOfCardLapsed lapsed face =
           -- CR 702.122c relates a creature to a Vehicle it crewed, and this
           -- builder describes a printed FACE rather than either --
           -- `leftLibraryThisTurn` above's reason.
-          Filter.crewedThisTurn = Set.empty,
+          Filter.actedOnThisTurn = Set.empty,
           -- CR 702.51c relates a creature to a spell it convoked, and this
           -- builder describes a printed FACE rather than either -- the field
           -- above's reason.
@@ -850,7 +850,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       Filter.enteredUnderThisTurn = Game.enteredUnderThisTurn oid controller gs,
       Filter.discardedThisTurn = Game.discardedThisTurn Nothing oid gs,
       Filter.beforeMoveView = Count.departedAs gs oid >>= Count.orLastZoned peers gs,
-      Filter.crewedThisTurn = Count.crewedThisTurn oid gs,
+      Filter.actedOnThisTurn = Count.actedOnThisTurn oid gs,
       Filter.convokedThisTurn = Count.convokedThisTurn oid gs,
       Filter.tappedToPayThisTurn = Count.tappedToPayThisTurn oid gs,
       Filter.countersMovedThisTurn = Count.countersMovedThisTurn oid gs,

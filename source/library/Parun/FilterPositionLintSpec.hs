@@ -60,6 +60,7 @@ import qualified Parun.Support as S
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActOnPermanents as ActOnPermanents
+import qualified Parun.Types.ActedOn as ActedOn
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
@@ -238,6 +239,7 @@ import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.OtherCandidates as OtherCandidates
 import qualified Parun.Types.OutsideDestination as OutsideDestination
+import qualified Parun.Types.PairedAction as PairedAction
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame
 import qualified Parun.Types.PayBranch as PayBranch
 import qualified Parun.Types.PayGate as PayGate
@@ -752,7 +754,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.DealtDamageTo {} -> False
   Filter.Type.EnteredThisTurn {} -> False
   Filter.Type.CountersMovedThisTurn {} -> False
-  Filter.Type.CrewedThisTurn {} -> False
+  Filter.Type.ActedOnThisTurn {} -> False
   Filter.Type.ConvokedSourceThisTurn {} -> False
   Filter.Type.TappedToPaySourceThisTurn {} -> False
   Filter.Type.ControlledSinceTurnBegan {} -> False
@@ -5643,25 +5645,30 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 ]
             }
     Spec.assertEqWith s "a planted atom in an affected set is seen" (outside (CardSpec.survey planted)) 1
-  -- CR 702.122c: what the SOURCE crewed is filled where what it dealt is
-  -- (Projection.withCharacteristicsOf), which Parun.Engine.Event.Match's
-  -- bearer context reaches too, so a trigger condition is admitted as well.
-  Spec.it s "CR 702.122c no card asks what its source crewed outside the positions that fill it" $ do
-    let bySource atom = atom == Filter.Type.CrewedThisTurn Actor.Source
-        atoms = decodedAtoms "CrewedThisTurn" bySource
+  -- CR 702.122c / 702.110b: what the SOURCE crewed or exploited is filled where
+  -- what it dealt is (Projection.withCharacteristicsOf), which Parun.Engine.Event.Match's
+  -- bearer context reaches too, so a trigger condition is admitted as well, and
+  -- the resolution's own context, so a clause's "if" is (ClauseGateFramed).
+  Spec.it s "CR 702.122c no card asks what its source crewed or exploited outside the positions that fill it" $ do
+    let bySource atom = case atom of
+          Filter.Type.ActedOnThisTurn asked -> ActedOn.actor asked == Actor.Source
+          _ -> False
+        atoms = decodedAtoms "ActedOnThisTurn" bySource
         admitted c =
           Foldable.sum
-            (fmap (\(_, f) -> atoms (atomJson f)) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.SourceHostFramed, CardSpec.InTargetSlot, CardSpec.TriggerConditionFramed, CardSpec.DepartedPermanentFramed]) (CardSpec.surveyedFilters c)))
+            (fmap (\(_, f) -> atoms (atomJson f)) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.SourceHostFramed, CardSpec.InTargetSlot, CardSpec.ClauseGateFramed, CardSpec.TriggerConditionFramed, CardSpec.DepartedPermanentFramed]) (CardSpec.surveyedFilters c)))
         outside c = atoms (CardSpec.surveyedEncoding c) - admitted c
         offenders = fmap fst (filter (Foldable.any (\c -> outside c /= 0) . snd) pool)
-    Spec.assertEqWith s "the atom sits only where the source's crewing is filled" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "the atom sits only where the source's acts are filled" (fmap (S.nameOf . Printing.card) offenders) []
     balthier <- S.printingOf s registry "Balthier and Fran"
     Spec.assertEqWith s "NOT vacuous: Balthier and Fran's is accepted" (admitted (CardSpec.survey (S.combinedFace balthier)), outside (CardSpec.survey (S.combinedFace balthier))) (1, 0)
+    scavenger <- S.printingOf s registry "Silumgar Scavenger"
+    Spec.assertEqWith s "NOT vacuous: Silumgar Scavenger's is accepted" (admitted (CardSpec.survey (S.combinedFace scavenger)), outside (CardSpec.survey (S.combinedFace scavenger))) (1, 0)
     let planted =
           (S.combinedFace balthier)
             { Face.staticAbilities =
                 [ StaticAbility.MkStaticAbility
-                    (Affected.Matching (Filter.Type.And [Filter.Type.HasCardType CardType.Creature, Filter.Type.CrewedThisTurn Actor.Source]))
+                    (Affected.Matching (Filter.Type.And [Filter.Type.HasCardType CardType.Creature, Filter.Type.ActedOnThisTurn (ActedOn.MkActedOn PairedAction.Crew Actor.Source)]))
                     Nothing
                     Set.empty
                     Nothing
@@ -5740,22 +5747,22 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 ]
             }
     Spec.assertEqWith s "a planted atom in an affected set is seen" (outside (CardSpec.survey planted)) 1
-  -- Unprinted: a crewer naming a slot ("crewed by that creature"), which no
-  -- context fills (Parun.Engine.Filter's CrewedThisTurn arm).
-  Spec.it s "CR 702.122c no card names a slot as a crewer" $ do
+  -- Unprinted: an actor naming a slot ("crewed by that creature"), which no
+  -- context fills (Parun.Engine.Filter's ActedOnThisTurn arm).
+  Spec.it s "CR 702.122c no card names a slot as the actor" $ do
     let bySlot atom = case atom of
-          Filter.Type.CrewedThisTurn (Actor.InSlot _) -> True
+          Filter.Type.ActedOnThisTurn (ActedOn.MkActedOn _ (Actor.InSlot _)) -> True
           _ -> False
-        atoms = decodedAtoms "CrewedThisTurn" bySlot
+        atoms = decodedAtoms "ActedOnThisTurn" bySlot
         offenders = fmap fst (filter (Foldable.any ((/= 0) . atoms . CardSpec.surveyedEncoding) . snd) pool)
-    Spec.assertEqWith s "no crewer names a slot" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "no actor names a slot" (fmap (S.nameOf . Printing.card) offenders) []
     balthier <- S.printingOf s registry "Balthier and Fran"
     let face = S.combinedFace balthier
         planted =
           face
             { Face.staticAbilities =
                 [ StaticAbility.MkStaticAbility
-                    (Affected.Matching (Filter.Type.And [Filter.Type.HasCardType CardType.Creature, Filter.Type.CrewedThisTurn (Actor.InSlot (SlotName.MkSlotName (Text.pack "it")))]))
+                    (Affected.Matching (Filter.Type.And [Filter.Type.HasCardType CardType.Creature, Filter.Type.ActedOnThisTurn (ActedOn.MkActedOn PairedAction.Crew (Actor.InSlot (SlotName.MkSlotName (Text.pack "it"))))]))
                     Nothing
                     Set.empty
                     Nothing

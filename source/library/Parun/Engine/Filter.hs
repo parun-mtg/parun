@@ -32,6 +32,7 @@ import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.AbilityTrait as AbilityTrait
 import qualified Parun.Types.Acquisition as Acquisition
+import qualified Parun.Types.ActedOn as ActedOn
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.Actor as Actor
 import qualified Parun.Types.AloneAmong as AloneAmong
@@ -99,6 +100,7 @@ import qualified Parun.Types.Neighbor as Neighbor
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OtherCandidates as OtherCandidates
+import qualified Parun.Types.PairedAction as PairedAction
 import qualified Parun.Types.Pairing as Pairing
 import qualified Parun.Types.Parity as Parity
 import qualified Parun.Types.ParityOperand as ParityOperand
@@ -519,38 +521,37 @@ data View = MkView
     -- candidate the object it is now, or exiled the madness card whose declined
     -- trigger did (Game.discardedThisTurn). LAZY for `arrivalThisTurn`'s reason.
     discardedThisTurn :: Bool,
-    -- CR 702.122c: which objects did this candidate crew earlier this turn? The
-    -- same log the fields above read, and LAZY for their reason -- nothing
-    -- forces it unless a Filter contains CrewedThisTurn.
+    -- CR 702.122c / 702.110b: which objects did this candidate crew or exploit
+    -- earlier this turn? The same log the fields above read, and LAZY for their
+    -- reason -- nothing forces it unless a Filter contains ActedOnThisTurn.
     --
-    -- The VEHICLES rather than a Bool, because rule 702.122c's relation has two
-    -- ends: this half is the candidate's, and the other end -- which Vehicle the
-    -- card means by "it" -- is the source on the Context, which the builders that
-    -- fill this field do not hold. Context.sourceCrewed is the same half for the
-    -- source.
-    crewedThisTurn :: Set.Set ObjectId.ObjectId,
+    -- The OBJECTS rather than a Bool, because the relation has two ends: this
+    -- half is the candidate's, and the other end -- which Vehicle the card means
+    -- by "it" -- is the source on the Context, which the builders that fill this
+    -- field do not hold. Context.sourceActedOn is the same half for the source.
+    actedOnThisTurn :: Set.Set (PairedAction.PairedAction, ObjectId.ObjectId),
     -- CR 702.51c: which spells did this candidate convoke earlier this turn, and
     -- which permanents did those spells become? The same log the fields above
     -- read, and LAZY for their reason -- nothing forces it unless a Filter
     -- contains ConvokedSourceThisTurn.
     --
     -- The two ends of rule 702.51c's relation are split the way
-    -- `crewedThisTurn` above splits rule 702.122c's: this half is the
+    -- `actedOnThisTurn` above splits rule 702.122c's: this half is the
     -- candidate's, and the "it" the card names is the source on the Context. The
     -- PERMANENTS are in the set beside the spells because a spell is gone by the
     -- time its own entry trigger resolves (CR 400.7d).
     convokedThisTurn :: Set.Set ObjectId.ObjectId,
     -- CR 602.2b / 601.2h: which sources' activated abilities was this
     -- candidate tapped to pay for earlier this turn, each beside the keyword
-    -- whose cost it paid (CR 702.171c's saddling)? `crewedThisTurn` above's
+    -- whose cost it paid (CR 702.171c's saddling)? `actedOnThisTurn` above's
     -- shape and laziness, and a field of its own so a saddler never satisfies
-    -- CrewedThisTurn.
+    -- ActedOnThisTurn.
     tappedToPayThisTurn :: Set.Set (ObjectId.ObjectId, Maybe KeywordFamily.KeywordFamily),
     -- CR 122: how many counters of each kind moved on this candidate earlier
     -- this turn, each kind beside its putter (CR 122.6a) on the Right or, for a
     -- removal, its CounterChange.remover on the Left? Every
     -- GameEvent.CountersPut and GameEvent.CountersRemoved naming it, summed,
-    -- LAZY for `crewedThisTurn`'s
+    -- LAZY for `actedOnThisTurn`'s
     -- reason; countersMoved relates the mover to the perspective, which the
     -- builders that fill this field do not hold.
     countersMovedThisTurn :: Map.Map (Either (Maybe PlayerId.PlayerId) PlayerId.PlayerId, CounterKind.CounterKind Keyword.Type.Keyword) Natural.Natural,
@@ -558,7 +559,7 @@ data View = MkView
     -- turn? Every recipient of a GameEvent.DamageDealt it was the source of,
     -- each beside that event's CR 510 / 608 kind and the recipient's card types
     -- as it was dealt the damage (CR 120.3) and whether it was dealt during the
-    -- combat phase in progress (CR 506.1), LAZY for `crewedThisTurn`'s
+    -- combat phase in progress (CR 506.1), LAZY for `actedOnThisTurn`'s
     -- reason; DealtDamageTo compares them against the party, the
     -- kind and the window the card names.
     dealtDamageTo :: Set.Set (Recipient.Recipient, DamageKind.DamageKind, Set.Set CardType.CardType, Bool),
@@ -1317,7 +1318,7 @@ nobodyView =
       discardedThisTurn = False,
       -- CR 702.122b crews with a CREATURE, and a player is not one -- CR 506.3
       -- rules the combat fields above out for the same kind of reason.
-      crewedThisTurn = Set.empty,
+      actedOnThisTurn = Set.empty,
       convokedThisTurn = Set.empty,
       tappedToPayThisTurn = Set.empty,
       countersMovedThisTurn = Map.empty,
@@ -1519,10 +1520,10 @@ data Context = MkContext
     -- CR 120.1 / 400.7: the same for every earlier turn, View.dealtDamageEarlier's
     -- answer for the source. Filled with sourceMeasures.
     sourceDealtDamageEarlier :: Set.Set (Recipient.Recipient, DamageKind.DamageKind, Set.Set CardType.CardType),
-    -- CR 702.122c: the Vehicles the SOURCE crewed this turn, for CrewedThisTurn's
-    -- Source crewer. View.crewedThisTurn's answer for the source. Filled with
-    -- sourceMeasures, and lazy for its reason.
-    sourceCrewed :: Set.Set ObjectId.ObjectId,
+    -- CR 702.122c / 702.110b: what the SOURCE crewed or exploited this turn, for
+    -- ActedOnThisTurn's Source actor. View.actedOnThisTurn's answer for the
+    -- source. Filled with sourceMeasures, and lazy for its reason.
+    sourceActedOn :: Set.Set (PairedAction.PairedAction, ObjectId.ObjectId),
     -- CR 400.7: the object the SOURCE was before the move this turn that made
     -- it (Count.departedAs), for BecameSource. Filled with sourceMeasures, and
     -- lazy for its reason.
@@ -2346,7 +2347,7 @@ data Context = MkContext
 -- here owes both halves of the same pair: which way its unfilled read answers,
 -- and what holds a card to the positions that fill it.
 contextFor :: Teams.Teams -> Maybe PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Context
-contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceCounters = Nothing, sourceColors = Set.empty, spentColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceCreatureTypes = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceCrewed = Set.empty, sourceBefore = Nothing, sourceBlocked = Set.empty, sourceBandmates = Set.empty, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), couldProduce = const Set.empty, cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotSplicedNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierChosenPlayer = Nothing, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, holderMatches = \_ _ _ -> False, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumber = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, castViews = Seq.empty, slotViews = Map.empty, zeroMissingPowerToughness = False, asCast = const (Just 0), wouldDestroy = const [], stackViews = Seq.empty}
+contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceCounters = Nothing, sourceColors = Set.empty, spentColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceCreatureTypes = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceActedOn = Set.empty, sourceBefore = Nothing, sourceBlocked = Set.empty, sourceBandmates = Set.empty, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), couldProduce = const Set.empty, cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotSplicedNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierChosenPlayer = Nothing, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, holderMatches = \_ _ _ -> False, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumber = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, castViews = Seq.empty, slotViews = Map.empty, zeroMissingPowerToughness = False, asCast = const (Just 0), wouldDestroy = const [], stackViews = Seq.empty}
 
 -- contextFor over a game: its teams (CR 102.4), its active players (CR 102.1,
 -- 805.4a), its draft notes (CR 905.2b), what was exiled before it (CR
@@ -3707,7 +3708,7 @@ matches context view predicate = case predicate of
   -- field holds the candidate's own id's acts, so CR 400.7's new object has
   -- done nothing yet. The Boxing Ring scenarios prove it.
   Filter.ActedThisTurn action -> Set.member action (actedThisTurn view)
-  -- CR 120.1 / 608.2i: the same look-back asked of a RELATION, CrewedThisTurn's
+  -- CR 120.1 / 608.2i: the same look-back asked of a RELATION, ActedOnThisTurn's
   -- split -- the candidate's own field says whom it dealt damage to, and the
   -- party says which of them the card names. The source is the id it had, so a
   -- dies trigger's "it" still finds the damage (CR 603.10a) -- Parun.DamageSpec's
@@ -3785,21 +3786,22 @@ matches context view predicate = case predicate of
   -- CR 122.6 / 122.6a: the same look-back over the counters moved; see
   -- countersMoved.
   Filter.CountersMovedThisTurn motion kind -> countersMoved context motion kind view > 0
-  -- CR 702.122c: the same look-back asked of a RELATION rather than of one
-  -- subject. A Candidate crewer: the candidate's own field says which Vehicles
-  -- it crewed, and the SOURCE on the context says which one the card's "it"
-  -- names. A Source crewer: the context says which Vehicles the source crewed,
-  -- and the candidate's identity is the Vehicle asked about. Vacuously False for
-  -- a context with no source, or a candidate with no identity, where the
-  -- relation names nothing at all. The Balthier and Fran scenarios under
-  -- data/scenarios/crew prove the Source crewer.
-  Filter.CrewedThisTurn crewer -> case crewer of
+  -- CR 702.122c / 702.110b: the same look-back asked of a RELATION rather than
+  -- of one subject. A Candidate actor: the candidate's own field says what it
+  -- acted on, and the SOURCE on the context says which one the card's "it"
+  -- names. A Source actor: the context says what the source acted on, and the
+  -- candidate's identity is the object asked about. Vacuously False for a
+  -- context with no source, or a candidate with no identity, where the relation
+  -- names nothing at all. The Balthier and Fran scenarios under
+  -- data/scenarios/crew prove the Source actor, the Silumgar Scavenger ones
+  -- the exploit.
+  Filter.ActedOnThisTurn (ActedOn.MkActedOn action actor) -> case actor of
     Actor.Candidate -> case source context of
-      Just src -> Set.member src (crewedThisTurn view)
+      Just src -> Set.member (action, src) (actedOnThisTurn view)
       Nothing -> False
-    Actor.Source -> Maybe.isJust (source context) && maybe False (\x -> Set.member x (sourceCrewed context)) (identity view)
-    -- Unprinted: a crewer naming a slot. Parun.FilterPositionLintSpec's "CR
-    -- 702.122c no card names a slot as a crewer" keeps it out of card data.
+    Actor.Source -> Maybe.isJust (source context) && maybe False (\x -> Set.member (action, x) (sourceActedOn context)) (identity view)
+    -- Unprinted: an actor naming a slot. Parun.FilterPositionLintSpec's "CR
+    -- 702.122c no card names a slot as the actor" keeps it out of card data.
     Actor.InSlot _ -> False
   -- CR 702.51c: the sibling above's relation one keyword over -- the candidate's
   -- own field says which spells it convoked and which permanents those became,
@@ -3808,7 +3810,7 @@ matches context view predicate = case predicate of
   Filter.ConvokedSourceThisTurn -> case source context of
     Just src -> Set.member src (convokedThisTurn view)
     Nothing -> False
-  -- CR 602.2b / 702.171c: CrewedThisTurn's relation over any of the source's
+  -- CR 602.2b / 702.171c: ActedOnThisTurn's relation over any of the source's
   -- abilities, or with Just one keyword's, read off its own field. Vacuously
   -- False for a context with no source, ConvokedSourceThisTurn's reason.
   Filter.TappedToPaySourceThisTurn paying -> case source context of
@@ -4359,7 +4361,7 @@ manaValueThresholds predicate = case predicate of
   Filter.DealtDamageTo _ -> []
   Filter.EnteredThisTurn _ -> []
   Filter.CountersMovedThisTurn _ _ -> []
-  Filter.CrewedThisTurn _ -> []
+  Filter.ActedOnThisTurn _ -> []
   Filter.ConvokedSourceThisTurn -> []
   Filter.TappedToPaySourceThisTurn _ -> []
   Filter.ControlledSinceTurnBegan -> []
@@ -4572,7 +4574,7 @@ statesAQuality predicate = case predicate of
   Filter.DealtDamageTo _ -> True
   Filter.EnteredThisTurn _ -> True
   Filter.CountersMovedThisTurn _ _ -> True
-  Filter.CrewedThisTurn _ -> True
+  Filter.ActedOnThisTurn _ -> True
   Filter.ConvokedSourceThisTurn -> True
   Filter.TappedToPaySourceThisTurn _ -> True
   Filter.ControlledSinceTurnBegan -> True
@@ -4783,7 +4785,7 @@ readsSourceValues predicate = case predicate of
   Filter.DealtDamageTo _ -> False
   Filter.EnteredThisTurn _ -> False
   Filter.CountersMovedThisTurn _ _ -> False
-  Filter.CrewedThisTurn _ -> False
+  Filter.ActedOnThisTurn _ -> False
   Filter.ConvokedSourceThisTurn -> False
   Filter.TappedToPaySourceThisTurn _ -> False
   Filter.ControlledSinceTurnBegan -> False
@@ -4943,7 +4945,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.DealtDamageTo {} -> False
   Filter.EnteredThisTurn {} -> False
   Filter.CountersMovedThisTurn {} -> False
-  Filter.CrewedThisTurn {} -> False
+  Filter.ActedOnThisTurn {} -> False
   Filter.ConvokedSourceThisTurn {} -> False
   Filter.TappedToPaySourceThisTurn {} -> False
   Filter.ControlledSinceTurnBegan {} -> False
