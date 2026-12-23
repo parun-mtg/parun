@@ -2,6 +2,7 @@
 
 module Parun.Codec.ActOnPermanents where
 
+import qualified Parun.Codec.CharacteristicPT as CharacteristicPT
 import qualified Parun.Codec.CounterKind as CounterKind
 import qualified Parun.Codec.EntryAct as EntryAct
 import qualified Parun.Codec.EntryExtent as EntryExtent
@@ -25,3 +26,4 @@ codec =
       <*> Fields.required "each" Quantity.codec ActOnPermanents.each
       <*> Fields.required "act" EntryAct.codec ActOnPermanents.act
       <*> Fields.defaulted "extent" EntryExtentType.AnyNumber EntryExtent.codec ActOnPermanents.extent
+      <*> Fields.defaulted "size" Nothing (Common.maybe CharacteristicPT.codec) ActOnPermanents.size

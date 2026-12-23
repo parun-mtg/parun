@@ -83,6 +83,7 @@ import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastRepetition as CastRepetition
 import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChangeText as ChangeText
+import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.ChooseCardName as ChooseCardName
 import qualified Parun.Types.ChooseCastSpell as ChooseCastSpell
@@ -1986,10 +1987,10 @@ entryRewriteReads rewrite = case rewrite of
   -- bound when IT resolves, CopyException.GainAbility's answer.
   EntryRewrite.EntersWith entersWith -> ([], foldMap (Map.elems . WithCounters.counters) (EntersWith.counters entersWith))
   EntryRewrite.UnderControlOf _ -> ([], [])
-  -- BOTH halves: the permanents the sacrifice may take, and CR 702.82a's
-  -- per-sacrifice multiplier beside them, which is a Quantity that may name a
+  -- The permanents the sacrifice may take, and beside them CR 702.82a's
+  -- per-sacrifice multiplier and CR 613.2a's size, Quantities that may name a
   -- slot exactly as the WithCounters arm above is.
-  EntryRewrite.ActOnPermanents sacrifice -> ([ActOnPermanents.filter sacrifice], [ActOnPermanents.each sacrifice])
+  EntryRewrite.ActOnPermanents sacrifice -> ([ActOnPermanents.filter sacrifice], ActOnPermanents.each sacrifice : foldMap (\pt -> [CharacteristicPT.power pt, CharacteristicPT.toughness pt]) (ActOnPermanents.size sacrifice))
   EntryRewrite.PayToEnter payment -> ([PayToEnter.filter payment], [])
   -- The cards the reveal may show, the sacrifice's shape one zone over.
   EntryRewrite.RevealAnyNumber reveal -> ([RevealAnyNumber.filter reveal], [])

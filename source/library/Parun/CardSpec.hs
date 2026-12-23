@@ -5329,11 +5329,11 @@ entryRewriteFilters entryRewrite = case entryRewrite of
   -- The cap is a Quantity, reaching Filters the way withCountersFilters' do.
   EntryRewrite.PayAnyLife cap -> foldMap quantityFilters cap
   EntryRewrite.EntersTransformed -> []
-  -- ALL THREE fields: the permanents the sacrifice may take, CR 122.1b's kind
+  -- ALL FOUR fields: the permanents the sacrifice may take, CR 122.1b's kind
   -- the entering permanent takes one of per sacrifice, which may be a whole
-  -- Keyword carrying a Filter (see #2728), and the multiplier beside them, which
-  -- is a Quantity and so reaches Filters the way withCountersFilters' do.
-  EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents f kind each _ _) -> unframed [f] <> Foldable.concatMap counterKindFilters (Maybe.maybeToList kind) <> quantityFilters each
+  -- Keyword carrying a Filter (see #2728), and the multiplier and the size beside
+  -- them, Quantities that reach Filters the way withCountersFilters' do.
+  EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents f kind each _ _ size) -> unframed [f] <> Foldable.concatMap counterKindFilters (Maybe.maybeToList kind) <> quantityFilters each <> foldMap (\pt -> quantityFilters (CharacteristicPT.power pt) <> quantityFilters (CharacteristicPT.toughness pt)) size
   EntryRewrite.PayToEnter (PayToEnter.MkPayToEnter _ f _) -> unframed [f]
   EntryRewrite.RevealAnyNumber (RevealAnyNumber.MkRevealAnyNumber f _ _) -> unframed [f]
   -- CR 614.1c's as-enters effects hold no Filter of their own; the ones inside

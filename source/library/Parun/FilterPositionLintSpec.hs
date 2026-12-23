@@ -98,6 +98,7 @@ import qualified Parun.Types.CastFromZone as CastFromZone
 import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.CausedBy as CausedBy
+import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
@@ -5341,11 +5342,12 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             ("CR 715.2b's threshold", holds (CardSpec.triggerConditionFilters (TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind kind)) (CounterMotion.Put PlayerRelation.AnyPlayer) CounterHolder.Self (Just 2) CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))))),
             ("CR 603.2c's batch placement", holds (CardSpec.triggerConditionFilters (TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind kind)) (CounterMotion.Put PlayerRelation.AnyPlayer) (CounterHolder.Permanent (Filter.Type.HasCardType CardType.Creature) Nothing) Nothing CounterGrouping.EachBatch TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))))),
             ("CR 614.1's scaling pattern", holds (CardSpec.replacementEffectFilters (ReplacementEffect.CounterR (CounterR.MkCounterR (CounterPattern.MkCounterPattern (Just kind) CounterSubject.ByAnything (ControllerRelation.Related PlayerRelation.You) (Filter.Type.HasCardType CardType.Creature) Nothing Nothing) (Scaling.AddMore (Quantity.Type.Literal 1)) False)))),
-            ("CR 614.1c's as-enters sacrifice", holds (CardSpec.entryRewriteFilters (EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents (Filter.Type.HasCardType CardType.Creature) (Just kind) one (EntryAct.Sacrifice SacrificeCause.Ordinary) EntryExtent.AnyNumber)))),
+            ("CR 614.1c's as-enters sacrifice", holds (CardSpec.entryRewriteFilters (EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents (Filter.Type.HasCardType CardType.Creature) (Just kind) one (EntryAct.Sacrifice SacrificeCause.Ordinary) EntryExtent.AnyNumber Nothing)))),
             -- Its MULTIPLIER, a road of its own: the field is a Quantity, so the
             -- kind rides in a number here rather than in the row's own `kind`,
             -- which this case leaves empty to keep the two apart.
-            ("CR 702.82a's per-sacrifice multiplier", holds (CardSpec.entryRewriteFilters (EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents (Filter.Type.HasCardType CardType.Creature) Nothing (Quantity.Type.ObjectCounters kind) (EntryAct.Sacrifice SacrificeCause.Ordinary) EntryExtent.AnyNumber)))),
+            ("CR 702.82a's per-sacrifice multiplier", holds (CardSpec.entryRewriteFilters (EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents (Filter.Type.HasCardType CardType.Creature) Nothing (Quantity.Type.ObjectCounters kind) (EntryAct.Sacrifice SacrificeCause.Ordinary) EntryExtent.AnyNumber Nothing)))),
+            ("CR 613.2a's size from the as-enters sacrifice", holds (CardSpec.entryRewriteFilters (EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents (Filter.Type.HasCardType CardType.Creature) Nothing one (EntryAct.Sacrifice SacrificeCause.Ordinary) EntryExtent.AnyNumber (Just (CharacteristicPT.MkCharacteristicPT one (Quantity.Type.ObjectCounters kind))))))),
             ("CR 614.1c's as-enters counters", holds (CardSpec.entryRewriteFilters (EntryRewrite.WithCounters (WithCounters.one kind one)))),
             ("CR 614.1c's as-enters choice of counters", holds (CardSpec.entryRewriteFilters (EntryRewrite.ChoiceOfCounters (ChoiceOfCounters.MkChoiceOfCounters (WithCounters.MkWithCounters (Map.fromList [(kind, one), (CounterKind.Shield, one)])) 1)))),
             ("CR 614.1e's turn-up counters", holds (CardSpec.turnUpRewriteFilters (TurnUpRewrite.WithCounters (WithCounters.one kind one)))),

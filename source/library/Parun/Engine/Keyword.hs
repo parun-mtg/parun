@@ -946,7 +946,7 @@ expansionOf keyword = case keyword of
           let each = case Devour.count devour of
                 DevourCount.Fixed n -> Quantity.Literal (toInteger n)
                 DevourCount.Devoured -> Quantity.InSlot Binding.devouredThisWay
-           in perInstance [ReplacementEffect.EntryR (EntryR.MkEntryR Filter.IsSource (EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents {ActOnPermanents.filter = Maybe.fromMaybe (Filter.HasCardType CardType.Creature) (Devour.quality devour), ActOnPermanents.kind = Just CounterKind.PlusOnePlusOne, ActOnPermanents.each = each, ActOnPermanents.act = EntryAct.Sacrifice SacrificeCause.Devour, ActOnPermanents.extent = EntryExtent.AnyNumber})))]
+           in perInstance [ReplacementEffect.EntryR (EntryR.MkEntryR Filter.IsSource (EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents {ActOnPermanents.filter = Maybe.fromMaybe (Filter.HasCardType CardType.Creature) (Devour.quality devour), ActOnPermanents.kind = Just CounterKind.PlusOnePlusOne, ActOnPermanents.each = each, ActOnPermanents.act = EntryAct.Sacrifice SacrificeCause.Devour, ActOnPermanents.extent = EntryExtent.AnyNumber, ActOnPermanents.size = Nothing})))]
       }
   Keyword.Exalted -> mempty {KeywordExpansion.triggered = perInstance [exalted]}
   Keyword.Unearth cost ->

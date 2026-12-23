@@ -110,6 +110,7 @@ import qualified Parun.Types.CastUnderWay as CastUnderWay
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.ChangeMode as ChangeMode
+import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.CoEntering as CoEntering
@@ -153,6 +154,7 @@ import qualified Parun.Types.EntryAct as EntryAct
 import qualified Parun.Types.EntryCounter as EntryCounter
 import qualified Parun.Types.EntryExtent as EntryExtent
 import qualified Parun.Types.EntryFlip as EntryFlip
+import qualified Parun.Types.EntryOption as EntryOption
 import qualified Parun.Types.EntryOrigin as EntryOrigin
 import qualified Parun.Types.EntryPrice as EntryPrice
 import qualified Parun.Types.EntryR as EntryR
@@ -1489,7 +1491,7 @@ apply settle batch applied batchPrevented candidate event =
       -- starves a later member. Combat.attemptBlockDeclaration's rejected-set
       -- loop is the same shape. Parun.ReplacementSpec's Storm the Festival case
       -- proves it.
-      EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents criterion kind each act extent) -> do
+      EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents criterion kind each act extent size) -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         gs <- State.get
         case Projection.controllerOf oid gs of
@@ -1619,9 +1621,28 @@ apply settle batch applied batchPrevented candidate event =
             -- posture.
             gs3 <- State.get
             let viewOf = Projection.viewAsEntering Projection.viewWithLastKnownAnywhere gs3
-                context = (Replacement.candidateContext gs3 candidate) {Filter.boundAmounts = Map.insert Binding.devouredThisWay many (Filter.boundAmounts (Replacement.candidateContext gs3 candidate))}
+                framed = Replacement.candidateContext gs3 candidate
+                sacrificed = case act of
+                  EntryAct.Sacrifice _ -> chosen
+                  EntryAct.RemoveCounters -> Set.empty
+                context =
+                  framed
+                    { Filter.boundAmounts = Map.insert Binding.devouredThisWay many (Filter.boundAmounts framed),
+                      Filter.slotObjects = Map.insert Binding.sacrificedPermanent sacrificed (Filter.slotObjects framed)
+                    }
+                number = Quantity.determine viewOf context (Projection.boardAsEntering gs3) oid
                 scale = maybe 0 Integer.toNaturalSaturating (Quantity.evaluate viewOf context (Projection.boardAsEntering gs3) oid each)
             Foldable.traverse_ (\k -> Counters.addEnteringCounters Nothing oid k (scale * many)) kind
+            -- CR 613.2a / 707.2: Dracoplasm's totals, taken once and written into
+            -- the copiable values, ChoiceOf's road (applyEntryOption). Of this
+            -- row's sacrifices alone, each read by CR 608.2h's last known
+            -- information.
+            -- data/scenarios/dracoplasm-keeps-its-size-when-merfolk-trickster-takes-its-abilities.json,
+            -- a-creature-cytoshaped-into-dracoplasm-has-the-size-it-entered-with.json
+            -- and planechase/dracoplasm-under-jund-totals-only-what-its-own-ability-sacrificed.json
+            -- prove it.
+            Foldable.for_ size $ \pt ->
+              State.modify' (Replacement.applyEntryOption (ReplacementCandidate.source candidate) oid (EntryOption.MkEntryOption {EntryOption.power = number (CharacteristicPT.power pt), EntryOption.toughness = number (CharacteristicPT.toughness pt), EntryOption.keywords = Set.empty, EntryOption.subtypes = Set.empty, EntryOption.cardTypes = Set.empty}))
             pure (Just event)
       -- CR 614.1a / 614.12: "if this land would enter, sacrifice a Forest
       -- instead. If you do, put this land onto the battlefield. If you don't, put

@@ -555,7 +555,10 @@ devouredThisWay = SlotName.MkSlotName (Text.pack "thatManyDevouredThisWay")
 -- creature sacrificed to pay a cast's additional cost is still readable when the
 -- spell resolves". A CR 118.12 cost paid AS a spell or ability resolves is
 -- folded onto the resolving object (Parun.Engine.Resolve.Common.foldPaid), which
--- is Feed the Pack's "the sacrificed creature's toughness".
+-- is Feed the Pack's "the sacrificed creature's toughness". An as-enters
+-- sacrifice binds it for the size it sets alone (Dracoplasm), in the context
+-- that size is evaluated in and never on the permanent, so another as-enters
+-- sacrifice's creatures are not counted.
 --
 -- The permanent is in a graveyard by the time the ability resolves, so every
 -- read of it is CR 608.2h's last known information; Parun.Engine.Resolve.Slots.effectViewOf

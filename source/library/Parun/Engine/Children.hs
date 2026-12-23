@@ -2898,8 +2898,8 @@ entryRewriteChildren c rewrite = case rewrite of
   EntryRewrite.EntersWith (EntersWith.MkEntersWith counters keywords abilities creatureTypes) ->
     fmap EntryRewrite.EntersWith (EntersWith.MkEntersWith <$> traverse (replacementCounters c) counters <*> traverseSet (replacementKeyword c) keywords <*> traverse (replacementAbility c) abilities <*> traverseSet (replacementSubtype c) creatureTypes)
   EntryRewrite.UnderControlOf _ -> pure rewrite
-  EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents filter_ kind each act extent) ->
-    fmap EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents <$> replacementFilter c filter_ <*> traverse (replacementCounterKind c) kind <*> replacementQuantity c each <*> pure act <*> pure extent)
+  EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents filter_ kind each act extent size) ->
+    fmap EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents <$> replacementFilter c filter_ <*> traverse (replacementCounterKind c) kind <*> replacementQuantity c each <*> pure act <*> pure extent <*> traverse (characteristicPTChildren (replacementQuantity c)) size)
   EntryRewrite.PayToEnter (PayToEnter.MkPayToEnter count filter_ by) -> fmap EntryRewrite.PayToEnter (PayToEnter.MkPayToEnter count <$> replacementFilter c filter_ <*> pure by)
   EntryRewrite.ExileFromGraveyard (ExileFromGraveyard.MkExileFromGraveyard filter_ players count orGraveyard kinds each) ->
     fmap EntryRewrite.ExileFromGraveyard (ExileFromGraveyard.MkExileFromGraveyard <$> replacementFilter c filter_ <*> pure players <*> howManyChildren (replacementQuantity c) count <*> pure orGraveyard <*> traverse (replacementCounterKind c) kinds <*> replacementQuantity c each)

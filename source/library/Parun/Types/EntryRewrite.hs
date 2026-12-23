@@ -27,8 +27,8 @@ import qualified Parun.Types.WithCounters as WithCounters
 -- | CR 614.1c-d: how an entry replacement modifies the entry. Each arm names its
 -- own producer below.
 --
--- AsCopy, ChoiceOf and ChoiceByCoinFlip write into the object's COPIABLE
--- snapshot, which is what makes CR 707.2 fall out with no further machinery -- and CR 707.9b puts
+-- AsCopy, ChoiceOf, ChoiceByCoinFlip and ActOnPermanents's size write into the
+-- object's COPIABLE snapshot, which is what makes CR 707.2 fall out with no further machinery -- and CR 707.9b puts
 -- AsCopy's exceptions in the same place, since the excepted value "becomes part
 -- of the copiable values of the copy". CR 707.5's second half is
 -- load-bearing here too: a copied "as [this] enters" ability takes effect, so a
@@ -112,8 +112,9 @@ data EntryRewrite ability effect
     -- permanents matching the Filter as this enters, or each of them (CR 614.1a,
     -- Sheltered Valley), or remove every counter from them (Sin, Unending
     -- Cataclysm). The count buys the counters the
-    -- payload's CounterKind names, or is read back through a
-    -- characteristic-defining ability where that is Nothing (Wood Elemental).
+    -- payload's CounterKind names, is read back through a
+    -- characteristic-defining ability (Wood Elemental), or sets the entering
+    -- permanent's size (Dracoplasm).
     --
     -- CR 702.82a's devour is this shape with a per-permanent multiplier, minted
     -- from the projection by Parun.Engine.Keyword.mintedReplacementsFor rather
