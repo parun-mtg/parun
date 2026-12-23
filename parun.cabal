@@ -1191,6 +1191,8 @@ library
     Parun.Codec.HalfUnlockedSpec
     Parun.Codec.HandAction
     Parun.Codec.HandActionSpec
+    Parun.Codec.HandSight
+    Parun.Codec.HandSightSpec
     Parun.Codec.Happening
     Parun.Codec.HappeningSpec
     Parun.Codec.HexproofExemption
@@ -3504,6 +3506,7 @@ library
     Parun.Types.HandAction
     Parun.Types.HandActionIndex
     Parun.Types.HandActionPerformer
+    Parun.Types.HandSight
     Parun.Types.HandWindowCap
     Parun.Types.Happening
     Parun.Types.HexproofExemption

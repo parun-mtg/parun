@@ -506,27 +506,28 @@ opening classes held summaryAttributes summary cards =
 keyedTiles :: Naming.Naming -> Marks msg -> PlayerView.PlayerView -> [ObjectView.ObjectView] -> [(Text.Text, Html.Html msg)]
 keyedTiles naming marks board = fmap (\o -> (key o, Card.tile naming board (object marks o) o))
 
--- | Another seat's hand, a chip by its count and how many of its cards the
--- viewer sees (CR 402.3, 701.20a) or saw earlier (SeatView.knownHand),
+-- | Another seat's hand, a chip by its count, how many of its cards the viewer
+-- sees (CR 402.3, 701.20a) and how many it saw earlier (SeatView.knownHand),
 -- opening to those and a back for each of the rest; held open while the prompt
 -- offers one seen now.
 handPile :: Naming.Naming -> Marks msg -> PlayerView.PlayerView -> SeatView.SeatView -> Html.Html msg
 handPile naming marks board s =
   let size = SeatView.handSize s
-      seen = Natural.length (SeatView.hand s) + Natural.length (SeatView.knownHand s)
+      seen = Natural.length (SeatView.hand s)
+      recalled = Natural.length (SeatView.knownHand s)
       -- Only its sheet to open, whatever the prompt offers.
       recalling o =
         let cue = object marks o
          in cue {Card.marks = ["reads", Card.remembered], Card.tap = maybe (Card.tap cue) (\(_, _, open) -> open) (Card.peek cue), Card.proposed = []}
-      hidden = Natural.minusSaturating size seen
+      hidden = Natural.minusSaturating size (seen + recalled)
       cards n = if n == 1 then "card" else "cards"
-      said = "Hand, " <> show size <> " " <> cards size <> (if seen == 0 then "" else ", " <> show seen <> " seen")
+      said = "Hand, " <> show size <> " " <> cards size <> (if seen == 0 then "" else ", " <> show seen <> " seen") <> (if recalled == 0 then "" else ", " <> show recalled <> " seen earlier")
       icon glyph = Element.el "span" ["k"] [] [Icon.icon [] glyph]
    in opening
         []
         (Foldable.any (Card.picking . object marks) (SeatView.hand s))
         ([Element.attr "title" (Text.pack "Cards in hand"), Element.attr "aria-label" (Text.pack said)] <> Card.traffic board (SeatView.player s) Zone.Hand)
-        ([icon Icon.MkHand, Element.string (show size)] <> (Monad.guard (seen > 0) *> [icon Icon.MkSeen, Element.string (show seen)]))
+        ([icon Icon.MkHand, Element.string (show size)] <> (Monad.guard (seen > 0) *> [icon Icon.MkSeen, Element.string (show seen)]) <> (Monad.guard (recalled > 0) *> [Element.el "span" [Card.remembered] [] [icon Icon.MkSeen, Element.string (show recalled)]]))
         ( keyedTiles naming marks board (Wording.handOrder board (SeatView.hand s))
             <> keyedTiles naming marks {object = recalling} board (Wording.handOrder board (SeatView.knownHand s))
             <> ( do

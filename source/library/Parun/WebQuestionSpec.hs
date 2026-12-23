@@ -1074,7 +1074,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
           tiles = foldMap (Html.elements (Text.pack "button")) hands
           classes tile = foldMap Text.words (property "class" tile)
           dimmed = filter (Foldable.elem (Text.pack "remembered") . classes) tiles
-      Spec.assertEqWith s "the chip" (chipsOf hands) [Text.pack "Hand, 3 cards, 2 seen"]
+      Spec.assertEqWith s "the chip" (chipsOf hands) [Text.pack "Hand, 3 cards, 1 seen, 1 seen earlier"]
       Spec.assertEqWith s "seen now, then seen earlier" (foldMap objectsIn hands) (fmap token (forest <> bears))
       Spec.assertEqWith s "the backs" (Foldable.length (foldMap backsIn hands)) 1
       Spec.assertEqWith s "the one dimmed" (Maybe.mapMaybe (property "data-object") dimmed) (fmap token bears)

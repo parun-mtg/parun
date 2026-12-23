@@ -645,7 +645,7 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
         -- lends nothing until the spell becomes cast or the ability activated
         -- (Game.shownTop, the ruling on Conspicuous Snoop). A card returned to
         -- the top from within its library is a new object (CR 401.6,
-        -- Event.settleRevealedTops), so it lends afresh.
+        -- Event.settleShown), so it lends afresh.
         --
         -- CR 404 / 108.2: in a graveyard, only a card, never a token awaiting
         -- CR 704.5d (Game.cardsIn).

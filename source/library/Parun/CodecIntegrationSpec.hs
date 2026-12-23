@@ -60,6 +60,7 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.HandSight as HandSight
 import qualified Parun.Types.History as History
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
@@ -471,6 +472,13 @@ gameStateRoundTripSpec s registry corpus = do
     let board = S.oneMountainState mountain Phase.PrecombatMain
         condition = Condition.Type.Any []
     roundTrips "waiting periods" board {GameState.snapshots = (GameState.snapshots board) {Snapshots.waitingPeriods = Map.singleton (ObjectId.MkObjectId 8) (Map.singleton condition WaitingPeriod.Resumed)}}
+
+  -- Snapshots.handSights, CR 400.2's cards seen in another player's hand.
+  Spec.it s "hand sights round trip" $ do
+    mountain <- S.printingOf s registry "Mountain"
+    let (oid, board) = S.addHandCard mountain S.bob (S.oneMountainState mountain Phase.PrecombatMain)
+        sight = HandSight.MkHandSight EventGroup.first (Projection.project oid board)
+    roundTrips "hand sights" board {GameState.snapshots = (GameState.snapshots board) {Snapshots.handSights = Map.singleton oid (Map.singleton S.alice sight)}}
 
   -- Snapshots.heldBoards, CR 603.8's boards, likewise.
   Spec.it s "a held board round trips" $ do

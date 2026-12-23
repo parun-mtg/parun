@@ -702,8 +702,8 @@ applyEffectWith runSubgame resolving source controller legal chosen effect = cau
   -- battlefield, observed before the next one reads the turn order.
   State.modify' PlayerEffect.sampleTurnOrder
   -- CR 401.6: a revealed top card this instruction covered, re-minted before
-  -- the next one can uncover it (Event.settleRevealedTops).
-  State.modify' Event.settleRevealedTops
+  -- the next one can uncover it (Event.settleShown).
+  State.modify' Event.settleShown
   -- CR 603.4: the board this instruction's events left, before the next one
   -- changes it. data/scenarios/trigger's Slaughterhouse Bouncer scenario proves
   -- it.

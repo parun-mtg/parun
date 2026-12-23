@@ -8,6 +8,7 @@ import qualified Parun.Types.BattlefieldCandidate as BattlefieldCandidate
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.EnclosingEvent as EnclosingEvent
 import qualified Parun.Types.EventGroup as EventGroup
+import qualified Parun.Types.HandSight as HandSight
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
@@ -113,6 +114,12 @@ data Snapshots state = MkSnapshots
     -- the stack states has run, by that object and then by the duration's
     -- condition, its slots baked. Written by Parun.Engine.WaitingPeriod.sample
     -- and read by Parun.Engine.Expiry.arm.
-    waitingPeriods :: !(Map.Map ObjectId.ObjectId (Map.Map Condition.Condition WaitingPeriod.WaitingPeriod))
+    waitingPeriods :: !(Map.Map ObjectId.ObjectId (Map.Map Condition.Condition WaitingPeriod.WaitingPeriod)),
+    -- | CR 400.2: by each card in a hand, the latest sight of it there of each
+    -- other player a standing effect, control of its owner (CR 724.4) or a team
+    -- (CR 810.5) has shown it to. Written by
+    -- Parun.Engine.Event.Reveal.settleShown, dropped as the card leaves, and
+    -- read by Parun.Engine.PlayerView.knownHand.
+    handSights :: !(Map.Map ObjectId.ObjectId (Map.Map PlayerId.PlayerId HandSight.HandSight))
   }
   deriving (Eq, Ord, Show)

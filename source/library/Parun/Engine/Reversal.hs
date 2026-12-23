@@ -229,6 +229,8 @@ withoutAnnouncement before entry between closed =
         enclosingEvent <- one (Snapshots.enclosingEvent . GameState.snapshots)
         unbegunRows <- one (Snapshots.unbegunRows . GameState.snapshots)
         waitingPeriods <- mapOfMaps (Snapshots.waitingPeriods . GameState.snapshots)
+        -- CR 400.2: what a player has seen, which no reversal takes back.
+        handSights <- Just (Map.unionWith Map.union (Snapshots.handSights (GameState.snapshots closed)) (Snapshots.handSights (GameState.snapshots before)))
         damageScannedThrough <- one (TurnRegisters.damageScannedThrough . GameState.turn)
         delayedTriggers <- seqOf (StoredEffects.delayedTriggers . GameState.stored)
         continuousEffects <- listOf (StoredEffects.continuousEffects . GameState.stored)
@@ -516,7 +518,8 @@ withoutAnnouncement before entry between closed =
                     Snapshots.boardAsCast = boardAsCast,
                     Snapshots.enclosingEvent = enclosingEvent,
                     Snapshots.unbegunRows = unbegunRows,
-                    Snapshots.waitingPeriods = waitingPeriods
+                    Snapshots.waitingPeriods = waitingPeriods,
+                    Snapshots.handSights = handSights
                   },
               GameState.stored =
                 StoredEffects.MkStoredEffects

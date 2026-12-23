@@ -416,6 +416,8 @@ representatives pcs gs candidates =
 --     permanent, so namedByAnother already separates it.
 --   * Snapshots.waitingPeriods is keyed by stack objects, and a condition in it
 --     names only what that object's bindings do, which namedByAnother searches.
+--   * Snapshots.handSights is keyed by cards in hands and is bookkeeping, as
+--     Object.exposed is: who has seen a card changes no rule's answer.
 --   * GameState.damagePreventedBy is read only for the source of the ability
 --     resolving, a spell already gone from the stack, never for a candidate.
 --   * TurnRegisters.drawsThisTurn names cards, and is read here through the same two
