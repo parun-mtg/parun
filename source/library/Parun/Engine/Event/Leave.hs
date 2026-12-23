@@ -450,8 +450,8 @@ leaveTheGame asOf g oid = case lastKnownRecord asOf oid of
 -- | CR 701.3d: the unattachment of an Aura, Equipment or Fortification leaving
 -- the game off the battlefield, read off `asOf`; the board CR 603.10c looks back
 -- to is the caller's to file. None for a phased-out one (CR 702.26k), which
--- GameState.battlefield does not hold. The
--- data/scenarios/grafted-wargear-* scenarios prove all three.
+-- GameState.battlefield does not hold: a fence, since such an object's own
+-- ability is offered only off the LeftTheGame it does not record either.
 leavingUnattachment :: GameState.GameState -> ObjectId.ObjectId -> Maybe GameEvent.GameEvent
 leavingUnattachment asOf oid
   | Set.member oid (GameState.battlefield asOf) =

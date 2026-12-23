@@ -1,6 +1,6 @@
 {
   "description": "CR 702.26k: a phased-out Grafted Wargear leaving the game with its owner triggers nothing",
-  "note": "The board of grafted-wargear-sacrifices-its-creature-when-its-owner-leaves-the-game, but alice first phases the Wargear out with Reality Ripple. Phasing out is no unattachment (CR 702.26j), and neither is a phased-out permanent leaving the game, so she keeps the Bears.",
+  "note": "Alice controls bob's Wargear with no Aura that would phase out along with it (CR 702.26g), equips it to her Bears and phases it out with Reality Ripple. Phasing out is no unattachment (CR 702.26j), and neither is a phased-out permanent leaving the game, so when bob concedes she keeps the Bears.",
   "board": {
     "active": "alice",
     "step": "PrecombatMain",
@@ -21,7 +21,8 @@
         "battlefield": [
           {
             "card": "Grafted Wargear",
-            "label": "wargear"
+            "label": "wargear",
+            "controller": "alice"
           }
         ]
       },
@@ -56,11 +57,6 @@
           {
             "card": "Grizzly Bears",
             "label": "bears"
-          },
-          {
-            "card": "Steal Artifact",
-            "label": "steal",
-            "attached": "wargear"
           },
           {
             "card": "Island",
