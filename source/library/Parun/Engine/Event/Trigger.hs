@@ -2170,8 +2170,11 @@ eventTriggersGiven scope standing events gs =
       -- have ceased to exist there. No event says so, unlike a departure, so the
       -- filed boards say how long each stood: an ability is checked against the
       -- board after the group, or, looking back (CR 603.10a), the board before
-      -- it. So a dying token copy of Kozilek, Butcher of Truth triggers, and a
-      -- token Nether Traitor sees the deaths up to the check that ends it:
+      -- it. It was there immediately after the group that put it there, even when
+      -- no filed board holds it: one state-based action check both buries a token
+      -- and ends it. `notYetThere` drops its look-back conditions for that group.
+      -- So a dying token copy of Kozilek, Butcher of Truth triggers, and a token
+      -- Nether Traitor sees the deaths after its own up to the check that ends it:
       -- data/scenarios/leaves-trigger's cr-111-7-*, cr-704-5e-*, cr-702-55a-a-*
       -- and cr-603-10a-a-token-* prove it. In exile a regression fence: no board
       -- in the suite gives a token a trigger that functions there.
@@ -2179,11 +2182,12 @@ eventTriggersGiven scope standing events gs =
       ceasedAt zone =
         let gone = ceased zone
             standsIn board oid = maybe False ((== zone) . Object.zone) (Game.lookupObject oid board)
-            at group =
-              let after = Match.gameAfter group gs
+            at block arrived =
+              let group = LoggedEvent.group (NonEmpty.head block)
+                  after = Match.gameAfter group gs
                   before = Map.findWithDefault after group (Snapshots.boardBeforeEvent (GameState.snapshots gs))
-               in Map.filter (not . Foldable.null . snd) (Map.mapWithKey (\oid -> fmap (filter (\(condition, _) -> standsIn (if looksBack condition then before else after) oid))) gone)
-         in fmap (at . LoggedEvent.group . NonEmpty.head) groups
+               in Map.filter (not . Foldable.null . snd) (Map.mapWithKey (\oid -> fmap (filter (\(condition, _) -> Set.member oid arrived || standsIn (if looksBack condition then before else after) oid))) gone)
+         in zipWith at groups (arrivedSame zone)
       -- CR 603.10a on the ARRIVAL side: a look-back condition is checked against
       -- "the appearance of objects immediately prior to the event", when a card
       -- the event's OWN group put into a graveyard was not there yet. So such a
