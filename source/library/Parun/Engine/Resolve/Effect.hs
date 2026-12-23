@@ -521,7 +521,9 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
             appliedOne board priced
               | CastOffer.withoutPayingManaCost offer = Just (CandidateCost.plain (CastOffer.offeredBy offer) (Cost.withoutPayingManaCost priced))
               | Just payment <- CastOffer.payingManaValue offer = Just (CandidateCost.plain (CastOffer.offeredBy offer) (Cost.permissionCost (PermissionCost.PayManaValue payment) priced))
-              | otherwise = fmap (\c -> CandidateCost.plain (CastOffer.offeredBy offer) (c {Cost.Type.components = Cost.Type.components c <> Face.additionalCosts priced})) (CastOffer.payingInstead offer >>= insteadOn board)
+              -- What a keyword offers is lent only where the card does not print
+              -- it, which Cost.lentBy reads off the keyword.
+              | otherwise = fmap (\c -> (CandidateCost.plain (CastOffer.offeredBy offer) (c {Cost.Type.components = Cost.Type.components c <> Face.additionalCosts priced})) {CandidateCost.stated = if Maybe.isNothing (CastOffer.offeredBy offer) then Cost.Type.components c else []}) (CastOffer.payingInstead offer >>= insteadOn board)
             appliedOn board priced = fmap (Cost.withSpendRules priced) . Foldable.concatMap (Cost.withOptionalAdditions caster oid board) . Foldable.concatMap (Cost.withOffering (Map.keysSet (Cost.spellKeywords caster oid board)) caster oid board) $ Foldable.concatMap (Cost.choiceVariants priced) (Maybe.maybeToList (appliedOne board priced))
             applied =
               appliedOn proposed (pricedOn proposed)
