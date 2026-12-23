@@ -4447,6 +4447,8 @@ putCounters cause oid kind n = fmap (Foldable.sum . Foldable.concatMap Map.elems
 putCountersTogether :: Maybe Natural.Type.Natural -> CounterCause.CounterCause -> [(ObjectId.ObjectId, Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural)] -> Game.Type.Game [Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural]
 putCountersTogether totalAtMost cause placements =
   -- Every share, one a replacement made its own included (Replacement.replaceShares).
+  -- That inclusion is a fence: no card in the pool reads how many counters a
+  -- cost put.
   fmap (fmap (Map.unionsWith (+))) (putSharesTogether totalAtMost (fmap (fmap (Map.singleton cause)) placements))
 
 -- `putCountersTogether` where several players put counters at once, each share
