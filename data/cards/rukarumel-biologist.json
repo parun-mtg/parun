@@ -133,43 +133,95 @@
           "affected": {
             "type": "MatchingAnywhere",
             "value": {
-              "type": "And",
+              "type": "Or",
               "value": [
                 {
-                  "type": "HeldBy",
-                  "value": {
-                    "holder": "Controller",
-                    "relation": "You"
-                  }
-                },
-                {
-                  "type": "Or",
+                  "type": "And",
                   "value": [
                     {
-                      "type": "And",
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "You"
+                      }
+                    },
+                    {
+                      "type": "IsInZone",
+                      "value": "Battlefield"
+                    },
+                    {
+                      "type": "Or",
                       "value": [
                         {
                           "type": "HasSubtype",
                           "value": "Sliver"
                         },
                         {
-                          "type": "IsInZone",
-                          "value": "Battlefield"
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "HasCardType",
+                              "value": "Creature"
+                            },
+                            {
+                              "type": "Not",
+                              "value": {
+                                "type": "IsToken"
+                              }
+                            }
+                          ]
                         }
                       ]
+                    }
+                  ]
+                },
+                {
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "HasCardType",
+                      "value": "Creature"
                     },
                     {
-                      "type": "And",
+                      "type": "Or",
                       "value": [
                         {
-                          "type": "HasCardType",
-                          "value": "Creature"
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "HeldBy",
+                              "value": {
+                                "holder": "Controller",
+                                "relation": "You"
+                              }
+                            },
+                            {
+                              "type": "IsInZone",
+                              "value": "Stack"
+                            }
+                          ]
                         },
                         {
-                          "type": "Not",
-                          "value": {
-                            "type": "IsToken"
-                          }
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "HeldBy",
+                              "value": {
+                                "holder": "Owner",
+                                "relation": "You"
+                              }
+                            },
+                            {
+                              "type": "IsCard"
+                            },
+                            {
+                              "type": "Not",
+                              "value": {
+                                "type": "IsInZone",
+                                "value": "Battlefield"
+                              }
+                            }
+                          ]
                         }
                       ]
                     }
