@@ -6273,10 +6273,12 @@ branchSelects branch asked = case branch of
 -- event its payments are? "All of the actions occur simultaneously" (Rottenmouth
 -- Viper's ruling of 2024-07-26), and "each player pays life and sacrifices
 -- creatures at the same time" (Killing Wave's of 2012-05-01). Only one
--- instruction, asking nobody anything, on its own offer: a clause naming an
--- earlier one (PayGate.offeredAt) is a sentence after it, as Fandaniel's life
--- loss is ("Finally", ruling of 2025-06-06), and an offer of mana alone is paid
--- in turn (docs/decisions/whether-a-loops-mana-payments-are-made-in-turn.md).
+-- instruction, asking nobody anything, on an offer not of mana alone, which is
+-- paid in turn (docs/decisions/whether-a-loops-mana-payments-are-made-in-turn.md).
+-- A clause naming an earlier one's offer (PayGate.offeredAt) finds that event
+-- over: Fandaniel's life loss is a sentence after the sacrifices ("Finally",
+-- ruling of 2025-06-06), proved by the scenario
+-- fandaniel-s-life-loss-follows-a-teammate-s-sacrifice.
 --
 -- Not implemented: a token made or damage dealt in the payments' event
 -- (#14958).
@@ -6285,7 +6287,6 @@ joinsPayments gate effects =
   PayGate.branch gate == PayBranch.IfNotPaid
     && PayGate.grouping gate == PayerGrouping.Severally
     && PayGate.obligation gate == PayObligation.Optional
-    && Maybe.isNothing (PayGate.offeredAt gate)
     && Foldable.any (not . Foldable.null . Cost.Type.components) (CostChoice.unwrap (PayGate.cost gate))
     && case effects of
       [Effect.LoseLife {}] -> True
