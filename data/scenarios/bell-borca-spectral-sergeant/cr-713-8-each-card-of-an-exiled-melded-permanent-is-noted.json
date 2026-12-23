@@ -9,12 +9,14 @@
             "label": "bell"
           },
           {
-            "card": "Gisela, the Broken Blade",
-            "label": "gisela"
+            "card": "Mishra, Claimed by Gix",
+            "label": "mishra",
+            "ready": true
           },
           {
-            "card": "Bruna, the Fading Light",
-            "label": "bruna"
+            "card": "Phyrexian Dragon Engine",
+            "label": "engine",
+            "ready": true
           },
           {
             "card": "Plains",
@@ -73,27 +75,35 @@
         "name": "bob"
       }
     ],
-    "step": "EndStep"
+    "step": "PrecombatMain"
   },
   "description": "CR 713.8, 713.8e: each card of a melded permanent put into exile is noted as its own card",
-  "note": "Gisela (4) and Bruna (7) meld on turn 1, and Brisela (11, CR 202.3c) is exiled on turn 2. Each is read as the card it is in exile, where one that read the melded permanent would have power 11.",
+  "note": "Mishra (4) and Phyrexian Dragon Engine (3) meld on turn 1, and Mishra, Lost to Phyrexia (7, CR 202.3c) is exiled on turn 2. The Engine arrives first, so a Bell Borca noting it alone would have power 3.",
   "timeline": [
     {
-      "do": "Pass",
+      "do": {
+        "Attack": [
+          "$mishra",
+          "$engine"
+        ]
+      },
       "player": "alice",
-      "step": "EndStep",
+      "step": "DeclareAttackers",
       "turn": 1
     },
     {
-      "check": {
-        "PowerToughness": {
-          "object": "$bell",
-          "power": 7,
-          "toughness": 5
+      "do": {
+        "Answer": {
+          "prompt": "ChooseModes",
+          "with": [
+            3,
+            4,
+            5
+          ]
         }
       },
       "player": "alice",
-      "step": "EndStep",
+      "step": "DeclareAttackers",
       "turn": 1
     },
     {
@@ -116,7 +126,7 @@
           ],
           "object": "$swords1",
           "targets": [
-            "Brisela, Voice of Nightmares"
+            "Mishra, Lost to Phyrexia"
           ]
         }
       },
@@ -147,7 +157,7 @@
     {
       "check": {
         "Count": {
-          "card": "Bruna, the Fading Light",
+          "card": "Mishra, Claimed by Gix",
           "count": 1,
           "player": "alice",
           "zone": "Exile"
@@ -161,7 +171,7 @@
       "check": {
         "PowerToughness": {
           "object": "$bell",
-          "power": 7,
+          "power": 4,
           "toughness": 5
         }
       },

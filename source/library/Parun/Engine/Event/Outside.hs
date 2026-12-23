@@ -25,6 +25,7 @@ import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Event.Carry as Carry
 import qualified Parun.Engine.Event.Library as Library
 import qualified Parun.Engine.Event.Mint as Mint
+import qualified Parun.Engine.Event.Record as Record
 import qualified Parun.Engine.Event.Reveal as Reveal
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
@@ -381,7 +382,7 @@ outsideOffer predicate source pid gs =
 bringChosen :: (Zone.Zone, LibraryPosition.LibraryPosition) -> Bool -> PlayerId.PlayerId -> [OutsideCard.OutsideCard] -> Game.Type.Game [ObjectId.ObjectId]
 bringChosen arrival revealIt pid chosen =
   let showIt oid = Monad.when revealIt (Reveal.reveal RevealCause.Ordinary pid oid)
-   in fmap Foldable.concat . Traversable.for chosen $ \card -> case card of
+      bring card = case card of
         OutsideCard.InPool printingId -> do
           oid <- State.state (bringIn arrival pid printingId)
           showIt oid
@@ -395,6 +396,10 @@ bringChosen arrival revealIt pid chosen =
               State.put gs2
               Foldable.for_ oids showIt
               pure (NonEmpty.toList oids)
+   in do
+        brought <- Foldable.concat <$> traverse bring chosen
+        State.modify' (Record.noteMinted (fst arrival) brought)
+        pure brought
 
 -- CR 400.11 / 701.23j: an object standing for a card a search found outside
 -- the game, for a later clause of the same resolution to choose among and move
