@@ -16,10 +16,12 @@ import Control.Monad ((>=>))
 import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
+import qualified Data.Functor.Const as Const
 import qualified Data.Functor.Identity as Identity
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Monoid as Monoid
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Void as Void
@@ -174,7 +176,7 @@ type TalliesWhatHappened quantity = quantity -> Bool
 type CandidateCounters quantity = quantity -> [(PlayerCounterKind.PlayerCounterKind, quantity)]
 
 -- Nothing when the count cannot be determined -- an unresolvable PlayerRef, a
--- maximum over a set that is empty or holds a member with no value
+-- filter reading an illegal target (namesNoHolder), a maximum over a set that is empty or holds a member with no value
 -- (Aggregation.Greatest), or a sum over a set holding one (Aggregation.Total).
 -- It propagates, which is what every caller but one wants: CR 208.2a's substituted 0 is a different rule, scoped to a
 -- characteristic-defining ability and applied by
@@ -183,7 +185,7 @@ evaluate :: ViewOf -> QuantityOf quantity -> TalliesWhatHappened quantity -> Can
 evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs count =
   let predicate = Count.Type.filter count
       aggregation = Count.Type.aggregation count
-   in case Count.Type.scope count of
+   in Monad.guard (not (namesNoHolder context predicate)) *> case Count.Type.scope count of
         Scope.InZone (InZone.MkInZone zone ref) -> do
           pids <- playersFor viewOf context gs (zoneHolder context ref)
           let onceAttached = if zone == Zone.Battlefield then lastAttached viewOf context gs predicate else Map.empty
@@ -774,6 +776,20 @@ attachersOfPlayer gs candidate =
   filter
     (\attacher -> (Game.lookupObject attacher gs >>= Object.attachedTo >>= Recipient.playerOf) == Just candidate)
     (Set.toList (GameState.battlefield gs))
+
+-- CR 608.2b: does this filter ask what a player holds of a slot naming nobody,
+-- an illegal target's? The count is then unknown, not zero, as playersFor's
+-- answer over such a slot is. A slot naming an object is no such slot: Goblin
+-- Lyre's planeswalker has a controller to count for instead. Proved by the
+-- scenarios superior-numbers-deals-no-damage-once-its-opponent-is-hexproof and
+-- goblin-lyre-losing-the-flip-counts-a-targeted-planeswalkers-controllers-creatures.
+namesNoHolder :: Filter.Context -> Filter.Type.Filter Keyword.Type.Keyword -> Bool
+namesNoHolder context =
+  let emptySlot name = Foldable.any Set.null (Map.lookup name (Filter.slotPlayers context)) && Map.notMember name (Filter.slotObjects context)
+      asks predicate = case predicate of
+        Filter.Type.HeldByBound _ name -> emptySlot name
+        _ -> Monoid.getAny (Const.getConst (Children.filterChildren (Children.descending (Const.Const . Monoid.Any . asks)) predicate))
+   in \predicate -> Foldable.any Set.null (Filter.slotPlayers context) && asks predicate
 
 keep :: Filter.Type.Filter Keyword.Type.Keyword -> Filter.Context -> Maybe Filter.View -> Maybe Filter.View
 keep predicate context mv = case mv of
