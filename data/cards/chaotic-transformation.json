@@ -137,6 +137,7 @@
                           }
                         }
                       ],
+                      "individually": true,
                       "ref": {
                         "type": "AllOf",
                         "value": [

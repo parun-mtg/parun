@@ -82,7 +82,15 @@
                           ]
                         },
                         {
-                          "type": "HasSingleTarget"
+                          "type": "Measures",
+                          "value": {
+                            "comparison": "Exactly",
+                            "measure": "TargetCount",
+                            "operand": {
+                              "type": "Literal",
+                              "value": 1
+                            }
+                          }
                         }
                       ]
                     },

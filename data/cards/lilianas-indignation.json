@@ -32,13 +32,7 @@
                         "type": "InSlot",
                         "value": "X"
                       },
-                      "tally": {
-                        "filter": {
-                          "type": "HasCardType",
-                          "value": "Creature"
-                        },
-                        "slot": "milled"
-                      }
+                      "slot": "milled"
                     }
                   },
                   {
@@ -56,8 +50,29 @@
                             "value": 2
                           },
                           "quantity": {
-                            "type": "InSlot",
-                            "value": "milled"
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  },
+                                  {
+                                    "type": "IsInZone",
+                                    "value": "Graveyard"
+                                  }
+                                ]
+                              },
+                              "scope": {
+                                "type": "OverBound",
+                                "value": "milled"
+                              }
+                            }
                           }
                         }
                       }

@@ -1086,6 +1086,8 @@ library
     Parun.Codec.ExtraPhase
     Parun.Codec.ExtraPhaseSpec
     Parun.Codec.ExtraTurn
+    Parun.Codec.ExtraTurnPlacement
+    Parun.Codec.ExtraTurnPlacementSpec
     Parun.Codec.ExtraTurnSpec
     Parun.Codec.ExtraVotes
     Parun.Codec.ExtraVotesSpec
@@ -1557,6 +1559,8 @@ library
     Parun.Codec.OnePerSpec
     Parun.Codec.Onset
     Parun.Codec.OnsetSpec
+    Parun.Codec.OpenSearch
+    Parun.Codec.OpenSearchSpec
     Parun.Codec.Operand
     Parun.Codec.OperandSpec
     Parun.Codec.OptionalCost
@@ -3100,6 +3104,7 @@ library
     Parun.Types.CharacteristicColors
     Parun.Types.CharacteristicPT
     Parun.Types.Check
+    Parun.Types.CheckAnswer
     Parun.Types.ChoiceDistinct
     Parun.Types.ChoiceOfCounters
     Parun.Types.ChoiceOrdinal
@@ -3436,6 +3441,7 @@ library
     Parun.Types.Exponentiation
     Parun.Types.ExtraPhase
     Parun.Types.ExtraTurn
+    Parun.Types.ExtraTurnPlacement
     Parun.Types.ExtraVotes
     Parun.Types.Face
     Parun.Types.FacedDilemma
@@ -3720,6 +3726,7 @@ library
     Parun.Types.OfferNamedCopy
     Parun.Types.OnePer
     Parun.Types.Onset
+    Parun.Types.OpenSearch
     Parun.Types.Operand
     Parun.Types.OptionalCost
     Parun.Types.OptionalCostSource

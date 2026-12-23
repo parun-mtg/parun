@@ -158,19 +158,15 @@
             "targetSlots": {
               "target": {
                 "filter": {
-                  "type": "Or",
-                  "value": [
-                    {
-                      "type": "HasSingleTarget"
-                    },
-                    {
-                      "type": "TargetsMatching",
-                      "value": {
-                        "type": "And",
-                        "value": []
-                      }
+                  "type": "Measures",
+                  "value": {
+                    "comparison": "AtLeast",
+                    "measure": "TargetCount",
+                    "operand": {
+                      "type": "Literal",
+                      "value": 1
                     }
-                  ]
+                  }
                 },
                 "pool": {
                   "type": "SpellsAndAbilities"

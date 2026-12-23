@@ -674,7 +674,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.Not f -> readsSpellTargets f
   Filter.Type.Unwritten f -> readsSpellTargets f
   Filter.Type.Controls {} -> False
-  Filter.Type.Measures {} -> False
+  Filter.Type.Measures m -> Measures.measure m == Measure.TargetCount
   Filter.Type.MeasureParity {} -> False
   Filter.Type.ManaCostRepeatsSymbol {} -> False
   Filter.Type.ManaCostHasSymbol {} -> False
@@ -705,7 +705,6 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.PaidWithManaFromSource {} -> False
   Filter.Type.IsObject {} -> False
   Filter.Type.TargetsSource {} -> True
-  Filter.Type.HasSingleTarget {} -> True
   Filter.Type.TargetsOnlyOne {} -> True
   Filter.Type.TargetsMatching {} -> True
   -- Another object's targets, never the candidate's own.
@@ -2386,9 +2385,13 @@ leavesAsksHost =
         _ -> False
    in Foldable.any (asks . TriggeredAbility.condition) . Face.triggeredAbilities
 
--- leavesAsksHost on a face that is not an Equipment (CR 301.5a).
+-- leavesAsksHost on a face whose host need not be a creature: neither an
+-- Equipment (CR 301.5a) nor an Aura that enchants only creatures (CR 303.4a).
 leavesHostOffends :: Face.Face Card.Type.Card -> Bool
-leavesHostOffends face = leavesAsksHost face && Foldable.notElem Subtype.Equipment (TypeLine.subtypes (Face.typeLine face))
+leavesHostOffends face =
+  let subtypes = TypeLine.subtypes (Face.typeLine face)
+      enchantsCreatures = not (Foldable.null (Face.enchant face)) && Foldable.all ((== Pool.Creatures) . TargetSlot.pool) (Face.enchant face)
+   in leavesAsksHost face && Foldable.notElem Subtype.Equipment subtypes && not (Foldable.elem Subtype.Aura subtypes && enchantsCreatures)
 
 -- The CR 303.4b tag, spelled once.
 hostOfSourceTag :: Text.Text
@@ -3080,19 +3083,21 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "the pool has a card with an AnyOf condition to lint"
     Spec.assertEqWith s "every AnyOf holds only event triggers, flat" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 301.5a: Parun.Engine.Event.Match.leaves reads a leaving permanent's
-  -- looked-back IsHostOfSource as a creature, which only an Equipment's host
-  -- must be (CR 301.6, 303.4b). Accepted: Unscythe, Killer of Kings.
-  Spec.it s "CR 301.5a no card but an Equipment asks IsHostOfSource of a leaving permanent" $ do
+  -- looked-back IsHostOfSource as a creature, which a Fortification's host or a
+  -- wider Aura's need not be (CR 301.6, 303.4b). Accepted: Unscythe, Killer of
+  -- Kings, and Vampiric Embrace.
+  Spec.it s "CR 301.5a / 303.4b no card asks IsHostOfSource of a leaving permanent unless its host is a creature" $ do
     ps <- S.allPrintings s corpus
     let offenders = filter (CardSpec.anyFace leavesHostOffends . Printing.card) ps
     Spec.assertBool s (Foldable.any (CardSpec.anyFace leavesAsksHost . Printing.card) ps) "the pool has a card asking after a leaving permanent's host to lint"
-    Spec.assertEqWith s "every such card is an Equipment" (fmap (S.nameOf . Printing.card) offenders) []
-    -- The lint's own proof: the same trigger on an Aura.
+    Spec.assertEqWith s "every such card is an Equipment or an Aura that enchants creatures" (fmap (S.nameOf . Printing.card) offenders) []
+    -- The lint's own proof: the same trigger on an Aura, by what it enchants.
     scythe <- S.printingOf s registry "Unscythe, Killer of Kings"
     let face = S.combinedFace scythe
-        aura = face {Face.typeLine = (Face.typeLine face) {TypeLine.subtypes = [Subtype.Aura]}}
+        aura pool_ = face {Face.typeLine = (Face.typeLine face) {TypeLine.subtypes = [Subtype.Aura]}, Face.enchant = [TargetSlot.required pool_ Nothing]}
     Spec.assertBool s (not (leavesHostOffends face)) "the control: the Equipment is accepted"
-    Spec.assertBool s (leavesHostOffends aura) "the same trigger on an Aura offends"
+    Spec.assertBool s (not (leavesHostOffends (aura Pool.Creatures))) "the same trigger on an Aura that enchants a creature is accepted"
+    Spec.assertBool s (leavesHostOffends (aura Pool.Permanents)) "the same trigger on an Aura that enchants a permanent offends"
   -- The REJECTING direction, against hand-built offenders rather than card files,
   -- as the repeated-face-name lint above does it.
   Spec.it s "the lint itself catches a state trigger and a nested AnyOf inside an AnyOf, and a state trigger inside a CausedBy" $ do
@@ -3514,7 +3519,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Scour", 1), -- its search's filter, against its exiled target
         ("Sowing Salt", 1), -- its search's filter, against its exiled target
         ("Splinter", 1), -- its search's filter, against its exiled target
-        ("Deicide", 1), -- its search's filter, against its exiled target
+        ("Deicide", 1), -- its search's filter, against the card it exiled
         ("Eradicate", 1), -- its search's filter, against its exiled target
         ("Surgical Extraction", 1), -- its search's filter, against its targeted graveyard card
         ("Test of Talents", 1), -- its search's filter, against its countered target
@@ -4464,7 +4469,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 115.1 no card asks TargetedBy outside a source-framed position" $ do
     let offenders = fmap fst (filter (Foldable.any targetedByOffends . snd) pool)
     Spec.assertEqWith s "the atom sits only where the views are supplied" (fmap (S.nameOf . Printing.card) offenders) []
-    assertAuthors s registry pool "each author's atoms are framed" targetedByCounts [("Goblin Artisans", 1)]
+    assertAuthors s registry pool "each author's atoms are framed" targetedByCounts [("Goblin Artisans", 1), ("Orvar, the All-Form", 2)]
     -- The rejected side: the atom in a spell's scry amount, which no source
     -- frames, beside the same atom in a target slot, which one does.
     piker <- S.printingOf s registry "Goblin Piker"
@@ -4606,32 +4611,27 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Kumano's Blessing", 1), -- a CR 614.1 replacement row's own Filter, `DealtDamageThisTurn` by the host
         ("Animate Dead", 1), -- the ObjectRef of its return
         ("Parasitic Implant", 1), -- the ObjectRef of its sacrifice
-        ("Lingering Death", 1), -- Parasitic Implant's sacrifice, in its own end-step trigger
-        ("Insubordination", 1), -- Lingering Death's end-step trigger, read in its intervening count
         ("Reality Acid", 1), -- Parasitic Implant's sacrifice, in its own leaves trigger, read off its last-known host
         ("Animate Spell", 2), -- Reality Acid's shape, an offered cast and an owner's sacrifice
         ("Bewitching Leechcraft", 1), -- a CR 603.4 tap
         ("Containment Protocol", 1), -- a CR 603.4 tap on entering, Bewitching Leechcraft's shape
         ("Malfunction", 1), -- a CR 603.4 tap
         ("Narcolepsy", 2), -- a CR 603.4 tap in a trigger on each upkeep
-        ("Paroxysm", 2), -- Narcolepsy's upkeep trigger on its host, a destroy and a pump
         ("Curse of Chains", 1), -- a tap on each upkeep, Narcolepsy's without its condition
         ("Captivating Glance", 2), -- the ObjectRef of each control change in its end-step trigger
         ("Coils of the Medusa", 1), -- the host in an IsBlocking nest of its sacrifice ability, read off its last-known host
-        ("Apathy", 1), -- Narcolepsy's upkeep trigger on its host: an untap
         ("Betrothed of Fire", 1), -- the ObjectRef of its host's pump
         ("Biting Tether", 1), -- a counter put on each upkeep, Narcolepsy's shape
         ("Consuming Ferocity", 4), -- Biting Tether's counter put and a destroy of its host, in one upkeep trigger
         ("Predatory Hunger", 1), -- a counter put on its host, Biting Tether's shape in a cast trigger
         ("Stark's Ingenuity", 1), -- Predatory Hunger's shape, in a draw trigger
         ("Sadistic Glee", 1), -- Predatory Hunger's counter, in a dies trigger
-        ("Vampiric Embrace", 2), -- a counter put on its host, and a CR 603.4 count of the host that damaged the departed creature
+        ("Vampiric Embrace", 1), -- the damager its leaves trigger asks after (CR 603.10a)
         ("Abduction", 1), -- an untap in the same entering trigger
         ("Runner's Bane", 1), -- the tap in its entering trigger
         ("Tangle Kelp", 1), -- the tap in its entering trigger, Runner's Bane's shape
         ("Carry Away", 1), -- a CR 603.4 Effect.Unattach
         ("Tamiyo's Compleation", 2), -- its tap and its unattach
-        ("Imprison", 2), -- the tap and the removal from combat in its attacks-or-blocks trigger
         ("Bronzehide Lion", 1), -- the quoted ability its CR 611.2e return grants
         ("Freed from the Real", 2), -- an activated tap and untap
         ("Instill Energy", 1), -- an activated untap
@@ -4674,20 +4674,14 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Charmed Sleep", 1), -- Claustrophobia's wording
         ("Encase in Ice", 1), -- Claustrophobia's wording
         ("Mystic Restraints", 1), -- Claustrophobia's wording
-        ("Paralyze", 2), -- the entering tap and the paid untap
-        ("Aggression", 2), -- Insubordination's intervening count of its host and the destroy of its host
+        ("Paralyze", 1), -- the entering tap
         ("Chromatic Armor", 1), -- the recipient of its damage prevention
-        ("Dance of the Dead", 2), -- Animate Dead's return and Paralyze's paid untap
-        ("Erosion", 1), -- the destroy a refused payment leaves
-        ("Mind Whip", 1), -- Erosion's atom, an upkeep trigger's tap of its host
-        ("Soul Tithe", 1), -- an upkeep trigger's ForEach over its host, Erosion's atom
-        ("Slow Motion", 1), -- Soul Tithe's ForEach over its host, with a fixed payment
+        ("Dance of the Dead", 2), -- Animate Dead's return and a paid untap
         ("Mark of Eviction", 2), -- an upkeep trigger's return of its host and the Auras attached to it
         ("Cooped Up", 1), -- an activated exile of its host
-        ("Flickerform", 1), -- Soul Tithe's ForEach over its host, in an activated exile
+        ("Flickerform", 1), -- a ForEach over its host, in an activated exile
         ("Sigarda's Imprisonment", 1), -- Cooped Up's wording
         ("De-evolve", 1), -- an upkeep trigger's exile of its host
-        ("Crystallization", 1), -- De-evolve's exile, in a becomes-targeted trigger
         ("Caught in the Brights", 1), -- a Vehicle-attacks trigger's exile of its host
         ("Yoke of the Damned", 1), -- a dies trigger's destroy of its host
         ("Parallax Dementia", 1), -- Reality Acid's leaves trigger, destroying its last-known host
@@ -4737,8 +4731,6 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Prismatic Ward", 1), -- a CR 614.1 replacement row's own Filter, as Pariah's
         ("Inviolability", 1), -- a CR 614.1 replacement row's own Filter, as Prismatic Ward's
         ("Treacherous Link", 1), -- a CR 614.1 replacement row's own Filter, as Inviolability's
-        ("Unstable Mutation", 1), -- a trigger putting a counter on it
-        ("Takklemaggot", 1), -- Unstable Mutation's wording
         ("Enchanted River's Grasp", 2), -- its entering tap and counter removal
         ("Honest Work", 2), -- Enchanted River's Grasp's wording
         ("Stunning Strike", 2), -- its entering tap and removal from combat
@@ -4807,10 +4799,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Awakened Awareness", 1),
         ("Blade of the Bloodchief", 4),
         ("Bronze Cudgels", 1),
-        ("Curse Artifact", 1),
         ("Earthbind", 2),
         ("Erebos's Emissary", 1),
-        ("Essence Flare", 1),
         ("Everflame Eidolon", 1),
         ("Fatal Attraction", 2),
         ("Fylgja", 1),
@@ -4849,8 +4839,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Thirsting Axe", 2),
         ("Tilonalli's Crown", 1),
         ("Umezawa's Jitte", 1),
-        ("Unnatural Hunger", 1),
-        ("Venarian Gold", 3),
+        ("Venarian Gold", 2),
         ("Volition Reins", 2),
         ("Ward of Piety", 1),
         ("Weight of Conscience", 1)

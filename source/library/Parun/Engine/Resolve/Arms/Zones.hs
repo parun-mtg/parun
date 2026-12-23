@@ -491,18 +491,19 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
           -- The board the event this batch is part of began on: `before`, or a
           -- loop action's or simultaneous clause's (Common.onOneBoard).
           asOf <- Common.actionBoard resolving source
-          -- CR 701.40e's own three conditions, read off that same board; the
-          -- `arrived` bind below is where the rule is applied and where the case
-          -- for reading a rider here is written out.
+          -- CR 701.40e's own three conditions, read off that same board, or a
+          -- walk down a library; the `arrived` bind below is where both are
+          -- applied and where the case for reading a rider here is written out.
           let manifested = fmap FaceDownState.reason (EntryRiders.faceDown entry) == Just FaceDownReason.Manifested
               fromOwnLibrary target = case Game.lookupObject target before of
                 Just obj -> Object.zone obj == Zone.Library && Object.owner obj == controller
                 Nothing -> False
+              walked = case ref of
+                ObjectRef.TopOfLibraryUntil {} -> True
+                _ -> False
               oneAtATime =
-                zone == Zone.Battlefield
-                  && manifested
-                  && Foldable.length arrivals > 1
-                  && Foldable.all (fromOwnLibrary . fst) arrivals
+                Foldable.length arrivals > 1
+                  && (walked || (zone == Zone.Battlefield && manifested && Foldable.all (fromOwnLibrary . fst) arrivals))
           -- CR 608.2h: the counts the riders carry, settled ONCE off that same
           -- board and before the fold, so no member of the batch can see how many
           -- counters an earlier member arrived with (CR 608.2f).
@@ -588,6 +589,14 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
           -- LIBRARY, which CR 400.3 makes the owner's, so a manifest out of
           -- another player's library or out of exile (Ghastly Conscription) stays
           -- one event.
+          --
+          -- Laelia, the Blade Reforged's ruling of 2024-06-07 adds a second
+          -- exception, which reads the REF: cards moved "until" one of them
+          -- matches (cascade and discover included) go one at a time, and one
+          -- player's walk ends before the next player's begins
+          -- (docs/decisions/whether-players-exiling-cards-until-go-in-step.md).
+          -- Which cards a walk takes is still settled up front. The Laelia
+          -- scenarios under data/scenarios/moves-together prove it.
           arrived <- case handover of
             Nothing -> pure []
             Just mover@(under, _)
@@ -1390,11 +1399,9 @@ forEach settle applyEffectWith loopOffers announce runSubgame resolving source c
             --
             -- CR 608.2c / 614.6: what the pass's replaced entries made follow
             -- them (Land Equilibrium's sacrifice) runs once its bracket closes,
-            -- before the next action. The scenarios
-            -- cr-614-6-chaotic-transformation-shuffles-in-the-land-wheel-of-sun-and-moon-put-on-the-bottom
-            -- and
-            -- cr-614-6-chaos-is-my-plaything-puts-the-rest-beneath-the-land-it-sacrificed
-            -- prove it.
+            -- before the next action. The scenario
+            -- cr-614-6-chaos-mutation-puts-the-rest-beneath-the-land-it-sacrificed
+            -- proves it.
             --
             -- CR 608.2f: and what the pass ends, returns or triggers is
             -- observed then too, no member's before the last one's, and the
@@ -1480,7 +1487,9 @@ forEach settle applyEffectWith loopOffers announce runSubgame resolving source c
 -- number bound (bindAmountSlot) for its iteration's body to
 -- read. One action, so ForEach's bracket: one event group, and one CR 613.7m
 -- batch for everything the loop puts onto the battlefield. Parun.RestampSpec's
--- Ornate Imitations board proves the batch.
+-- Ornate Imitations board proves the batch. An `individually` processed loop's
+-- numbers are actions of their own (CR 608.2c), so it opens no bracket, and each
+-- number's body keeps its own events.
 --
 -- What the body binds is rescoped per number and joined across them as the
 -- loop ends, ForEach's CR 608.2c reading: Elrond of the White Council's "each
@@ -1488,7 +1497,7 @@ forEach settle applyEffectWith loopOffers announce runSubgame resolving source c
 -- cr-701-38d-elrond-s-two-fellowship-votes-by-one-voter-are-two-picks proves
 -- it.
 forEachNumber :: Settle.Settle -> (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Consequence.Consequence [(Natural.Type.Natural, (Set.Set PlayerId.PlayerId, [Response.Response]))] -> [Natural.Type.Natural] -> PayGate.PayGate -> Game.Type.Game ()) -> (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ForEachNumber.ForEachNumber (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
-forEachNumber settle applyLoopBody numberOffers announce runSubgame resolving source controller legal chosen (ForEachNumber.MkForEachNumber upTo slot body gate) = do
+forEachNumber settle applyLoopBody numberOffers announce runSubgame resolving source controller legal chosen (ForEachNumber.MkForEachNumber upTo slot body gate individually) = do
   gs0 <- State.get
   let viewOf = Slots.effectViewOf resolving source legal gs0
       context = Slots.effectContext gs0 resolving controller source legal (Slots.slotBindings resolving gs0)
@@ -1509,7 +1518,8 @@ forEachNumber settle applyLoopBody numberOffers announce runSubgame resolving so
             onOneBoard = case Common.loopActions (Foldable.toList body) of
               [(_, Just action)] -> Common.onOneBoard settle action
               _ -> id
-        runs <- Event.simultaneously . Event.together . onOneBoard . Traversable.for numbers $ \(n, (they, given)) -> do
+            bracket = if individually then id else Event.simultaneously . Event.together . onOneBoard
+        runs <- bracket . Traversable.for numbers $ \(n, (they, given)) -> do
           State.modify' (Common.bindAmountSlot resolving slot n . rescope)
           Replay.replaying given $ applyLoopBody runSubgame resolving source controller (Map.union they legal) (Map.union they chosen) bodyDefined body
           State.gets produced
@@ -1652,6 +1662,9 @@ discover applyLoopBody runSubgame resolving source controller legal chosen (Disc
 -- state lifts every refusal. Each refusal removes an option, so the runs end.
 -- docs/decisions/who-a-fragmented-loop-inside-a-resolution-refuses.md.
 --
+-- CR 104.4b: runs that ask nobody anything are counted, and a process that
+-- reaches the limit is a loop of mandatory actions (Departure.checkAfterRun).
+--
 -- Parun.PlaneswalkerSpec's GristLoyalty group proves the run count, and the
 -- Thieves' Auction scenarios with a stranded Aura the condition and the
 -- refusal.
@@ -1671,8 +1684,10 @@ repeatIf applyLoopBody runSubgame resolving source controller legal chosen (Repe
         here <- State.gets Fragmented.digest
         before <- State.get
         let refused = case previous of
+              -- No pick, no refusal: the states are not compared.
               Just (began, RepeatPicks.MkRepeatPicks picked earlier)
-                | began == here ->
+                | not (Map.null picked && Map.null earlier),
+                  began == here ->
                     case Foldable.find (\x -> Map.member x picked) (Game.apnapOrder before) of
                       Just first -> Map.insertWith Set.union first (Map.findWithDefault Set.empty first picked) earlier
                       Nothing -> earlier
@@ -1692,9 +1707,10 @@ repeatIf applyLoopBody runSubgame resolving source controller legal chosen (Repe
           then do
             apply ifHolds
             lap <- State.gets (Bookkeeping.repeatPicks . GameState.bookkeeping)
-            run (fmap ((,) here) lap) runs'
+            over <- Departure.checkAfterRun controller
+            if over then pure runs' else run (fmap ((,) here) lap) runs'
           else pure runs'
-  runs <- run Nothing []
+  runs <- Departure.countingPasses (run Nothing [])
   State.modify' (Common.joinRuns resolving runs)
   State.modify' (\gs -> gs {GameState.bookkeeping = (GameState.bookkeeping gs) {Bookkeeping.repeatPicks = outer}})
 
@@ -1783,7 +1799,9 @@ mill settle resolving source controller legal (Mill.MkMill ref quantity mTally m
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
       -- An illegal slot (CR 608.2b) or a reference naming nobody mills nothing.
-      millers = Slots.playerRefPlayers legal resolving source controller gs ref
+      -- In APNAP order (CR 616.1): the scenario
+      -- cr-616-1-two-players-mills-are-replaced-in-turn-order proves it.
+      millers = Replacement.bySeat gs Just (Slots.playerRefPlayers legal resolving source controller gs ref)
       -- The number each miller is INSTRUCTED to mill, before CR 614.1a has had a
       -- say and before CR 701.17b's library is looked at. PER MILLER
       -- (evaluateForRecipient), off the one pre-effect `gs`, so a seat milling
@@ -2402,7 +2420,9 @@ gainLife settle resolving source controller legal (PlayerQuantity.MkPlayerQuanti
       named = Slots.playerRefPlayers legal resolving source controller gs ref
       -- A player PlayerRef.Together names twice gains twice as much as ONE
       -- event (Angel of Destiny's ruling), not twice.
-      gainers = ListUtils.nubOrd named
+      -- In APNAP order (CR 616.1): the scenario
+      -- cr-616-1-two-players-life-gains-are-replaced-in-turn-order proves it.
+      gainers = Replacement.bySeat gs Just (ListUtils.nubOrd named)
       times pid = toInteger (Foldable.length (filter (== pid) named))
   Event.simultaneously . Foldable.for_ gainers $ \pid ->
     case fmap (* times pid) (Common.evaluateForRecipient viewOf context gs resolving source pid quantity) of

@@ -1349,7 +1349,7 @@ mandatoryLoopBoardSpec s registry = Spec.describe s "a mandatory loop (CR 104.4b
             )
             (S.addPlayerCounter PlayerCounterKind.Poison 10 S.alice stocked)
         short = (GameState.bookkeeping board) {Bookkeeping.sinceQuestion = LoopTally.Type.empty {LoopTally.Type.passes = [LoopTally.mandatoryLoopLimit - 10]}}
-        after = S.runPure S.identityAnswer (board {GameState.bookkeeping = short}) (Engine.settlePasses [])
+        after = S.runPure S.identityAnswer (board {GameState.bookkeeping = short}) Engine.settlePasses
     Spec.assertEqWith s "CR 104.4b" (GameState.result after) (Just Result.Drawn)
 
   -- The same loop with nothing to move: alice owns no card at all, so the reset
@@ -1555,6 +1555,18 @@ sinceQuestionSpec s registry = Spec.describe s "sinceQuestion (CR 104.4b)" $ do
     let (pikerId, gs1) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
         (mountainId, gs2) = S.addPermanent mountain S.alice gs1
         after = S.runPure S.identityAnswer (S.runningFor 7 gs2) (Restamp.order [pikerId, mountainId])
+    Spec.assertEqWith s "since a choice" (LoopTally.Type.longest (Bookkeeping.sinceChoice (GameState.bookkeeping after))) 7
+    Spec.assertEqWith s "since a question" (longest after) 0
+
+  -- CR 401.4: bob, under Wheel of Sun and Moon, must order the two cards he
+  -- mills on the bottom of his library, and any order leaves the loop running.
+  Spec.it s "CR 401.4 a required order of cards put into a library is not an optional action" $ do
+    wheel <- S.printingOf s registry "Wheel of Sun and Moon"
+    island <- S.printingOf s registry "Island"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let (wheelId, gs1) = S.addPermanent wheel S.alice (Setup.emptyGame S.bothPlayers)
+        stocked = snd (S.addLibraryCard piker S.bob (snd (S.addLibraryCard island S.bob (S.attachTo wheelId (Recipient.ToPlayer S.bob) gs1))))
+        after = S.runPure S.identityAnswer (S.runningFor 7 stocked) (Event.millFromReturningTaken Settle.none S.bob 2)
     Spec.assertEqWith s "since a choice" (LoopTally.Type.longest (Bookkeeping.sinceChoice (GameState.bookkeeping after))) 7
     Spec.assertEqWith s "since a question" (longest after) 0
 

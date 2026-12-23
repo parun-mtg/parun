@@ -295,7 +295,7 @@ carthTheLionSpec s registry =
               (_, entered) = S.entersWithTrigger (Printing.ofCard variant) S.alice stocked
               answer :: Prompt.Prompt r -> r
               answer = answering (Just 0) Nothing
-              placed = S.runPure answer entered (Engine.placePendingTriggers [])
+              placed = S.runPure answer entered Engine.placePendingTriggers
               ((_, after), asked) = Replay.record answer placed Stack.resolveTop
           Spec.assertEqWith
             s

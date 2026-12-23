@@ -14,6 +14,7 @@ import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Event.Record as Record
 import qualified Parun.Engine.Event.Trigger as Trigger
+import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Snapshot as Snapshot
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Types.AbilityTriggered as AbilityTriggered
@@ -43,10 +44,10 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 --
 -- Takes the GROUPED events, because eventTriggers is the one gatherer whose
 -- answer depends on which of them were simultaneous (CR 603.10a). The other two
--- take the events alone. `boards` are the states CR 603.8 reads, and `given`
--- a snapshot it may read of `gs` (Trigger.stateTriggers).
-gatherTriggers :: Maybe Snapshot.Snapshot -> [LoggedEvent.LoggedEvent] -> [GameState.GameState] -> GameState.GameState -> Game.Type.Game ([PendingTrigger.PendingTrigger], Seq.Seq DelayedTrigger.DelayedTrigger)
-gatherTriggers given grouped boards gs = do
+-- take the events alone. `given` is a snapshot CR 603.8's scan may read of `gs`
+-- (Trigger.stateTriggers).
+gatherTriggers :: Maybe Snapshot.Snapshot -> [LoggedEvent.LoggedEvent] -> GameState.GameState -> Game.Type.Game ([PendingTrigger.PendingTrigger], Seq.Seq DelayedTrigger.DelayedTrigger)
+gatherTriggers given grouped gs = do
   -- Already CR 603.4-filtered: delayedPending has to run the check itself,
   -- since which entries survive in its second component depends on the
   -- answer. Running it over these again would be a redundant no-op, the
@@ -56,7 +57,7 @@ gatherTriggers given grouped boards gs = do
   -- for the entry's controller, and every prompt goes through Game.ask. The
   -- other two gatherers stay pure and are merged in here.
   (fromDelayed, surviving) <- Trigger.delayedPending grouped gs
-  pure (Maybe.mapMaybe (Trigger.asTriggered gs) (Trigger.eventTriggers grouped gs) <> Trigger.stateTriggers given boards gs <> fromDelayed, surviving)
+  pure (Maybe.mapMaybe (Trigger.asTriggered gs) (Trigger.eventTriggers grouped gs) <> Trigger.stateTriggers given gs <> fromDelayed, surviving)
 
 -- | CR 603.3b: the abilities a round of GameEvent.AbilityTriggered records fires,
 -- for Parun.Engine.Engine.reactions to fold into the same batch.
@@ -82,8 +83,7 @@ reactionTriggersGiven scope standing events gs = Maybe.mapMaybe (Trigger.asTrigg
 -- under the CR 603.4 check and then withinTriggerLimit, since a spent "only once"
 -- rider means the ability did not trigger. The rest of the CR 603.7 store is left
 -- out, because whether such an entry triggers can turn on its controller's CR
--- 603.7b choice, which a state-based action cannot ask. `boards` are
--- gatherTriggers', so this names what that gather will place. No battle face in
+-- 603.7b choice, which a state-based action cannot ask. No battle face in
 -- MTGJSON's 2026-08-23 dump arms one: of the texts matching "next", "until",
 -- "delayed" or "when you do", the two "when you do"s are reflexive and the rest
 -- are durations or Invasion of Alara's "exile ... until".
@@ -93,14 +93,14 @@ reactionTriggersGiven scope standing events gs = Maybe.mapMaybe (Trigger.asTrigg
 -- Siege in data/cards/ has a state trigger, a reflexive ability, an intervening
 -- "if" or a rider, and dropping the limit filter left the suite green
 -- (2026-09-26).
-triggeredSources :: [GameState.GameState] -> GameState.GameState -> Set.Set ObjectId.ObjectId
-triggeredSources boards gs =
+triggeredSources :: GameState.GameState -> Set.Set ObjectId.ObjectId
+triggeredSources gs =
   let reflexive = do
         entry <- Foldable.toList (StoredEffects.delayedTriggers (GameState.stored gs))
         Monad.guard (Trigger.isReflexive entry)
         Monad.guard (Trigger.delayedArmed gs entry)
         pure (Trigger.reflexiveFiring entry)
-      pending = filter (Trigger.interveningHolds gs) (Trigger.eventTriggers (Record.unscannedGrouped gs) gs <> reflexive) <> Trigger.stateTriggers Nothing boards gs
+      pending = filter (Trigger.interveningHolds gs) (Trigger.eventTriggers (Record.unscannedGrouped gs) gs <> reflexive) <> Trigger.stateTriggers Nothing gs
    in Set.fromList
         ( do
             TriggerSource.OfObject oid <- fmap PendingTrigger.source (withinTriggerLimit gs pending)
@@ -134,8 +134,7 @@ triggeredSources boards gs =
 -- proves the two granters' grants.
 withinTriggerLimit :: GameState.GameState -> [PendingTrigger.PendingTrigger] -> [PendingTrigger.PendingTrigger]
 withinTriggerLimit gs =
-  let spentKey record = limitKey (AbilityTriggered.source record) (AbilityTriggered.controller record) (AbilityTriggered.ability record)
-      perTurn record = case TriggeredAbility.limit (AbilityTriggered.ability record) of
+  let perTurn record = case TriggeredAbility.limit (AbilityTriggered.ability record) of
         TriggerLimit.PerTurn (SpentOn.Triggering _) -> True
         TriggerLimit.PerTurn (SpentOn.TakingInstruction _) -> False
         TriggerLimit.Unlimited -> False
@@ -144,7 +143,7 @@ withinTriggerLimit gs =
       tally = Foldable.foldl' (\m key -> Map.insertWith (+) key 1 m) Map.empty
       go spent pendings = case pendings of
         [] -> []
-        pending : rest -> case limitedKey pending of
+        pending : rest -> case limitedKey gs pending of
           Nothing -> pending : go spent rest
           Just key
             | Map.findWithDefault 0 key spent >= PendingTrigger.copies pending * allowance (PendingTrigger.ability pending) -> go spent rest
@@ -182,7 +181,12 @@ allowance ability = case TriggeredAbility.limit ability of
 --
 -- A grant is told apart by its name, drawn from its granter
 -- (Binding.acquiredFrom), so a new granter's grant is unspent; the Well Rested
--- and Tyvar the Bellicose files in data/scenarios prove it.
+-- and Tyvar the Bellicose files in data/scenarios prove it. The ability is the
+-- one printed, before any text change (CR 612.1), as
+-- Projection.printedActivatedAbility keys an activation's rider; data/scenarios'
+-- elvish-warmaster-* text-change pair proves it, spent before the change and
+-- under one, and baron-strucker-s-instruction-taken-under-one-text-change-stays-spent-under-another
+-- CR 603.2h's.
 type LimitKey = (TriggerSource.TriggerSource, Maybe PlayerId.PlayerId, TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.Type.GrantedAbility Card.Type.Card))
 
 limitKey :: TriggerSource.TriggerSource -> PlayerId.PlayerId -> TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.Type.GrantedAbility Card.Type.Card) -> LimitKey
@@ -200,11 +204,24 @@ limitKey src ctrl ability =
     ability
   )
 
+-- The key a record of an ability having triggered, or of its instruction having
+-- been taken, spent.
+spentKey :: AbilityTriggered.AbilityTriggered -> LimitKey
+spentKey record = limitKey (AbilityTriggered.source record) (AbilityTriggered.controller record) (Maybe.fromMaybe (AbilityTriggered.ability record) (AbilityTriggered.printed record))
+
+-- CR 612.1: a pending trigger's ability as printed where a text change rewrote
+-- it (AbilityTriggered.printed), and Nothing for a sourceless one, which no text
+-- change reaches.
+unrewrittenPending :: GameState.GameState -> PendingTrigger.PendingTrigger -> Maybe (TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.Type.GrantedAbility Card.Type.Card))
+unrewrittenPending gs pending = case PendingTrigger.source pending of
+  TriggerSource.Sourceless -> Nothing
+  TriggerSource.OfObject oid -> Projection.unrewrittenTriggeredAbility oid gs (PendingTrigger.ability pending)
+
 -- The key one pending trigger spends, or Nothing when its ability prints no
 -- rider.
-limitedKey :: PendingTrigger.PendingTrigger -> Maybe LimitKey
-limitedKey pending =
-  let key = limitKey (PendingTrigger.source pending) (PendingTrigger.controller pending) (PendingTrigger.ability pending)
+limitedKey :: GameState.GameState -> PendingTrigger.PendingTrigger -> Maybe LimitKey
+limitedKey gs pending =
+  let key = limitKey (PendingTrigger.source pending) (PendingTrigger.controller pending) (Maybe.fromMaybe (PendingTrigger.ability pending) (unrewrittenPending gs pending))
    in case TriggeredAbility.limit (PendingTrigger.ability pending) of
         TriggerLimit.Unlimited -> Nothing
         TriggerLimit.PerTurn _ -> Just key
@@ -228,7 +245,8 @@ instructionRecord controller src =
                   AbilityTriggered.controller = controller,
                   AbilityTriggered.ability = ability,
                   AbilityTriggered.stackObject = Nothing,
-                  AbilityTriggered.causers = Map.empty
+                  AbilityTriggered.causers = Map.empty,
+                  AbilityTriggered.printed = TriggeredAbilitySource.printed src
                 }
             )
         TriggerLimit.PerTurn (SpentOn.Triggering _) -> Nothing
@@ -241,8 +259,7 @@ instructionRecord controller src =
 -- withinTriggerLimit.
 instructionSpent :: GameState.GameState -> AbilityTriggered.AbilityTriggered -> Bool
 instructionSpent gs record =
-  let key r = limitKey (AbilityTriggered.source r) (AbilityTriggered.controller r) (AbilityTriggered.ability r)
-   in Foldable.any ((== key record) . key) (Turn.tallyThisTurn TurnRegisters.instructionsTakenThisTurn gs)
+  Foldable.any ((== spentKey record) . spentKey) (Turn.tallyThisTurn TurnRegisters.instructionsTakenThisTurn gs)
 
 -- CR 603.2h: spend the instruction's turn.
 instructionTaken :: AbilityTriggered.AbilityTriggered -> GameState.GameState -> GameState.GameState

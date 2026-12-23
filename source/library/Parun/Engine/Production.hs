@@ -495,7 +495,8 @@ producingRoutesOfGiven activator everyAbility pc oid gs =
               TriggeredAbilitySource.ability = ability,
               TriggeredAbilitySource.createdAt = Nothing,
               TriggeredAbilitySource.delayed = Projection.delayedSnapshotOf oid gs,
-              TriggeredAbilitySource.acquisition = Game.acquisitionOf oid gs
+              TriggeredAbilitySource.acquisition = Game.acquisitionOf oid gs,
+              TriggeredAbilitySource.printed = Projection.unrewrittenTriggeredAbility oid gs ability
             }
       offered source clause = (clause, if holdsResolving source (Clause.condition clause) then Maybe.mapMaybe ManaAbility.manaProduced (Foldable.toList (Clause.effects clause)) else [])
       selectionRoutes ability =

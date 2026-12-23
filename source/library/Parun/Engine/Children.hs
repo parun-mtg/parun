@@ -712,7 +712,6 @@ filterChildren children predicate = case predicate of
   Filter.IsObject oid -> fmap Filter.IsObject (object children oid)
   Filter.TargetsSource -> pure predicate
   Filter.TargetsOnlyOne f -> fmap Filter.TargetsOnlyOne (nest children f)
-  Filter.HasSingleTarget -> pure predicate
   Filter.TargetsMatching f -> fmap Filter.TargetsMatching (nest children f)
   Filter.TargetedBy f -> fmap Filter.TargetedBy (nest children f)
   Filter.WouldDestroy f -> fmap Filter.WouldDestroy (nest children f)
@@ -1574,7 +1573,7 @@ effectChildren c effect = case effect of
     fmap Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices <$> onPlayer c players <*> traverse (onFilter c) who <*> onFilter c filter_ <*> traverse (onFilter c) also <*> onQuantity c quantity <*> traverse (onSlot c) permanents <*> pure selection)
   Effect.Vote (Vote.MkVote starter choices secret upToOne) -> fmap Effect.Vote (Vote.MkVote <$> onPlayer c starter <*> voteChoicesChildren c choices <*> pure secret <*> pure upToOne)
   Effect.Bid (Bid.MkBid opening bidders highBid highBidder) -> fmap Effect.Bid (Bid.MkBid <$> onQuantity c opening <*> onPlayer c bidders <*> onSlot c highBid <*> onSlot c highBidder)
-  Effect.TakeExtraTurn (TakeExtraTurn.MkTakeExtraTurn who skips count) -> fmap Effect.TakeExtraTurn (TakeExtraTurn.MkTakeExtraTurn <$> onPlayer c who <*> pure skips <*> onQuantity c count)
+  Effect.TakeExtraTurn (TakeExtraTurn.MkTakeExtraTurn who skips count after) -> fmap Effect.TakeExtraTurn (TakeExtraTurn.MkTakeExtraTurn <$> onPlayer c who <*> pure skips <*> onQuantity c count <*> pure after)
   Effect.ShuffleIntoLibrary (ShuffleIntoLibrary.MkShuffleIntoLibrary library ref named) ->
     fmap Effect.ShuffleIntoLibrary (ShuffleIntoLibrary.MkShuffleIntoLibrary <$> traverse (onPlayer c) library <*> onObjectRef c ref <*> traverse (onSlot c) named)
   Effect.Ante (Ante.MkAnte who ref named) -> fmap Effect.Ante (Ante.MkAnte <$> onPlayer c who <*> onObjectRef c ref <*> traverse (onSlot c) named)
@@ -1628,7 +1627,7 @@ effectChildren c effect = case effect of
   Effect.MakeWarped ref -> fmap Effect.MakeWarped (onObjectRef c ref)
   Effect.ForEach (ForEach.MkForEach ref members named body individually payGate outcomes order) ->
     fmap Effect.ForEach (ForEach.MkForEach <$> onObjectRef c ref <*> pure members <*> onSlot c named <*> traverse (onEffect c) body <*> pure individually <*> traverse (onPayGate c) payGate <*> traverse (traverse (onEffect c)) outcomes <*> loopOrderChildren c order)
-  Effect.ForEachNumber (ForEachNumber.MkForEachNumber upTo named body payGate) -> fmap Effect.ForEachNumber (ForEachNumber.MkForEachNumber <$> onQuantity c upTo <*> onSlot c named <*> traverse (onEffect c) body <*> traverse (onPayGate c) payGate)
+  Effect.ForEachNumber (ForEachNumber.MkForEachNumber upTo named body payGate individually) -> fmap Effect.ForEachNumber (ForEachNumber.MkForEachNumber <$> onQuantity c upTo <*> onSlot c named <*> traverse (onEffect c) body <*> traverse (onPayGate c) payGate <*> pure individually)
   Effect.Repeat (Repeat.MkRepeat again body gate otherChooser ifAgain payGate across) ->
     fmap Effect.Repeat (Repeat.MkRepeat <$> againChildren c again <*> traverse (onEffect c) body <*> traverse (onCondition c) gate <*> traverse (onPlayer c) otherChooser <*> traverse (onEffect c) ifAgain <*> traverse (onPayGate c) payGate <*> traverseSet (onSlot c) across)
   Effect.RepeatIf (RepeatIf.MkRepeatIf process condition ifHolds across) -> fmap Effect.RepeatIf (RepeatIf.MkRepeatIf <$> traverse (onEffect c) process <*> onCondition c condition <*> traverse (onEffect c) ifHolds <*> traverseSet (onSlot c) across)
@@ -1937,8 +1936,8 @@ triggerConditionChildren c condition = case condition of
       )
   TriggerCondition.LeavesZone (LeavesZoneTrigger.MkLeavesZoneTrigger card from to whose turn batching) ->
     fmap TriggerCondition.LeavesZone (LeavesZoneTrigger.MkLeavesZoneTrigger <$> actingChildren c card <*> pure from <*> pure to <*> pure whose <*> triggerTurn c turn <*> pure batching)
-  TriggerCondition.PutIntoZone (PutIntoZoneTrigger.MkPutIntoZoneTrigger card from to turn duringResolution batching) ->
-    fmap TriggerCondition.PutIntoZone (PutIntoZoneTrigger.MkPutIntoZoneTrigger <$> actingChildren c card <*> pure from <*> pure to <*> triggerTurn c turn <*> pure duringResolution <*> pure batching)
+  TriggerCondition.PutIntoZone (PutIntoZoneTrigger.MkPutIntoZoneTrigger card from to turn duringResolution batching frequency) ->
+    fmap TriggerCondition.PutIntoZone (PutIntoZoneTrigger.MkPutIntoZoneTrigger <$> actingChildren c card <*> pure from <*> pure to <*> triggerTurn c turn <*> pure duringResolution <*> pure batching <*> triggerFrequency c HistoryRead.Moves frequency)
   TriggerCondition.BecomesTapState (BecomesTapState.MkBecomesTapState status actor batching paying tapper cause while_) -> fmap TriggerCondition.BecomesTapState (BecomesTapState.MkBecomesTapState status <$> actingChildren c actor <*> pure batching <*> pure paying <*> pure tapper <*> pure cause <*> traverse (triggerState c) while_)
   TriggerCondition.TappedForMana (TappedForManaTrigger.MkTappedForManaTrigger permanent who mana) ->
     fmap

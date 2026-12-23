@@ -142,10 +142,11 @@ losing asOf replacing reason named = do
   -- CR 104.3 / 614.1a: each loss is one event, whatever its reasons, offered to
   -- the replacements that watch it (Lich's Mirror). Asked of the players named
   -- FIRST, since an emperor's or a teammate's loss that is replaced takes
-  -- nobody with it (CR 104.3i, 810.8a).
+  -- nobody with it (CR 104.3i, 810.8a). In APNAP order (CR 616.1): the scenario
+  -- cr-616-1-two-players-losses-are-replaced-in-turn-order proves it.
   let propose candidates =
         if replacing
-          then Set.fromList <$> Monad.filterM (fmap Maybe.isNothing . Event.applyReplacementsIn Settle.none asOf Set.empty Set.empty . ProposedEvent.WouldLoseGame) candidates
+          then Set.fromList <$> Monad.filterM (fmap Maybe.isNothing . Event.applyReplacementsIn Settle.none asOf Set.empty Set.empty . ProposedEvent.WouldLoseGame) (Replacement.bySeat before Just candidates)
           else pure Set.empty
   replacedNamed <- propose (if reason == Departure.Lost then named else [])
   -- CR 101.2 / 104.3i: a general an effect says can't lose the game stays in
@@ -859,8 +860,21 @@ checkAfterPass = do
   State.modify' (Game.overBookkeeping LoopTally.passed)
   checkMandatoryLoop
 
+-- CR 104.4b inside a repeated process: count the run an object of this player's
+-- just made, and check. Answers whether the count reached its limit, which ends
+-- the process: the game is a draw, or its loop's players have left it (CR
+-- 104.4f). The scenario
+-- helm-of-obedience-against-wheel-of-sun-and-moon-is-a-draw proves it.
+checkAfterRun :: PlayerId.PlayerId -> Game.Type.Game Bool
+checkAfterRun controller = do
+  State.modify' (Game.overBookkeeping LoopTally.passed . Game.involve controller)
+  over <- State.gets (Maybe.isJust . LoopTally.overrun . GameState.bookkeeping)
+  checkMandatoryLoop
+  pure over
+
 -- Run `body`, a run of state-based action passes each ending in checkAfterPass,
--- under a count of its own.
+-- or of a repeated process each ending in checkAfterRun, under a count of its
+-- own.
 countingPasses :: Game.Type.Game a -> Game.Type.Game a
 countingPasses body = do
   State.modify' (Game.overBookkeeping LoopTally.passesBegan)

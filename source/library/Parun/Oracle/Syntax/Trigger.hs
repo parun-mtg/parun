@@ -88,7 +88,7 @@ condition =
       opening "Whenever " "When " recurring,
       Grammar.before "At the beginning of " step,
       Grammar.before "When " lacking,
-      befalling (Grammar.before "At the beginning of " hosted)
+      befalling (noting (\s -> s {Scope.befallen = [Target.hostSlot]}) (Grammar.before "At the beginning of " hosted))
     ]
 
 -- | "You control no Islands": a state (CR 603.8).

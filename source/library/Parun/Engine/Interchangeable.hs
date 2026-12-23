@@ -394,7 +394,8 @@ representatives pcs gs candidates =
 --     GameState.control (keyed by a player, and every PlayerControl on the stack
 --     names a Decider, a lifetime and rule 724.7's restriction -- no object),
 --     GameState.crowns, GameState.initiative, GameState.drewFromEmpty,
---     GameState.loopInvolvement, GameState.extraTurns, GameState.turnMarkers,
+--     GameState.loopInvolvement, GameState.extraTurns,
+--     GameState.awaitingExtraTurns, GameState.turnMarkers,
 --     TurnRegisters.turnResume
 --     and the per-player
 --     counters (landsPlayed, departedThisTurn, turnsBegun,
@@ -948,7 +949,7 @@ pileNames stamp = case stamp of
 -- data/cards/ is itself a mana source, the one kind of candidate asked.
 triggeredNames :: ObjectId.ObjectId -> AbilityTriggered.AbilityTriggered -> Bool
 triggeredNames oid entry = case entry of
-  AbilityTriggered.MkAbilityTriggered source _controller ability stackObject causers ->
+  AbilityTriggered.MkAbilityTriggered source _controller ability stackObject causers _printed ->
     Foldable.any (Binding.isAcquiredFrom oid) (TriggeredAbility.name ability) || stackObject == Just oid || Foldable.or (Map.mapWithKey (\move causer -> causerNames move && Set.member oid causer) causers) || case source of
       TriggerSource.OfObject object -> object == oid
       TriggerSource.Sourceless -> False

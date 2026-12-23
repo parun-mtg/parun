@@ -24,7 +24,6 @@
           "condition": {
             "type": "PutIntoZone",
             "value": {
-              "batching": "OneOrMore",
               "card": {
                 "type": "Matching",
                 "value": {

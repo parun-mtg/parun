@@ -1,0 +1,136 @@
+{
+  "board": {
+    "active": "dave",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Leyline of Singularity"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "a1"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "a2"
+          }
+        ],
+        "name": "alice",
+        "team": 1
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Grizzly Bears",
+            "label": "b1"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "b2"
+          }
+        ],
+        "name": "bob",
+        "team": 2
+      },
+      {
+        "battlefield": [],
+        "name": "carol",
+        "team": 2
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Grizzly Bears",
+            "label": "d1"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "d2"
+          }
+        ],
+        "name": "dave",
+        "team": 1
+      }
+    ],
+    "sharedTeamTurns": true,
+    "step": "PrecombatMain",
+    "twoHeadedGiant": true
+  },
+  "description": "CR 805.6: teammates sharing a turn choose in the order their team likes, before the other team",
+  "note": "Alice and dave share the turn against bob and carol; dave is their primary player (CR 805.2) and names alice first, where turn order from the active dave would ask him first.",
+  "timeline": [
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseActivePlayer",
+          "with": "alice"
+        }
+      },
+      "player": "dave",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseLegend",
+          "with": "$a1"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseLegend",
+          "with": "$d1"
+        }
+      },
+      "player": "dave",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseLegend",
+          "with": "$b1"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            [
+              "dave",
+              "ChooseActivePlayer"
+            ],
+            [
+              "alice",
+              "ChooseLegend"
+            ],
+            [
+              "dave",
+              "ChooseLegend"
+            ],
+            [
+              "bob",
+              "ChooseLegend"
+            ]
+          ],
+          "of": "Asked"
+        }
+      },
+      "player": "dave",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

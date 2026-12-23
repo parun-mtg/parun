@@ -237,7 +237,7 @@ designateProtector oid = do
     -- at the next state-based action check.
     Nothing -> pure ()
     Just controller -> do
-      picked <- Battle.designateProtector pc controller oid
+      picked <- Battle.designateProtector pc controller oid Seq.empty
       State.modify' $ \g ->
         let stamp o = o {Object.protector = picked}
          in g {GameState.objects = Map.adjust stamp oid (GameState.objects g)}

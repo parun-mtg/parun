@@ -1071,6 +1071,7 @@ measureNames asking x = case x of
   Measure.UnlockedDoors -> mempty
   Measure.LockedDoors -> mempty
   Measure.ModesChosen -> mempty
+  Measure.TargetCount -> mempty
   Measure.ActivatedAbilityCount -> mempty
   Measure.TotalKeywordValue _ -> mempty
 

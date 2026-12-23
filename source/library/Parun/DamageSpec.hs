@@ -625,7 +625,7 @@ sbaBase = Setup.emptyGame S.bothPlayers
 -- decides which legend survives, rather than the order Sba enumerates them.
 keepsLegend :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 keepsLegend wanted p = case p of
-  Prompt.ChooseLegend _ _ candidates ->
+  Prompt.ChooseLegend _ _ candidates _ ->
     if Foldable.elem wanted (NonEmpty.toList candidates) then wanted else NonEmpty.head candidates
   _ -> S.identityAnswer p
 
@@ -744,7 +744,7 @@ worldPair s registry = do
 -- the rule with no candidates -- so this, and not the bare pass, is what these
 -- single-pass tests run.
 worldPass :: Game.Type.Game Bool
-worldPass = (Sba.sampleWorldSince =<< State.gets Projection.projectAll) >> fmap fst (Sba.performStateBasedActions S.insteadOfLoss [])
+worldPass = (Sba.sampleWorldSince =<< State.gets Projection.projectAll) >> fmap fst (Sba.performStateBasedActions S.insteadOfLoss)
 
 -- What Object.worldSince holds for one object, or Nothing if there is no such
 -- object at all.

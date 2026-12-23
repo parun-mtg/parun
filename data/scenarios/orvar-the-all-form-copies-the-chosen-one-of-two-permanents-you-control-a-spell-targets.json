@@ -110,7 +110,7 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ChooseCardFromAmong",
+          "prompt": "ChoosePermanent",
           "with": "$piker"
         }
       },

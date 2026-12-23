@@ -2456,6 +2456,19 @@ scaleShares gs candidate counterR putterOf shares =
         CounterSubject.ByEffect _ -> ofTotal
         CounterSubject.ByAnything -> ofTotal
 
+-- CR 614.16: a placement's shares once a counter row has applied to `matched`,
+-- those it reaches (matchingShares). What the row changed, its own effect now
+-- puts, the putter unchanged, so an "if an effect would put" row not applicable
+-- to a cost's or a rule's counters is to these (CR 616.2). Proved by the
+-- scenarios planeswalker/cr-614-16-doubling-season-doubles-a-loyalty-cost-pir-increased
+-- and doubling-season-doubles-a-sagas-turn-based-lore-counter-once-pir-has-increased-it.
+replaceShares :: (Ord kind) => GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> CounterR.CounterR -> Map.Map CounterCause.CounterCause (Map.Map kind Natural.Type.Natural) -> Map.Map CounterCause.CounterCause (Map.Map kind Natural.Type.Natural) -> Map.Map CounterCause.CounterCause (Map.Map kind Natural.Type.Natural)
+replaceShares gs candidate counterR matched shares =
+  let scaled = scaleShares gs candidate counterR (Just . CounterCause.putter) matched
+      byTheRow = Map.mapKeysWith (Map.unionWith (+)) (CounterCause.ByEffect . CounterCause.putter) scaled
+      untouched = Map.filter (not . Map.null) (Map.unionWith Map.difference shares matched)
+   in Map.unionWith (Map.unionWith (+)) untouched byTheRow
+
 -- Change the total of each kind over a placement's shares. No rule says whose
 -- counters are added or taken: in APNAP order (CR 101.4) each putter keeps what
 -- the new total has room for, and the first puts whatever it adds.
@@ -5391,7 +5404,7 @@ groupPreventions ps =
 -- since spent some of it.
 orderBatch :: [PlayerId.PlayerId] -> Tally -> (DamageThread -> Bool) -> (DamageThread -> Int) -> (a -> (DamageThread, Allowances) -> Game.Type.Game a) -> a -> [DamageThread] -> Game.Type.Game (a, [DamageThread])
 orderBatch order tally asked turnOf settle start threads = do
-  gs <- State.get
+  gs <- State.gets Game.eventBoard
   -- Sorted FIRST: `contested` and `allocations` both report batch positions, so
   -- they have to see the list `askOne` will splice into.
   let sorted = byApnap order gs threads
@@ -5624,7 +5637,7 @@ reservations tally gs settlesAfter threads =
 claimSurplus :: Tally -> Allowances -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Game.Type.Game Allowances
 claimSurplus tally allowances candidate event = case (Map.lookup (ReplacementCandidate.identity candidate) allowances, event) of
   (Just (least, most, later), ProposedEvent.WouldDealDamage de) | least < most -> do
-    gs <- State.get
+    gs <- State.gets Game.eventBoard
     let amount = DamageEvent.amount de
         lo = min amount least
         unclaimed left = left - min left later
@@ -6000,6 +6013,14 @@ apnapRank order gs de = maybe (Foldable.length order) (seatOf order) (chooserOf 
 -- same lookup.
 seatOf :: [PlayerId.PlayerId] -> PlayerId.PlayerId -> Int
 seatOf order pid = Maybe.fromMaybe (Foldable.length order) (List.elemIndex pid order)
+
+-- CR 101.4 / 616.1: these in the APNAP order of the seat each one's choices
+-- are, the given order kept within a seat. A team sharing a turn goes in seat
+-- order (CR 805.6, Game.apnapOrder).
+bySeat :: GameState.GameState -> (a -> Maybe PlayerId.PlayerId) -> [a] -> [a]
+bySeat gs seat =
+  let order = Game.apnapOrder gs
+   in List.sortOn (maybe (Foldable.length order) (seatOf order) . seat)
 
 -- Ask one chooser for the order of the positions their shields are contested
 -- over, and splice the answer back into the batch.

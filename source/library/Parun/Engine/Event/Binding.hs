@@ -305,11 +305,12 @@ eventBindingsOver board atEvent gs bearerBecame becameInGraveyard bearer you con
   -- (CR 614.6).
   --
   -- Unconditional given a match, which is what eventBindingSlots' promise needs:
-  -- every counter event carries its object and both counts. The amount needs one
-  -- permanent, the object one permanent the bearer does not name already
-  -- (CR 113.7a's source slot does), so a batch stamps neither (CR 603.2c) and a
-  -- Self holder no object. A player holder is stamped under `triggerPlayer`
-  -- instead, the key batchPartition splits players by.
+  -- every counter event carries its object and both counts. A batch's amount is
+  -- its members' sum (batchBindings), Bioessence Hydra's "that many". The object
+  -- needs one permanent the bearer does not name already (CR 113.7a's source
+  -- slot does), so a batch stamps none (CR 603.2c) and neither does a Self
+  -- holder. A player holder is stamped under `triggerPlayer` instead, the key
+  -- batchPartition splits players by.
   --
   -- A DEAD ID IS POSSIBLE and is the payload's problem, `became`'s standing
   -- posture: matchesTrigger admits the CR 704.5f victim a -1/-1 counter made
@@ -323,8 +324,8 @@ eventBindingsOver board atEvent gs bearerBecame becameInGraveyard bearer you con
               (CounterHolder.Permanent {}, CounterGrouping.EachPermanent, Left pid) -> Binding.setTriggerPlayer pid
               _ -> id
             withAmount = case CounterTrigger.grouping counterTrigger of
-              CounterGrouping.EachPermanent -> Binding.setEventAmount amount
-              _ -> id
+              CounterGrouping.EachCounter -> id
+              _ -> Binding.setEventAmount amount
             -- EachCounter's occurrence is one counter (eventOccurrences).
             number = case CounterTrigger.grouping counterTrigger of
               CounterGrouping.EachCounter -> 1
@@ -2092,12 +2093,12 @@ eventBindingSlots cond = case cond of
   TriggerCondition.LifeChanges lifeTrigger -> case LifeTrigger.batching lifeTrigger of
     Batching.EachOccurrence -> Set.fromList [Binding.eventAmount, Binding.triggerPlayer]
     Batching.OneOrMore -> Set.empty
-  -- eventBindings' CountersChange arm, field by field: the amount per permanent,
-  -- the object where it is not the bearer and is one permanent, and never where
-  -- the holder admits players, whose events bind a player instead, always so
-  -- for a player's kind. A batch binds no object, a OneOrMore Leaves' answer: Cloaked Cadet, the only printing of that
-  -- form (Scryfall o:"counters are put on one or more", 2026-08-25), names none
-  -- of the permanents, and a printing whose payload said "it" would refute this.
+  -- eventBindings' CountersChange arm, field by field: the amount per permanent
+  -- or per batch, the object where it is not the bearer and is one permanent, and
+  -- never where the holder admits players, whose events bind a player instead,
+  -- always so for a player's kind. A batch binds no object, a OneOrMore Leaves'
+  -- answer: Cloaked Cadet names none of the permanents, and a printing whose
+  -- payload said "it" would refute this.
   -- The kinds always, where no player's counters can match.
   TriggerCondition.CountersChange counterTrigger ->
     let object = case (CounterTrigger.holder counterTrigger, CounterTrigger.grouping counterTrigger) of
@@ -2107,8 +2108,8 @@ eventBindingSlots cond = case cond of
           (CounterHolder.Permanent {}, CounterGrouping.EachPermanent) | watchesOnlyPlayers counterTrigger -> Set.singleton Binding.triggerPlayer
           _ -> Set.empty
         amount = case CounterTrigger.grouping counterTrigger of
-          CounterGrouping.EachPermanent -> Set.singleton Binding.eventAmount
-          _ -> Set.empty
+          CounterGrouping.EachCounter -> Set.empty
+          _ -> Set.singleton Binding.eventAmount
         kinds = if watchesPlayers counterTrigger then Set.empty else Set.singleton Binding.thoseKinds
      in object <> amount <> kinds
   TriggerCondition.SelfBecomesClassLevel _ -> Set.empty

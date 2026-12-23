@@ -1,0 +1,255 @@
+1 Abominable Treefolk
+1 Alpine Guide
+1 Altar of Dementia
+1 Amorphous Axe
+1 Answered Prayers
+1 Archmage's Charm
+1 Arcum's Astrolabe
+1 Aria of Flame
+1 Astral Drift
+1 Ayula's Influence
+1 Ayula, Queen Among Bears
+1 Azra Smokeshaper
+1 Barren Moor
+1 Battle Screech
+1 Bazaar Trademage
+1 Bellowing Elk
+1 Birthing Boughs
+1 Bladeback Sliver
+1 Blizzard Strix
+1 Bogardan Dragonheart
+1 Cabal Therapist
+1 Carrion Feeder
+1 Cave of Temptation
+1 Changeling Outcast
+1 Chillerpillar
+1 Choking Tethers
+1 Cleaving Sliver
+1 Cloudshredder Sliver
+1 Collected Conjuring
+1 Collector Ouphe
+1 Conifer Wurm
+1 Cordial Vampire
+1 Crashing Footfalls
+1 Crypt Rats
+1 Cunning Evasion
+1 Dead of Winter
+1 Deep Forest Hermit
+1 Defile
+1 Diabolic Edict
+1 Dismantling Blow
+1 Dregscape Sliver
+1 Echo of Eons
+1 Eladamri's Call
+1 Elvish Fury
+1 Endling
+1 Enduring Sliver
+1 Ephemerate
+1 Etchings of the Chosen
+1 Everdream
+1 Excavating Anurid
+1 Exclude
+1 Eyekite
+1 Face of Divinity
+1 Fact or Fiction
+1 Faerie Seer
+1 Fallen Shinobi
+1 Farmstead Gleaner
+1 Feaster of Fools
+1 Fiery Islet
+1 Firebolt
+1 First Sliver's Chosen
+1 First-Sphere Gargantua
+1 Fists of Flame
+1 Flusterstorm
+1 Force of Despair
+1 Force of Negation
+1 Force of Rage
+1 Force of Vigor
+1 Force of Virtue
+1 Forgotten Cave
+1 Fountain of Ichor
+1 Frostwalk Bastion
+1 Frostwalla
+1 Future Sight
+1 Generous Gift
+1 Genesis
+1 Geomancer's Gambit
+1 Gilded Light
+1 Giver of Runes
+1 Glacial Revelation
+1 Gluttonous Slug
+1 Goatnap
+1 Goblin Champion
+1 Goblin Engineer
+1 Goblin Matron
+1 Goblin Oriflamme
+1 Goblin War Party
+1 Good-Fortune Unicorn
+1 Graveshifter
+1 Hall of Heliod's Generosity
+1 Headless Specter
+1 Hexdrinker
+1 Hogaak, Arisen Necropolis
+1 Hollowhead Sliver
+1 Ice-Fang Coatl
+1 Iceberg Cancrix
+1 Icehide Golem
+1 Igneous Elemental
+1 Impostor of the Sixth Pride
+1 Ingenious Infiltrator
+1 Irregular Cohort
+1 Kaya's Guile
+1 Kess, Dissident Mage
+1 King of the Pride
+1 Knight of Old Benalia
+1 Krosan Tusker
+1 Lancer Sliver
+1 Lava Dart
+1 Lavabelly Sliver
+1 Lesser Masticore
+1 Lightning Skelemental
+1 Llanowar Tribe
+1 Lonely Sandbar
+1 Magmatic Sinkhole
+1 Man-o'-War
+1 Marit Lage's Slumber
+1 Martyr's Soul
+1 Mind Rake
+1 Mirrodin Besieged
+1 Mist-Syndicate Naga
+1 Mob
+1 Moonblade Shinobi
+1 Morophon, the Boundless
+1 Mother Bear
+1 Mox Tantalite
+1 Munitions Expert
+1 Murasa Behemoth
+1 Nantuko Cultivator
+1 Nature's Chant
+1 Nether Spirit
+1 Nimble Mongoose
+1 Ninja of the New Moon
+1 Nurturing Peatland
+1 On Thin Ice
+1 Oneirophage
+1 Orcish Hellraiser
+1 Ore-Scale Guardian
+1 Pashalik Mons
+1 Phantasmal Form
+1 Phantom Ninja
+1 Pillage
+1 Plague Engineer
+1 Planebound Accomplice
+1 Pondering Mage
+1 Prismatic Vista
+1 Prohibit
+1 Putrid Goblin
+1 Pyrophobia
+1 Quakefoot Cyclops
+1 Rain of Revelation
+1 Ranger-Captain of Eos
+1 Rank Officer
+1 Ransack the Lab
+1 Ravenous Giant
+1 Reap the Past
+1 Rebuild
+1 Reckless Charge
+1 Recruit the Worthy
+1 Regrowth
+1 Reprobation
+1 Return from Extinction
+1 Rhox Veteran
+1 Rime Tender
+1 Rotwidow Pack
+1 Ruination Rioter
+1 Saddled Rimestag
+1 Sadistic Obsession
+1 Savage Swipe
+1 Scale Up
+1 Scour All Possibilities
+1 Scrapyard Recombiner
+1 Scuttling Sliver
+1 Seasoned Pyromancer
+1 Secluded Steppe
+1 Segovian Angel
+1 Serra the Benevolent
+1 Settle Beyond Reality
+1 Shatter Assumptions
+1 Shelter
+1 Shenanigans
+1 Silent Clearing
+1 Silumgar Scavenger
+1 Sisay, Weatherlight Captain
+1 Sling-Gang Lieutenant
+1 Smiting Helix
+1 Smoke Shroud
+1 Snow-Covered Forest
+1 Snow-Covered Island
+1 Snow-Covered Mountain
+1 Snow-Covered Plains
+1 Snow-Covered Swamp
+1 Soul-Strike Technique
+1 Soulherder
+1 Spell Snuff
+1 Spinehorn Minotaur
+1 Spiteful Sliver
+1 Splicer's Skill
+1 Spore Frog
+1 Springbloom Druid
+1 Squirrel Nest
+1 Stirring Address
+1 Stream of Thought
+1 String of Disappearances
+1 Sunbaked Canyon
+1 Sword of Sinew and Steel
+1 Sword of Truth and Justice
+1 Talisman of Conviction
+1 Talisman of Creativity
+1 Talisman of Curiosity
+1 Talisman of Hierarchy
+1 Talisman of Resilience
+1 Tectonic Reformation
+1 Tempered Sliver
+1 The First Sliver
+1 Thornado
+1 Throatseeker
+1 Throes of Chaos
+1 Thundering Djinn
+1 Tranquil Thicket
+1 Treefolk Umbra
+1 Treetop Ambusher
+1 Tribute Mage
+1 Trumpeting Herd
+1 Trustworthy Scout
+1 Twin-Silk Spider
+1 Twisted Reflection
+1 Umezawa's Charm
+1 Unbound Flourishing
+1 Undead Augur
+1 Unearth
+1 Universal Automaton
+1 Unsettled Mariner
+1 Urza's Rage
+1 Urza, Lord High Artificer
+1 Valiant Changeling
+1 Vengeful Devil
+1 Venomous Changeling
+1 Vesperlark
+1 Viashino Sandsprinter
+1 Volatile Claws
+1 Wall of Blossoms
+1 Wall of One Thousand Cuts
+1 Warteye Witch
+1 Watcher for Tomorrow
+1 Waterlogged Grove
+1 Weather the Storm
+1 Webweaver Changeling
+1 Windcaller Aven
+1 Winding Way
+1 Winds of Abandon
+1 Wing Shards
+1 Winter's Rest
+1 Wrenn and Six
+1 Yawgmoth, Thran Physician
+1 Zhalfirin Decoy

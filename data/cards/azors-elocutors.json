@@ -121,13 +121,24 @@
         },
         {
           "condition": {
-            "type": "PlayerIsDealtDamage",
+            "type": "DealsDamage",
             "value": {
-              "dealt": {
-                "recipient": {
-                  "type": "You"
+              "actor": {
+                "type": "Matching",
+                "value": {
+                  "type": "And",
+                  "value": []
                 }
-              }
+              },
+              "recipients": [
+                {
+                  "type": "Player",
+                  "value": {
+                    "type": "Relative",
+                    "value": "You"
+                  }
+                }
+              ]
             }
           },
           "modal": {

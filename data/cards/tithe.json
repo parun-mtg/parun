@@ -21,7 +21,7 @@
                   {
                     "type": "Search",
                     "value": {
-                      "destination": "RevealThenHand",
+                      "destination": "Reveal",
                       "filter": {
                         "type": "HasSubtype",
                         "value": "Plains"
@@ -37,7 +37,8 @@
                       "searcher": {
                         "type": "Relative",
                         "value": "You"
-                      }
+                      },
+                      "slot": "found"
                     }
                   }
                 ]
@@ -85,7 +86,7 @@
                   {
                     "type": "Search",
                     "value": {
-                      "destination": "RevealThenHand",
+                      "destination": "Reveal",
                       "filter": {
                         "type": "HasSubtype",
                         "value": "Plains"
@@ -101,13 +102,44 @@
                       "searcher": {
                         "type": "Relative",
                         "value": "You"
-                      }
+                      },
+                      "slot": "additional"
                     }
                   }
                 ],
                 "optionality": {
                   "type": "Optional"
                 }
+              },
+              {
+                "effects": [
+                  {
+                    "type": "MoveToZone",
+                    "value": {
+                      "ref": {
+                        "type": "AllOf",
+                        "value": [
+                          {
+                            "type": "InSlot",
+                            "value": "found"
+                          },
+                          {
+                            "type": "InSlot",
+                            "value": "additional"
+                          }
+                        ]
+                      },
+                      "zone": "Hand"
+                    }
+                  },
+                  {
+                    "type": "Shuffle",
+                    "value": {
+                      "type": "Relative",
+                      "value": "You"
+                    }
+                  }
+                ]
               }
             ],
             "targetSlots": {

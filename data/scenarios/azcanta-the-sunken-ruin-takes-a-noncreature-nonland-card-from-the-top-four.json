@@ -125,11 +125,11 @@
     {
       "do": {
         "Answer": {
-          "prompt": "Shuffle",
+          "prompt": "ArrangeLibraryArrivals",
           "with": [
-            "$i",
-            "$f",
-            "$g"
+            2,
+            0,
+            1
           ]
         }
       },
@@ -155,8 +155,8 @@
         "View": {
           "is": [
             "Mountain",
-            "Grizzly Bears",
             "Forest",
+            "Grizzly Bears",
             "Plains"
           ],
           "of": "Zone",

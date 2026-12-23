@@ -328,15 +328,22 @@ wordSwapsOf src gs m = case m of
     _ -> []
   _ -> []
 
--- The object with only the keywords `kept` admits, every instance of a refused
--- one going together, and its printed words with it. The second is a regression
--- fence: no test takes a reworded evoke away by name.
-keepingKeywords :: (Keyword.Type.Keyword -> Bool) -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
-keepingKeywords kept pc =
-  pc
-    { PC.keywords = Map.filterWithKey (\keyword _ -> kept keyword) (PC.keywords pc),
-      PC.rewordedKeywords = Map.filterWithKey (\keyword _ -> kept keyword) (PC.rewordedKeywords pc)
-    }
+-- The object with what `left` leaves of each of its keywords, lent ones
+-- included, every instance of one going together, and its printed words with it.
+-- The last is a regression fence: no test takes a reworded evoke away by name.
+keepingKeywords :: (Keyword.Type.Keyword -> Maybe Keyword.Type.Keyword) -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+keepingKeywords left pc =
+  let rekeyed :: (a -> a -> a) -> Map.Map Keyword.Type.Keyword a -> Map.Map Keyword.Type.Keyword a
+      rekeyed combine = Map.fromListWith combine . Maybe.mapMaybe (\(keyword, held) -> fmap (\kept -> (kept, held)) (left keyword)) . Map.toList
+   in pc
+        { PC.keywords = rekeyed (+) (PC.keywords pc),
+          PC.rewordedKeywords = rekeyed (Map.unionWith (+)) (PC.rewordedKeywords pc),
+          PC.lentKeywords = Maybe.mapMaybe (\lent -> fmap (\kept -> lent {LentKeyword.keyword = kept}) (left (LentKeyword.keyword lent))) (PC.lentKeywords pc)
+        }
+
+-- A `keepingKeywords` that takes whole each keyword `taken` admits.
+unlessTaken :: (Keyword.Type.Keyword -> Bool) -> Keyword.Type.Keyword -> Maybe Keyword.Type.Keyword
+unlessTaken taken keyword = if taken keyword then Nothing else Just keyword
 
 -- CR 612.1 / 612.2: a text-changing effect's swaps, applied to the subtype words
 -- in the type line, the rules text, the keywords (CR 702.14a) and the CDA (CR
@@ -850,10 +857,10 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
         -- decrement: the clause takes the ABILITY away, and the CR has no
         -- removal that spends one instance of one, so every grant standing at
         -- this point in the timestamp order goes together. A later grant puts it
-        -- back, which is CR 613.7 and not this arm. Keyword.removedWith adds
-        -- CR 702.22b's "bands with other" abilities to banding.
-        Modification.LoseKeyword k ->
-          (keepingKeywords (not . Keyword.removedWith k) pc) {PC.lentKeywords = filter (not . Keyword.removedWith k . LentKeyword.keyword) (PC.lentKeywords pc)}
+        -- back, which is CR 613.7 and not this arm. Keyword.leftAfterLosing adds
+        -- CR 702.22b's "bands with other" abilities to banding, and reads
+        -- protection by its quality (CR 702.16h).
+        Modification.LoseKeyword k -> keepingKeywords (Keyword.leftAfterLosing k) pc
         -- CR 613.1f layer 6, scoped to CR 702.14a's generic term rather than to
         -- one written instance: every key whose family matches goes, so
         -- Hammerheim takes forestwalk and swampwalk off a Stalker Hag together.
@@ -863,14 +870,11 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
         -- Keyword.familyOf answers Nothing for a nullary keyword, which the Just
         -- here keeps out: flying has no family, so no family removal reaches it.
         Modification.LoseKeywordFamily f ->
-          (keepingKeywords ((/= Just f) . Keyword.familyOf) pc) {PC.lentKeywords = filter ((/= Just f) . Keyword.familyOf . LentKeyword.keyword) (PC.lentKeywords pc)}
+          keepingKeywords (unlessTaken ((== Just f) . Keyword.familyOf)) pc
         -- CR 113.11: the object loses the keyword, as the two arms above take
         -- it, and `granting` adds it no more for as long as this applies.
         Modification.CantHaveKeyword d ->
-          (keepingKeywords (not . Keyword.designates d) pc)
-            { PC.lentKeywords = filter (not . Keyword.designates d . LentKeyword.keyword) (PC.lentKeywords pc),
-              PC.barredKeywords = Set.insert d (PC.barredKeywords pc)
-            }
+          (keepingKeywords (unlessTaken (Keyword.designates d)) pc) {PC.barredKeywords = Set.insert d (PC.barredKeywords pc)}
         -- An absent half is not set at all (CR 613.4b's "and/or").
         Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness p t) ->
           pc
@@ -2043,6 +2047,7 @@ framedBySlots gs recipients context =
       oneObject named = case Set.toList named of
         [oid] -> Just oid
         _ -> Nothing
+      leftStack oid = fmap LastKnown.zone (Game.lastKnownOf oid gs) == Just Zone.Stack
       measures =
         Map.fromList
           ( do
@@ -2060,6 +2065,11 @@ framedBySlots gs recipients context =
           Filter.slotControllers = over (maybe Set.empty Set.singleton . Filter.controller),
           Filter.slotCreatureTypes = fmap (Map.unionsWith Set.union . fmap (\view -> Map.singleton (Filter.controller view) (Set.filter Subtype.isCreatureType (Filter.subtypes view))) . Maybe.mapMaybe lastKnown . Set.toList . objectsOf) recipients,
           Filter.slotCardTypes = over Filter.cardTypes,
+          -- CR 608.2h: beside the stack's objects, each stack object a slot
+          -- names that has left it, for TargetedBy. The scenario
+          -- orvar-the-all-form-copies-the-last-target-of-a-redirected-spell-then-countered
+          -- proves it.
+          Filter.stackViews = Filter.stackViews context <> Seq.fromList (Maybe.mapMaybe lastKnown (Set.toList (Set.filter leftStack (Set.unions (Map.elems objects))))),
           Filter.slotViews = fmap (Seq.fromList . Maybe.mapMaybe lastKnown . Set.toList . objectsOf) recipients,
           Filter.slotColors = over Filter.colors,
           Filter.slotMeasures = measures,
@@ -3355,12 +3365,19 @@ textChangesGiven statics oid gs =
 -- CR 612.1: an ability of `oid` as its copiable values print it, before the
 -- text changes affecting `oid` rewrote it -- the same ability under either
 -- text, so a memory keyed by it survives the change. An ability no printed one
--- rewrites to (a layer-6 grant, CR 612.3) is its own key. `rewrite` and
+-- rewrites to (a layer-6 grant, CR 612.3) is its own key. A source that has left
+-- answers from its last known information (CR 113.7a), which data/scenarios'
+-- harvestrite-host-dying-before-its-trigger-is-placed-still-counts-its-earlier-resolution
+-- proves. `rewrite` and
 -- `printed` pick the kind: printedTriggeredAbility and printedActivatedAbility.
 printedAbility :: (Eq a) => ([(TextWord.TextWord, TextWord.TextWord)] -> a -> a) -> (PC.ProjectedCharacteristics -> [a]) -> ObjectId.ObjectId -> GameState.GameState -> a -> a
-printedAbility rewrite printed oid gs ability = case textChangesAffecting oid gs of
-  [] -> ability
-  changes -> Maybe.fromMaybe ability (Foldable.find (\candidate -> rewrite changes candidate == ability) (printed (View.copiableCharacteristics oid gs)))
+printedAbility rewrite printed oid gs ability =
+  let (changes, prints) = case Game.lookupObject oid gs of
+        Just _ -> (textChangesAffecting oid gs, printed (View.copiableCharacteristics oid gs))
+        Nothing -> case Map.lookup oid (Snapshots.lastKnown (GameState.snapshots gs)) of
+          Just known -> (Rewrite.composeWordChanges (fmap (\c -> (ChangeWord.from c, ChangeWord.to c)) (PC.wordChanges (LastKnown.characteristics known))), printed (LastKnown.copiable known))
+          Nothing -> ([], [])
+   in if Foldable.null changes then ability else Maybe.fromMaybe ability (Foldable.find (\candidate -> rewrite changes candidate == ability) prints)
 
 -- printedAbility for Object.chosenModes. data/scenarios'
 -- captive-audience-remembers-its-modes-through-a-text-change proves it.
@@ -3372,6 +3389,12 @@ printedTriggeredAbility = printedAbility Rewrite.rewriteTriggeredAbility PC.trig
 -- skinshifter-* text-change pairs prove it, spent before the change and after.
 printedActivatedAbility :: ObjectId.ObjectId -> GameState.GameState -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
 printedActivatedAbility = printedAbility Rewrite.rewriteActivatedAbility PC.activatedAbilities
+
+-- printedTriggeredAbility where a text change rewrote the ability, and Nothing
+-- where none did, for the records that freeze it (TriggeredAbilitySource.printed,
+-- AbilityTriggered.printed).
+unrewrittenTriggeredAbility :: ObjectId.ObjectId -> GameState.GameState -> TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Maybe (TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
+unrewrittenTriggeredAbility oid gs ability = Foldable.find (/= ability) [printedTriggeredAbility oid gs ability]
 
 -- CR 613.1c: the stored resolution effects' layer-3 parts, gathered WITHOUT
 -- gather, which asks textChangesAffecting.
@@ -3662,6 +3685,14 @@ conditionHolds cands gs =
                in Foldable.foldl' solve unapplied (Graph.stronglyConnComp graph)
          in either byComponent id (settleFrom ordered unapplied)
       inTimestampOrder = List.sortOn (\c -> (gTimestamp c, gEffect c))
+      -- CR 614.12: while an entry loop runs, a clause is asked of the board the
+      -- permanent has yet to enter, and only that permanent is read live with
+      -- its own static abilities, as viewAsEntering has it. The scenario
+      -- cr-614-12-klothys-entering-does-not-count-her-own-symbols-for-riot
+      -- proves the board. The live read, and dropping that permanent's static
+      -- abilities from the rest, are regression fences.
+      board = boardAsEntering gs
+      subjects = Map.keysSet (Scratch.enteringSubjects (GameState.scratch gs))
       answerIn state c = maybe True (\k -> Map.findWithDefault True k state) (gEffect c)
       peerHolds c = answerIn (Map.Lazy.findWithDefault Map.empty (gLowest c) settled) c
       -- `sameLayer` answers a peer whose clause is decided at the asker's own
@@ -3679,8 +3710,11 @@ conditionHolds cands gs =
             through = case clauseReadsThrough clause of
               Just bound -> min lowest bound
               Nothing -> lowest
-            viewOf = viewAdmitting (View.controlGrants gs) (<= through) (filter lives others) gs
-         in Condition.holds viewOf (SourceContext.staticContext viewOf gs (View.controllerOf src gs) src) gs src clause
+            living = filter lives others
+            live = viewAdmitting (View.controlGrants gs) (<= through) living gs
+            beside = viewAdmitting (View.controlGrants board) (<= through) (filter (\c -> Set.notMember (gSource c) subjects) living) board
+            viewOf oid = if Set.member oid subjects then live oid else beside oid
+         in Condition.holds viewOf (SourceContext.staticContext viewOf gs (View.controllerOf src gs) src) board src clause
       -- An asker whose clause the sweep settled takes that answer rather than
       -- reading its peers again: in a layer holding a loop, one applied in
       -- timestamp order need not match a fresh read, and elsewhere the two
@@ -5486,6 +5520,8 @@ measureReads measure = case measure of
   Measure.LockedDoors -> Set.empty
   -- CR 601.2b: a choice made as the spell was cast, no layer's.
   Measure.ModesChosen -> Set.empty
+  -- CR 601.2c: likewise.
+  Measure.TargetCount -> Set.empty
   -- Filter.HasActivatedAbility's reads, whose field it counts.
   Measure.ActivatedAbilityCount -> everyAspect
   Measure.TotalKeywordValue _ -> Set.singleton Keywords
@@ -5568,7 +5604,6 @@ filterReads f = case f of
   -- CR 115.1 / 109.3: a target is a property of a stack object and no
   -- characteristic, so no Modification writes one.
   Filter.Type.TargetsSource -> Set.empty
-  Filter.Type.HasSingleTarget -> Set.empty
   -- DESCENT where its siblings above read nothing: the nest is matched against
   -- the TARGET's view, so whatever aspect it asks of that object is an aspect a
   -- Modification can move.
@@ -5990,7 +6025,6 @@ filterReadsPeers f = case f of
   Filter.Type.PaidWithManaFromSource -> False
   Filter.Type.IsObject _ -> False
   Filter.Type.TargetsSource -> False
-  Filter.Type.HasSingleTarget -> False
   Filter.Type.TargetsPlayer _ -> False
   Filter.Type.IsBound _ -> False
   Filter.Type.IsTarget -> False

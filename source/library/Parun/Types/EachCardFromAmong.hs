@@ -8,7 +8,9 @@ import qualified Parun.Types.SlotName as SlotName
 
 -- | The printed words "all land cards revealed this way": EVERY member of a
 -- group an earlier effect of this resolution bound that the Filter matches --
--- Mulch's "put all land cards revealed this way into your hand".
+-- Mulch's "put all land cards revealed this way into your hand". A slot the
+-- triggering event bound serves too: Screams from Within's "this card from your
+-- graveyard" is Binding.became narrowed to a card you own (CR 109.5).
 --
 -- Parun.Types.ChosenCardFromAmong's plural, and the same two fields for the same
 -- reasons: a SLOT rather than a zone, because the candidates are the cards an

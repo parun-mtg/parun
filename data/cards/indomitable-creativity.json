@@ -116,6 +116,7 @@
                           }
                         }
                       ],
+                      "individually": true,
                       "ref": {
                         "type": "InSlot",
                         "value": "destroyed"
@@ -139,26 +140,16 @@
                     }
                   },
                   {
-                    "type": "ForEach",
+                    "type": "Shuffle",
                     "value": {
-                      "body": [
-                        {
-                          "type": "Shuffle",
-                          "value": {
-                            "type": "HolderOfBound",
-                            "value": {
-                              "holder": "Controller",
-                              "hop": "Itself",
-                              "slot": "victim"
-                            }
-                          }
-                        }
-                      ],
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "destroyed"
-                      },
-                      "slot": "victim"
+                      "type": "HoldersOfBound",
+                      "value": {
+                        "holder": "Controller",
+                        "hop": "Itself",
+                        "slots": [
+                          "destroyed"
+                        ]
+                      }
                     }
                   }
                 ]

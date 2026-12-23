@@ -25,6 +25,7 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.OpenSearch as OpenSearch
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerId as PlayerId
@@ -72,6 +73,19 @@ shuffleAroundArrivals pid = do
   shuffleLibraryExcept (tops <> bottoms) pid
   State.modify' (\g -> g {GameState.library = Map.adjust regroup pid (GameState.library g)})
 
+-- CR 701.24a / 608.2f: the shuffle of a redirect that took an entry (Don't
+-- Blink), its cards now in `pid`'s library. "If one or more creatures would
+-- enter" is one shuffle for all that enter together, so inside an open event it
+-- waits for the event to close (Scratch.pendingShuffles, which
+-- Resolve.Common.runPendingShuffles spends once per library). Proved by the
+-- scenario dont-blink-shuffles-two-creatures-entering-together-in-one-shuffle.
+shuffleForEntry :: PlayerId.PlayerId -> Game.Type.Game ()
+shuffleForEntry pid = do
+  open <- State.gets Record.eventOpen
+  if open
+    then State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.pendingShuffles = Scratch.pendingShuffles (GameState.scratch gs) Seq.|> pid}})
+    else shuffleLibrary pid
+
 -- shuffleLibrary leaving `leftOut` out: CR 701.24b's found cards, which "aren't
 -- included in the shuffle, even though they remain in the library". They keep
 -- their places, and are not reordered, so none of them becomes a new object.
@@ -94,6 +108,9 @@ shuffleLibraryExcept leftOut pid = do
   -- so this is defending the invariant rather than fixing a live bug.
   State.modify' (\g -> g {GameState.library = Map.insert pid (Seq.fromList shuffled) (GameState.library g)})
   State.modify' (Reveal.forgetAllShown mixed)
+  -- CR 701.23h: the search of this library ends with its shuffle, and the next
+  -- is a new one.
+  State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.openSearches = Seq.filter ((/= pid) . OpenSearch.owner) (Scratch.openSearches (GameState.scratch g))}})
   State.modify' (Record.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Shuffle pid)))
 
 -- Write a whole new order back to a player's library: CR 701.22a's scry, CR

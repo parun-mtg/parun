@@ -130,21 +130,6 @@
     },
     {
       "do": {
-        "Answer": {
-          "prompt": "Shuffle",
-          "with": [
-            "$snow",
-            "$savannah",
-            "$scrubland"
-          ]
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
         "ChooseOptional": "Exercises"
       },
       "player": "alice",
@@ -156,7 +141,7 @@
         "Answer": {
           "prompt": "Search",
           "with": [
-            "Snow-Covered Plains"
+            "$snow"
           ]
         }
       },
@@ -169,8 +154,8 @@
         "Answer": {
           "prompt": "Shuffle",
           "with": [
-            "Savannah",
-            "Scrubland"
+            "$savannah",
+            "$scrubland"
           ]
         }
       },

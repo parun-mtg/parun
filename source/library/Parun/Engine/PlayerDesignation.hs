@@ -10,13 +10,14 @@
 --
 -- Where it DIVERGES from speed is that neither rule is a state-based action.
 -- Both are static abilities -- "any time you control ... you have ..." -- so the
--- check runs in Engine.performSettle beside Parun.Engine.Daytime's, which is there
--- for the same reason: CR 704.3's "whenever a player would get priority" is when
--- most of what reads a mark next looks. Not implemented: a mark gained partway
--- through a resolution, which a later instruction of it reads (#14626). CR 702.131d
--- and CR 702.195c both put the reapplication of continuous effects after the
--- gain and before the trigger check, which is where performSettle's loop already
--- puts it.
+-- check runs after every action of a resolution (Resolve.Common.observeAction),
+-- whose later instructions read the mark, and in Engine.performSettle for
+-- everything else. CR 702.131d and CR 702.195c put the reapplication of
+-- continuous effects after the gain and before the trigger check, so the board an
+-- event's triggers are checked against (Event.Trigger.battlefieldCandidates) is
+-- sampled with the marks it owes granted (`owing`).
+-- data/scenarios/player-designation's cr-702-131b-*, cr-702-131d-* and
+-- cr-702-195c-* scenarios prove them.
 --
 -- CR 702.131a is the third check here, and the one that is NOT continuous:
 -- ascend on an instant or sorcery is a SPELL ability, performed once as the spell
@@ -43,21 +44,27 @@ import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerDesignation as PlayerDesignation
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as PC
+import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 
--- | CR 702.131b \/ 702.195a, checked at a CR 117.5 boundary: grant every mark a
--- player is owed. Reports whether it granted any, which is what keeps
+-- | CR 702.131b \/ 702.195a, checked after an action of a resolution and at a CR
+-- 117.5 boundary: grant every mark a player is owed. Reports whether it granted any, which is what keeps
 -- Engine.performSettle's loop going -- a mark gained here turns on the "as long
 -- as you have" clauses that read it, and CR 702.131d\/702.195c want those applied
 -- before triggers are checked. `pcs` is the current state's whole-board
 -- projection.
 settle :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Game.Type.Game Bool
 settle pcs = do
-  gs <- State.get
-  let gains = gaining pcs gs
-  State.modify' (\g -> Foldable.foldl' (\acc (pid, mark) -> grant pid mark acc) g gains)
-  pure (not (Foldable.null gains))
+  owed <- State.gets (owing pcs)
+  Foldable.for_ owed State.put
+  pure (Maybe.isJust owed)
+
+-- | `gs` with every mark a player is owed granted, or Nothing when none is.
+owing :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> Maybe GameState.GameState
+owing pcs gs = case gaining pcs gs of
+  [] -> Nothing
+  gains -> Just (Foldable.foldl' (\acc (pid, mark) -> grant pid mark acc) gs gains)
 
 -- | The CONDITION half of both rules, read off the pre-pass projection so every
 -- gain in one settle judges the same board.
@@ -80,6 +87,10 @@ settle pcs = do
 -- and
 -- data/scenarios/planechase/cr-901-12c-the-golden-city-of-orazca-blesses-the-planar-team-for-its-ten-permanents.json
 -- prove it.
+--
+-- Nobody gains one while a permanent's as-enters effects run (CR 614.12): it is
+-- on the battlefield here before the entry is over. A fence: what a card in
+-- data/cards/ gives up as it enters goes in one instruction (Overlaid Terrain).
 --
 -- Ascending, and the two rules in a fixed order, so the pass's writes are
 -- deterministic.
@@ -113,8 +124,11 @@ gaining pcs gs =
       owed :: Keyword.Keyword -> PlayerDesignation.PlayerDesignation -> Int -> (PC.ProjectedCharacteristics -> Bool) -> [(PlayerId.PlayerId, PlayerDesignation.PlayerDesignation)]
       owed kw mark threshold matches =
         fmap (\pid -> (pid, mark)) (filter (\pid -> not (holds pid mark) && Foldable.any (\(yous, kws) -> Foldable.elem pid yous && Map.member kw kws && Foldable.sum (fmap (counted matches) yous) >= threshold) carriers) (Map.keys (GameState.players gs)))
-   in owed Keyword.Ascend PlayerDesignation.CitysBlessing citysBlessingThreshold (const True)
-        <> owed Keyword.Storied PlayerDesignation.EnduringStory 3 storyMaterial
+   in if Map.null (Scratch.enteringSubjects (GameState.scratch gs))
+        then
+          owed Keyword.Ascend PlayerDesignation.CitysBlessing citysBlessingThreshold (const True)
+            <> owed Keyword.Storied PlayerDesignation.EnduringStory 3 storyMaterial
+        else []
 
 -- | CR 702.195a's filter: "permanents that are artifacts, Sagas, and\/or
 -- legendary". A disjunction over three different characteristics -- a card type,
@@ -141,9 +155,7 @@ grant pid mark gs =
 -- A one-shot rather than `settle`'s standing check, which is the whole of what
 -- rule 702.131a differs from rule 702.131b by: reaching ten permanents later in
 -- the turn grants nothing, the spell having already resolved. Nothing loops on
--- the result for that reason -- CR 702.131d's reapplication of continuous
--- effects happens at the next CR 117.5 boundary, where Engine.performSettle
--- already runs.
+-- the result for that reason.
 --
 -- The keyword AND the card types are read off the projection rather than off the
 -- printed face, `gaining`'s reading of CR 613.1f and CR 613.1d: a spell granted

@@ -679,7 +679,8 @@ applyReplacements = applyReplacementsIn Settle.none Nothing Set.empty Set.empty
 --   4. Board membership -- a CARD-AUTHORED count, either in the clause that gates
 --      a row (Parun.Types.PrintedReplacement's, on a permanent's static ability,
 --      and Parun.Types.ActiveReplacement's, on the floating row a resolution
---      installed) or in the amount a rewrite places (the
+--      installed), in a static ability's "as long as" clause
+--      (Projection.conditionHolds), or in the amount a rewrite places (the
 --      EntryRewrite.WithCounters arm below). All of them fold over the
 --      battlefield, which holds the sibling whether or not its abilities function,
 --      so channel 3 does not reach them; and this is the one channel the loop's
@@ -746,11 +747,18 @@ loop settle asOf batch diverting allowances applied0 prevented exiledBy shufflin
       -- One walk of the board's rows for both collections below when they
       -- read the same board; see #11568.
       here = Projection.replacementsAffecting (Maybe.fromMaybe gs gathered)
+      -- What a damage row counts is read off the board its rows are: the
+      -- scenario
+      -- osseous-sticktwister-s-damage-is-prevented-by-a-battletide-alchemist-sacrificed-beside-it
+      -- proves it.
+      judged = case event of
+        ProposedEvent.WouldDealDamage _ -> Game.eventBoard gs
+        _ -> gs
       -- CR 614.5 / 616.1: a row an earlier answer in the batch spent on this
       -- source and recipient is not offered, and has had its one opportunity
       -- on this event, so a part moved off later carries it as applied
       -- (Step.freshCandidates).
-      (answered, fresh) = Step.freshCandidates here gathered gs batch allowances applied0 prevented split event
+      (answered, fresh) = Step.freshCandidates here gathered judged batch allowances applied0 prevented split event
       applied = applied0 <> Set.fromList (fmap ReplacementCandidate.identity answered)
   case Replacement.highestBucket fresh of
     -- CR 616.1c / 614.12: an entering object (`diverting`, the zone it leaves)
@@ -774,10 +782,10 @@ loop settle asOf batch diverting allowances applied0 prevented exiledBy shufflin
         Foldable.all ((== ReplacementBucket.Other) . Replacement.bucketOf) bucket -> do
           let redirects = snd (Step.freshCandidates here gathered gs (Set.insert oid batch) Map.empty Set.empty mempty Map.empty (Mint.enteringFrom from oid))
               isRedirect candidate = Foldable.any ((== ReplacementCandidate.identity candidate) . ReplacementCandidate.identity) redirects
-              continue redirected = case redirected of
+              continue (redirected, shuffles) = case redirected of
                 Just (ProposedEvent.WouldChangeZone zc _ _ _)
                   | ZoneChange.to zc == Zone.Battlefield -> loop settle asOf batch Nothing allowances applied prevented exiledBy shuffling arriving split event
-                _ -> pure (redirected, [], prevented, exiledBy, shuffling, arriving, split, applied)
+                _ -> pure (redirected, [], prevented, exiledBy, shuffling || shuffles, arriving, split, applied)
           if Foldable.null bucket || Foldable.null redirects || not (Foldable.all ((== ReplacementBucket.Other) . Replacement.bucketOf) redirects)
             then continue =<< divertEntry gathered batch from oid
             else do
@@ -785,8 +793,8 @@ loop settle asOf batch diverting allowances applied0 prevented exiledBy shufflin
               case picked of
                 Just candidate
                   | isRedirect candidate -> do
-                      (redirected, _, _, _, _, _, _, _) <- applyChosen Settle.none gathered (Set.insert oid batch) Nothing Map.empty Set.empty mempty Nothing False [] Map.empty candidate (Mint.enteringFrom from oid)
-                      continue redirected
+                      (redirected, _, _, _, shuffles, _, _, _) <- applyChosen Settle.none gathered (Set.insert oid batch) Nothing Map.empty Set.empty mempty Nothing False [] Map.empty candidate (Mint.enteringFrom from oid)
+                      continue (redirected, shuffles)
                   | otherwise -> applyPicked settle asOf batch diverting allowances applied prevented exiledBy shuffling arriving split gs event candidate
                 -- Unreachable: the offer is non-empty, so `choose` picks.
                 Nothing -> pure (Just event, [], prevented, exiledBy, shuffling, arriving, split, applied)
@@ -796,7 +804,7 @@ loop settle asOf batch diverting allowances applied0 prevented exiledBy shufflin
       first <- CommandZone.offerCommandZoneFirst gs event bucket split
       case first of
         Just (rewritten, split1) -> loop settle asOf batch diverting allowances applied prevented exiledBy shuffling arriving split1 rewritten
-        Nothing -> chooseAndApply settle asOf batch diverting allowances applied prevented exiledBy shuffling arriving split gs event bucket
+        Nothing -> chooseAndApply settle asOf batch diverting allowances applied prevented exiledBy shuffling arriving split judged event bucket
 
 -- The CR 616.1 choice among the card-borne candidates of one bucket, and its
 -- application. Split out of `loop` so `offerCommandZoneFirst` can stand in front
@@ -939,7 +947,16 @@ stepChosen settle batch applied prevented exiledBy shuffling arriving split cand
   -- undiminished event -- enough for Parun.Engine.Damage to queue the
   -- rider, and not enough for CR 615.13's record. Phantom Tiger loses a
   -- +1/+1 counter to damage it could not prevent (Parun.ReplacementSpec).
-  let inert = Replacement.inertPrevention gs candidate event
+  --
+  -- Asked with what left in the same event (CR 101.4): the scenario
+  -- osseous-sticktwister-s-damage-is-not-prevented-beside-a-sacrificed-leyline-of-punishment
+  -- proves it.
+  let inert = Replacement.inertPrevention (Game.eventBoard gs) candidate event
+  -- CR 104.4f: a replacement applied in every cycle of a loop is in it.
+  -- The scenario
+  -- helm-of-obedience-against-another-players-wheel-of-sun-and-moon-draws-everyone-near-either
+  -- proves it.
+  State.modify' (Record.involveInRange (Maybe.maybeToList (ReplacementCandidate.controller candidate)))
   outcome <- case inert of
     Just rewrite -> Step.applyInertly candidate rewrite event
     Nothing -> apply settle batch applied prevented candidate event
@@ -2690,7 +2707,7 @@ apply settle batch applied batchPrevented candidate event =
           -- the row's own context: Shield of the Avatar's "creatures you control" is
           -- the candidate controller's, counted afresh for each event.
           DamageRewrite.PreventUpTo _ _ -> do
-            gs <- State.get
+            gs <- State.gets Game.eventBoard
             Replacement.consume (ReplacementCandidate.identity candidate)
             let amount = DamageEvent.amount de
                 -- Total on Natural: `stopped` is a min of the two operands.
@@ -2725,7 +2742,7 @@ apply settle batch applied batchPrevented candidate event =
           -- docs/decisions/whether-a-one-use-doubling-covers-every-event-of-its-instance.md.
           DamageRewrite.Scale scaling -> do
             Replacement.holdUse (ReplacementCandidate.identity candidate)
-            gs <- State.get
+            gs <- State.gets Game.eventBoard
             pure (Damage.dealing de {DamageEvent.amount = Replacement.scale gs candidate scaling (DamageEvent.amount de)})
           -- CR 614.9: a redirection effect replaces the damage's RECIPIENT with
           -- another and nothing else -- "the same damage dealt to another battle,
@@ -3821,8 +3838,8 @@ apply settle batch applied batchPrevented candidate event =
       Replacement.consume (ReplacementCandidate.identity candidate)
       gs <- State.get
       let pat = CounterR.matching counterR
-          scaled = Replacement.scaleShares gs candidate counterR (Just . CounterCause.putter) (Replacement.matchingShares gs candidate pat (Replacement.matchingCounters pat) shares)
-      pure (Just (ProposedEvent.WouldPutCounters oid (Map.unionWith Map.union scaled shares)))
+          matched = Replacement.matchingShares gs candidate pat (Replacement.matchingCounters pat) shares
+      pure (Just (ProposedEvent.WouldPutCounters oid (Replacement.replaceShares gs candidate counterR matched shares)))
     -- CR 122.1: the same rewrite against a player -- Vorinclex, Monstrous Raider's
     -- "on a permanent or player". Through the same `scale`, so the two recipients
     -- cannot disagree about what doubling or halving means.
@@ -3846,8 +3863,7 @@ apply settle batch applied batchPrevented candidate event =
           matched = Replacement.matchingShares before candidate pat (Replacement.matchingPlayerCounters pat) shares
       Monad.when (CounterR.barsAdditional counterR) . Foldable.for_ (foldMap Map.keysSet matched) $ \kind -> State.modify' (Counters.barPlayerCounters candidate pid kind)
       gs <- State.get
-      let scaled = Replacement.scaleShares gs candidate counterR (Just . CounterCause.putter) matched
-      pure (Just (ProposedEvent.WouldPutPlayerCounters pid (Map.unionWith Map.union scaled shares)))
+      pure (Just (ProposedEvent.WouldPutPlayerCounters pid (Replacement.replaceShares gs candidate counterR matched shares)))
     -- CR 614.16 at the ENTRY level: the counters this permanent is entering with,
     -- scaled where they sit -- in the pending map, before flushEnteringCounters
     -- places them. The same rewrite as the arm above, one level up, which is what
@@ -3891,7 +3907,11 @@ apply settle batch applied batchPrevented candidate event =
     -- Doubling Season scenarios are the proof, both orders.
     --
     -- CR 614.16: an effects-only row scales only the lots an effect makes
-    -- (Replacement.reachesLot), and a lot this row appends is one.
+    -- (Replacement.reachesLot). A lot this row appends is one, and so is one it
+    -- scales, swaps or takes, a cost's before. Proved by the scenarios
+    -- turntimber-ranger-wolf-is-doubled-by-anointed-procession-once-mondrak-has-doubled-it,
+    -- turntimber-ranger-wolf-divine-visitation-makes-an-angel-is-doubled-by-anointed-procession
+    -- and anointed-procession-doubles-the-cost-wolf-its-controller-s-crafty-cutpurse-takes.
     --
     -- CR 614.1a: Ojer Taq, Deepest Foundation's "three times that many of those
     -- tokens" scales only the lots its whatToken matches; another lot of the
@@ -3976,14 +3996,14 @@ apply settle batch applied batchPrevented candidate event =
               -- Each token of a scaled lot is its own die:
               -- docs/decisions/whether-die-creatures-a-doubled-creation-makes-share-a-die.md.
               scaleLot factor lot
-                | matched lot = lot {TokenLot.count = Replacement.scale gs candidate factor (TokenLot.count lot)}
+                | matched lot = lot {TokenLot.count = Replacement.scale gs candidate factor (TokenLot.count lot), TokenLot.byEffect = True}
                 | otherwise = lot
               scaled = maybe lots (\factor -> fmap (scaleLot factor) lots) scaling
               lotOf card n = TokenLot.MkTokenLot {TokenLot.card = card, TokenLot.copy = Nothing, TokenLot.count = n, TokenLot.byEffect = True, TokenLot.die = Nothing}
               -- A substitute is a different token (CR 614.6): the replaced
               -- token, and the die it would have been, never exist.
               swapFor card copy lot
-                | matched lot = lot {TokenLot.card = card, TokenLot.copy = copy, TokenLot.die = Nothing}
+                | matched lot = lot {TokenLot.card = card, TokenLot.copy = copy, TokenLot.byEffect = True, TokenLot.die = Nothing}
                 | otherwise = lot
               appended = case plus of
                 Nothing -> scaled
@@ -4008,7 +4028,12 @@ apply settle batch applied batchPrevented candidate event =
                 Just (TokenPlus.InsteadCopies _) -> case picked >>= \src -> (,) src <$> Copy.copiedTokenCard src gs of
                   Just (src, card) -> fmap (swapFor card (Just ((Copy.copiedToken src gs) {TokenCopy.values = Copy.copiedSnapshot src gs}))) scaled
                   Nothing -> scaled
-          pure (Just (ProposedEvent.WouldCreateTokens creator (if underYourControl then who else controller) appended))
+              took lot = lot {TokenLot.byEffect = True}
+              event' =
+                if underYourControl
+                  then ProposedEvent.WouldCreateTokens creator who (fmap took appended)
+                  else ProposedEvent.WouldCreateTokens creator controller appended
+          pure (Just event')
     -- Unreachable: `applies` admits TokenR only against WouldCreateTokens.
     (ReplacementEffect.TokenR {}, _) -> pure (Just event)
     -- CR 614.1b / 614.10: a skip is "instead of doing X, do nothing", so the
@@ -4286,7 +4311,7 @@ apply settle batch applied batchPrevented candidate event =
 --
 -- `diverting` is the zone the battlefield-bound zone-change redirects read the
 -- object leaving: the battlefield for a minted object, which leaves none, and
--- Nothing for a meld, which is offered none.
+-- the zone its cards were in for a meld.
 --
 -- `settle` is drawSeries', for the draws a life payment on entry can become
 -- (CR 614.11a), and carries the roll and reflip window of an as-enters flip
@@ -4348,7 +4373,7 @@ runEntry settle diverting origin given oid = do
       -- Asked BEFORE the loop too, since CR 614.17c lets no other replacement
       -- modify an entry that can't happen, and again AFTER it, since what the
       -- loop applied (Clone's copy, CR 707.5) counts. Each road's `diverting` is
-      -- the zone the move is from; a meld passes none, Event.meld having asked.
+      -- the zone the move is from.
       -- data/scenarios/entry-restriction's Worms of the Earth scenarios prove
       -- it: the Ashaya one the first ask, the Dryad Arbor ones the second.
       barred :: Game.Type.Game Bool
@@ -4357,19 +4382,22 @@ runEntry settle diverting origin given oid = do
   outcome <-
     if barredBefore
       then pure Nothing
-      else (\(settled, _, _, _, _, _, _, _) -> settled) <$> loop settle Nothing batch diverting Map.empty Set.empty mempty Nothing False [] Map.empty (ProposedEvent.WouldEnter oid)
+      else (\(settled, _, _, _, shuffles, _, _, _) -> fmap (\event -> (event, shuffles)) settled) <$> loop settle Nothing batch diverting Map.empty Set.empty mempty Nothing False [] Map.empty (ProposedEvent.WouldEnter oid)
   barredAfter <- case outcome of
-    Just (ProposedEvent.WouldChangeZone {}) -> pure False
+    Just (ProposedEvent.WouldChangeZone {}, _) -> pure False
     Just _ -> barred
     Nothing -> pure barredBefore
   case outcome of
     _ | barredAfter -> do
       abandon
       pure (Just EntryRefusal.Prohibited)
-    Just (ProposedEvent.WouldChangeZone zc _ position _) -> do
+    Just (ProposedEvent.WouldChangeZone zc _ position _, shuffles) -> do
       abandon
+      -- Unprinted: a redirect that shuffles a minted object into a library.
+      -- Don't Blink is the pool's only shuffling redirect of an entry
+      -- (2026-12-23), and what it takes comes from exile.
       Monad.when (diverting == Just Zone.Battlefield) (Mint.placeDiverted oid (ZoneChange.to zc) position)
-      pure (Just (EntryRefusal.Diverted (ZoneChange.to zc) position))
+      pure (Just (EntryRefusal.Diverted (ZoneChange.to zc) position shuffles))
     _ -> do
       -- Inside the span, so the host sweep sees the subject and its siblings as
       -- materialized but not entered, exactly as the loop's own arms do.
@@ -4436,7 +4464,10 @@ putCounters cause oid kind n = fmap (Foldable.sum . Foldable.concatMap Map.elems
 -- past the loop (Modification.LoyaltyIsToughness).
 putCountersTogether :: Maybe Natural.Type.Natural -> CounterCause.CounterCause -> [(ObjectId.ObjectId, Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural)] -> Game.Type.Game [Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural]
 putCountersTogether totalAtMost cause placements =
-  fmap (fmap (Map.findWithDefault Map.empty cause)) (putSharesTogether totalAtMost (fmap (fmap (Map.singleton cause)) placements))
+  -- Every share, one a replacement made its own included (Replacement.replaceShares).
+  -- That inclusion is a fence: no card in the pool reads how many counters a
+  -- cost put.
+  fmap (fmap (Map.unionsWith (+))) (putSharesTogether totalAtMost (fmap (fmap (Map.singleton cause)) placements))
 
 -- `putCountersTogether` where several players put counters at once, each share
 -- under its own cause: teammates' infect damage (CR 510.2). One event per
@@ -4560,17 +4591,22 @@ resolveLifeLossSpent settle asOf spent cause pid n =
           pure (maybe 0 snd (outcome >>= Replacement.asLifeLoss))
 
 -- resolveLifeLossSpent's gain side, for a gain a replacement substitutes: its
--- cause is substitutedCause's.
+-- cause is substitutedCause's. A gain part of a wider event is judged on the
+-- board that event began on, as a loss is: the scenarios
+-- osseous-sticktwister-s-lifelink-gains-nothing-beside-a-sacrificed-leyline-of-punishment
+-- and osseous-sticktwister-s-lifelink-meets-a-tainted-remedy-sacrificed-beside-it
+-- prove it.
 resolveLifeGainSpent :: Settle.Settle -> Set.Set CandidateId.CandidateId -> Maybe Cause.Cause -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game Natural.Type.Natural
 resolveLifeGainSpent settle spent cause pid n =
   if n == 0
     then pure 0
     else do
-      gs <- State.get
-      if PlayerEffect.prohibitsGainingLife pid gs
+      live <- State.get
+      let board = fmap EnclosingEvent.board (Snapshots.enclosingEvent (GameState.snapshots live))
+      if PlayerEffect.prohibitsGainingLife pid (Maybe.fromMaybe live board)
         then pure 0
         else do
-          outcome <- applyReplacementsIn settle Nothing Set.empty spent (ProposedEvent.WouldGainLife cause pid n)
+          outcome <- applyReplacementsIn settle board Set.empty spent (ProposedEvent.WouldGainLife cause pid n)
           pure (maybe 0 snd (outcome >>= Replacement.asLifeGain))
 
 -- CR 705.1's flips, one for each of `calls`, made at once by one player. The
@@ -6186,9 +6222,13 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
                       -- it landed, as for a redirect the loop above settled. Proved
                       -- by the scenario
                       -- hallowed-moonlight-exiles-a-card-that-enters-as-a-copy-of-a-creature.
-                      Just (EntryRefusal.Diverted zone end) -> do
+                      -- CR 701.24a: the redirect's shuffle follows that move
+                      -- (dont-blink-shuffles-the-library-a-blinked-creature-goes-into).
+                      Just (EntryRefusal.Diverted zone end shuffles) -> do
                         State.modify' (Carry.unenter unentered oid newId)
-                        changeZoneWithCause settle discarded Nothing asOf batch oid zone end Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried resolving Seq.empty
+                        landed <- changeZoneWithCause settle discarded Nothing asOf batch oid zone end Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried resolving Seq.empty
+                        Monad.when shuffles (Library.shuffleForEntry pid)
+                        pure landed
                     pure (fmap (\r -> (r, if fromZone == Zone.Stack || Mint.isDiverted r then fallen else Seq.empty)) refusal)
               -- Read off the refusal and not off whether `newId` still names an
               -- object: the graveyard move above re-mints from the rolled-back
@@ -6617,10 +6657,12 @@ removing removal oid move = do
 -- battlefield (CR 614.12), a copy and its entry controller included. `batch` is
 -- runEntry's and `sources` the board `loop` gathers the entry's rows from; the
 -- subject joins `batch`, since it is not yet there to offer its own
--- rows (Containment Priest's ruling of 2021-03-19).
-divertEntry :: Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Zone.Zone -> ObjectId.ObjectId -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent)
-divertEntry sources batch from oid =
-  applyReplacementsIn Settle.none sources (Set.insert oid batch) Set.empty (Mint.enteringFrom from oid)
+-- rows (Containment Priest's ruling of 2021-03-19). The Bool is CR 701.24's
+-- shuffle, as resolveZoneChange reports it.
+divertEntry :: Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Zone.Zone -> ObjectId.ObjectId -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, Bool)
+divertEntry sources batch from oid = do
+  (redirected, _, _, _, shuffles, _, _, _) <- applyReplacementsFully Settle.none sources (Set.insert oid batch) Map.empty Set.empty (Mint.enteringFrom from oid)
+  pure (redirected, shuffles)
 
 -- CR 121.2 / 614.11a: `n` individual draws by `pid`, with `settle` run after
 -- each, so what a replacement queued in a draw's place (Forbidden Crypt's loss,

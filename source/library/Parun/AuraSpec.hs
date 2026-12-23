@@ -1177,7 +1177,7 @@ animateDeadSpec s registry = Spec.describe s "Animate Dead" $ do
   Spec.it s "CR 303.4c / 400.7: the returned creature is alice's, enchanted, at -1/-0; leaving sacrifices it" $ do
     (_, cast) <- setUp
     let entered = S.settleSba (step Stack.resolveTop cast)
-        returned = S.settleSba (step Stack.resolveTop (step (Engine.placePendingTriggers []) entered))
+        returned = S.settleSba (step Stack.resolveTop (step Engine.placePendingTriggers entered))
         creatures = named pikerName Zone.Battlefield S.bob returned
         -- FIRST, and read off every returned Piker rather than a matched one, so
         -- an Aura that fell off or a creature left in the graveyard reddens THIS.
@@ -1188,7 +1188,7 @@ animateDeadSpec s registry = Spec.describe s "Animate Dead" $ do
       (fmap (\creature -> (Projection.controllerOf creature returned, enchantedBy creature, Projection.powerOf creature returned)) creatures)
       [(Just S.alice, [Just animateName], Just 1)]
     let gone = S.settleSba (step (Foldable.traverse_ (\oid -> Event.changeZone Settle.none oid Zone.Graveyard) (Foldable.concatMap (\x -> attachedTo x returned) creatures)) returned)
-        sacrificed = S.settleSba (step Stack.resolveTop (step (Engine.placePendingTriggers []) gone))
+        sacrificed = S.settleSba (step Stack.resolveTop (step Engine.placePendingTriggers gone))
     Spec.assertEqWith
       s
       "the leaves trigger sacrifices it into bob's graveyard"

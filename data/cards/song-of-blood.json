@@ -32,7 +32,7 @@
                             "value": {
                               "power": {
                                 "type": "InSlot",
-                                "value": "milled"
+                                "value": "creatures"
                               },
                               "toughness": {
                                 "type": "Literal",
@@ -86,13 +86,38 @@
                         "type": "Literal",
                         "value": 4
                       },
-                      "tally": {
-                        "filter": {
-                          "type": "HasCardType",
-                          "value": "Creature"
-                        },
-                        "slot": "milled"
-                      }
+                      "slot": "milled"
+                    }
+                  },
+                  {
+                    "type": "BindAmount",
+                    "value": {
+                      "quantity": {
+                        "type": "Count",
+                        "value": {
+                          "aggregation": {
+                            "type": "Members"
+                          },
+                          "filter": {
+                            "type": "And",
+                            "value": [
+                              {
+                                "type": "HasCardType",
+                                "value": "Creature"
+                              },
+                              {
+                                "type": "IsInZone",
+                                "value": "Graveyard"
+                              }
+                            ]
+                          },
+                          "scope": {
+                            "type": "OverBound",
+                            "value": "milled"
+                          }
+                        }
+                      },
+                      "slot": "creatures"
                     }
                   },
                   {

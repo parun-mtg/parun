@@ -4,6 +4,7 @@ module Parun.Engine.Players where
 
 import Control.Monad ((>=>))
 import qualified Control.Monad as Monad
+import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -191,6 +192,22 @@ chooseOne chooser source promise =
           then Prompt.ChoosePlayer decider asked source offered
           else Prompt.ChooseOpponent decider asked source promise offered
    in Game.chooseAmong question chooser
+
+-- | CR 800.4g: who answers a choice other than a cost's that an object of
+-- @you@'s requires of @named@: the seat itself while it plays, else a player
+-- @you@ choose ('standIns').
+answering :: PlayerId.PlayerId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game (Maybe PlayerId.PlayerId)
+answering you source seat = State.gets (standIns you seat) >>= chooseOne you source Nothing
+
+-- | CR 800.4g: the players @you@ may choose to answer for @seat@: that seat
+-- alone while it plays; else another opponent where it was one of @you@'s (CR
+-- 801.5c's nearest where none is in range), or anyone where no opponent is
+-- left. 'Game.stillPlaying' has already dropped the seat that left.
+standIns :: PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
+standIns you seat gs =
+  let opponents = chooserOffer you gs PlayerRelation.Opponent
+      replacements = if Game.areOpponents gs you seat && not (Foldable.null opponents) then opponents else offer you gs PlayerRelation.AnyPlayer
+   in if Foldable.elem seat (Game.stillPlaying gs) then [seat] else replacements
 
 -- | The players a PlayerRef names, in PlayerId order (Together's part by part), or Nothing where the
 -- position cannot answer it. THE one reading of every PlayerRef arm; a caller

@@ -1154,7 +1154,7 @@ defaultAnswer p = case p of
   -- room, and every one of them is a room the marker may move into.
   Prompt.ChooseRoom _ _ _ candidates -> NonEmpty.head candidates
   -- CR 704.5j: every candidate is a legal thing to keep.
-  Prompt.ChooseLegend _ _ candidates -> NonEmpty.head candidates
+  Prompt.ChooseLegend _ _ candidates _ -> NonEmpty.head candidates
   -- Declining to ATTACK is not always legal -- a CR 508.1d requirement (Curse
   -- of the Nightly Hunt) can make the empty declaration the one illegal answer.
   -- Still total: Combat.declareAttackers repairs an illegal declaration to
@@ -1317,7 +1317,7 @@ defaultAnswer p = case p of
   Prompt.ChooseOpponent _ _ _ _ opponents -> NonEmpty.head opponents
   -- CR 310.9a: the head of Battle.protectorCandidates, the same filter-not-trust
   -- fallback Battle.designateProtector applies to a wrong answer.
-  Prompt.ChooseProtector _ _ _ candidates -> NonEmpty.head candidates
+  Prompt.ChooseProtector _ _ _ candidates _ -> NonEmpty.head candidates
   -- CR 102.1: every candidate is a player in the game, so the head is legal --
   -- the same filter-not-trust fallback Event's arm applies to a wrong answer.
   Prompt.ChoosePlayer _ _ _ candidates -> NonEmpty.head candidates

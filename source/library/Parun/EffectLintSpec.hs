@@ -60,8 +60,10 @@ import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.PlayerEffect as PlayerEffect.Engine
 import qualified Parun.Engine.Projection as Projection
+import qualified Parun.Engine.Projection.Rewrite as Rewrite
 import qualified Parun.Engine.Quantity as Quantity.Engine
 import qualified Parun.Engine.QuantitySlot as QuantitySlot
+import qualified Parun.Engine.Resolve.Common as Resolve.Common
 import qualified Parun.Engine.Resolve.Slots as Resolve
 import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Extra.Natural as Natural
@@ -135,6 +137,7 @@ import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Cloak as Cloak
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CombatPart as CombatPart
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Conjure as Conjure
@@ -388,6 +391,7 @@ import qualified Parun.Types.Tap as Tap
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TargetedSubject as TargetedSubject
+import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.TheseDiscard as TheseDiscard
 import qualified Parun.Types.TimesHappened as TimesHappened
 import qualified Parun.Types.TokenR as TokenR
@@ -2047,11 +2051,12 @@ effectObjectRefs effect =
           ConjureCards.Duplicate ref -> read_ [ref]
           -- A reference pick names no object at all.
           ConjureCards.Reference {} -> []
-        -- Twilight Diviner's "a copy of one of them" and I Am Never Alone's
-        -- "your commander" (CR 702.124e), asked by Resolve.Common.askingObjects.
+        -- Twilight Diviner's "a copy of one of them", I Am Never Alone's
+        -- "your commander" (CR 702.124e) and Orvar, the All-Form's "a copy of
+        -- one of those permanents", asked by Resolve.Common.askingObjects.
         Effect.CreateCopy (CreateCopy.MkCreateCopy _ original _ _ _ _ _ _) -> do
           CopyOriginal.OfObject ref <- [original]
-          pure ([CardFromAmong, ChosenAmong], ref)
+          pure ([CardFromAmong, ChosenAmong, OnePermanent], ref)
         -- Volatile Chimera's "choose a card at random", Olag, Ludevic's
         -- Hubris's "a creature card exiled with it" and Spirit of Resilience's
         -- "a card from among those cards", the original alone.
@@ -3472,11 +3477,12 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- "Any number from among them" is tested under a reveal and a move.
     let anyFromAmong = ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong group anyCard (HowMany.UpTo Nothing) Nothing Nothing Set.empty (PlayerRef.Relative PlayerRelation.You) Nothing False CardSelection.ByChoice False)
     Spec.assertEqWith s "any number from among them is allowed by a reveal and a move alone" (inert [reveals anyFromAmong, moves anyFromAmong, discardsThese anyFromAmong]) [False, False, True]
-    -- Twilight Diviner's "a copy of one of them" and I Am Never Alone's one of
-    -- two commanders are the questions a copy asks.
+    -- Twilight Diviner's "a copy of one of them", I Am Never Alone's one of
+    -- two commanders and Orvar, the All-Form's "one of those permanents" are
+    -- the questions a copy asks.
     let tokenCopies ref = Effect.CreateCopy (CreateCopy.MkCreateCopy (Quantity.Type.Literal 1) (CopyOriginal.OfObject ref) EntryRiders.defaultValue Nothing [] (PlayerRef.Relative PlayerRelation.You) False Nothing)
         oneOfYours = ObjectRef.OneAmong CardSelection.ByChoice (ObjectRef.EachCard anyCard)
-    Spec.assertEqWith s "a copy allows one card from among them, one chosen among, and no other chosen arm" (inert (fmap tokenCopies [inGraveyard, inHand, fromAmong, atRandom, anyFromAmong, oneOfYours])) [True, True, False, True, True, False]
+    Spec.assertEqWith s "a copy allows one card from among them, one chosen among, one permanent, and no other chosen arm" (inert (fmap tokenCopies [inGraveyard, inHand, fromAmong, atRandom, anyFromAmong, oneOfYours, onePermanent, anyNumber])) [True, True, False, True, True, False, False, True]
     -- An exact count other than one: a move's test (Split the Party) and an
     -- untap's (Mist of Stagnation) reach it.
     let exactlyTwo = ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents anyCard (PlayerRef.Relative PlayerRelation.You) (HowMany.Exactly (Quantity.Type.Literal 2)) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty)
@@ -4341,6 +4347,18 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         dryadSearch = Foldable.concatMap (Foldable.concatMap (Maybe.mapMaybe searchOf . CardSpec.surveyedResolutionEffects) . snd) (filter isDryad pool)
     Spec.assertBool s (Foldable.all (\search -> doctored search {Search.destination = SearchDestination.Battlefield} && doctored search {Search.outsideTheGame = True} && doctored search {Search.under = Just (EntryController.Stated Nothing)} && doctored search {Search.under = Just (EntryController.Instructed (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))} && not (doctored search {Search.under = Nothing}) && Search.under search == target) dryadSearch && not (Foldable.null dryadSearch)) "the lint sees a doctored Yavimaya Dryad"
     Spec.assertEqWith s "a search's controller rides a tapped battlefield destination" (fmap (S.nameOf . Printing.card) offenders) []
+  -- Unprinted: a search of a library "and/or" another place whose own shuffle
+  -- is unconditional. The search arm reads Search.andOr as the printed "If you
+  -- search your library this way, shuffle" (CR 101.2).
+  Spec.it s "every and/or search of a library that shuffles prints the shuffle's condition" $ do
+    let conditional effect = case effect of
+          Effect.Search search -> Search.andOr search && Set.member Zone.Library (Search.zones search) && Resolve.Common.shufflesAfter (Search.destination search)
+          _ -> False
+        subjects = filter (Foldable.any (Foldable.any conditional . CardSpec.surveyedResolutionEffects) . snd) pool
+        printed = Text.isInfixOf (Text.pack "f you search your library this way, shuffle")
+        states = Foldable.any (Foldable.any printed . Face.oracleText) . Card.Type.faces . Printing.card . fst
+    Spec.assertBool s (not (Foldable.null subjects)) "the pool has an and/or search to lint"
+    Spec.assertEqWith s "each says it shuffles only if the library was searched" (fmap (S.nameOf . Printing.card . fst) (filter (not . states) subjects)) []
   Spec.it s "no Create names an instructed player in its entry rider" $ do
     let offends effect = case effect of
           Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _) -> EntryRiders.under riders /= EntryRiders.under EntryRiders.defaultValue && EntryRiders.under riders /= EntryController.Stated Nothing
@@ -5570,6 +5588,30 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "an arrival window is read in every position"
       (fmap (fmap (tallyWindowOffends . CardSpec.survey) . scopePlantings . Scope.InHistory . EventShape.CardArrivedIn . CardArrivedIn.MkCardArrivedIn Zone.Battlefield Set.empty) [WhichTurn.ThisTurn, WhichTurn.ThisGame])
       [[False, False, False], [True, True, True]]
+  -- CR 612.1, swept over the pool. See ownHistoryOffends.
+  Spec.it s "CR 612.1 no activated ability counting its own history holds a changeable word" $ do
+    let offenders = fmap fst (filter (Foldable.any ownHistoryOffends . snd) pool)
+    Spec.assertEqWith s "no text change reaches an activated ability that reads its own history" (fmap (S.nameOf . Printing.card) offenders) []
+  -- The REJECTING direction: planted abilities differing in one thing each.
+  Spec.it s "the lint itself catches a changeable word beside an activated ability's own history" $ do
+    let resolved = Quantity.Type.TimesHappened (TimesHappened.MkTimesHappened (Happening.ToAbility AbilityAct.Resolved) WhichTurn.ThisTurn)
+        tapped = Quantity.Type.TimesHappened (TimesHappened.MkTimesHappened Happening.BecameTapped WhichTurn.ThisTurn)
+        counting criterion = Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.You))) criterion Aggregation.Members)
+        planted history criterion =
+          (CardSpec.vanillaFace "Planted" CardSpec.instantLine)
+            { Face.activatedAbilities =
+                [ CardSpec.oneEffectActivated
+                    (CardSpec.costOf [])
+                    (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Arithmetic (Arithmetic.Plus (Plus.MkPlus history (counting criterion)))) Nothing Nothing Nothing))
+                ]
+            }
+        elf = Filter.Type.HasSubtype Subtype.Type.Elf
+        green = Filter.Type.HasColor Color.Green
+    Spec.assertEqWith
+      s
+      "rejected for a creature type and a colour, accepted without the word or without the history"
+      (fmap (ownHistoryOffends . CardSpec.survey) [planted resolved elf, planted resolved green, planted resolved (Filter.Type.And []), planted tapped elf])
+      [True, True, False, False]
   -- CR 110.2a, swept over the pool. See putterOffends.
   Spec.it s "CR 110.2a no card reads a putter outside an entry rewrite or an arrival look-back" $ do
     let offenders = fmap fst (filter (Foldable.any putterOffends . snd) pool)
@@ -5968,6 +6010,26 @@ tallyWindowOffends card =
         Quantity.Type.TimesHappened times -> TimesHappened.turn times /= (if Foldable.elem (TimesHappened.happening times) [Happening.Mutated, Happening.CastFromCommandZone] then WhichTurn.ThisGame else WhichTurn.ThisTurn)
         _ -> False
    in quantityOffends card || writesScope arrivalOffends card
+
+-- Unprinted: an activated ability that reads how often it resolved or was
+-- activated, or what it rolled, this turn, in text holding a colour or subtype
+-- word (data/cards/, 2026-12-23: Ashling the Pilgrim, Dragon
+-- Whelp, Free-Range Chicken and the rest hold none).
+-- Parun.Engine.Game.sameAbility compares such an ability as it stood, so a text
+-- change (CR 612.1) between two resolutions would start its count again.
+ownHistoryOffends :: CardSpec.Surveyed -> Bool
+ownHistoryOffends card =
+  let readsHistory = writesQuantity ["TimesHappened", "RollTotalsThisTurn"] $ \quantity -> case quantity of
+        Quantity.Type.TimesHappened times -> case TimesHappened.happening times of
+          Happening.ToAbility _ -> True
+          _ -> False
+        Quantity.Type.RollTotalsThisTurn _ -> True
+        _ -> False
+      swaps everything = zip everything (drop 1 everything <> take 1 everything)
+      changes = swaps (fmap TextWord.ColorWord [minBound .. maxBound]) <> swaps (fmap TextWord.SubtypeWord [minBound .. maxBound])
+      changeable ability = Foldable.any (\swap -> Rewrite.rewriteActivatedAbility [swap] ability /= ability) changes
+      alone ability = CardSpec.survey ((CardSpec.vanillaFace "Alone" CardSpec.instantLine) {Face.activatedAbilities = [ability]})
+   in readsHistory card && Foldable.any (\ability -> readsHistory (alone ability) && changeable ability) (Face.activatedAbilities (CardSpec.surveyedFace card))
 
 -- Unprinted: Holder.Putter read anywhere but an entry rewrite (Land
 -- Equilibrium), during whose entry loop Scratch.enteringPutters holds it, or

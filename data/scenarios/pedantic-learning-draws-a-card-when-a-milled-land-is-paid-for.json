@@ -33,10 +33,13 @@
             "card": "Island"
           },
           {
+            "card": "Wastes"
+          },
+          {
             "card": "Island"
           }
         ],
-        "manaPool": "UU",
+        "manaPool": "UUU",
         "name": "alice"
       },
       {
@@ -74,8 +77,8 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.2 / 118.12a: Pedantic Learning's land-from-library trigger draws a card if its controller pays {1}",
-  "note": "Thought Scour mills Forest and Swamp (one batch, one trigger), draws the third card, and the paid trigger draws the fourth.",
+  "description": "CR 603.2c / 118.12a: Pedantic Learning triggers for each land milled at once, each trigger drawing a card if its controller pays {1}",
+  "note": "Thought Scour mills Forest and Swamp (two triggers) and draws the third card; the two paid triggers draw the fourth and fifth.",
   "timeline": [
     {
       "do": {
@@ -87,6 +90,34 @@
         }
       },
       "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "OrderTriggers": [
+          "$pl",
+          "$pl"
+        ]
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseToPay": {
+          "decision": "Pays"
+        }
+      },
+      "player": "alice",
+      "source": "Pedantic Learning",
       "step": "PrecombatMain",
       "turn": 1
     },
@@ -130,6 +161,19 @@
       "check": {
         "Count": {
           "card": "Mountain",
+          "count": 1,
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Island",
           "count": 1,
           "player": "alice",
           "zone": "Hand"

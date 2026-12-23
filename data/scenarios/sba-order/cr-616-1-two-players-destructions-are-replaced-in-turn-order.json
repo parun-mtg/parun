@@ -1,0 +1,112 @@
+{
+  "board": {
+    "active": "bob",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "War Mammoth",
+            "damage": 9,
+            "label": "am"
+          },
+          {
+            "attached": "am",
+            "card": "Hyena Umbra",
+            "label": "ah"
+          },
+          {
+            "attached": "am",
+            "card": "Lion Umbra",
+            "label": "al"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "War Mammoth",
+            "damage": 9,
+            "label": "bm"
+          },
+          {
+            "attached": "bm",
+            "card": "Hyena Umbra",
+            "label": "bh"
+          },
+          {
+            "attached": "bm",
+            "card": "Lion Umbra",
+            "label": "bl"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 616.1, 704.5g: two players each choosing what replaces a destruction choose in APNAP order",
+  "final": [
+    {
+      "Count": {
+        "card": "War Mammoth",
+        "count": 1,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    },
+    {
+      "Count": {
+        "card": "War Mammoth",
+        "count": 1,
+        "player": "bob",
+        "zone": "Battlefield"
+      }
+    }
+  ],
+  "note": "Each War Mammoth has lethal damage and two umbra armors (CR 702.89a). Alice's is the older object and it is bob's turn.",
+  "timeline": [
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseReplacement",
+          "with": 0
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseReplacement",
+          "with": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            [
+              "bob",
+              "ChooseReplacement"
+            ],
+            [
+              "alice",
+              "ChooseReplacement"
+            ]
+          ],
+          "of": "Asked"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

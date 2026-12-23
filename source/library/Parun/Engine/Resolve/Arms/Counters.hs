@@ -63,6 +63,7 @@ import qualified Parun.Engine.MoveDuration as MoveDuration
 import qualified Parun.Engine.Phasing as Phasing
 import qualified Parun.Engine.Planechase as Planechase
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
+import qualified Parun.Engine.Players as Players
 import qualified Parun.Engine.Populate as Populate
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
@@ -120,6 +121,7 @@ import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.Expiry as Expiry.Type
 import qualified Parun.Types.ExtraTurn as ExtraTurn
+import qualified Parun.Types.ExtraTurnPlacement as ExtraTurnPlacement
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
 import qualified Parun.Types.GainControl as GainControl
@@ -516,7 +518,10 @@ chooseCardName resolving source controller legal (ChooseCardName.MkChooseCardNam
   -- reference, the registry the interpreter holds (CR 108.1,
   -- Parun.Interpreter.lookingUpCards), so a card the host loads no file for is
   -- one randomness cannot name. Discord's scenarios prove the draw.
-  let ask made chooser = do
+  --
+  -- CR 800.4g: another player names a card for one who has left.
+  let ask made named = Players.answering controller source named >>= maybe (pure made) (askSeat made)
+      askSeat made chooser = do
         g <- State.get
         picked <- case (selection, confined) of
           (CardSelection.ByChoice, Nothing) -> fmap Just (Game.choose (Prompt.ChooseCardName (Decide.deciderFor chooser g) chooser source restriction made) >>= Game.lookUpChosenName)
@@ -1850,7 +1855,9 @@ gainPlayerCounters resolving source controller legal gain = do
   gs <- State.get
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
-      recipients = Slots.playerRefPlayers legal resolving source controller gs (PlayerCounters.player gain)
+      -- In APNAP order (CR 616.1): the scenario
+      -- cr-616-1-two-players-poison-counters-are-replaced-in-turn-order proves it.
+      recipients = Replacement.bySeat gs Just (Slots.playerRefPlayers legal resolving source controller gs (PlayerCounters.player gain))
   -- CR 122 / 107.14: the amount is read per recipient off the one pre-effect
   -- `gs`, then CR 122.6's funnel, a placement per recipient holding every
   -- kind (CR 608.2f), in one batch, so a counter-scaling replacement gets its
@@ -2092,8 +2099,10 @@ bindLeaders resolving source controller legal (BindLeaders.MkBindLeaders among m
 -- The tapper is the player the instruction tells to tap (CR 608.2c), Power
 -- Sink's "they"; the power-sink scenario against Icewrought Sentry proves it.
 --
--- Implementation-defined: a tapper naming nobody, or several, credits the
--- controller.
+-- A tapper who has left the game credits the controller
+-- (docs/decisions/whether-another-player-may-choose-a-departed-players-tap.md).
+--
+-- Implementation-defined: so does a tapper naming nobody, or several.
 tap :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Tap.Tap -> Game.Type.Game ()
 tap resolving source controller legal (Tap.MkTap ref mTapped mTapper) = do
   gs <- State.get
@@ -2237,7 +2246,8 @@ meld settle resolving source controller legal (Meld.MkMeld ref resultCard riders
   -- Event.meld is the whole of CR 701.42a, gate included: it refuses (CR
   -- 701.42b, or a CR 101.2 "can't enter") by writing nothing, which is CR
   -- 701.42c's "they stay in their current zone" -- the cards are wherever the exile left them, and this
-  -- resolution simply had no effect. Nothing is bound and no slot is filled: no
+  -- resolution simply had no effect. A redirect (CR 614.6) moves the cards
+  -- itself, and answers no permanent either. Nothing is bound and no slot is filled: no
   -- printing names the melded permanent later in its own instruction list.
   --
   -- CR 508.4's rider, read ONCE off the pre-meld board (CR 608.2h), the Create
@@ -2353,8 +2363,7 @@ endTurn runDamageRewriteEffect runReplacementEffects runSubgame = do
   --
   -- In Grand Melee, the stack and turn of Time Stop's own marker
   -- (docs/decisions/which-stack-and-turn-a-resolving-grand-melee-object-names.md).
-  onStack <- State.gets (TurnRegisters.stack . GameState.turn)
-  Foldable.traverse_ Common.exileOrCease onStack
+  Common.exileStack
   -- CR 725.1c: check state-based actions, granting no priority and putting no
   -- triggered ability on the stack -- so Parun.Engine.Sba's own pass and not
   -- Engine.performSettle, which places triggers. (Engine is unreachable from
@@ -2462,8 +2471,7 @@ endCombatPhase runDamageRewriteEffect runReplacementEffects runSubgame = do
       -- Shared with the arm above down to the CR 400.7 detail that leaves
       -- finishSpell a no-op afterwards. In Grand Melee, its own marker's stack
       -- (docs/decisions/which-stack-and-turn-a-resolving-grand-melee-object-names.md).
-      onStack <- State.gets (TurnRegisters.stack . GameState.turn)
-      Foldable.traverse_ Common.exileOrCease onStack
+      Common.exileStack
       -- CR 725.2c: check state-based actions, granting no priority and putting
       -- no triggered ability on the stack. To a fixpoint on CR 704.3's
       -- authority, as above.
@@ -2607,6 +2615,8 @@ takeExtraTurnArm resolving source controller legal takeExtraTurn = do
   let push g pid =
         let (stamp, g1) = Game.freshTimestamp g
             entry = ExtraTurn.MkExtraTurn {ExtraTurn.taker = pid, ExtraTurn.source = source, ExtraTurn.skipped = TakeExtraTurn.skips takeExtraTurn, ExtraTurn.createdAt = stamp}
-         in g1 {GameState.extraTurns = entry : GameState.extraTurns g1}
+         in case TakeExtraTurn.after takeExtraTurn of
+              ExtraTurnPlacement.ThisTurn -> g1 {GameState.extraTurns = entry : GameState.extraTurns g1}
+              ExtraTurnPlacement.TakersNextTurn -> g1 {GameState.awaitingExtraTurns = entry : GameState.awaitingExtraTurns g1}
       pushRound g = Foldable.foldl' push g takers
   State.modify' (\g -> Foldable.foldl' (\acc _ -> pushRound acc) g [1 .. turns])

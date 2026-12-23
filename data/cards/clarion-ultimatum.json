@@ -81,7 +81,11 @@
                       },
                       "slot": "chosen"
                     }
-                  },
+                  }
+                ]
+              },
+              {
+                "effects": [
                   {
                     "type": "ForEach",
                     "value": {
@@ -126,7 +130,14 @@
                       },
                       "slot": "permanent"
                     }
-                  },
+                  }
+                ],
+                "optionality": {
+                  "type": "Optional"
+                }
+              },
+              {
+                "effects": [
                   {
                     "type": "MoveToZone",
                     "value": {

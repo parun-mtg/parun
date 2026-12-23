@@ -179,22 +179,6 @@
     {
       "do": {
         "Answer": {
-          "prompt": "Shuffle",
-          "with": [
-            "$artisan",
-            "$memnite",
-            "$wurm",
-            "$sandbar"
-          ]
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Answer": {
           "prompt": "ChooseCardFromAmong",
           "with": "Hill Giant"
         }

@@ -7,12 +7,13 @@ import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
+import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
-import qualified Parun.Engine.EntryRestriction as EntryRestriction
 import qualified Parun.Engine.Event.Carry as Carry
 import qualified Parun.Engine.Event.Core as Core
 import qualified Parun.Engine.Event.Leave as Leave
+import qualified Parun.Engine.Event.Library as Library
 import qualified Parun.Engine.Event.Merge as Merge
 import qualified Parun.Engine.Event.Mint as Mint
 import qualified Parun.Engine.Event.Record as Record
@@ -20,8 +21,10 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Visibility as Visibility
 import qualified Parun.Types.Card as Card.Type
+import qualified Parun.Types.CarryOver as CarryOver
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.ComponentCard as ComponentCard
+import qualified Parun.Types.EntryRefusal as EntryRefusal
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
@@ -39,6 +42,7 @@ import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.Sight as Sight
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.StickerPlacement as StickerPlacement
+import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
@@ -46,7 +50,8 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 -- CR 701.42a: meld these cards -- "put them onto the battlefield with their back
 -- faces up and combined. The resulting permanent is a single object represented by
 -- two cards". Answers the id the melded permanent arrived under, or Nothing where
--- CR 701.42b refuses, which by CR 701.42c leaves every card in the zone it is in.
+-- CR 701.42b refuses, which by CR 701.42c leaves every card in the zone it is in,
+-- and where a redirect takes the entry (CR 614.6).
 --
 -- Here rather than beside Parun.Engine.Resolve's opcode arm for placeObject's and
 -- runEntry's sake: this is a battlefield ENTRY, so it mints an object, writes a
@@ -60,8 +65,8 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 -- The EXILE is not here and is not the caller's either: rule 701.42a is only the
 -- putting-onto-the-battlefield, and Hanweir Battlements' "exile them, then meld
 -- them" is an ordinary earlier instruction. That separation is what makes CR
--- 701.42c's Graf Rats example come out right with no rollback -- a refusal below
--- does nothing at all, so the cards stay wherever that instruction left them.
+-- 701.42c's Graf Rats example come out right with no rollback -- CR 701.42b's
+-- refusal does nothing at all, so the cards stay wherever that instruction left them.
 --
 -- CR 713.6 ("those cards enter the battlefield as a single permanent with their
 -- back faces up") is why runEntry runs: the entry replacement loop of rule 616.1
@@ -161,25 +166,38 @@ meld settle controller victims resultCard tapState = do
       -- an entry replacement against the continuous effects that already apply to
       -- the permanent.
       Foldable.traverse_ (\component -> Carry.perpetuate (fst component) (Seq.singleton newId)) melding
-      -- CR 101.2 / 614.17d: a "can't enter" effect (Bad Wolf Bay's chaos) is
-      -- read off the permanent as it would exist on the battlefield, entering
-      -- from `origin`, so it is asked here, after everything that applies to it
-      -- has been written. On a refusal nothing has happened: the state rolls
-      -- back to before the meld and both cards stay where they are (CR
-      -- 701.42c). data/scenarios/planechase's Bad Wolf Bay meld scenario
-      -- proves it.
-      refused <- State.gets (EntryRestriction.prohibited newId origin)
-      if refused
-        then Nothing <$ State.put gs
-        else do
-          -- CR 713.6 / CR 616.1: ONE permanent enters, so ONE entry loop, with no
-          -- simultaneously-entering sibling to exclude. createTokens' order exactly:
-          -- the object is materialized first, because CR 614.12 asks for the
-          -- characteristics it would have on the battlefield. The answer is dropped:
-          -- only EntryRewrite.PayToEnter and an ExileFromGraveyard carrying
-          -- `orGraveyard` refuse an entry, and a melded permanent's rows are its meld
-          -- result's, none of which prints either.
-          Monad.void (Core.runEntry settle Nothing Nothing Set.empty newId)
+      -- CR 713.6 / CR 616.1: ONE permanent enters, so ONE entry loop, with no
+      -- simultaneously-entering sibling to exclude. createTokens' order exactly:
+      -- the object is materialized first, because CR 614.12 asks for the
+      -- characteristics it would have on the battlefield. `origin` is the zone
+      -- its cards enter from, which the entry prohibitions and the zone-change
+      -- redirects read.
+      refusal <- Core.runEntry settle (Just origin) Nothing Set.empty newId
+      case refusal of
+        -- CR 614.6: a redirect (Containment Priest, Don't Blink) takes the
+        -- entry, so the permanent never existed and each card goes where the
+        -- redirect says, as one event. A one-use row the entry loop spent first
+        -- stays spent, Carry.unenter's reading. The cr-614-6 scenarios under
+        -- data/scenarios/meld prove it, the Mystic Reflection one the use.
+        Just (EntryRefusal.Diverted zone end shuffles) -> do
+          State.modify' $ \g ->
+            gs
+              { GameState.stored = (GameState.stored gs) {StoredEffects.replacements = StoredEffects.replacements (GameState.stored g)},
+                GameState.scratch = (GameState.scratch gs) {Scratch.heldUses = Scratch.heldUses (GameState.scratch g)}
+              }
+          asOf <- State.get
+          Record.simultaneously . Foldable.for_ melding $ \(oid, _) ->
+            Core.changeZoneAttaching settle (Just asOf) Set.empty oid zone end Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty
+          Monad.when shuffles (Library.shuffleForEntry owner)
+          pure Nothing
+        -- CR 101.2 / 614.17d: a "can't enter" effect (Bad Wolf Bay's chaos)
+        -- names the permanent as it would exist, so nothing has happened and
+        -- both cards stay where they are (CR 701.42c).
+        -- data/scenarios/planechase's Bad Wolf Bay meld scenario proves it. The
+        -- other refusals are rows an entrant prints on itself, and no meld
+        -- result prints one.
+        Just _ -> Nothing <$ State.put gs
+        Nothing -> do
           -- CR 603.6a's enters-the-battlefield triggers scan this, and it is recorded
           -- after the entry loop so the snapshot describes a settled permanent --
           -- recordMintedArrival's reasons, one zone over. `from` is where the cards were,

@@ -172,6 +172,11 @@ grantingSlot = SlotName.MkSlotName (Text.pack "thatGrantingPermanent")
 thatMuchSlot :: SlotName.SlotName
 thatMuchSlot = SlotName.MkSlotName (Text.pack "thatMuch")
 
+-- | The slot naming what the source was attached to as its ability triggered
+-- ("that creature" after "enchanted creature's controller").
+hostSlot :: SlotName.SlotName
+hostSlot = SlotName.MkSlotName (Text.pack "thatHost")
+
 -- | A number as digits ("3 damage", "4 life"), X, a power of X ("2ˣ"), or
 -- the amount a trigger event carried ("that much damage").
 amount :: Quantity.Quantity -> [Text.Text]
@@ -333,6 +338,7 @@ measure m = case m of
   Measure.UnlockedDoors -> []
   Measure.LockedDoors -> []
   Measure.ModesChosen -> []
+  Measure.TargetCount -> []
   Measure.ActivatedAbilityCount -> []
   Measure.TotalKeywordValue KeywordFamily.Toxic -> [Text.pack "total toxic value"]
   Measure.TotalKeywordValue _ -> []

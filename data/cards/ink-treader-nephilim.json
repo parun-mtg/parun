@@ -82,6 +82,34 @@
               }
             }
           },
+          "intervening": {
+            "type": "Compares",
+            "value": {
+              "comparison": "AtLeast",
+              "measured": {
+                "type": "Count",
+                "value": {
+                  "aggregation": {
+                    "type": "Members"
+                  },
+                  "filter": {
+                    "type": "TargetsOnlyOne",
+                    "value": {
+                      "type": "IsSource"
+                    }
+                  },
+                  "scope": {
+                    "type": "OverBound",
+                    "value": "thatSpell"
+                  }
+                }
+              },
+              "threshold": {
+                "type": "Literal",
+                "value": 1
+              }
+            }
+          },
           "modal": {
             "modes": [
               {
@@ -91,14 +119,6 @@
                       {
                         "type": "CopyStackObject",
                         "value": {
-                          "copier": {
-                            "type": "HolderOfBound",
-                            "value": {
-                              "holder": "Controller",
-                              "hop": "Itself",
-                              "slot": "thatSpell"
-                            }
-                          },
                           "ref": {
                             "type": "InSlot",
                             "value": "thatSpell"

@@ -168,6 +168,15 @@ optionName naming view reply = case reply of
       Just target <- Protocol.field "target" reply,
       Just amount <- Protocol.field "amount" reply >>= Protocol.naturalOf ->
         Text.concat [objectName view source, Text.pack (" deals " <> show amount <> " damage to "), recipientName naming view target]
+    -- What an earlier player answered a state-based action (CR 101.4b,
+    -- Parun.Types.CheckAnswer).
+    | Just kept <- Protocol.field "kept" reply -> Text.pack "keeps " <> objectName view kept
+    | Just battle <- Protocol.field "battle" reply,
+      Just protector <- Protocol.field "protector" reply ->
+        Text.concat [playerName naming protector, Text.pack " to protect ", objectName view battle]
+    | Just commander <- Protocol.field "commander" reply,
+      Just decision <- Protocol.field "decision" reply ->
+        objectName view commander <> Text.pack (if decision == R.Text (Text.pack "Returns") then " to the command zone" else " stays where it is")
     -- A counter's kind, a mana type, or another tagged value by its tag.
     | Just kind <- decoded (Codec.CounterKind.codec Codec.Keyword.codec) reply -> Wording.counterName kind <> Text.pack " counter"
     | Just mana <- decoded Codec.ManaType.codec reply -> Text.pack "{" <> Wording.manaType mana <> Text.pack "}"

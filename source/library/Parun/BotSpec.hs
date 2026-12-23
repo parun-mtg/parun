@@ -619,12 +619,12 @@ spec s registry = Spec.describe s "Bot" $ do
     Spec.assertEqWith s "halves" (drawn (Prompt.ChooseHalf decider S.alice oid names)) (every names)
     let anchors = fmap Text.pack ("Khans" :| ["Dragons"])
     Spec.assertEqWith s "words" (drawn (Prompt.ChooseWord decider S.alice oid anchors)) (every anchors)
-    Spec.assertEqWith s "legends" (drawn (Prompt.ChooseLegend decider S.alice objects)) (every objects)
+    Spec.assertEqWith s "legends" (drawn (Prompt.ChooseLegend decider S.alice objects Seq.empty)) (every objects)
     Spec.assertEqWith s "name positions" (drawn (Prompt.ChooseNamePosition decider S.alice oid (0 :| [1, 2]))) (Set.fromList [0, 1, 2])
     Spec.assertEqWith s "opponents" (drawn (Prompt.ChooseOpponent decider S.alice oid Nothing players)) (every players)
     Spec.assertEqWith s "permissions" (drawn (Prompt.ChoosePlayPermission decider S.alice oid permissions)) (every permissions)
     Spec.assertEqWith s "players" (drawn (Prompt.ChoosePlayer decider S.alice oid players)) (every players)
-    Spec.assertEqWith s "protectors" (drawn (Prompt.ChooseProtector decider S.alice oid players)) (every players)
+    Spec.assertEqWith s "protectors" (drawn (Prompt.ChooseProtector decider S.alice oid players Seq.empty)) (every players)
     Spec.assertEqWith s "reduced costs" (drawn (Prompt.ChooseReducedCost decider S.alice oid totals)) (every totals)
     Spec.assertEqWith s "hybrid halves" (drawn (Prompt.ChooseHybridHalf decider S.alice oid (ManaSymbol.MonocoloredHybrid (ManaType.Colored Color.Black)) halves)) (every halves)
     Spec.assertEqWith s "ring-bearers" (drawn (Prompt.ChooseRingBearer decider S.alice objects)) (every objects)
@@ -759,7 +759,7 @@ spec s registry = Spec.describe s "Bot" $ do
     Spec.assertEqWith s "mutate sides" (drawn (Prompt.ChooseMutateSide decider S.alice oid (ObjectId.MkObjectId 8))) (Set.fromList [MutateSide.Over, MutateSide.Under])
     Spec.assertEqWith s "library ends" (drawn (Prompt.ChooseLibraryEnd decider S.alice oid 0)) ends
     Spec.assertEqWith s "clashes" (drawn (Prompt.ChooseClash decider S.alice oid (ObjectId.MkObjectId 8) ((S.alice, ObjectId.MkObjectId 8) :| []) Seq.empty)) ends
-    Spec.assertEqWith s "commanders" (drawn (Prompt.ReturnCommander decider S.alice oid)) (Set.fromList [CommandZoneDecision.Leaves, CommandZoneDecision.Returns])
+    Spec.assertEqWith s "commanders" (drawn (Prompt.ReturnCommander decider S.alice oid Seq.empty)) (Set.fromList [CommandZoneDecision.Leaves, CommandZoneDecision.Returns])
     Spec.assertEqWith s "land or nonland" (drawn (Prompt.ChooseLandOrNonland decider S.alice oid)) (Set.fromList [Nothing, Just LandOrNonland.Land, Just LandOrNonland.Nonland])
     Spec.assertEqWith s "limited kicks" (kicks (Just 3)) (Set.fromList (fmap KickerDecision.Pays [0 .. 3]))
     Spec.assertEqWith s "unlimited kicks" (kicks Nothing) (Set.fromList (fmap KickerDecision.Pays [0, 1]))

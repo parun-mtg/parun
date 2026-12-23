@@ -752,12 +752,13 @@ targetingAdmitted context atEvent gs you c t =
     && Foldable.all (\f -> not (Foldable.any (maybe False (\view -> Filter.matches context view f) . Projection.viewWithLastKnownAnywhere atEvent) (BecameTarget.changedBy t))) (BecomesTargetedTrigger.exceptChangedBy c)
     && (BecameTarget.chosen t || not (BecomesTargetedTrigger.chosenOnly c))
 
--- CR 601.2c: the first event this turn that made this recipient a target of a
--- spell or ability the condition admits; Nothing for none.
+-- CR 601.2c: the first event this turn that made this player or object a target
+-- of a spell or ability the condition admits, whichever of "any target" and
+-- "target permanent" named it; Nothing for none.
 firstTargetingOf :: Filter.Context -> GameState.GameState -> GameState.GameState -> PlayerId.PlayerId -> BecomesTargetedTrigger.BecomesTargetedTrigger -> Recipient.Recipient -> Maybe BecameTarget.BecameTarget
 firstTargetingOf context atEvent gs you c targeted =
   Foldable.find
-    (\t -> BecameTarget.targeted t == targeted && targetingAdmitted context atEvent gs you c t)
+    (\t -> Recipient.sameReferent (BecameTarget.targeted t) targeted && targetingAdmitted context atEvent gs you c t)
     ( do
         GameEvent.BecameTarget t <- Foldable.toList (fmap LoggedEvent.event (Turn.eventsThisTurn gs))
         pure t
@@ -864,10 +865,14 @@ leaves bindings context before gs bearer you t event =
       -- projects nothing) or stopped being a creature is none. Its scenarios
       -- under data/scenarios prove it.
       --
-      -- Unprinted: a Fortification's or an Aura's leaves trigger asking after
-      -- its host, whose host need not be a creature (CR 301.6, 303.4b);
-      -- Parun.FilterPositionLintSpec's "CR 301.5a no card but an Equipment
-      -- asks IsHostOfSource of a leaving permanent" keeps it out of card data.
+      -- An Aura that says "enchanted creature" names no other host either
+      -- (Vampiric Embrace).
+      --
+      -- Unprinted: a leaves trigger asking after a host that need not be a
+      -- creature, a Fortification's or a wider Aura's (CR 301.6, 303.4b);
+      -- Parun.FilterPositionLintSpec's "CR 301.5a / 303.4b no card asks
+      -- IsHostOfSource of a leaving permanent unless its host is a creature"
+      -- keeps it out of card data.
       lookedBack = maybe context (\filed -> context {Filter.sourceAttachedTo = Monad.mfilter (\host -> Projection.isCreatureOf host filed) (Game.hostWithLastKnown bearer filed)}) before
       watched departed = case LeavesTrigger.permanent t of
         LeavingPermanent.Self -> departed == bearer
@@ -1002,18 +1007,30 @@ leavesZone before board atEvent gs bearer you admitsTurn t event =
 -- it its own move, and `Not IsSource` (Planar Void's "another") cannot exclude
 -- it, CR 400.7 having minted the arrival a fresh id.
 --
+-- "For the first time each turn" narrows the EVENT (Parun.Types.TriggerFrequency):
+-- the turn's first arrival in the zones and of the card the trigger names,
+-- whether or not the bearer was there to see it. Scenario
+-- crawling-sensation-makes-no-insect-when-a-land-card-hit-the-graveyard-before-it-entered
+-- proves it.
+--
 -- Batching is not read here, `leaves`' reason.
-putIntoZone :: Filter.Context -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> Maybe GameState.GameState -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> (PutIntoZoneTrigger.PutIntoZoneTrigger -> Bool) -> PutIntoZoneTrigger.PutIntoZoneTrigger -> GameEvent.GameEvent -> Bool
-putIntoZone context board atEvent before gs bearer you admitsTurn t event =
+putIntoZone :: Filter.Context -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> Maybe GameState.GameState -> [LoggedEvent.LoggedEvent] -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> (PutIntoZoneTrigger.PutIntoZoneTrigger -> Bool) -> PutIntoZoneTrigger.PutIntoZoneTrigger -> GameEvent.GameEvent -> Bool
+putIntoZone context board atEvent before groupEvents gs bearer you admitsTurn t event =
   let origins = PutIntoZoneTrigger.from t
-      admits revealed duringResolution zc =
+      reaches duringResolution zc =
         ZoneChange.to zc == PutIntoZoneTrigger.to t
           && (Set.null origins || Set.member (ZoneChange.from zc) origins)
           && (duringResolution || not (PutIntoZoneTrigger.duringResolution t))
+          && names (ZoneChange.object zc)
+      names arrived = case PutIntoZoneTrigger.card t of
+        ActingPermanent.Self -> arrived == bearer
+        ActingPermanent.Matching f -> maybe False (\view -> Filter.matches context view f) (Projection.viewWithLastKnown arrived gs arrived)
+      admits revealed duringResolution zc =
+        reaches duringResolution zc
           && admitsTurn t
           && entryTriggers gs you bearer zc
           && dyingTriggers zc
-          && watched revealed zc
+          && witnessed revealed zc
       -- Hushbringer's ruling on "from anywhere": no look-back, so the silencer
       -- is read after the death, and the dying card's own such ability fires.
       dyingTriggers zc
@@ -1021,17 +1038,22 @@ putIntoZone context board atEvent before gs bearer you admitsTurn t event =
         | otherwise = case PutIntoZoneTrigger.card t of
             ActingPermanent.Self -> True
             ActingPermanent.Matching _ -> deathTriggers (Just atEvent) before you bearer zc
-      watched revealed zc = case PutIntoZoneTrigger.card t of
-        ActingPermanent.Self -> ZoneChange.object zc == bearer
-        ActingPermanent.Matching f ->
+      witnessed revealed zc = case PutIntoZoneTrigger.card t of
+        ActingPermanent.Self -> True
+        ActingPermanent.Matching _ ->
           (standsThrough board atEvent bearer || revealed)
             && (putIntoZoneLooksBack t || ZoneChange.departed zc /= bearer)
-            && let arrived = ZoneChange.object zc
-                in maybe False (\view -> Filter.matches context view f) (Projection.viewWithLastKnown arrived gs arrived)
-   in case event of
+      arrives logged = case logged of
+        GameEvent.Moved m -> reaches (Moved.duringResolution m) (Moved.change m)
+        GameEvent.CardArrived zc -> reaches False zc
+        _ -> False
+      admitted = case event of
         GameEvent.Moved m -> admits (Moved.seenLeaving m) (Moved.duringResolution m) (Moved.change m)
         GameEvent.CardArrived zc -> admits True False zc
         _ -> False
+   in admitted && case PutIntoZoneTrigger.frequency t of
+        TriggerFrequency.EveryTime -> True
+        TriggerFrequency.FirstTimeEachTurn -> firstThisTurn arrives groupEvents event atEvent
 
 -- CR 603.10 / 113.6p: did the bearer stand through the event -- on the board
 -- immediately after it, or in the command zone of `atEvent`, the game filed
@@ -1499,7 +1521,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- psychic-frog-draws-for-a-creature-planeswalker-its-combat-damage-killed.
         TriggerCondition.DealsDamage watched -> case event of
           GameEvent.DamageDealt ev ->
-            damageBy (Filter.withDealtTargets (ProjectionView.viewOfRecipient (Event.Binding.postEventView board atEvent gs) gs) ev) (DamageTrigger.actor watched) (DamageEvent.source ev)
+            damageBy (Filter.withDealtTargets (Count.viewOfRecipient (Event.Binding.postEventView board atEvent gs) gs) ev) (DamageTrigger.actor watched) (DamageEvent.source ev)
               && dealtTo watched ev
               -- "For the first time each turn" (Stensia) narrows the EVENT
               -- (Parun.Types.TriggerFrequency;
@@ -1765,7 +1787,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
             && maybe True (Condition.holds (Projection.viewWithLastKnownAnywhere atEvent) bearerContext atEvent bearer) (BlockTrigger.while t)
         TriggerCondition.Leaves t -> leaves bindings bearerContext beforeEvent gs bearer you t event
         TriggerCondition.LeavesZone t -> leavesZone beforeEvent board atEvent gs bearer you (admitsTurn . LeavesZoneTrigger.scope) t event
-        TriggerCondition.PutIntoZone t -> putIntoZone bearerContext board atEvent beforeEvent gs bearer you (admitsTurn . PutIntoZoneTrigger.scope) t event
+        TriggerCondition.PutIntoZone t -> putIntoZone bearerContext board atEvent beforeEvent groupEvents gs bearer you (admitsTurn . PutIntoZoneTrigger.scope) t event
         -- CR 603.2c's batch reading of DealsDamage's damage to a player (Pia Nalaar,
         -- Chief Mechanic's "whenever ONE OR MORE artifact creatures you control deal
         -- combat damage to a player"), delegated because which

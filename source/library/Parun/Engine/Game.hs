@@ -148,6 +148,7 @@ import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.StackObjectKind as StackObjectKind
+import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Types.Status as Status
 import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.StickerContent as StickerContent
@@ -648,11 +649,13 @@ blankScratch =
       Scratch.thrownBeside = Seq.empty,
       Scratch.rerolling = Set.empty,
       Scratch.pendingShuffles = Seq.empty,
+      Scratch.openSearches = Seq.empty,
       Scratch.activating = [],
       Scratch.casting = [],
       Scratch.replacementAcquisitions = Map.empty,
       Scratch.substituting = Map.empty,
-      Scratch.spentReplacements = Set.empty
+      Scratch.spentReplacements = Set.empty,
+      Scratch.bracketsAroundReplacement = 0
     }
 
 -- The history of a game nothing has happened in yet.
@@ -794,10 +797,10 @@ permute xs order =
 -- Every other prompt site already elides its prompt when the answer is forced,
 -- so only the branch that genuinely asks reaches this.
 --
--- Two prompts come through here and yet offer no optional action, since the
--- rules require the order they ask for (CR 603.3b, 613.7m): they restart only
--- Bookkeeping.sinceQuestion, so a loop asking nothing else is still a draw, at
--- a higher limit.
+-- Three prompts come through here and yet offer no optional action, since the
+-- rules require the order they ask for (CR 603.3b, 613.7m, 401.4): they restart
+-- only Bookkeeping.sinceQuestion, so a loop asking nothing else is still a draw,
+-- at a higher limit.
 -- docs/decisions/when-a-game-running-by-itself-is-a-mandatory-loop.md.
 --
 -- Written once the question is ANSWERED, so asking changes nothing: a replay
@@ -809,6 +812,7 @@ choose p = do
   State.modify' . overBookkeeping $ case p of
     Prompt.OrderTriggers {} -> LoopTally.restartOrdered
     Prompt.OrderTimestamps {} -> LoopTally.restartOrdered
+    Prompt.ArrangeLibraryArrivals {} -> LoopTally.restartOrdered
     _ -> LoopTally.restart
   pure answer
 
@@ -875,13 +879,15 @@ among put question candidates = case candidates of
 
 -- CR 801.16: record that an object this player controls took part in what the
 -- game is doing now (GameState.loopInvolvement). Called where a triggered
--- ability is put on the stack (Parun.Engine.Engine.placeOne), which every cycle
--- of a mandatory loop does: nothing else acts with no player choosing. That
--- call names the ability's controller and, under limited range, the
--- controllers of the continuous effects it would not have triggered without
+-- ability is put on the stack (Parun.Engine.Engine.placeOne) and where a
+-- repeated process ends a run (Parun.Engine.Departure.checkAfterRun), one of
+-- which every cycle of a mandatory loop does. The first names the ability's
+-- controller and, under limited range, the controllers of the continuous
+-- effects it would not have triggered without
 -- (Parun.Engine.Event.Trigger.loopShapers). Under limited range every recorded
 -- event names the controllers of the objects it acts on too
--- (Parun.Engine.Event.Record.involveActedOn).
+-- (Parun.Engine.Event.Record.involveActedOn), and every replacement effect
+-- applied names its controller (Parun.Engine.Event.Core.stepChosen).
 involve :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 involve pid gs = gs {GameState.loopInvolvement = Map.insert pid (Bookkeeping.nextTimestamp (GameState.bookkeeping gs)) (GameState.loopInvolvement gs)}
 
@@ -1291,9 +1297,9 @@ chosenPlayerOf oid gs = Map.lookup PlayerChoice.ChosenPlayer =<< currentChoice C
 -- 608.2h) -- choiceWithLastKnown's two halves, so a choice written is the one
 -- read back.
 recordChoice :: Chosen.Chosen a -> Acquisition.Acquisition -> (Maybe a -> Maybe a) -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-recordChoice field acquisition change oid gs = case lookupObject oid gs of
-  Just _ -> gs {GameState.objects = Map.adjust (overObjectChoices field (Map.alter change acquisition)) oid (GameState.objects gs)}
-  Nothing -> gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.lastKnown = Map.adjust (overLastKnownChoices field (Map.alter change acquisition)) oid (Snapshots.lastKnown (GameState.snapshots gs))}}
+recordChoice field acquisition change =
+  let changed = Map.alter change acquisition
+   in overLiveOrLastKnown (overObjectChoices field changed) (overLastKnownChoices field changed)
 
 -- | CR 607.2d: the choice `field` holds on `oid` for the abilities acquired as
 -- `acquisition`, put back as `before` held it: the end of a choice that was
@@ -1554,7 +1560,12 @@ withDeparted gs = do
 entryBoard :: GameState.GameState -> GameState.GameState
 entryBoard gs
   | Map.null (Scratch.enteringSubjects (GameState.scratch gs)) = gs
-  | otherwise = Maybe.fromMaybe gs (withDeparted gs)
+  | otherwise = eventBoard gs
+
+-- CR 614.4 / 615.12: the board what damage asks is judged on: withDeparted's,
+-- the live one where nothing departed.
+eventBoard :: GameState.GameState -> GameState.GameState
+eventBoard gs = Maybe.fromMaybe gs (withDeparted gs)
 
 -- CR 608.2f / 614.12: what enters beside `oid`: the `given` siblings, and
 -- inside one action (Parun.Engine.Event.Record.together) what an EARLIER call
@@ -2626,6 +2637,14 @@ liveOrLastKnown :: (Object.Object -> a) -> (LastKnown.LastKnown -> a) -> ObjectI
 liveOrLastKnown live remembered oid gs = case lookupObject oid gs of
   Just obj -> Just (live obj)
   Nothing -> fmap remembered (Map.lookup oid (Snapshots.lastKnown (GameState.snapshots gs)))
+
+-- CR 113.7a / 608.2h: liveOrLastKnown's writer -- `live` over the object while
+-- the id names one, else `remembered` over the record filed as it left, so what
+-- is written is what is read back.
+overLiveOrLastKnown :: (Object.Object -> Object.Object) -> (LastKnown.LastKnown -> LastKnown.LastKnown) -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+overLiveOrLastKnown live remembered oid gs = case lookupObject oid gs of
+  Just _ -> gs {GameState.objects = Map.adjust live oid (GameState.objects gs)}
+  Nothing -> gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.lastKnown = Map.adjust remembered oid (Snapshots.lastKnown (GameState.snapshots gs))}}
 
 -- CR 608.2h: this object's last known information, and only when the id names
 -- nothing, so a caller falls through to its live reader (liveOrLastKnown).
@@ -3752,9 +3771,9 @@ opponentsOf you gs = filter (areOpponents gs you) (stillPlaying gs)
 -- first, then each nonactive team in turn order, each team's players together.
 --
 -- A loop's choices (Parun.Engine.Resolve.Arms.Zones.forEach), draws
--- (Event.inDrawOrder), simultaneous as-enters effects (Event.orderEntries) and
--- a damage batch's CR 616.1 choices (Event.settleThreads) ask the team its
--- order instead. Parun.Engine.Damage.processDamage's life losses settle in seat
+-- (Event.inDrawOrder), simultaneous as-enters effects (Event.orderEntries), a
+-- damage batch's CR 616.1 choices (Event.settleThreads) and a state-based action
+-- check's questions (Parun.Engine.Sba.askInTurn) ask the team its order instead. Event.settleLosses' life losses settle in seat
 -- order, a choice of no one's:
 -- docs/decisions/how-teammates-life-floors-share-one-damage-event.md.
 --
@@ -4162,9 +4181,34 @@ damageInLog =
 damageBeforeThisTurn :: GameState.GameState -> Seq.Seq DamageEvent.DamageEvent
 damageBeforeThisTurn gs = foldMap (damageInLog . PastTurn.events) (History.pastTurns (GameState.history gs))
 
+-- CR 608.2i / 707.10b: do two Sources name the same ability on the stack, for an
+-- effect counting what it did earlier? The source object, the ability as printed
+-- (CR 612.1, TriggeredAbilitySource.printed) and a delayed ability's creation
+-- (CR 603.7a). Not the frozen `delayed` declarations, which another object's text
+-- can change on an object lent abilities, nor `acquisition`
+-- (docs/decisions/an-ability-copied-again-is-the-same-ability-for-counting-its-resolutions.md).
+-- The ability's name keeps two granters' grants apart (Binding.acquiredFrom, CR
+-- 113.2c). False where either is no ability. data/scenarios'
+-- necrotic-ooze-counts-ashling-s-third-resolution-after-an-unrelated-creature-dies
+-- and harvestrite-host-* text-change scenarios prove it.
+--
+-- Unprinted: an activated ability reading its own history whose text a text
+-- change could rewrite, which would need its printed form frozen here and in
+-- PastActivation; Parun.EffectLintSpec's "no activated ability counting its own
+-- history holds a changeable word" keeps it out of card data.
+sameAbility :: Source.Source -> Source.Source -> Bool
+sameAbility x y =
+  let key source = case source of
+        Source.OfAbility activated ->
+          Just (ActivatedAbilitySource.source activated, StackedAbility.Activated (ActivatedAbilitySource.ability activated), Nothing)
+        Source.OfTrigger triggered ->
+          Just (TriggeredAbilitySource.source triggered, StackedAbility.Triggered (Maybe.fromMaybe (TriggeredAbilitySource.ability triggered) (TriggeredAbilitySource.printed triggered)), TriggeredAbilitySource.createdAt triggered)
+        _ -> Nothing
+   in Maybe.isJust (key x) && key x == key y
+
 -- CR 608.2n: the ABILITY an event describes RESOLVING, if it describes one, as
--- the Source its object on the stack carried -- the source object and the
--- ability, which is the pair CR 707.10b counts by. castOf above's shape and
+-- the Source its object on the stack carried, which `sameAbility` above compares
+-- as CR 707.10b counts. castOf above's shape and
 -- placement, and its fold's twin: Parun.Engine.Quantity's TimesHappened
 -- arm counts the entries this returns against the Source of the ability being
 -- asked about.

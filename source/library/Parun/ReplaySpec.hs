@@ -1451,7 +1451,7 @@ combatReplaySpec s =
         Spec.it s "ChooseLegend round-trips through the transcript" $ do
           let a = ObjectId.MkObjectId 7
               b = ObjectId.MkObjectId 9
-              p = Prompt.ChooseLegend decider S.alice (a :| [b])
+              p = Prompt.ChooseLegend decider S.alice (a :| [b]) Seq.empty
           Spec.assertEqWith s "keeping the second round trips" (Replay.decode p (Replay.encode p b)) (Just b)
           -- Discriminating: a decode that ignored the response and returned
           -- the head would pass one leg by accident.
@@ -1461,7 +1461,7 @@ combatReplaySpec s =
           -- than getting its own ObjectId-shaped constructor. The mana-source
           -- response no longer carries a bare ObjectId, so it can no longer be
           -- the foil here.
-          let p = Prompt.ChooseLegend decider S.alice (ObjectId.MkObjectId 7 :| [ObjectId.MkObjectId 9])
+          let p = Prompt.ChooseLegend decider S.alice (ObjectId.MkObjectId 7 :| [ObjectId.MkObjectId 9]) Seq.empty
           Spec.assertEqWith s "mismatch" (Replay.decode p (Response.ChoseRingBearer (ObjectId.MkObjectId 7))) Nothing
         -- CR 701.54a: which creature a tempted player made their Ring-bearer is a
         -- decision, so it has to survive a transcript like any other.

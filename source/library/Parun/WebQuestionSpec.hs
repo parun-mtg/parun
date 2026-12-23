@@ -80,6 +80,7 @@ import qualified Parun.Types.CandidateCost as CandidateCost
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CastFromZone as CastFromZone
+import qualified Parun.Types.CheckAnswer as CheckAnswer
 import qualified Parun.Types.CoinFace as CoinFace
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Combat as Combat
@@ -379,7 +380,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
   Spec.it s "CR 903.9a / 903.9b a commander's move to the command zone asks in words, the command zone first" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
     let (commander, gs) = S.addObjectIn Zone.Graveyard bears S.alice (Setup.emptyGame S.bothPlayers)
-        prompt = Prompt.ReturnCommander (Decider.MkDecider S.alice) S.alice commander
+        prompt = Prompt.ReturnCommander (Decider.MkDecider S.alice) S.alice commander Seq.empty
         request = requestFor gs prompt
         view = Question.Web.view Wording.unnamed request Question.Web.blank
         tap label = Html.labelled (Text.pack "button") (Text.pack label) view >>= \path -> Html.handler (Text.pack "click") path view
@@ -390,6 +391,24 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (Text.isInfixOf (Text.pack "<button class=\"primary\" type=\"button\" data-pending=\"Working\x2026\">Command zone</button>") (Html.toText view)) "the command zone is the primary answer"
     Spec.assertEqWith s "returns" (decided "Command zone") (Just CommandZoneDecision.Returns)
     Spec.assertEqWith s "leaves" (decided "Don't") (Just CommandZoneDecision.Leaves)
+
+  Spec.it s "CR 101.4b a state-based action's question tells what the check's earlier ones were answered" $ do
+    bears <- S.printingOf s registry "Grizzly Bears"
+    giant <- S.printingOf s registry "Hill Giant"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let (a, g1) = S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers)
+        (b, g2) = S.addPermanent bears S.alice g1
+        (kept, g3) = S.addPermanent giant S.bob g2
+        (commander, gs) = S.addObjectIn Zone.Graveyard piker S.bob g3
+        decider = Decider.MkDecider S.alice
+        told request = Text.unpack (Html.content (Question.Web.view Wording.unnamed request Question.Web.blank))
+        tells request = fmap (\line -> List.isInfixOf line (told request))
+        legend = requestFor gs . Prompt.ChooseLegend decider S.alice (a :| [b])
+        answer = CheckAnswer.KeptLegend kept Set.empty
+    Spec.assertEqWith s (told (legend (Seq.singleton (S.bob, answer)))) (tells (legend (Seq.singleton (S.bob, answer))) ["Player 2: keeps Hill Giant"]) [True]
+    Spec.assertEqWith s "nobody asked before" (tells (legend Seq.empty) ["Earlier"]) [False]
+    Spec.assertEqWith s "a commander" (tells (requestFor gs (Prompt.ReturnCommander decider S.alice a (Seq.singleton (S.bob, CheckAnswer.AnsweredCommander commander CommandZoneDecision.Returns)))) ["Player 2: Goblin Piker", "to the command zone"]) [True, True]
+    Spec.assertEqWith s "a protector" (tells (requestFor gs (Prompt.ChooseProtector decider S.alice a (S.alice :| [S.bob]) (Seq.singleton (S.bob, CheckAnswer.ChoseProtector kept S.bob)))) ["to protect Hill Giant"]) [True]
 
   Spec.it s "CR 702.75a a card chosen from among those looked at asks for a card for its source" $ do
     bridge <- S.printingOf s registry "Mosswort Bridge"

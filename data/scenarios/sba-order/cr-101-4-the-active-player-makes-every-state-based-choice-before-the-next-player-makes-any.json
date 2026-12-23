@@ -1,0 +1,119 @@
+{
+  "description": "CR 101.4, 704.3: the active player answers for a battle before the next player answers the legend rule",
+  "note": "Each player owes one choice under a different rule; asked one rule at a time, alice's legend choice would come first.",
+  "board": {
+    "active": "bob",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Leyline of Singularity"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "a1"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "a2"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Invasion of Dominaria",
+            "label": "bbattle",
+            "counters": [
+              {
+                "key": {
+                  "type": "Defense"
+                },
+                "value": 5
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "carol",
+        "battlefield": []
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseProtector",
+          "with": "carol"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseLegend",
+            "offer": {
+              "earlier": [
+                [
+                  "bob",
+                  {
+                    "battle": "$bbattle",
+                    "protector": "carol"
+                  }
+                ]
+              ],
+              "options": [
+                "$a1",
+                "$a2"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseLegend",
+          "with": "$a1"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "check": {
+        "View": {
+          "of": "Asked",
+          "is": [
+            [
+              "bob",
+              "ChooseProtector"
+            ],
+            [
+              "alice",
+              "ChooseLegend"
+            ]
+          ]
+        }
+      }
+    }
+  ]
+}

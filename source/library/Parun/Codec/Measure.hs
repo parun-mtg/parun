@@ -26,6 +26,7 @@ arms =
     Arm.nullary "UnlockedDoors" Measure.UnlockedDoors,
     Arm.nullary "LockedDoors" Measure.LockedDoors,
     Arm.nullary "ModesChosen" Measure.ModesChosen,
+    Arm.nullary "TargetCount" Measure.TargetCount,
     Arm.nullary "ActivatedAbilityCount" Measure.ActivatedAbilityCount,
     Arm.payload "TotalKeywordValue" KeywordFamily.codec Measure.TotalKeywordValue (\x -> case x of Measure.TotalKeywordValue y -> Just y; _ -> Nothing),
     Arm.nullary "CastOrdinal" Measure.CastOrdinal
@@ -45,6 +46,7 @@ tagOf x = case x of
   Measure.UnlockedDoors -> "UnlockedDoors"
   Measure.LockedDoors -> "LockedDoors"
   Measure.ModesChosen -> "ModesChosen"
+  Measure.TargetCount -> "TargetCount"
   Measure.ActivatedAbilityCount -> "ActivatedAbilityCount"
   Measure.TotalKeywordValue {} -> "TotalKeywordValue"
   Measure.CastOrdinal -> "CastOrdinal"

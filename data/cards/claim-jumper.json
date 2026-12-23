@@ -82,11 +82,12 @@
                       {
                         "type": "Search",
                         "value": {
-                          "destination": "BattlefieldTapped",
+                          "destination": "Stay",
                           "filter": {
                             "type": "HasSubtype",
                             "value": "Plains"
                           },
+                          "librarySlot": "searched",
                           "owner": {
                             "type": "Relative",
                             "value": "You"
@@ -98,7 +99,21 @@
                           "searcher": {
                             "type": "Relative",
                             "value": "You"
-                          }
+                          },
+                          "slot": "found"
+                        }
+                      },
+                      {
+                        "type": "MoveToZone",
+                        "value": {
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "found"
+                          },
+                          "riders": {
+                            "tapped": "Tapped"
+                          },
+                          "zone": "Battlefield"
                         }
                       }
                     ],
@@ -149,11 +164,12 @@
                       {
                         "type": "Search",
                         "value": {
-                          "destination": "BattlefieldTapped",
+                          "destination": "Stay",
                           "filter": {
                             "type": "HasSubtype",
                             "value": "Plains"
                           },
+                          "librarySlot": "searched",
                           "owner": {
                             "type": "Relative",
                             "value": "You"
@@ -165,13 +181,38 @@
                           "searcher": {
                             "type": "Relative",
                             "value": "You"
-                          }
+                          },
+                          "slot": "repeated"
+                        }
+                      },
+                      {
+                        "type": "MoveToZone",
+                        "value": {
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "repeated"
+                          },
+                          "riders": {
+                            "tapped": "Tapped"
+                          },
+                          "zone": "Battlefield"
                         }
                       }
                     ],
                     "optionality": {
                       "type": "Optional"
                     }
+                  },
+                  {
+                    "effects": [
+                      {
+                        "type": "Shuffle",
+                        "value": {
+                          "type": "InSlot",
+                          "value": "searched"
+                        }
+                      }
+                    ]
                   }
                 ]
               }

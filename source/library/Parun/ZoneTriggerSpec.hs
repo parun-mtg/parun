@@ -284,7 +284,7 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 -- all, so nothing here is ever asked; Parun.EventTriggerSpec's Synthetic Singular
 -- Cure is where the question is.
 gathered :: GameState.GameState -> [PendingTrigger.PendingTrigger]
-gathered gs = fst (fst (S.runPureWith S.identityAnswer gs (Event.gatherTriggers Nothing (Event.unscannedGrouped gs) [] gs)))
+gathered gs = fst (fst (S.runPureWith S.identityAnswer gs (Event.gatherTriggers Nothing (Event.unscannedGrouped gs) gs)))
 
 -- CR 113.6k: "A trigger condition that can't trigger from the battlefield
 -- functions in all zones it can trigger from." Narcomoeba's "When this card is
@@ -1868,7 +1868,8 @@ representativeEvents cond =
                     AbilityTriggered.controller = S.alice,
                     AbilityTriggered.ability = bareAbility (TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind CounterKind.Lore)) (CounterMotion.Put PlayerRelation.AnyPlayer) CounterHolder.Self (Just 3) CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))),
                     AbilityTriggered.stackObject = Nothing,
-                    AbilityTriggered.causers = Map.fromList [(TriggeringMove.Attacking, Set.singleton departed), (TriggeringMove.Entering, Set.singleton departed)]
+                    AbilityTriggered.causers = Map.fromList [(TriggeringMove.Attacking, Set.singleton departed), (TriggeringMove.Entering, Set.singleton departed)],
+                    AbilityTriggered.printed = Nothing
                   }
               triggering = GameEvent.AbilityTriggered record {AbilityTriggered.stackObject = Just (ObjectId.MkObjectId 9)}
            in one $ case AbilityWatch.ability watcher of
@@ -2107,6 +2108,8 @@ everyTriggerCondition =
     TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Graveyard) {PutIntoZoneTrigger.card = ActingPermanent.Matching Filter.Type.IsSource, PutIntoZoneTrigger.from = Set.fromList [Zone.Library, Zone.Hand]},
     TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Library) {PutIntoZoneTrigger.card = ActingPermanent.Matching Filter.Type.IsSource, PutIntoZoneTrigger.batching = Batching.OneOrMore},
     TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Exile) {PutIntoZoneTrigger.card = ActingPermanent.Matching Filter.Type.IsSource, PutIntoZoneTrigger.from = Set.fromList [Zone.Graveyard, Zone.Battlefield], PutIntoZoneTrigger.batching = Batching.OneOrMore},
+    -- Crawling Sensation's first time each turn, which reads the turn's arrivals.
+    TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Graveyard) {PutIntoZoneTrigger.card = ActingPermanent.Matching Filter.Type.IsSource, PutIntoZoneTrigger.batching = Batching.OneOrMore, PutIntoZoneTrigger.frequency = TriggerFrequency.FirstTimeEachTurn},
     TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self),
     TriggerCondition.Leaves LeavesTrigger.defaultValue,
     TriggerCondition.Leaves LeavesTrigger.defaultValue {LeavesTrigger.destinations = Set.singleton (OwnedZone.MkOwnedZone Zone.Graveyard PlayerRelation.You)},

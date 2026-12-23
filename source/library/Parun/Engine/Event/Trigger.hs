@@ -37,6 +37,7 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.Plane as Plane
+import qualified Parun.Engine.PlayerDesignation as PlayerDesignation
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
@@ -82,6 +83,7 @@ import qualified Parun.Types.BlockTrigger as BlockTrigger
 import qualified Parun.Types.BlocksDeclared as BlocksDeclared
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CardAbilities as CardAbilities
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.ChoseSecretly as ChoseSecretly
 import qualified Parun.Types.ClassLevelChange as ClassLevelChange
@@ -171,6 +173,7 @@ import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
 import qualified Parun.Types.Saddling as Saddling
+import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SecretChoice as SecretChoice
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
@@ -216,9 +219,15 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 -- since the projection this walks is the same one the controller walk needs.
 --
 -- Projected ONCE for the whole board rather than per permanent, Projection.project
--- rerunning the whole-board gather fold on every call.
+-- rerunning the whole-board gather fold on every call. Twice where the event
+-- earned a player a designation, which CR 702.131d and CR 702.195c apply first.
 battlefieldCandidates :: GameState.GameState -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)
-battlefieldCandidates gs = battlefieldCandidatesGiven Map.empty (Projection.controlGrants gs) gs
+battlefieldCandidates gs =
+  let pcs = Projection.projectAll gs
+      sampled board = battlefieldCandidatesGiven board (Projection.controlGrants gs)
+   in case PlayerDesignation.owing pcs gs of
+        Nothing -> sampled pcs gs
+        Just designated -> sampled (Projection.projectAll designated) designated
 
 -- The same sample over a board and grant list the caller already took of that
 -- same `gs`. An empty board (Snapshot.onDemand's) is projected here whole, and
@@ -616,8 +625,9 @@ resampleEntry oid gs = case Game.entryGroup oid gs of
 -- CR 603.4: file `gs` as the board after every unscanned event that has none
 -- yet (Snapshots.boardAfterEvent). Called where an event is over with whatever
 -- else its instruction or action does: as each instruction of a resolution
--- finishes (CR 608.2c, Resolve.applyEffectWith), as each draw, manifest and
--- cloak of a sequence finishes (CR 121.2, 701.40e, 701.58e), before what an
+-- finishes (CR 608.2c, Resolve.applyEffectWith), as each draw, manifest, cloak
+-- and card moved "until" of a sequence finishes (CR 121.2, 701.40e, 701.58e;
+-- Resolve.Arms.Zones.moveToZone), before what an
 -- event's "until" returns or phases in (CR 610.3, MoveDuration.returnDue; CR
 -- 610.4, Phasing.phaseInDue), as each part of a cost is paid
 -- (CR 601.2h, Cost.payInOrder), as each spell is cast (CR 601.2i,
@@ -630,14 +640,70 @@ resampleEntry oid gs = case Game.entryGroup oid gs of
 -- The open-group exemption is a regression fence: filing the open group too
 -- leaves the suite green, no pool card reading an intervening "if" off a
 -- multi-instruction CR 608.2f group.
+--
+-- Each of those moments is also one a CR 603.8 state trigger can be armed at,
+-- so the board is held for those too (`holdBoard`).
 fileBoards :: GameState.GameState -> GameState.GameState
-fileBoards gs =
+fileBoards = fileBoardsAfter . holdBoard
+
+-- `fileBoards`' CR 603.4 half.
+fileBoardsAfter :: GameState.GameState -> GameState.GameState
+fileBoardsAfter gs =
   let filed = Snapshots.boardAfterEvent (GameState.snapshots gs)
       open group = Bookkeeping.eventGroupDepth (GameState.bookkeeping gs) > 0 && group == Bookkeeping.nextEventGroup (GameState.bookkeeping gs)
       unfiled = Seq.takeWhileR (\logged -> Map.notMember (LoggedEvent.group logged) filed) (Seq.drop (Natural.toIntSaturating (TurnRegisters.scannedThrough (GameState.turn gs))) (TurnRegisters.events (GameState.turn gs)))
       groups = filter (not . open) (fmap LoggedEvent.group (Foldable.toList unfiled))
-      board = gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.boardAfterEvent = Map.empty, Snapshots.boardBeforeEvent = Map.empty, Snapshots.boardAtControlSample = Nothing}}
+      board = withoutFiledBoards gs
    in if Foldable.null groups then gs else gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.boardAfterEvent = Foldable.foldl' (\m group -> Map.insert group board m) filed groups}}
+
+-- CR 603.8: keep `gs` for the next scan (Snapshots.heldBoards) if a state
+-- trigger is armed on it that no board held already accounts for: "as soon as
+-- the game state matches", even for a moment within a resolution.
+-- data/scenarios/between-instructions' cr-603-8-* scenarios prove it.
+--
+-- Not while an event is open (CR 608.2f), but for the check around a lost
+-- game's replacement (Scratch.bracketsAroundReplacement), nor while a
+-- permanent's as-enters effects run (CR 614.12): neither board ever stands.
+-- Fences: no scenario arms a state trigger on either.
+holdBoard :: GameState.GameState -> GameState.GameState
+holdBoard gs =
+  let held = Snapshots.heldBoards (GameState.snapshots gs)
+      board = withoutFiledBoards gs
+      armed boards = case reverse boards of
+        [] -> 0
+        latest : earlier -> Foldable.length (stateTriggersAcross Nothing (reverse earlier) latest)
+      partway = Bookkeeping.eventGroupDepth (GameState.bookkeeping gs) > Scratch.bracketsAroundReplacement (GameState.scratch gs) || not (Map.null (Scratch.enteringSubjects (GameState.scratch gs)))
+   in if partway || not (mayBearStateTrigger gs) || armed (held <> [board]) <= armed held
+        then gs
+        else gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.heldBoards = held <> [board]}}
+
+-- Could any object bear a CR 603.8 state trigger? holdBoard's gate, read
+-- without projecting the board: the abilities each object that could have one
+-- starts from, and whatever grants one. A superset of what `stateTriggersOn`
+-- arms: a lend, a full text and an exchanged text box are taken to bring one,
+-- since what they bring is on another object, which may have left. The scenarios
+-- data/scenarios/between-instructions/cr-603-8-cloudshift-on-the-only-other-creature-costs-a-*
+-- prove the three.
+mayBearStateTrigger :: GameState.GameState -> Bool
+mayBearStateTrigger gs =
+  let states ability = case TriggeredAbility.condition ability of
+        TriggerCondition.StateIs _ -> True
+        _ -> False
+      -- A merged permanent has its other components' abilities too (CR 702.140e).
+      merged oid = maybe False (not . Seq.null . Game.componentsOf . Object.source) (Game.lookupObject oid gs)
+      brings m = case m of
+        Modification.GainCardAbilities lend -> CardAbilities.triggered lend
+        Modification.HasFullText _ -> True
+        Modification.ExchangeTextBoxes -> True
+        _ -> Projection.grantsAbilityWhere (\g -> case g of GrantedAbility.Triggered ability -> states ability; _ -> False) m
+      bears oid = merged oid || Foldable.any (Foldable.any states . Face.triggeredAbilities) (Projection.abilityFaceOfId oid gs)
+   in Foldable.any bears (GameState.battlefield gs)
+        || Foldable.any bears (GameState.command gs)
+        || Projection.grantInForce brings gs
+
+-- A board to file or hold, which carries none of its own.
+withoutFiledBoards :: GameState.GameState -> GameState.GameState
+withoutFiledBoards gs = gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.boardAfterEvent = Map.empty, Snapshots.boardBeforeEvent = Map.empty, Snapshots.boardAtControlSample = Nothing, Snapshots.heldBoards = []}}
 
 -- The zone change an event describes, if it is one.
 movedOf :: GameEvent.GameEvent -> Maybe ZoneChange.ZoneChange
@@ -1370,8 +1436,8 @@ batchScoped matches condition = case condition of
   -- at that arity by Parun.Engine.Combat, so EachOccurrence leaves it alone.
   -- OneOrMore is CR 603.2c's batch over CREATURES, "one or more creatures you
   -- control become blocked" (Neyith of the Dire Hunt): one trigger for the
-  -- declaration's whole Parun.Types.EventGroup, which Combat.declareBlockers
-  -- brackets. data/scenarios/card-trigger/'s
+  -- whole Parun.Types.EventGroup of a combat's declarations, which
+  -- Combat.declareBlockers brackets, or of one effect's blocks. data/scenarios/card-trigger/'s
   -- neyith-of-the-dire-hunt-draws-once-for-two-blocked-attackers is the proof.
   TriggerCondition.Blocks t -> BlockTrigger.batching t == Batching.OneOrMore
   -- CR 603.2c: OneOrMore names a whole CR 608.2f / 704.3 batch, which
@@ -1475,6 +1541,28 @@ bearerRecord gs oid ability =
     (Map.keysSet (Slots.triggeredAbilitySlots ability))
     (maybe (foldMap LastKnown.record (Game.lastKnownOf oid gs)) Object.bindings (Game.lookupObject oid gs))
 
+-- CR 608.2k: what the bearer was attached to on `at`, the board its condition
+-- was read against, under Binding.attachedHost for an ability that reads it:
+-- Aggression's "that creature" stays the one the Aura was on as it triggered
+-- (its 2006-10-15 ruling).
+-- data/scenarios/aggression-moved-in-response-still-destroys-the-creature-it-was-on.json
+-- proves it. Bound unread it would be an object the ability refers to
+-- (arrivalsIfRead). `delayed` is the declarations its arms name.
+hostIfRead :: Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> GameState.GameState -> ObjectId.ObjectId -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Map.Map SlotName.SlotName Binding.Type.Binding
+hostIfRead delayed at bearer ability =
+  if maybe True (Set.member Binding.attachedHost) (slotsRead delayed ability)
+    then maybe Map.empty (\host -> Binding.setAttachedHost host Map.empty) (Game.hostWithLastKnown bearer at)
+    else Map.empty
+
+-- The slots an ability reads, those of the delayed abilities it arms included
+-- (CR 603.7c), or Nothing where the slot walk cannot tell the whole of the
+-- reads (Slots.deferredSlots).
+slotsRead :: Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Maybe (Set.Set SlotName.SlotName)
+slotsRead delayed ability =
+  let declared = Binding.delayedAsRead (TriggeredAbility.name ability) delayed
+      deferred = fmap Set.unions (traverse (Slots.deferredSlots declared) (Modal.allEffects (TriggeredAbility.modal ability)))
+   in fmap (Set.union (Map.keysSet (Slots.triggeredAbilitySlots ability))) deferred
+
 -- CR 609.7a: a Leaves trigger's CR 400.7e new objects, Binding.became and the
 -- Attached form's Binding.departedCard, kept only where the ability reads them.
 -- Rancor's and Journey to Eternity's "return it" refer to that card; Doomed
@@ -1513,13 +1601,10 @@ arrivalsIfRead delayed ability =
       bindsArrival condition =
         let slots = Set.union (Event.Binding.eventBindingSlots condition) (Event.Binding.eventBindingSlotsSometimes condition)
          in Foldable.any (\slot -> Set.member slot slots) arrivals
-      declared = Binding.delayedAsRead (TriggeredAbility.name ability) delayed
-      deferred = fmap Set.unions (traverse (Slots.deferredSlots declared) (Modal.allEffects (TriggeredAbility.modal ability)))
-   in case deferred of
-        Just armed
+   in case slotsRead delayed ability of
+        Just named
           | unnamed (TriggeredAbility.condition ability) ->
-              let named = Set.union armed (Map.keysSet (Slots.triggeredAbilitySlots ability))
-               in \bindings -> Foldable.foldr Map.delete bindings (filter (\x -> Set.notMember x named) arrivals)
+              \bindings -> Foldable.foldr Map.delete bindings (filter (\x -> Set.notMember x named) arrivals)
         _ -> id
 
 -- CR 805.4d: the players a step beginning triggers this ability once each for,
@@ -2633,6 +2718,12 @@ eventTriggersGiven scope standing events gs =
                   Set.member oid (GameState.battlefield before) ->
                     Maybe.fromMaybe sampled (Projection.controllerOf oid before)
               _ -> sampled
+            -- CR 603.10: the board before the event for a look-back condition,
+            -- the one after it for any other.
+            readAgainst cond =
+              Maybe.fromMaybe
+                (Match.gameAfter (LoggedEvent.group logged) gs)
+                (Monad.guard (looksBack cond) *> Map.lookup (LoggedEvent.group logged) (Snapshots.boardBeforeEvent (GameState.snapshots gs)))
             -- The bearer's own slot environment, so a condition naming a slot
             -- (a Bound TriggerCondition.ControlChanges) is read the same way here as it
             -- is for a CR 603.7 delayed entry. Empty for a bearer that has since
@@ -2668,7 +2759,7 @@ eventTriggersGiven scope standing events gs =
             -- CR 400.7d: an ability of a permanent may read what costs were
             -- paid for the spell it was, so the bearer's record rides on every
             -- ability it triggers, as what it devoured does (bearerRecord).
-            pend (cond, ab) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) (controllerFor cond) ab (Map.unions [bearerRecord gs oid ab, arrivalsIfRead (delayedAsTriggered board oid gs) ab (Event.Binding.eventBindingsOver board (Match.gameAfter (LoggedEvent.group logged) gs) gs (Map.lookup oid becameInGraveyard) becameInPublicZone oid (controllerFor cond) cond event)]) Nothing (Just (logged :| [])) (EventGroup.next (LoggedEvent.group logged)) (copiesIn (fmap snd abilities) ab) (delayedAsTriggered board oid gs) Nothing
+            pend (cond, ab) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) (controllerFor cond) ab (Map.unions [bearerRecord gs oid ab, arrivalsIfRead (delayedAsTriggered board oid gs) ab (Event.Binding.eventBindingsOver board (Match.gameAfter (LoggedEvent.group logged) gs) gs (Map.lookup oid becameInGraveyard) becameInPublicZone oid (controllerFor cond) cond event), hostIfRead (delayedAsTriggered board oid gs) (readAgainst cond) oid ab]) Nothing (Just (logged :| [])) (EventGroup.next (LoggedEvent.group logged)) (copiesIn (fmap snd abilities) ab) (delayedAsTriggered board oid gs) Nothing
             -- CR 603.2d: a permanent entering may make an ability of a
             -- permanent trigger additional times (Yarok, the Desecrated),
             -- whichever side of the move its condition names
@@ -3149,7 +3240,7 @@ conditionPutsSelfInto condition zone = case condition of
   TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger DiscardSubject.Self way _ _)
     | way /= DiscardWay.ExiledForMadness -> zone == Zone.Graveyard
   -- CR 603.6's arrival forms, whatever the origin or CR 608.2n's cause.
-  TriggerCondition.PutIntoZone (PutIntoZoneTrigger.MkPutIntoZoneTrigger ActingPermanent.Self _ to _ _ _) -> zone == to
+  TriggerCondition.PutIntoZone (PutIntoZoneTrigger.MkPutIntoZoneTrigger ActingPermanent.Self _ to _ _ _ _) -> zone == to
   TriggerCondition.AnyOf conditions -> Foldable.any (\x -> conditionPutsSelfInto x zone) conditions
   TriggerCondition.CausedBy narrowed -> conditionPutsSelfInto (CausedBy.condition narrowed) zone
   _ -> False
@@ -3614,11 +3705,16 @@ stateTriggersOn given gs =
         let isInstance sid = case Game.lookupObject sid gs of
               -- The SOURCE and the ABILITY, rather than the whole record: CR
               -- 603.7a's creation moment also rides on that arm, and an instance
-              -- of this ability is an instance of it however it got here.
+              -- of this ability is an instance of it however it got here. As
+              -- printed, a text change leaving it the same ability (CR 612.1):
+              -- data/scenarios'
+              -- dandan-s-ability-on-the-stack-is-not-doubled-by-a-text-change and
+              -- dandan-s-ability-triggered-under-one-text-change-is-not-doubled-by-another
+              -- prove it.
               Just obj
                 | Source.OfTrigger triggered <- Object.source obj ->
                     TriggeredAbilitySource.source triggered == srcId
-                      && TriggeredAbilitySource.ability triggered == ab
+                      && Maybe.fromMaybe (TriggeredAbilitySource.ability triggered) (TriggeredAbilitySource.printed triggered) == Projection.printedTriggeredAbility srcId gs ab
                       && Foldable.all (\x -> Map.lookup Binding.became (Object.bindings obj) == Just (Binding.toObject x)) watched
               _ -> False
          in Foldable.length (filter isInstance (Game.allStacks gs))
@@ -3810,9 +3906,9 @@ stateTriggersOn given gs =
             -- instancesOnStack describes, written without ever needing an Ord on
             -- a triggered ability.
             armed (before, live) = 1 + Foldable.length (filter (live ==) before) > uncurry (instancesOnStack oid) live
-            -- CR 400.7d, the event scan's stamp above on this road too. A
-            -- fence: no state trigger in data/cards/ reads the record.
-            pend (ab, watched) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) ctrl ab (maybe id Binding.setBecame watched (bearerRecord gs oid ab)) Nothing Nothing (Bookkeeping.nextEventGroup (GameState.bookkeeping gs)) (copiesIn abilities ab) (Projection.delayedSnapshotOf oid gs) Nothing
+            -- CR 400.7d and 608.2k, the event scan's stamps above on this road
+            -- too. A fence: no state trigger in data/cards/ reads either.
+            pend (ab, watched) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) ctrl ab (maybe id Binding.setBecame watched (Map.union (bearerRecord gs oid ab) (hostIfRead (Projection.delayedSnapshotOf oid gs) gs oid ab))) Nothing Nothing (Bookkeeping.nextEventGroup (GameState.bookkeeping gs)) (copiesIn abilities ab) (Projection.delayedSnapshotOf oid gs) Nothing
             -- CR 603.2d: a state trigger triggers additional times like any other,
             -- on a permanent; CR 603.8 holds each back while any is on the stack.
             instances ab = if Set.member oid (GameState.battlefield gs) then 1 + PlayerEffect.additionalTriggers ctrl oid ab gs else 1
@@ -3828,29 +3924,36 @@ stateTriggersOn given gs =
         then []
         else Foldable.concatMap onBattlefield (Set.toAscList (GameState.battlefield gs)) <> Foldable.concatMap inCommand (Set.toAscList (GameState.command gs))
 
--- CR 603.8 across one settle: a state trigger triggers "as soon as the game
--- state matches", so one armed on any of `boards` (Engine.settlePasses') has
--- triggered although a later state-based action check made its condition false,
+-- CR 603.8: a state trigger triggers "as soon as the game state matches", so
+-- one armed on any board held since triggers were last placed (`holdBoard`) has
+-- triggered although a later action or state-based action check made its
+-- condition false,
 -- and is gathered off the board it was armed on, CR 603.4's check with it. Each
--- earlier board adds only the instances of a source's ability, for one watched
--- object (`became`, as stateTriggersOn arms them), beyond what the later
+-- later board adds only the instances of a source's ability, for one watched
+-- object (`became`, as stateTriggersOn arms them), beyond what the earlier
 -- readings already hold: an instance armed on two boards is one waiting
--- ability, CR 603.8 holding it back until it has left the stack. The live
--- reading comes first and keeps its order. data/scenarios/trigger's City in a
--- Bottle scenario proves it, its Bomb Squad one for a watched object a
--- state-based action then kills, and data/scenarios/turn's Synthetic Final
--- Raising one the boards CR 725.1c's check hands on (Snapshots.heldBoards).
+-- ability, CR 603.8 holding it back until it has left the stack, and it
+-- triggered on the first, whose controller has it (CR 603.3a):
+-- data/scenarios/between-instructions/cr-603-3a-covetous-dragon-s-ability-is-its-controller-s-as-the-last-artifact-went.json
+-- proves it. data/scenarios/trigger's City in a Bottle scenario proves the
+-- held board, its Bomb Squad one for a watched object a state-based action
+-- then kills, data/scenarios/turn's Synthetic Final Raising one the boards CR
+-- 725.1c's check hands on, and
+-- data/scenarios/between-instructions' cr-603-8-* ones a board within a
+-- resolution.
 --
--- `given` is stateTriggersOn's, for `live` alone.
-stateTriggers :: Maybe Snapshot.Snapshot -> [GameState.GameState] -> GameState.GameState -> [PendingTrigger.PendingTrigger]
-stateTriggers given boards live =
+-- `given` is stateTriggersOn's, for `gs` alone.
+stateTriggers :: Maybe Snapshot.Snapshot -> GameState.GameState -> [PendingTrigger.PendingTrigger]
+stateTriggers given gs = stateTriggersAcross given (Snapshots.heldBoards (GameState.snapshots gs)) gs
+
+-- `stateTriggers` over the boards given, oldest first.
+stateTriggersAcross :: Maybe Snapshot.Snapshot -> [GameState.GameState] -> GameState.GameState -> [PendingTrigger.PendingTrigger]
+stateTriggersAcross given boards live =
   let armedOn snapshot board = Maybe.mapMaybe (asTriggered board) (stateTriggersOn snapshot board)
       key pending = (PendingTrigger.source pending, PendingTrigger.ability pending, Map.lookup Binding.became (PendingTrigger.bindings pending))
       held k = Foldable.length . filter ((== k) . key)
-      widen acc board =
-        let earlier = armedOn Nothing board
-         in acc <> fmap snd (filter (\(before, pending) -> held (key pending) before >= held (key pending) acc) (zip (List.inits earlier) earlier))
-   in Foldable.foldl' widen (armedOn given live) (reverse boards)
+      widen acc armed = acc <> fmap snd (filter (\(before, pending) -> held (key pending) before >= held (key pending) acc) (zip (List.inits armed) armed))
+   in Foldable.foldl' widen [] (fmap (armedOn Nothing) boards <> [armedOn given live])
 
 -- CR 603.7a's floor is the watermark's job, and is all an ordinary entry
 -- needs. This is the card's OWN further restriction: an ability printed "on

@@ -27,10 +27,11 @@ spec s = Spec.describe s "Parun.Codec.AbilityTriggered" $ do
             AbilityTriggered.controller = PlayerId.MkPlayerId 0,
             AbilityTriggered.ability = TriggeredAbilitySourceSpec.ability,
             AbilityTriggered.stackObject = Just (ObjectId.MkObjectId 4),
-            AbilityTriggered.causers = Map.singleton TriggeringMove.Entering (Set.singleton (ObjectId.MkObjectId 1))
+            AbilityTriggered.causers = Map.singleton TriggeringMove.Entering (Set.singleton (ObjectId.MkObjectId 1)),
+            AbilityTriggered.printed = Just TriggeredAbilitySourceSpec.ability
           }
       )
-      " {\"source\":{\"type\":\"OfObject\",\"value\":1},\"controller\":0,\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}},\"stackObject\":4,\"causers\":[{\"key\":\"Entering\",\"value\":[1]}]} "
+      " {\"source\":{\"type\":\"OfObject\",\"value\":1},\"controller\":0,\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}},\"stackObject\":4,\"causers\":[{\"key\":\"Entering\",\"value\":[1]}],\"printed\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}} "
   -- CR 726.2 / CR 702.179d: the same record for an inherent ability with no
   -- object behind it, where the controller is what tells two players' instances
   -- of the one ability apart.
@@ -43,7 +44,8 @@ spec s = Spec.describe s "Parun.Codec.AbilityTriggered" $ do
             AbilityTriggered.controller = PlayerId.MkPlayerId 1,
             AbilityTriggered.ability = TriggeredAbilitySourceSpec.ability,
             AbilityTriggered.stackObject = Nothing,
-            AbilityTriggered.causers = Map.empty
+            AbilityTriggered.causers = Map.empty,
+            AbilityTriggered.printed = Nothing
           }
       )
       " {\"source\":{\"type\":\"Sourceless\"},\"controller\":1,\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}} "

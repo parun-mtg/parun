@@ -19,6 +19,7 @@ import qualified Parun.Types.FloatingCandidate as FloatingCandidate
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LoopPick as LoopPick
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.OpenSearch as OpenSearch
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Removal as Removal
 import qualified Parun.Types.SlotName as SlotName
@@ -175,11 +176,15 @@ data Scratch = MkScratch
     -- ability activated inside that throw may choose to reroll
     -- (Parun.Engine.Resolve.Arms.Damage.rerollShownDie).
     rerolling :: !(Set.Set ObjectId.ObjectId),
-    -- | CR 608.2c / 608.2e: the libraries a search found from while an event
-    -- was open, shuffled once it closes
+    -- | CR 608.2c / 608.2e: the libraries a search found from, or a redirect
+    -- shuffled an entry into (Event.shuffleForEntry), while an event was open,
+    -- shuffled once it closes
     -- (Parun.Engine.Resolve.Common.runPendingShuffles). Empty at every priority
     -- window.
     pendingShuffles :: !(Seq.Seq PlayerId.PlayerId),
+    -- | CR 701.23h: the searches of libraries this resolution has made, each
+    -- dropped as its library is shuffled. Empty at every priority window.
+    openSearches :: !(Seq.Seq OpenSearch.OpenSearch),
     -- | CR 602.2: the activations under way, innermost first, as each will be
     -- recorded once activated (Parun.Engine.Event.Caused.activating), which
     -- Moved.whileActivating records. Empty outside one. A mana ability's is
@@ -206,6 +211,12 @@ data Scratch = MkScratch
     -- runDamageRewriteEffect), the rows that had their opportunity at the event
     -- they replace (PendingReplacementEffect.spent), which no event they make is
     -- offered (Parun.Engine.Event.Step.freshCandidates). Empty outside such a drain.
-    spentReplacements :: !(Set.Set CandidateId.CandidateId)
+    spentReplacements :: !(Set.Set CandidateId.CandidateId),
+    -- | CR 603.8 / 614.1a: how many Event.simultaneously brackets surround the
+    -- effects that replaced a loss in a state-based action check
+    -- (Parun.Engine.Sba.checkOnce), whose instructions are followed in order
+    -- within them, so Parun.Engine.Event.Trigger.holdBoard reads the board after
+    -- each. Zero outside those effects.
+    bracketsAroundReplacement :: !Natural.Natural
   }
   deriving (Eq, Ord, Show)

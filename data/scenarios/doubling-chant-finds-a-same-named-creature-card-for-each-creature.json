@@ -1,19 +1,8 @@
 {
-  "description": "CR 608.2f / 701.23a / 201.2a: Doubling Chant searches for a creature card with the same name as each creature its caster controls, then puts them all onto the battlefield and shuffles",
-  "note": "Each of Alice's two Grizzly Bears finds one Grizzly Bears card and her Hill Giant finds nothing; Llanowar Elves is no match. The found cards stay in the library until the loop is over and then enter together.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
-        "manaPool": "GGGGGG",
-        "hand": [
-          {
-            "card": "Doubling Chant",
-            "label": "chant"
-          }
-        ],
         "battlefield": [
           {
             "card": "Grizzly Bears",
@@ -26,6 +15,12 @@
           {
             "card": "Hill Giant",
             "label": "giant"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Doubling Chant",
+            "label": "chant"
           }
         ],
         "library": [
@@ -45,10 +40,11 @@
             "card": "Island",
             "label": "island"
           }
-        ]
+        ],
+        "manaPool": "GGGGGG",
+        "name": "alice"
       },
       {
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -59,25 +55,34 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 608.2f / 701.23a / 201.2a: Doubling Chant searches for a creature card with the same name as each creature its caster controls, then puts them all onto the battlefield and shuffles",
+  "note": "Each of Alice's two Grizzly Bears finds one Grizzly Bears card and her Hill Giant finds nothing; Llanowar Elves is no match. The found cards stay in the library until the loop is over and then enter together. The first card found is not offered again, the loop being one search (CR 701.23h).",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
           "object": "$chant"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": {
+        "ChooseOptional": "Exercises"
+      },
       "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "do": {
         "Answer": {
           "prompt": "OrderForEach",
@@ -87,11 +92,12 @@
             2
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
       "player": "alice",
       "refuse": {
         "Answer": {
@@ -100,12 +106,11 @@
             "$elves"
           ]
         }
-      }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "Search",
@@ -113,12 +118,25 @@
             "$lb1"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
       "player": "alice",
+      "refuse": {
+        "Answer": {
+          "prompt": "Search",
+          "with": [
+            "$lb1"
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "do": {
         "Answer": {
           "prompt": "Search",
@@ -126,34 +144,34 @@
             "$lb2"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "Search",
           "with": []
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "OrderTimestamps": [
           "Grizzly Bears#3",
           "Grizzly Bears#4"
         ]
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "Shuffle",
@@ -162,46 +180,49 @@
             "$island"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "alice",
-          "zone": "Battlefield",
           "card": "Grizzly Bears",
-          "count": 4
+          "count": 4,
+          "player": "alice",
+          "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "alice",
-          "zone": "Battlefield",
           "card": "Hill Giant",
-          "count": 1
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "alice",
-          "zone": "Library",
           "card": "Llanowar Elves",
-          "count": 1
+          "count": 1,
+          "player": "alice",
+          "zone": "Library"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

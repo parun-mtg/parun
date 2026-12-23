@@ -333,6 +333,7 @@ import qualified Parun.Types.ExilePermanents as ExilePermanents
 import qualified Parun.Types.ExileTopFromGraveyard as ExileTopFromGraveyard
 import qualified Parun.Types.ExiledToGraveyard as ExiledToGraveyard
 import qualified Parun.Types.ExploitTrigger as ExploitTrigger
+import qualified Parun.Types.ExtraTurnPlacement as ExtraTurnPlacement
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownCharacteristics as FaceDownCharacteristics
 import qualified Parun.Types.FaceDownState as FaceDownState
@@ -1091,7 +1092,7 @@ playerRefPositions =
         ("join-attack", Effect.JoinAttack (JoinAttack.MkJoinAttack (plantedRef "ja") (JoinedAttack.Alongside (plantedPlayer "ja"))), [plantedPlayer "ja"]),
         ("join-attack that player", Effect.JoinAttack (JoinAttack.MkJoinAttack (plantedRef "ja") (JoinedAttack.ThatPlayer (plantedPlayer "ja"))), [plantedPlayer "ja"]),
         ("blight", Effect.Blight (Blight.MkBlight (plantedPlayer "bl") one Nothing), [plantedPlayer "bl"]),
-        ("take-extra-turn", Effect.TakeExtraTurn TakeExtraTurn.MkTakeExtraTurn {TakeExtraTurn.player = plantedPlayer "te", TakeExtraTurn.skips = Set.empty, TakeExtraTurn.count = Quantity.Type.Literal 1}, [plantedPlayer "te"]),
+        ("take-extra-turn", Effect.TakeExtraTurn TakeExtraTurn.MkTakeExtraTurn {TakeExtraTurn.player = plantedPlayer "te", TakeExtraTurn.skips = Set.empty, TakeExtraTurn.count = Quantity.Type.Literal 1, TakeExtraTurn.after = ExtraTurnPlacement.ThisTurn}, [plantedPlayer "te"]),
         ("shuffle-into-library", Effect.ShuffleIntoLibrary (ShuffleIntoLibrary.MkShuffleIntoLibrary (Just (plantedPlayer "si")) (plantedRef "si") Nothing), [plantedPlayer "si"]),
         ("ante", Effect.Ante (Ante.MkAnte (plantedPlayer "ap") (plantedRef "ap") Nothing), [plantedPlayer "ap"]),
         ("put-sticker", Effect.PutSticker (PutSticker.MkPutSticker (plantedPlayer "pp") (plantedRef "pp") (Set.singleton StickerKind.Art) Nothing False Nothing False), [plantedPlayer "pp"]),
@@ -6728,7 +6729,7 @@ effectFilters effect = case effect of
   -- The swept ref's Filters AND the body's, the rider's shape: a nested effect
   -- list is exactly what this traversal must not stop at.
   Effect.ForEach loop@(ForEach.MkForEach ref _ _ _ _ gate _ _) -> frame SourceHostFramed (objectRefFilters ref) <> Foldable.concatMap effectFilters (Children.loopBodies loop) <> Foldable.concatMap payGateFilters (Maybe.maybeToList gate)
-  Effect.ForEachNumber (ForEachNumber.MkForEachNumber _ _ body gate) -> Foldable.concatMap effectFilters body <> Foldable.concatMap payGateFilters (Maybe.maybeToList gate)
+  Effect.ForEachNumber (ForEachNumber.MkForEachNumber _ _ body gate _) -> Foldable.concatMap effectFilters body <> Foldable.concatMap payGateFilters (Maybe.maybeToList gate)
   Effect.Repeat (Repeat.MkRepeat again body gate _ ifAgain payGate _) -> Foldable.concatMap quantityFilters (Resolve.moreTimes again) <> foldMap (frame Unframed . conditionFilters) gate <> Foldable.concatMap effectFilters (body <> ifAgain) <> Foldable.concatMap payGateFilters (Maybe.maybeToList payGate)
   Effect.RepeatIf (RepeatIf.MkRepeatIf process condition ifHolds _) -> frame RepeatGateFramed (conditionFilters condition) <> Foldable.concatMap effectFilters (process <> ifHolds)
   Effect.Heal ref -> frame SourceHostFramed (objectRefFilters ref)
@@ -7737,6 +7738,12 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
             _ -> Maybe.isJust (ForEach.payGate loop)
         holds action loop = Foldable.any (Foldable.any (action loop) . effectWithNested) (Children.loopBodies loop)
         owes loop = holds sequentialAction loop && not (ForEach.individually loop)
+        -- Every reveal a pass makes at once walks from the same library top, so
+        -- two members sharing a library find one card.
+        revealsShared loop effect = case effect of
+          Effect.Reveal reveal -> sharedLibrary loop (Reveal.ref reveal)
+          _ -> False
+        together loop = holds revealsShared loop && not (ForEach.individually loop)
         stray loop = ForEach.individually loop && not (startsWithAPlayer loop) && not (holds inSequence loop)
         cardsWith p = fmap (S.nameOf . Printing.card) (filter (anyFace (Foldable.any p . loopsOf) . Printing.card) ps)
     -- A guard, since a pool with no such loop at all would pass saying nothing
@@ -7744,6 +7751,10 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (Foldable.null (cardsWith (holds sequentialAction)))) "the pool holds a loop whose body cannot be processed simultaneously"
     Spec.assertEqWith s "CR 608.2f every such loop states it" (cardsWith owes) []
     Spec.assertEqWith s "CR 608.2f no other loop does" (cardsWith stray) []
+    -- Exempt: no player controls two members of either loop, Chaos Mutation's
+    -- targets having different controllers and each player sacrificing one
+    -- permanent to Vaevictis Asmadi.
+    Spec.assertEqWith s "CR 608.2f no loop reveals from one library for several members at once" (cardsWith together) (fmap (CardName.MkCardName . Text.pack) ["Chaos Mutation", "Vaevictis Asmadi, the Dire"])
   -- Two shapes Parun.Engine.Resolve.Arms.Zones.forEach would misread: a choice in
   -- the body of an offer several players answer, which names no one of them to
   -- make it ahead (Resolve.Effect.loopOffers), and an individually processed
@@ -8998,9 +9009,28 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (investigateMisflagged (S.combinedFace blink))) "Blink's chapters I and III, one line, are accepted"
     Spec.assertBool s (investigateMisflagged (onlyChapterOne (S.combinedFace blink))) "Blink with only chapter I flagged is rejected"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace investigateMisflagged . Printing.card) ps)) []
-  -- CR 701.16a: a ForEachNumber runs its body as one event (CR 608.2f), so
-  -- investigating several times is a Create's quantity instead, made one at a
-  -- time (docs/decisions/whether-a-token-keyword-action-performed-several-times-is-one-creation.md).
+  -- CR 608.2c / 701.34a: "proliferate X times" is X actions, and Infinite
+  -- Diversity's copies are cast one after another (CR 707.12a, 601.2), so such a
+  -- loop owes ForEachNumber.individually. Any other is one event, as Rottenmouth
+  -- Viper's ruling of 2024-07-26 has it. Expansion Algorithm unmarked and
+  -- Rottenmouth Viper marked prove the lint is not vacuous.
+  Spec.it s "CR 608.2c a ForEachNumber is individually processed exactly where its body proliferates or casts" $ do
+    ps <- S.allPrintings s corpus
+    algorithm <- S.printingOf s registry "Expansion Algorithm"
+    viper <- S.printingOf s registry "Rottenmouth Viper"
+    let inSequence effect = case effect of
+          Effect.Proliferate {} -> True
+          Effect.OfferCast {} -> True
+          _ -> False
+        loopsOf face = Maybe.mapMaybe (\effect -> case effect of Effect.ForEachNumber loop -> Just loop; _ -> Nothing) (cardResolutionEffects face)
+        offends loop = ForEachNumber.individually loop /= Foldable.any (Foldable.any inSequence . effectWithNested) (ForEachNumber.body loop)
+        flipped loop = loop {ForEachNumber.individually = not (ForEachNumber.individually loop)}
+        flippedLoops = fmap (offends . flipped) . loopsOf . S.combinedFace
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace (Foldable.any offends . loopsOf) . Printing.card) ps)) []
+    Spec.assertEqWith s "Expansion Algorithm unmarked is rejected" (flippedLoops algorithm) [True]
+    Spec.assertEqWith s "Rottenmouth Viper marked is rejected" (flippedLoops viper) [True]
+  -- CR 701.16a: investigating several times is a Create's quantity, made one at
+  -- a time, and never a loop of numbers (docs/decisions/whether-a-token-keyword-action-performed-several-times-is-one-creation.md).
   -- Thraben Inspector's own investigate put in a loop proves the lint is not
   -- vacuous.
   Spec.it s "CR 701.16a no ForEachNumber investigates" $ do
@@ -9012,7 +9042,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         looped effect = case effect of
           Effect.ForEachNumber loop -> Foldable.any (Foldable.any investigates . effectWithNested) (ForEachNumber.body loop)
           _ -> False
-        inLoop body = Effect.ForEachNumber ForEachNumber.MkForEachNumber {ForEachNumber.slot = SlotName.MkSlotName (Text.pack "number"), ForEachNumber.upTo = Quantity.Type.Literal 2, ForEachNumber.body = body, ForEachNumber.payGate = Nothing}
+        inLoop body = Effect.ForEachNumber ForEachNumber.MkForEachNumber {ForEachNumber.slot = SlotName.MkSlotName (Text.pack "number"), ForEachNumber.upTo = Quantity.Type.Literal 2, ForEachNumber.body = body, ForEachNumber.payGate = Nothing, ForEachNumber.individually = True}
         clue = filter investigates (cardResolutionEffects (S.combinedFace inspector))
     Spec.assertBool s (not (Foldable.null clue || Foldable.any looped clue)) "Thraben Inspector's investigate is accepted"
     Spec.assertBool s (looped (inLoop (Seq.fromList clue))) "and rejected in a loop"

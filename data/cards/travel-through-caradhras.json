@@ -59,7 +59,7 @@
                   {
                     "type": "Search",
                     "value": {
-                      "destination": "BattlefieldTapped",
+                      "destination": "Stay",
                       "filter": {
                         "type": "And",
                         "value": [
@@ -73,6 +73,7 @@
                           }
                         ]
                       },
+                      "librarySlot": "searched",
                       "owner": {
                         "type": "Relative",
                         "value": "You"
@@ -84,7 +85,28 @@
                       "searcher": {
                         "type": "Relative",
                         "value": "You"
-                      }
+                      },
+                      "slot": "found"
+                    }
+                  },
+                  {
+                    "type": "MoveToZone",
+                    "value": {
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "found"
+                      },
+                      "riders": {
+                        "tapped": "Tapped"
+                      },
+                      "zone": "Battlefield"
+                    }
+                  },
+                  {
+                    "type": "Shuffle",
+                    "value": {
+                      "type": "InSlot",
+                      "value": "searched"
                     }
                   }
                 ]
