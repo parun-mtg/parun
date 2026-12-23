@@ -1,0 +1,24 @@
+{
+  "description": "CR 707.10: a Twincast copy of Return to Dust wasn't cast, so it exiles only its first target, and the original both",
+  "note": "Ruling 2021-03-19: \"the copy exiles only the first target artifact or enchantment. This is because the copy wasn't cast at all.\"",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {"name": "alice", "manaPool": "WWWW", "battlefield": [{"card": "Island", "label": "i1"}, {"card": "Island", "label": "i2"}], "hand": [{"card": "Return to Dust", "label": "dust"}, {"card": "Twincast", "label": "twincast"}]},
+      {"name": "bob", "battlefield": [{"card": "Sol Ring", "label": "ring"}, {"card": "Glorious Anthem", "label": "anthem"}, {"card": "Ornithopter", "label": "thopter"}, {"card": "Bronze Sable", "label": "sable"}]}
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$dust", "targetsBySlot": {"target": ["$ring"], "other": ["$anthem"]}, "mana": [null]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$twincast", "mana": ["$i1", "$i2"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"ChooseTargets": {"target": ["$thopter"], "other": ["$sable"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Exile", "card": "Ornithopter", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Battlefield", "card": "Bronze Sable", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Exile", "card": "Sol Ring", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Exile", "card": "Glorious Anthem", "count": 1}}}
+  ]
+}

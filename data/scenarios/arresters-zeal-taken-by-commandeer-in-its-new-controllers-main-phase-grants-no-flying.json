@@ -1,0 +1,25 @@
+{
+  "description": "CR 109.5: Arrester's Zeal bob casts in alice's main phase and alice takes with Commandeer grants no flying, since its \"you\", alice, didn't cast it",
+  "note": "Commandeer's ruling (2006-07-15): \"Any instance of 'you' in that spell's text now refers to you.\"",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {"name": "alice", "battlefield": [{"card": "Hill Giant", "label": "giant"}], "hand": [{"card": "Commandeer", "label": "commandeer"}, {"card": "Brainstorm"}, {"card": "Brainstorm"}]},
+      {"name": "bob", "manaPool": "W", "battlefield": [{"card": "Grizzly Bears", "label": "bears"}], "hand": [{"card": "Arrester's Zeal", "label": "zeal"}]}
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": {"Cast": {"object": "$zeal", "targets": ["$bears"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$commandeer", "mana": []}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"ChooseTargets": {"target": ["$giant"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "$giant", "power": 5, "toughness": 5}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Keywords": {"object": "$giant", "keyword": {"type": "Flying"}, "count": 0}}}
+  ]
+}

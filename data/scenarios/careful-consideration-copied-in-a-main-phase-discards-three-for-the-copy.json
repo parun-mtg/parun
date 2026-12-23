@@ -1,0 +1,27 @@
+{
+  "description": "CR 707.10: a Twincast copy of Careful Consideration wasn't cast, so its target discards three cards and the original's two",
+  "note": "Ruling 2021-03-19: \"the target player discards three cards for the copy after drawing four cards.\"",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {"name": "alice", "manaPool": "UUUU", "battlefield": [{"card": "Island", "label": "i1"}, {"card": "Island", "label": "i2"}], "hand": [{"card": "Careful Consideration", "label": "consideration"}, {"card": "Twincast", "label": "twincast"}]},
+      {"name": "bob", "library": [{"card": "Forest"}, {"card": "Swamp"}, {"card": "Plains"}, {"card": "Mountain"}, {"card": "Ornithopter"}, {"card": "Memnite"}, {"card": "Mulldrifter"}, {"card": "Mulldrifter"}, {"card": "Mulldrifter"}, {"card": "Mulldrifter"}]},
+      {"name": "carol", "library": [{"card": "Grizzly Bears"}, {"card": "Hill Giant"}, {"card": "Savannah Lions"}, {"card": "Typhoid Rats"}, {"card": "Mulldrifter"}, {"card": "Mulldrifter"}, {"card": "Mulldrifter"}, {"card": "Mulldrifter"}]}
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$consideration", "targets": ["$bob"], "mana": [null]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$twincast", "mana": ["$i1", "$i2"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"ChooseTargets": {"target": ["$carol"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "carol", "do": {"Answer": {"prompt": "ChooseDiscard", "with": ["Grizzly Bears", "Hill Giant", "Savannah Lions"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "carol", "zone": "Hand", "card": "Savannah Lions", "count": 0}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "carol", "zone": "Hand", "card": "Typhoid Rats", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": {"Answer": {"prompt": "ChooseDiscard", "with": ["Forest", "Swamp"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Hand", "card": "Swamp", "count": 0}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Hand", "card": "Plains", "count": 1}}}
+  ]
+}

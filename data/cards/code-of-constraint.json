@@ -68,43 +68,88 @@
               },
               {
                 "condition": {
-                  "type": "Any",
+                  "type": "All",
                   "value": [
                     {
-                      "type": "During",
+                      "type": "Compares",
                       "value": {
-                        "scope": {
-                          "type": "PlayersTurn",
+                        "comparison": "AtLeast",
+                        "measured": {
+                          "type": "Count",
                           "value": {
-                            "type": "Relative",
-                            "value": "You"
+                            "aggregation": {
+                              "type": "Members"
+                            },
+                            "filter": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "IsSource"
+                                },
+                                {
+                                  "type": "HeldBy",
+                                  "value": {
+                                    "holder": "Controller",
+                                    "relation": "You"
+                                  }
+                                }
+                              ]
+                            },
+                            "scope": {
+                              "type": "InHistory",
+                              "value": {
+                                "type": "SpellCast",
+                                "value": "ThisTurn"
+                              }
+                            }
                           }
                         },
-                        "window": {
-                          "type": "Step",
-                          "value": {
-                            "type": "PrecombatMain"
-                          }
+                        "threshold": {
+                          "type": "Literal",
+                          "value": 1
                         }
                       }
                     },
                     {
-                      "type": "During",
-                      "value": {
-                        "scope": {
-                          "type": "PlayersTurn",
+                      "type": "Any",
+                      "value": [
+                        {
+                          "type": "During",
                           "value": {
-                            "type": "Relative",
-                            "value": "You"
+                            "scope": {
+                              "type": "PlayersTurn",
+                              "value": {
+                                "type": "Relative",
+                                "value": "You"
+                              }
+                            },
+                            "window": {
+                              "type": "Step",
+                              "value": {
+                                "type": "PrecombatMain"
+                              }
+                            }
                           }
                         },
-                        "window": {
-                          "type": "Step",
+                        {
+                          "type": "During",
                           "value": {
-                            "type": "PostcombatMain"
+                            "scope": {
+                              "type": "PlayersTurn",
+                              "value": {
+                                "type": "Relative",
+                                "value": "You"
+                              }
+                            },
+                            "window": {
+                              "type": "Step",
+                              "value": {
+                                "type": "PostcombatMain"
+                              }
+                            }
                           }
                         }
-                      }
+                      ]
                     }
                   ]
                 },
