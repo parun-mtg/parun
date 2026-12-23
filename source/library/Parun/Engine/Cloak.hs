@@ -99,12 +99,12 @@ cloak settle cloaker card = do
 cloakTogether :: Settle.Settle -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Game.Type.Game [ObjectId.ObjectId]
 cloakTogether settle cloaker cards = (<* Settle.entryEffects settle (const True)) . Event.simultaneously . Event.together $ do
   before <- State.get
-  ordered <- Event.orderEntries (Just cloaker) (Set.fromList cards) cards
+  ordered <- Event.orderEntries (const (Just cloaker)) (Set.fromList cards) cards
   let step (sofar, acc) card = do
         entered <- Event.changeZoneEnteringIn settle (Just before) sofar Nothing card card Zone.Battlefield LibraryPosition.defaultValue riders (Just cloaker) Nothing
         Settle.entryEffects settle (== EntryRun.AsEnters)
         pure (Foldable.foldr Set.insert sofar entered, acc <> entered)
-  (_, arrived) <- Event.amongPending (Just cloaker) cards (Foldable.foldlM step (Set.empty, Seq.empty) ordered)
+  (_, arrived) <- Event.amongPending (const (Just cloaker)) cards (Foldable.foldlM step (Set.empty, Seq.empty) ordered)
   Restamp.settle (Bookkeeping.nextTimestamp (GameState.bookkeeping before)) (Foldable.toList arrived)
   stillOnBattlefield arrived
 
