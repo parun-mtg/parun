@@ -3684,7 +3684,9 @@ matches context view predicate = case predicate of
           DeclaredRole.Blocked Nothing -> declared (DeclaredRole.Blocked Nothing)
           -- The partner under the unchanged context, DealtDamageThisTurn's posture.
           DeclaredRole.Blocked (Just partner) -> partnered BlockRole.Blocker BlockRoads.ExceptEntering partner
-          DeclaredRole.BlockedBy roads partner -> partnered BlockRole.Attacker roads partner
+          -- CR 509.1h: an effect blocks with no creature, so no partner stands for it.
+          DeclaredRole.BlockedBy Nothing -> declared (DeclaredRole.BlockedBy Nothing)
+          DeclaredRole.BlockedBy (Just (roads, partner)) -> partnered BlockRole.Attacker roads partner
           DeclaredRole.Enlisted -> declared DeclaredRole.Enlisted
   -- CR 508.1a: the controller as the view stands. A card with none (CR 108.4)
   -- has left the battlefield since any attack, a new object (CR 400.7), so its
@@ -5175,7 +5177,7 @@ blockPartner :: DeclaredRole.DeclaredRole defender partner -> Maybe partner
 blockPartner role = case role of
   DeclaredRole.Attacked _ _ -> Nothing
   DeclaredRole.Blocked partner -> partner
-  DeclaredRole.BlockedBy _ partner -> Just partner
+  DeclaredRole.BlockedBy partner -> fmap snd partner
   DeclaredRole.Enlisted -> Nothing
 
 -- CR 614.12 / 614.17d: does this pattern confine itself to its own source ("this

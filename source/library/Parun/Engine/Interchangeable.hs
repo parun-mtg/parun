@@ -208,8 +208,6 @@ data Happened = MkHappened
   { -- | CR 608.2i: Quantity.TimesHappened's counts of its taps, attacks and
     -- regenerations. The attacks and regenerations are regression fences.
     times :: [Integer],
-    -- | CR 509.1h: Quantity.WasBlockedThisTurn. A regression fence.
-    becameBlocked :: Bool,
     -- | CR 601.2c: each time it became a target, less the target itself, which
     -- "for the first time each turn" reads (Event.Match.firstTargetingOf).
     targetings :: [BecameTarget.BecameTarget]
@@ -221,7 +219,6 @@ happened oid gs =
   let events = Turn.eventsThisTurn gs
    in MkHappened
         { times = fmap (\reader -> Game.timesIn events reader oid) [Game.tappedOf, Game.declaredAttackerOf, Game.regeneratedOf],
-          becameBlocked = Game.wasBlockedThisTurn gs oid,
           targetings = do
             GameEvent.BecameTarget t <- fmap LoggedEvent.event (Foldable.toList events)
             Monad.guard (Recipient.objectOf (BecameTarget.targeted t) == Just oid)

@@ -20,9 +20,10 @@ data DeclaredRole defender partner
   | -- | CR 509.1a: declared as a blocker; with Just, one that blocked (CR
     -- 509.3b) an attacking creature the filter matched.
     Blocked (Maybe partner)
-  | -- | CR 509.1h / 509.3d: an attacking creature blocked by a creature the
-    -- filter matched, by one of these roads.
-    BlockedBy BlockRoads.BlockRoads partner
+  | -- | CR 509.1h: an attacking creature that became blocked, by a creature or
+    -- by an effect alone; with Just, one blocked by a creature the filter
+    -- matched (CR 509.3d), by one of these roads.
+    BlockedBy (Maybe (BlockRoads.BlockRoads, partner))
   | -- | CR 702.154c: declared as an attacker whose enlist cost was paid (CR
     -- 508.1g) by tapping a creature, "it enlisted a creature" (Aradesh, the
     -- Founder).

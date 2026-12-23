@@ -1852,11 +1852,12 @@ lastKnownView peers oid gs lastKnown =
           Filter.attachedTo = LastKnown.host lastKnown
         }
 
--- CR 608.2i: did this object attack, enlist or block this turn? From the
--- turn's event log, which CR 511.3 does not clear. Only Combat.declareAttackers appends
+-- CR 608.2i: did this object attack, enlist, block or become blocked this turn?
+-- From the turn's event log, which CR 511.3 does not clear. Only Combat.declareAttackers appends
 -- AttackerDeclared (CR 508.3a), and GameEvent.BlocksDeclared leaves out a
 -- creature put onto the battlefield blocking (CR 509.3a), so neither CR 508.4's
--- arrival attacking nor its blocking twin counts. An attack answers its CR
+-- arrival attacking nor its blocking twin counts. Becoming blocked is any road
+-- onto the status (Game.wasBlockedThisTurn). An attack answers its CR
 -- 508.1b announcement's kind and CR 506.2 defending player as declared,
 -- whatever became of the thing attacked (War Historian's ruling of
 -- 2023-04-14). Each role rides beside its narrowest window
@@ -1866,7 +1867,7 @@ declaredThisTurn oid = declaredWhere ((== oid) . AttackerDeclared.attacker) (== 
 
 -- `declaredThisTurn`'s roles for the declarations the two predicates admit:
 -- an attack by its record, a block by its blocker, an enlist by its enlister
--- (CR 702.154c).
+-- (CR 702.154c), a becoming blocked by its attacker (CR 509.1h).
 declaredWhere :: (AttackerDeclared.AttackerDeclared -> Bool) -> (ObjectId.ObjectId -> Bool) -> GameState.GameState -> Set.Set (AttackWindow.AttackWindow, DeclaredRole.DeclaredRole PlayerId.PlayerId Void.Void)
 declaredWhere attack creature gs =
   let rolesOf event = case event of
@@ -1874,6 +1875,7 @@ declaredWhere attack creature gs =
           | attack declared -> DeclaredRole.Attacked <$> [Nothing, Just (Game.attackTargetKind (AttackerDeclared.target declared))] <*> [Nothing, Just (AttackerDeclared.defender declared)]
         GameEvent.BlocksDeclared (BlocksDeclared.MkBlocksDeclared blocker _) | creature blocker -> [DeclaredRole.Blocked Nothing]
         GameEvent.Enlisted enlist | creature (Enlisted.enlister enlist) -> [DeclaredRole.Enlisted]
+        _ | maybe False creature (Game.blockedAttacker event) -> [DeclaredRole.BlockedBy Nothing]
         _ -> []
    in Set.fromList (foldMap (\(window, event) -> fmap ((,) window) (rolesOf event)) (windowedEventsThisTurn gs))
 

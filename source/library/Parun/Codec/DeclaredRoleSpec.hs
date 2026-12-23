@@ -48,17 +48,23 @@ spec s = Spec.describe s "Parun.Codec.DeclaredRole" $ do
       codec
       (DeclaredRole.Blocked (Just Filter.IsToken))
       " {\"type\":\"Blocked\",\"value\":{\"type\":\"IsToken\"}} "
+  Spec.it s "BlockedBy anything or nothing" $
+    Common.assertCodec
+      s
+      codec
+      (DeclaredRole.BlockedBy Nothing)
+      " {\"type\":\"BlockedBy\"} "
   Spec.it s "BlockedBy a token" $
     Common.assertCodec
       s
       codec
-      (DeclaredRole.BlockedBy BlockRoads.AnyRoad Filter.IsToken)
+      (DeclaredRole.BlockedBy (Just (BlockRoads.AnyRoad, Filter.IsToken)))
       " {\"type\":\"BlockedBy\",\"value\":{\"type\":\"IsToken\"}} "
   Spec.it s "BlockedBy a token that didn't enter blocking" $
     Common.assertCodec
       s
       codec
-      (DeclaredRole.BlockedBy BlockRoads.ExceptEntering Filter.IsToken)
+      (DeclaredRole.BlockedBy (Just (BlockRoads.ExceptEntering, Filter.IsToken)))
       " {\"type\":\"BlockedByExceptEntering\",\"value\":{\"type\":\"IsToken\"}} "
   Spec.it s "Enlisted" $
     Common.assertCodec

@@ -21,8 +21,8 @@ codec partnerCodec =
     tagOf
     [ Arm.optionalPayload "Attacked" attacked (uncurry DeclaredRole.Attacked . Maybe.fromMaybe (Nothing, Nothing)) (\x -> case x of DeclaredRole.Attacked Nothing Nothing -> Just Nothing; DeclaredRole.Attacked kind defender -> Just (Just (kind, defender)); _ -> Nothing),
       Arm.optionalPayload "Blocked" partnerCodec DeclaredRole.Blocked (\x -> case x of DeclaredRole.Blocked y -> Just y; _ -> Nothing),
-      Arm.payload "BlockedBy" partnerCodec (DeclaredRole.BlockedBy BlockRoads.AnyRoad) (\x -> case x of DeclaredRole.BlockedBy BlockRoads.AnyRoad y -> Just y; _ -> Nothing),
-      Arm.payload "BlockedByExceptEntering" partnerCodec (DeclaredRole.BlockedBy BlockRoads.ExceptEntering) (\x -> case x of DeclaredRole.BlockedBy BlockRoads.ExceptEntering y -> Just y; _ -> Nothing),
+      Arm.optionalPayload "BlockedBy" partnerCodec (DeclaredRole.BlockedBy . fmap ((,) BlockRoads.AnyRoad)) (\x -> case x of DeclaredRole.BlockedBy Nothing -> Just Nothing; DeclaredRole.BlockedBy (Just (BlockRoads.AnyRoad, y)) -> Just (Just y); _ -> Nothing),
+      Arm.payload "BlockedByExceptEntering" partnerCodec (DeclaredRole.BlockedBy . Just . (,) BlockRoads.ExceptEntering) (\x -> case x of DeclaredRole.BlockedBy (Just (BlockRoads.ExceptEntering, y)) -> Just y; _ -> Nothing),
       Arm.nullary "Enlisted" DeclaredRole.Enlisted
     ]
 
@@ -30,8 +30,8 @@ tagOf :: DeclaredRole.DeclaredRole defender partner -> String
 tagOf x = case x of
   DeclaredRole.Attacked {} -> "Attacked"
   DeclaredRole.Blocked {} -> "Blocked"
-  DeclaredRole.BlockedBy BlockRoads.AnyRoad _ -> "BlockedBy"
-  DeclaredRole.BlockedBy BlockRoads.ExceptEntering _ -> "BlockedByExceptEntering"
+  DeclaredRole.BlockedBy (Just (BlockRoads.ExceptEntering, _)) -> "BlockedByExceptEntering"
+  DeclaredRole.BlockedBy _ -> "BlockedBy"
   DeclaredRole.Enlisted {} -> "Enlisted"
 
 -- | DeclaredRole.Attacked's two keys, both optional; the bare tag is neither.
