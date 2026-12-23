@@ -8838,14 +8838,12 @@ paidInSecondPass slots pid oid gs component = case component of
 
 -- One pass's parts, paid in this order, and the slots they bind.
 --
--- CR 607.2i: a part another effect's cost lent binds none. The slots are read by
+-- CR 607.2i: a part another effect's cost lent binds only what a keyword ability
+-- it came with reads (`keywordBound`). The other slots are read by
 -- the paid-for object's own text, whose "the sacrificed creature" and "if
 -- evidence was collected" mean its own cost (Fling's ruling of 2019-10-04,
 -- Conspiracy Unraveler's of 2024-02-02). The cr-607-2i-* scenarios in
 -- data/scenarios/cost prove it.
---
--- Unprinted: a granted teamwork, whose taps Parun.Engine.Cast reads off
--- Binding.tappedForTotalPower.
 payInOrder :: ManaAbilityPerformer.ManaAbilityPerformer -> PaymentMoment.PaymentMoment -> Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [Part] -> Game.Type.Game Payment.Payment
 payInOrder perform moment paidFor slots pid oid parts = case parts of
   [] -> pure bindsNothing
@@ -8867,7 +8865,15 @@ payInOrder perform moment paidFor slots pid oid parts = case parts of
       State.modify' Trigger.fileBoards
     case outcome of
       Payment.Unpaid -> pure Payment.Unpaid
-      Payment.Paid bound -> fmap (if isLent part then id else mergeBound bound) (payInOrder perform moment paidFor slots pid oid rest)
+      Payment.Paid bound -> fmap (mergeBound (if isLent part then keywordBound bound else bound)) (payInOrder perform moment paidFor slots pid oid rest)
+
+-- What a lent keyword's own rules read of its cost: the creature sneak returned
+-- (CR 702.190a, Parun.Engine.Keyword; the scenario
+-- ninja-teen-drains-pumps-and-sneaks-creatures-out-of-the-graveyard proves it)
+-- and the creatures teamwork tapped, which Parun.Engine.Cast records. The second
+-- is a fence: no card in data/cards/ grants teamwork.
+keywordBound :: Map.Map SlotName.SlotName Binding.Type.Binding -> Map.Map SlotName.SlotName Binding.Type.Binding
+keywordBound bound = Map.restrictKeys bound (Set.fromList [Binding.returnedPermanent, Binding.tappedForTotalPower])
 
 -- Which of `components`, by position, are these `lent` ones: each takes the last
 -- it equals with every amount blanked, CR 601.2b's announced counts and X being
