@@ -5594,7 +5594,7 @@ filterReads f = case f of
   Filter.Type.Measures m -> measureReads (Measures.measure m) <> operandReads (Measures.operand m)
   Filter.Type.ControllerIs holder -> holderReads Holder.Controller <> holderReads holder
   Filter.Type.HeldBy holder _ -> holderReads holder
-  -- The candidate's controller; who defends is a combat-record fact.
+  -- The candidate's controller; who holds the role is a fact about the game.
   Filter.Type.ControlledByRole _ -> Set.singleton Controller
   Filter.Type.HeldByBound holder _ -> holderReads holder
   Filter.Type.HeldByPlayer holder _ -> holderReads holder

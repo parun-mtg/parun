@@ -42,13 +42,13 @@ import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
-import qualified Parun.Types.TurnRole as TurnRole
 
 -- CR 702.68a's frenzy, which rule 702 states as a triggered ability: "'Frenzy N'
 -- means 'Whenever this creature attacks and isn't blocked, it gets +N/+0 until
@@ -527,7 +527,7 @@ provokeSpec s _ =
     -- 508.3a's condition, and rule 702.39a's one printed narrowing.
     Spec.it s "CR 702.39b two instances mint two targeting abilities" $ do
       let abilities = Keyword.abilitiesFor Keyword.Type.Provoke 2
-          expectedSlot = TargetSlot.required Pool.Creatures (Just (Filter.Type.ControlledByRole TurnRole.Defending))
+          expectedSlot = TargetSlot.required Pool.Creatures (Just (Filter.Type.ControlledByRole PlayerRole.Defending))
           slotsOf ability = Foldable.concatMap (Map.elems . Mode.targetSlots) (Modal.modes (TriggeredAbility.modal ability))
       Spec.assertEqWith s "two abilities" (Foldable.length abilities) 2
       Spec.assertEqWith

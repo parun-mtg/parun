@@ -150,6 +150,7 @@ import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.PlotFromZone as PlotFromZone
@@ -180,7 +181,6 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeringMove as TriggeringMove
 import qualified Parun.Types.TurnOrdinal as TurnOrdinal
 import qualified Parun.Types.TurnRegisters as TurnRegisters
-import qualified Parun.Types.TurnRole as TurnRole
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.Untargetable as Untargetable
 import qualified Parun.Types.VariableChoice as VariableChoice
@@ -1269,7 +1269,7 @@ declarationRow wanted pid gs = Maybe.listToMaybe (reverse (filter (wanted . snd)
 
 -- CR 508.1a / 509.1a: whether this effect hands that declaration on, and to
 -- whom: Nothing for CR 109.5's "you" of the row, else the role's holder.
-handedBy :: CombatDeclaration.CombatDeclaration -> PlayerEffect.PlayerEffect -> Maybe (Maybe TurnRole.TurnRole)
+handedBy :: CombatDeclaration.CombatDeclaration -> PlayerEffect.PlayerEffect -> Maybe (Maybe PlayerRole.PlayerRole)
 handedBy declaration effect = case effect of
   PlayerEffect.YouChoose chooser handed | handed == declaration -> Just chooser
   _ -> Nothing

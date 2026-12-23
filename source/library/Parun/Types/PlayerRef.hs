@@ -13,9 +13,9 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Superlative as Superlative
-import qualified Parun.Types.TurnRole as TurnRole
 
 -- | CR 400.1: whose zone a scope folds over, per-player zones being a player's
 -- own. And whose MANA POOL, since CR 106.4 attaches a pool to a player exactly as
@@ -228,10 +228,10 @@ data PlayerRef
     -- or a QualityChooser.EachPlayer's players,
     -- Parun.FilterPositionLintSpec's Together sweep.
     Together (NonEmpty.NonEmpty PlayerRef)
-  | -- | CR 102.1 / 802.2: the players holding a role the turn hands out --
+  | -- | CR 102.1 / 802.2: the players holding a role --
     -- Stand or Fall's "for each defending player". PlayerScope's InRole, for a
     -- position that takes a PlayerRef.
-    InRole TurnRole.TurnRole
+    InRole PlayerRole.PlayerRole
   | -- | CR 103.1 / 800.5: this neighbor of the perspective -- Barroom Brawl's
     -- "the opponent to your left", Hithlain Rope's "the player to your right".
     Neighbor Neighbor.Neighbor

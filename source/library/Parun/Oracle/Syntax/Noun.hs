@@ -24,6 +24,7 @@ import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChoiceReading as ChoiceReading
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Keyword as Keyword
@@ -32,6 +33,8 @@ import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.NameChooser as NameChooser
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerRole as PlayerRole
+import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.Subtype as Subtype
 
@@ -376,6 +379,7 @@ qualifiers kind number =
             : Grammar.exactly " you don't control" (Filter.Not (holder PlayerRelation.You))
             : Grammar.heard (Grammar.exactly " each opponent controls" (holder PlayerRelation.Opponent))
             : having (Set.member Scope.Player) (Grammar.exactly " the chosen player controls" (Filter.HeldBy Holder.Controller (ControllerRelation.NamedBySource SourcePlayer.Chosen)))
+            : Grammar.exactly " the monarch controls" (Filter.ControlledByRole (PlayerRole.Holding (SoleDesignation.Crown Crown.Monarch)))
             : fmap (\o -> Grammar.exactly o (holder PlayerRelation.Opponent)) opponents
         _ -> []
       described =

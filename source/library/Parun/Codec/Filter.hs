@@ -52,6 +52,7 @@ import qualified Parun.Codec.ParityOperand as ParityOperand
 import qualified Parun.Codec.PermanentAction as PermanentAction
 import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.Codec.PlayerRelation as PlayerRelation
+import qualified Parun.Codec.PlayerRole as PlayerRole
 import qualified Parun.Codec.ProducedType as ProducedType
 import qualified Parun.Codec.ProductionTag as ProductionTag
 import qualified Parun.Codec.ProhibitedCost as ProhibitedCost
@@ -60,7 +61,6 @@ import qualified Parun.Codec.StickerKind as StickerKind
 import qualified Parun.Codec.Subtype as Subtype
 import qualified Parun.Codec.Supertype as Supertype
 import qualified Parun.Codec.Trait as Trait
-import qualified Parun.Codec.TurnRole as TurnRole
 import qualified Parun.Codec.Zone as Zone
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
@@ -126,7 +126,7 @@ codec keywordCodec =
       Arm.payload "HasEnchant" CardType.codec Filter.HasEnchant (\x -> case x of Filter.HasEnchant y -> Just y; _ -> Nothing),
       Arm.payload "HasProtectionFrom" Color.codec Filter.HasProtectionFrom (\x -> case x of Filter.HasProtectionFrom y -> Just y; _ -> Nothing),
       Arm.payload "Measures" Measures.codec Filter.Measures (\x -> case x of Filter.Measures y -> Just y; _ -> Nothing),
-      Arm.payload "ControlledByRole" TurnRole.codec Filter.ControlledByRole (\x -> case x of Filter.ControlledByRole y -> Just y; _ -> Nothing),
+      Arm.payload "ControlledByRole" PlayerRole.codec Filter.ControlledByRole (\x -> case x of Filter.ControlledByRole y -> Just y; _ -> Nothing),
       Arm.payload "HeldByBound" heldByBound (uncurry Filter.HeldByBound) (\x -> case x of Filter.HeldByBound h y -> Just (h, y); _ -> Nothing),
       -- Runtime-only, and accepted here anyway: the codec must stay total, so a
       -- corpus lint keeps the pool honest instead (#199) -- the treatment
@@ -142,7 +142,7 @@ codec keywordCodec =
       Arm.payload "ControllerIs" Holder.codec Filter.ControllerIs (\x -> case x of Filter.ControllerIs y -> Just y; _ -> Nothing),
       Arm.payload "HeldBy" heldBy (uncurry Filter.HeldBy) (\x -> case x of Filter.HeldBy h r -> Just (h, r); _ -> Nothing),
       Arm.payload "IsPlayer" ControllerRelation.bare Filter.IsPlayer (\x -> case x of Filter.IsPlayer y -> Just y; _ -> Nothing),
-      Arm.payload "IsPlayerInRole" TurnRole.codec Filter.IsPlayerInRole (\x -> case x of Filter.IsPlayerInRole y -> Just y; _ -> Nothing),
+      Arm.payload "IsPlayerInRole" PlayerRole.codec Filter.IsPlayerInRole (\x -> case x of Filter.IsPlayerInRole y -> Just y; _ -> Nothing),
       Arm.payload "IsControllerOfBound" SlotName.codec Filter.IsControllerOfBound (\x -> case x of Filter.IsControllerOfBound y -> Just y; _ -> Nothing),
       Arm.payload "Controls" (controls keywordCodec) (uncurry Filter.Controls) (\x -> case x of Filter.Controls n y -> Just (n, y); _ -> Nothing),
       Arm.payload "CardsInZone" (cardsInZone keywordCodec) (\(z, m, f) -> Filter.CardsInZone z m f) (\x -> case x of Filter.CardsInZone z m f -> Just (z, m, f); _ -> Nothing),

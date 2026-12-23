@@ -68,6 +68,7 @@ import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlotFromZone as PlotFromZone
 import qualified Parun.Types.Quantity as Quantity
@@ -90,7 +91,6 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TargetRestriction as TargetRestriction
 import qualified Parun.Types.TargetStance as TargetStance
 import qualified Parun.Types.TriggeringMove as TriggeringMove
-import qualified Parun.Types.TurnRole as TurnRole
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.Untargetable as Untargetable
 import qualified Parun.Types.Zone as Zone
@@ -582,7 +582,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     Common.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.YouChoose (Just TurnRole.Active) CombatDeclaration.Blockers)
+      (PlayerEffect.YouChoose (Just PlayerRole.Active) CombatDeclaration.Blockers)
       " {\"type\":\"YouChoose\",\"value\":{\"chooser\":\"Active\",\"declaration\":\"Blockers\"}} "
   -- CR 509.1 / 700.3 / Camouflage.
   Spec.it s "BlocksFromPiles" $

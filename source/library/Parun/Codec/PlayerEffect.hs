@@ -34,6 +34,7 @@ import qualified Parun.Codec.ModifiedRoll as ModifiedRoll
 import qualified Parun.Codec.PlayAsCopy as PlayAsCopy
 import qualified Parun.Codec.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Codec.PlayerRelation as PlayerRelation
+import qualified Parun.Codec.PlayerRole as PlayerRole
 import qualified Parun.Codec.PlayerScope as PlayerScope
 import qualified Parun.Codec.PlotFromZone as PlotFromZone
 import qualified Parun.Codec.Quantity as Quantity
@@ -44,7 +45,6 @@ import qualified Parun.Codec.StateBasedAction as StateBasedAction
 import qualified Parun.Codec.StatedFlip as StatedFlip
 import qualified Parun.Codec.TapForMana as TapForMana
 import qualified Parun.Codec.TargetRestriction as TargetRestriction
-import qualified Parun.Codec.TurnRole as TurnRole
 import qualified Parun.Codec.TurnScope as TurnScope
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
@@ -87,7 +87,7 @@ codec =
       handedDeclaration =
         Fields.object $
           (,)
-            <$> Fields.defaulted "chooser" Nothing (Common.maybe TurnRole.codec) fst
+            <$> Fields.defaulted "chooser" Nothing (Common.maybe PlayerRole.codec) fst
             <*> Fields.required "declaration" CombatDeclaration.codec snd
       -- The filter absent is every spell, the counted absent every cast this
       -- turn (Rule of Law).

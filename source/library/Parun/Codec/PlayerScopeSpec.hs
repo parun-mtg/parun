@@ -13,10 +13,10 @@ import qualified Parun.Types.AttackedDuring as AttackedDuring
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.PlayerMeasure as PlayerMeasure
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.Superlative as Superlative
-import qualified Parun.Types.TurnRole as TurnRole
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PlayerScope" $ do
@@ -56,7 +56,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerScope" $ do
     Common.assertCodec
       s
       PlayerScope.codec
-      (PlayerScope.InRole TurnRole.Active)
+      (PlayerScope.InRole PlayerRole.Active)
       " {\"type\":\"InRole\",\"value\":\"Active\"} "
   -- Booby Trap's "the chosen player" (CR 607.2d).
   Spec.it s "NamedBySource Chosen" $

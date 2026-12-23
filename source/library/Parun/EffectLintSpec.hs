@@ -315,6 +315,7 @@ import qualified Parun.Types.PlayerInstruction as PlayerInstruction
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.PlayersWho as PlayersWho
@@ -6729,7 +6730,10 @@ namesOneGraveyard scope = case scope of
   ZoneScope.Scoped (PlayerScope.Superlative leading) -> strictSuperlative leading
   -- A shared team turn has several active players (CR 805.4a), and a
   -- combat several defending ones (CR 802.2a).
-  ZoneScope.Scoped (PlayerScope.InRole _) -> False
+  ZoneScope.Scoped (PlayerScope.InRole PlayerRole.Active) -> False
+  ZoneScope.Scoped (PlayerScope.InRole PlayerRole.Defending) -> False
+  -- CR 726.3 / 727.3: at most one seat.
+  ZoneScope.Scoped (PlayerScope.InRole (PlayerRole.Holding _)) -> True
   ZoneScope.Scoped (PlayerScope.NamedBySource SourcePlayer.Chosen) -> True
   ZoneScope.Scoped PlayerScope.SourceOwner -> True
   ZoneScope.Scoped (PlayerScope.NamedBySource SourcePlayer.Enchanted) -> True
@@ -6816,7 +6820,10 @@ namesOneSeat player = case player of
   PlayerRef.Superlative leading -> strictSuperlative leading
   -- A SET -- Relative Opponent's answer: CR 802.2 names every
   -- defending player.
-  PlayerRef.InRole _ -> False
+  PlayerRef.InRole PlayerRole.Active -> False
+  PlayerRef.InRole PlayerRole.Defending -> False
+  -- CR 726.3 / 727.3: at most one seat.
+  PlayerRef.InRole (PlayerRole.Holding _) -> True
   -- One seat -- the nearest on that side.
   PlayerRef.Neighbor _ -> True
   -- Several parts, so several seats.

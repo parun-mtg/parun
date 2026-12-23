@@ -35,6 +35,7 @@ import qualified Parun.Types.ModifiedRoll as ModifiedRoll
 import qualified Parun.Types.PlayAsCopy as PlayAsCopy
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlotFromZone as PlotFromZone
 import qualified Parun.Types.Quantity as Quantity
@@ -45,7 +46,6 @@ import qualified Parun.Types.StateBasedAction as StateBasedAction
 import qualified Parun.Types.StatedFlip as StatedFlip
 import qualified Parun.Types.TapForMana as TapForMana
 import qualified Parun.Types.TargetRestriction as TargetRestriction
-import qualified Parun.Types.TurnRole as TurnRole
 import qualified Parun.Types.TurnScope as TurnScope
 
 -- | CR 611.1's third clause: a continuous effect affecting players or the rules
@@ -238,7 +238,7 @@ data PlayerEffect
     -- 109.5's "you" of the row (Nothing), or the role's holder (CR 506.2's
     -- attacking player), chooses which of this player's creatures attack, or
     -- which block and how; announcements and payments stay theirs.
-    YouChoose (Maybe TurnRole.TurnRole) CombatDeclaration.CombatDeclaration
+    YouChoose (Maybe PlayerRole.PlayerRole) CombatDeclaration.CombatDeclaration
   | -- | CR 509.1 / 700.3 / Camouflage: instead of declaring blockers, this player
     -- divides creatures they control into piles, one per creature attacking
     -- them, assigned to those attackers at random.

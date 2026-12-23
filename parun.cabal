@@ -1762,6 +1762,8 @@ library
     Parun.Codec.PlayerRefSpec
     Parun.Codec.PlayerRelation
     Parun.Codec.PlayerRelationSpec
+    Parun.Codec.PlayerRole
+    Parun.Codec.PlayerRoleSpec
     Parun.Codec.PlayerSacrifices
     Parun.Codec.PlayerSacrificesSpec
     Parun.Codec.PlayersActCost
@@ -2248,8 +2250,6 @@ library
     Parun.Codec.TurnRegistersSpec
     Parun.Codec.TurnResume
     Parun.Codec.TurnResumeSpec
-    Parun.Codec.TurnRole
-    Parun.Codec.TurnRoleSpec
     Parun.Codec.TurnScope
     Parun.Codec.TurnScopeSpec
     Parun.Codec.TurnUpEvent
@@ -3853,6 +3853,7 @@ library
     Parun.Types.PlayerRecord
     Parun.Types.PlayerRef
     Parun.Types.PlayerRelation
+    Parun.Types.PlayerRole
     Parun.Types.PlayerSacrifices
     Parun.Types.PlayersActCost
     Parun.Types.PlayerScope
@@ -4151,7 +4152,6 @@ library
     Parun.Types.TurnOrdinal
     Parun.Types.TurnRegisters
     Parun.Types.TurnResume
-    Parun.Types.TurnRole
     Parun.Types.TurnScope
     Parun.Types.TurnTally
     Parun.Types.TurnTrait

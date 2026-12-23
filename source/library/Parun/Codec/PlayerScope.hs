@@ -6,9 +6,9 @@ import qualified Data.Set as Set
 import qualified Parun.Codec.AttackTargetKind as AttackTargetKind
 import qualified Parun.Codec.AttackedDuring as AttackedDuring
 import qualified Parun.Codec.PlayerRelation as PlayerRelation
+import qualified Parun.Codec.PlayerRole as PlayerRole
 import qualified Parun.Codec.SourcePlayer as SourcePlayer
 import qualified Parun.Codec.Superlative as Superlative
-import qualified Parun.Codec.TurnRole as TurnRole
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -23,7 +23,7 @@ codec =
     tagOf
     ( PlayerRelation.arms PlayerScope.Related
         <> [ Arm.payload "Superlative" Superlative.codec PlayerScope.Superlative (\x -> case x of PlayerScope.Superlative y -> Just y; _ -> Nothing),
-             Arm.payload "InRole" TurnRole.codec PlayerScope.InRole (\x -> case x of PlayerScope.InRole y -> Just y; _ -> Nothing),
+             Arm.payload "InRole" PlayerRole.codec PlayerScope.InRole (\x -> case x of PlayerScope.InRole y -> Just y; _ -> Nothing),
              Arm.payload "NamedBySource" SourcePlayer.codec PlayerScope.NamedBySource (\x -> case x of PlayerScope.NamedBySource y -> Just y; _ -> Nothing),
              Arm.nullary "SourceOwner" PlayerScope.SourceOwner,
              Arm.payload "AttackedYou" attackedYou (uncurry PlayerScope.AttackedYou) (\x -> case x of PlayerScope.AttackedYou during kinds -> Just (during, kinds); _ -> Nothing)

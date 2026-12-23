@@ -44,6 +44,7 @@ import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterMotion as CounterMotion
 import qualified Parun.Types.Crew as Crew
+import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.Cycling as Cycling
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageKind as DamageKind
@@ -80,12 +81,14 @@ import qualified Parun.Types.Parity as Parity
 import qualified Parun.Types.ParityOperand as ParityOperand
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
@@ -93,7 +96,6 @@ import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.Trait as Trait
-import qualified Parun.Types.TurnRole as TurnRole
 import qualified Parun.Types.Zone as Zone
 
 -- A projected black creature controlled by player 0.
@@ -708,8 +710,8 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
   Spec.describe s "ControlledByRole Defending" $ do
     let defended n = self {Filter.defendingPlayers = [PlayerId.MkPlayerId n]}
     Spec.it s "holds only for the defending player's creature" $ do
-      Spec.assertBool s (Filter.matches (defended 0) blackCreature (Filter.Type.ControlledByRole TurnRole.Defending)) "controller is the defender"
-      Spec.assertBool s (not (Filter.matches (defended 1) blackCreature (Filter.Type.ControlledByRole TurnRole.Defending))) "owner is not the controller"
+      Spec.assertBool s (Filter.matches (defended 0) blackCreature (Filter.Type.ControlledByRole PlayerRole.Defending)) "controller is the defender"
+      Spec.assertBool s (not (Filter.matches (defended 1) blackCreature (Filter.Type.ControlledByRole PlayerRole.Defending))) "owner is not the controller"
 
     -- NOT HeldBy Controller Opponent: `self`'s perspective is player 0, so that atom
     -- would answer the opposite of this one on the very same view. CR 506.2a is
@@ -720,8 +722,19 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     -- HeldBy's vacuity posture on both sides.
     Spec.it s "is False when either player is absent" $ do
       let noController = blackCreature {Filter.controller = Nothing}
-      Spec.assertBool s (not (Filter.matches (defended 0) noController (Filter.Type.ControlledByRole TurnRole.Defending))) "no candidate controller"
-      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.ControlledByRole TurnRole.Defending))) "no defending player"
+      Spec.assertBool s (not (Filter.matches (defended 0) noController (Filter.Type.ControlledByRole PlayerRole.Defending))) "no candidate controller"
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.ControlledByRole PlayerRole.Defending))) "no defending player"
+
+  -- CR 726.3's "the monarch controls", each designation's holder its own.
+  Spec.it s "ControlledByRole Holding reads the one designation it names" $ do
+    let monarch = SoleDesignation.Crown Crown.Monarch
+        crowned n = self {Filter.designee = \designation -> if designation == monarch then Just (PlayerId.MkPlayerId n) else Nothing}
+        held = Filter.Type.ControlledByRole . PlayerRole.Holding
+    Spec.assertBool s (Filter.matches (crowned 0) blackCreature (held monarch)) "controller is the monarch"
+    Spec.assertBool s (not (Filter.matches (crowned 1) blackCreature (held monarch))) "owner is not the controller"
+    Spec.assertBool s (not (Filter.matches (crowned 0) blackCreature (held (SoleDesignation.Crown Crown.HeadChef)))) "the head chef is not the monarch"
+    Spec.assertBool s (not (Filter.matches (crowned 0) blackCreature (held SoleDesignation.Initiative))) "nor is who has the initiative"
+    Spec.assertBool s (not (Filter.matches self blackCreature (held monarch))) "no monarch"
 
   -- CR 119.5's "they control", whose player comes from the Context as
   -- ControlledByRole's does -- Biorhythm asks it once per recipient.

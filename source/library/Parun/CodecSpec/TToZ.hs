@@ -4,6 +4,7 @@
 module Parun.CodecSpec.TToZ where
 
 import qualified GHC.Stack as Stack
+import qualified Parun.Codec.PlayerRoleSpec
 import qualified Parun.Codec.TakeExtraTurnSpec
 import qualified Parun.Codec.TakingSpec
 import qualified Parun.Codec.TapCauseSpec
@@ -58,7 +59,6 @@ import qualified Parun.Codec.TurnFaceDownSpec
 import qualified Parun.Codec.TurnMarkerSpec
 import qualified Parun.Codec.TurnRegistersSpec
 import qualified Parun.Codec.TurnResumeSpec
-import qualified Parun.Codec.TurnRoleSpec
 import qualified Parun.Codec.TurnScopeSpec
 import qualified Parun.Codec.TurnUpEventSpec
 import qualified Parun.Codec.TurnUpProcedureSpec
@@ -174,7 +174,7 @@ spec s = do
   Parun.Codec.TurnMarkerSpec.spec s
   Parun.Codec.TurnRegistersSpec.spec s
   Parun.Codec.TurnResumeSpec.spec s
-  Parun.Codec.TurnRoleSpec.spec s
+  Parun.Codec.PlayerRoleSpec.spec s
   Parun.Codec.TurnScopeSpec.spec s
   Parun.Codec.TurnUpEventSpec.spec s
   Parun.Codec.TurnUpProcedureSpec.spec s

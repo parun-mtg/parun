@@ -512,6 +512,7 @@ import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlayerSlot as PlayerSlot
@@ -639,7 +640,6 @@ import qualified Parun.Types.TriggerLimit as TriggerLimit
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeringMove as TriggeringMove
 import qualified Parun.Types.TurnFaceDown as TurnFaceDown
-import qualified Parun.Types.TurnRole as TurnRole
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TurnUpR as TurnUpR
 import qualified Parun.Types.TurnUpRewrite as TurnUpRewrite
@@ -2568,7 +2568,7 @@ cardHandsDeclarationToDefender card =
             Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ _ effect) <- cardAuthoredEffects card
             pure effect
       toDefender effect = case effect of
-        PlayerEffect.YouChoose (Just TurnRole.Defending) _ -> True
+        PlayerEffect.YouChoose (Just PlayerRole.Defending) _ -> True
         _ -> False
    in Foldable.any toDefender rows
 
@@ -2661,7 +2661,7 @@ namesPaidOptionOutsideLoop =
 -- severally, or one in a mode with a CR 608.2d choice, whose
 -- Resolve.chosenBranch asks each seat's affordability alone.
 -- Parun.Engine.Resolve.Effect.jointOffer offers the first three to nobody.
--- Nor one offered beyond the active team (CR 805.4a's TurnRole.Active): an
+-- Nor one offered beyond the active team (CR 805.4a's PlayerRole.Active): an
 -- opponent or any player names several teams, whose permanents one pool would
 -- merge against CR 805.2 and 701.21a.
 cardJointUnsplittable :: Face.Face Card.Type.Card -> Bool
@@ -2676,7 +2676,7 @@ cardJointUnsplittable =
         _ -> True
       unsplittable gate =
         joint gate
-          && (refused gate || PayGate.payer gate /= PlayerRef.InRole TurnRole.Active || Maybe.isJust (PayGate.basis gate) || Maybe.isJust (PayGate.perEach gate) || Maybe.isJust (PayGate.x gate))
+          && (refused gate || PayGate.payer gate /= PlayerRef.InRole PlayerRole.Active || Maybe.isJust (PayGate.basis gate) || Maybe.isJust (PayGate.perEach gate) || Maybe.isJust (PayGate.x gate))
    in Foldable.any (\modal -> Foldable.any unsplittable (clauseGates modal) || Foldable.any joint (loopGates modal) || Foldable.any chosen (Modal.modes modal)) . faceModals
 
 -- A face writing "spend only ... mana on X" (CR 107.3) with no {X} in its mana
@@ -8864,7 +8864,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     plans <- S.printingOf s registry "Invasion Plans"
     let face = S.combinedFace plans
         toDefender effect = case effect of
-          PlayerEffect.YouChoose _ declaration -> PlayerEffect.YouChoose (Just TurnRole.Defending) declaration
+          PlayerEffect.YouChoose _ declaration -> PlayerEffect.YouChoose (Just PlayerRole.Defending) declaration
           other -> other
         doctored = face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.effect = toDefender (PlayerStaticAbility.effect ability)}) (Face.playerAbilities face)}
     Spec.assertBool s (not (cardHandsDeclarationToDefender face)) "Invasion Plans' attacking player is accepted"
