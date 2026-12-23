@@ -310,7 +310,7 @@ spec s registry = Spec.describe s "Bot" $ do
             Monad.guard (a < b)
             Monad.guard (disjoint a b)
             pure [a, b]
-    Spec.assertEqWith s "bands" (drawn (Prompt.DeclareBands decider S.alice attackers)) (Set.fromList (fmap (List.sort . fmap Set.fromList) declarations))
+    Spec.assertEqWith s "bands" (drawn (Prompt.DeclareBands decider S.alice (fmap (\attacker -> (attacker, AttackTarget.OfPlayer S.bob)) attackers))) (Set.fromList (fmap (List.sort . fmap Set.fromList) declarations))
 
   -- CR 612.2: Sleight of Mind swaps any color word for any other.
   Spec.it s "swaps any two different words of the family" $ do

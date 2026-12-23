@@ -598,7 +598,7 @@ spec s registry = Spec.describe s "Protocol" $ do
         zones = Prompt.ChooseSearchZones alice S.alice (Set.fromList [SearchPlace.InZone Zone.Graveyard, SearchPlace.OutsideTheGame])
         pool = OutsideCard.InPool printing
         outside = Prompt.ChooseFromOutsideTheGame alice S.alice ((pool, 2) :| []) 1 2
-        bands = Prompt.DeclareBands alice S.alice [o9, card]
+        bands = Prompt.DeclareBands alice S.alice (fmap (\oid -> (oid, AttackTarget.OfPlayer S.bob)) [o9, card])
         scry = Prompt.ChooseScry alice S.alice [card, other]
     Spec.assertEqWith s "CR 700.2a the legal modes by index" (among modes) [R.Number 0, R.Number 2]
     Spec.assertEqWith s "CR 700.2d as many as the selection takes, one chosen again" (told modes ["least", "most", "repeats"]) [Just (R.Number 2), Just (R.Number 2), Just (R.Boolean True)]
@@ -971,6 +971,60 @@ spec s registry = Spec.describe s "Protocol" $ do
         Spec.assertEqWith s "problems" (problemsOf "DeclareAttackers" sent) [Nothing, refused, refused]
         Spec.assertEqWith s "each attacks where announced" (Combat.Type.attackers (TurnRegisters.combat (GameState.turn after))) (Map.fromList [(construct, AttackTarget.OfPlaneswalker jaceId), (bear, AttackTarget.OfPlayer S.bob)])
       _ -> Spec.assertFailure s "fixture should give alice two creatures and bob a Jace"
+
+  Spec.it s "CR 702.22c-d an illegal band is refused with why, and asked again however often it is repeated" $ do
+    hero <- S.printingOf s registry "Benalish Hero"
+    piker <- S.printingOf s registry "Goblin Piker"
+    bears <- S.printingOf s registry "Grizzly Bears"
+    jace <- S.printingOf s registry "Jace Beleren"
+    case S.combatBoardOf [hero, piker, bears] [jace] of
+      (gs, [banding, first, second], [jaceId]) -> do
+        let board = S.addCounter CounterKind.Loyalty 3 jaceId gs
+            alice = Decider.MkDecider S.alice
+            attacking = [banding, first, second]
+            targets = [AttackTarget.OfPlayer S.bob, AttackTarget.OfPlaneswalker jaceId]
+            at oid = Protocol.encodeAnswer (Prompt.ChooseAttackTarget alice S.alice oid (AttackTarget.OfPlayer S.bob :| [AttackTarget.OfPlaneswalker jaceId]))
+            bands = Protocol.encodeAnswer (Prompt.DeclareBands alice S.alice (fmap (\oid -> (oid, AttackTarget.OfPlayer S.bob)) attacking)) . fmap Set.fromList
+            -- The Bears attack `target`, the others bob.
+            declared target answers =
+              declaringByKind
+                [ ("DeclareAttackers", ([], Protocol.encodeAnswer (Prompt.DeclareAttackers alice S.alice attacking) attacking)),
+                  ("ChooseAttackTarget", (fmap (uncurry at) [(banding, AttackTarget.OfPlayer S.bob), (first, AttackTarget.OfPlayer S.bob), (second, target)], at second target)),
+                  ("DeclareBands", (fmap bands answers, bands []))
+                ]
+                board
+            banded = Combat.Type.bands . TurnRegisters.combat . GameState.turn
+            refused why = Just (Text.pack ("the declaration of bands is illegal: " <> why))
+            unbanded = "Goblin Piker and Grizzly Bears can't band together"
+            (sent, after) =
+              declared
+                (AttackTarget.OfPlayer S.bob)
+                [ [[first, second]],
+                  [[first, second]],
+                  [attacking],
+                  [[banding, first], [banding, second]],
+                  [[banding, first], [first, second]],
+                  [[banding]],
+                  [[banding, first]]
+                ]
+            (apart, afterApart) = declared (AttackTarget.OfPlaneswalker jaceId) [[[banding, second]], [[banding, first]]]
+        Spec.assertEqWith s "the targets" (Combat.declarableTargets board) targets
+        Spec.assertEqWith
+          s
+          "problems"
+          (problemsOf "DeclareBands" sent)
+          [ Nothing,
+            refused unbanded,
+            refused unbanded,
+            refused "Benalish Hero, Goblin Piker and Grizzly Bears can't band together",
+            refused "Benalish Hero can't be in more than one band",
+            refused unbanded,
+            refused "a band needs at least two creatures"
+          ]
+        Spec.assertEqWith s "the legal band stands" (banded after) [Set.fromList [banding, first]]
+        Spec.assertEqWith s "CR 702.22d problems" (problemsOf "DeclareBands" apart) [Nothing, refused "Benalish Hero and Grizzly Bears aren't attacking the same thing"]
+        Spec.assertEqWith s "CR 702.22d the legal band stands" (banded afterApart) [Set.fromList [banding, first]]
+      _ -> Spec.assertFailure s "fixture should give alice three creatures and bob a Jace"
 
   Spec.it s "CR 508.1b-d an announcement that would make the declaration illegal is never offered, so nothing is rewound" $ do
     siren <- S.printingOf s registry "Alluring Siren"

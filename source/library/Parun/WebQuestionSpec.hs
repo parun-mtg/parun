@@ -3121,7 +3121,7 @@ shapedSpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
     bears <- S.printingOf s registry "Grizzly Bears"
     let add (oids, gs) _ = let (oid, gs') = S.addPermanent bears S.alice gs in (oids <> [oid], gs')
         (attackers, game) = Foldable.foldl' add ([], Setup.emptyGame S.bothPlayers) [1 :: Int .. 4]
-        prompt = Prompt.DeclareBands (Decider.MkDecider S.alice) S.alice attackers
+        prompt = Prompt.DeclareBands (Decider.MkDecider S.alice) S.alice (fmap (\attacker -> (attacker, AttackTarget.OfPlayer S.bob)) attackers)
         request = requestFor game prompt
         banded = answered prompt request . Set.fromList
     Spec.assertEqWith s "two bands" (banded [(0, 0), (1, 1), (2, 0), (3, 1)]) (Right (fmap (Set.fromList . fmap (attackers !!)) [[0, 2], [1, 3]]))
