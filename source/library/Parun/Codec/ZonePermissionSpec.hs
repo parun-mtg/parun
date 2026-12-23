@@ -5,7 +5,7 @@ module Parun.Codec.ZonePermissionSpec where
 import qualified Data.Map.Strict as Map
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ZonePermission as ZonePermission
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.CostAmount as CostAmount
@@ -25,7 +25,7 @@ import qualified Parun.Types.ZonePermission as ZonePermission
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ZonePermission" $ do
   Spec.it s "MkZonePermission" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ZonePermission.codec
       ( ZonePermission.MkZonePermission
@@ -40,9 +40,9 @@ spec s = Spec.describe s "Parun.Codec.ZonePermission" $ do
       )
       " {\"from\":\"Graveyard\",\"condition\":{\"type\":\"Any\",\"value\":[]},\"using\":\"Blitz\",\"additionalCosts\":[{\"type\":\"PayLife\",\"value\":{\"type\":\"Fixed\",\"value\":2}}],\"entersWith\":[{\"count\":{\"type\":\"Literal\",\"value\":1},\"kind\":{\"type\":\"Finality\"}}],\"alternativeCost\":{\"type\":\"InsteadOfManaCost\",\"value\":[{\"type\":\"Generic\",\"value\":3}]},\"exiledInstead\":\"You\"} "
   Spec.it s "plain" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ZonePermission.codec
       (ZonePermission.plain Zone.Exile)
       " {\"from\":\"Exile\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s ZonePermission.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ZonePermission.codec

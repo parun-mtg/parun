@@ -5,7 +5,7 @@ module Parun.Codec.SubtypeChoiceSpec where
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.SubtypeChoice as SubtypeChoice
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
@@ -17,7 +17,7 @@ import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.SubtypeChoice" $ do
   Spec.it s "MkSubtypeChoice" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       SubtypeChoice.codec
       ( SubtypeChoice.MkSubtypeChoice
@@ -30,9 +30,9 @@ spec s = Spec.describe s "Parun.Codec.SubtypeChoice" $ do
       )
       " {\"ordinal\":\"Second\",\"distinct\":\"Distinct\",\"family\":\"CreatureType\",\"except\":[\"Wall\"],\"among\":[\"Elf\",\"Goblin\"]} "
   Spec.it s "plain" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       SubtypeChoice.codec
       (SubtypeChoice.plain SubtypeFamily.PlaneswalkerType)
       " {\"family\":\"PlaneswalkerType\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s SubtypeChoice.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s SubtypeChoice.codec

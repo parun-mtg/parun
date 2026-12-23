@@ -5,7 +5,7 @@ module Parun.Codec.FlashPermissionSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.FlashPermission as FlashPermission
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Condition as Condition
@@ -20,7 +20,7 @@ import qualified Parun.Types.PermissionCost as PermissionCost
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.FlashPermission" $ do
   Spec.it s "MkFlashPermission" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       FlashPermission.codec
       ( FlashPermission.MkFlashPermission
@@ -33,9 +33,9 @@ spec s = Spec.describe s "Parun.Codec.FlashPermission" $ do
       )
       " {\"condition\":{\"type\":\"Any\",\"value\":[]},\"additionalMana\":[{\"type\":\"Generic\",\"value\":2}],\"additionalCosts\":[{\"type\":\"PayLife\",\"value\":{\"type\":\"Fixed\",\"value\":2}}],\"outsideSorceryTiming\":\"sacrifice it\",\"alternativeCost\":{\"type\":\"InsteadOfManaCost\",\"value\":[]}} "
   Spec.it s "plain" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       FlashPermission.codec
       FlashPermission.plain
       " {} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s FlashPermission.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s FlashPermission.codec
