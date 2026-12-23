@@ -3219,12 +3219,24 @@ checkWithoutPriority runDamageRewriteEffect runReplacementEffects runSubgame =
         Monad.when (performed && not ended) go
    in Departure.countingPasses go
 
--- CR 725.1b: how one object leaves the stack when an effect ends the turn. A card
--- or a token is EXILED, which is a zone change like any other; an ability is not
--- represented by a card, so it ceases to exist instead (Game.cease, CR 608.2n's
--- own mechanism) rather than being filed into exile as a phantom that rule
--- 725.1b's second sentence expects the next check to remove and that
+-- CR 725.1b / 725.2b: exile every object on the stack, the resolving one
+-- included, as one event (CR 608.2f), so an ability triggering whenever one or
+-- more cards are exiled triggers once (CR 603.2c): data/scenarios/
+-- moves-together's Time Stop and Mandate of Peace boards prove it. An ability is
+-- not represented by a card, so it ceases to exist instead (Game.cease, CR
+-- 608.2n's own mechanism) rather than being filed into exile as a phantom that
+-- rule 725.1b's second sentence expects the next check to remove and that
 -- Parun.Engine.Sba's cease pass would not.
+exileStack :: Game.Type.Game ()
+exileStack = do
+  gs <- State.get
+  let leavesByZoneChange oid = maybe False (exiledFromStack . Object.source) (Game.lookupObject oid gs)
+      (exiled, ceasing) = List.partition leavesByZoneChange (TurnRegisters.stack (GameState.turn gs))
+  Monad.void (Event.changeZonesTogether Settle.none (fmap (\oid -> (oid, Zone.Exile)) exiled))
+  Foldable.for_ ceasing (State.modify' . Game.cease)
+
+-- CR 725.1b: whether an object of this source leaves the stack by a zone change
+-- when an effect ends the turn, rather than ceasing to exist where it is.
 --
 -- A COPY OF A SPELL is exiled with the cards, and rule 725.1b's second sentence
 -- is why it may be: CR 704.5e removes it at the next check, which is the same
@@ -3233,41 +3245,24 @@ checkWithoutPriority runDamageRewriteEffect runReplacementEffects runSubgame =
 -- copy -- CR 723.3c's cast copy of a card -- takes the same arm for the same two
 -- sentences.
 --
--- TOTAL over every Source arm rather than three and a wildcard, because rule
--- 725.1b's first sentence is about EVERY object on the stack: a new kind of
--- stack object owes this list a line, and `_` swallowed one once already
--- (Source.OfCardCopy, added by #3377 and answered wrongly until #3379).
-exileOrCease :: ObjectId.ObjectId -> Game.Type.Game ()
-exileOrCease oid = do
-  gs <- State.get
-  let cease :: Game.Type.Game ()
-      cease = State.modify' (Game.cease oid)
-  case fmap Object.source (Game.lookupObject oid gs) of
-    Just (Source.OfCard _) -> Event.changeZone Settle.none oid Zone.Exile
-    Just (Source.OfToken _) -> Event.changeZone Settle.none oid Zone.Exile
-    Just (Source.OfSpellCopy _) -> Event.changeZone Settle.none oid Zone.Exile
-    -- A REGRESSION FENCE rather than a proven behaviour: ceasing the copy in
-    -- place reaches the same end state, since CR 725.1c's check would remove it
-    -- from exile anyway (CR 704.5e), and no card in data/cards/ watches an object
-    -- entering exile in a way that could tell the two apart -- mutating this arm
-    -- to `cease` leaves the suite green. It is written the rule's way because CR
-    -- 725.1b says "exile every object on the stack", not because a test pays for
-    -- it.
-    Just (Source.OfCardCopy _) -> Event.changeZone Settle.none oid Zone.Exile
-    -- Not represented by a card, so rule 725.1b's second sentence would remove
-    -- them at CR 725.1c's check anyway; Game.cease is CR 608.2n's own mechanism
-    -- for the three ability kinds and reaches the same end state one step
-    -- earlier.
-    Just (Source.OfAbility _) -> cease
-    Just (Source.OfTrigger _) -> cease
-    Just (Source.OfInherentTrigger _) -> cease
-    -- CR 701.42a puts a melded permanent onto the battlefield, CR 731.2 leaves a
-    -- merged one there, and CR 114.1 keeps an emblem in the command zone, so none
-    -- of the three is ever on the stack for rule 725.1b to reach.
-    Just (Source.OfMeld _) -> cease
-    Just (Source.OfMerge _) -> cease
-    Just (Source.OfEmblem _) -> cease
-    Nothing -> cease
+-- TOTAL over every Source arm rather than a wildcard, because rule 725.1b's
+-- first sentence is about EVERY object on the stack: a new kind of stack object
+-- owes this list a line.
+exiledFromStack :: Source.Source -> Bool
+exiledFromStack source = case source of
+  Source.OfCard _ -> True
+  Source.OfToken _ -> True
+  Source.OfSpellCopy _ -> True
+  Source.OfCardCopy _ -> True
+  Source.OfAbility _ -> False
+  Source.OfTrigger _ -> False
+  Source.OfInherentTrigger _ -> False
+  -- CR 701.42a puts a melded permanent onto the battlefield, CR 731.2 leaves a
+  -- merged one there, and CR 114.1 keeps an emblem in the command zone, so none
+  -- of the three is ever on the stack for rule 725.1b to reach.
+  Source.OfMeld _ -> False
+  Source.OfMerge _ -> False
+  Source.OfEmblem _ -> False
 
 -- CR 707.10: what a copy of this object's Source would be, and which of CR
 -- 707.10's nouns the copy is, or Nothing when the object is neither a spell nor

@@ -120,6 +120,7 @@ import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.Expiry as Expiry.Type
 import qualified Parun.Types.ExtraTurn as ExtraTurn
+import qualified Parun.Types.ExtraTurnPlacement as ExtraTurnPlacement
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
 import qualified Parun.Types.GainControl as GainControl
@@ -2353,8 +2354,7 @@ endTurn runDamageRewriteEffect runReplacementEffects runSubgame = do
   --
   -- In Grand Melee, the stack and turn of Time Stop's own marker
   -- (docs/decisions/which-stack-and-turn-a-resolving-grand-melee-object-names.md).
-  onStack <- State.gets (TurnRegisters.stack . GameState.turn)
-  Foldable.traverse_ Common.exileOrCease onStack
+  Common.exileStack
   -- CR 725.1c: check state-based actions, granting no priority and putting no
   -- triggered ability on the stack -- so Parun.Engine.Sba's own pass and not
   -- Engine.performSettle, which places triggers. (Engine is unreachable from
@@ -2462,8 +2462,7 @@ endCombatPhase runDamageRewriteEffect runReplacementEffects runSubgame = do
       -- Shared with the arm above down to the CR 400.7 detail that leaves
       -- finishSpell a no-op afterwards. In Grand Melee, its own marker's stack
       -- (docs/decisions/which-stack-and-turn-a-resolving-grand-melee-object-names.md).
-      onStack <- State.gets (TurnRegisters.stack . GameState.turn)
-      Foldable.traverse_ Common.exileOrCease onStack
+      Common.exileStack
       -- CR 725.2c: check state-based actions, granting no priority and putting
       -- no triggered ability on the stack. To a fixpoint on CR 704.3's
       -- authority, as above.
@@ -2607,6 +2606,8 @@ takeExtraTurnArm resolving source controller legal takeExtraTurn = do
   let push g pid =
         let (stamp, g1) = Game.freshTimestamp g
             entry = ExtraTurn.MkExtraTurn {ExtraTurn.taker = pid, ExtraTurn.source = source, ExtraTurn.skipped = TakeExtraTurn.skips takeExtraTurn, ExtraTurn.createdAt = stamp}
-         in g1 {GameState.extraTurns = entry : GameState.extraTurns g1}
+         in case TakeExtraTurn.after takeExtraTurn of
+              ExtraTurnPlacement.ThisTurn -> g1 {GameState.extraTurns = entry : GameState.extraTurns g1}
+              ExtraTurnPlacement.TakersNextTurn -> g1 {GameState.awaitingExtraTurns = entry : GameState.awaitingExtraTurns g1}
       pushRound g = Foldable.foldl' push g takers
   State.modify' (\g -> Foldable.foldl' (\acc _ -> pushRound acc) g [1 .. turns])
