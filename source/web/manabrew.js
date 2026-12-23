@@ -8,7 +8,7 @@ import jsffi from "./ghc_wasm_jsffi.js";
 
 const files = {
   wasm: new URL("./parun.wasm", import.meta.url),
-  data: new URL("./data.tar.gz", import.meta.url),
+  data: new URL("./data.bin", import.meta.url),
 };
 
 // `get` fetches a file by its URL, as fetch does.

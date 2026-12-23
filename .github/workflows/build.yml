@@ -1,7 +1,7 @@
 name: Build
 # The downloadable builds, shared by Nightly and Release: the binaries, the
-# sdist, the schemas, the Wasm build and the web client, each uploaded as a
-# workflow artifact named NAME-PLATFORM.
+# sdist, the schemas, the Wasm build, the web client and the Manabrew engine,
+# each uploaded as a workflow artifact named NAME-PLATFORM.
 on:
   workflow_call:
     inputs:
@@ -249,6 +249,7 @@ jobs:
           key: wasm-optimized-${{ hashFiles('flake.lock', 'flake.nix') }}-${{ inputs.ref }}
           restore-keys: wasm-optimized-${{ hashFiles('flake.lock', 'flake.nix') }}-
       - run: nix develop .#wasm --command script/build-web.sh artifact/web
+      - run: nix develop .#wasm --command script/build-manabrew.sh artifact/manabrew
       - run: |
           nix develop .#wasm --command script/retry-package-db-race.sh wasm32-wasi-cabal build exe:parun \
             --builddir=dist-wasm \
@@ -261,10 +262,10 @@ jobs:
             --flags=pedantic \
             --project-file=cabal.wasm.project)" artifact/parun.wasm
       # The Wasm GHC uses the native big-integer backend (flake.nix), so
-      # neither module carries GMP (LGPL). grep exits 1 only when it read
+      # no module carries GMP (LGPL). grep exits 1 only when it read
       # every file and matched none.
       - run: |
-          grep --files-with-matches --fixed-strings 'GNU MP' artifact/parun.wasm artifact/web/parun-*.wasm || status=$?
+          grep --files-with-matches --fixed-strings 'GNU MP' artifact/parun.wasm artifact/web/parun-*.wasm artifact/manabrew/parun.wasm || status=$?
           test "${status:-0}" -eq 1
       - if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
