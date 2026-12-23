@@ -2048,15 +2048,15 @@ namedCandidate choices candidate =
         && Foldable.all offered (Choices.costOffer choices)
 
 -- | Whether a refused action left the state as it found it: the stack and the
--- acting player's hand unchanged, and no permanent added to their
--- battlefield. A kept mana ability's cost may have taken one away (CR 734.1;
--- the scenario
+-- acting player's hand unchanged, and no permanent added to the battlefield,
+-- whoever owns it (CR 108.3). A kept mana ability's cost may have taken one
+-- away (CR 734.1; the scenario
 -- leaves-trigger/cr-734-1-market-gnome-exiled-by-a-kept-food-chain-during-a-reversed-craft-still-triggers).
 reversed :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState -> Bool
 reversed actor before after =
   TurnRegisters.stack (GameState.turn before) == TurnRegisters.stack (GameState.turn after)
     && Game.zoneMembers Zone.Hand actor before == Game.zoneMembers Zone.Hand actor after
-    && Set.isSubsetOf (Set.fromList (Game.zoneMembers Zone.Battlefield actor after)) (Set.fromList (Game.zoneMembers Zone.Battlefield actor before))
+    && Set.isSubsetOf (GameState.battlefield after) (GameState.battlefield before)
 
 answerManaSource :: GameState.GameState -> When.When -> Move.Move -> Choices.Choices -> Text.Text -> NonEmpty.NonEmpty ObjectId.ObjectId -> Run (Maybe ObjectId.ObjectId)
 answerManaSource gs key verb choices kind candidates = case Seq.viewl (Choices.manaSources choices) of
