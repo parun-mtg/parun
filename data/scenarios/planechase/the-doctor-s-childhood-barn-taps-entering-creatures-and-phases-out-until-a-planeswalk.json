@@ -105,7 +105,7 @@
     "step": "PrecombatMain"
   },
   "description": "The Doctor's Childhood Barn taps entering creatures and phases out until a planeswalk",
-  "note": "alice's Forest enters untapped and her Grizzly Bears tapped. Her chaos may take one nonland permanent of each opponent: bob's Forest is refused, his tapped Prodigal Sorcerer is untapped and phased out, and carol's slot is left empty, so her Hill Giant stays. A second roll, a 6, planeswalks alice to the Academy, and the Sorcerer phases back in untapped.",
+  "note": "alice's Forest enters untapped and her Grizzly Bears tapped. Her chaos may take one nonland permanent of each opponent: bob's Forest is refused, his tapped Prodigal Sorcerer is untapped and phased out, and carol's slot is left empty, so her Hill Giant stays. A second roll, a 6, planeswalks alice to the Academy, which triggers the Barn's delayed ability; the Sorcerer is still phased out while that is on the stack, and phases in untapped as it resolves.",
   "timeline": [
     {
       "do": {
@@ -277,6 +277,38 @@
           "zone": "Command"
         }
       },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Prodigal Sorcerer",
+          "count": 0,
+          "player": "bob",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "trigger of $barn"
+          ],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1

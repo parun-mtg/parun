@@ -149,9 +149,7 @@ chapterOf ability = case TriggeredAbility.condition ability of
 -- Parun.Engine.Speed.startingEngines gives about keywords: the layer system grants
 -- and removes abilities (CR 613.1f), so a Saga an effect has stripped of its
 -- abilities has no chapter abilities, and every rule below that asks for "one or
--- more" answers no. No printing in the pool strips a noncreature enchantment's
--- abilities, so this is the layer being read honestly rather than a case a card
--- reaches.
+-- more" answers no: Humility over a Saga Opalescence animates.
 --
 -- Not gated on the Saga subtype. CR 715.1 puts chapter symbols on Saga cards, and each
 -- caller below applies that gate where its own rule states it -- CR 715.3c and CR
