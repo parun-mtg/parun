@@ -3030,9 +3030,10 @@ setLandSubtypeEffectsGiven functioning gs =
 -- Purifier and Synthetic Primeval Claim cases prove the first, and its
 -- Ashaya-animated Slivdrazi Monstrosity pair the second.
 --
--- The land test reads layer 1 (see affectsBase), plus the setter's own layer-4
--- parts: a setter that makes the permanent a land as it sets the subtype strips
--- it too (CR 305.7, 205.3d), even though base saw no land. The scenario "CR 613.1 an
+-- The land test reads layer 1 (see affectsBase) where nothing applies first, plus
+-- the setter's own layer-4 parts: a setter that makes the permanent a land as it
+-- sets the subtype strips it too (CR 305.7, 205.3d), even though base saw no land.
+-- The scenario "CR 613.1 an
 -- Island Mirrorweave made a Lord of Atlantis keeps its lord ability" proves the
 -- first, and Parun.ProjectionSpec's "CR 305.7 the Grove makes a Convincing Mirage
 -- a Forest land" pair the second.
@@ -3075,13 +3076,15 @@ liveGiven functioning setEffs oid gs =
       -- Does the setter reach `oid`, a land, once those effects have applied? They
       -- can move it out of reach (Rootpath Purifier) or into it (Ashaya making a
       -- creature a land, Parun.ProjectionSpec's Slivdrazi pair). CR 305.7's subject
-      -- is a land at layer 1, or one those effects or the setter itself make a land
-      -- (Parun.ProjectionSpec's Convincing Mirage pair). With nothing applying
-      -- first, layer 1 answers and no projection is spent.
+      -- is a land once those effects and the setter itself have applied: one they make
+      -- a land (Parun.ProjectionSpec's Convincing Mirage pair), and not one they take
+      -- the card type from, which the setter does nothing to (CR 205.3d; the scenario
+      -- cr-613-8a-a-land-one-with-the-stars-made-no-land-keeps-its-ability-under-jinx).
+      -- With nothing applying first, layer 1 answers and no projection is spent.
       reaches parts src aff =
-        let landWith ps = hasLandType (View.copiableCharacteristics oid gs) || hasLandType (projectWith (<= Layer.Type) ps oid gs)
+        let landWith ps = hasLandType (projectWith (<= Layer.Type) ps oid gs)
          in if Foldable.null parts
-              then affectsBase src oid aff gs && landWith (setterPartsOf statics src aff gs)
+              then affectsBase src oid aff gs && (hasLandType (View.copiableCharacteristics oid gs) || landWith (setterPartsOf statics src aff gs))
               else affectsGiven (baseView gs) src oid aff (projectWith (<= Layer.Type) parts oid gs) gs && landWith (parts <> setterPartsOf statics src aff gs)
       -- CR 613.6: an ability of `oid`'s own that applied first had started
       -- applying, so the strip does not stop it: one the setter depends on for
@@ -6318,11 +6321,11 @@ modificationWrites m = case m of
 
 -- Which aspects a Modification reads -- CR 613.8a clause (b)'s last limb:
 -- applying another effect can change "what it does to any of the things it
--- applies to" without touching what it applies to. Two shapes reach it: a
--- quantity, which only the two power/toughness arms carry, and a rewrite of
--- the object's own text, which the two layer-3 arms are. A new arm of either
--- shape has to be classified here, or the dependency would silently stop being
--- seen.
+-- applies to" without touching what it applies to. Four shapes reach it: a
+-- quantity (changesMagnitude), a rewrite of the object's own text
+-- (changesText), a grant read off other objects (changesGrant) and a subtype
+-- given (changesTypes). A new arm of any shape has to be classified here, or the
+-- dependency would silently stop being seen.
 modificationReads :: Rewrite.Modification -> Set.Set Aspect
 modificationReads m = case m of
   Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness p t) -> foldMap quantityReads p <> foldMap quantityReads t
@@ -6391,15 +6394,17 @@ modificationReads m = case m of
   Modification.NotesExiled -> Set.empty
   Modification.LethalDamage _ -> Set.empty
   Modification.Goaded _ -> Set.empty
-  Modification.LandSubtype {} -> Set.empty
-  Modification.ChosenSubtype {} -> Set.empty
-  Modification.CreatureSubtype {} -> Set.empty
-  Modification.AddEveryCreatureSubtype -> Set.empty
+  -- CR 205.3d: whether the object gains the subtype turns on its card types
+  -- (changesTypes). So for every arm below that gives one.
+  Modification.LandSubtype {} -> Set.singleton Types
+  Modification.ChosenSubtype {} -> Set.singleton Types
+  Modification.CreatureSubtype {} -> Set.singleton Types
+  Modification.AddEveryCreatureSubtype -> Set.singleton Types
   Modification.LoseEverySubtype _ -> Set.empty
-  -- Reads the subtypes of a card in EXILE, and no modification this screen
-  -- guards writes one there.
-  Modification.SetCreatureSubtypesOfLastCardExiledWith _ -> Set.empty
-  Modification.Subtype {} -> Set.empty
+  -- The exiled card's subtypes too, and what the filter picking it reads:
+  -- Maskwood Nexus's set reaches a card in exile.
+  Modification.SetCreatureSubtypesOfLastCardExiledWith criterion -> Set.fromList [Types, Subtypes] <> filterReads criterion
+  Modification.Subtype {} -> Set.singleton Types
   Modification.RemoveSubtype _ -> Set.empty
   -- Carries no Quantity, but CR 612.1's rewrite reads the object's own text:
   -- the words it replaces are in the very aspects it writes, so an earlier
@@ -7188,15 +7193,16 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                           -- where `a` applies. No decidedAt gate, unlike changesAt:
                           -- a settled set says nothing about magnitude.
                           changesMagnitude (i, a) (_, b) =
-                            let after = appliedEverywhere b
-                                afterView = viewOfBoard after
-                                writtenPT o p = let g = noncreaturePT o gs p in (PC.power g, PC.toughness g)
-                             in Foldable.any
-                                  ( \(o, p, _, ans) ->
-                                      answerFor ans i
-                                        && writtenPT o (uApply a view boxes o p) /= writtenPT o (uApply a afterView boxes o p)
-                                  )
-                                  boards
+                            Set.member PowerA (uWrites a)
+                              && let after = appliedEverywhere b
+                                     afterView = viewOfBoard after
+                                     writtenPT o p = let g = noncreaturePT o gs p in (PC.power g, PC.toughness g)
+                                  in Foldable.any
+                                       ( \(o, p, _, ans) ->
+                                           answerFor ans i
+                                             && writtenPT o (uApply a view boxes o p) /= writtenPT o (uApply a afterView boxes o p)
+                                       )
+                                       boards
                           -- CR 613.8a clause (b)'s last limb again, for an
                           -- effect that reads the TEXT of the things it applies
                           -- to rather than a magnitude: applying `b` can change
@@ -7302,6 +7308,30 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                                              && granted (uApply a view boxes o p) /= granted (uApply a afterView afterBoxes o p)
                                        )
                                        boards
+                          -- CR 613.8a clause (b)'s last limb a fourth time, for
+                          -- an effect that gives a SUBTYPE: applying `b` can
+                          -- change the card types CR 205.3d judges the gain by,
+                          -- or the card Duplicant copies its types from.
+                          --
+                          -- `a` is compared over ONE base, `b` moving only the
+                          -- card types and the view, so a subtype `b` itself
+                          -- gives or takes is no dependency. The scenario
+                          -- cr-613-7-a-newer-darksteel-mutation-replaces-the-knight-an-older-dub-gave
+                          -- proves it. PC.lostRulesText is CR 305.7's strip, all
+                          -- that shows on a land already of the set type:
+                          -- cr-613-8a-a-forest-one-with-the-stars-made-no-land-keeps-its-ability-under-a-jinx-to-forest.
+                          changesTypes (i, a) (_, b) =
+                            lyr == Layer.Type
+                              && let after = appliedEverywhere b
+                                     afterView = viewOfBoard after
+                                     given p = (PC.subtypes p, PC.lostRulesText p)
+                                     retyped o p = p {PC.cardTypes = maybe (PC.cardTypes p) (PC.cardTypes . fst) (Map.lookup o after)}
+                                  in Foldable.any
+                                       ( \(o, p, _, ans) ->
+                                           answerFor ans i
+                                             && given (uApply a view boxes o p) /= given (uApply a afterView boxes o (retyped o p))
+                                       )
+                                       boards
                           -- CR 613.8a relates effects only, and a counter is
                           -- not one (CR 122.1), so it and Snowblind's Y keep CR
                           -- 613.7c's timestamp order:
@@ -7312,7 +7342,7 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                               && not (uCounter a || uCounter b)
                               && ( movesSet x y
                                      || ( not (Set.disjoint (uReads a) (uWrites b))
-                                            && (changesText x y || changesMagnitude x y || changesGrant x y)
+                                            && (changesText x y || changesMagnitude x y || changesGrant x y || changesTypes x y)
                                         )
                                  )
                           -- CR 613.3: the CDAs still pending go first, and CR
