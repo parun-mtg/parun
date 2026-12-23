@@ -2,6 +2,7 @@
 
 module Parun.Types.ActOnPermanents where
 
+import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.EntryAct as EntryAct
 import qualified Parun.Types.EntryExtent as EntryExtent
@@ -34,6 +35,10 @@ data ActOnPermanents = MkActOnPermanents
     act :: EntryAct.EntryAct,
     -- | AnyNumber for the "any number of" printings, EveryMatching for
     -- Sheltered Valley's "sacrifice each other permanent named ...".
-    extent :: EntryExtent.EntryExtent
+    extent :: EntryExtent.EntryExtent,
+    -- | CR 613.2a: the power and toughness the entering permanent becomes, part
+    -- of its copiable values and evaluated once, after the act. It names what was
+    -- sacrificed as Parun.Engine.Binding.sacrificedPermanent (Dracoplasm).
+    size :: Maybe CharacteristicPT.CharacteristicPT
   }
   deriving (Eq, Ord, Show)
