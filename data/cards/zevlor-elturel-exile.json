@@ -160,6 +160,9 @@
                               }
                             }
                           ],
+                          "order": {
+                            "type": "ByController"
+                          },
                           "ref": {
                             "type": "Players",
                             "value": {

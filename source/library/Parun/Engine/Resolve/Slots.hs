@@ -210,6 +210,7 @@ import qualified Parun.Types.GuessSubject as GuessSubject
 import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.HostOfBound as HostOfBound
 import qualified Parun.Types.HowMany as HowMany
+import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.InherentTriggerSource as InherentTriggerSource
 import qualified Parun.Types.InitiativeTarget as InitiativeTarget
 import qualified Parun.Types.InstructionR as InstructionR
@@ -228,6 +229,7 @@ import qualified Parun.Types.LifeLossPattern as LifeLossPattern
 import qualified Parun.Types.LifeLossR as LifeLossR
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LookAt as LookAt
+import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCostOf as ManaCostOf
 import qualified Parun.Types.ManaCount as ManaCount
@@ -282,6 +284,7 @@ import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
+import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
 import qualified Parun.Types.PlayerSlot as PlayerSlot
 import qualified Parun.Types.PlayersWho as PlayersWho
@@ -320,6 +323,7 @@ import qualified Parun.Types.RollDie as RollDie
 import qualified Parun.Types.RollExtreme as RollExtreme
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.Scaling as Scaling
+import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SearchPortion as SearchPortion
@@ -442,18 +446,25 @@ quantitySlots quantity =
           <> fmap (either playerRefSlots (\x -> Map.singleton x SlotArity.Many)) (Set.toList (QuantitySlot.nestedRefs quantity))
     )
 
--- The slots a CR 608.2g repetition's budget reads, Rod of Absorption's X.
+-- The slots a CR 608.2g repetition's budget or per-quality bound reads, Rod of
+-- Absorption's X.
 repetitionSlots :: CastRepetition.CastRepetition -> Map.Map SlotName.SlotName SlotArity.SlotArity
 repetitionSlots = joinSlots . fmap quantitySlots . repetitionQuantities
 
 -- The Quantities a CR 608.2g repetition carries: Rod of Absorption's weight
--- and budget.
+-- and budget, or what a per-quality bound counts among.
 repetitionQuantities :: CastRepetition.CastRepetition -> [Quantity.Type.Quantity]
-repetitionQuantities repetition = case repetition of
-  CastRepetition.Once -> []
-  CastRepetition.AnyNumber -> []
-  CastRepetition.WithinTotal total -> totalCapQuantities (Just total)
-  CastRepetition.UpTo (UpToCasts.MkUpToCasts casts total) -> casts : totalCapQuantities total
+repetitionQuantities repetition =
+  let membersOf within filter_ = Quantity.Type.Count (Count.Type.MkCount within filter_ Aggregation.Members)
+   in case repetition of
+        CastRepetition.Once -> []
+        CastRepetition.AnyNumber -> []
+        CastRepetition.OnePer per -> case per of
+          OnePer.ColorAmong among -> [membersOf (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) among]
+          OnePer.CardType among -> foldMap (\(KeywordTally.MkKeywordTally within filter_) -> [membersOf within filter_]) among
+          OnePer.Owner -> []
+        CastRepetition.WithinTotal total -> totalCapQuantities (Just total)
+        CastRepetition.UpTo (UpToCasts.MkUpToCasts casts total) -> casts : totalCapQuantities total
 
 -- The Quantities an entry rider carries: CR 122.6's count per counter kind, which
 -- a card may write as anything a Quantity spells. A position the three walkers
@@ -1187,7 +1198,10 @@ effectPlayerRefs effect = case effect of
   Effect.MakePlotted {} -> []
   Effect.MakeForetold {} -> []
   Effect.MakeWarped {} -> []
-  Effect.ForEach loop -> Maybe.maybeToList (ForEach.startingWith loop)
+  Effect.ForEach loop -> case ForEach.order loop of
+    LoopOrder.Apnap -> []
+    LoopOrder.StartingWith player -> [player]
+    LoopOrder.ByController -> []
   Effect.ForEachNumber {} -> []
   Effect.Repeat (Repeat.MkRepeat again _ _ otherChooser _ _ _) -> case again of
     Again.AskPlayer chooser -> chooser : Maybe.maybeToList otherChooser
@@ -2365,6 +2379,7 @@ damageRecipientSlotsOf = foldMap (Map.delete Binding.announcedTargets . filterSl
 onePerSlotsOf :: OnePer.OnePer -> Map.Map SlotName.SlotName SlotArity.SlotArity
 onePerSlotsOf per = case per of
   OnePer.ColorAmong among -> filterSlotsOf among
+  OnePer.Owner -> Map.empty
   OnePer.CardType among -> foldMap (\(KeywordTally.MkKeywordTally within filter_) -> quantitySlots (Quantity.Type.Count (Count.Type.MkCount within filter_ Aggregation.Members))) among
 
 -- filterSlotsOf over a sweep's optional Filter: none names no slot.

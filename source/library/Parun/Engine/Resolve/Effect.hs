@@ -129,6 +129,7 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.OnePer as OnePer
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.PayBranch as PayBranch
@@ -232,18 +233,20 @@ import qualified Parun.Types.Zone as Zone
 -- `reading Nothing` reads the budget's Quantity once, before the first round
 -- (CR 608.2h), and `reading (Just candidate)` a weight against that
 -- candidate's view. UpTo's count is the same repeat with a cap on casts, read
--- once the same way, and Invoke Calamity's UpTo carries both.
+-- once the same way, and Invoke Calamity's UpTo carries both. OnePer is the
+-- repeat over the cards `admits` still lets join the ones already cast, read
+-- off the board the offer began on, a cast card having left its zone.
 --
 -- Answers the spells the offer's casts put on the stack, for CR 400.7h's
 -- OfferCast.slot.
-offerCast :: Game.Type.Game Result.Result -> Filter.Context -> (Maybe (ObjectId.ObjectId, Filter.View) -> Quantity.Type.Quantity -> Maybe Integer) -> [ObjectId.ObjectId] -> PlayerId.PlayerId -> CastObligation.CastObligation -> PermissionVerb.PermissionVerb -> Maybe PlayerId.PlayerId -> CastRepetition.CastRepetition -> Bool -> CastOffer.CastOffer -> Game.Type.Game [ObjectId.ObjectId]
-offerCast runSubgame context reading named caster optionality verb retake repetition copied offer =
+offerCast :: Game.Type.Game Result.Result -> Filter.Context -> (Maybe (ObjectId.ObjectId, Filter.View) -> Quantity.Type.Quantity -> Maybe Integer) -> (OnePer.OnePer -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> Bool) -> [ObjectId.ObjectId] -> PlayerId.PlayerId -> CastObligation.CastObligation -> PermissionVerb.PermissionVerb -> Maybe PlayerId.PlayerId -> CastRepetition.CastRepetition -> Bool -> CastOffer.CastOffer -> Game.Type.Game [ObjectId.ObjectId]
+offerCast runSubgame context reading admits named caster optionality verb retake repetition copied offer =
   let budgetOf (TotalCap.MkTotalCap weight most) = (weighs weight, Maybe.fromMaybe 0 (reading Nothing most))
       -- TotalCap.weight's read; a negative one is unobserved, mana value having
       -- none (CR 202.3).
       weighs weight oid view = Maybe.fromMaybe 0 (reading (Just (oid, view)) weight)
-      again :: Maybe (ObjectId.ObjectId -> Filter.View -> Integer, Integer) -> Maybe Integer -> [ObjectId.ObjectId] -> Game.Type.Game [ObjectId.ObjectId]
-      again budget casts remaining = case casts of
+      again :: ([ObjectId.ObjectId] -> ObjectId.ObjectId -> Bool) -> Maybe (ObjectId.ObjectId -> Filter.View -> Integer, Integer) -> Maybe Integer -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> Game.Type.Game [ObjectId.ObjectId]
+      again joins budget casts cast remaining = case casts of
         Just left | left <= 0 -> pure []
         _ -> do
           let fits = maybe (\_ _ -> True) (\(weigh, room) oid view -> weigh oid view <= room) budget
@@ -253,14 +256,15 @@ offerCast runSubgame context reading named caster optionality verb retake repeti
             Just (oid, spell) -> do
               gs <- State.get
               let spent weigh = maybe 0 (\sid -> maybe 0 (weigh sid) (Projection.fullView gs sid)) spell
-              (Maybe.maybeToList spell <>) <$> again (fmap (\(weigh, room) -> (weigh, room - spent weigh)) budget) (fmap (subtract 1) casts) (filter (/= oid) remaining)
+              (Maybe.maybeToList spell <>) <$> again joins (fmap (\(weigh, room) -> (weigh, room - spent weigh)) budget) (fmap (subtract 1) casts) (oid : cast) (filter (\x -> x /= oid && joins (oid : cast) x) remaining)
    in do
         subjects <- if copied then Maybe.catMaybes <$> traverse (Common.castableCopy caster) named else pure named
         case repetition of
           CastRepetition.Once -> foldMap (Maybe.maybeToList . snd) <$> offerCastOnce runSubgame context (\_ _ -> True) subjects caster optionality verb retake offer
-          CastRepetition.AnyNumber -> again Nothing Nothing subjects
-          CastRepetition.WithinTotal total -> again (Just (budgetOf total)) Nothing subjects
-          CastRepetition.UpTo (UpToCasts.MkUpToCasts casts total) -> again (fmap budgetOf total) (Just (Maybe.fromMaybe 0 (reading Nothing casts))) subjects
+          CastRepetition.AnyNumber -> again (\_ _ -> True) Nothing Nothing [] subjects
+          CastRepetition.OnePer per -> again (admits per) Nothing Nothing [] subjects
+          CastRepetition.WithinTotal total -> again (\_ _ -> True) (Just (budgetOf total)) Nothing [] subjects
+          CastRepetition.UpTo (UpToCasts.MkUpToCasts casts total) -> again (\_ _ -> True) (fmap budgetOf total) (Just (Maybe.fromMaybe 0 (reading Nothing casts))) [] subjects
 
 -- CR 707.13 / 707.14: offer the cast of one copy of these printings, each
 -- created outside the game (Event.mintOutside), bracketing the offer with the
@@ -276,7 +280,7 @@ offerCast runSubgame context reading named caster optionality verb retake repeti
 offerOutsideCopy :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> Filter.Context -> PlayerId.PlayerId -> [PrintingId.PrintingId] -> CastOffer.CastOffer -> CopyChoice.CopyChoice -> Game.Type.Game ()
 offerOutsideCopy runSubgame resolving context caster printingIds offer choice = do
   copyIds <- traverse (State.state . Event.mintOutside caster) printingIds
-  let castAmong copies = Monad.void (offerCast runSubgame context (\_ _ -> Nothing) copies caster CastObligation.Optional PermissionVerb.Cast Nothing CastRepetition.Once False offer)
+  let castAmong copies = Monad.void (offerCast runSubgame context (\_ _ -> Nothing) (\_ _ _ -> True) copies caster CastObligation.Optional PermissionVerb.Cast Nothing CastRepetition.Once False offer)
   case choice of
     CopyChoice.CastOne -> castAmong copyIds
     CopyChoice.ChooseThenTokenOrCast -> do

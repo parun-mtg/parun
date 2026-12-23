@@ -1,0 +1,128 @@
+{
+  "description": "CR 405.3: Zevlor's controller orders the copies across opponents who share the active team, which is asked nothing",
+  "note": "Shared team turns: carol and dave are active, eve is a third team's. The Bolt targets eve, so carol and dave are the other opponents. CR 805.6's order is the active team's for its own actions; these copies are all alice's. Turn order would put dave's copy on top; alice puts carol's there.",
+  "board": {
+    "active": "carol",
+    "step": "PrecombatMain",
+    "sharedTeamTurns": true,
+    "seats": [
+      {
+        "name": "carol",
+        "team": 1
+      },
+      {
+        "name": "dave",
+        "team": 1
+      },
+      {
+        "name": "alice",
+        "team": 2,
+        "battlefield": [
+          {
+            "card": "Zevlor, Elturel Exile",
+            "label": "zevlor",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Lightning Bolt",
+            "label": "bolt"
+          }
+        ],
+        "manaPool": "RRR"
+      },
+      {
+        "name": "eve",
+        "team": 3
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Activate": {
+          "object": "$zevlor"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$bolt",
+          "targets": [
+            "$eve"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "OrderForEach",
+          "with": [
+            1,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Life": {
+          "player": "carol",
+          "life": 17
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Life": {
+          "player": "dave",
+          "life": 20
+        }
+      }
+    }
+  ],
+  "final": [
+    {
+      "Life": {
+        "player": "dave",
+        "life": 17
+      }
+    }
+  ]
+}

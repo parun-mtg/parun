@@ -35,23 +35,22 @@
                         "withoutPayingManaCost": true
                       },
                       "ref": {
-                        "type": "InSlot",
-                        "value": "instant"
+                        "type": "AllOf",
+                        "value": [
+                          {
+                            "type": "InSlot",
+                            "value": "instant"
+                          },
+                          {
+                            "type": "InSlot",
+                            "value": "sorcery"
+                          }
+                        ]
                       },
-                      "slot": "castInstant"
-                    }
-                  },
-                  {
-                    "type": "OfferCast",
-                    "value": {
-                      "offer": {
-                        "withoutPayingManaCost": true
+                      "repetition": {
+                        "type": "AnyNumber"
                       },
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "sorcery"
-                      },
-                      "slot": "castSorcery"
+                      "slot": "castThisWay"
                     }
                   },
                   {
@@ -66,17 +65,8 @@
                           "destination": "Exile",
                           "matching": {
                             "whatObject": {
-                              "type": "Or",
-                              "value": [
-                                {
-                                  "type": "IsBound",
-                                  "value": "castInstant"
-                                },
-                                {
-                                  "type": "IsBound",
-                                  "value": "castSorcery"
-                                }
-                              ]
+                              "type": "IsBound",
+                              "value": "castThisWay"
                             },
                             "whenDestination": "Graveyard"
                           }
@@ -113,23 +103,7 @@
                       },
                       "ref": {
                         "type": "InSlot",
-                        "value": "castInstant"
-                      },
-                      "targets": {
-                        "type": "ChosenByController"
-                      }
-                    }
-                  },
-                  {
-                    "type": "CopyStackObject",
-                    "value": {
-                      "quantity": {
-                        "type": "Literal",
-                        "value": 2
-                      },
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "castSorcery"
+                        "value": "castThisWay"
                       },
                       "targets": {
                         "type": "ChosenByController"

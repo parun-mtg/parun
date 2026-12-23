@@ -81,6 +81,13 @@
                           }
                         }
                       ],
+                      "order": {
+                        "type": "StartingWith",
+                        "value": {
+                          "type": "Relative",
+                          "value": "You"
+                        }
+                      },
                       "ref": {
                         "type": "Players",
                         "value": {
@@ -90,11 +97,7 @@
                           }
                         }
                       },
-                      "slot": "opponent",
-                      "startingWith": {
-                        "type": "Relative",
-                        "value": "You"
-                      }
+                      "slot": "opponent"
                     }
                   }
                 ]

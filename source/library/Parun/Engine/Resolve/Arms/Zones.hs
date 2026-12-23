@@ -147,6 +147,7 @@ import qualified Parun.Types.LifeExchange as LifeExchange
 import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.LoopMembers as LoopMembers
+import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.LoopPick as LoopPick
 import qualified Parun.Types.MakeForetold as MakeForetold
 import qualified Parun.Types.Mana as Mana.Type
@@ -163,6 +164,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OfferCast as OfferCast
 import qualified Parun.Types.OfferNamedCopy as OfferNamedCopy
+import qualified Parun.Types.OnePer as OnePer
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PermissionVerb as PermissionVerb
@@ -835,7 +837,7 @@ shuffle leftOut resolving source controller legal ref = do
 
 -- Not implemented: a card filter's mana value judged at a defined X the cast
 -- would give the spell (#13719).
-offerCastArm :: (Game.Type.Game Result.Result -> Filter.Context -> (Maybe (ObjectId.ObjectId, Filter.View) -> Quantity.Type.Quantity -> Maybe Integer) -> [ObjectId.ObjectId] -> PlayerId.PlayerId -> CastObligation.CastObligation -> PermissionVerb.PermissionVerb -> Maybe PlayerId.PlayerId -> CastRepetition.CastRepetition -> Bool -> CastOffer.CastOffer -> Game.Type.Game [ObjectId.ObjectId]) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> OfferCast.OfferCast -> Game.Type.Game ()
+offerCastArm :: (Game.Type.Game Result.Result -> Filter.Context -> (Maybe (ObjectId.ObjectId, Filter.View) -> Quantity.Type.Quantity -> Maybe Integer) -> (OnePer.OnePer -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> Bool) -> [ObjectId.ObjectId] -> PlayerId.PlayerId -> CastObligation.CastObligation -> PermissionVerb.PermissionVerb -> Maybe PlayerId.PlayerId -> CastRepetition.CastRepetition -> Bool -> CastOffer.CastOffer -> Game.Type.Game [ObjectId.ObjectId]) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> OfferCast.OfferCast -> Game.Type.Game ()
 offerCastArm offerCast runSubgame resolving source controller legal chosen (OfferCast.MkOfferCast ref outsideTheGame caster optionality verb offer repetition copied controlWhileResolving slot) = do
   -- Named HERE rather than inside offerCast so that one function takes the
   -- objects and never the reference: CR 608.2g's offer over a set (Shell of the
@@ -880,7 +882,7 @@ offerCastArm offerCast runSubgame resolving source controller legal chosen (Offe
         ( \pid -> do
             outside <- if outsideTheGame then Event.holdOwned source pid else pure []
             live <- State.get
-            offerCast runSubgame context evaluate (filter (\oid -> isCard live oid && affordable live oid) (named <> outside)) pid optionality verb (if controlWhileResolving then Just controller else Nothing) repetition copied offer
+            offerCast runSubgame context evaluate (Common.onePerAdmits legal resolving source controller gs) (filter (\oid -> isCard live oid && affordable live oid) (named <> outside)) pid optionality verb (if controlWhileResolving then Just controller else Nothing) repetition copied offer
         )
   -- CR 400.7h: the rest of the effect names the spells, bindObjects's shape.
   Common.bindObjects resolving slot spells
@@ -1129,7 +1131,7 @@ healArm resolving source controller legal ref =
           }
 
 forEach :: Settle.Settle -> (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> [Recipient.Recipient] -> PayGate.PayGate -> Game.Type.Game [(Recipient.Recipient, Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural))]) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ForEach.ForEach (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
-forEach settle applyEffectWith loopOffers runSubgame resolving source controller legal chosen loop@(ForEach.MkForEach ref membership slot _ individually gate outcomes startingWith) = do
+forEach settle applyEffectWith loopOffers runSubgame resolving source controller legal chosen loop@(ForEach.MkForEach ref membership slot _ individually gate outcomes loopOrder) = do
   -- CR 608.2f: WHICH members, swept ONCE from the pre-loop board and then fixed,
   -- so the body can neither shorten the batch nor add to it. Recipients rather
   -- than objects, since rule 608.2f is about "players and/or objects" and
@@ -1164,7 +1166,10 @@ forEach settle applyEffectWith loopOffers runSubgame resolving source controller
           [one] -> [one]
           _ -> take 1 swept
       _ -> pure swept
-  let startSeat = startingWith >>= Common.oneSeat legal resolving source controller gs0
+  let startSeat = case loopOrder of
+        LoopOrder.StartingWith player -> Common.oneSeat legal resolving source controller gs0 player
+        LoopOrder.Apnap -> Nothing
+        LoopOrder.ByController -> Nothing
       -- CR 608.2f's order is asked only where it is observable. A body that
       -- reads no slot naming its member (the loop's own, an earlier loop's
       -- per-member record, Binding.chosenForOthers) and binds nothing, under a
@@ -1186,7 +1191,12 @@ forEach settle applyEffectWith loopOffers runSubgame resolving source controller
         not (Foldable.all (Set.disjoint memberSlots . Map.keysSet . Slots.payGateSlots) gate)
           || not (Set.null (foldMap Slots.boundSlots bodyList))
           || not (Set.disjoint memberSlots (Map.keysSet (Slots.sequenceSlots Set.empty bodyList)))
-  ordered <- Common.forEachOrder resolving startSeat (\_ -> if orderObservable then Just controller else Nothing) picked
+  -- CR 405.3 where the loop says so: one question over every seat's members
+  -- (docs/decisions/who-orders-zevlors-copies.md).
+  ordered <-
+    if loopOrder == LoopOrder.ByController && orderObservable
+      then Common.askOrder resolving controller id picked
+      else Common.forEachOrder resolving startSeat (\_ -> if orderObservable then Just controller else Nothing) picked
   -- CR 118.12a per member: every offer is made before the first body runs.
   -- Each outcome's instructions then run as a loop of their own over the
   -- members that outcome selects, `body` first (ForEach.outcomes).
@@ -1313,11 +1323,11 @@ forEach settle applyEffectWith loopOffers runSubgame resolving source controller
             -- active team's seats in the order that team likes, each seat's members
             -- together (Event.inActiveTeamOrder): a pass making choices, and an
             -- individually processed loop, whose APNAP order (CR 608.2f) rule 805.6
-            -- modifies alike. APNAP order only: a card naming the seat to start with
-            -- (`startingWith`) sets its own. The nonactive teams keep seat order:
+            -- modifies alike. APNAP order only: LoopOrder's other two set their own.
+            -- The nonactive teams keep seat order:
             -- docs/decisions/whether-a-nonactive-team-names-its-players-order.md.
             overMembers observable run state
-              | observable && Maybe.isNothing startingWith = do
+              | observable && loopOrder == LoopOrder.Apnap = do
                   let seatOf = Common.recipientSeat gsRun
                       ofSeat pid = filter ((== Just pid) . seatOf) members
                   seated <- Event.inActiveTeamOrder (\_ _ -> True) (ListUtils.nubOrd (Maybe.mapMaybe seatOf members)) (\pid state' -> Foldable.foldlM (flip run) state' (ofSeat pid)) state

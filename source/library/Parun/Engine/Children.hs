@@ -363,6 +363,7 @@ import qualified Parun.Types.LifeTally as LifeTally
 import qualified Parun.Types.LifeTrigger as LifeTrigger
 import qualified Parun.Types.LimitUnless as LimitUnless
 import qualified Parun.Types.LookAt as LookAt
+import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.LoyaltyClause as LoyaltyClause
 import qualified Parun.Types.LoyaltyGrant as LoyaltyGrant
 import qualified Parun.Types.MadnessCost as MadnessCost
@@ -1623,8 +1624,8 @@ effectChildren c effect = case effect of
   Effect.MakePlotted ref -> fmap Effect.MakePlotted (onObjectRef c ref)
   Effect.MakeForetold (MakeForetold.MkMakeForetold cards reducedBy) -> fmap (\rewritten -> Effect.MakeForetold (MakeForetold.MkMakeForetold rewritten reducedBy)) (onObjectRef c cards)
   Effect.MakeWarped ref -> fmap Effect.MakeWarped (onObjectRef c ref)
-  Effect.ForEach (ForEach.MkForEach ref members named body individually payGate outcomes startingWith) ->
-    fmap Effect.ForEach (ForEach.MkForEach <$> onObjectRef c ref <*> pure members <*> onSlot c named <*> traverse (onEffect c) body <*> pure individually <*> traverse (onPayGate c) payGate <*> traverse (traverse (onEffect c)) outcomes <*> traverse (onPlayer c) startingWith)
+  Effect.ForEach (ForEach.MkForEach ref members named body individually payGate outcomes order) ->
+    fmap Effect.ForEach (ForEach.MkForEach <$> onObjectRef c ref <*> pure members <*> onSlot c named <*> traverse (onEffect c) body <*> pure individually <*> traverse (onPayGate c) payGate <*> traverse (traverse (onEffect c)) outcomes <*> loopOrderChildren c order)
   Effect.ForEachNumber (ForEachNumber.MkForEachNumber upTo named body payGate) -> fmap Effect.ForEachNumber (ForEachNumber.MkForEachNumber <$> onQuantity c upTo <*> onSlot c named <*> traverse (onEffect c) body <*> traverse (onPayGate c) payGate)
   Effect.Repeat (Repeat.MkRepeat again body gate otherChooser ifAgain payGate across) ->
     fmap Effect.Repeat (Repeat.MkRepeat <$> againChildren c again <*> traverse (onEffect c) body <*> traverse (onCondition c) gate <*> traverse (onPlayer c) otherChooser <*> traverse (onEffect c) ifAgain <*> traverse (onPayGate c) payGate <*> traverseSet (onSlot c) across)
@@ -1804,11 +1805,20 @@ castOfferChildren c offer = case offer of
       <*> pure payableFromSpent
       <*> pure reduction
 
--- | How many casts an offer allows: the cap, where Quantities state one.
+-- | A loop's order: the player it starts with, where it names one.
+loopOrderChildren :: (Applicative f) => EffectChildren card ability f -> LoopOrder.LoopOrder -> f LoopOrder.LoopOrder
+loopOrderChildren c order = case order of
+  LoopOrder.Apnap -> pure order
+  LoopOrder.StartingWith who -> LoopOrder.StartingWith <$> onPlayer c who
+  LoopOrder.ByController -> pure order
+
+-- | How many casts an offer allows: the cap, where Quantities state one, or the
+-- per-quality bound.
 castRepetitionChildren :: (Applicative f) => EffectChildren card ability f -> CastRepetition.CastRepetition -> f CastRepetition.CastRepetition
 castRepetitionChildren c repetition = case repetition of
   CastRepetition.Once -> pure repetition
   CastRepetition.AnyNumber -> pure repetition
+  CastRepetition.OnePer per -> CastRepetition.OnePer <$> onePerChildren (onFilter c) (onQuantity c) per
   CastRepetition.WithinTotal (TotalCap.MkTotalCap weight most) -> fmap CastRepetition.WithinTotal (TotalCap.MkTotalCap <$> onQuantity c weight <*> onQuantity c most)
   CastRepetition.UpTo (UpToCasts.MkUpToCasts casts total) -> fmap CastRepetition.UpTo (UpToCasts.MkUpToCasts <$> onQuantity c casts <*> traverse (\(TotalCap.MkTotalCap weight most) -> TotalCap.MkTotalCap <$> onQuantity c weight <*> onQuantity c most) total)
 
@@ -3872,7 +3882,7 @@ objectRefChildren c ref = case ref of
   ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard seat count filter_ end) -> fmap ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard <$> refPlayer c seat <*> refQuantity c count <*> refFilter c filter_ <*> pure end)
   ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard chooser players filter_ count total differentIn) ->
     fmap ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard <$> refChooser c chooser <*> refZones c players <*> refFilter c filter_ <*> howManyChildren (refQuantity c) count <*> traverse (\(TotalCap.MkTotalCap weight most) -> TotalCap.MkTotalCap <$> refQuantity c weight <*> refQuantity c most) total <*> pure differentIn)
-  ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand seat filter_ count onePer) -> fmap ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand <$> refPlayer c seat <*> refFilter c filter_ <*> howManyChildren (refQuantity c) count <*> traverse (onePerChildren c) onePer)
+  ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand seat filter_ count onePer) -> fmap ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand <$> refPlayer c seat <*> refFilter c filter_ <*> howManyChildren (refQuantity c) count <*> traverse (onePerChildren (refFilter c) (refQuantity c)) onePer)
   ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong bound filter_ count total onePer differentIn chooser pileChooser faceUpPile selection rest) ->
     fmap
       ObjectRef.ChosenCardFromAmong
@@ -3881,7 +3891,7 @@ objectRefChildren c ref = case ref of
           <*> refFilter c filter_
           <*> howManyChildren (refQuantity c) count
           <*> traverse (\(TotalCap.MkTotalCap weight most) -> TotalCap.MkTotalCap <$> refQuantity c weight <*> refQuantity c most) total
-          <*> traverse (onePerChildren c) onePer
+          <*> traverse (onePerChildren (refFilter c) (refQuantity c)) onePer
           <*> pure differentIn
           <*> refPlayer c chooser
           <*> traverse (refPlayer c) pileChooser
@@ -3913,15 +3923,16 @@ objectRefChildren c ref = case ref of
 -- | A per-quality bound's children: the Filter whose permanents give the
 -- colors, or the tally whose members give the card types, visited as the
 -- members Count it reads as.
-onePerChildren :: (Applicative f) => ObjectRefChildren f -> OnePer.OnePer -> f OnePer.OnePer
-onePerChildren c per = case per of
-  OnePer.ColorAmong among -> OnePer.ColorAmong <$> refFilter c among
+onePerChildren :: (Applicative f) => (Filter.Filter Keyword.Keyword -> f (Filter.Filter Keyword.Keyword)) -> (Quantity.Quantity -> f Quantity.Quantity) -> OnePer.OnePer -> f OnePer.OnePer
+onePerChildren visitFilter visitQuantity per = case per of
+  OnePer.ColorAmong among -> OnePer.ColorAmong <$> visitFilter among
+  OnePer.Owner -> pure per
   OnePer.CardType Nothing -> pure per
   OnePer.CardType (Just (KeywordTally.MkKeywordTally within filter_)) ->
     let back whole = case whole of
           Quantity.Count (Count.MkCount within' filter' _) -> OnePer.CardType (Just (KeywordTally.MkKeywordTally within' filter'))
           _ -> per
-     in back <$> refQuantity c (Quantity.Count (Count.MkCount within filter_ Aggregation.Members))
+     in back <$> visitQuantity (Quantity.Count (Count.MkCount within filter_ Aggregation.Members))
 
 -- | A battlefield choice's children (CR 608.2d): what it picks among, who
 -- picks, how many and within what total.

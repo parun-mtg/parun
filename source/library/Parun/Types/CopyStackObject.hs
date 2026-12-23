@@ -45,9 +45,8 @@ data CopyStackObject ability = MkCopyStackObject
     -- the codec elides, which is what every other producer in the pool means.
     --
     -- PLURAL where the reference names several seats: one copy per named player,
-    -- which is what makes PlayerRef's roster arms mean something here. Every
-    -- producer in data\/cards names exactly one, and the elided default names the
-    -- resolving controller alone.
+    -- in turn order from the active player (CR 405.3), Curse of Echoes' "each
+    -- other player".
     --
     -- The copy's controller is also CR 707.10c's chooser (Meletis Charlatan's "That
     -- player may choose new targets for the copy"), which is the half a board can see:

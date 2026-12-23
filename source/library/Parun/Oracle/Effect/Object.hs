@@ -56,6 +56,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LoopMembers as LoopMembers
+import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Mill as Mill
@@ -298,7 +299,7 @@ regenerated context r = case r of
 -- (Dark Dabbling's "each other creature you control").
 regeneratedEach :: Target.Context -> ForEach.ForEach (Effect.Effect card Continuous.Ability) -> [Predicate.Predicate]
 regeneratedEach context f = case f of
-  ForEach.MkForEach r LoopMembers.Every slot body False Nothing outcomes Nothing
+  ForEach.MkForEach r LoopMembers.Every slot body False Nothing outcomes LoopOrder.Apnap
     | Map.null outcomes,
       [Effect.Replace (Replace.MkReplace Duration.UntilEndOfTurn Uses.Once ReplacementOrigin.Other Nothing (ReplacementEffect.DestructionR (DestructionR.MkDestructionR (Just (Filter.Type.IsBound bound)) (DestructionRewrite.Regenerate Seq.Empty))))] <- Foldable.toList body,
       bound == slot -> do

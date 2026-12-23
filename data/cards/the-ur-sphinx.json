@@ -127,41 +127,27 @@
                         }
                       },
                       {
-                        "type": "ForEach",
+                        "type": "OfferCast",
                         "value": {
-                          "body": [
-                            {
-                              "type": "OfferCast",
-                              "value": {
-                                "offer": {
-                                  "withoutPayingManaCost": true
-                                },
-                                "ref": {
-                                  "type": "EachCardFromAmong",
-                                  "value": {
-                                    "filter": {
-                                      "type": "HeldByBound",
-                                      "value": {
-                                        "holder": "Owner",
-                                        "slot": "player"
-                                      }
-                                    },
-                                    "slot": "milled"
-                                  }
-                                }
-                              }
-                            }
-                          ],
+                          "offer": {
+                            "withoutPayingManaCost": true
+                          },
                           "ref": {
-                            "type": "Players",
+                            "type": "EachCardFromAmong",
                             "value": {
-                              "players": {
-                                "type": "Relative",
-                                "value": "AnyPlayer"
-                              }
+                              "filter": {
+                                "type": "And",
+                                "value": []
+                              },
+                              "slot": "milled"
                             }
                           },
-                          "slot": "player"
+                          "repetition": {
+                            "type": "OnePer",
+                            "value": {
+                              "type": "Owner"
+                            }
+                          }
                         }
                       }
                     ]
