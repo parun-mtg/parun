@@ -1405,7 +1405,7 @@ revealsAsCost =
 collectsEvidenceAsCost :: Cost.Type.Cost Keyword.Keyword -> Bool
 collectsEvidenceAsCost =
   let isCollect component = case component of
-        CostComponent.CollectEvidence _ -> True
+        CostComponent.CollectEvidence {} -> True
         CostComponent.CollectEvidenceOfTargets -> True
         _ -> False
    in Foldable.any isCollect . Cost.Type.components
@@ -4084,7 +4084,7 @@ costComponentFilters component = case component of
   CostComponent.ExileTopFromGraveyard exile -> [ExileTopFromGraveyard.whichCards exile]
   CostComponent.PutExiledIntoGraveyard f -> [f]
   -- CR 701.59a carries no filter: the cards are described by a total mana value.
-  CostComponent.CollectEvidence _ -> []
+  CostComponent.CollectEvidence {} -> []
   CostComponent.CollectEvidenceOfTargets -> []
   -- CR 601.2f's discard as a cost: Magmatic Insight's "a land card".
   CostComponent.DiscardCards (DiscardCards.MkDiscardCards _ f _ _) -> [f]

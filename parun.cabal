@@ -3232,6 +3232,7 @@ library
     Parun.Types.CostOffer
     Parun.Types.CostPortion
     Parun.Types.CostReduction
+    Parun.Types.CostRole
     Parun.Types.CostScale
     Parun.Types.CostStep
     Parun.Types.CostSubject

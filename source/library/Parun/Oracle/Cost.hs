@@ -243,7 +243,7 @@ component self named c =
               -- Free: an article on the second too (Steamcore Scholar).
               others <- [other, Prose.article other <> Text.pack " " <> other]
               pure (Text.pack "Discard " <> Prose.article one <> Text.pack " " <> one <> Text.pack " or " <> others)
-        CostComponent.CollectEvidence (CostAmount.Fixed n) -> [Text.pack ("Collect evidence " <> show n)]
+        CostComponent.CollectEvidence _ (CostAmount.Fixed n) -> [Text.pack ("Collect evidence " <> show n)]
         CostComponent.Behold (Behold.MkBehold n f Nothing Zone.Hand) -> do
           p <- Filter.phrase f named
           fmap (Text.pack "Behold " <>) (some (toInteger n) permanent p)

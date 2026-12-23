@@ -38,16 +38,21 @@ data Settle = MkSettle
     -- | CR 705.1: the window Goblin Bookie's reflip is activated in, over
     -- every coin the flipper flipped at once and the places of those told apart;
     -- answers the place of the coin to flip again, Nothing for none.
-    reflipWindow :: PlayerId.PlayerId -> NonEmpty.NonEmpty CoinFace.CoinFace -> [Natural.Natural] -> Game.Game (Maybe Natural.Natural)
+    reflipWindow :: PlayerId.PlayerId -> NonEmpty.NonEmpty CoinFace.CoinFace -> [Natural.Natural] -> Game.Game (Maybe Natural.Natural),
+    -- | CR 610.3 / 610.4: what the event just over ends or returns, observed
+    -- before the next one (Resolve.Common.observeAction) -- as each part of a
+    -- cost paid outside a resolution is.
+    observed :: Game.Game ()
   }
 
 -- | A road that reaches no resolver: nothing queued runs, no roll is thrown and
--- no reflip window opens.
+-- no reflip window opens, and an event is observed at the next settle.
 none :: Settle
 none =
   MkSettle
     { queued = pure (),
       entryEffects = \_ -> pure (),
       throwRecorded = Nothing,
-      reflipWindow = \_ _ _ -> pure Nothing
+      reflipWindow = \_ _ _ -> pure Nothing,
+      observed = pure ()
     }

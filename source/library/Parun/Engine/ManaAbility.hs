@@ -301,7 +301,7 @@ costMovesLibraryCard component = case component of
   CostComponent.ExileMaterials {} -> False
   CostComponent.ExileTopFromGraveyard _ -> False
   CostComponent.PutExiledIntoGraveyard _ -> False
-  CostComponent.CollectEvidence _ -> False
+  CostComponent.CollectEvidence {} -> False
   CostComponent.ExileCardsTotalling _ -> False
   CostComponent.CollectEvidenceOfTargets -> False
   CostComponent.BeholdAndExile _ -> False
@@ -345,10 +345,11 @@ costMovesLibraryCard component = case component of
   CostComponent.OneInstruction _ -> False
   CostComponent.PayManaCostOf _ -> False
 
--- CR 601.2g: could paying this component of a mana ability's cost put a card
--- into a graveyard before CR 601.2h pays a cost reading one? Asked of the
+-- CR 601.2g-h: could paying this component, of a mana ability's cost or beside
+-- the reader in one cost, put a card into a graveyard before a part reading one
+-- is paid? Asked of the
 -- component alone, so it over-admits: an empty hand, a token, a permanent
--- another player owns. Parun.Engine.Cost.arriving reads it.
+-- another player owns. Parun.Engine.Cost.arriving and selfFed read it.
 --
 -- EXHAUSTIVE with no wildcard, costMovesLibraryCard's posture.
 costFillsGraveyard :: CostComponent.CostComponent Keyword.Keyword -> Bool
@@ -372,7 +373,7 @@ costFillsGraveyard component = case component of
   CostComponent.ExilePermanents {} -> False
   CostComponent.ExileMaterials {} -> False
   CostComponent.ExileTopFromGraveyard _ -> False
-  CostComponent.CollectEvidence _ -> False
+  CostComponent.CollectEvidence {} -> False
   CostComponent.ExileCardsTotalling _ -> False
   CostComponent.CollectEvidenceOfTargets -> False
   CostComponent.BeholdAndExile _ -> False

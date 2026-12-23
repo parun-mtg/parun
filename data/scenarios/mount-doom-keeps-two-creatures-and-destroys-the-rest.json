@@ -122,10 +122,6 @@
       "do": {
         "Activate": {
           "ability": 2,
-          "costOrder": [
-            0,
-            1
-          ],
           "mana": [
             "$s0",
             "$s1",

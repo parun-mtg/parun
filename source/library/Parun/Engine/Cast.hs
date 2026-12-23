@@ -5765,12 +5765,20 @@ castProposed perform offerSpending pid oid sid printedFace castFrom preparedFor 
                               -- cast only where neither could still pay
                               -- (Prompt.ChooseManaSource).
                               follows g = Maybe.isJust assist || Cost.substitutesOffered substituting pid sid paidCost g
+                              -- CR 607.2i: the components other effects' costs
+                              -- lent this cast, a permission's and CR 601.2f's
+                              -- additions among them.
+                              lent =
+                                Cost.lentAt
+                                  (Cost.lentBy sid pricedGs unfolded paid <> PlayerEffect.permissionCosts permissionUsed)
+                                  (Cost.Type.components announcedAtX)
+                                  <> repeat True
                               -- The spell's keywords on the board each is asked on,
                               -- which a mana ability in CR 601.2g's window may change.
                               substituting components named p o g =
                                 Cost.withoutSpending (PaymentSubject.Casting sid chosenNarrowing) named p o paidCost {Cost.Type.components = components} g
                                   . Cost.manaSubstitutions (Cost.asSpellProjected p o g) components named p o (Cost.asItStands g)
-                          (payment, substitutedBindings, manaPayment) <- Cost.paySubstituting (const False) perform before (foldMap (pure . snd) assist) PaymentMoment.OutsideResolution (PaymentSubject.Casting sid chosenNarrowing) (Just sid) announcedSpending pid sid assisting follows paidCost
+                          (payment, substitutedBindings, manaPayment) <- Cost.paySubstituting (const False) perform before (foldMap (pure . snd) assist) PaymentMoment.OutsideResolution (PaymentSubject.Casting sid chosenNarrowing) (Just sid) announcedSpending pid sid assisting follows lent paidCost
                           case payment of
                             -- CR 601.2h: the payment failed, so the cast is illegal
                             -- and CR 734.1 reverses it -- which is what takes the
