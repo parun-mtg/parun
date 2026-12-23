@@ -65,34 +65,16 @@
                         }
                       },
                       {
-                        "type": "ForEach",
+                        "type": "Draw",
                         "value": {
-                          "body": [
-                            {
-                              "type": "Draw",
-                              "value": {
-                                "player": {
-                                  "type": "Relative",
-                                  "value": "You"
-                                },
-                                "quantity": {
-                                  "type": "Literal",
-                                  "value": 1
-                                }
-                              }
-                            }
-                          ],
-                          "individually": true,
-                          "ref": {
-                            "type": "Players",
-                            "value": {
-                              "players": {
-                                "type": "EachInSlot",
-                                "value": "won"
-                              }
-                            }
+                          "player": {
+                            "type": "Relative",
+                            "value": "You"
                           },
-                          "slot": "opponent"
+                          "quantity": {
+                            "type": "BoundCount",
+                            "value": "won"
+                          }
                         }
                       },
                       {

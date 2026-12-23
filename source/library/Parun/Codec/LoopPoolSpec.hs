@@ -24,6 +24,8 @@ spec s = Spec.describe s "Parun.Codec.LoopPool" $ do
       LoopPool.codec
       (LoopPool.Losses LifeLossCause.ByEffect (Map.singleton (PlayerId.MkPlayerId 1) (Seq.fromList [4, 4])))
       " {\"type\":\"Losses\",\"value\":[\"ByEffect\",{\"1\":[4,4]}]} "
+  Spec.it s "Gains" $
+    CommonSpec.assertCodec s LoopPool.codec (LoopPool.Gains (Map.singleton (PlayerId.MkPlayerId 1) (Seq.fromList [2, 4]))) " {\"type\":\"Gains\",\"value\":{\"1\":[2,4]}} "
   -- The event's own wire form is Parun.Codec.DamageEventSpec's.
   Spec.it s "Damage" $ CommonSpec.assertCodec s LoopPool.codec (LoopPool.Damage Seq.empty) " {\"type\":\"Damage\",\"value\":[]} "
   Spec.it s "Counters" $

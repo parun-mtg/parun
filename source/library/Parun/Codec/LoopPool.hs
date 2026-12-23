@@ -20,6 +20,7 @@ codec =
   Arm.tagged
     tagOf
     [ Arm.payload "Losses" (Common.tuple LifeLossCause.codec (Common.naturalMap PlayerId.codec (Common.seq Common.natural))) (uncurry LoopPool.Losses) (\x -> case x of LoopPool.Losses y z -> Just (y, z); _ -> Nothing),
+      Arm.payload "Gains" (Common.naturalMap PlayerId.codec (Common.seq Common.natural)) LoopPool.Gains (\x -> case x of LoopPool.Gains y -> Just y; _ -> Nothing),
       Arm.payload "Damage" (Common.seq DamageEvent.codec) LoopPool.Damage (\x -> case x of LoopPool.Damage y -> Just y; _ -> Nothing),
       Arm.payload "Counters" (Common.seq (Common.tuple ObjectId.codec (Common.keyedList (Common.keyValue CounterCause.codec (Common.multiset (CounterKind.codec Keyword.codec)))))) LoopPool.Counters (\x -> case x of LoopPool.Counters y -> Just y; _ -> Nothing),
       Arm.payload "Losers" (Common.set PlayerId.codec) LoopPool.Losers (\x -> case x of LoopPool.Losers y -> Just y; _ -> Nothing)
@@ -28,6 +29,7 @@ codec =
 tagOf :: LoopPool.LoopPool -> String
 tagOf x = case x of
   LoopPool.Losses {} -> "Losses"
+  LoopPool.Gains {} -> "Gains"
   LoopPool.Damage {} -> "Damage"
   LoopPool.Counters {} -> "Counters"
   LoopPool.Losers {} -> "Losers"

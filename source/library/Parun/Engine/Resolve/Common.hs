@@ -685,7 +685,7 @@ readsOneBoard effect = case effect of
 -- aura/cr-303-4f-retether-returns-rancor-beside-tattoo-ward and
 -- entry-restriction/cr-614-17a-show-and-tell-puts-a-land-in-beside-worms-of-the-earth.
 --
--- A loss of life, a loss of the game or a placement of counters is pooled instead
+-- A loss or gain of life, a loss of the game or a placement of counters is pooled instead
 -- (poolFor), and made for every member as the pass ends.
 onOneBoard :: Settle.Settle -> Effect.Effect card ability -> Game.Type.Game a -> Game.Type.Game a
 onOneBoard settle effect act = case poolFor effect of
@@ -723,6 +723,7 @@ dealingTogether deal effect act = case poolFor effect of
 poolFor :: Effect.Effect card ability -> Maybe LoopPool.LoopPool
 poolFor effect = case effect of
   Effect.LoseLife loss | Maybe.isNothing (LifeLoss.tally loss) -> Just (LoopPool.Losses (LifeLoss.cause loss) Map.empty)
+  Effect.GainLife {} -> Just (LoopPool.Gains Map.empty)
   Effect.DealDamage damage | Foldable.all Maybe.isNothing [DealDamage.tally damage, DealDamage.damaged damage, DealDamage.excessTally damage] -> Just (LoopPool.Damage Seq.empty)
   Effect.PutCounters put | Maybe.isNothing (PutCounters.slot put), Maybe.isNothing (PutCounters.totalAtMost put) -> Just (LoopPool.Counters Seq.empty)
   Effect.LoseGame {} -> Just (LoopPool.Losers Set.empty)
@@ -772,6 +773,7 @@ setPool pool gs = gs {GameState.scratch = (GameState.scratch gs) {Scratch.loopPo
 settlePool :: Settle.Settle -> ([DamageEvent.DamageEvent] -> Game.Type.Game ()) -> LoopPool.LoopPool -> Game.Type.Game ()
 settlePool settle deal pool = case pool of
   LoopPool.Losses cause losses -> Monad.void (loseTogether settle cause losses)
+  LoopPool.Gains gains -> gainTogether settle gains
   LoopPool.Damage events -> deal (Replacement.oneEventPerRecipient (Foldable.toList events))
   LoopPool.Counters shares -> do
     let summed = Map.fromListWith (Map.unionWith (Map.unionWith (+))) (Foldable.toList shares)
@@ -804,12 +806,31 @@ loseTogether settle cause losses = do
   board <- State.gets (\live -> maybe live EnclosingEvent.board (Snapshots.enclosingEvent (GameState.snapshots live)))
   settlements <- Event.settleLosses settle board cause (fmap Foldable.sum losses)
   Foldable.for_ settlements $ \(pid, settled) -> do
-    let parts = Map.findWithDefault Seq.empty pid losses
-        whole = Foldable.sum parts
-        (scale, rest) = if whole == 0 then (0, settled) else quotRem settled whole
-    Foldable.for_ (if rest == 0 then fmap (* scale) parts else Seq.singleton settled) $ \n ->
-      Monad.when (n > 0) (State.modify' (\gs -> Event.recordEvent (Event.lifeLost cause pid n gs) gs))
+    Foldable.for_ (settledParts (Map.findWithDefault Seq.empty pid losses) settled) $ \n ->
+      State.modify' (\gs -> Event.recordEvent (Event.lifeLost cause pid n gs) gs)
   pure (Foldable.sum (fmap snd settlements))
+
+-- CR 119.3: loseTogether for gains, one proposal and then a gain apiece the same
+-- way (docs/decisions/whether-losses-of-life-at-one-moment-are-replaced-together.md),
+-- in APNAP order (CR 616.1): the scenario
+-- cr-616-1-two-players-life-gains-are-replaced-in-turn-order proves the order,
+-- seeds-of-innocence-under-leyline-of-hope-is-one-life-gain-for-three-artifacts
+-- the proposal, and ajani-s-pridemate-triggers-for-each-of-seeds-of-innocence-s-gains
+-- the gains.
+gainTogether :: Settle.Settle -> Map.Map PlayerId.PlayerId (Seq.Seq Natural.Type.Natural) -> Game.Type.Game ()
+gainTogether settle gains = do
+  gs <- State.get
+  Foldable.for_ (Replacement.bySeat gs (Just . fst) (Map.toList gains)) $ \(pid, parts) -> do
+    settled <- Event.resolveLifeGain settle pid (Foldable.sum parts)
+    Foldable.for_ (settledParts parts settled) (Event.gainLifeTotal pid)
+
+-- A settled whole as the parts it was proposed as, where it still divides into
+-- them; else whole. No part is zero (CR 119.9, 119.10).
+settledParts :: Seq.Seq Natural.Type.Natural -> Natural.Type.Natural -> Seq.Seq Natural.Type.Natural
+settledParts parts settled =
+  let whole = Foldable.sum parts
+      (scale, rest) = if whole == 0 then (0, settled) else quotRem settled whole
+   in Seq.filter (> 0) (if rest == 0 then fmap (* scale) parts else Seq.singleton settled)
 
 -- CR 608.2f: the board the action now processed is judged on, for a sacrifice's
 -- choices to agree with the funnel's (Event.sacrificeIn), for a move's

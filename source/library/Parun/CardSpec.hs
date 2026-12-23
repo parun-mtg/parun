@@ -7777,7 +7777,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         stray loop = ForEach.individually loop && not (startsWithAPlayer loop) && not (holds inSequence loop)
         cardsWith p = fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any (Foldable.any p . loopsOf . surveyedResolutionEffects) . snd) pool)
     -- A guard, since a pool with no such loop at all would pass saying nothing
-    -- (Soulfire Eruption reads the library top, Mutalith Vortex Beast draws).
+    -- (Soulfire Eruption reads the library top, Diminishing Returns draws).
     Spec.assertBool s (not (Foldable.null (cardsWith (holds sequentialAction)))) "the pool holds a loop whose body cannot be processed simultaneously"
     Spec.assertEqWith s "CR 608.2f every such loop states it" (cardsWith owes) []
     Spec.assertEqWith s "CR 608.2f no other loop does" (cardsWith stray) []
@@ -7804,7 +7804,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "no card writes either" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any (Foldable.any offends . loopsOf . surveyedResolutionEffects) . snd) pool)) []
     Spec.assertEqWith s "a doctored Possessed Portal offered to every opponent is caught" (fmap (offends . opponents) printed) [True]
     Spec.assertEqWith s "and one with a body for paying, one member at a time" (fmap (offends . branching) printed) [True]
-  -- Parun.Engine.Resolve.Common.poolFor makes a pass's damage, losses and counters
+  -- Parun.Engine.Resolve.Common.poolFor makes a pass's damage, losses, gains and counters
   -- happen together, so what one member's part did is not known as its body
   -- runs. A loop over numbers has no pool for damage.
   Spec.it s "CR 608.2f no loop tallies what its members do together" $ do
