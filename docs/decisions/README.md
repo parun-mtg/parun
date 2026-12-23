@@ -144,7 +144,7 @@ exist and on an entry the index misses.
 - [Whether players exiling cards until go in step](whether-players-exiling-cards-until-go-in-step.md)
 - [Whether players leaving together exile what they control as one event](whether-players-leaving-together-exile-what-they-control-as-one-event.md)
 - [The creature Captured by the Consulate redirects to after it leaves](the-creature-captured-by-the-consulate-redirects-to-after-it-leaves.md)
-- [Whether Teyo's second choice of direction moves the first effect](whether-teyos-second-choice-of-direction-moves-the-first-effect.md)
+- [Whether Teyo leaves battles open to attack](whether-teyo-leaves-battles-open-to-attack.md)
 - [Whether a creature that left before its Aura still deals the damage the Aura gives it](whether-a-creature-that-left-before-its-aura-still-deals-the-damage-the-aura-gives-it.md)
 - [Johan's waiver lapses once Johan leaves the battlefield](johans-waiver-lapses-once-johan-leaves-the-battlefield.md)
 - [Whether a departed meld card is still one you own and control](whether-a-departed-meld-card-is-still-one-you-own-and-control.md)
