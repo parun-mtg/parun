@@ -220,7 +220,7 @@ producedVisiting you bound visited acquisition oid gs production =
           among (fmap ManaType.Colored (Set.toList (Maybe.fromMaybe Set.empty (Game.choiceWithLastKnown Chosen.Colors acquisition oid gs))))
         ManaProduction.SnowSymbol -> Settles [ManaType.Colorless]
         ManaProduction.Noted spread ->
-          let run = case Map.lookup oid (GameState.notes gs) of Just (Noted.NotedMana noted) -> Foldable.toList noted; _ -> []
+          let run = case Game.noteUnder acquisition oid gs of Just (Noted.NotedMana noted) -> Foldable.toList noted; _ -> []
            in -- docs/decisions/which-type-jeweled-amulet-adds-after-a-payment-of-several-types.md
               -- A type noted twice is offered twice; manaOptionsVisiting and
               -- Cost.tapForManaWith each collapse alike options, so a run of
@@ -495,7 +495,7 @@ producingRoutesOfGiven activator everyAbility pc oid gs =
               TriggeredAbilitySource.ability = ability,
               TriggeredAbilitySource.createdAt = Nothing,
               TriggeredAbilitySource.delayed = Projection.delayedSnapshotOf oid gs,
-              TriggeredAbilitySource.acquisition = Game.acquisitionOf oid gs,
+              TriggeredAbilitySource.acquisition = Game.acquisitionFor (TriggeredAbility.name ability) oid gs,
               TriggeredAbilitySource.printed = Projection.unrewrittenTriggeredAbility oid gs ability
             }
       offered source clause = (clause, if holdsResolving source (Clause.condition clause) then Maybe.mapMaybe ManaAbility.manaProduced (Foldable.toList (Clause.effects clause)) else [])
@@ -619,7 +619,6 @@ pricedOptionsVisiting activator visited rewritesOf pricedRewritesOf paid resolvi
   let -- The source's projection, read by its routes and stamped on every unit.
       here = sourceProjection pcs oid gs
       tags = productionTagsGiven here oid gs
-      choices = sourceChoicesOf oid gs
       hypothetical = Maybe.isJust visited
       -- CR 106.6, stamped from the instruction that adds the unit: the
       -- restriction is the addition's (CR 106.6a), so every unit one AddMana
@@ -653,7 +652,7 @@ pricedOptionsVisiting activator visited rewritesOf pricedRewritesOf paid resolvi
               controller <- you
               whenSpent <- ManaAddition.whenSpent addition
               spendTriggerOf reader controller oid gs whenSpent,
-            ManaUnit.sourceChoices = choices,
+            ManaUnit.sourceChoices = sourceChoicesOf (Game.acquisitionFor reader oid gs) oid gs,
             ManaUnit.sourceLastExiled = lastExiledWith reader (Game.acquisitionFor reader oid gs) oid gs,
             ManaUnit.producer = producerOf here oid gs,
             ManaUnit.undecided = False
@@ -837,7 +836,7 @@ pricedOptionsVisiting activator visited rewritesOf pricedRewritesOf paid resolvi
         let reader = ActivatedAbility.name =<< ability
             offeredCount = howManyIn gs countContext addition
             pricedCount = howManyIn resolving pricedContext addition
-            producedWith slots board = producedVisiting activator slots (Maybe.fromMaybe Set.empty visited) (Game.acquisitionOf oid gs) oid board (ManaAddition.production addition)
+            producedWith slots board = producedVisiting activator slots (Maybe.fromMaybe Set.empty visited) (Game.acquisitionFor reader oid gs) oid board (ManaAddition.production addition)
             offeredProduced = producedWith Map.empty gs
             pricedProduced = producedWith pricedSlots resolving
             runsOf answer howMany = case answer of
@@ -944,14 +943,17 @@ multiplied k option =
 -- so a Clone of Pillar of Origins answers with the choice IT made on entering
 -- (CR 707.6) rather than with the copied permanent's.
 --
+-- The choices are those of the abilities acquired as `acquisition` (CR 607.5),
+-- the adding one's.
+--
 -- Nothing where the source chose nothing, which is almost every source, so a
 -- plain unit stays equal to every other plain unit of its type; and Own in place
 -- of the acquisition, which CR 106.6's restriction never reads, for that reason.
-sourceChoicesOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe SourceChoices.SourceChoices
-sourceChoicesOf oid gs = case Game.lookupObject oid gs of
+sourceChoicesOf :: Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> Maybe SourceChoices.SourceChoices
+sourceChoicesOf acquisition oid gs = case Game.lookupObject oid gs of
   Nothing -> Nothing
   Just _ ->
-    let choices = SourceContext.choicesOf (Game.acquisitionOf oid gs) oid gs
+    let choices = SourceContext.choicesOf acquisition oid gs
      in if Map.null (SourceChoices.names choices) && Set.null (SourceChoices.colors choices) && Maybe.isNothing (SourceChoices.subtype choices) then Nothing else Just choices {SourceChoices.acquisition = Acquisition.Own}
 
 -- CR 106.3: what this object's mana names as its producer

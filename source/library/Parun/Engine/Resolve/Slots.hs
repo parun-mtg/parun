@@ -4396,19 +4396,21 @@ resolvingKind resolving gs = Maybe.fromMaybe StackObjectKind.Spell (Game.stackOb
 -- pair (Binding.isLinkedExile, CR 607.5). Nothing for every other kind of
 -- object, none of which carries a name a reference could state.
 resolvingAbilityName :: ObjectId.ObjectId -> GameState.GameState -> Maybe AbilityName.AbilityName
-resolvingAbilityName resolving gs = case fmap Object.source (Game.lookupObject resolving gs) of
-  Nothing -> Nothing
-  Just src -> case src of
-    Source.OfAbility a -> ActivatedAbility.name (ActivatedAbilitySource.ability a)
-    Source.OfTrigger t -> TriggeredAbility.name (TriggeredAbilitySource.ability t)
-    Source.OfInherentTrigger _ -> Nothing
-    Source.OfCard _ -> Nothing
-    Source.OfSpellCopy _ -> Nothing
-    Source.OfCardCopy _ -> Nothing
-    Source.OfMeld _ -> Nothing
-    Source.OfMerge _ -> Nothing
-    Source.OfToken _ -> Nothing
-    Source.OfEmblem _ -> Nothing
+resolvingAbilityName resolving gs = abilityNameOf . Object.source =<< Game.lookupObject resolving gs
+
+-- | resolvingAbilityName for a caller holding the object's source.
+abilityNameOf :: Source.Source -> Maybe AbilityName.AbilityName
+abilityNameOf src = case src of
+  Source.OfAbility a -> ActivatedAbility.name (ActivatedAbilitySource.ability a)
+  Source.OfTrigger t -> TriggeredAbility.name (TriggeredAbilitySource.ability t)
+  Source.OfInherentTrigger _ -> Nothing
+  Source.OfCard _ -> Nothing
+  Source.OfSpellCopy _ -> Nothing
+  Source.OfCardCopy _ -> Nothing
+  Source.OfMeld _ -> Nothing
+  Source.OfMerge _ -> Nothing
+  Source.OfToken _ -> Nothing
+  Source.OfEmblem _ -> Nothing
 
 -- | CR 115.1: every target requirement the spell or ability resolving as
 -- `resolving` could have, in every mode (Target.requirementsOf), with CR

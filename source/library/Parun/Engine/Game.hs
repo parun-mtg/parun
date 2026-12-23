@@ -116,6 +116,7 @@ import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeInstance as ModeInstance
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.MovedBetween as MovedBetween
+import qualified Parun.Types.Noted as Noted
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PastTurn as PastTurn
@@ -2976,10 +2977,13 @@ acquisitionOf oid gs =
 
 -- | CR 607.5: the acquisition the ability named `reader` of `oid` comes with:
 -- Own for one a copy effect's exception let it keep (Binding.isKeptOn), which
--- CR 607.1a treats as printed on it, else acquisitionOf.
+-- CR 607.1a treats as printed on it, Lent for one other objects lent it, else
+-- acquisitionOf. One `oid` granted itself is named for it too, and is its own
+-- (CR 607.1a).
 acquisitionFor :: Maybe AbilityName.AbilityName -> ObjectId.ObjectId -> GameState.GameState -> Acquisition.Acquisition
 acquisitionFor reader oid gs
   | maybe False (Binding.isKeptOn oid) reader = Acquisition.Own
+  | Just lenders <- NonEmpty.nonEmpty (foldMap Binding.acquiredSources reader), NonEmpty.head lenders /= oid = Acquisition.Lent lenders
   | otherwise = acquisitionOf oid gs
 
 -- | CR 607.5: the acquisition whose choices, stored results and entrants the
@@ -3009,6 +3013,11 @@ frozenAcquisition source = case source of
 -- `acquisition` (Object.storedResults).
 storedResultsUnder :: Acquisition.Acquisition -> Object.Object -> Map.Map StoredResult.StoredResult Natural.Type.Natural
 storedResultsUnder acquisition = Map.findWithDefault Map.empty acquisition . Object.storedResults
+
+-- | CR 607.2e / 607.5: what this object's abilities acquired as `acquisition`
+-- noted (GameState.notes), Nothing where they noted nothing (CR 607.5a).
+noteUnder :: Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> Maybe Noted.Noted
+noteUnder acquisition oid gs = Map.lookup acquisition =<< Map.lookup oid (GameState.notes gs)
 
 -- CR 613.1a: the object as layer 1a leaves it -- `storedCopyOf`'s row laid into
 -- its copy binding, and the object itself where no row covers it. For the

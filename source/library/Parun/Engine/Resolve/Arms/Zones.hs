@@ -913,11 +913,13 @@ offerCastArm offerCast runSubgame resolving source controller legal chosen (Offe
 -- card data; nothing here asks which one it holds.
 --
 -- Garth One-Eye's names are chosen among those not yet chosen for this source.
--- The memory is GameState.namedCopyChoices under the SOURCE's id, so it holds
--- across a change of control and after the source has left (CR 113.7a), and
--- CR 400.7's new object starts empty. A name is spent whether or not the copy
--- is cast, and with none left nothing is copied (rulings, 2021-06-18). The
--- unchosen names are Common.chooseNameAmong's list.
+-- The memory is GameState.namedCopyChoices under the SOURCE's id and the
+-- acquisition the ability came with (CR 607.5,
+-- docs/decisions/a-permanent-copying-garth-one-eye-again-starts-his-list-over.md),
+-- so it holds across a change of control and after the source has left (CR
+-- 113.7a), and CR 400.7's new object starts empty. A name is spent whether or
+-- not the copy is cast, and with none left nothing is copied (rulings,
+-- 2021-06-18). The unchosen names are Common.chooseNameAmong's list.
 --
 -- Jhoira of the Ghitu Avatar's are distinct reference cards drawn at random
 -- (Common.drawReferenceCards). Maelstrom Archangel Avatar's are drawn so per
@@ -935,12 +937,13 @@ offerNamedCopy offerOutsideCopy gatePaid resolving source controller legal (Offe
         | n <= 0 = pure []
         | otherwise = do
             gs <- State.get
-            let spent = Map.findWithDefault Set.empty source (GameState.namedCopyChoices gs)
+            let acquisition = Game.readingAcquisition resolving source gs source
+                spent = foldMap (Map.findWithDefault Set.empty acquisition) (Map.lookup source (GameState.namedCopyChoices gs))
             picked <- Common.chooseNameAmong controller source Seq.empty (NonEmpty.filter (\x -> Set.notMember x spent) listed)
             case picked of
               Nothing -> pure []
               Just name -> do
-                State.modify' $ \g -> g {GameState.namedCopyChoices = Map.insertWith Set.union source (Set.singleton name) (GameState.namedCopyChoices g)}
+                State.modify' $ \g -> g {GameState.namedCopyChoices = Map.insertWith (Map.unionWith Set.union) source (Map.singleton acquisition (Set.singleton name)) (GameState.namedCopyChoices g)}
                 found <- Game.lookUpCard name
                 (Maybe.maybeToList found <>) <$> unchosen listed (n - 1)
    in do

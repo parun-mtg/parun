@@ -1195,7 +1195,7 @@ placeBorne srcId pending = do
       seed = Map.unionWith Binding.mergeBinding (Binding.fromChoices Map.empty enteredX Seq.empty) bound
       selection =
         Modal.settle
-          (Condition.holds (Projection.fullView gs) (Target.slotContext Nothing (Just controller) False seed (Game.acquisitionFor Nothing srcId gs) srcId Nothing gs) gs srcId)
+          (Condition.holds (Projection.fullView gs) (Target.slotContext (TriggeredAbility.name ability) (Just controller) False seed (Game.acquisitionFor (TriggeredAbility.name ability) srcId gs) srcId Nothing gs) gs srcId)
           (Just . Target.countingBy Nothing (Just controller) seed srcId gs)
           (Modal.Type.selection modal)
       obj =
@@ -1213,7 +1213,7 @@ placeBorne srcId pending = do
                   TriggeredAbilitySource.delayed = PendingTrigger.delayed pending,
                   -- CR 607.5: the pair the ability belongs to, as it goes on the
                   -- stack. A delayed one belongs to none of the source's.
-                  TriggeredAbilitySource.acquisition = maybe (Game.acquisitionOf srcId gs) (const Acquisition.Own) (PendingTrigger.createdAt pending),
+                  TriggeredAbilitySource.acquisition = maybe (Game.acquisitionFor (TriggeredAbility.name ability) srcId gs) (const Acquisition.Own) (PendingTrigger.createdAt pending),
                   TriggeredAbilitySource.printed = Projection.unrewrittenTriggeredAbility srcId gs ability
                 }
           )

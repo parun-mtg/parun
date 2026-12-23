@@ -189,10 +189,10 @@ digest gs =
       exiled = Map.filterWithKey (\oid link -> Set.member oid linked || (Set.member (ExileLink.source link) linked && LinkReaders.countsOwnExiles gs (ExileLink.source link))) (GameState.exiledWith unlinked)
       entered = Map.restrictKeys (GameState.enteredWith unlinked) linked
       countered = Map.restrictKeys (GameState.counteredWith unlinked) linked
-      noted = Map.restrictKeys (GameState.notes unlinked) linked
+      noted = Map.restrictKeys (fmap (Map.mapKeys reacquire) (GameState.notes unlinked)) linked
       notedNumbers = Map.restrictKeys (fmap (Set.map (Bifunctor.first reacquire)) (Turn.keyedThisTurn Set.union TurnRegisters.notedThisTurn unlinked)) linked
       notedCards = Map.restrictKeys (GameState.notedCards unlinked) linked
-      named = Map.restrictKeys (GameState.namedCopyChoices unlinked) linked
+      named = Map.restrictKeys (fmap (Map.mapKeys reacquire) (GameState.namedCopyChoices unlinked)) linked
       haunts = Map.restrictKeys (GameState.haunting unlinked) linked
       encodings = Map.restrictKeys (GameState.encoded unlinked) linked
       piles = Map.restrictKeys (GameState.exilePiles unlinked) linked
@@ -408,11 +408,13 @@ canonicalStamps gs =
       -- loops a no-duration copy.
       copiedAt obj = case Object.acquisition obj of
         Acquisition.Copied ts -> [ts]
+        Acquisition.Lent _ -> []
         Acquisition.Own -> []
       movable = fmap ContinuousEffect.timestamp kept <> foldMap (Map.elems . Object.counterTimestamps) objects <> foldMap copiedAt objects
       above = Set.fromList (filter (> floor_) movable)
       reacquire acquisition = case acquisition of
         Acquisition.Copied ts -> Acquisition.Copied (restamp ts)
+        Acquisition.Lent _ -> acquisition
         Acquisition.Own -> Acquisition.Own
       restamp ts = case Set.lookupIndex ts above of
         Just rank -> Timestamp.MkTimestamp (Timestamp.unwrap floor_ + 1 + Int.toNaturalSaturating rank)

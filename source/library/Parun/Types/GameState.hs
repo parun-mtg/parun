@@ -7,6 +7,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
+import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Binding as Binding
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.CardName as CardName
@@ -139,8 +140,9 @@ data GameState = MkGameState
     -- each keyed to its row's timestamp (Event.offerOutside).
     copyStandIns :: Map.Map ObjectId.ObjectId Timestamp.Timestamp,
     -- | CR 707.13: the card names each object's ability has chosen to copy by
-    -- name. Keyed by id, so CR 400.7's new object remembers none.
-    namedCopyChoices :: Map.Map ObjectId.ObjectId (Set.Set CardName.CardName),
+    -- name. Keyed by id, so CR 400.7's new object remembers none, then by the
+    -- acquisition the ability came with (CR 607.5).
+    namedCopyChoices :: Map.Map ObjectId.ObjectId (Map.Map Acquisition.Acquisition (Set.Set CardName.CardName)),
     -- | CR 707.14: the card whose name an effect noted as each object entered
     -- (EntryRiders.noted). Keyed by id, so neither CR 400.7's new object nor a
     -- copy of the object knows it.
@@ -148,8 +150,9 @@ data GameState = MkGameState
     -- | CR 607.1 / 607.2e: what a linked ability recorded for each object
     -- (Effect.Note), a note replacing the one before and a tally adding to it.
     -- Keyed by id, so CR 400.7's new object knows none (Ice Cauldron,
-    -- Sigarda's Splendor, Soulgorger Orgg).
-    notes :: Map.Map ObjectId.ObjectId Noted.Noted,
+    -- Sigarda's Splendor, Soulgorger Orgg), then by the acquisition the noting
+    -- ability came with, whose pair alone reads it (CR 607.5).
+    notes :: Map.Map ObjectId.ObjectId (Map.Map Acquisition.Acquisition Noted.Noted),
     -- | CR 801.16: for each player, nextTimestamp as a triggered ability of
     -- theirs, or one an effect of theirs made trigger, was last put on the
     -- stack, a repeated process of theirs last ended a run, or, under limited

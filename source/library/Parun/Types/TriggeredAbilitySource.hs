@@ -46,7 +46,7 @@ data TriggeredAbilitySource = MkTriggeredAbilitySource
     -- | CR 607.5: the acquisition the ability came with on its source, frozen
     -- as it was put on the stack (CR 113.7a), so what it notes is linked to the
     -- pair it belongs to whatever the source becomes a copy of afterwards.
-    -- Parun.Engine.Game.acquisitionOf's answer for an ability the source has,
+    -- Parun.Engine.Game.acquisitionFor's answer for an ability the source has,
     -- and Own for a delayed one, which is linked to nothing on the source.
     acquisition :: Acquisition.Acquisition,
     -- | CR 612.1: `ability` as its source's copiable values print it, frozen
