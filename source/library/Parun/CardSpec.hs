@@ -8899,6 +8899,25 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (investigateMisflagged (S.combinedFace blink))) "Blink's chapters I and III, one line, are accepted"
     Spec.assertBool s (investigateMisflagged (onlyChapterOne (S.combinedFace blink))) "Blink with only chapter I flagged is rejected"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace investigateMisflagged . Printing.card) ps)) []
+  -- CR 701.16a: a ForEachNumber runs its body as one event (CR 608.2f), so
+  -- investigating several times is a Create's quantity instead, made one at a
+  -- time (docs/decisions/whether-a-token-keyword-action-performed-several-times-is-one-creation.md).
+  -- Thraben Inspector's own investigate put in a loop proves the lint is not
+  -- vacuous.
+  Spec.it s "CR 701.16a no ForEachNumber investigates" $ do
+    ps <- S.allPrintings s corpus
+    inspector <- S.printingOf s registry "Thraben Inspector"
+    let investigates effect = case effect of
+          Effect.Create c -> Create.investigate c
+          _ -> False
+        looped effect = case effect of
+          Effect.ForEachNumber loop -> Foldable.any (Foldable.any investigates . effectWithNested) (ForEachNumber.body loop)
+          _ -> False
+        inLoop body = Effect.ForEachNumber ForEachNumber.MkForEachNumber {ForEachNumber.slot = SlotName.MkSlotName (Text.pack "number"), ForEachNumber.upTo = Quantity.Type.Literal 2, ForEachNumber.body = body, ForEachNumber.payGate = Nothing}
+        clue = filter investigates (cardResolutionEffects (S.combinedFace inspector))
+    Spec.assertBool s (not (Foldable.null clue || Foldable.any looped clue)) "Thraben Inspector's investigate is accepted"
+    Spec.assertBool s (looped (inLoop (Seq.fromList clue))) "and rejected in a loop"
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace (Foldable.any looped . cardResolutionEffects) . Printing.card) ps)) []
   -- CR 701.53a: "incubate N" makes one token, so a Create of several Incubators
   -- is the action performed several times, made one at a time
   -- (docs/decisions/whether-a-token-keyword-action-performed-several-times-is-one-creation.md).

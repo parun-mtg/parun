@@ -213,7 +213,8 @@ qualifies t = t == Text.pack "station" || Text.isPrefixOf (Text.pack "level ") t
 -- | 'passages', given how a card's name becomes "~".
 passagesBy :: (CardName.CardName -> Text.Text -> Text.Text) -> Face.Face Card.Card -> [Text.Text]
 passagesBy named face =
-  let labels = Set.fromList (fmap Text.pack ["boast", "exhaust", "forecast", "maxspeed", "powerup", "solved", "tosolve"])
+  let -- An Attraction's "Prize" is part of its visit ability (CR 702.159b).
+      labels = Set.fromList (fmap Text.pack ["boast", "exhaust", "forecast", "maxspeed", "powerup", "prize", "solved", "tosolve"])
       clean = named (Face.name face) . Text.toLower . Normalise.withoutReminders . Normalise.withoutHeadingsBut labels
       paragraphs = bulleted (filter (not . Text.null) (fmap Text.strip (Text.lines (foldMap clean (Face.oracleText face)))))
       -- A mode is part of the ability it is a mode of (CR 700.2).

@@ -20,7 +20,9 @@ import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Oracle.Cost as Cost
 import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Predefined as Predefined
 import qualified Parun.Oracle.Prose as Prose
+import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
@@ -41,6 +43,8 @@ import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorSpread as ColorSpread
+import qualified Parun.Types.Comparison as Comparison
+import qualified Parun.Types.Connive as Connive
 import qualified Parun.Types.CopyStackObject as CopyStackObject
 import qualified Parun.Types.CopyTargets as CopyTargets
 import qualified Parun.Types.Cost as Cost.Type
@@ -48,20 +52,27 @@ import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CountedDiscard as CountedDiscard
 import qualified Parun.Types.Counter as Counter
+import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Create as Create
 import qualified Parun.Types.CreatePart as CreatePart
 import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DamagePart as DamagePart
 import qualified Parun.Types.DealDamage as DealDamage
+import qualified Parun.Types.Designate as Designate
+import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.DestructionR as DestructionR
 import qualified Parun.Types.DestructionRewrite as DestructionRewrite
 import qualified Parun.Types.Discard as Discard
+import qualified Parun.Types.Discover as Discover
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Duration as Duration
+import qualified Parun.Types.Earthbend as Earthbend
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EntryCounter as EntryCounter
 import qualified Parun.Types.EntryRiders as EntryRiders
+import qualified Parun.Types.Fight as Fight
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
@@ -85,6 +96,7 @@ import qualified Parun.Types.ManaProduction as ManaProduction
 import qualified Parun.Types.ManaRetention as ManaRetention
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.ManifestDread as ManifestDread
 import qualified Parun.Types.MayPass as MayPass
 import qualified Parun.Types.Mill as Mill
 import qualified Parun.Types.Modal as Modal
@@ -123,7 +135,9 @@ import qualified Parun.Types.Sacrificer as Sacrificer
 import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SearchDestination as SearchDestination
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Surveil as Surveil
+import qualified Parun.Types.TakeExtraTurn as TakeExtraTurn
 import qualified Parun.Types.Tap as Tap
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TheseDiscard as TheseDiscard
@@ -153,10 +167,10 @@ data Mood
 -- | One instruction or more said in one breath.
 instruction :: Mood -> Grammar [Effect]
 instruction mood =
-  let commands = [only (Grammar.choice [move, status, stack, special, counters]), mana]
-      statements = [only (damage mood), change mood, players mood]
+  let commands = [only (Grammar.choice [move, status, stack, special, counters]), mana, repeated]
+      statements = [only (damage mood), only (acts mood), change mood, players mood]
    in Grammar.distinct . Reference.noting (\es s -> s {Scope.trailing = Foldable.all modifying es}) . Grammar.choice $ case mood of
-        Stated -> only (Grammar.choice [prohibited, unblockable, elided]) : statements <> commands
+        Stated -> only (Grammar.choice [prohibited, unblockable, elided, Grammar.exactly "the Ring tempts you" Effect.TemptWithTheRing]) : statements <> commands
         Offered -> commands <> [performed Second Reference.you]
         Had -> statements
 
@@ -348,6 +362,8 @@ status =
   Grammar.choice
     [ Grammar.embed (Effect.Tap . Tap.plain) (\e -> case e of Effect.Tap t -> Just (Tap.ref t); _ -> Nothing) (Grammar.before "tap " Reference.objects),
       Grammar.embed Effect.Untap (\e -> case e of Effect.Untap r -> Just r; _ -> Nothing) (Grammar.before "untap " Reference.objects),
+      -- CR 701.35a.
+      Grammar.embed Effect.Detain (\e -> case e of Effect.Detain r -> Just r; _ -> Nothing) (Grammar.before "detain " Reference.objects),
       -- CR 701.15a.
       Grammar.embed Effect.Goad (\e -> case e of Effect.Goad r -> Just r; _ -> Nothing) (Grammar.before "goad " Reference.objects),
       Grammar.embed Effect.Transform (\e -> case e of Effect.Transform r -> Just r; _ -> Nothing) (Grammar.before "transform " (Reference.inSlot (Grammar.choice [Reference.source, Reference.pronoun "it"]))),
@@ -400,22 +416,29 @@ regenerated e = case e of
 -- counter on that creature and a +1/+1 counter on this creature".
 counters :: Grammar Effect
 counters =
-  let putting (part :| also) =
-        Effect.PutCounters
-          PutCounters.MkPutCounters
-            { PutCounters.kind = PutCountersPart.kind part,
-              PutCounters.alternatives = PutCountersPart.alternatives part,
-              PutCounters.quantity = PutCountersPart.quantity part,
-              PutCounters.ref = PutCountersPart.ref part,
-              PutCounters.totalAtMost = Nothing,
-              PutCounters.slot = Nothing,
-              PutCounters.putter = Nothing,
-              PutCounters.also = also
-            }
-      match e = case e of
+  let match e = case e of
         Effect.PutCounters p -> Just (PutCounters.parts p)
         _ -> Nothing
    in Grammar.embed putting match (Grammar.partial NonEmpty.nonEmpty (Just . NonEmpty.toList) (Grammar.before "put " (Grammar.listed "and" placed)))
+
+-- | The placements of one instruction.
+putting :: NonEmpty PutCountersPart.PutCountersPart -> Effect
+putting (part :| also) =
+  Effect.PutCounters
+    PutCounters.MkPutCounters
+      { PutCounters.kind = PutCountersPart.kind part,
+        PutCounters.alternatives = PutCountersPart.alternatives part,
+        PutCounters.quantity = PutCountersPart.quantity part,
+        PutCounters.ref = PutCountersPart.ref part,
+        PutCounters.totalAtMost = Nothing,
+        PutCounters.slot = Nothing,
+        PutCounters.putter = Nothing,
+        PutCounters.also = also
+      }
+
+-- | So many +1/+1 counters on what a slot holds.
+growing :: Quantity.Quantity -> SlotName.SlotName -> Effect
+growing n slot = putting (PutCountersPart.MkPutCountersPart {PutCountersPart.kind = CounterKind.PlusOnePlusOne, PutCountersPart.alternatives = [], PutCountersPart.quantity = n, PutCountersPart.ref = ObjectRef.InSlot slot} :| [])
 
 several :: [a] -> Maybe [a]
 several = Monad.mfilter ((> 1) . Foldable.length) . Just
@@ -496,11 +519,77 @@ special =
       copied = Grammar.before "copy " (Grammar.choice (fmap (Grammar.after spell) [". you may choose new targets for the copy", ", and you may choose new targets for the copy"]))
       copy r = Effect.CopyStackObject CopyStackObject.MkCopyStackObject {CopyStackObject.ref = r, CopyStackObject.targets = CopyTargets.ChosenByController, CopyStackObject.quantity = CopyStackObject.defaultQuantity, CopyStackObject.copier = CopyStackObject.defaultCopier, CopyStackObject.exceptions = [], CopyStackObject.slot = Nothing, CopyStackObject.carrier = Nothing}
       empower n = Effect.Amass Amass.MkAmass {Amass.player = Reference.you, Amass.quantity = n, Amass.kind = AmassKind.EmpowerJace, Amass.slot = Nothing}
+      numbered name make match = Grammar.embed make match (Grammar.before (name <> " ") Number.amount)
    in Grammar.choice
         [ Grammar.exactly ("abandon " <> Reference.self) Effect.Abandon,
+          Grammar.exactly "proliferate" (Effect.Proliferate Nothing),
+          Grammar.exactly "populate" (Effect.Populate Nothing),
+          Grammar.exactly "learn" Effect.Learn,
+          Grammar.exactly "time travel" Effect.TimeTravel,
+          Grammar.exactly "recruit" Effect.Recruit,
+          Grammar.exactly "venture into the dungeon" (Effect.Venture Nothing),
+          Grammar.exactly "open an Attraction" Effect.OpenAttraction,
+          Grammar.exactly "roll to visit your Attractions" Effect.RollToVisit,
+          numbered "bolster" Effect.Bolster (\e -> case e of Effect.Bolster n -> Just n; _ -> Nothing),
+          numbered "adapt" Effect.Adapt (\e -> case e of Effect.Adapt n -> Just n; _ -> Nothing),
+          -- CR 701.66a, CR 701.41a: each announces targets its words leave unsaid.
+          Grammar.embed
+            (\(n, slot) -> Effect.Earthbend Earthbend.MkEarthbend {Earthbend.quantity = n, Earthbend.ref = ObjectRef.InSlot slot})
+            (\e -> case e of Effect.Earthbend b | ObjectRef.InSlot slot <- Earthbend.ref b -> Just (Earthbend.quantity b, slot); _ -> Nothing)
+            (Grammar.before "earthbend " (Grammar.both Number.amount Reference.earthbent)),
+          Grammar.embed
+            (growing (Quantity.Literal 1))
+            (\e -> case e of Effect.PutCounters p | ObjectRef.InSlot slot <- PutCounters.ref p -> Just slot; _ -> Nothing)
+            (Grammar.before "support " Reference.supported),
           Grammar.embed copy (\e -> case e of Effect.CopyStackObject c -> Just (CopyStackObject.ref c); _ -> Nothing) copied,
           Grammar.embed empower (\e -> case e of Effect.Amass a -> Just (Amass.quantity a); _ -> Nothing) (Grammar.before "empower Jace " Number.amount)
         ]
+
+-- | What a permanent is said to do: "~ explores", "it connives", "it fights
+-- target creature you don't control" (CR 701.44a, CR 701.50a, CR 701.14a).
+acts :: Mood -> Grammar Effect
+acts mood =
+  let verb number base third = if mood == Had || number == Oracle.Filter.Plural then " " <> base else " " <> third
+      doing :: String -> String -> Grammar ObjectRef.ObjectRef
+      doing base third = Grammar.choice (fmap (\number -> Grammar.after (Reference.subject number) (verb number base third)) [Oracle.Filter.Singular, Oracle.Filter.Plural])
+      explores = Grammar.choice [doing "explore" "explores", doing "explore again" "explores again"]
+      -- CR 701.50d: "connives" is "connives 1".
+      connived = Grammar.choice [Grammar.exactly "" (Quantity.Literal 1), Grammar.admitting (const (/= Quantity.Literal 1)) (Grammar.before " " Number.amount)]
+      fighter =
+        Grammar.choice
+          [ Grammar.partial (\slot -> Just (slot, Hop.Itself)) (\(slot, hop) -> Monad.guard (hop == Hop.Itself) *> Just slot) (Grammar.choice [Reference.source, Reference.pronoun "it", Reference.that, Reference.targetPermanent Oracle.Filter.Singular]),
+            Grammar.partial (const (Just (Target.selfSlot, Hop.Host))) (\f -> Monad.guard (f == (Target.selfSlot, Hop.Host)) *> Just (ObjectRef.EachMatching Filter.IsHostOfSource)) Reference.hosting
+          ]
+   in Grammar.choice
+        [ Grammar.embed Effect.Explore (\e -> case e of Effect.Explore r -> Just r; _ -> Nothing) explores,
+          Grammar.embed
+            (\(r, n) -> Effect.Connive Connive.MkConnive {Connive.quantity = n, Connive.ref = r})
+            (\e -> case e of Effect.Connive c -> Just (Connive.ref c, Connive.quantity c); _ -> Nothing)
+            (Grammar.both (doing "connive" "connives") connived),
+          Grammar.embed
+            (\((first, hop), second) -> Effect.Fight Fight.MkFight {Fight.first = first, Fight.second = second, Fight.hop = hop, Fight.excessTally = Nothing, Fight.paired = False})
+            (\e -> case e of Effect.Fight f -> Just ((Fight.first f, Fight.hop f), Fight.second f); _ -> Nothing)
+            (Grammar.both (Grammar.after fighter (verb Oracle.Filter.Singular "fight" "fights" <> " ")) (Reference.targetPermanent Oracle.Filter.Singular))
+        ]
+
+-- | One action done over, each time an instruction of its own (CR 608.2c):
+-- "investigate twice".
+repeated :: Grammar [Effect]
+repeated =
+  let verbs = Grammar.choice [Grammar.exactly "investigate" (investigated Reference.you), Grammar.exactly "proliferate" (Effect.Proliferate Nothing), Grammar.exactly "populate" (Effect.Populate Nothing)]
+      times = Grammar.spelled ((Text.pack "twice", 2) : fmap (\n -> (Prose.cardinal n <> Text.pack " times", n)) [3 .. 5])
+   in Grammar.partial
+        (\(e, n) -> Just (List.genericReplicate n e))
+        (\es -> case es of e : _ | Foldable.all (== e) es -> Just (e, List.genericLength es); _ -> Nothing)
+        (Grammar.both (Grammar.after verbs " ") (times :: Grammar Integer))
+
+-- | One Clue (CR 701.16a).
+investigated :: PlayerRef.PlayerRef -> Effect
+investigated who = Effect.Create (creating who EntryRiders.defaultValue (Quantity.Literal 1) Predefined.clue) {Create.investigate = True}
+
+-- | So many of a token, created by a player.
+creating :: PlayerRef.PlayerRef -> EntryRiders.EntryRiders Quantity.Quantity Ability -> Quantity.Quantity -> Card.Card -> Create.Create Card.Card Ability
+creating who riders n card = Create.MkCreate {Create.quantity = n, Create.card = card, Create.riders = riders, Create.slot = Nothing, Create.creator = who, Create.linked = False, Create.investigate = False, Create.die = Nothing, Create.triggeredAbilitiesOf = Nothing, Create.individually = False, Create.also = []}
 
 -- | A change to what permanents are until end of turn (CR 611.2): power and
 -- toughness first, then keywords.
@@ -662,6 +751,28 @@ action person who =
           (\e -> case e of Effect.Discard (Discard.These d) | ObjectRef.RandomCard c <- TheseDiscard.cards d -> Just (RandomCard.count c); _ -> Nothing)
           (Grammar.before (verb "discard" "discards") (Grammar.after plain " at random"))
       searches = Grammar.before (case person of Third -> "searches their library for "; _ -> "search your library for ") (searched who)
+      investigates, manifests, discovers, incubates, amasses, extra, wins :: Grammar Effect
+      investigates = Grammar.exactly (unspaced "investigate" "investigates") (investigated who)
+      unspaced base third = if person == Third then third else base
+      manifests = Grammar.exactly (verb "manifest" "manifests" <> "dread") (Effect.ManifestDread ManifestDread.MkManifestDread {ManifestDread.player = who, ManifestDread.quantity = Quantity.Literal 1, ManifestDread.slot = Nothing})
+      discovers = Grammar.embed (\n -> Effect.Discover Discover.MkDiscover {Discover.player = who, Discover.quantity = n, Discover.slot = Nothing}) (\e -> case e of Effect.Discover d -> Just (Discover.quantity d); _ -> Nothing) (Grammar.before (verb "discover" "discovers") Number.amount)
+      -- CR 701.53a.
+      incubates =
+        Grammar.embed
+          (\n -> Effect.Create (creating who EntryRiders.defaultValue {EntryRiders.counters = Map.singleton (EntryCounter.unconditional CounterKind.PlusOnePlusOne) n} (Quantity.Literal 1) Predefined.incubator))
+          (\e -> case e of Effect.Create c | [n] <- Map.elems (EntryRiders.counters (Create.riders c)) -> Just n; _ -> Nothing)
+          (Grammar.before (verb "incubate" "incubates") Number.amount)
+      -- CR 701.47a.
+      amasses =
+        Grammar.embed
+          (\(kind, n) -> Effect.Amass Amass.MkAmass {Amass.player = who, Amass.quantity = n, Amass.kind = AmassKind.Army kind, Amass.slot = Nothing})
+          (\e -> case e of Effect.Amass a | AmassKind.Army kind <- Amass.kind a -> Just (kind, Amass.quantity a); _ -> Nothing)
+          (Grammar.before (verb "amass" "amasses") (Grammar.both (Grammar.after armies " ") Number.amount))
+      armies = Grammar.spelled (Maybe.mapMaybe (\kind -> fmap (\word -> (Oracle.Filter.pluralOf word, kind)) (Subtype.creatureTypeWord kind)) [minBound .. maxBound])
+      -- CR 500.7.
+      extra = Grammar.exactly (verb "take" "takes" <> "an extra turn after this one") (Effect.TakeExtraTurn TakeExtraTurn.MkTakeExtraTurn {TakeExtraTurn.player = who, TakeExtraTurn.skips = Set.empty, TakeExtraTurn.count = TakeExtraTurn.defaultCount})
+      wins = Grammar.exactly (verb "win" "wins" <> "the game") (Effect.WinGame who)
+      keyworded = [investigates, manifests, discovers, incubates, amasses, extra]
       crowned, leading :: [Grammar Effect]
       -- Only one player can be the monarch (CR 726.3) or have the initiative (CR
       -- 727.3).
@@ -672,8 +783,8 @@ action person who =
       gets = Grammar.before (verb "get" "gets") (Grammar.choice (fmap (tokened who) [minBound .. maxBound]))
    in Grammar.choice $ case person of
         -- "Gain 3 life" is no instruction Oracle text gives; "you gain" is.
-        Imperative -> [draws, discards, mills, scries, surveils, randomly, searches]
-        _ -> [gains, loses, draws, discards, mills, scries, surveils, forfeits, randomly, searches, gets] <> crowned <> leading
+        Imperative -> [draws, discards, mills, scries, surveils, randomly, searches] <> keyworded
+        _ -> [gains, loses, draws, discards, mills, scries, surveils, forfeits, wins, randomly, searches, gets] <> keyworded <> crowned <> leading
 
 -- | The counters of one kind a player gets (CR 122.1), of which energy and
 -- tickets go by their symbols (CR 107.14, CR 107.17).
@@ -759,17 +870,30 @@ players mood =
 performed :: Person -> PlayerRef.PlayerRef -> Grammar [Effect]
 performed person who =
   let g = action person who
-      -- One "create" is one instruction, however many kinds it lists (CR 608.2f).
-      make ((n, c) :| more) = Effect.Create Create.MkCreate {Create.quantity = n, Create.card = c, Create.riders = EntryRiders.defaultValue, Create.slot = Nothing, Create.creator = who, Create.linked = False, Create.investigate = False, Create.die = Nothing, Create.triggeredAbilitiesOf = Nothing, Create.individually = False, Create.also = fmap (uncurry CreatePart.MkCreatePart) more}
+      -- One "create" is one instruction, however many kinds it lists (CR 608.2f),
+      -- its kinds entering alike.
+      make (tapped, (n, c) :| more) = Effect.Create (creating who EntryRiders.defaultValue {EntryRiders.tapped = tapped} n c) {Create.also = fmap (uncurry CreatePart.MkCreatePart) more}
+      counted es = case es of
+        _ | person /= Imperative -> Nothing
+        [e@(Effect.Create c)] | Quantity.Count n <- Create.quantity c, tapped <- EntryRiders.tapped (Create.riders c), e == make (tapped, (Quantity.Count n, Create.card c) :| []) -> Just (n, (Quantity.Literal 1, (tapped, Create.card c)))
+        _ -> Nothing
+      alike ks = do
+        (_, (tapped, _)) :| _ <- NonEmpty.nonEmpty ks
+        Monad.guard (Foldable.all ((== tapped) . fst . snd) ks)
+        fmap ((,) tapped) (NonEmpty.nonEmpty (fmap (fmap snd) ks))
       created :: Grammar Effect
-      created = Grammar.embed make (\e -> case e of Effect.Create c -> Just (fmap (\part -> (CreatePart.quantity part, CreatePart.card part)) (Create.parts c)); _ -> Nothing) (Grammar.partial NonEmpty.nonEmpty (Just . NonEmpty.toList) (Grammar.listed "and" Token.tokens))
+      created =
+        Grammar.embed
+          make
+          (\e -> case e of Effect.Create c -> Just (EntryRiders.tapped (Create.riders c), fmap (\part -> (CreatePart.quantity part, CreatePart.card part)) (Create.parts c)); _ -> Nothing)
+          (Grammar.partial alike (\(tapped, ks) -> Just (fmap (fmap ((,) tapped)) (NonEmpty.toList ks))) (Grammar.listed "and" Token.tokens))
    in Grammar.choice
         [ only g,
           Grammar.before (if person == Third then "creates " else "create ") (Reference.forgetting (only created)),
           Grammar.partial several several (Grammar.listed "and" g),
           Grammar.partial several several (Grammar.listed ", then" g),
           Grammar.partial (Monad.mfilter ((> 2) . Foldable.length) . Just) (Monad.mfilter ((> 2) . Foldable.length) . Just) (Grammar.separated (Grammar.word ", then ") g),
-          Grammar.before "for each " (Grammar.partial (\(c, (q, card)) -> Monad.guard (q == Quantity.Literal 1) *> Just [make ((Quantity.Count c, card) :| [])]) (const Nothing) (Grammar.both (Grammar.after (Count.objects Oracle.Filter.Singular) ", ") (Grammar.before (if person == Third then "creates " else "create ") (Reference.forgetting Token.tokens))))
+          Grammar.before "for each " (Grammar.partial (\(c, (q, (tapped, card))) -> Monad.guard (q == Quantity.Literal 1) *> Just [make (tapped, (Quantity.Count c, card) :| [])]) counted (Grammar.both (Grammar.after (Count.objects Oracle.Filter.Singular) ", ") (Grammar.before (if person == Third then "creates " else "create ") (Reference.forgetting Token.tokens))))
         ]
 
 -- | Whom one of 'action''s effects is about.
@@ -791,6 +915,11 @@ actor e = case e of
     MonarchTarget.InSlot slot -> [PlayerRef.InSlot slot]
     MonarchTarget.TheController -> [Reference.you]
     MonarchTarget.ControllerOfSource -> []
+  Effect.ManifestDread m -> [ManifestDread.player m]
+  Effect.Discover d -> [Discover.player d]
+  Effect.Amass a -> [Amass.player a]
+  Effect.TakeExtraTurn t -> [TakeExtraTurn.player t]
+  Effect.WinGame p -> [p]
   _ -> []
 
 -- | A clause with nothing but effects, taken or not as told.
@@ -889,13 +1018,20 @@ units place =
             (uncurry (paying PayBranch.IfNotPaid))
             paid
             (Grammar.both (Grammar.both (Grammar.after Reference.player " may ") (Syntax.Cost.options Syntax.Cost.Base)) (Grammar.choice [Grammar.before ". if that player doesn't, " sentences, Grammar.before ". if they don't, " sentences]))
+      -- "Monstrosity N" (CR 701.37a), whose X other abilities may read (CR 701.37c).
+      monstrous n =
+        (clause Optionality.Mandatory Nothing [growing n Target.selfSlot, Effect.Designate Designate.MkDesignate {Designate.designation = Designation.Monstrous, Designate.slot = Target.selfSlot, Designate.value = case n of Quantity.Literal _ -> Nothing; _ -> Just n}])
+          { Clause.condition = Just (Condition.compares (Quantity.HasDesignation Designation.Monstrous) Comparison.Exactly 0)
+          }
+      monstrosity = Grammar.embed monstrous (\c -> case effects c of Effect.PutCounters p : _ -> Just (PutCounters.quantity p); _ -> Nothing) (Grammar.before "monstrosity " Number.amount)
       two g h = Grammar.partial (\(a, b) -> Just [a, b]) (\cs -> case cs of [a, b] -> Just (a, b); _ -> Nothing) (Grammar.both g h)
    in [ MkUnit {size = 1, bare = True, grammar = only plain},
         MkUnit {size = 1, bare = False, grammar = only optional},
         MkUnit {size = 2, bare = False, grammar = Grammar.MkGrammar {Grammar.opens = Grammar.opens (two optional following), Grammar.parse = \s t -> Monad.guard (Scope.lax s || Foldable.null (Grammar.parse gated s t)) *> Grammar.parse (two optional following) s t, Grammar.render = Grammar.render (two optional following)}},
         MkUnit {size = 1, bare = False, grammar = only gated},
         MkUnit {size = 1, bare = False, grammar = only unless},
-        MkUnit {size = 1, bare = False, grammar = only refused}
+        MkUnit {size = 1, bare = False, grammar = only refused},
+        MkUnit {size = 1, bare = False, grammar = only monstrosity}
       ]
 
 -- | A mode's clauses without the period closing them (CR 608.2c).
@@ -1028,13 +1164,14 @@ chosen =
             (header, memory, select) <- headers
             selection <- foldMap pure (select (List.genericLength modes))
             Monad.guard (Foldable.length modes > 1 && m == payload selection memory modes)
-            -- Some wordings of each, fewer the more modes there are to combine.
+            -- Some wordings of each, the shortest, fewer the more modes there are
+            -- to combine.
             let few :: Int
                 few = case Foldable.length modes of
                   2 -> 12
                   3 -> 6
                   4 -> 6
                   _ -> 1
-            ts <- traverse (take few . fmap fst . Grammar.render mode s) modes
+            ts <- traverse (take few . List.sortOn Text.length . take 64 . fmap fst . Grammar.render mode s) modes
             pure (header <> Text.unwords (fmap (Text.pack "\8226 " <>) ts), s)
         }

@@ -444,7 +444,7 @@ subtype s = [Subtype.subtypeWord s]
 -- | An English plural.
 pluralOf :: Text.Text -> Text.Text
 pluralOf word =
-  let irregular = [("Plains", "Plains"), ("Elf", "Elves"), ("Hero", "Heroes"), ("Merfolk", "Merfolk"), ("Kithkin", "Kithkin"), ("Myr", "Myr"), ("Kavu", "Kavu"), ("Aetherborn", "Aetherborn"), ("Eldrazi", "Eldrazi"), ("Treefolk", "Treefolk"), ("Dwarf", "Dwarves"), ("Wolf", "Wolves"), ("Werewolf", "Werewolves"), ("Mouse", "Mice"), ("Fungus", "Fungi"), ("Ox", "Oxen"), ("Thief", "Thieves"), ("Spacecraft", "Spacecraft"), ("Equipment", "Equipment"), ("Arcane", "Arcane")]
+  let irregular = [("Plains", "Plains"), ("Elf", "Elves"), ("Hero", "Heroes"), ("Merfolk", "Merfolk"), ("Kithkin", "Kithkin"), ("Myr", "Myr"), ("Kavu", "Kavu"), ("Aetherborn", "Aetherborn"), ("Eldrazi", "Eldrazi"), ("Fish", "Fish"), ("Treefolk", "Treefolk"), ("Dwarf", "Dwarves"), ("Wolf", "Wolves"), ("Werewolf", "Werewolves"), ("Mouse", "Mice"), ("Fungus", "Fungi"), ("Ox", "Oxen"), ("Thief", "Thieves"), ("Spacecraft", "Spacecraft"), ("Equipment", "Equipment"), ("Arcane", "Arcane")]
       ends suffix = Text.isSuffixOf (Text.pack suffix) word
    in case lookup (Text.unpack word) irregular of
         Just p -> Text.pack p
