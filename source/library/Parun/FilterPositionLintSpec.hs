@@ -3221,6 +3221,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Brain Pry", 1), -- its discard's ObjectRef
         ("Day of the Moon", 3), -- each chapter's goad
         ("Cabal Therapy", 1), -- its discard's hand sweep
+        ("Cabal Therapist", 1), -- Cabal Therapy's discard, in a reflexive ability
         ("Nebuchadnezzar", 1), -- its discard of the revealed cards with the name
         ("Isperia the Inscrutable", 1), -- its clause gate
         ("Lost Legacy", 1), -- its own search
