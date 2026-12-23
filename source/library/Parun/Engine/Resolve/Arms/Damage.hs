@@ -272,10 +272,10 @@ dealDamage runPreventionRiders settleWith runSubgame resolving source controller
   -- Syphon Soul's "the damage dealt this way": the SETTLED total, after CR
   -- 615's prevention had its say, so a shielded player contributes only what
   -- got through. Bound even at 0, LoseLife's tally's posture.
-  Foldable.for_ mTally $ \slot -> State.modify' (Common.bindAmountSlot resolving source slot (Foldable.sum (fmap DamageEvent.amount dealtEvents)))
+  Foldable.for_ mTally $ \slot -> State.modify' (Common.bindAmountSlot resolving slot (Foldable.sum (fmap DamageEvent.amount dealtEvents)))
   -- Goblin Negotiation's "excess damage dealt to that creature this way", the
   -- same posture.
-  Foldable.for_ mExcessTally $ \slot -> State.modify' (Common.bindAmountSlot resolving source slot excessDealt)
+  Foldable.for_ mExcessTally $ \slot -> State.modify' (Common.bindAmountSlot resolving slot excessDealt)
   -- Incinerate's "a creature dealt damage this way" and Chandra, Roaring
   -- Flame's "each player dealt damage this way": the recipients the settled
   -- events reached (CR 120.4b), so one whose damage was all prevented (CR
@@ -294,8 +294,8 @@ dealDamage runPreventionRiders settleWith runSubgame resolving source controller
 -- CR 701.14. Every clause of the rule is one line here, and none of them is a
 -- read of what the effect IS: the amounts come off the projection, the kind is
 -- data, and the pair guard is arithmetic on two Maybes.
-fight :: (Game.Type.Game Result.Result -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> Settle.Settle) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Fight.Fight -> Game.Type.Game ()
-fight runPreventionRiders settleWith runSubgame resolving source controller legal payload = do
+fight :: (Game.Type.Game Result.Result -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> Settle.Settle) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Fight.Fight -> Game.Type.Game ()
+fight runPreventionRiders settleWith runSubgame resolving controller legal payload = do
   gs <- State.get
   let (firsts, seconds) = Common.fightSides resolving legal payload gs
   pairs <- if Fight.paired payload then pairFighters controller firsts seconds else pure (zip firsts seconds)
@@ -364,7 +364,7 @@ fight runPreventionRiders settleWith runSubgame resolving source controller lega
   -- The Last Agni Kai's "is dealt excess damage this way". Bound even at 0,
   -- DealDamage's excessTally's posture, and so when no fight happens (CR
   -- 701.14b).
-  Foldable.for_ (Fight.excessTally payload) $ \slot -> State.modify' (Common.bindAmountSlot resolving source slot excessDealt)
+  Foldable.for_ (Fight.excessTally payload) $ \slot -> State.modify' (Common.bindAmountSlot resolving slot excessDealt)
 
 -- CR 608.2d: the resolving controller pairs each member of the smaller group
 -- with a different member of the other, one ChoosePermanent per member of the
@@ -763,7 +763,7 @@ moveMana :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.
 moveMana settle resolving source controller legal (MoveMana.MkMoveMana fromRef toRef mTally) = do
   gs <- State.get
   lost <- Mana.moveMana settle (Common.apnapPlayersOf fromRef legal resolving source controller gs) (foldMap (\ref -> Common.apnapPlayersOf ref legal resolving source controller gs) toRef)
-  Foldable.for_ mTally $ \slot -> State.modify' (Common.bindAmountSlot resolving source slot lost)
+  Foldable.for_ mTally $ \slot -> State.modify' (Common.bindAmountSlot resolving slot lost)
 
 search :: Settle.Settle -> (Game.Type.Game Result.Result -> ManaAbilityPerformer.ManaAbilityPerformer) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Search.Search -> Game.Type.Game ()
 search settle performManaAbility runSubgame resolving source controller legal (Search.MkSearch searcherRef ownerRef zones outside quantity filter_ descriptions upTo destination counters underRef subject foundSlot handSlot librarySlot differentIn exactly andOr printedPortion selection total sharing) =
@@ -1786,13 +1786,6 @@ chooseGroup resolving source controller legal (ChooseGroup.MkChooseGroup among s
 -- Dragon's "roll a d20. You create a number of Treasure tokens equal to the
 -- result").
 --
--- Bound on `source`, which is bindAmountSlot's own contract (CR 608.2h aims an
--- amount read at the effect's source) and the holder Destroy's "destroyed this
--- way" tally already uses. Unobservable on THIS producer, and the DiceSpec case
--- below does not prove it: Quantity.InSlot reads the source first and then the
--- object CR 603.3 put on the stack, which for a triggered ability is
--- `resolving`, so either holder answers here. Consistency, not a behaviour.
---
 -- Game.ask and not Game.choose, since a die result is not CR 104.4b's optional
 -- action: nobody is deciding, so there is nothing to usurp. The question goes
 -- to the INTERPRETER -- the engine never rolls. Filtered rather than trusted,
@@ -1909,7 +1902,7 @@ rollDieArm proposeDice runSubgame resolving source controller legal rollDie = do
           -- leaves both unbound, `other`'s posture below.
           (Nothing, DiceReading.Both) -> case results of
             [first, second] -> do
-              Foldable.for_ (RollDie.other rollDie) $ \other -> State.modify' (Common.bindAmountSlot resolving source other second)
+              Foldable.for_ (RollDie.other rollDie) $ \other -> State.modify' (Common.bindAmountSlot resolving other second)
               pure (Just first)
             _ -> pure Nothing
           -- CR 706.4's text counting the results of a class, each read after
@@ -1917,7 +1910,7 @@ rollDieArm proposeDice runSubgame resolving source controller legal rollDie = do
           (Nothing, DiceReading.Matching first second) -> do
             let counted kind = List.genericLength (filter (Condition.isNumber kind . toInteger) results)
             Foldable.for_ ((,) <$> RollDie.other rollDie <*> second) $ \(other, kind) ->
-              State.modify' (Common.bindAmountSlot resolving source other (counted kind))
+              State.modify' (Common.bindAmountSlot resolving other (counted kind))
             pure (Just (counted first))
           (Nothing, DiceReading.ChooseOne) -> Traversable.for (NonEmpty.nonEmpty results) $ \offered -> do
             gs <- State.get
@@ -1944,7 +1937,7 @@ rollDieArm proposeDice runSubgame resolving source controller legal rollDie = do
             -- roller.
             Foldable.for_ (RollDie.other rollDie) $ \other ->
               case fmap snd (filter (\(i, _) -> i /= index) (zip [0 ..] results)) of
-                [rest] -> State.modify' (Common.bindAmountSlot resolving source other rest)
+                [rest] -> State.modify' (Common.bindAmountSlot resolving other rest)
                 _ -> pure ()
             pure (Replacement.at results index (NonEmpty.head offered))
         pure (roller, used, results)
@@ -1980,7 +1973,7 @@ rollDieArm proposeDice runSubgame resolving source controller legal rollDie = do
     Nothing -> pure (opening, [])
   let kept = usedBy rolled
   Foldable.for_ (NonEmpty.nonEmpty (fmap snd kept)) $ \results -> do
-    State.modify' (Common.bindAmountSlot resolving source (RollDie.slot rollDie) (Foldable.maximum results))
+    State.modify' (Common.bindAmountSlot resolving (RollDie.slot rollDie) (Foldable.maximum results))
     Foldable.for_ (RollDie.extreme rollDie) $ \(RollExtreme.MkRollExtreme end slot) -> do
       let extremes = case end of
             RollEnd.Highest -> fmap fst (filter (\(_, m) -> m == Foldable.maximum results) kept)
@@ -2092,11 +2085,7 @@ rerollStoredResults throwDice runSubgame resolving source controller legal slot 
     State.modify' (\g -> g {GameState.objects = Map.adjust unstore target (GameState.objects g)})
     Foldable.for_ thrown $ \(dieSides, results) -> State.modify' (Common.storeOn acquisition target dieSides results)
 
--- CR 705.1's flip, in RollDie's holder and for its reason: bindAmountSlot's
--- `source` is the resolving object, and on a SPELL -- which Winter Sky is --
--- `source` and `resolving` are the same object, so the ambiguity the arm above
--- documents does not arise there. A triggered ability that flipped would land
--- on that arm's reasoning instead, which says either holder answers.
+-- CR 705.1's flip, its tally bound as RollDie's result is.
 --
 -- ONE INSTRUCTION, however many coins: CR 705.1 and CR 705.2 speak only of one
 -- coin's flip, and Flock of Rabid Sheep's "flip X coins" is one
@@ -2223,7 +2212,7 @@ flipCoinArm settleWith runSubgame resolving source controller legal chosen flipC
   case owners of
     Nothing -> do
       let tally = List.genericLength (Foldable.concatMap (filter id) outcomes) :: Natural.Type.Natural
-      State.modify' (Common.bindAmountSlot resolving source (FlipCoin.slot flipCoin) tally)
+      State.modify' (Common.bindAmountSlot resolving (FlipCoin.slot flipCoin) tally)
       -- The flips that did NOT match, off the same coins. WHICH sentence of CR
       -- 705.2 that is depends on the reading: for a win/lose flip it is
       -- "otherwise, the player loses the flip", and for one that cares only about
@@ -2233,7 +2222,7 @@ flipCoinArm settleWith runSubgame resolving source controller legal chosen flipC
       -- count. The scenario
       -- yusri-fortunes-flame-draws-per-win-and-burns-you-per-loss proves both.
       Foldable.for_ (FlipCoin.misses flipCoin) $ \misses ->
-        State.modify' (Common.bindAmountSlot resolving source misses (List.genericLength (Foldable.concatMap (filter not) outcomes)))
+        State.modify' (Common.bindAmountSlot resolving misses (List.genericLength (Foldable.concatMap (filter not) outcomes)))
     -- The owners whose coin hit and missed, the same two readings of the same
     -- coins, as groups on `resolving`: Destroy's `permanents` shape, which
     -- slotGroup reads off live GameState. The scenario
@@ -2334,7 +2323,7 @@ destroy settle resolving source controller legal chosen (Destroy.MkDestroy ref r
   -- even when nothing was destroyed: zero is an answer, where an unbound slot
   -- would make the rider's quantity unevaluable instead.
   Foldable.for_ mSlot $ \slot ->
-    State.modify' (Common.bindAmountSlot resolving source slot (Natural.length destroyed))
+    State.modify' (Common.bindAmountSlot resolving slot (Natural.length destroyed))
   -- The other reading of the same printed phrase: what was "put into a
   -- graveyard this way", for Come Back Wrong's "return it to the battlefield"
   -- to name and Volcanic Eruption's "the number of Mountains" to count. Bound
@@ -2438,7 +2427,7 @@ sacrifice settle resolving source controller legal chosen (SacrificeEffect.MkSac
   -- for its reason.
   Foldable.for_ mSacrificed $ \slot -> do
     after <- State.get
-    State.modify' (Common.bindAmountSlot resolving source slot (Natural.length (Common.sacrificedBetween gs after)))
+    State.modify' (Common.bindAmountSlot resolving slot (Natural.length (Common.sacrificedBetween gs after)))
   -- WHICH permanents the funnel sacrificed, under their battlefield ids so a
   -- later reader takes CR 608.2h's last known information. A group, and
   -- unbound when nothing was sacrificed, the Destroy arm's `permanents`.

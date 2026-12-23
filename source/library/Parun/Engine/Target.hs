@@ -585,12 +585,10 @@ slotContext reader perspective unannounced bindings acquisition source amount gs
       -- one per controller where the amount names PlayerRef.Candidate
       -- (`evaluatedFor`).
       --
-      -- The source is also what a Quantity.InSlot bound would be read off, and
-      -- for a triggered ability that is the wrong object -- CR 113.7 makes it the
-      -- permanent, while CR 603.2's amount belongs to the announcement. That is
-      -- what `boundAmounts` above carries, and Venerable Warsinger's "where X is
-      -- the amount of damage this creature dealt to that player" is the printed
-      -- shape that needs it.
+      -- A Quantity.InSlot bound belongs to the announcement and not the source
+      -- (CR 113.7, 603.2), so `boundAmounts` above carries it: Venerable
+      -- Warsinger's "where X is the amount of damage this creature dealt to that
+      -- player".
       --
       -- A THUNK for sourceMeasures' reason: a slot naming an amount whose filter
       -- never asks pays for no evaluation.

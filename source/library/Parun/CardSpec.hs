@@ -3131,13 +3131,10 @@ boundSlots card = Set.unions (fmap ownBoundSlots (withMinted card))
 --
 -- A DIFFERENT failure from declaring one, and the more dangerous of the two,
 -- because nothing about it is a discarded prompt: the card's own write lands on
--- the very key the engine stamps. Parun.Engine.Quantity.evaluateFor's InSlot arm
--- asks the effect's SOURCE before the stack object precisely because
--- Resolve.bindAmountSlot writes to the source and Event.eventBindings writes
--- where the trigger's bindings live; a card binding CR 615.13's `thatMuch` from
--- a Destroy would therefore SHADOW the amount the event supplied with its own
--- count, and win, silently. The comment there argues the two writers "cannot
--- collide over one name" -- this sweep is what makes that argument true.
+-- the very key the engine stamps. Event.eventBindings and Resolve.bindAmountSlot
+-- both write to the object on the stack, so a card binding CR 615.13's `thatMuch`
+-- from a Destroy would OVERWRITE the amount the event supplied with its own
+-- count, silently.
 reservedBindings :: Face.Face Card.Type.Card -> Set.Set SlotName.SlotName
 reservedBindings = Set.intersection reservedSlots . boundSlots
 
@@ -9937,10 +9934,9 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- that one slot to a reserved name is the whole graft.
   --
   -- CR 615.13's `thatMuch` is the name chosen because it is the one with teeth:
-  -- Parun.Engine.Quantity.evaluateFor's InSlot arm asks the effect's SOURCE
-  -- before the stack object, and Resolve.bindAmountSlot writes a Destroy's count
-  -- to the source -- so this graft, under a prevention trigger, would answer
-  -- "that much" with the card's own count and never consult the event's.
+  -- Resolve.bindAmountSlot writes a Destroy's count to the resolving ability,
+  -- where the event's amount was stamped -- so this graft, under a prevention
+  -- trigger, would answer "that much" with the card's own count.
   --
   -- Asserted TWICE, in the declaration self-test's posture: the new sweep sees
   -- the offender and reservedDeclarations does NOT. The second half is the hole

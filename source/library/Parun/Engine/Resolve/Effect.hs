@@ -726,7 +726,7 @@ applyEffectWith runSubgame resolving source controller legal chosen effect = cau
 applyOneEffect :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
 applyOneEffect runSubgame resolving source controller legal chosen effect = case effect of
   Effect.DealDamage payload -> Damage.dealDamage runPreventionRiders settleWith runSubgame resolving source controller legal payload
-  Effect.Fight payload -> Damage.fight runPreventionRiders settleWith runSubgame resolving source controller legal payload
+  Effect.Fight payload -> Damage.fight runPreventionRiders settleWith runSubgame resolving controller legal payload
   Effect.ModifyTarget payload -> Damage.modifyTarget resolving source controller legal chosen payload
   Effect.ChangeText payload -> Damage.changeText resolving source controller legal payload
   Effect.AddMana payload -> Damage.addMana resolving source controller legal payload
@@ -801,7 +801,7 @@ applyOneEffect runSubgame resolving source controller legal chosen effect = case
   Effect.Discard payload -> Zones.discard (settleWith runSubgame) resolving source controller legal chosen payload
   Effect.LoseLife payload -> Zones.loseLife (settleWith runSubgame) resolving source controller legal payload
   Effect.GainLife payload -> Zones.gainLife (settleWith runSubgame) resolving source controller legal payload
-  Effect.ExchangeLifeTotals payload -> Zones.exchangeLifeTotals (settleWith runSubgame) resolving source controller legal payload
+  Effect.ExchangeLifeTotals payload -> Zones.exchangeLifeTotals (settleWith runSubgame) resolving controller legal payload
   Effect.ExchangeValues payload -> Zones.exchangeValues (settleWith runSubgame) resolving source controller legal payload
   Effect.SetLifeTotal payload -> Zones.setLifeTotal (settleWith runSubgame) resolving source controller legal payload
   Effect.LoseGame payload -> Zones.loseGame resolving source controller legal payload
