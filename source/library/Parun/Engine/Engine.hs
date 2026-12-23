@@ -151,6 +151,7 @@ import qualified Parun.Types.PendingSkipEffect as PendingSkipEffect
 import qualified Parun.Types.PendingTrigger as PendingTrigger
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseSelector as PhaseSelector
+import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerControl as PlayerControl
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PriorityWindow as PriorityWindow
@@ -184,6 +185,7 @@ import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TriggeringMove as TriggeringMove
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnMarker as TurnMarker
+import qualified Parun.Types.TurnOpening as TurnOpening
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnResume as TurnResume
 import qualified Parun.Types.TurnedFaceUpTrigger as TurnedFaceUpTrigger
@@ -2946,7 +2948,12 @@ fileTurnBegan gs = case TurnRegisters.asTurnBegan (GameState.turn gs) of
     gs
       { GameState.turn =
           (GameState.turn gs)
-            { TurnRegisters.asTurnBegan = Just (Map.fromList (Maybe.mapMaybe (\oid -> fmap ((,) oid) (Event.lastKnownRecord gs oid)) (Set.toAscList (GameState.battlefield gs) <> filter (\oid -> Game.isCardObject oid gs) (Game.ownedMembers Zone.Hand Nothing gs))))
+            { TurnRegisters.asTurnBegan =
+                Just
+                  TurnOpening.MkTurnOpening
+                    { TurnOpening.objects = Map.fromList (Maybe.mapMaybe (\oid -> fmap ((,) oid) (Event.lastKnownRecord gs oid)) (Set.toAscList (GameState.battlefield gs) <> filter (\oid -> Game.isCardObject oid gs) (Game.ownedMembers Zone.Hand Nothing gs))),
+                      TurnOpening.lives = fmap Player.life (GameState.players gs)
+                    }
             }
       }
 

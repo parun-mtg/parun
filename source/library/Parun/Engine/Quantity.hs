@@ -82,6 +82,7 @@ import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.LandPlayed as LandPlayed
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LetterCount as LetterCount
+import qualified Parun.Types.LifeStart as LifeStart
 import qualified Parun.Types.LifeTally as LifeTally
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Mana as Mana
@@ -126,6 +127,7 @@ import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SpellTally as SpellTally
 import qualified Parun.Types.SpellWasCast as SpellWasCast
+import qualified Parun.Types.StartingLifeTotal as StartingLifeTotal
 import qualified Parun.Types.StaticRead as StaticRead
 import qualified Parun.Types.StickerContent as StickerContent
 import qualified Parun.Types.StoredEffects as StoredEffects
@@ -135,6 +137,7 @@ import qualified Parun.Types.TapKeyword as TapKeyword
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.Times as Times
 import qualified Parun.Types.TimesHappened as TimesHappened
+import qualified Parun.Types.TurnOpening as TurnOpening
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnTally as TurnTally
 import qualified Parun.Types.TurnedUpOffDeck as TurnedUpOffDeck
@@ -555,9 +558,12 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.LifeTotal ref -> case playersOf ref of
           Just [pid] -> fmap Player.life (Map.lookup pid (GameState.players gs))
           _ -> Nothing
-        -- CR 103.4 / 119.1: LifeTotal's arm over the figure setup recorded.
-        Quantity.StartingLifeTotal ref -> case playersOf ref of
-          Just [pid] -> fmap Player.startingLife (Map.lookup pid (GameState.players gs))
+        -- CR 103.4 / 119.1: LifeTotal's arm over the figure setup recorded, or the
+        -- one Engine.fileTurnBegan did (CR 500.12).
+        Quantity.StartingLifeTotal (StartingLifeTotal.MkStartingLifeTotal ref start) -> case playersOf ref of
+          Just [pid] -> case start of
+            LifeStart.AsGameBegan -> fmap Player.startingLife (Map.lookup pid (GameState.players gs))
+            LifeStart.AsTurnBegan -> TurnRegisters.asTurnBegan (GameState.turn gs) >>= Map.lookup pid . TurnOpening.lives
           _ -> Nothing
         -- CR 103.2a: StartingLifeTotal's arm over the deck setup recorded.
         Quantity.StartingDeckSize ref -> case playersOf ref of

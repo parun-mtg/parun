@@ -16,7 +16,6 @@ import qualified Parun.Codec.EndTurnSignal as EndTurnSignal
 import qualified Parun.Codec.EventGroup as EventGroup
 import qualified Parun.Codec.FreeCast as FreeCast
 import qualified Parun.Codec.GrantedAbility as GrantedAbility
-import qualified Parun.Codec.LastKnown as LastKnown
 import qualified Parun.Codec.LoggedEvent as LoggedEvent
 import qualified Parun.Codec.ModifiedRoll as ModifiedRoll
 import qualified Parun.Codec.ObjectId as ObjectId
@@ -25,6 +24,7 @@ import qualified Parun.Codec.PastRoll as PastRoll
 import qualified Parun.Codec.Phase as Phase
 import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.Codec.Timestamp as Timestamp
+import qualified Parun.Codec.TurnOpening as TurnOpening
 import qualified Parun.Codec.TurnResume as TurnResume
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -97,7 +97,7 @@ codec =
       <*> Fields.required "turnNumber" Common.natural TurnRegisters.turnNumber
       <*> Fields.defaulted "turnAnchor" Nothing (Common.maybe PlayerId.codec) TurnRegisters.turnAnchor
       <*> Fields.defaulted "extraTurnUnderWay" Nothing (Common.maybe Timestamp.codec) TurnRegisters.extraTurnUnderWay
-      <*> Fields.defaulted "asTurnBegan" Nothing (Common.maybe (Common.naturalMap ObjectId.codec LastKnown.codec)) TurnRegisters.asTurnBegan
+      <*> Fields.defaulted "asTurnBegan" Nothing (Common.maybe TurnOpening.codec) TurnRegisters.asTurnBegan
       <*> Fields.defaulted "endTurnSignal" EndTurnSignal.Type.Running EndTurnSignal.codec TurnRegisters.endTurnSignal
       <*> Fields.defaulted "drawsThisTurn" Map.empty (Common.naturalMap PlayerId.codec (Common.seq ObjectId.codec)) TurnRegisters.drawsThisTurn
       <*> Fields.defaulted "couldAttackThisTurn" Set.empty (Common.set ObjectId.codec) TurnRegisters.couldAttackThisTurn

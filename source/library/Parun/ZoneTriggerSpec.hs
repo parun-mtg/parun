@@ -2337,10 +2337,11 @@ everyTriggerCondition =
     TriggerCondition.Leaves (LeavesTrigger.dies (LeavingPermanent.Bound (SlotName.MkSlotName (Text.pack "target")))),
     TriggerCondition.RoomEntered RoomIndex.topmost,
     -- Withengar Unbound's relation and Share the Spoils', on the
-    -- PlayerBecomesMonarch pair's reasoning, and Shinryu, Transcendent Rival's
-    -- chosen player.
+    -- PlayerBecomesMonarch pair's reasoning, Sengir, the Dark Baron's, and
+    -- Shinryu, Transcendent Rival's chosen player.
     TriggerCondition.PlayerLosesGame (PlayerScope.Related PlayerRelation.AnyPlayer),
     TriggerCondition.PlayerLosesGame (PlayerScope.Related PlayerRelation.Opponent),
+    TriggerCondition.PlayerLosesGame (PlayerScope.Related PlayerRelation.AnotherPlayer),
     TriggerCondition.PlayerLosesGame (PlayerScope.NamedBySource SourcePlayer.Chosen),
     TriggerCondition.PlayerPlaysLand (PlaysLand.MkPlaysLand PlayerRelation.You (Just Zone.Exile) (Filter.Type.And []) False),
     -- Fastbond's play from any zone.

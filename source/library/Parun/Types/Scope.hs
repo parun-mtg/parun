@@ -94,7 +94,7 @@ data Scope keyword
     -- the InZone names; no candidate in an unordered zone.
     InPosition ZonePosition.ZonePosition InZone.InZone
   | -- | CR 500.12: the InZone's residents as this turn began, seen through
-    -- TurnRegisters.asTurnBegan, which records the battlefield and the hands.
+    -- TurnOpening.objects, which records the battlefield and the hands.
     AsTurnBegan InZone.InZone
   | -- | CR 400.1: the objects in every zone; the Filter says which -- Tangleweave
     -- Armor's "your commanders", found in all zones (CR 903.3e).
