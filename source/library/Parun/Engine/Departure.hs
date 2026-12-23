@@ -231,6 +231,8 @@ leaveAll departing = do
 -- playing, losing when that player loses or concedes. None outside the variant,
 -- where CR 104.3g waits for every member instead. A draw is not a loss, so it
 -- takes nobody with it: CR 104.4g settles a team's draw member by member.
+-- Archenemy Commander shares a life total and not this:
+-- docs/decisions/whether-a-concession-in-archenemy-commander-takes-the-team.md.
 --
 -- CR 810.8a's "can't win" and "can't lose" need nothing here:
 -- Parun.Engine.PlayerEffect.precludes asks them of the whole team, so no member a
