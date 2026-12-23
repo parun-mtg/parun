@@ -149,9 +149,7 @@ coherent kind as ns qs =
       -- "White instant or sorcery spell": the noun they share follows them.
       distributed f = kindred || kind /= Permanent || Foldable.elem f [Filter.IsTapped, Filter.Not Filter.IsTapped]
       shared f = case f of
-        Filter.HeldBy _ _ -> True
-        Filter.ControlledByRole (PlayerRole.Holding _) -> True
-        Filter.Not (Filter.HeldBy _ _) -> True
+        _ | isHeld f -> True
         Filter.Measures m -> Measures.measure m == Measure.ManaValue
         Filter.Or _ -> hues f
         -- "Artifact and creature spells of the chosen color", as above.
