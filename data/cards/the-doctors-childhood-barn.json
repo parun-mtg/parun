@@ -38,15 +38,121 @@
                         }
                       },
                       {
+                        "type": "Prohibit",
+                        "value": {
+                          "affected": {
+                            "type": "Named",
+                            "value": {
+                              "type": "InSlot",
+                              "value": "target"
+                            }
+                          },
+                          "duration": {
+                            "type": "ForAsLongAs",
+                            "value": {
+                              "type": "Compares",
+                              "value": {
+                                "comparison": "Exactly",
+                                "measured": {
+                                  "type": "Count",
+                                  "value": {
+                                    "aggregation": {
+                                      "type": "Members"
+                                    },
+                                    "filter": {
+                                      "type": "IsSource"
+                                    },
+                                    "scope": {
+                                      "type": "InZone",
+                                      "value": {
+                                        "player": {
+                                          "type": "Relative",
+                                          "value": "AnyPlayer"
+                                        },
+                                        "zone": "Command"
+                                      }
+                                    }
+                                  }
+                                },
+                                "threshold": {
+                                  "type": "Literal",
+                                  "value": 1
+                                }
+                              }
+                            }
+                          },
+                          "what": {
+                            "type": "Phase",
+                            "value": "In"
+                          }
+                        }
+                      },
+                      {
+                        "type": "ChooseGroup",
+                        "value": {
+                          "among": {
+                            "type": "Piles",
+                            "value": [
+                              "target"
+                            ]
+                          },
+                          "selection": "AtRandom",
+                          "slot": "held"
+                        }
+                      },
+                      {
                         "type": "PhaseOut",
                         "value": {
-                          "duration": {
-                            "type": "UntilAPlayerPlaneswalks"
-                          },
                           "ref": {
                             "type": "InSlot",
                             "value": "target"
                           }
+                        }
+                      },
+                      {
+                        "type": "ArmDelayedTrigger",
+                        "value": {
+                          "ability": {
+                            "type": "Triggered",
+                            "value": {
+                              "condition": {
+                                "type": "PlayerActs",
+                                "value": {
+                                  "action": "Planeswalk",
+                                  "player": "AnyPlayer"
+                                }
+                              },
+                              "modal": {
+                                "modes": [
+                                  {
+                                    "clauses": [
+                                      {
+                                        "effects": [
+                                          {
+                                            "type": "PhaseOut",
+                                            "value": {
+                                              "phasingIn": {
+                                                "type": "IsBound",
+                                                "value": "held"
+                                              },
+                                              "ref": {
+                                                "type": "EachMatching",
+                                                "value": {
+                                                  "type": "Or",
+                                                  "value": []
+                                                }
+                                              }
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "name": "release"
                         }
                       }
                     ]

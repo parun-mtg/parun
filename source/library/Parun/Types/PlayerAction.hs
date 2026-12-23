@@ -71,4 +71,7 @@ data PlayerAction
     Clash
   | -- | CR 701.30d: the player won a clash, recorded beside its Clash.
     WinClash
+  | -- | CR 901.11: the player planeswalked, once however many cards they
+    -- turned face up at once.
+    Planeswalk
   deriving (Bounded, Enum, Eq, Ord, Show)
