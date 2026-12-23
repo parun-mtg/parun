@@ -1480,7 +1480,7 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.BlocksFromPiles -> False
   PlayerEffect.YouChoose _ _ -> False
   PlayerEffect.ExilesFoundWhileSearching -> False
-  PlayerEffect.CantAttackWithCreatures -> False
+  PlayerEffect.CantAttackWithCreatures _ -> False
   PlayerEffect.CostToAttack _ -> False
   PlayerEffect.CostToBlock _ -> False
   -- Every other arm IS asked about a player, so its scope is read exactly as
@@ -1579,7 +1579,7 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.BlocksFromPiles -> False
   PlayerEffect.YouChoose _ _ -> False
   PlayerEffect.ExilesFoundWhileSearching -> False
-  PlayerEffect.CantAttackWithCreatures -> False
+  PlayerEffect.CantAttackWithCreatures _ -> False
   PlayerEffect.CostToAttack _ -> False
   PlayerEffect.CostToBlock _ -> False
   PlayerEffect.ModifyCost {} -> False
