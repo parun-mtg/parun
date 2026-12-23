@@ -33,12 +33,10 @@
                 "value": 2
               },
               "matching": {
-                "type": "HeldBy",
-                "value": {
-                  "holder": "Controller",
-                  "relation": "You"
-                }
-              }
+                "type": "And",
+                "value": []
+              },
+              "player": "You"
             }
           }
         }

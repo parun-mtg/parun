@@ -8374,7 +8374,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (offending elves)) "Llanowar Elves is accepted"
     Spec.assertBool s (offending doctored) "the lint itself catches a mana ability costing {C}"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace offending . Printing.card) ps)) []
-  -- Unprinted: a ManaProducer.YourSpellOrAbility row resizing, scaling,
+  -- Unprinted: a ManaProducer.SpellOrAbility row resizing, scaling,
   -- offering a color choice, reading a chosen color or keyed to an amount. Replacement.resolutionUnit
   -- applies such a row's retypes alone; False Dawn retypes to white and keeps
   -- the amount.
@@ -8382,7 +8382,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     ps <- S.allPrintings s corpus
     dawn <- S.combinedFace <$> S.printingOf s registry "False Dawn"
     let beyond row =
-          ManaR.producer row == ManaProducer.YourSpellOrAbility
+          ManaR.producer row == ManaProducer.SpellOrAbility
             && ( ManaR.amount row /= ManaScale.Keeps
                    || Maybe.isJust (ManaR.atLeast row)
                    || not (Foldable.all (\p -> case p of ManaInstead.OfType _ -> True; ManaInstead.AnyColor -> False; ManaInstead.ChosenColor -> False) (ManaR.produces row))

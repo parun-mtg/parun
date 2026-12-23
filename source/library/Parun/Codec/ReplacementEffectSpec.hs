@@ -297,7 +297,7 @@ spec s =
           Common.assertCodec
             s
             codec
-            (ReplacementEffect.ManaR (ManaR.MkManaR (Filter.HasSubtype Subtype.Plains) (Just (ManaInstead.OfType (ManaType.Colored Color.Red))) ManaScale.Keeps Nothing ManaProducer.TappedForMana ManaFilter.Any))
+            (ReplacementEffect.ManaR (ManaR.MkManaR (Filter.HasSubtype Subtype.Plains) (Just (ManaInstead.OfType (ManaType.Colored Color.Red))) ManaScale.Keeps Nothing ManaProducer.TappedForMana PlayerRelation.AnyPlayer ManaFilter.Any))
             " {\"type\":\"ManaR\",\"value\":{\"matching\":{\"type\":\"HasSubtype\",\"value\":\"Plains\"},\"produces\":{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Red\"}}}} "
         -- CR 701.6a / 614.1a: Guile, its effects left out.
         Spec.it s "CounteringR (Guile)" $

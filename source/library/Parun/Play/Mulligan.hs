@@ -120,7 +120,7 @@ producible :: GameState.GameState -> ObjectId.ObjectId -> PC.ProjectedCharacteri
 producible gs oid pc =
   let intrinsic = Subtype.intrinsicManaOf pc
       additions = Foldable.concatMap (Maybe.mapMaybe ManaAbility.manaProduced . Modal.allEffects . ActivatedAbility.modal) (filter ManaAbility.isManaAbility (PC.activatedAbilities pc))
-      typesOf addition = case Production.produced Map.empty (Game.acquisitionOf oid gs) oid gs (ManaAddition.production addition) of
+      typesOf addition = case Production.produced Nothing Map.empty (Game.acquisitionOf oid gs) oid gs (ManaAddition.production addition) of
         Production.Settles types -> types
         Production.Offers _ types -> NonEmpty.toList types
         Production.PerSymbol symbols -> Foldable.concatMap (Foldable.concatMap snd . NonEmpty.toList . snd) symbols

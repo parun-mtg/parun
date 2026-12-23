@@ -1,0 +1,89 @@
+{
+  "description": "CR 605.3a Phyrexian Tower beside Nyxbloom Ancient and Grizzly Bears offers a {5}{B} cast, sacrificing the Bears",
+  "note": "The pair of the board where the Ancient is the only creature.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Phyrexian Tower",
+            "ready": true,
+            "label": "tower"
+          },
+          {
+            "card": "Nyxbloom Ancient",
+            "ready": true,
+            "label": "nyx"
+          },
+          {
+            "card": "Grizzly Bears",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Barony Vampire",
+            "label": "vampire"
+          },
+          {
+            "card": "Sign in Blood",
+            "label": "sign"
+          },
+          {
+            "card": "Dross Crocodile",
+            "label": "croc"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Offered",
+          "player": "alice",
+          "is": [
+            "Pass",
+            "Cast $vampire",
+            "Cast $sign",
+            "Cast $croc",
+            "ActivateManaAbility $tower"
+          ]
+        }
+      }
+    }
+  ]
+}

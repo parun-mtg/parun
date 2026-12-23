@@ -5524,7 +5524,7 @@ castMoveQuiet effects grants pcs off pid gs =
                   || Foldable.any drawsOnCards (Cost.components (plusComponents adjustments cost))
                   || Maybe.isJust (Mana.pricedEffectSlot (Foldable.concatMap (Foldable.toList . Clause.effects . fst) steps))
               )
-   in Foldable.all (\oid -> Foldable.all (quiet oid) (Production.manaRoutesOfGiven (Production.sourceProjection routesBoard oid gs) oid gs)) (own <> others <> offBoard)
+   in Foldable.all (\oid -> Foldable.all (quiet oid) (Production.manaRoutesOfGiven (Just pid) (Production.sourceProjection routesBoard oid gs) oid gs)) (own <> others <> offBoard)
 
 -- CR 601.2a: does this component choose among, or name, cards off the
 -- battlefield -- in a hand, a graveyard, a library or exile -- or the card the
@@ -8998,7 +8998,7 @@ tapForManaWith perform window inFlight refused activator oid = do
   -- (Production.manaRoutesOfGiven), which is what a source with no route left to
   -- choose answers as refused. A FENCE: the offer and the filter below agree,
   -- so this only keeps payManaWindow's loop finite should they ever not.
-  let everyRoute = Set.fromList (fmap (\(_, _, ability, _) -> (oid, ability)) (Production.manaRoutesOfGiven (Projection.project oid gs) oid gs))
+  let everyRoute = Set.fromList (fmap (\(_, _, ability, _) -> (oid, ability)) (Production.manaRoutesOfGiven (Just activator) (Projection.project oid gs) oid gs))
   case Game.lookupObject oid gs of
     Nothing -> pure (False, noActivations, [], everyRoute)
     Just _ -> do
@@ -9032,10 +9032,10 @@ tapForManaWith perform window inFlight refused activator oid = do
           -- are one route until "that player" is known.
           let ownPart option = option {ManaOption.yield = Map.filterWithKey (\ref _ -> ref == you) (ManaOption.yield option), ManaOption.steps = fmap (fmap (Map.filterWithKey (\ref _ -> ref == you))) (ManaOption.steps option)}
               you = PlayerRef.Relative PlayerRelation.You
-          chosen <- case ListUtils.nubOrdOn ownPart (first : rest) of
-            route : routes -> chooseManaYield controller oid (route :| routes) gs
-            [] -> pure first
-          let alike = filter (\option -> ownPart option == ownPart chosen) (first : rest)
+          -- A color somebody else is to choose is no choice of theirs, so it
+          -- is one route too (Production.undecided).
+          chosen <- chooseManaYield controller oid (distinctOn ownPart (fmap Production.undecided (first :| rest))) gs
+          let alike = filter (\option -> ownPart (Production.undecided option) == ownPart chosen) (first : rest)
           -- CR 601.2f, reached by CR 602.2b: what is paid is the TOTAL, and the
           -- gate above measured that same total through `capacity`. Off ONE
           -- gather (`manaActivationAdjustments`), so the offer and the payment
@@ -9088,9 +9088,12 @@ tapForManaWith perform window inFlight refused activator oid = do
                   -- among is a candidate, so a colour choice the offer collapsed is
                   -- asked now -- Food Chain's colour (Parun.ManaSpec's Food Chain
                   -- group) -- and a yield the slots leave unchanged asks nothing.
-                  -- Its pools are read off gsPaid, the pool the payment LEFT, which
-                  -- is what CR 701.10f's doubling reads: Doubling Cube's {3} paid
-                  -- from the pool shrinks what it doubles. Their amounts reach CR
+                  -- It is priced on gsPaid, the board the payment LEFT, where CR
+                  -- 605.3b resolves the ability (Production.manaRepricingsGiven):
+                  -- a Nyxbloom Ancient sacrificed to the cost triples nothing, and
+                  -- Doubling Cube's {3} paid from the pool shrinks what it doubles.
+                  -- A color another player's replacement effect gives them to choose
+                  -- is asked here too (settleManaYield). The slots' amounts reach CR
                   -- 405.6c's other effects through the clause fold below.
                   --
                   -- Unprinted: the objects they name reaching those effects, which
@@ -9099,9 +9102,9 @@ tapForManaWith perform window inFlight refused activator oid = do
                   -- its cost paid" keeps that read out of card data.
                   gsPaid <- State.get
                   let paid = if printedX then Map.insert Binding.variableX (Binding.toAmount x) paidSlots else paidSlots
-                      pricedAlike = fmap snd (filter (\(offered, _) -> Foldable.elem offered alike) (Production.manaRepricingsGiven (Just activator) paid gsPaid Map.empty oid gs))
-                  pricedChosen <- case ListUtils.nubOrdOn ownPart pricedAlike of
-                    route : routes -> chooseManaYield controller oid (route :| routes) gsPaid
+                      pricedAlike = fmap snd (filter (\(offered, _) -> Foldable.elem offered alike) (Production.manaRepricingsGiven (Just activator) paid (Just gsPaid) Map.empty oid gs))
+                  pricedChosen <- case pricedAlike of
+                    route : routes -> settleManaYield ownPart controller oid (route :| routes) gsPaid
                     [] -> pure chosen
                   let pricedShares = filter (\option -> ownPart option == ownPart pricedChosen) pricedAlike
                   -- CR 608.2c: the clauses in printed order, each decided as it is
@@ -9183,12 +9186,11 @@ tapForManaWith perform window inFlight refused activator oid = do
                             let slotted = Map.union paid (fmap Binding.paidRecipients bound1)
                                 shareOf option = maybe Map.empty snd (Maybe.listToMaybe (drop i (ManaOption.steps option)))
                                 ownAt = Map.filterWithKey (\ref _ -> ref == you) . shareOf
-                                candidates = filter (\option -> ManaOption.ability option == ManaOption.ability pricedChosen) (fmap snd (Production.manaRepricingsGiven (Just activator) slotted gsNow Map.empty oid gsNow))
+                                candidates = filter (\option -> ManaOption.ability option == ManaOption.ability pricedChosen) (fmap snd (Production.manaRepricingsGiven (Just activator) slotted Nothing Map.empty oid gsNow))
                                 settle picked = (shareOf picked, filter (\option -> ownAt option == ownAt picked) candidates)
-                             in case ListUtils.nubOrdOn ownAt candidates of
+                             in case candidates of
                                   [] -> pure (offeredShare, pricedShares)
-                                  [route] -> pure (settle route)
-                                  route : routes -> settle <$> chooseManaYield controller oid (route :| routes) gsNow
+                                  route : routes -> settle <$> settleManaYield ownAt controller oid (route :| routes) gsNow
                       step (answers, bound, filled, made) (cIdx, (i, (clause, offeredShare))) = do
                         holds <- happens clause
                         (admitted, answers2) <- if holds then gated cIdx answers clause else pure (False, answers)
@@ -9206,15 +9208,10 @@ tapForManaWith perform window inFlight refused activator oid = do
                                 -- pool it reached: the first recipient's pick, or the
                                 -- offered share where it reached nobody.
                                 produced = Foldable.concat (zipWith (\(_, mana) part -> maybe (Production.unitsOf mana) snd (Maybe.listToMaybe part)) (Map.toList share) parts)
-                            -- CR 603.7e: a spend trigger is the ACTIVATOR's, which
-                            -- Production.manaOptionsOfGiven could only guess as the
-                            -- permanent's controller. A fence: no "any player may
-                            -- activate" route in data/cards/ prints one.
-                            --
                             -- CR 106.6: mana made under a grant (Piracy) carries the
                             -- grant's restriction, whoever's pool it reaches, as
                             -- Mana.manaSuppliesGiven counted it.
-                            let activated = fmap (fmap (fmap (\u -> maybe id Mana.restrictUnit (Monad.join (access chosen)) u {ManaUnit.spendTrigger = fmap (\t -> t {SpendTrigger.controller = controller}) (ManaUnit.spendTrigger u)}))) shares
+                            let activated = fmap (fmap (fmap (maybe id Mana.restrictUnit (Monad.join (access chosen))))) shares
                             State.modify' (\g -> Foldable.foldl' (\acc (recipient, units) -> Mana.addMana recipient units acc) g activated)
                             -- CR 608.2c: the "that color" the trailing effects read,
                             -- Resolve.Arms.Damage.addMana's write. A clause's shares
@@ -9468,6 +9465,23 @@ chooseManaYield pid oid candidates gs = case candidates of
       if Foldable.elem answer (NonEmpty.toList candidates)
         then answer
         else NonEmpty.head candidates
+
+-- CR 608.2d / 109.5: which of these priced routes a resolving mana ability
+-- takes, told apart by `part`: the activator's pick among the ones they can tell
+-- apart, then, where a replacement gives its color to another player
+-- (ManaOption.chooser), that player's among the colors. Bob's Pulse of Llanowar
+-- under alice's Piracy is the scenario
+-- cr-105-4-pulse-of-llanowar-s-controller-chooses-the-color-another-player-taps-for.
+settleManaYield :: (Ord a) => (ManaOption.ManaOption -> a) -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty ManaOption.ManaOption -> GameState.GameState -> Game.Type.Game ManaOption.ManaOption
+settleManaYield part activator oid options gs = do
+  route <- chooseManaYield activator oid (distinctOn part (fmap Production.undecided options)) gs
+  case (ManaOption.chooser route, NonEmpty.filter ((== part route) . part . Production.undecided) options) of
+    (Just pid, first : rest) -> chooseManaYield pid oid (distinctOn part (first :| rest)) gs
+    _ -> pure route
+
+-- The first of each run of routes `part` cannot tell apart.
+distinctOn :: (Ord a) => (ManaOption.ManaOption -> a) -> NonEmpty.NonEmpty ManaOption.ManaOption -> NonEmpty.NonEmpty ManaOption.ManaOption
+distinctOn part options = Maybe.fromMaybe options (NonEmpty.nonEmpty (ListUtils.nubOrdOn part (NonEmpty.toList options)))
 
 -- CR 702.174a: the key of the NEXT promise of this gift on the object -- the
 -- first instance Parun.Engine.Cast's announcement paid for that has no promise

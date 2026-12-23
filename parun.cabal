@@ -3600,6 +3600,7 @@ library
     Parun.Types.ManaR
     Parun.Types.ManaRestriction
     Parun.Types.ManaRetention
+    Parun.Types.ManaRewrite
     Parun.Types.ManaRider
     Parun.Types.ManaRiderEffect
     Parun.Types.ManaScale

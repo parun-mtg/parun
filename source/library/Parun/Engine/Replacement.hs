@@ -165,6 +165,7 @@ import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaInstead as ManaInstead
 import qualified Parun.Types.ManaProducer as ManaProducer
 import qualified Parun.Types.ManaR as ManaR
+import qualified Parun.Types.ManaRewrite as ManaRewrite
 import qualified Parun.Types.ManaScale as ManaScale
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
@@ -663,11 +664,8 @@ changesLoss gs event candidate = case (ReplacementCandidate.effect candidate, ev
 -- CR 106.12b / 614.1a: what `oid`'s production of `units` -- by an ability
 -- `activator` controls (Nothing: `oid`'s controller), tapping it for mana where
 -- `tapped` -- produces under the ManaR rows applying to it, one entry per
--- outcome CR 616.1's ordering can reach: the retypes in the order applied,
--- each rewriting the units its ManaFilter admits (empty keeps every type), the
--- amount fixed by the last row applied that fixes one (Nothing keeps it), and
--- the factor the rows applied after that multiply it by. Empty when no row
--- applies. A row replacing every unit's type drops the retypes before it, one
+-- outcome CR 616.1's ordering can reach (Parun.Types.ManaRewrite). Empty when
+-- no row applies. A row replacing every unit's type drops the retypes before it, one
 -- outcome per type it offers. CR 616.1f drops a row whose `atLeast` the amount
 -- so far no longer reaches: Damping Sphere after Contamination, or after Mana
 -- Reflection. CR 616.1 offers a row only once its ManaFilter admits a unit as
@@ -677,16 +675,21 @@ changesLoss gs event candidate = case (ReplacementCandidate.effect candidate, ev
 -- false-dawn-whitens-wastes-mana-only-after-contamination-colors-it). By
 -- CR 106.12b a production of no mana is no event, so no row applies to it.
 -- Parun.Engine.Mana offers these as a choice, the player tapping it choosing
--- per Naked Singularity's ruling of 2013-04-15.
+-- per Naked Singularity's ruling of 2013-04-15, but for a color a row gives its
+-- controller to choose (ManaRewrite.chooser).
 --
 -- A floating row is never spent here: Pale Moon's lasts the turn, and no
 -- printing spends one per use.
 --
+-- An object its own cost has moved is matched on its last known information (CR
+-- 608.2h): a sacrificed Crystal Vein is a land to Infernal Darkness (the scenario
+-- cr-608-2h-crystal-vein-sacrificed-for-mana-is-still-a-land-to-infernal-darkness).
+--
 -- The rows are gathered before the rest is taken, so a caller asking of every
 -- source binds `manaRewrites gs` once and gathers once.
-manaRewrites :: GameState.GameState -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> Bool -> [ManaUnit.ManaUnit] -> [([(ManaFilter.ManaFilter, ManaType.ManaType)], Maybe Natural.Type.Natural, Natural.Type.Natural)]
+manaRewrites :: GameState.GameState -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> Bool -> [ManaUnit.ManaUnit] -> [ManaRewrite.ManaRewrite]
 manaRewrites gs =
-  let viewOf = Projection.viewsOf gs
+  let viewOf = Projection.viewWithLastKnownAnywhere gs
       isManaR candidate = case ReplacementCandidate.effect candidate of
         ReplacementEffect.ManaR {} -> True
         _ -> False
@@ -695,55 +698,61 @@ manaRewrites gs =
         ReplacementEffect.ManaR row <- [ReplacementCandidate.effect candidate]
         pure (candidate, row)
       -- CR 106.12b's event is the tapping; False Dawn's is any production by a
-      -- spell or ability the row's "you" controls (CR 614.1a).
-      watches activator oid tapped candidate row = case ManaR.producer row of
-        ManaProducer.TappedForMana -> tapped
-        ManaProducer.YourSpellOrAbility ->
-          Maybe.isJust (ReplacementCandidate.controller candidate)
-            && ReplacementCandidate.controller candidate == (activator Applicative.<|> Projection.controllerOf oid gs)
-      -- Each state is the rows applied so far, the retypes, the fixed amount
-      -- and the factor since.
-      outcomes applying units =
+      -- spell or ability (CR 614.1a). Either way `producing` controls it.
+      watches producing tapped candidate row =
+        PlayerRelation.holdsFor (Game.teams gs) (ManaR.player row) (ReplacementCandidate.controller candidate) producing
+          && case ManaR.producer row of
+            ManaProducer.TappedForMana -> tapped
+            ManaProducer.SpellOrAbility -> True
+      -- Each state is the rows applied so far and what they come to.
+      outcomes producing applying units =
         let indexed = zip [0 :: Int ..] applying
-            current amount factor = Maybe.fromMaybe (Natural.length units) amount * factor
+            current outcome = Maybe.fromMaybe (Natural.length units) (ManaRewrite.amount outcome) * ManaRewrite.factor outcome
             watching retypes row = Foldable.any (ManaFilter.matches (ManaR.which row) . ManaFilter.retype retypes) units
-            open (applied, retypes, amount, factor) = filter (\(i, (_, row)) -> Set.notMember i applied && Foldable.all (<= current amount factor) (ManaR.atLeast row) && watching retypes row) indexed
-            step state@(applied, retypes, amount, factor) =
+            open (applied, outcome) = filter (\(i, (_, row)) -> Set.notMember i applied && Foldable.all (<= current outcome) (ManaR.atLeast row) && watching (ManaRewrite.retypes outcome) row) indexed
+            step state@(applied, outcome) =
               do
-                (i, (chosen, row)) <- open state
-                let (amount', factor') = scaled (ManaR.amount row) amount factor
-                retypes' <- case foldMap (instead chosen) (ManaR.produces row) of
-                  [] -> [retypes]
-                  types -> fmap (retyped retypes (ManaR.which row)) types
-                pure (Set.insert i applied, retypes', amount', factor')
-            retyped retypes which manaType = case which of
-              ManaFilter.Any -> [(which, manaType)]
-              _ -> retypes <> [(which, manaType)]
-            -- CR 105.4: one outcome per color, the player tapping choosing.
+                (i, (candidate, row)) <- open state
+                let chosen = Filter.sourceChosenColors (candidateContext gs candidate)
+                    scaledOutcome = scaled (ManaR.amount row) outcome
+                outcome' <- case foldMap (instead chosen) (ManaR.produces row) of
+                  [] -> [scaledOutcome]
+                  types -> fmap (retyped (otherChooser candidate row) scaledOutcome (ManaR.which row)) types
+                pure (Set.insert i applied, outcome')
+            -- A row replacing every unit's type leaves nothing of the choice
+            -- an earlier one offered.
+            retyped picker outcome which manaType = case which of
+              ManaFilter.Any -> outcome {ManaRewrite.retypes = [(which, manaType)], ManaRewrite.chooser = picker}
+              _ -> outcome {ManaRewrite.retypes = ManaRewrite.retypes outcome <> [(which, manaType)], ManaRewrite.chooser = picker Applicative.<|> ManaRewrite.chooser outcome}
+            -- CR 109.5: "a color of your choice" is the row's controller's.
+            otherChooser candidate row = case ManaR.produces row of
+              Just ManaInstead.AnyColor -> Monad.mfilter ((/= producing) . Just) (ReplacementCandidate.controller candidate)
+              _ -> Nothing
+            -- CR 105.4: one outcome per color.
             -- CR 608.2h: the colors the row's source chose (candidateContext);
             -- none keeps the type.
             instead chosen produces = case produces of
               ManaInstead.OfType manaType -> [manaType]
               ManaInstead.AnyColor -> fmap ManaType.Colored [minBound .. maxBound]
               ManaInstead.ChosenColor -> fmap ManaType.Colored (Set.toList chosen)
-            scaled by amount factor = case by of
-              ManaScale.Keeps -> (amount, factor)
-              ManaScale.Exactly m -> (Just m, 1)
-              ManaScale.Times k -> (amount, factor * k)
+            scaled by outcome = case by of
+              ManaScale.Keeps -> outcome
+              ManaScale.Exactly m -> outcome {ManaRewrite.amount = Just m, ManaRewrite.factor = 1}
+              ManaScale.Times k -> outcome {ManaRewrite.factor = ManaRewrite.factor outcome * k}
             settle states =
               let (done, going) = List.partition (Foldable.null . open) states
                in done <> if Foldable.null going then [] else settle (ListUtils.nubOrd (Foldable.concatMap step going))
          in ListUtils.nubOrd
-              (fmap (\(_, retypes, amount, factor) -> (retypes, amount, factor)) (filter (\(applied, _, _, _) -> not (Set.null applied)) (settle [(Set.empty, [], Nothing, 1)])))
+              (fmap snd (filter (not . Set.null . fst) (settle [(Set.empty, ManaRewrite.MkManaRewrite {ManaRewrite.retypes = [], ManaRewrite.amount = Nothing, ManaRewrite.factor = 1, ManaRewrite.chooser = Nothing})])))
    in \activator oid tapped units ->
-        outcomes
-          (fmap (\(candidate, row) -> (Filter.sourceChosenColors (candidateContext gs candidate), row)) (filter (\(candidate, row) -> watches activator oid tapped candidate row && matchesFiltered viewOf gs candidate (ManaR.matching row) oid) rows))
-          units
+        let producing = activator Applicative.<|> Projection.controllerWithLastKnown oid gs
+            reached (candidate, row) = watches producing tapped candidate row && Foldable.any (\view -> Filter.matches (candidateContext gs candidate) view (ManaR.matching row)) (viewOf oid)
+         in outcomes producing (filter reached rows) units
 
 -- CR 614.1a: a unit a spell or ability `controller` controls adds from `oid`
 -- as it resolves, retyped by the first outcome of the ManaR rows applying:
 -- Resolve.Arms.Damage.addMana's, a cost's and Parun.Engine.Mana's measure of
--- a triggered mana ability's. Only ManaProducer.YourSpellOrAbility rows reach
+-- a triggered mana ability's. Only ManaProducer.SpellOrAbility rows reach
 -- an untapped production, and Parun.CardSpec keeps them to a type and the
 -- amount, so an outcome is its retypes alone.
 --
@@ -751,7 +760,7 @@ manaRewrites gs =
 -- would ask; False Dawn's white is the one printed, so the first outcome
 -- stands.
 resolutionUnit :: GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> ManaUnit.ManaUnit -> ManaUnit.ManaUnit
-resolutionUnit gs controller oid unit = ManaFilter.retype (foldMap (\(r, _, _) -> r) (Maybe.listToMaybe (manaRewrites gs (Just controller) oid False [unit]))) unit
+resolutionUnit gs controller oid unit = ManaFilter.retype (foldMap ManaRewrite.retypes (Maybe.listToMaybe (manaRewrites gs (Just controller) oid False [unit]))) unit
 
 -- CR 614.1: does this instance apply to this proposed event? The arms must agree
 -- on the EVENT CLASS -- which the type already rules out for the impossible

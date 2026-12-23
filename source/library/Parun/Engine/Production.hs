@@ -5,6 +5,7 @@
 -- the supply and the payment make of the options is Parun.Engine.Mana's.
 module Parun.Engine.Production where
 
+import qualified Control.Applicative as Applicative
 import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Containers.ListUtils as ListUtils
@@ -21,6 +22,7 @@ import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.AbilityZone as AbilityZone
 import qualified Parun.Engine.Binding as Binding
+import qualified Parun.Engine.BoundSlots as BoundSlots
 import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Condition as Condition
@@ -77,9 +79,9 @@ import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaAmong as ManaAmong
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaCostOf as ManaCostOf
-import qualified Parun.Types.ManaFilter as ManaFilter.Type
 import qualified Parun.Types.ManaOption as ManaOption
 import qualified Parun.Types.ManaProduction as ManaProduction
+import qualified Parun.Types.ManaRewrite as ManaRewrite
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
@@ -136,19 +138,19 @@ import qualified Parun.Types.Zone as Zone
 -- types mixed, and none where nothing is noted.
 --
 -- CR 106.7's "could produce" asks manaTypesOf of every permanent the filter
--- matches, from the source controller's seat with `bound`'s slots framed, and
--- offers the types its mana filter admits: Squandered Resources' filter names
--- the land its cost sacrificed, still on `gs` (CR 608.2h). `visited` is the
+-- matches, from `you`'s seat with `bound`'s slots framed, and offers the types
+-- its mana filter admits: Squandered Resources' filter names the land its cost
+-- sacrificed, read off its last known information (CR 608.2h). The permanent
+-- asked keeps its own controller's "you", nobody activating its ability: the
+-- scenario
+-- cr-109-5-exotic-orchard-under-piracy-reads-each-land-s-own-controller. `visited` is the
 -- sources whose answer is being worked out: one of them asked again
 -- contributes nothing, which is the rule's own
 -- example -- two Exotic Orchards and nothing else produce no mana, and a
 -- Forest beside either makes both produce {G}.
 --
 -- CR 701.10f's doubling settles a run of one type per unit the counted pool
--- holds, read off `poolBoard`: the board the pool stands on when the mana is
--- added, which for an activation is AFTER its cost is paid (CR 602.2b / 605.3b)
--- -- Doubling Cube's {3} leaves the pool it then doubles. Every other read is
--- off `gs`.
+-- holds.
 --
 -- Mana Flare's "any type that land produced" reads the types off the tap that
 -- fired the ability, the slot in `bound` naming the permanent: nothing on the
@@ -158,7 +160,7 @@ import qualified Parun.Types.Zone as Zone
 -- is its own choice: Sasaya's Essence's ruling (2005-06-01) lets a Mossfire
 -- Valley's {R}{G} be answered by any combination of {R} and {G}.
 --
--- Command Tower's colour identity is its controller's commanders' (CR
+-- Command Tower's colour identity is `you`'s commanders' (CR
 -- 702.124c), and with no commander or an empty identity no colour is defined:
 -- CR 903.4f, and CR 106.5 again adds none, not {C}.
 --
@@ -179,12 +181,34 @@ import qualified Parun.Types.Zone as Zone
 -- where no symbol is hybrid, else CR 106.8's half asked per hybrid symbol.
 -- Charmed Pendant's "for each colored mana symbol" reads the colored symbols
 -- only (coloredAdds), a color asked per hybrid one.
-produced :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> ManaProduction.ManaProduction -> Produced
-produced bound acquisition oid gs = producedVisiting bound Set.empty acquisition oid gs gs
+--
+-- `you` is the ability's controller (CR 109.5): the player who activated it (CR
+-- 113.8), or Nothing for the source's controller (youOf).
+produced :: Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> ManaProduction.ManaProduction -> Produced
+produced you bound = producedVisiting you bound Set.empty
 
-producedVisiting :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set ObjectId.ObjectId -> Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState -> ManaProduction.ManaProduction -> Produced
-producedVisiting bound visited acquisition oid gs poolBoard production =
-  let among = amongSpread ColorSpread.OneColor
+producedVisiting :: Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set ObjectId.ObjectId -> Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> ManaProduction.ManaProduction -> Produced
+producedVisiting you bound visited acquisition oid gs production =
+  let controller = youOf you oid gs
+      viewOf = Projection.viewWithLastKnownAnywhere gs
+      framed = Projection.framedBySlots gs bound (Projection.sourceContext gs controller oid)
+      named =
+        Set.fromList
+          ( do
+              Recipient.ToObject other <- foldMap Set.toList bound
+              pure other
+          )
+      -- CR 608.2h: the departed objects a filter names by slot, Squandered
+      -- Resources' sacrificed land.
+      departed filter_ =
+        Set.fromList
+          ( do
+              slot <- Set.toList (BoundSlots.boundSlots filter_)
+              Recipient.ToObject other <- foldMap Set.toList (Map.lookup slot bound)
+              Monad.guard (Maybe.isJust (Game.lastKnownOf other gs))
+              pure other
+          )
+      among = amongSpread ColorSpread.OneColor
       amongSpread spread types = case types of
         first : second : more -> Offers spread (first :| (second : more))
         settled -> Settles settled
@@ -208,13 +232,12 @@ producedVisiting bound visited acquisition oid gs poolBoard production =
               maybe (Settles run) (\x -> amongSpread x run) spread
         ManaProduction.CouldProduce could ->
           let visiting = Set.insert oid visited
-              context = Projection.framedBySlots gs bound (Projection.sourceContext gs (Projection.controllerOf oid gs) oid)
-              asked other = Set.notMember other visiting && maybe False (\view -> Filter.matches context view (CouldProduce.among could)) (Projection.fullView gs other)
-              types = Set.filter (ManaFilter.matchesType (CouldProduce.types could)) (Set.fromList (Foldable.concatMap (\other -> manaTypesVisiting visiting other gs) (filter asked (Set.toList (GameState.battlefield gs)))))
+              asked other = Set.notMember other visiting && maybe False (\view -> Filter.matches framed view (CouldProduce.among could)) (viewOf other)
+              types = Set.filter (ManaFilter.matchesType (CouldProduce.types could)) (Set.fromList (Foldable.concatMap (\other -> manaTypesVisiting visiting other gs) (filter asked (Set.toList (Set.union (GameState.battlefield gs) (departed (CouldProduce.among could)))))))
            in among (Set.toList types)
         ManaProduction.Pooled counted ->
-          let context = Projection.sourceContext poolBoard (Projection.controllerOf oid gs) oid
-           in Settles (foldMap (fmap ManaUnit.manaType) (ManaCount.units (Projection.fullView poolBoard) context poolBoard counted))
+          let context = Projection.sourceContext gs controller oid
+           in Settles (foldMap (fmap ManaUnit.manaType) (ManaCount.units viewOf context gs counted))
         ManaProduction.ProducedByTapped ->
           amongSpread
             ColorSpread.AnyCombination
@@ -223,10 +246,10 @@ producedVisiting bound visited acquisition oid gs poolBoard production =
                 Set.toList (latestTapProduced tapped gs)
             )
         ManaProduction.InCommanderIdentity ->
-          among (foldMap (fmap ManaType.Colored . Set.toList) (Projection.controllerOf oid gs >>= (\x -> Commander.commanderColorIdentity x gs)))
+          among (foldMap (fmap ManaType.Colored . Set.toList) (controller >>= (\x -> Commander.commanderColorIdentity x gs)))
         ManaProduction.Circled -> among (fmap ManaType.Colored (Set.toList (PC.circled (Projection.project oid gs))))
         ManaProduction.DraftNoted card ->
-          let noted = maybe Seq.empty (Map.findWithDefault Seq.empty card . Player.draftNotes) (Projection.controllerOf oid gs >>= (\x -> Map.lookup x (GameState.players gs)))
+          let noted = maybe Seq.empty (Map.findWithDefault Seq.empty card . Player.draftNotes) (controller >>= (\x -> Map.lookup x (GameState.players gs)))
            in among
                 ( fmap
                     ManaType.Colored
@@ -242,27 +265,24 @@ producedVisiting bound visited acquisition oid gs poolBoard production =
         -- Framed by the slots, so Omnath, Locus of All's "its colors" reads the card
         -- its own look bound; its reveal scenario in data/scenarios proves it.
         ManaProduction.ColorAmong (ColorAmong.MkColorAmong matching spread) ->
-          let context = Projection.framedBySlots gs bound (Projection.sourceContext gs (Projection.controllerOf oid gs) oid)
-              colorsOf other = maybe Set.empty (\view -> if Filter.matches context view matching then Filter.colors view else Set.empty) (Projection.fullView gs other)
-              colors = fmap ManaType.Colored (Set.toList (foldMap colorsOf (Map.keys (GameState.objects gs))))
+          let colorsOf other = maybe Set.empty (\view -> if Filter.matches framed view matching then Filter.colors view else Set.empty) (viewOf other)
+              colors = fmap ManaType.Colored (Set.toList (foldMap colorsOf (Map.keysSet (GameState.objects gs))))
            in maybe (Settles colors) (\x -> amongSpread x colors) spread
         -- An object a slot names is read off CR 608.2h's last known information
         -- once gone, Charmed Pendant's milled card exiled in response.
         ManaProduction.ManaCostOf (ManaCostOf.MkManaCostOf matching reading) ->
-          let context = Projection.framedBySlots gs bound (Projection.sourceContext gs (Projection.controllerOf oid gs) oid)
-              named =
-                Set.fromList
-                  ( do
-                      Recipient.ToObject other <- foldMap Set.toList bound
-                      pure other
-                  )
-              viewOf other = if Set.member other named then Projection.viewWithLastKnownAnywhere gs other else Projection.fullView gs other
-              costOf other = foldMap (\view -> if Filter.matches context view matching then foldMap ManaCost.unwrap (Filter.manaCost view) else []) (viewOf other)
+          let costOf other = foldMap (\view -> if Filter.matches framed view matching then foldMap ManaCost.unwrap (Filter.manaCost view) else []) (viewOf other)
               adds symbol = case reading of
                 CostSymbols.EverySymbol -> Just (symbolAdds symbol)
                 CostSymbols.ColoredSymbols -> coloredAdds symbol
               symbols = Foldable.concatMap (Maybe.mapMaybe (\symbol -> fmap ((,) symbol) (adds symbol)) . costOf) (Set.toList (Set.union named (Map.keysSet (GameState.objects gs))))
            in if Foldable.all (Foldable.null . NonEmpty.tail . snd) symbols then Settles (Foldable.concatMap (snd . NonEmpty.head . snd) symbols) else PerSymbol symbols
+
+-- CR 109.5: the "you" of a mana ability of `oid` -- the player `activator`
+-- names, who activated it (CR 109.4a, 113.8), else the permanent's controller,
+-- its last once it has left (CR 608.2h). Piracy is what sets the two apart.
+youOf :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
+youOf activator oid gs = activator Applicative.<|> maybe (Projection.controllerOf oid gs) (Just . LastKnown.controller) (Game.lastKnownOf oid gs)
 
 -- CR 106.12a: the types of mana a permanent's latest tap for mana produced.
 latestTapProduced :: ObjectId.ObjectId -> GameState.GameState -> Set.Set ManaType.ManaType
@@ -399,8 +419,8 @@ colorRuns perColor howMany
 --
 -- The FOURTH element is the selection's clauses in printed order, each with the
 -- mana it OFFERS: a clause whose printed "if" (Clause.condition) fails on this
--- board offers none (CR 608.2c), read from the source controller's seat as
--- manaOptionsOfGiven reads a count. Parun.ManaSpec's Synthetic Confluence
+-- board offers none (CR 608.2c), read from the activator's seat (youOf) as
+-- a count is. Parun.ManaSpec's Synthetic Confluence
 -- Obelisk group, one ability with two independent gates, is what proves it.
 -- Every clause is carried, offering or not, because the cost can flip the
 -- "if" and Parun.Engine.Cost.tapForManaWith decides it again once the cost is
@@ -424,8 +444,8 @@ colorRuns perColor howMany
 -- and no other clause of a route can stand in for -- Parun.Types.ManaOption
 -- carries it onward for the same reason. Nothing for CR 305.6's intrinsic route,
 -- which is printed on no card and whose one clause is minted here.
-manaRoutesOfGiven :: PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [(Cost.Cost Keyword.Keyword, [ActivationRestriction.ActivationRestriction], Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)), [(Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card), [ManaAddition.ManaAddition])])]
-manaRoutesOfGiven = producingRoutesOfGiven False
+manaRoutesOfGiven :: Maybe PlayerId.PlayerId -> PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [(Cost.Cost Keyword.Keyword, [ActivationRestriction.ActivationRestriction], Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)), [(Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card), [ManaAddition.ManaAddition])])]
+manaRoutesOfGiven activator = producingRoutesOfGiven activator False
 
 -- The same routes, or, for CR 106.7's "an ability of that permanent"
 -- (`everyAbility`), those of every ability that would add mana as it resolves:
@@ -433,8 +453,8 @@ manaRoutesOfGiven = producingRoutesOfGiven False
 -- (Obsidian Charmaw's ruling, 2021-06-18: "if one of that land's abilities
 -- resolved"). A triggered ability's route costs nothing and names no activated
 -- ability, and one whose intervening "if" fails now would do nothing (CR 603.4).
-producingRoutesOfGiven :: Bool -> PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [(Cost.Cost Keyword.Keyword, [ActivationRestriction.ActivationRestriction], Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)), [(Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card), [ManaAddition.ManaAddition])])]
-producingRoutesOfGiven everyAbility pc oid gs =
+producingRoutesOfGiven :: Maybe PlayerId.PlayerId -> Bool -> PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [(Cost.Cost Keyword.Keyword, [ActivationRestriction.ActivationRestriction], Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)), [(Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card), [ManaAddition.ManaAddition])])]
+producingRoutesOfGiven activator everyAbility pc oid gs =
   let -- CR 113.6 / 113.6m: only the routes functioning in the object's zone,
       -- as Parun.Engine.Activatable.abilitiesForGiven reads it: Jack-o'-Lantern
       -- in a graveyard offers its "Exile this card from your graveyard" and an
@@ -449,13 +469,14 @@ producingRoutesOfGiven everyAbility pc oid gs =
         fmap
           (\manaType -> (Mint.intrinsicManaCost, [], Nothing, [(Mint.intrinsicManaClause manaType, [Mint.intrinsicManaAddition manaType])]))
           (if maybe True (== home) zoneNow then Subtype.Engine.intrinsicManaOf pc else [])
-      context = Projection.sourceContext gs (Projection.controllerOf oid gs) oid
+      you = youOf activator oid gs
+      context = Projection.sourceContext gs you oid
       holds = maybe True (Condition.holds (Projection.fullView gs) context gs oid)
       -- CR 106.7's "if the ability were to resolve at that time": a clause's "if"
       -- is asked as the ability resolves, so a count of its resolutions this turn
       -- counts this one (Omnath, Locus of Creation, Soulbright Flamekin).
       holdsResolving source
-        | everyAbility = case Projection.controllerOf oid gs of
+        | everyAbility = case you of
             Just controller ->
               let (abilityId, board) = resolvingNow controller source gs
                   slots = Map.fromList [(Binding.triggerSource, Set.singleton (Recipient.ToObject oid)), (Binding.thisAbility, Set.singleton (Recipient.ToObject abilityId))]
@@ -556,40 +577,47 @@ spendTriggerOf reader controller source gs whenSpent = do
 -- between them is choosing. What survives here is what
 -- Parun.Engine.Cost.chooseManaYield offers whole.
 manaOptionsOf :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [ManaOption.ManaOption]
-manaOptionsOf activator oid gs = manaOptionsVisiting Nothing (Replacement.manaRewrites gs activator) Map.empty oid gs
+manaOptionsOf activator oid gs = manaOptionsVisiting activator Nothing (Replacement.manaRewrites gs activator) Map.empty oid gs
 
--- The same options against a pre-projected board (#200).
+-- The same options against a pre-projected board (#200), as the source's
+-- controller would activate them.
 manaOptionsOfGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [ManaOption.ManaOption]
-manaOptionsOfGiven pcs oid gs = manaOptionsVisiting Nothing (Replacement.manaRewrites gs Nothing) pcs oid gs
+manaOptionsOfGiven pcs oid gs = manaOptionsVisiting Nothing Nothing (Replacement.manaRewrites gs Nothing) pcs oid gs
 
 -- The same options. `visited` is Nothing for an activation, and for CR 106.7's
 -- question the sources already being asked what they could produce
 -- (`produced`): then every ability counts (producingRoutesOfGiven) and no cost
 -- limits an amount (additionRuns). `rewritesOf` is
--- Replacement.manaRewrites of `gs`, which a sweep gathers once.
-manaOptionsVisiting :: Maybe (Set.Set ObjectId.ObjectId) -> (ObjectId.ObjectId -> Bool -> [ManaUnit.ManaUnit] -> [([(ManaFilter.Type.ManaFilter, ManaType.ManaType)], Maybe Natural.Type.Natural, Natural.Type.Natural)]) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [ManaOption.ManaOption]
-manaOptionsVisiting visited rewritesOf pcs oid gs = ListUtils.nubOrd (fmap fst (pricedOptionsVisiting visited rewritesOf Map.empty gs pcs oid gs))
+-- Replacement.manaRewrites of `gs` for this `activator`, which a sweep gathers
+-- once.
+manaOptionsVisiting :: Maybe PlayerId.PlayerId -> Maybe (Set.Set ObjectId.ObjectId) -> (ObjectId.ObjectId -> Bool -> [ManaUnit.ManaUnit] -> [ManaRewrite.ManaRewrite]) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [ManaOption.ManaOption]
+manaOptionsVisiting activator visited rewritesOf pcs oid gs = ListUtils.nubOrd (fmap fst (pricedOptionsVisiting activator visited rewritesOf rewritesOf Map.empty gs pcs oid gs))
 
 -- CR 601.2h / 608.2h: each option as OFFERED beside the same option priced with
 -- the slots its cost's payment bound -- Priest of Yawgmoth's "equal to the
 -- sacrificed artifact's mana value", which no offer can know before the player
 -- picks the artifact. One pair per colour choice, so an offer that collapsed
 -- several (a count of none is the same option in every colour) still names each
--- choice it now stands for. Read on the board the activation BEGAN on, where the
--- sacrificed artifact is still the permanent CR 608.2h's last-known information
--- describes. Parun.Engine.Cost.tapForManaWith and manaSuppliesGiven read it.
+-- choice it now stands for. Parun.Engine.Cost.tapForManaWith and
+-- manaSuppliesGiven read it.
 --
--- The PRICED half reads its pools off `poolBoard` instead (produced's CR
--- 701.10f read): the payment, not the board it began on, is what left the pool
--- a doubling adds to, which this scenario proves:
--- data/scenarios/doubling-cube-doubles-what-its-own-cost-leaves.json.
-manaRepricingsGiven :: Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Type.Binding -> GameState.GameState -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [(ManaOption.ManaOption, ManaOption.ManaOption)]
-manaRepricingsGiven activator paid poolBoard pcs oid gs = ListUtils.nubOrd (pricedOptionsVisiting Nothing (Replacement.manaRewrites gs activator) paid poolBoard pcs oid gs)
+-- The offer is read on `gs`, the board the activation BEGAN on, and the PRICED
+-- half on `resolving`, the one its payment left (Nothing: the same): CR 605.3b
+-- resolves the ability once its cost is paid, so its counts (CR 608.2h), the
+-- replacements modifying it (CR 106.12b, 614.4) and the pool a doubling adds to
+-- (CR 701.10f) are that board's, and what the payment moved is read off its last
+-- known information. data/scenarios/mana-activator's Nyxbloom Ancient and Cabal
+-- Coffers scenarios prove the first two, and
+-- data/scenarios/doubling-cube-doubles-what-its-own-cost-leaves.json the third.
+manaRepricingsGiven :: Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Maybe GameState.GameState -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [(ManaOption.ManaOption, ManaOption.ManaOption)]
+manaRepricingsGiven activator paid resolving pcs oid gs =
+  let rewritesOf = Replacement.manaRewrites gs activator
+   in ListUtils.nubOrd (pricedOptionsVisiting activator Nothing rewritesOf (maybe rewritesOf (\board -> Replacement.manaRewrites board activator) resolving) paid (Maybe.fromMaybe gs resolving) pcs oid gs)
 
 -- Both prices off ONE traversal of the colour choices, so a pair's halves are
 -- the same choice. Unshared: manaOptionsOfGiven forces the offered half alone.
-pricedOptionsVisiting :: Maybe (Set.Set ObjectId.ObjectId) -> (ObjectId.ObjectId -> Bool -> [ManaUnit.ManaUnit] -> [([(ManaFilter.Type.ManaFilter, ManaType.ManaType)], Maybe Natural.Type.Natural, Natural.Type.Natural)]) -> Map.Map SlotName.SlotName Binding.Type.Binding -> GameState.GameState -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [(ManaOption.ManaOption, ManaOption.ManaOption)]
-pricedOptionsVisiting visited rewritesOf paid poolBoard pcs oid gs =
+pricedOptionsVisiting :: Maybe PlayerId.PlayerId -> Maybe (Set.Set ObjectId.ObjectId) -> (ObjectId.ObjectId -> Bool -> [ManaUnit.ManaUnit] -> [ManaRewrite.ManaRewrite]) -> (ObjectId.ObjectId -> Bool -> [ManaUnit.ManaUnit] -> [ManaRewrite.ManaRewrite]) -> Map.Map SlotName.SlotName Binding.Type.Binding -> GameState.GameState -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [(ManaOption.ManaOption, ManaOption.ManaOption)]
+pricedOptionsVisiting activator visited rewritesOf pricedRewritesOf paid resolving pcs oid gs =
   let -- The source's projection, read by its routes and stamped on every unit.
       here = sourceProjection pcs oid gs
       tags = productionTagsGiven here oid gs
@@ -615,9 +643,7 @@ pricedOptionsVisiting visited rewritesOf paid poolBoard pcs oid gs =
       -- Synthetic Lasting Spring group is what proves this road, Shizuko,
       -- Caller of Autumn the other.
       --
-      -- CR 106.6's third shape too, under the source's controller -- CR
-      -- 113.8's activator for every route but CR 602.1b's "any player may
-      -- activate", which Parun.Engine.Cost.tapForManaWith restamps.
+      -- CR 106.6's third shape too, under the ability's controller (CR 113.8).
       unitFor reader addition manaType =
         ManaUnit.MkManaUnit
           { ManaUnit.manaType = manaType,
@@ -626,7 +652,7 @@ pricedOptionsVisiting visited rewritesOf paid poolBoard pcs oid gs =
             ManaUnit.restrictions = Set.fromList (Maybe.maybeToList (ManaAddition.restriction addition)),
             ManaUnit.rider = ManaAddition.rider addition,
             ManaUnit.spendTrigger = do
-              controller <- Projection.controllerOf oid gs
+              controller <- you
               whenSpent <- ManaAddition.whenSpent addition
               spendTriggerOf reader controller oid gs whenSpent,
             ManaUnit.sourceChoices = choices,
@@ -643,23 +669,24 @@ pricedOptionsVisiting visited rewritesOf paid poolBoard pcs oid gs =
       -- count reading a slot the cost binds, which the payment and the supply
       -- read off the PRICED half instead (manaRepricingsGiven).
       --
-      -- The perspective is the source's CONTROLLER (CR 109.5 / 110.2), which is
-      -- what makes "you control" mean the player who would tap it; an object
-      -- nobody controls leaves the context's perspective unset, and a "you"
-      -- filter then matches nobody. A NEGATIVE count adds nothing (CR 107.1b's
+      -- The perspective is the ability's controller (youOf), which is what makes
+      -- "you control" mean the player who would tap it; an object nobody
+      -- controls leaves the context's perspective unset, and a "you" filter then
+      -- matches nobody. A NEGATIVE count adds nothing (CR 107.1b's
       -- game value floors at a count of none), and an undeterminable one reads 0
       -- for Quantity.determineWith's reason.
       --
-      -- The PRICED half reads the same quantity with the payment's slots bound,
-      -- and an offer reading one of them reads 0.
-      countContext = Projection.sourceContext gs (Projection.controllerOf oid gs) oid
+      -- The PRICED half reads the same quantity on `resolving` with the
+      -- payment's slots bound, and an offer reading one of them reads 0.
+      you = youOf activator oid gs
+      countContext = Projection.sourceContext gs you oid
       -- With the source at the slot its ability on the stack binds (CR 113.7):
       -- Jadzia Dax, Living Legacy counts the counters on her there.
       ownSlot = Map.singleton Binding.triggerSource (Set.singleton (Recipient.ToObject oid))
       hypotheticalContext = Projection.framedBySlots gs ownSlot countContext
-      pricedContext = (Projection.framedBySlots gs pricedSlots countContext) {Filter.boundAmounts = Map.mapMaybe Binding.Type.amount paid}
+      pricedContext = (Projection.framedBySlots resolving pricedSlots (Projection.sourceContext resolving you oid)) {Filter.boundAmounts = Map.mapMaybe Binding.Type.amount paid}
       pricedSlots = Binding.recipientsBySlot (Binding.targetsOf paid) paid
-      howManyIn context addition = max 0 (Integer.toIntSaturating (Maybe.fromMaybe 0 (Quantity.evaluate (Projection.fullView gs) context gs oid (ManaAddition.count addition))))
+      howManyIn board context addition = max 0 (Integer.toIntSaturating (Maybe.fromMaybe 0 (Quantity.evaluate (Projection.viewWithLastKnownAnywhere board) context board oid (ManaAddition.count addition))))
       -- "Any one color" is one CR 105.4 choice per INSTRUCTION, so the count
       -- replicates the unit AFTER the type is picked: two of any one color offer five options
       -- here, not twenty-five. Loot, the Pathfinder's "{G}, {T}: Add three mana
@@ -703,7 +730,8 @@ pricedOptionsVisiting visited rewritesOf paid poolBoard pcs oid gs =
                                   (fmap snd (filter (\(j, _) -> j == i) parts))
                               )
                           )
-                          indexed
+                          indexed,
+                      ManaOption.chooser = Nothing
                     }
          in Foldable.concatMap
               (\picks -> retyped (tapsForMana cost ability) (build fst picks, build snd picks))
@@ -721,7 +749,7 @@ pricedOptionsVisiting visited rewritesOf paid poolBoard pcs oid gs =
       --
       -- The {T} gate is CR 106.12's definition of tapping for mana: Mana
       -- Reflection does not double a route without {T}, and False Dawn's row
-      -- watches every route (ManaProducer.YourSpellOrAbility). Nor does it
+      -- watches every route (ManaProducer.SpellOrAbility). Nor does it
       -- double a {T} ability that is no mana ability, which only CR 106.7's
       -- question reaches (Bigger on the Inside's, which targets). CR 305.6's
       -- intrinsic route names no ability and is one.
@@ -729,12 +757,12 @@ pricedOptionsVisiting visited rewritesOf paid poolBoard pcs oid gs =
       -- CR 305.6's intrinsic clause is minted again for the new type, so a
       -- Tundra's {W} route and {U} route retyped alike are one option and not
       -- two the player could not tell apart.
-      rewritesAt tapped option = ListUtils.nubOrd (rewritesOf oid tapped (yieldUnits option))
-      outcomesOf rewrites option = if Foldable.null rewrites then [option] else fmap (\(retypes, amount, factor) -> multiplied factor (maybe id resized amount (retype retypes option))) rewrites
+      rewritesAt rewrites tapped option = ListUtils.nubOrd (rewrites oid tapped (yieldUnits option))
+      outcomesOf rewrites option = if Foldable.null rewrites then [option] else fmap (\rewrite -> multiplied (ManaRewrite.factor rewrite) (maybe id resized (ManaRewrite.amount rewrite) (retype (ManaRewrite.retypes rewrite) option)) {ManaOption.chooser = ManaRewrite.chooser rewrite}) rewrites
       tapsForMana cost ability = Foldable.elem CostComponent.TapThis (Cost.components cost) && Foldable.all ManaAbility.isManaAbility ability
       retyped tapped (offered, priced) =
-        let offeredRewrites = rewritesAt tapped offered
-            pricedRewrites = rewritesAt tapped priced
+        let offeredRewrites = rewritesAt rewritesOf tapped offered
+            pricedRewrites = rewritesAt pricedRewritesOf tapped priced
          in if offeredRewrites == pricedRewrites
               then zip (outcomesOf offeredRewrites offered) (outcomesOf pricedRewrites priced)
               else do
@@ -753,8 +781,8 @@ pricedOptionsVisiting visited rewritesOf paid poolBoard pcs oid gs =
       -- settled run is repeated whole by the count (CR 607.2e's noted mana).
       --
       -- Each alternative as offered beside the same one priced, the two halves
-      -- differing only in the pools they read (produced's `poolBoard`) and the
-      -- count, so every other production gives one list twice and the pairs
+      -- differing in the board they read (manaRepricingsGiven) and the payment's
+      -- slots; a production neither reaches gives one list twice, and the pairs
       -- line up.
       --
       -- A choice per unit (`choicesOf`) is the exception: priced at a count the
@@ -805,14 +833,14 @@ pricedOptionsVisiting visited rewritesOf paid poolBoard pcs oid gs =
             unsettled = unsettledIn ability addition
             context = maybe hypotheticalContext (\x -> Projection.framedBySlots gs (Map.insert Binding.triggerPlayer (Set.singleton (Recipient.ToPlayer x)) ownSlot) countContext) player
             assumed = maybe n Integer.toNaturalSaturating (Quantity.evaluate (Projection.fullView gs) (context {Filter.boundAmounts = Map.fromSet (const n) unsettled}) gs oid count)
-         in if Set.null unsettled then howManyIn context addition else Natural.toIntSaturating assumed
+         in if Set.null unsettled then howManyIn gs context addition else Natural.toIntSaturating assumed
       additionRuns settled ability addition =
         let reader = ActivatedAbility.name =<< ability
-            offeredCount = howManyIn countContext addition
-            pricedCount = howManyIn pricedContext addition
-            producedWith slots board = producedVisiting slots (Maybe.fromMaybe Set.empty visited) (Game.acquisitionOf oid gs) oid gs board (ManaAddition.production addition)
+            offeredCount = howManyIn gs countContext addition
+            pricedCount = howManyIn resolving pricedContext addition
+            producedWith slots board = producedVisiting activator slots (Maybe.fromMaybe Set.empty visited) (Game.acquisitionOf oid gs) oid board (ManaAddition.production addition)
             offeredProduced = producedWith Map.empty gs
-            pricedProduced = producedWith pricedSlots poolBoard
+            pricedProduced = producedWith pricedSlots resolving
             runsOf answer howMany = case answer of
               Settles run -> [Foldable.concat (replicate howMany (fmap (unitFor reader addition) run))]
               Offers spread types -> fmap (fmap (unitFor reader addition)) (choicesOf howMany spread types)
@@ -830,7 +858,7 @@ pricedOptionsVisiting visited rewritesOf paid poolBoard pcs oid gs =
                 p <- priced
                 pure (o, p)
               _ -> zip offered priced
-   in Foldable.concatMap expand (producingRoutesOfGiven hypothetical here oid gs)
+   in Foldable.concatMap expand (producingRoutesOfGiven activator hypothetical here oid gs)
 
 -- Every unit one option adds, whoever gets it, in printed order within each
 -- recipient's share (Parun.Types.ManaOption.yield).
@@ -841,6 +869,19 @@ pricedOptionsVisiting visited rewritesOf paid poolBoard pcs oid gs =
 -- recipientsOf's question, and only the payment and the supply model ask it.
 yieldUnits :: ManaOption.ManaOption -> [ManaUnit.ManaUnit]
 yieldUnits option = Foldable.concatMap unitsOf (Map.elems (ManaOption.yield option))
+
+-- The option as its activator sees it: the units somebody else is to choose the
+-- color of (ManaOption.chooser) as mana of no color, alike whatever they pick.
+undecided :: ManaOption.ManaOption -> ManaOption.ManaOption
+undecided option =
+  let blank = Mana.MkMana . fmap (\unit -> unit {ManaUnit.manaType = ManaType.Colorless}) . unitsOf
+   in case ManaOption.chooser option of
+        Nothing -> option
+        Just _ ->
+          option
+            { ManaOption.yield = fmap blank (ManaOption.yield option),
+              ManaOption.steps = fmap (Bifunctor.bimap (if Maybe.isNothing (ManaOption.ability option) then const (Mint.intrinsicManaClause ManaType.Colorless) else id) (fmap blank)) (ManaOption.steps option)
+            }
 
 -- CR 106.12b's "instead of any other ... amount": the option's units, in
 -- clause order, cut or extended to `n`, its yield rebuilt from its steps. An
@@ -1051,7 +1092,7 @@ couldProduce gs oid = Set.fromList (manaTypesOf oid gs)
 manaTypesVisiting :: Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> [ManaType.ManaType]
 manaTypesVisiting visited oid gs =
   let remembered = maybe Map.empty (Map.singleton oid . LastKnown.characteristics) (Game.lastKnownOf oid gs)
-   in ListUtils.nubOrd (Foldable.concatMap (typesOf . Mana.MkMana . yieldUnits) (manaOptionsVisiting (Just visited) (Replacement.manaRewrites gs Nothing) remembered oid gs))
+   in ListUtils.nubOrd (Foldable.concatMap (typesOf . Mana.MkMana . yieldUnits) (manaOptionsVisiting Nothing (Just visited) (Replacement.manaRewrites gs Nothing) remembered oid gs))
 
 -- CR 107.4e's {2/X} half: the generic mana its OTHER way costs. The one place
 -- that number is written, and it is fixed rather than carried for the reason
