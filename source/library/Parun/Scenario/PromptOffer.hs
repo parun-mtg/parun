@@ -665,7 +665,7 @@ offerOf namer gs prompt = case prompt of
     let copies = Foldable.concatMap (\(card, n) -> List.genericReplicate n card) (NonEmpty.toList candidates)
      in subset namer Nothing [("names", R.Array (fmap (R.Text . outsideName gs) copies))] (Just least, Just most) (fmap (Reply.encode (Reply.viaCodec Codec.OutsideCard.codec) namer) copies)
   -- CR 702.22c: the attackers, each in at most one band.
-  Prompt.DeclareBands _ _ attackers -> listing namer "among" Nothing [] (fmap (object namer) attackers)
+  Prompt.DeclareBands _ _ attackers -> listing namer "among" Nothing [] (fmap (object namer . fst) attackers)
   -- CR 701.56a: the candidates, each added to, removed from or left alone.
   Prompt.ChooseTimeTravel _ _ source candidates -> listing namer "among" (Just source) [] (fmap (object namer) candidates)
   -- CR 701.22a / 701.25a / 701.29a: the cards looked at, top first, each

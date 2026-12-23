@@ -3213,13 +3213,14 @@ attemptAttackDeclaration perform pid asked forced rejected = do
         -- CR 508.1e: the bands, announced after CR 508.1b's targets and before
         -- CR 508.1f's tapping, and asked only where a legal band exists.
         -- Filtered, not trusted: a band the rules do not allow, or one naming a
-        -- creature an earlier band already holds, is dropped.
+        -- creature an earlier band already holds, is dropped. A seat is refused
+        -- it first, with why (Parun.Play.Protocol.lawful).
         gsBands <- State.get
         banded <-
           if not (bandable recorded gsBands)
             then pure []
             else do
-              answer <- Game.choose (Prompt.DeclareBands (Decide.deciderFor pid gsBands) pid attacking)
+              answer <- Game.choose (Prompt.DeclareBands (Decide.deciderFor pid gsBands) pid settled)
               let keep kept band =
                     if legalBand recorded band gsBands && Foldable.all (Set.disjoint band) kept
                       then kept <> [band]

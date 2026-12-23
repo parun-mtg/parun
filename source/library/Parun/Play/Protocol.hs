@@ -39,6 +39,7 @@ import qualified Parun.Scenario.PromptOffer as PromptOffer
 import qualified Parun.Scenario.Reply as Reply
 import qualified Parun.Types.Answerer as Answerer
 import qualified Parun.Types.Asked as Asked
+import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.BuybackDecision as BuybackDecision
 import qualified Parun.Types.CandidateCost as CandidateCost
 import qualified Parun.Types.CostStep as CostStep
@@ -110,6 +111,10 @@ onOffer offer prompt answer
 -- engine judges the combined declaration and rewinds it, telling every
 -- chooser why. ProtocolSpec's two "a part of a team's one combined" cases are
 -- the proof.
+--
+-- A band CR 702.22c or 702.22d does not allow is refused too, where the engine
+-- would drop it (Combat.legalBand). ProtocolSpec's Benalish Hero case is the
+-- proof.
 lawful :: (ObjectId.ObjectId -> Text.Text) -> GameState.GameState -> Prompt.Prompt r -> r -> Either Text.Text r
 lawful named gs prompt answer =
   let blocksRefused forbidden = Text.pack "the declaration of blockers is illegal" <> foldMap (\(blocker, attacker) -> Text.pack ": " <> named blocker <> Text.pack " can't block " <> named attacker) (Maybe.listToMaybe forbidden)
@@ -122,7 +127,23 @@ lawful named gs prompt answer =
         Prompt.DeclareBlockers _ pid candidates _
           | wholeBlock candidates pid, not (Combat.legalBlockDeclaration pid answer gs) -> Left (blocksRefused (Combat.forbiddenBlocks pid answer gs))
           | not (wholeBlock candidates pid), forbidden@(_ : _) <- Combat.forbiddenBlocks pid answer gs -> Left (blocksRefused forbidden)
+        Prompt.DeclareBands _ _ attackers
+          | Just why <- bandRefused named (Map.fromList attackers) answer gs -> Left (Text.pack "the declaration of bands is illegal: " <> why)
         _ -> Right answer
+
+-- | Why the first illegal band among these is one, given what each attacker
+-- attacks, or Nothing where all are legal (CR 702.22c, 702.22d).
+bandRefused :: (ObjectId.ObjectId -> Text.Text) -> Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> [Set.Set ObjectId.ObjectId] -> GameState.GameState -> Maybe Text.Text
+bandRefused named targets bands gs =
+  let memberships = Map.fromListWith (+) (fmap (\oid -> (oid, 1 :: Natural.Type.Natural)) (foldMap Set.toList bands))
+      why band
+        | Set.size band < 2 = Text.pack "a band needs at least two creatures"
+        | Set.size (Set.map (\oid -> Map.lookup oid targets) band) > 1 = members band <> Text.pack " aren't attacking the same thing"
+        | otherwise = members band <> Text.pack " can't band together"
+      members = Wording.listing . fmap named . Set.toList
+   in case Foldable.find (\band -> not (Combat.legalBand targets band gs)) bands of
+        Just band -> Just (why band)
+        Nothing -> fmap (\(oid, _) -> named oid <> Text.pack " can't be in more than one band") (Map.lookupMin (Map.filter (> 1) memberships))
 
 -- | One line: no newline inside it, and none after.
 render :: Request.Request -> Text.Text
