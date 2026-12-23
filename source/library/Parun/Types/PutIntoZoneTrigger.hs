@@ -7,6 +7,7 @@ import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.Zone as Zone
 
@@ -28,7 +29,10 @@ data PutIntoZoneTrigger = MkPutIntoZoneTrigger
     -- | CR 608.2n: admit only a spell's move as the last step of its own
     -- resolution (CR 702.55a's "put into a graveyard during its resolution").
     duringResolution :: Bool,
-    batching :: Batching.Batching
+    batching :: Batching.Batching,
+    -- | FirstTimeEachTurn: only the turn's first arrival the rest admits, seen
+    -- by the bearer or not (Crawling Sensation).
+    frequency :: TriggerFrequency.TriggerFrequency
   }
   deriving (Eq, Ord, Show)
 
@@ -42,5 +46,6 @@ self zone =
       to = zone,
       scope = TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer),
       duringResolution = False,
-      batching = Batching.EachOccurrence
+      batching = Batching.EachOccurrence,
+      frequency = TriggerFrequency.EveryTime
     }

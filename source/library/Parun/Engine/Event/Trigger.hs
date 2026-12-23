@@ -3234,7 +3234,7 @@ conditionPutsSelfInto condition zone = case condition of
   TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger DiscardSubject.Self way _ _)
     | way /= DiscardWay.ExiledForMadness -> zone == Zone.Graveyard
   -- CR 603.6's arrival forms, whatever the origin or CR 608.2n's cause.
-  TriggerCondition.PutIntoZone (PutIntoZoneTrigger.MkPutIntoZoneTrigger ActingPermanent.Self _ to _ _ _) -> zone == to
+  TriggerCondition.PutIntoZone (PutIntoZoneTrigger.MkPutIntoZoneTrigger ActingPermanent.Self _ to _ _ _ _) -> zone == to
   TriggerCondition.AnyOf conditions -> Foldable.any (\x -> conditionPutsSelfInto x zone) conditions
   TriggerCondition.CausedBy narrowed -> conditionPutsSelfInto (CausedBy.condition narrowed) zone
   _ -> False
