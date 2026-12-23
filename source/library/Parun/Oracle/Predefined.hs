@@ -199,7 +199,8 @@ playExiled =
         GrantPlayFromExile.spellEnters = TapState.Untapped,
         GrantPlayFromExile.upTo = Nothing,
         GrantPlayFromExile.keywords = [],
-        GrantPlayFromExile.zone = GrantZone.Exile
+        GrantPlayFromExile.zone = GrantZone.Exile,
+        GrantPlayFromExile.matching = Filter.And []
       }
 fetch =
   Effect.Search

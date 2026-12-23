@@ -10,6 +10,8 @@ data CastAs = MkCastAs
   { -- | CandidateCost.keyword: the keyword ability that offered the cost.
     keyword :: Maybe Keyword.Keyword,
     -- | CR 719.3: cast as a prototyped spell.
-    prototyped :: Bool
+    prototyped :: Bool,
+    -- | CandidateCost.permittedBy: the graveyard keyword it is cast using.
+    permittedBy :: Maybe Keyword.Keyword
   }
   deriving (Eq, Ord, Show)

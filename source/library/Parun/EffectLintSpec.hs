@@ -3354,7 +3354,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any riders . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has an exile permission carrying a rider"
     Spec.assertEqWith s "a permission outside exile carries no exile-only rider" (fmap (S.nameOf . Printing.card) offenders) []
   Spec.it s "the lint itself catches keywords and a land play's or per-type budget on a permission outside exile" $ do
-    let bare = GrantPlayFromExile.MkGrantPlayFromExile Duration.UntilEndOfTurn (PlayerRef.Relative PlayerRelation.You) (ObjectRef.EachMatching (Filter.Type.And [])) ManaSpending.AsProduced Nothing Nothing PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing []
+    let bare zone = GrantPlayFromExile.MkGrantPlayFromExile Duration.UntilEndOfTurn (PlayerRef.Relative PlayerRelation.You) (ObjectRef.EachMatching (Filter.Type.And [])) ManaSpending.AsProduced Nothing Nothing PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing [] zone (Filter.Type.And [])
         keyworded zone = (bare zone) {GrantPlayFromExile.keywords = [Keyword.Undaunted]}
         budgeted zone = (bare zone) {GrantPlayFromExile.upTo = Just (PlayAllowance.Plays 1)}
         castOnly grant = grant {GrantPlayFromExile.verb = PermissionVerb.Cast}

@@ -50,46 +50,6 @@
   "timeline": [
     {
       "do": {
-        "Answer": {
-          "prompt": "ChoosePlayPermission",
-          "with": [
-            "$zaffai",
-            {
-              "alternativeCost": {
-                "type": "InsteadOfManaCost",
-                "value": []
-              },
-              "from": {
-                "player": {
-                  "type": "Relative",
-                  "value": "You"
-                },
-                "zone": "Hand"
-              },
-              "limit": "OnceEachOfYourTurns",
-              "matching": {
-                "type": "Or",
-                "value": [
-                  {
-                    "type": "HasCardType",
-                    "value": "Instant"
-                  },
-                  {
-                    "type": "HasCardType",
-                    "value": "Sorcery"
-                  }
-                ]
-              }
-            }
-          ]
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
         "Cast": {
           "object": "$bond"
         }

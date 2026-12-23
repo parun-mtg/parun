@@ -76,22 +76,20 @@
                       "duration": {
                         "type": "UntilEndOfTurn"
                       },
-                      "ref": {
-                        "type": "EachCardFromAmong",
+                      "matching": {
+                        "type": "Measures",
                         "value": {
-                          "filter": {
-                            "type": "Measures",
-                            "value": {
-                              "comparison": "Exactly",
-                              "measure": "ColorCount",
-                              "operand": {
-                                "type": "Literal",
-                                "value": 3
-                              }
-                            }
-                          },
-                          "slot": "exiled"
+                          "comparison": "Exactly",
+                          "measure": "ColorCount",
+                          "operand": {
+                            "type": "Literal",
+                            "value": 3
+                          }
                         }
+                      },
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "exiled"
                       },
                       "verb": "Cast"
                     }

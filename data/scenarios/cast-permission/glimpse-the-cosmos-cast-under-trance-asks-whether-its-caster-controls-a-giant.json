@@ -110,45 +110,6 @@
     },
     {
       "do": {
-        "Answer": {
-          "prompt": "ChoosePlayPermission",
-          "with": [
-            "Glimpse the Cosmos",
-            {
-              "alternativeCost": {
-                "type": "InsteadOfManaCost",
-                "value": [
-                  {
-                    "type": "OfType",
-                    "value": {
-                      "type": "Colored",
-                      "value": "Blue"
-                    }
-                  }
-                ]
-              },
-              "exiledInstead": "You",
-              "from": {
-                "player": {
-                  "type": "Relative",
-                  "value": "You"
-                },
-                "zone": "Graveyard"
-              },
-              "matching": {
-                "type": "And",
-                "value": []
-              }
-            }
-          ]
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
         "Cast": {
           "mana": [
             "$i1"

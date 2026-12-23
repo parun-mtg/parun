@@ -3828,6 +3828,9 @@ acquireChoices copiedSpell acquisition mOriginal subject =
 -- asks where the spell was cast from, which is the subject's own history rather
 -- than a copiable choice. Parun.CopySpec's "CR 707.2 a flashed-back spell that
 -- becomes a copy of a Bolt" proves the disarm.
+--
+-- Unprinted: a spell printing jump-start and cast using it at another keyword's
+-- cost, whose record names that keyword alone (CandidateCost.permittedBy).
 rearmStackExile :: ObjectId.ObjectId -> PC.ProjectedCharacteristics -> Object.Object -> GameState.GameState -> GameState.GameState
 rearmStackExile subject copied obj gs =
   let armed r = ActiveReplacement.source r == subject && ActiveReplacement.effect r == Keyword.castFromGraveyardExile

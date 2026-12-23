@@ -4685,7 +4685,8 @@ manaSubstitutesFor symbol keywords =
 --
 -- GATED on the clause each of the five rules puts in front of it, and the five
 -- clauses are not the same question. `castFor` is the keyword whose candidate cost
--- the cast was announced for, which rule 702.34a's "if the flashback cost was
+-- the cast was announced for, or the jump-start it was cast using beside another
+-- keyword's cost (CandidateCost.permittedBy), which rule 702.34a's "if the flashback cost was
 -- paid", rule 702.133a's jump-start clause and rules 702.180a's and 702.196a's
 -- each ask about;
 -- rule 702.127a asks only whether the cast came from a graveyard.
@@ -4709,9 +4710,9 @@ castFromGraveyardReplacementsOf keywords castFor =
         <> (if Set.member Keyword.Aftermath keywords then [castFromGraveyardExile] else [])
         -- CR 702.133a's SECOND static ability, the third rule to print that
         -- sentence and so the third to share the one effect. Its "using its
-        -- jump-start ability" reads the same record flashback's clause does: the
-        -- jump-start candidate is the printed cost plus rule 702.133a's discard,
-        -- which a permission offering the printed cost alone is not.
+        -- jump-start ability" reads the same record flashback's clause does: a
+        -- jump-start candidate carries rule 702.133a's discard, which one a
+        -- permission stating no cost offers does not.
         <> (if hasJumpStart keywords && paidFor Keyword.JumpStart then [castFromGraveyardExile] else [])
         -- CR 702.180a's THIRD static ability, the fourth rule to print that
         -- sentence and so the fourth to share the one effect -- "if the harmonize
