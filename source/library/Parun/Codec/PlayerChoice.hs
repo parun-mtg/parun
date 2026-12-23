@@ -21,7 +21,7 @@ codec :: Codec.Codec PlayerChoice.PlayerChoice
 codec =
   Arm.tagged
     tagOf
-    [ -- No value is the first choice, a card's only one but Sower of Discord's.
+    [ -- No value is the first choice, the one a card making one choice reads.
       Arm.optionalPayload "ChosenPlayer" ChoiceOrdinal.codec (PlayerChoice.ChosenPlayer . Maybe.fromMaybe ChoiceOrdinal.Type.First) (\x -> case x of PlayerChoice.ChosenPlayer ChoiceOrdinal.Type.First -> Just Nothing; PlayerChoice.ChosenPlayer ordinal -> Just (Just ordinal); _ -> Nothing),
       Arm.payload "OtherChosenPlayers" SlotName.codec PlayerChoice.OtherChosenPlayers (\x -> case x of PlayerChoice.OtherChosenPlayers slot -> Just slot; _ -> Nothing),
       Arm.payload "Promised" (Common.tuple Gift.codec KeywordInstance.codec) (uncurry PlayerChoice.Promised) (\x -> case x of PlayerChoice.Promised g n -> Just (g, n); _ -> Nothing),
