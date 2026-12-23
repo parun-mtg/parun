@@ -12,7 +12,6 @@ import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.BlockStatus as BlockStatus
-import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
@@ -34,6 +33,7 @@ import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Expansion as Expansion
 import qualified Parun.Types.FilterPerspective as FilterPerspective
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.HoldsBound as HoldsBound
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.KeywordCostPart as KeywordCostPart
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
@@ -379,7 +379,7 @@ data Filter keyword
   | -- | CR 108.3 / 108.4 / 608.2h: the candidate PLAYER is the holder of at least
     -- this many of the slot's objects the filter admits, each read as the
     -- BoundReading says; baked like Controls.
-    HoldsBoundAtLeast Holder.Holder BoundReading.BoundReading Natural.Natural SlotName.SlotName (Filter keyword)
+    HoldsBoundAtLeast (HoldsBound.HoldsBound (Filter keyword))
   | -- | CR 106.12: the candidate PLAYER tapped a permanent the nested Filter
     -- admits, as it was then, for mana earlier this turn -- Desolation's "each
     -- player who tapped a land for mana this turn"; baked like Controls.

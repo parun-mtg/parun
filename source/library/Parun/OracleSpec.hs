@@ -40,6 +40,7 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.Casualty as Casualty
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.ChooseBetween as ChooseBetween
@@ -1334,9 +1335,9 @@ spec s = Spec.describe s "Parun.Oracle" $ do
         harness = spell [clause [Effect.GainControl (GainControl.MkGainControl Duration.UntilEndOfTurn (ObjectRef.InSlot target) Nothing (PlayerRef.Relative PlayerRelation.You)), Effect.Untap (ObjectRef.InSlot target)]] [(target, anyNumber)]
     Spec.assertEq s [[Text.pack "Any number of target creatures can't block this turn."]] (Oracle.abilities flare)
     Spec.assertEq s (Just (Text.pack "Gain control of any number of target creatures until end of turn and untap those creatures.")) (Oracle.render harness)
-    Spec.assertEq s [[Text.pack "This spell costs {2}{G} more to cast for each target beyond the first.", Text.pack "Strive \8212 This spell costs {2}{G} more to cast for each target beyond the first."]] (Oracle.abilities (withFace (\f -> f {Face.costReductions = [beyond CostDirection.More]})))
-    Spec.assertEq s [[Text.pack "This spell costs {2}{G} less to cast for each target beyond the first.", Text.pack "Strive \8212 This spell costs {2}{G} less to cast for each target beyond the first."]] (Oracle.abilities (withFace (\f -> f {Face.costReductions = [beyond CostDirection.Less]})))
-    Spec.assertEq s [[]] (Oracle.abilities (withFace (\f -> f {Face.costReductions = [(beyond CostDirection.More) {CostReduction.condition = Just (Condition.Compares (Compares.MkCompares (Quantity.Literal 1) Comparison.AtLeast (Quantity.Literal 1)))}]})))
+    Spec.assertEq s [[Text.pack "This spell costs {2}{G} more to cast for each target beyond the first.", Text.pack "Strive \8212 This spell costs {2}{G} more to cast for each target beyond the first."]] (Oracle.abilities (withFace (\f -> f {Face.castingCosts = (Face.castingCosts f) {CastingCosts.costReductions = [beyond CostDirection.More]}})))
+    Spec.assertEq s [[Text.pack "This spell costs {2}{G} less to cast for each target beyond the first.", Text.pack "Strive \8212 This spell costs {2}{G} less to cast for each target beyond the first."]] (Oracle.abilities (withFace (\f -> f {Face.castingCosts = (Face.castingCosts f) {CastingCosts.costReductions = [beyond CostDirection.Less]}})))
+    Spec.assertEq s [[]] (Oracle.abilities (withFace (\f -> f {Face.castingCosts = (Face.castingCosts f) {CastingCosts.costReductions = [(beyond CostDirection.More) {CostReduction.condition = Just (Condition.Compares (Compares.MkCompares (Quantity.Literal 1) Comparison.AtLeast (Quantity.Literal 1)))}]}})))
 
   -- CR 611.3a: a static ability that applies while a condition holds, the
   -- condition before or after it (then free to say "also"), and a condition

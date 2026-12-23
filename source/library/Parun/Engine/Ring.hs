@@ -53,6 +53,7 @@ import qualified Parun.Types.BlockTrigger as BlockTrigger
 import qualified Parun.Types.CantBeBlockedBy as CantBeBlockedBy
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Comparison as Comparison
@@ -211,17 +212,13 @@ theRingEmblem temptations =
               Face.enchant = [],
               Face.counterability = Counterability.Counterable,
               Face.copyability = Copyability.Copyable,
-              Face.additionalCosts = [],
-              Face.additionalCostChoices = [],
-              Face.optionalCosts = [],
+              Face.castingCosts = CastingCosts.none,
               Face.modeCosts = Map.empty,
               Face.modeChooser = PlayerRelation.You,
               Face.maximumX = [],
               Face.minimumX = 0,
               Face.definedX = Nothing,
               Face.chosenPlayer = Nothing,
-              Face.alternativeCosts = [],
-              Face.costReductions = [],
               Face.playerAbilities = [],
               Face.blockRequirements = [],
               Face.blockPermissions = [],

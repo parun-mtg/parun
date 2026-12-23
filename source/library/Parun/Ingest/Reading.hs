@@ -24,6 +24,7 @@ import qualified Parun.Oracle.Syntax.Static as Static
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.Face as Face
@@ -120,9 +121,9 @@ add f ability =
         Ability.Rule r -> lasting f {Face.playerAbilities = Face.playerAbilities f <> [r]}
         -- A spell on the stack has it (CR 113.6g).
         Ability.Uncounterable c -> Right f {Face.counterability = Counterability.CantBeCountered c}
-        Ability.Additional (Cost.Paid cs) -> Right f {Face.additionalCosts = Face.additionalCosts f <> cs}
-        Ability.Additional (Cost.OneOf c) -> Right f {Face.additionalCostChoices = Face.additionalCostChoices f <> [c]}
-        Ability.Additional (Cost.Optional c) -> Right f {Face.optionalCosts = Face.optionalCosts f <> [c]}
+        Ability.Additional (Cost.Paid cs) -> Right f {Face.castingCosts = (Face.castingCosts f) {CastingCosts.additionalCosts = CastingCosts.additionalCosts (Face.castingCosts f) <> cs}}
+        Ability.Additional (Cost.OneOf c) -> Right f {Face.castingCosts = (Face.castingCosts f) {CastingCosts.additionalCostChoices = CastingCosts.additionalCostChoices (Face.castingCosts f) <> [c]}}
+        Ability.Additional (Cost.Optional c) -> Right f {Face.castingCosts = (Face.castingCosts f) {CastingCosts.optionalCosts = CastingCosts.optionalCosts (Face.castingCosts f) <> [c]}}
         Ability.Defining p t -> do
           -- One ability defining one box is written into both, as
           -- Parun.Codec.Face writes it; the number printed in the other wins.

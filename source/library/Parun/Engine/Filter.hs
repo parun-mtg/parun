@@ -79,6 +79,7 @@ import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.HoldsBound as HoldsBound
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordCostPart as KeywordCostPart
@@ -4420,7 +4421,7 @@ manaValueThresholds predicate = case predicate of
   Filter.CardsInZone _ _ f -> manaValueThresholds f
   Filter.HasLife _ -> []
   Filter.FromPerspective _ f -> manaValueThresholds f
-  Filter.HoldsBoundAtLeast _ _ _ _ f -> manaValueThresholds f
+  Filter.HoldsBoundAtLeast held -> manaValueThresholds (HoldsBound.filter held)
   Filter.TappedForManaThisTurn f -> manaValueThresholds f
   Filter.IsAttackedBy f -> manaValueThresholds f
   Filter.IsAttacking _ -> []
@@ -4843,7 +4844,7 @@ readsSourceValues predicate = case predicate of
   Filter.CardsInZone _ _ f -> readsSourceValues f
   Filter.HasLife _ -> False
   Filter.FromPerspective _ f -> readsSourceValues f
-  Filter.HoldsBoundAtLeast _ _ _ _ f -> readsSourceValues f
+  Filter.HoldsBoundAtLeast held -> readsSourceValues (HoldsBound.filter held)
   Filter.TappedForManaThisTurn f -> readsSourceValues f
   Filter.IsAttackedBy f -> readsSourceValues f
   Filter.IsAttacking _ -> False

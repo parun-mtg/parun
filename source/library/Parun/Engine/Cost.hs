@@ -130,6 +130,7 @@ import qualified Parun.Types.CardTally as CardTally
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CardsFromHand as CardsFromHand
 import qualified Parun.Types.CarryOver as CarryOver
+import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.CausedAct as CausedAct
@@ -193,6 +194,7 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownState as FaceDownState
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
+import qualified Parun.Types.FlashPermission as FlashPermission
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
@@ -320,6 +322,7 @@ import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 import qualified Parun.Types.ZoneChangeR as ZoneChangeR
+import qualified Parun.Types.ZonePermission as ZonePermission
 
 -- CR 118.6: the cost of an object with no mana cost. Also the ChooseCost
 -- fallback's answer when no candidate was offered.
@@ -338,7 +341,7 @@ insteadOfManaCost mana face =
   fixedXUnlessPaid face $
     Cost.MkCost
       { Cost.mana = Just mana,
-        Cost.components = Face.additionalCosts face
+        Cost.components = CastingCosts.additionalCosts (Face.castingCosts face)
       }
 
 -- CR 107.3b: `cost`, laid in place of the face's mana cost, with the X its kept
@@ -369,7 +372,7 @@ fixedXUnlessPaid face cost
 -- spoils-of-war-from-bolas-s-citadel-pays-life-equal-to-its-defined-mana-value
 -- and spoils-of-war-exiled-by-hama-waterbends-its-defined-mana-value prove it.
 permissionCost :: PermissionCost.PermissionCost -> Face.Face card -> Cost.Cost Keyword.Type.Keyword
-permissionCost alternative face = paidInstead alternative face Cost.MkCost {Cost.mana = Nothing, Cost.components = Face.additionalCosts face}
+permissionCost alternative face = paidInstead alternative face Cost.MkCost {Cost.mana = Nothing, Cost.components = CastingCosts.additionalCosts (Face.castingCosts face)}
 
 -- permissionCost laid over `cost`, the printed cost a candidate already priced:
 -- its mana replaced, its components kept (CR 118.9d), so a choice cost
@@ -519,7 +522,7 @@ permissionsOf pid projected oid face gs =
 -- the cast, and offers nothing where the permission admits nothing.
 permitsFromZone :: Zone.Zone -> CastingPermission.CastingPermission -> Bool
 permitsFromZone zone permission = case permission of
-  CastingPermission.CastFrom from _ _ _ _ _ _ -> from == zone
+  CastingPermission.CastFrom own -> ZonePermission.from own == zone
   CastingPermission.PlayFromGraveyard -> zone == Zone.Graveyard
   CastingPermission.CastFromLibraryWhileSearching -> False
   CastingPermission.CastAsThoughItHadFlash {} -> False
@@ -539,7 +542,7 @@ ownPermissionOpens zone pid oid face gs =
 -- (Parun.Engine.Cast.ownGraveyardWays).
 addsToItsCast :: CastingPermission.CastingPermission -> Bool
 addsToItsCast permission = case permission of
-  CastingPermission.CastFrom _ _ _ additional entersWith alternative exiled -> not (Foldable.null additional) || Maybe.isJust entersWith || Maybe.isJust alternative || Maybe.isJust exiled
+  CastingPermission.CastFrom own -> not (Foldable.null (ZonePermission.additionalCosts own)) || Maybe.isJust (ZonePermission.entersWith own) || Maybe.isJust (ZonePermission.alternativeCost own) || Maybe.isJust (ZonePermission.exiledInstead own)
   CastingPermission.PlayFromGraveyard -> False
   CastingPermission.CastFromLibraryWhileSearching -> False
   CastingPermission.CastAsThoughItHadFlash {} -> False
@@ -598,7 +601,7 @@ withSpendRules face candidate =
 -- slot the option's own payment bound instead (Binding.beheldObject).
 choiceVariants :: Face.Face card -> CandidateCost.CandidateCost -> [CandidateCost.CandidateCost]
 choiceVariants face candidate =
-  fmap (\(chosen, cost) -> candidate {CandidateCost.cost = cost, CandidateCost.printedChoices = chosen}) (indexedChoices (Face.additionalCostChoices face) (CandidateCost.cost candidate))
+  fmap (\(chosen, cost) -> candidate {CandidateCost.cost = cost, CandidateCost.printedChoices = chosen}) (indexedChoices (CastingCosts.additionalCostChoices (Face.castingCosts face)) (CandidateCost.cost candidate))
 
 -- | One cost per way of paying these choices beside `cost`, the product over
 -- them in printed order. A spell's (`choiceVariants`) and an activated
@@ -770,27 +773,27 @@ withFlashPermission :: PC.ProjectedCharacteristics -> Set.Set Keyword.Type.Keywo
 withFlashPermission projected onStack pid oid face gs =
   let holds condition = namesTargetSlot oid gs condition || Foldable.any (\paid -> flashConditionHolds Map.empty pid oid face (stampPaidCosts paid oid gs) condition) (gateDeclarations onStack)
       permitted = do
-        CastingPermission.CastAsThoughItHadFlash condition additional components arms alternative <- permissionsOf pid projected oid face gs
-        Monad.guard (Foldable.all holds condition)
-        pure (((additional, components), arms, alternative), condition)
-      unpaid = ((Nothing, []), Nothing, Nothing)
+        CastingPermission.CastAsThoughItHadFlash permission <- permissionsOf pid projected oid face gs
+        Monad.guard (Foldable.all holds (FlashPermission.condition permission))
+        -- The route a cast takes, whatever condition opened it.
+        pure (permission {FlashPermission.condition = Nothing}, FlashPermission.condition permission)
       -- An absent mana part adds {0}, not CR 118.6's unpayable Nothing.
-      addition (additional, components) cost = plus cost Cost.MkCost {Cost.mana = Just (Maybe.fromMaybe (ManaCost.MkManaCost []) additional), Cost.components = components}
+      addition route cost = plus cost Cost.MkCost {Cost.mana = Just (Maybe.fromMaybe (ManaCost.MkManaCost []) (FlashPermission.additionalMana route)), Cost.components = FlashPermission.additionalCosts route}
    in \candidate ->
         Foldable.foldl'
           (flip CandidateCost.widened)
           candidate
-          (fmap snd (filter (\(route, _) -> route == unpaid) permitted))
+          (fmap snd (filter (\(route, _) -> route == FlashPermission.plain) permitted))
           : do
-            (route@(additional, arms, alternative), condition) <- permitted
-            Monad.guard (route /= unpaid)
-            priced <- maybe (pure (CandidateCost.cost candidate)) (\paid -> Maybe.maybeToList (overPrinted paid face candidate)) alternative
+            (route, condition) <- permitted
+            Monad.guard (route /= FlashPermission.plain)
+            priced <- maybe (pure (CandidateCost.cost candidate)) (\paid -> Maybe.maybeToList (overPrinted paid face candidate)) (FlashPermission.alternativeCost route)
             pure
               ( CandidateCost.widened
                   condition
                   candidate
-                    { CandidateCost.cost = addition additional priced,
-                      CandidateCost.arms = arms
+                    { CandidateCost.cost = addition route priced,
+                      CandidateCost.arms = FlashPermission.outsideSorceryTiming route
                     }
               )
 
@@ -1024,7 +1027,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
         [] -> False
         permission : _ -> Maybe.isNothing (ExilePlayPermission.alternativeCost permission)
       namesNoFamily permission = case permission of
-        CastingPermission.CastFrom Zone.Graveyard _ Nothing _ _ _ _ -> True
+        CastingPermission.CastFrom own -> ZonePermission.from own == Zone.Graveyard && Maybe.isNothing (ZonePermission.using own)
         _ -> False
       -- CR 702.81a, 702.127a and 702.133a: retrace, aftermath and jump-start let
       -- the card be cast from a graveyard for any cost it could be cast for,
@@ -1068,12 +1071,12 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
               -- (Game.castingFaceOf).
               -- As the spell states them on the stack (Projection.faceAsCast).
               face = framed (Projection.faceAsCast spell (Game.castingFaceNamed obj card name))
-              printed = Cost.MkCost {Cost.mana = Face.manaCost face, Cost.components = Face.additionalCosts face}
+              printed = Cost.MkCost {Cost.mana = Face.manaCost face, Cost.components = CastingCosts.additionalCosts (Face.castingCosts face)}
               -- CR 118.9d: an alternative replaces only the MANA cost; every
               -- additional cost still applies. CR 702.34a's last sentence sends
               -- flashback through the same rules, so its cost is wrapped the same.
               withAdditional alternative =
-                alternative {Cost.components = Cost.components alternative <> Face.additionalCosts face}
+                alternative {Cost.components = Cost.components alternative <> CastingCosts.additionalCosts (Face.castingCosts face)}
               -- CR 611.3a: an alternative cost whose "as long as" clause does
               -- not hold is not offered at all.
               --
@@ -1104,7 +1107,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
               -- records which printed cost was paid; a granted one is not. Either
               -- carries its spend rule (CR 601.2h).
               alternatives =
-                fmap (\(index, alternative) -> ((untagged (withAdditional (AlternativeCost.cost alternative))) {CandidateCost.printedAlternative = index, CandidateCost.spendOnly = Maybe.maybeToList (AlternativeCost.spendOnly alternative)})) (filter (\(_, alternative) -> available alternative) (zip (fmap Just [0 ..]) (Face.alternativeCosts face) <> fmap ((,) Nothing) (PC.grantedAlternativeCosts spell)))
+                fmap (\(index, alternative) -> ((untagged (withAdditional (AlternativeCost.cost alternative))) {CandidateCost.printedAlternative = index, CandidateCost.spendOnly = Maybe.maybeToList (AlternativeCost.spendOnly alternative)})) (filter (\(_, alternative) -> available alternative) (zip (fmap Just [0 ..]) (CastingCosts.alternativeCosts (Face.castingCosts face)) <> fmap ((,) Nothing) (PC.grantedAlternativeCosts spell)))
               -- CR 702.103a: bestow, offered from EVERY zone the printed cost is
               -- -- "a static ability that functions in any zone from which you
               -- could play the card it's on" -- so it joins `ordinary` below
@@ -1585,8 +1588,9 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                       -- Parun.CastSpec's "Blitz from a graveyard" group proves
                       -- both halves.
                       usingFamilies = do
-                        CastingPermission.CastFrom Zone.Graveyard _ (Just family) _ _ _ _ <- permissionsOf pid projected oid face gs
-                        pure family
+                        CastingPermission.CastFrom own <- permissionsOf pid projected oid face gs
+                        Monad.guard (ZonePermission.from own == Zone.Graveyard)
+                        Maybe.maybeToList (ZonePermission.using own)
                       usingPermitted candidate = Foldable.any (\family -> (CandidateCost.keyword candidate >>= Keyword.familyOf) == Just family) usingFamilies
                       -- CR 118.9b: the price the first open held permission states.
                       heldCost = case openHeld of
@@ -1969,7 +1973,7 @@ selfSentences :: PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.Ob
 selfSentences spell pid oid gs =
   let own = case (Game.lookupLayerOne oid gs, Game.cardOf oid gs, Game.faceOf oid gs) of
         (Just obj, Just card, Just printedFace) ->
-          let printed = Face.costReductions (Projection.faceAsCast spell (Game.castingFaceOf obj card printedFace))
+          let printed = CastingCosts.costReductions (Face.castingCosts (Projection.faceAsCast spell (Game.castingFaceOf obj card printedFace)))
            in printed <> PC.grantedCostReductions spell <> Keyword.selfCostReductionsOf (PC.keywords spell)
         _ -> []
       -- The permission's own, off the card before the move or the spell after
@@ -4065,10 +4069,10 @@ printedCastCost :: ObjectId.ObjectId -> CostComponent.CostComponent Keyword.Type
 printedCastCost oid component gs =
   let keywordCosts = Const.getConst . Children.keywordChildren Children.keywordLeaves {Children.keywordCost = \c -> Const.Const [c]}
       printed face =
-        Face.additionalCosts face
-          <> foldMap (foldMap Cost.components . CostChoice.unwrap) (Face.additionalCostChoices face)
-          <> foldMap (Cost.components . OptionalCost.cost) (Face.optionalCosts face)
-          <> foldMap (Cost.components . AlternativeCost.cost) (Face.alternativeCosts face)
+        CastingCosts.additionalCosts (Face.castingCosts face)
+          <> foldMap (foldMap Cost.components . CostChoice.unwrap) (CastingCosts.additionalCostChoices (Face.castingCosts face))
+          <> foldMap (Cost.components . OptionalCost.cost) (CastingCosts.optionalCosts (Face.castingCosts face))
+          <> foldMap (Cost.components . AlternativeCost.cost) (CastingCosts.alternativeCosts (Face.castingCosts face))
           <> foldMap (foldMap Cost.components . keywordCosts) (Map.keys (Face.keywords face))
       changes = Projection.textChangesAffecting oid gs
    in Foldable.any (Foldable.elem (withoutAmounts component) . fmap (withoutAmounts . WordSwap.rewriteComponent changes) . printed) (faceCast oid gs)
@@ -9141,8 +9145,8 @@ lentBy sid gs candidate paid =
   let applied = grantedComponents (CandidateCost.granted candidate) <> CandidateCost.stated candidate
       whole = Cost.components (CandidateCost.cost candidate)
       own face =
-        Face.additionalCosts face
-          <> Foldable.concatMap (\(index, choice) -> foldMap Cost.components (take 1 (List.genericDrop index (NonEmpty.toList (CostChoice.unwrap choice))))) (zip (CandidateCost.printedChoices candidate) (Face.additionalCostChoices face))
+        CastingCosts.additionalCosts (Face.castingCosts face)
+          <> Foldable.concatMap (\(index, choice) -> foldMap Cost.components (take 1 (List.genericDrop index (NonEmpty.toList (CostChoice.unwrap choice))))) (zip (CandidateCost.printedChoices candidate) (CastingCosts.additionalCostChoices (Face.castingCosts face)))
       cast = faceCast sid gs
       printed keyword = Foldable.any (Map.member keyword . Face.keywords) cast
       offered = case (CandidateCost.keyword candidate, cast) of

@@ -105,6 +105,7 @@ import qualified Parun.Codec.ZoneChangePatternSpec
 import qualified Parun.Codec.ZoneChangeRSpec
 import qualified Parun.Codec.ZoneChangeSpec
 import qualified Parun.Codec.ZonePairSpec
+import qualified Parun.Codec.ZonePermissionSpec
 import qualified Parun.Codec.ZoneScopeSpec
 import qualified Parun.Codec.ZoneSpec
 import qualified Parun.Spec as Spec
@@ -212,5 +213,6 @@ spec s = do
   Parun.Codec.ZoneChangeRSpec.spec s
   Parun.Codec.ZoneChangeSpec.spec s
   Parun.Codec.ZonePairSpec.spec s
+  Parun.Codec.ZonePermissionSpec.spec s
   Parun.Codec.ZoneScopeSpec.spec s
   Parun.Codec.ZoneSpec.spec s

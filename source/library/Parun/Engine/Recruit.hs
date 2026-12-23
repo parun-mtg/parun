@@ -38,6 +38,7 @@ import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Copyability as Copyability
 import qualified Parun.Types.Counterability as Counterability
@@ -116,17 +117,13 @@ soldierToken =
               Face.enchant = [],
               Face.counterability = Counterability.Counterable,
               Face.copyability = Copyability.Copyable,
-              Face.additionalCosts = [],
-              Face.additionalCostChoices = [],
-              Face.optionalCosts = [],
+              Face.castingCosts = CastingCosts.none,
               Face.modeCosts = Map.empty,
               Face.modeChooser = PlayerRelation.You,
               Face.maximumX = [],
               Face.minimumX = 0,
               Face.definedX = Nothing,
               Face.chosenPlayer = Nothing,
-              Face.alternativeCosts = [],
-              Face.costReductions = [],
               Face.playerAbilities = [],
               Face.blockRequirements = [],
               Face.blockPermissions = [],

@@ -18,6 +18,7 @@ import qualified Parun.Oracle.Filter as Filter
 import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Copyability as Copyability
 import qualified Parun.Types.Counterability as Counterability
@@ -138,17 +139,13 @@ bare n t c i l p x k =
       Face.enchant = [],
       Face.counterability = Counterability.Counterable,
       Face.copyability = Copyability.Copyable,
-      Face.additionalCosts = [],
-      Face.additionalCostChoices = [],
-      Face.optionalCosts = [],
+      Face.castingCosts = CastingCosts.none,
       Face.modeCosts = Map.empty,
       Face.modeChooser = PlayerRelation.You,
       Face.maximumX = [],
       Face.minimumX = 0,
       Face.definedX = Nothing,
       Face.chosenPlayer = Nothing,
-      Face.alternativeCosts = [],
-      Face.costReductions = [],
       Face.playerAbilities = [],
       Face.blockRequirements = [],
       Face.blockPermissions = [],

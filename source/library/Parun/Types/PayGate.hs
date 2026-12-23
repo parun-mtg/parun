@@ -30,7 +30,7 @@ import qualified Parun.Types.Quantity as Quantity
 --
 -- CR 118.12 puts the payment at RESOLUTION -- "the action [do something] is a
 -- cost, paid when the spell or ability resolves" -- which is the whole reason
--- this cannot ride Parun.Types.Face.additionalCosts, .additionalCostChoices or
+-- this cannot ride Parun.Types.CastingCosts.additionalCosts, .additionalCostChoices or
 -- .alternativeCosts. Those
 -- are announced at CR 601.2b and paid at CR 601.2f-h, as the spell is cast, by
 -- its caster.

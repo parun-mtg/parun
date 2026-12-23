@@ -103,6 +103,7 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
+import qualified Parun.Types.ZonePermission as ZonePermission
 
 sicknessOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe Sickness.Sickness
 sicknessOf oid gs = fmap Object.sickness (Game.lookupObject oid gs)
@@ -1603,12 +1604,12 @@ jumpStartSpec s _registry = Spec.describe s "JumpStart" $ do
       s
       "a sorcery gets the permission"
       (Keyword.Engine.permissionsFor (Set.singleton CardType.Sorcery) Keyword.JumpStart)
-      [CastingPermission.CastFrom Zone.Graveyard Nothing Nothing [] Nothing Nothing Nothing]
+      [CastingPermission.CastFrom (ZonePermission.plain Zone.Graveyard)]
     Spec.assertEqWith
       s
       "an instant does too"
       (Keyword.Engine.permissionsFor (Set.singleton CardType.Instant) Keyword.JumpStart)
-      [CastingPermission.CastFrom Zone.Graveyard Nothing Nothing [] Nothing Nothing Nothing]
+      [CastingPermission.CastFrom (ZonePermission.plain Zone.Graveyard)]
     Spec.assertEqWith
       s
       "a creature does not"

@@ -16,7 +16,7 @@ import qualified Parun.Types.Keyword as Keyword
 -- A list of whole Costs and not of Parun.Types.CostComponents, because a branch
 -- can be MANA: CR 601.2f splits a cost into a mana part and the non-mana
 -- components, and "or pay {1}" lives in the first. Only a Cost holds both
--- halves, which is why this cannot ride Parun.Types.Face.additionalCosts.
+-- halves, which is why this cannot ride Parun.Types.CastingCosts.additionalCosts.
 --
 -- The choice is made at CR 601.2b, as an announcement, and not at CR 601.2h as
 -- a payment: Parun.Engine.Cost.candidateCostsGiven offers one candidate cost per
@@ -29,7 +29,7 @@ import qualified Parun.Types.Keyword as Keyword
 -- it, which is CR 118.6's unpayable cost written by accident rather than by a
 -- card. Two or more is what makes it a choice at all. As an additional cost,
 -- one option is a mandatory additional cost, which belongs here only when it
--- pays MANA that Face.additionalCosts has no part for -- Water Whip's waterbend
+-- pays MANA that CastingCosts.additionalCosts has no part for -- Water Whip's waterbend
 -- {5} -- and Parun.CardSpec is what holds a card to that. A gate's one option is
 -- its whole cost.
 --

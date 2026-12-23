@@ -855,9 +855,11 @@ data Prompt r where
   -- there is to divide; asked only where two or more divisions differ.
   AllocateDamage :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> [DamageEvent.DamageEvent] -> Natural.Natural -> Prompt [Natural.Natural]
   -- | CR 616.1: which of the applicable replacement effects applies next, an
-  -- index into the candidates, re-asked per iteration (CR 616.1f); elided
-  -- where the candidates are indistinguishable in effect and, where
-  -- Replacement.readsApplier, in CR 109.5's "you".
+  -- index into the candidates, re-asked per iteration (CR 616.1f), or which
+  -- counted row is divided next over simultaneous hits (CR 615.7,
+  -- Parun.Engine.Replacement.askSeat); elided where the candidates are
+  -- indistinguishable in effect and, where Replacement.readsApplier, in CR
+  -- 109.5's "you".
   ChooseReplacement :: Decider.Decider -> PlayerId.PlayerId -> [ReplacementEntry.ReplacementEntry] -> Prompt Natural.Natural
   -- | CR 702.52a: whether a draw is replaced by dredge -- Exercises mills the
   -- payload's N and returns the card in the graveyard the ObjectId names,

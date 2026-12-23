@@ -49,6 +49,7 @@ import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.CharacteristicColors as CharacteristicColors
 import qualified Parun.Types.Clause as Clause
@@ -151,9 +152,9 @@ attachedTo face = do
 -- | What casting a face costs besides its mana cost (CR 118.8).
 additionalCosts :: Face.Face Card.Card -> [Syntax.Cost.Additional]
 additionalCosts face =
-  (Monad.guard (not (Foldable.null (Face.additionalCosts face))) *> [Syntax.Cost.Paid (Face.additionalCosts face)])
-    <> fmap Syntax.Cost.OneOf (Face.additionalCostChoices face)
-    <> fmap Syntax.Cost.Optional (Face.optionalCosts face)
+  (Monad.guard (not (Foldable.null (CastingCosts.additionalCosts (Face.castingCosts face)))) *> [Syntax.Cost.Paid (CastingCosts.additionalCosts (Face.castingCosts face))])
+    <> fmap Syntax.Cost.OneOf (CastingCosts.additionalCostChoices (Face.castingCosts face))
+    <> fmap Syntax.Cost.Optional (CastingCosts.optionalCosts (Face.castingCosts face))
 
 -- | The scope a face's abilities are rendered in.
 scopeOf :: Face.Face Card.Card -> Scope.Scope
@@ -340,7 +341,7 @@ described named =
       context = (contextOf self host) {Target.types = Set.toList (TypeLine.types (Face.typeLine face)), Target.delayed = Face.delayedAbilities face}
       -- A printed loyalty (CR 306.5a) or vanguard modifier (CR 313.6, CR
       -- 313.7) is no Oracle text, as power is not.
-      rest = face {Face.loyalty = Nothing, Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.attackRequirements = [], Face.blockRequirements = [], Face.blockPermissions = [], Face.rulePermissions = [], Face.untapRestrictions = [], Face.activationProhibitions = [], Face.counterability = Counterability.Counterable, Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing, Face.countsAsNamedFor = Set.empty, Face.costReductions = [], Face.castingRestrictions = [], Face.additionalCosts = [], Face.additionalCostChoices = [], Face.optionalCosts = [], Face.delayedAbilities = if Set.isSubsetOf (Map.keysSet (Face.delayedAbilities face)) armed then Map.empty else Face.delayedAbilities face}
+      rest = face {Face.loyalty = Nothing, Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.attackRequirements = [], Face.blockRequirements = [], Face.blockPermissions = [], Face.rulePermissions = [], Face.untapRestrictions = [], Face.activationProhibitions = [], Face.counterability = Counterability.Counterable, Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing, Face.countsAsNamedFor = Set.empty, Face.castingRestrictions = [], Face.castingCosts = (Face.castingCosts face) {CastingCosts.costReductions = [], CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = []}, Face.delayedAbilities = if Set.isSubsetOf (Map.keysSet (Face.delayedAbilities face)) armed then Map.empty else Face.delayedAbilities face}
       -- The delayed abilities the spell's own instructions arm, which they word.
       armed =
         Set.fromList
@@ -442,7 +443,7 @@ described named =
         <> grouped Static (filter (\y -> Foldable.notElem y statics) (Face.staticAbilities bared), filter (\y -> Foldable.notElem y combat) (Face.combatRestrictions bared)) joint
         <> each Static (also (Continuous.static context attached (Face.enchant face)) (\s -> said mempty {Static.changes = [s]})) (filter (\y -> Foldable.notElem y domain) statics)
         <> grouped Static domain (Monad.guard (not (Foldable.null domain)) *> [[domainSentence]])
-        <> each Static selfCost (Face.costReductions face)
+        <> each Static selfCost (CastingCosts.costReductions (Face.castingCosts face))
         <> entries
         <> grouped CombatRestriction combat (Continuous.combatRestrictions context attached (Face.enchant face) combat)
         <> rows CombatRestriction Face.attackRequirements (\r -> mempty {RuleAbilities.attackRequirements = [r]})

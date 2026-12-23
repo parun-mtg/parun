@@ -17,7 +17,6 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.ActOnPermanents as ActOnPermanents
 import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.CardType as CardType
-import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChooseBetween as ChooseBetween
@@ -55,6 +54,7 @@ import qualified Parun.Types.RevealAnyNumber as RevealAnyNumber
 import qualified Parun.Types.SacrificeCause as SacrificeCause
 import qualified Parun.Types.SetPowerToughness as SetPowerToughness
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapState as TapState
@@ -123,7 +123,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
     CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
-      (EntryRewrite.ChooseQuality PlayerRelation.Opponent (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.CreatureType [] Nothing))
+      (EntryRewrite.ChooseQuality PlayerRelation.Opponent (ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.CreatureType)))
       " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":\"Opponent\",\"quality\":{\"type\":\"Subtype\",\"value\":{\"family\":\"CreatureType\"}}}} "
   -- CR 702.155b / 715.3b: read ahead's pair of intrinsic abilities as one
   -- rewrite, payload-free because rule 715.2d reads the bound off the Saga.
@@ -415,7 +415,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
     CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
-      (EntryRewrite.InOrder False (EntryRewrite.ChooseQuality PlayerRelation.You (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.BasicLandType [] Nothing) :| [EntryRewrite.OrTapped (OrTapped.MkOrTapped (EntryPrice.PayLife 2) Nothing Nothing)]))
+      (EntryRewrite.InOrder False (EntryRewrite.ChooseQuality PlayerRelation.You (ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.BasicLandType)) :| [EntryRewrite.OrTapped (OrTapped.MkOrTapped (EntryPrice.PayLife 2) Nothing Nothing)]))
       " {\"type\":\"InOrder\",\"value\":[{\"type\":\"ChooseQuality\",\"value\":{\"quality\":{\"type\":\"Subtype\",\"value\":{\"family\":\"BasicLandType\"}}}},{\"type\":\"OrTapped\",\"value\":{\"price\":{\"type\":\"PayLife\",\"value\":2}}}]} "
   -- CR 614.1c: the same sequence behind one "you may".
   Spec.it s "InOrder, optional (Mariposa Military Base)" $
