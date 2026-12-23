@@ -485,8 +485,7 @@ printedCarrier :: ObjectId.ObjectId -> GameState.GameState -> Bool
 printedCarrier oid gs = Set.member oid (GameState.battlefield gs) || commandCarrier oid gs
 
 -- CR 113.6p: printedCarrier's command-zone half -- a face-up plane or
--- phenomenon, an emblem, a vanguard -- which stands through any event moving
--- no command-zone object.
+-- phenomenon, an emblem, a vanguard.
 commandCarrier :: ObjectId.ObjectId -> GameState.GameState -> Bool
 commandCarrier oid gs = Set.member oid (GameState.command gs) && Vanguard.functionsFromCommandZone oid gs
 

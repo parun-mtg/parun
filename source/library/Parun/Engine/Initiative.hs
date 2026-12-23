@@ -93,10 +93,9 @@ takeVenture = Mint.trigger TriggerCondition.PlayerTookInitiative (Seq.singleton 
 -- each CR 510.2 damage step as one group, so a first-strike step and the
 -- regular step rightly trigger twice.
 --
--- The holder is read LIVE, where the damagers come off CR 603.10's sample, for
--- Monarch.abilities' reason: only CR 727.4's departure hand-off can move the
--- designation inside one settle, and the hand-off it would then have gathered
--- belongs to the departed holder, whom CR 800.4d keeps off the stack. Proved by
+-- The holder is the one in the game filed after the event, for
+-- Monarch.abilities' reason: a hand-off gathered off lethal damage is the
+-- departed holder's, whom CR 800.4d keeps off the stack. Proved by
 -- Parun.InitiativeSpec's "CR 727.4/800.4d lethal combat damage to the holder
 -- hands the initiative to the active player, not the damager's controller".
 abilities :: GameState.GameState -> [(PlayerId.PlayerId, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))]
