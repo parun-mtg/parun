@@ -48,20 +48,6 @@
                   {
                     "effects": [
                       {
-                        "type": "BindPlayers",
-                        "value": {
-                          "players": {
-                            "type": "HolderOfBound",
-                            "value": {
-                              "holder": "Controller",
-                              "hop": "Itself",
-                              "slot": "became"
-                            }
-                          },
-                          "slot": "controller"
-                        }
-                      },
-                      {
                         "type": "MoveToZone",
                         "value": {
                           "ref": {
@@ -69,7 +55,7 @@
                             "value": {
                               "chooser": {
                                 "type": "InSlot",
-                                "value": "controller"
+                                "value": "thatPutter"
                               },
                               "filter": {
                                 "type": "And",
@@ -82,7 +68,7 @@
                                     "type": "HeldByBound",
                                     "value": {
                                       "holder": "Controller",
-                                      "slot": "controller"
+                                      "slot": "thatPutter"
                                     }
                                   }
                                 ]

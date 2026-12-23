@@ -122,6 +122,10 @@
                             "type": "Named",
                             "value": "charge"
                           },
+                          "putter": {
+                            "type": "InSlot",
+                            "value": "target"
+                          },
                           "quantity": {
                             "type": "Literal",
                             "value": 1

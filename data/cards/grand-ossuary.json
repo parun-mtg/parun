@@ -34,6 +34,14 @@
                           "kind": {
                             "type": "PlusOnePlusOne"
                           },
+                          "putter": {
+                            "type": "HolderOfBound",
+                            "value": {
+                              "holder": "Controller",
+                              "hop": "Itself",
+                              "slot": "thatDepartedPermanent"
+                            }
+                          },
                           "quantity": {
                             "type": "Share",
                             "value": "targets"
