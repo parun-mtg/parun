@@ -1,0 +1,61 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Plated Pegasus"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Skullcrack",
+            "label": "sk"
+          }
+        ],
+        "manaPool": "RR",
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain",
+    "turn": 1
+  },
+  "description": "CR 615.1a, 615.12: Plated Pegasus prevents none of Skullcrack's 3 damage, since damage can't be prevented",
+  "note": "Its text says \"prevent 1 damage\", a prevention effect. A reduction would leave bob at 18.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$sk",
+          "targets": [
+            "$bob"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 17,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

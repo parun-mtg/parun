@@ -35,14 +35,7 @@
                             "type": "InSlot",
                             "value": "target"
                           }
-                        }
-                      ]
-                    }
-                  },
-                  {
-                    "type": "DealDamage",
-                    "value": {
-                      "parts": [
+                        },
                         {
                           "quantity": {
                             "type": "Literal",

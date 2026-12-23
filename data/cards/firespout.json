@@ -27,29 +27,6 @@
           {
             "clauses": [
               {
-                "condition": {
-                  "type": "Compares",
-                  "value": {
-                    "comparison": "AtLeast",
-                    "measured": {
-                      "type": "ManaSpent",
-                      "value": {
-                        "type": "OfType",
-                        "value": {
-                          "manaType": {
-                            "type": "Colored",
-                            "value": "Red"
-                          },
-                          "portion": "TotalCost"
-                        }
-                      }
-                    },
-                    "threshold": {
-                      "type": "Literal",
-                      "value": 1
-                    }
-                  }
-                },
                 "effects": [
                   {
                     "type": "DealDamage",
@@ -57,8 +34,37 @@
                       "parts": [
                         {
                           "quantity": {
-                            "type": "Literal",
-                            "value": 3
+                            "type": "Times",
+                            "value": {
+                              "factor": {
+                                "type": "Literal",
+                                "value": 3
+                              },
+                              "quantity": {
+                                "type": "AtMost",
+                                "value": {
+                                  "limits": [
+                                    {
+                                      "type": "Literal",
+                                      "value": 1
+                                    }
+                                  ],
+                                  "quantity": {
+                                    "type": "ManaSpent",
+                                    "value": {
+                                      "type": "OfType",
+                                      "value": {
+                                        "manaType": {
+                                          "type": "Colored",
+                                          "value": "Red"
+                                        },
+                                        "portion": "TotalCost"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
                           },
                           "ref": {
                             "type": "EachMatching",
@@ -81,45 +87,40 @@
                               ]
                             }
                           }
-                        }
-                      ]
-                    }
-                  }
-                ]
-              },
-              {
-                "condition": {
-                  "type": "Compares",
-                  "value": {
-                    "comparison": "AtLeast",
-                    "measured": {
-                      "type": "ManaSpent",
-                      "value": {
-                        "type": "OfType",
-                        "value": {
-                          "manaType": {
-                            "type": "Colored",
-                            "value": "Green"
-                          },
-                          "portion": "TotalCost"
-                        }
-                      }
-                    },
-                    "threshold": {
-                      "type": "Literal",
-                      "value": 1
-                    }
-                  }
-                },
-                "effects": [
-                  {
-                    "type": "DealDamage",
-                    "value": {
-                      "parts": [
+                        },
                         {
                           "quantity": {
-                            "type": "Literal",
-                            "value": 3
+                            "type": "Times",
+                            "value": {
+                              "factor": {
+                                "type": "Literal",
+                                "value": 3
+                              },
+                              "quantity": {
+                                "type": "AtMost",
+                                "value": {
+                                  "limits": [
+                                    {
+                                      "type": "Literal",
+                                      "value": 1
+                                    }
+                                  ],
+                                  "quantity": {
+                                    "type": "ManaSpent",
+                                    "value": {
+                                      "type": "OfType",
+                                      "value": {
+                                        "manaType": {
+                                          "type": "Colored",
+                                          "value": "Green"
+                                        },
+                                        "portion": "TotalCost"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
                           },
                           "ref": {
                             "type": "EachMatching",

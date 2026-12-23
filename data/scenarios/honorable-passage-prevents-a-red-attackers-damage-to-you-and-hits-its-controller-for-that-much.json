@@ -81,7 +81,7 @@
     "turn": 1
   },
   "description": "CR 615.1: Honorable Passage prevents the next damage a chosen source would deal to any target; a red source's controller takes that much",
-  "note": "Bob's red Hill Giant (3) attacks. Alice names it with Passage, so its first damage is prevented whether it hits her or her blocking Grizzly Bears; Passage (the spell) then deals 3 to Bob.",
+  "note": "Bob's red Hill Giant (3) attacks alice, unblocked. Passage targets alice and names the Giant, so its damage to her is prevented; Passage (the spell) then deals 3 to Bob.",
   "timeline": [
     {
       "do": {
@@ -100,7 +100,10 @@
             "$w",
             "$p"
           ],
-          "object": "$hp"
+          "object": "$hp",
+          "targets": [
+            "$alice"
+          ]
         }
       },
       "player": "alice",

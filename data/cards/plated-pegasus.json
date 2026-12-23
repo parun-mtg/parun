@@ -40,10 +40,12 @@
                 }
               },
               "rewrite": {
-                "type": "Scale",
+                "type": "PreventUpTo",
                 "value": {
-                  "type": "Subtract",
-                  "value": 1
+                  "amount": {
+                    "type": "Literal",
+                    "value": 1
+                  }
                 }
               }
             }
