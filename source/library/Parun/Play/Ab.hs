@@ -34,6 +34,7 @@ import qualified Parun.Play.Ab.Report as Report
 import qualified Parun.Play.Ab.Score as Score
 import qualified Parun.Play.Command as Command
 import qualified Parun.Play.Generator as Generator
+import qualified Parun.Play.Key as Key.Hex
 import qualified Parun.Play.Match as Match
 import qualified Parun.Play.Match.Config as Match.Config
 import qualified Parun.Play.Search as Search
@@ -79,13 +80,18 @@ main arguments = do
           Command.orExit . kept (directory <> "/batch-" <> show (index + 1) <> ".tsv") settings expected $
             fmap Foldable.concat (Traversable.for numbered (\(n, pairing) -> dealsOf dataRoot registry searchers prior (Match.seedAt key n) deals pairing))
         group indices = do
-          TextIO.hPutStrLn IO.stderr (Text.pack ("Playing batch " <> List.intercalate ", " (fmap (show . (+ 1)) indices) <> " of at most " <> show most <> "."))
+          say (Text.pack ("Playing batch " <> List.intercalate ", " (fmap (show . (+ 1)) indices) <> " of at most " <> show most <> "."))
           played <- fmap Foldable.concat (atOnce (fmap batch indices))
-          played <$ TextIO.hPutStrLn IO.stderr (Text.pack "These: " <> Report.tallies (Score.count played) <> Text.pack ".")
+          played <$ say (Text.pack "These: " <> Report.tallies (Score.count played) <> Text.pack ".")
     IO.hSetBuffering IO.stdout IO.LineBuffering
     Directory.createDirectoryIfMissing True directory
     found <- Score.sequentially (AbOptions.test options) (AbOptions.jobs options) most group
     Foldable.traverse_ TextIO.putStrLn (Report.report (AbOptions.test options) (Text.pack name) found)
+
+-- | A line on standard error, written whole: batches at once would mix theirs
+-- otherwise, a handle without a buffer taking a text letter by letter.
+say :: Text.Text -> IO ()
+say line = ByteString.hPut IO.stderr (Encoding.encodeUtf8 (line <> Text.pack "\n"))
 
 -- | The naturals below one, from 0.
 below :: Natural.Type.Natural -> [Natural.Type.Natural]
@@ -126,7 +132,8 @@ pairingsOf dataRoot registry pool =
           drawing (fmap (\snapshot -> under ("decks/standard/" <> snapshot)) (take 1 (List.sortBy (flip compare) snapshots)))
 
 -- | A pairing's deals in a batch, from a key of their own, under the format its
--- lists name, as `parun match` plays them ('Match.game').
+-- lists name, as `parun match` plays them ('Match.game'): each said on standard
+-- error, by the seed and game number that replay it there.
 dealsOf :: DataRoot.DataRoot -> Registry.Registry Identity.Identity -> Map.Map Natural.Type.Natural (SearchBudget.SearchBudget, Weights.Weights) -> Search.Prior -> Key.Key -> Natural.Type.Natural -> AbPairing.AbPairing -> IO [AbDeal.AbDeal]
 dealsOf dataRoot registry searchers prior key deals pairing = do
   one <- Command.orExit (Command.load registry (AbPairing.one pairing))
@@ -134,7 +141,12 @@ dealsOf dataRoot registry searchers prior key deals pairing = do
   format <- Command.orExit (Command.settle dataRoot GameSettings.plain Nothing [(AbPairing.one pairing, one), (AbPairing.two pairing, two)])
   let decks = Match.both (DeckList.deck one, DeckList.deck two)
       game seats number = fst (Identity.runIdentity (Match.game registry format seats prior key number [] decks))
-  Traversable.for (below deals) (duplicate pairing searchers game)
+      called = Text.pack (AbPairing.one pairing <> " against " <> AbPairing.two pairing <> ", seed ") <> Key.Hex.toHex key
+  say (called <> Text.pack ": started.")
+  Traversable.for (below deals) $ \number -> do
+    deal <- duplicate pairing searchers game number
+    say (called <> Text.pack (", game " <> show (number + 1) <> ": ") <> Record.ending (AbDeal.inOne deal) <> Text.pack " with the change in seat 1, " <> Record.ending (AbDeal.inTwo deal) <> Text.pack " in seat 2.")
+    pure deal
 
 -- | The deal of this number, played with the change in seat 1 and again in
 -- seat 2: `searchers` as given, and with its seats exchanged.
