@@ -1676,11 +1676,14 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- the same funnel and fires no Cycled trigger.
         --
         -- Self compares the bearer with the CR 400.7 incarnation the event carries,
-        -- which is the object the graveyard or exile scan offers. Discarder relates
+        -- which is the object the graveyard or exile scan, or
+        -- `discardedCard`, offers. Discarder relates
         -- the discarding player to CR 109.5's "you" (CR 603.3a) through
         -- PlayerRelation.holds (an opponent is CR 102.3's player not on your team),
         -- leaves the bearer out (Megrim watches someone else's hand), and reads the
-        -- Filter off the card with last known information once it has moved on. Batching is `batchScoped`'s, never this arm's.
+        -- Filter off the card with last known information once it has moved on, or
+        -- matches no Filter asking a characteristic where the card has none (CR
+        -- 701.9c, Count.answersOf). Batching is `batchScoped`'s, never this arm's.
         --
         -- "For the first time each turn" narrows the EVENT (Parun.Types.TriggerFrequency),
         -- as DealsDamage's does: the turn's first discard the rest of the trigger
@@ -1695,6 +1698,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                     DiscardSubject.Self -> card == bearer
                     DiscardSubject.Discarder (PlayerActsOn.MkPlayerActsOn relation f) ->
                       PlayerRelation.holds (Game.teams gs) relation you discarder
+                        && Count.answersOf gs f card
                         && maybe False (\view -> Filter.matches bearerContext view f) (Projection.viewWithLastKnown card gs card)
            in case event of
                 GameEvent.Discarded discarded ->

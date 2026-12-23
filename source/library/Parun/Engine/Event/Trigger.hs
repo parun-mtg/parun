@@ -26,6 +26,7 @@ import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Battle as Battle
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Condition as Condition
+import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.EffectZone as EffectZone
 import qualified Parun.Engine.Event.Binding as Event.Binding
@@ -106,7 +107,6 @@ import qualified Parun.Types.DamagePrevented as DamagePrevented
 import qualified Parun.Types.DamageTrigger as DamageTrigger
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.DieResult as DieResult
-import qualified Parun.Types.DiscardCause as DiscardCause
 import qualified Parun.Types.DiscardSubject as DiscardSubject
 import qualified Parun.Types.DiscardTrigger as DiscardTrigger
 import qualified Parun.Types.DiscardWay as DiscardWay
@@ -2189,135 +2189,33 @@ eventTriggersGiven scope standing events gs =
       -- group, so the two maps are disjoint, and `leftBattlefield`'s own offer of
       -- the event's own departure wins over this one by Map.unions' left bias.
       sameGroup = fmap (Map.map (fmap (filter (looksBack . fst)))) perGroup
-      -- CR 702.29c: the card that was just cycled, wherever it landed. The
-      -- candidate source that is neither on the battlefield nor a permanent that
-      -- left it -- which is exactly what that rule asks for:
-      -- "these abilities trigger from whatever zone the card winds up in after
-      -- it's cycled", the graveyard for every printing today.
+      -- CR 113.6k / 702.29c: the discarded card, cycled or not, where no standing
+      -- scan finds it: in a library a redirect revealed it into (Wheel of Sun and
+      -- Moon), or gone since from the zone it landed in, a commander CR 903.9a
+      -- moved out of exile. The graveyard is `inGraveyards`' and exile `inExile`'s.
       --
-      -- Abilities come from the PROJECTION (CR 613.1 names no zone), so Yixlid
-      -- Jailer's "cards in graveyards lose all abilities" strips the trigger
-      -- before it can fire -- Parun.ZoneTriggerSpec's "CR 702.29c Yixlid Jailer
-      -- leaves a cycled Windcaller Aven nothing to trigger" proves it. Rule 702's
-      -- minted abilities are not consulted: rule 702.29c scopes this source
-      -- to the cycled card's own abilities, and the one rule 702 keyword that
-      -- functions from a graveyard -- CR 702.59a's recover -- watches a creature
-      -- dying rather than a cycling, so `inGraveyards` is where it is offered.
+      -- A card nobody saw, Library of Leng's, triggers nothing (CR 603.2f, its
+      -- characteristics being undefined besides: CR 701.9c). The quagnoth-* and
+      -- titanbones-* discard scenarios prove each.
       --
-      -- The controller is the OWNER, CR 113.8's second clause: a card in a
-      -- graveyard has no controller (CR 108.4).
-      --
-      -- Only what functions off the battlefield: Magmakin Artillerist's "whenever
-      -- you discard" is CR 113.6's default, and misses its own cycling.
-      --
-      -- Scoped to the CYCLING cause, not every discard, rule 702.29c speaking
-      -- about cycling specifically. An ordinary discard's card reaches the
-      -- graveyard too and is offered by `inGraveyards` under CR 113.6k.
-      cycledCard event = case event of
-        GameEvent.Discarded (Discarded.MkDiscarded _ oid DiscardCause.ToPayCyclingCost _ _ _) -> case Game.lookupObject oid gs of
-          Nothing -> Map.empty
-          Just obj -> case Game.faceOf oid gs of
-            Nothing -> Map.empty
-            Just _ ->
-              let pc = Projection.project oid gs
-               in Map.singleton oid (Object.owner obj, Maybe.mapMaybe (functionsIn (PC.subtypes pc) (PC.delayedAbilities pc) Zone.Graveyard) (PC.triggeredAbilities pc))
-        GameEvent.Discarded (Discarded.MkDiscarded _ _ DiscardCause.Ordinary _ _ _) -> Map.empty
-        GameEvent.Discarded (Discarded.MkDiscarded _ _ DiscardCause.ByEffect _ _ _) -> Map.empty
-        -- A draw names no object either. The card it puts in a hand may well bear
-        -- an ability that triggers from there -- CR 702.94a's miracle -- but that
-        -- one fires on the REVEAL rather than on the draw, and `revealedInHand`
-        -- below is its source.
-        GameEvent.Drew {} -> Map.empty
-        GameEvent.Moved {} -> Map.empty
-        GameEvent.DamageDealt _ -> Map.empty
-        GameEvent.DamagePrevented {} -> Map.empty
-        GameEvent.Regenerated {} -> Map.empty
-        GameEvent.StepBegan {} -> Map.empty
-        GameEvent.SpellCast {} -> Map.empty
-        GameEvent.SpellCopied _ -> Map.empty
-        GameEvent.AbilityPutOntoStack _ -> Map.empty
-        GameEvent.BecameMonarch _ -> Map.empty
-        GameEvent.TookInitiative _ -> Map.empty
-        GameEvent.MulliganDeclared _ -> Map.empty
-        GameEvent.PickedToChooseStarter _ -> Map.empty
-        GameEvent.StartingPlayerDetermined _ -> Map.empty
-        -- A reveal is not a cycling, whatever it showed. `revealedInHand` below is
-        -- what hangs an ability on the card a reveal names.
-        GameEvent.Revealed {} -> Map.empty
-        GameEvent.KeptDrawUnrevealed {} -> Map.empty
-        GameEvent.Looked {} -> Map.empty
-        GameEvent.Voted {} -> Map.empty
-        GameEvent.VotesRevealed {} -> Map.empty
-        GameEvent.ChoseSecretly {} -> Map.empty
-        GameEvent.Announced {} -> Map.empty
-        GameEvent.ChoiceRevealed {} -> Map.empty
-        GameEvent.AttackerDeclared {} -> Map.empty
-        GameEvent.BecameBlocking {} -> Map.empty
-        GameEvent.BlocksDeclared {} -> Map.empty
-        GameEvent.AttackerBlocked {} -> Map.empty
-        GameEvent.AttackerUnblocked _ -> Map.empty
-        GameEvent.SpellCountered _ -> Map.empty
-        GameEvent.AbilityCountered _ -> Map.empty
-        GameEvent.HalfUnlocked {} -> Map.empty
-        GameEvent.TurnedFaceUp _ -> Map.empty
-        GameEvent.PermanentActed _ -> Map.empty
-        GameEvent.Transformed {} -> Map.empty
-        GameEvent.BecameDesignated {} -> Map.empty
-        GameEvent.Mentored {} -> Map.empty
-        GameEvent.Exploited {} -> Map.empty
-        GameEvent.BecameCrewed _ -> Map.empty
-        GameEvent.Convoked _ -> Map.empty
-        GameEvent.Saddled _ -> Map.empty
-        GameEvent.Enlisted {} -> Map.empty
-        GameEvent.Crewed _ -> Map.empty
-        GameEvent.PermanentSacrificed {} -> Map.empty
-        GameEvent.AbilityTriggered {} -> Map.empty
-        GameEvent.AbilityActivated _ -> Map.empty
-        GameEvent.LifeLost {} -> Map.empty
-        GameEvent.LifeGained {} -> Map.empty
-        GameEvent.CountersPut {} -> Map.empty
-        GameEvent.PlayerCountersPut {} -> Map.empty
-        GameEvent.PlayerCountersRemoved {} -> Map.empty
-        GameEvent.CountersRemoved {} -> Map.empty
-        GameEvent.ControlChanged {} -> Map.empty
-        GameEvent.VentureMarkerEntered {} -> Map.empty
-        GameEvent.BecameTarget {} -> Map.empty
-        GameEvent.BecameAttached {} -> Map.empty
-        GameEvent.BecameUnattached {} -> Map.empty
-        GameEvent.LeftTheGame _ -> Map.empty
-        GameEvent.ArrivedUnseen _ -> Map.empty
-        GameEvent.Milled {} -> Map.empty
-        GameEvent.PlayerActed _ -> Map.empty
-        GameEvent.CountedAct _ -> Map.empty
-        GameEvent.LandPlayed {} -> Map.empty
-        GameEvent.LostTheGame _ -> Map.empty
-        GameEvent.ManifestedDread {} -> Map.empty
-        GameEvent.FacedDilemma {} -> Map.empty
-        GameEvent.CommittedCrime {} -> Map.empty
-        GameEvent.Expended {} -> Map.empty
-        GameEvent.DieResultSettled _ -> Map.empty
-        GameEvent.RolledToVisit _ -> Map.empty
-        GameEvent.PlanarDieRolled _ -> Map.empty
-        GameEvent.TurnedUpOffDeck _ -> Map.empty
-        GameEvent.ChaosEnsued _ -> Map.empty
-        GameEvent.DaytimeChanged _ -> Map.empty
-        GameEvent.GameBegan -> Map.empty
-        GameEvent.ClassLevelSet _ -> Map.empty
-        GameEvent.Plotted _ -> Map.empty
-        GameEvent.BecameAttacked _ -> Map.empty
-        GameEvent.AttackersDeclared _ -> Map.empty
-        GameEvent.BecameTapped _ -> Map.empty
-        GameEvent.TappedToPay _ -> Map.empty
-        GameEvent.BecameUntapped _ -> Map.empty
-        GameEvent.TappedForMana _ -> Map.empty
-        GameEvent.ManaAdded _ -> Map.empty
-        GameEvent.ManaAbilityResolved _ -> Map.empty
-        GameEvent.CoinFlipped {} -> Map.empty
-        GameEvent.StickerPut _ -> Map.empty
-        GameEvent.ActivatedAbilityResolved _ -> Map.empty
-        GameEvent.TriggeredAbilityResolved _ -> Map.empty
-        GameEvent.TriggeredAbilityFinished _ -> Map.empty
-        GameEvent.CardArrived _ -> Map.empty
+      -- Abilities come from the PROJECTION or its last known record (CR 613.1
+      -- names no zone, CR 608.2h). The controller is the OWNER, CR 113.8's second
+      -- clause (CR 108.4).
+      discardedCard event = case event of
+        GameEvent.Discarded discarded
+          | Count.findableAfterMove gs (Discarded.card discarded) ->
+              let oid = Discarded.card discarded
+                  offered owner zone pc = case Maybe.mapMaybe (functionsIn (PC.subtypes pc) (PC.delayedAbilities pc) zone) (PC.triggeredAbilities pc) of
+                    [] -> Map.empty
+                    abilities -> Map.singleton oid (owner, abilities)
+               in case Game.lookupObject oid gs of
+                    Just obj
+                      | Game.isHiddenZone (Object.zone obj) -> offered (Object.owner obj) (Object.zone obj) (Projection.project oid gs)
+                      | otherwise -> Map.empty
+                    Nothing -> case Game.lastKnownOf oid gs of
+                      Nothing -> Map.empty
+                      Just lk -> offered (LastKnown.owner lk) (LastKnown.zone lk) (LastKnown.characteristics lk)
+        _ -> Map.empty
       -- A card this event took OUT of a graveyard, recovered from CR 608.2h last
       -- known information: the graveyard twin of `leftBattlefield`, and what
       -- `leftGraveyardLater` above offers to the batch's earlier events. Corpse
@@ -2443,7 +2341,7 @@ eventTriggersGiven scope standing events gs =
       -- nobody's graveyard, so no source above can reach it.
       --
       -- Scoped to the CAST EVENT rather than computed once over TurnRegisters.stack,
-      -- which is `cycledCard`'s shape. Not for want of a controller: CR 405.4's
+      -- which is `discardedCard`'s shape. Not for want of a controller: CR 405.4's
       -- caster is stamped into Object.enteredUnder by changeZoneCasting, and
       -- Projection.defaultControllerOf reads it back, so a standing scan would
       -- find the caster rather than falling back to the owner. The narrower scope
@@ -2570,7 +2468,7 @@ eventTriggersGiven scope standing events gs =
       -- 701.20b moved it nowhere -- so no source above can reach it.
       --
       -- Scoped to the reveal EVENT rather than computed once over every hand,
-      -- which is `cycledCard`'s and `spellCast`'s shape rather than `inExile`'s.
+      -- which is `discardedCard`'s and `spellCast`'s shape rather than `inExile`'s.
       -- The reason is the rule: rule 702.94a's trigger fires on a reveal and
       -- nothing else. An ability that states it functions in a hand (CR
       -- 113.6b) watches events that name somebody else, so `inStatedZones`'
@@ -2853,11 +2751,9 @@ eventTriggersGiven scope standing events gs =
       -- one CR 603.10 asks for. `leftBattlefield` and `same` cannot collide with
       -- the sample -- both name a permanent that had already gone when the sample
       -- was taken -- nor with each other, an id departing at exactly one group.
-      -- `graveyard` genuinely overlaps `cycledCard` on purpose -- a card
-      -- cycled into a graveyard is honestly a member of both -- and the winner
-      -- makes the other's projected, `functionsIn`-filtered read without its
-      -- keyword-minted abilities: recover and haunt, neither of which any discard
-      -- can match.
+      -- `graveyard` overlaps `discardedCard` for a card that has left the
+      -- graveyard since, and the winner's read adds only keyword-minted
+      -- abilities, none of which a discard can match.
       -- `walkedAwayFrom` overlaps `commandAt` alone, for a plane that left in
       -- the group of its planeswalk, and offers the same look-back abilities.
       -- `chaosEnsuedOn` overlaps nothing either: its card is in a planar deck,
@@ -2869,7 +2765,7 @@ eventTriggersGiven scope standing events gs =
       -- no other. `revealedInHand` and `spellCast` overlap `inStatedZones`, which
       -- comes last so the bias hands them the id: each offers the stated
       -- abilities the scan would, plus its keyword-minted ones.
-      candidates onBattlefield inCommand logged later same graveyard = let event = LoggedEvent.event logged in Map.toAscList (restrict (Map.unions [lookedBackAt onBattlefield logged, onBattlefield, leftBattlefield event, later, same, walkedAwayFrom logged, chaosEnsuedOn logged, cycledCard event, spellCast event, revealedInHand event, graveyard, inCommand, Map.unionWith (\(c, a) (_, b) -> (c, a <> b)) inExile (exiledForMadness event), inStatedZones]))
+      candidates onBattlefield inCommand logged later same graveyard = let event = LoggedEvent.event logged in Map.toAscList (restrict (Map.unions [lookedBackAt onBattlefield logged, onBattlefield, leftBattlefield event, later, same, walkedAwayFrom logged, chaosEnsuedOn logged, spellCast event, revealedInHand event, graveyard, inCommand, Map.unionWith (\(c, a) (_, b) -> (c, a <> b)) inExile (exiledForMadness event), discardedCard event, inStatedZones]))
       scanOne board arrived inCommand later same graveyard logged = Foldable.concatMap (forOne board arrived logged) (candidates (onBattlefieldOf (restrict board)) inCommand logged later same graveyard)
       -- The battlefield reading is per GROUP and so is hoisted out of the block:
       -- every event in one group happened at the same time, so they share it. A
@@ -3200,10 +3096,11 @@ enchantedObjectLeaves condition = case condition of
 -- in the graveyard, so it answers True for that zone and False for any other a
 -- (card-data-error) effect might have named.
 --
--- The graveyard-ARRIVAL arms (discarded or cycled, put into a graveyard)
--- are unobservable today: `zonesTriggeredFrom` already answers the graveyard for
--- each, so `functionsIn` reads the same either way. They are here so the rule is
--- stated once, not because a test can redden them.
+-- The discard arm is what lets an ability returning the card "from your
+-- graveyard" trigger where a replacement exiled the card instead, as the
+-- mangaras-blessing-exiled-* scenario proves. The put-into-a-zone arm is
+-- unobservable today: `zonesTriggeredFrom` already answers that zone, so
+-- `functionsIn` reads the same either way.
 --
 -- A self condition spelled as a bystander constructor narrowed by
 -- Filter.IsSource (Biolume Egg's PermanentSacrificed {You, IsSource}) answers
@@ -3512,11 +3409,13 @@ zonesTriggeredFrom cond =
         TriggerCondition.RevealedThisWay _ -> battlefield
         -- CR 113.6k's exception: CR 701.9a discards a card from a HAND, so a Self
         -- discard can never trigger from the battlefield, and the zone the card
-        -- winds up in is the one the scan meets it in. That is the graveyard rule
-        -- 701.9a moves it to, cycling's included (rule 702.29c's second sentence;
-        -- standingOf's `inGraveyards` and eventTriggersGiven's `cycledCard`
-        -- serve it, and Parun.TriggerSpec's Bartered Cow cases go red if this answers the
-        -- battlefield); for ExiledForMadness it is the exile rule 702.35a's
+        -- winds up in is the one the scan meets it in: the graveyard rule 701.9a
+        -- moves it to, or the exile or library a replacement sent it to instead
+        -- (Quagnoth's 2007-05-01 ruling), cycling's included (rule 702.29c's second
+        -- sentence). standingOf's `inGraveyards` and `inExile` and
+        -- eventTriggersGiven's `discardedCard` serve them, and Parun.TriggerSpec's
+        -- Bartered Cow cases go red if this answers the battlefield. For
+        -- ExiledForMadness it is the exile rule 702.35a's
         -- replacement put it in -- unread in practice, since the exile scan takes
         -- keyword-minted abilities without asking `functionsIn` (`exileCandidate`).
         --
@@ -3526,7 +3425,7 @@ zonesTriggeredFrom cond =
         TriggerCondition.Discards discardTrigger -> case DiscardTrigger.subject discardTrigger of
           DiscardSubject.Self
             | DiscardTrigger.way discardTrigger == DiscardWay.ExiledForMadness -> Set.singleton Zone.Exile
-            | otherwise -> Set.singleton Zone.Graveyard
+            | otherwise -> Set.fromList [Zone.Graveyard, Zone.Exile, Zone.Library]
           DiscardSubject.Discarder _ -> battlefield
         -- CR 113.6's default. Infesting Radroach's graveyard is
         -- TriggeredAbility.functionsFrom's.
