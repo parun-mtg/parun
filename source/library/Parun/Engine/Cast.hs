@@ -1410,22 +1410,6 @@ stampBoughtBack sid gs =
         Map.adjust (\o -> o {Object.boughtBack = True}) sid (GameState.objects gs)
     }
 
--- CR 719.3: "as a player casts a prototype card, the player chooses whether they
--- cast the card normally or cast it as a prototyped spell". The record of that
--- choice, stamped at the moment CR 601.2b settles on the candidate rule 702.160a
--- offers, and read back by Parun.Engine.Projection.View.withPrototype, which
--- swaps CR 719.3b's alternative cost, box and colours in.
---
--- Game.stampBestowed's shape in every respect: an idempotent write of a field no
--- layer computes, one direction only, rule 719.3's choice being available while
--- casting and never after.
-stampPrototyped :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-stampPrototyped sid gs =
-  gs
-    { GameState.objects =
-        Map.adjust (\o -> o {Object.prototyped = True}) sid (GameState.objects gs)
-    }
-
 -- CR 601.2b: record on the spell the keyword that offered the candidate the
 -- announcement settled on (`castFor`), read back by Quantity.CastUsing.
 -- Cost.stampPaidCosts' shape: an idempotent write of a field no layer computes, which a
@@ -1640,7 +1624,7 @@ proposedUnder held pid oid castAs gs =
       -- target can be chosen at all, which CR 601.2e would otherwise take the
       -- whole cast back for.
       mutatingGs = if castMutating castFor then stampMutating oid bestowedGs else bestowedGs
-      prototypedGs = if CastAs.prototyped castAs then stampPrototyped oid mutatingGs else mutatingGs
+      prototypedGs = if CastAs.prototyped castAs then Projection.stampPrototyped oid mutatingGs else mutatingGs
       -- CR 601.2c's alternative targets: castAimable trims the slots by the
       -- candidate this tag names, as castProposed's own stamp lets it after the
       -- announcement.
@@ -5309,7 +5293,7 @@ castProposed perform offerSpending pid oid sid printedFace castFrom preparedFor 
               -- -- BEFORE CR 601.2c's targets below, which is the only place
               -- that target can be chosen.
               Monad.when (castMutating castFor) (State.modify' (stampMutating sid))
-              Monad.when (CastAs.prototyped castAs) (State.modify' (stampPrototyped sid))
+              Monad.when (CastAs.prototyped castAs) (State.modify' (Projection.stampPrototyped sid))
               -- CR 601.2b: which keyword's candidate this is, for CR 702.74a's
               -- "if its evoke cost was paid" and CR 702.138b's "escaped".
               -- An evoke is recorded as printed (Keyword.paidAsPrinted).

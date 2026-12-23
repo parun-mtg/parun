@@ -1167,7 +1167,13 @@ copiableCharacteristics oid gs =
         let excepted = withCopyExceptions Nothing Nothing (foldMap PC.exceptions owed) (baseCharacteristics face oid gs)
          in Foldable.foldl' (flip withMergedAbilities) excepted (foldMap PC.mergedDonors owed)
    in case copiableReadingOf oid gs of
-        Snapshot snapshot -> snapshot
+        -- CR 406.3a / 121.8: a card with no characteristics has none to copy off
+        -- a stamp either. data/scenarios/conjure's
+        -- cr-406-3a-a-foretold-duplicate-of-a-clone-is-no-creature-in-exile
+        -- proves it.
+        Snapshot snapshot
+          | hidesCharacteristics oid gs -> noCharacteristics
+          | otherwise -> snapshot
         -- CR 709.5's last sentence puts a copy of a Room on this arm rather than the
         -- one above, copiableSnapshotOf below answering Nothing for it: the rule copies
         -- the shared type line's two static abilities and which half each
@@ -2421,6 +2427,11 @@ withAnnouncedX oid gs pc = case Game.lookupObject oid gs of
           }
   _ -> pc
 
+-- CR 406.3a / 121.8: is this a card exiled face down, or one kept face down in
+-- the hand it was drawn into, which has no characteristics?
+hidesCharacteristics :: ObjectId.ObjectId -> GameState.GameState -> Bool
+hidesCharacteristics oid gs = Foldable.any Object.exiledFaceDown (Game.lookupObject oid gs) || Game.keptFaceDown oid gs
+
 -- Printed characteristics before any effect: CR 613.1's starting point.
 -- `printed` is Game.faceOf's answer for `oid`.
 baseCharacteristics :: Maybe (Face.Face Card.Type.Card) -> ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
@@ -2433,13 +2444,13 @@ baseCharacteristics printed oid gs = case printed of
   -- look (CR 406.3), and never this projection. CR 110.5d keeps this apart from
   -- Object.facing, which is CR 708's face-down PERMANENT and reaches the
   -- projection through Game.faceOf.
-  Just _ | Foldable.any Object.exiledFaceDown (Game.lookupObject oid gs) -> noCharacteristics
+  --
   -- CR 121.8: so is a card drawn while a spell is being cast or an ability
   -- activated, until it becomes cast or activated. Parun.Engine.Cost's
   -- discardCandidates reads this seam, which is how the card "can't be used to
   -- pay any part of the cost ... that would require ... specific
   -- characteristics", and a "discard a card" it still pays.
-  Just _ | Game.keptFaceDown oid gs -> noCharacteristics
+  Just _ | hidesCharacteristics oid gs -> noCharacteristics
   Just face ->
     -- CR 719.3b's swap sits OUTSIDE the record rather than in four of its fields,
     -- so that CR 719.5's "remain the same" is visible as the default: everything
@@ -2661,7 +2672,7 @@ baseCharacteristics printed oid gs = case printed of
 -- snapshots alone.
 --
 -- CR 719.4 is not re-asked here. Object.prototyped is stamped only as the card
--- is cast (Parun.Engine.Cast.stampPrototyped) and survives only the
+-- is cast (stampPrototyped below) and survives only the
 -- stack-to-battlefield move (Parun.Engine.Event.Core.changeZoneAttaching), so a
 -- prototype card in every other zone answers False and keeps its printed
 -- characteristics, which is rule 719.4's sentence exactly.
@@ -2673,24 +2684,53 @@ baseCharacteristics printed oid gs = case printed of
 withPrototype :: ObjectId.ObjectId -> GameState.GameState -> Face.Face Card.Type.Card -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 withPrototype oid gs face pc = case (maybe False Object.prototyped (Game.lookupObject oid gs), Keyword.prototypes (Face.keywordSet face)) of
   (True, frame : _) ->
-    pc
-      { PC.manaCost = Just (Prototype.cost frame),
-        -- CR 202.3 off the inset cost, exactly as the printed field is derived
-        -- from the printed one.
-        PC.manaValue = Just (Quantity.manaCostValue (Prototype.cost frame)),
-        PC.power = Just (Prototype.power frame),
-        PC.toughness = Just (Prototype.toughness frame),
-        PC.basePower = Just (Prototype.power frame),
-        PC.baseToughness = Just (Prototype.toughness frame),
-        -- CR 202.2 with rule 719.3b's second sentence. printedColorsOf's own
-        -- shape, with the inset cost in place of the printed one: a colour
-        -- indicator is a separate characteristic (CR 204.2) that rule 719.3b does
-        -- not name, so it survives.
-        PC.colors = colorsWithCost face (Just (Prototype.cost frame)),
-        PC.strippedColors = strippedColorsWithCost (Game.isToken oid gs) face (Just (Prototype.cost frame)),
-        PC.prototyped = True
+    -- CR 202.2 with rule 719.3b's second sentence. printedColorsOf's own
+    -- shape, with the inset cost in place of the printed one: a colour
+    -- indicator is a separate characteristic (CR 204.2) that rule 719.3b does
+    -- not name, so it survives.
+    (inPrototypeFrame frame pc)
+      { PC.colors = colorsWithCost face (Just (Prototype.cost frame)),
+        PC.strippedColors = strippedColorsWithCost (Game.isToken oid gs) face (Just (Prototype.cost frame))
       }
   _ -> pc
+
+-- CR 719.3b: a record with the inset frame's mana cost, power and toughness, and
+-- with that cost's colours in place of its own cost's.
+inPrototypeFrame :: Prototype.Prototype -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+inPrototypeFrame frame pc =
+  let recolored colors = Set.union (Set.difference colors (manaCostColors (PC.manaCost pc))) (manaCostColors (Just (Prototype.cost frame)))
+   in pc
+        { PC.manaCost = Just (Prototype.cost frame),
+          -- CR 202.3 off the inset cost, exactly as the printed field is derived
+          -- from the printed one.
+          PC.manaValue = Just (Quantity.manaCostValue (Prototype.cost frame)),
+          PC.power = Just (Prototype.power frame),
+          PC.toughness = Just (Prototype.toughness frame),
+          PC.basePower = Just (Prototype.power frame),
+          PC.baseToughness = Just (Prototype.toughness frame),
+          PC.colors = recolored (PC.colors pc),
+          PC.strippedColors = recolored (PC.strippedColors pc),
+          PC.prototyped = True
+        }
+
+-- CR 719.3: record that this card is cast as a prototyped spell, which
+-- withPrototype reads. A card that carries copiable values other than its
+-- printing's (Game.copyStampOf) has its frame among them (CR 719.2a), so those
+-- are restamped in the frame. The restamp is a binding, which lasts as
+-- Object.prototyped does: a later copy effect replaces it (CR 707.2), and
+-- leaving the battlefield ends it (CR 719.4), uncovering Object.duplicate.
+-- data/scenarios/conjure's
+-- cr-719-2a-a-duplicate-of-a-clone-of-blitz-automaton-is-cast-prototyped proves
+-- both. Idempotent, a gate's board and the cast itself each stamping it.
+stampPrototyped :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+stampPrototyped oid gs =
+  let restamped object = case Game.copyStampOf object of
+        Just stamp
+          | frame : _ <- Keyword.prototypes (Map.keysSet (PC.keywords stamp)) ->
+              Binding.setOwnCopy (inPrototypeFrame frame stamp) (Object.bindings object)
+        _ -> Object.bindings object
+      stamped object = object {Object.prototyped = True, Object.bindings = restamped object}
+   in gs {GameState.objects = Map.adjust stamped oid (GameState.objects gs)}
 
 -- CR 702.140e / 731.2a: the copiable values a MERGE leaves -- rule 731.2a's
 -- "only the characteristics of its topmost component" as the base, plus rule

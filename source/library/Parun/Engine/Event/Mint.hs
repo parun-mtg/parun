@@ -195,10 +195,16 @@ conjure pid card copied dest position = do
 -- line `conjure` above and `Create.conjureOntoBattlefield` share. Between the
 -- mint and the entry for the battlefield road, so CR 616.1's loop and CR
 -- 603.6a's trigger scan read the duplicated values rather than the printed ones.
+--
+-- Not written where the minted card has those values already: a stamp is one
+-- set of values, and would hide the card's other half or face
+-- (docs/decisions/whether-a-duplicate-of-a-two-sided-card-has-both-sides.md).
 markDuplicate :: ObjectId.ObjectId -> PC.ProjectedCharacteristics -> Game.Type.Game ()
 markDuplicate oid snapshot =
   State.modify' $ \g ->
-    g {GameState.objects = Map.adjust (\o -> o {Object.duplicate = Just snapshot}) oid (GameState.objects g)}
+    if Copy.copiedSnapshot oid g == snapshot
+      then g
+      else g {GameState.objects = Map.adjust (\o -> o {Object.duplicate = Just snapshot}) oid (GameState.objects g)}
 
 -- CR 114.2: a player gets an emblem with the given abilities, put into the
 -- command zone and both owned and controlled by them. CR 613.7a: its entry

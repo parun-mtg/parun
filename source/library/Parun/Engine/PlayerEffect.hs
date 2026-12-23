@@ -3128,7 +3128,7 @@ choiceCouldApply pid src criterion oid gs =
 -- Projection.project on `gs`.
 prototypedReading :: PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [GameState.GameState]
 prototypedReading here oid gs =
-  Monad.guard (not (Foldable.null (Keyword.prototypes (Map.keysSet (PC.keywords here))))) *> [gs {GameState.objects = Map.adjust (\o -> o {Object.prototyped = True}) oid (GameState.objects gs)}]
+  Monad.guard (not (Foldable.null (Keyword.prototypes (Map.keysSet (PC.keywords here))))) *> [Projection.stampPrototyped oid gs]
 
 -- choiceCouldApply's X half: does `criterion` name `oid` in some view its
 -- proposal can leave (proposedViews; CR 107.3b fixes X at 0 under FixedAtZero)?
