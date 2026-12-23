@@ -145,11 +145,22 @@
             "type": "CantBeCountered",
             "value": {
               "countered": {
-                "type": "Not",
-                "value": {
-                  "type": "HasCardType",
-                  "value": "Creature"
-                }
+                "type": "And",
+                "value": [
+                  {
+                    "type": "Not",
+                    "value": {
+                      "type": "IsAbility"
+                    }
+                  },
+                  {
+                    "type": "Not",
+                    "value": {
+                      "type": "HasCardType",
+                      "value": "Creature"
+                    }
+                  }
+                ]
               }
             }
           },

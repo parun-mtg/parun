@@ -105,8 +105,17 @@
             "type": "Protection",
             "value": {
               "quality": {
-                "type": "HasCardType",
-                "value": "Instant"
+                "type": "And",
+                "value": [
+                  {
+                    "type": "IsInZone",
+                    "value": "Stack"
+                  },
+                  {
+                    "type": "HasCardType",
+                    "value": "Instant"
+                  }
+                ]
               },
               "spares": null
             }
@@ -126,8 +135,17 @@
             "type": "Protection",
             "value": {
               "quality": {
-                "type": "HasCardType",
-                "value": "Sorcery"
+                "type": "And",
+                "value": [
+                  {
+                    "type": "IsInZone",
+                    "value": "Stack"
+                  },
+                  {
+                    "type": "HasCardType",
+                    "value": "Sorcery"
+                  }
+                ]
               },
               "spares": null
             }

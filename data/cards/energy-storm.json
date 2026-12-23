@@ -36,15 +36,24 @@
             "value": {
               "matching": {
                 "whatSource": {
-                  "type": "Or",
+                  "type": "And",
                   "value": [
                     {
-                      "type": "HasCardType",
-                      "value": "Instant"
+                      "type": "IsInZone",
+                      "value": "Stack"
                     },
                     {
-                      "type": "HasCardType",
-                      "value": "Sorcery"
+                      "type": "Or",
+                      "value": [
+                        {
+                          "type": "HasCardType",
+                          "value": "Instant"
+                        },
+                        {
+                          "type": "HasCardType",
+                          "value": "Sorcery"
+                        }
+                      ]
                     }
                   ]
                 }

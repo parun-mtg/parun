@@ -77,23 +77,32 @@
                     {
                       "type": "FromSource",
                       "value": {
-                        "type": "Or",
+                        "type": "And",
                         "value": [
                           {
-                            "type": "HasCardType",
-                            "value": "Artifact"
+                            "type": "IsInZone",
+                            "value": "Battlefield"
                           },
                           {
-                            "type": "HasCardType",
-                            "value": "Creature"
-                          },
-                          {
-                            "type": "HasCardType",
-                            "value": "Enchantment"
-                          },
-                          {
-                            "type": "HasCardType",
-                            "value": "Land"
+                            "type": "Or",
+                            "value": [
+                              {
+                                "type": "HasCardType",
+                                "value": "Artifact"
+                              },
+                              {
+                                "type": "HasCardType",
+                                "value": "Creature"
+                              },
+                              {
+                                "type": "HasCardType",
+                                "value": "Enchantment"
+                              },
+                              {
+                                "type": "HasCardType",
+                                "value": "Land"
+                              }
+                            ]
                           }
                         ]
                       }
