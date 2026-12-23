@@ -1979,8 +1979,10 @@ requireBlock :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> M
 requireBlock resolving source controller legal (RequireBlock.MkRequireBlock duration blockerRef attackerRef arity) =
   -- CR 509.1c / 613.11: store one row per (blocker, attacker) pair the two
   -- sides name. A Named side is enumerated ONCE, for the CR 608.2f
-  -- simultaneity objectRefObjects buys; an illegal slot (CR 608.2b) stores
-  -- nothing, which is provoke's fizzle. A Matching class is RequireAttack's
+  -- simultaneity objectRefObjects buys; an illegal slot on either side (CR
+  -- 608.2b) stores nothing
+  -- (docs/decisions/whether-a-creature-must-block-an-illegal-target.md), which
+  -- is provoke's fizzle. A Matching class is RequireAttack's
   -- below: one row, its bound players baked now, since CR 611.2c keeps a
   -- requirement on a declaration dynamic (Alluring Scent). An absent attacker
   -- is one row naming none (Predatory Rampage). How many requirements the rows

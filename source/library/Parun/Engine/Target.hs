@@ -1332,8 +1332,9 @@ stillLegalAlone kind reader requirements perspective bindings acquisition source
 -- (Reunion of the House's ruling, "the entire selection of targets is
 -- illegal"), and its `together` in the same posture (togetherRefused), as
 -- V.A.T.S.'s ruling (2024-03-08) has it: the scenarios named for V.A.T.S. and
--- Rivals' Duel prove it. The total is over the targets still legal alone
--- (docs/decisions/a-capped-target-set-is-re-totalled-over-its-legal-targets.md).
+-- Rivals' Duel prove it. Both are over the targets still legal alone
+-- (docs/decisions/a-capped-target-set-is-re-totalled-over-its-legal-targets.md,
+-- docs/decisions/whether-an-illegal-target-counts-among-targets-with-different-controllers.md).
 -- data/scenarios/target's Cytoshape cases prove both. Totalling every recipient
 -- instead reddens only the hexproof one: a departed target's object is gone (CR
 -- 400.7) and weighs nothing.

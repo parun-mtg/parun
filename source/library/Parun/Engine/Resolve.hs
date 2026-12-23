@@ -883,7 +883,8 @@ resolveChosenModes runSubgame stackId srcId modes = do
           legalSlot slot recipients = case Map.lookup slot slots of
             -- CR 608.2b is about TARGETS. A slot declaring none is a RESERVED
             -- binding and can never have become an illegal target; CR 702.26b
-            -- still applies to it.
+            -- still applies to it
+            -- (docs/decisions/whether-a-phased-out-creature-connives-or-explores.md).
             Nothing -> Phasing.existing gs recipients
             -- CR 608.2b: the perspective is the ABILITY's controller. `srcId`
             -- stays the source (CR 113.7) and may well be gone -- exactly the
