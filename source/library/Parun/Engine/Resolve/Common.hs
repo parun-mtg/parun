@@ -5,6 +5,7 @@
 -- against them in parallel.
 module Parun.Engine.Resolve.Common where
 
+import qualified Control.Applicative as Applicative
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Bifunctor as Bifunctor
@@ -186,6 +187,7 @@ import qualified Parun.Types.EnclosingEvent as EnclosingEvent
 import qualified Parun.Types.EntryAttack as EntryAttack
 import qualified Parun.Types.EntryController as EntryController
 import qualified Parun.Types.EntryCounter as EntryCounter
+import qualified Parun.Types.EntryDivision as EntryDivision
 import qualified Parun.Types.EntryLink as EntryLink
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.ExchangeCardZones as ExchangeCardZones
@@ -912,6 +914,29 @@ oneSeat legal resolving source controller gs ref = case Slots.playerRefPlayers l
   [pid] -> Just pid
   _ -> Nothing
 
+-- CR 110.2a: whose control each object a move puts onto the battlefield enters
+-- under (Nothing for its owner, whom the funnel names), and who puts it there
+-- (Nothing for that same player, Holder.Putter). The instructed player is the
+-- resolving controller unless the rider names another (Endless Whispers' "that
+-- player", Thieves' Auction's loop member) or each owner (Living Death); a
+-- stated control leaves the resolving controller the putter (Verdant Mastery,
+-- undying), and a division its own (Rootweaver Druid). A reference naming no
+-- one player names nobody, so nothing moves (CR 101.3).
+entryHandover :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> EntryController.EntryController -> Maybe (ObjectId.ObjectId -> (Maybe PlayerId.PlayerId, Maybe PlayerId.PlayerId))
+entryHandover legal resolving source controller gs under =
+  let seat = oneSeat legal resolving source controller gs
+      handedTo putter who = (Just who, if who == putter then Nothing else Just putter)
+   in case under of
+        EntryController.Instructed who -> fmap (\pid -> const (Just pid, Nothing)) (seat who)
+        EntryController.EachOwner -> Just (const (Nothing, Nothing))
+        EntryController.Stated Nothing -> Just (const (Nothing, Just controller))
+        EntryController.Stated (Just who) -> fmap (\pid -> const (Just pid, Just controller)) (seat who)
+        EntryController.Divided (EntryDivision.MkEntryDivision putterRef slot underRef) -> do
+          putter <- seat putterRef
+          other <- seat underRef
+          let handed = Map.findWithDefault Set.empty slot (Filter.slotObjects (Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)))
+          Just (\oid -> handedTo putter (if Set.member oid handed then other else putter))
+
 -- CR 608.2c / 800.4g: the ONE seat a choice opcode's own chooser reference
 -- names, and who answers instead when that seat has LEFT the game.
 --
@@ -1154,11 +1179,7 @@ canEnter resolving source controller legal entry target g =
       asItself = Maybe.isNothing (EntryRiders.faceDown entry) && Seq.null (EntryRiders.characteristics entry)
       plainEntry = Maybe.isNothing (EntryRiders.attachedTo entry) && asItself
       owner = fmap Object.owner (Game.lookupObject target g)
-      chooser = case EntryRiders.under entry of
-        EntryController.Instructed who -> oneSeat legal resolving source controller g who
-        EntryController.EachOwner -> owner
-        EntryController.Stated Nothing -> owner
-        EntryController.Stated (Just who) -> oneSeat legal resolving source controller g who
+      chooser = entryHandover legal resolving source controller g (EntryRiders.under entry) >>= \seats -> fst (seats target) Applicative.<|> owner
       hostless = case chooser of
         Just who -> plainEntry && Set.member Subtype.Aura (Projection.subtypesOf target shown) && Foldable.null (Attach.entryHostsFor who target shown)
         Nothing -> False

@@ -33,7 +33,8 @@
 -- its ManaProduction, ManaCount, ManaRestriction, ManaRider and WhenSpent, and
 -- SpendManaAsThough, DamagePattern, the copy and entry payloads: AsCopy with
 -- its CopyClause, CopyException, WithCounters, EntryRiders with its
--- EntryAttack, EntryBlock, EntryController and EntryHost, FaceDownState and
+-- EntryAttack, EntryBlock, EntryController with its EntryDivision,
+-- EntryHost, FaceDownState and
 -- FaceDownCharacteristics, CharacteristicPT, and TargetSlot with its Pool,
 -- SlotCount and PlayerSlot, CastingPermission, ActivationRestriction, and
 -- PayGate with its CostChoice, MovedKinds, RemovalCount, LibraryPlacement

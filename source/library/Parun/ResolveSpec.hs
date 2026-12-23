@@ -100,6 +100,8 @@ import qualified Parun.Types.EarlierChoices as EarlierChoices
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.EntryBlock as EntryBlock
+import qualified Parun.Types.EntryController as EntryController
+import qualified Parun.Types.EntryDivision as EntryDivision
 import qualified Parun.Types.EntryR as EntryR
 import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.EntryRiders as EntryRiders
@@ -519,6 +521,15 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
         moved = SlotName.MkSlotName (Text.pack "self")
         move riders = Effect.MoveToZone (MoveToZone.MkMoveToZone (ObjectRef.InSlot moved) Zone.Battlefield riders Nothing Nothing LibraryPlacement.defaultValue Nothing False)
     Spec.assertEqWith s "the rider is a read, beside the ref's own" (Resolve.slotsOf (move EntryRiders.defaultValue {EntryRiders.countersOf = Just slot})) (Map.fromList [(moved, SlotArity.Many), (slot, SlotArity.One)])
+  -- The same fence for CR 110.2a's division (Rootweaver Druid), whose slot an
+  -- earlier effect of the card binds, so the pool cannot observe the read.
+  Spec.it s "CR 110.2a slotsOf finds the slots a MoveToZone's divided control names" $ do
+    let slot = SlotName.MkSlotName (Text.pack "given")
+        moved = SlotName.MkSlotName (Text.pack "found")
+        seat = SlotName.MkSlotName (Text.pack "searcher")
+        division = EntryController.Divided (EntryDivision.MkEntryDivision (PlayerRef.InSlot seat) slot (PlayerRef.Relative PlayerRelation.You))
+        move = Effect.MoveToZone (MoveToZone.MkMoveToZone (ObjectRef.InSlot moved) Zone.Battlefield EntryRiders.defaultValue {EntryRiders.under = division} Nothing Nothing LibraryPlacement.defaultValue Nothing False)
+    Spec.assertEqWith s "the group handed over and the putter are reads, beside the ref's own" (Resolve.slotsOf move) (Map.fromList [(moved, SlotArity.Many), (slot, SlotArity.Many), (seat, SlotArity.One)])
   -- The same fence for CR 608.2h's copy domain (Mystic Reflection), whose card
   -- also names the slot in its eligible filter, so the pool cannot observe the
   -- domain's read alone.

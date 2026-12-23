@@ -99,6 +99,7 @@ import qualified Parun.Codec.EntryAttackSpec
 import qualified Parun.Codec.EntryBearerSpec
 import qualified Parun.Codec.EntryBlockSpec
 import qualified Parun.Codec.EntryControllerSpec
+import qualified Parun.Codec.EntryDivisionSpec
 import qualified Parun.Codec.EntryExtentSpec
 import qualified Parun.Codec.EntryFlipSpec
 import qualified Parun.Codec.EntryHostSpec
@@ -247,6 +248,7 @@ spec s = do
   Parun.Codec.EntryBlockSpec.spec s
   Parun.Codec.EntryHostSpec.spec s
   Parun.Codec.EntryControllerSpec.spec s
+  Parun.Codec.EntryDivisionSpec.spec s
   Parun.Codec.EntryExtentSpec.spec s
   Parun.Codec.EntryFlipSpec.spec s
   Parun.Codec.EntryOptionSpec.spec s
