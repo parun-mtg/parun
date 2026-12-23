@@ -1,0 +1,92 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Nykthos, Shrine to Nyx",
+            "label": "nyk"
+          },
+          {
+            "card": "Skirk Prospector",
+            "label": "sk"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "g1"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "g2"
+          },
+          {
+            "card": "Ball Lightning",
+            "label": "ball"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Siege-Gang Commander",
+            "label": "siege"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 608.2h Skirk Prospector sacrifices Goblins to feed Nykthos",
+  "note": "Two Goblin Pikers pay Nykthos's {2}, its devotion of four makes {R}{R}{R}{R}, and the Prospector makes the fifth. Without Nykthos's second ability there are four mana.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $siege",
+            "ActivateManaAbility $nyk",
+            "ActivateManaAbility $sk"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

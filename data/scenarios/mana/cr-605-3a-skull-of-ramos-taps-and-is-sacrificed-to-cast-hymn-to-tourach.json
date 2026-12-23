@@ -1,0 +1,79 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Skull of Ramos",
+            "label": "skull"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Hymn to Tourach",
+            "label": "hymn"
+          },
+          {
+            "card": "Hypnotic Specter",
+            "label": "specter"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 605.3a Skull of Ramos taps and is sacrificed to cast Hymn to Tourach",
+  "note": "Both abilities make one {B}, and one can be activated after the other: the 2004-10-04 ruling lets the tapped Skull be sacrificed. Hypnotic Specter's third mana is not there.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $hymn",
+            "ActivateManaAbility $skull"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

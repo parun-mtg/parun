@@ -55,6 +55,11 @@ data Activations = MkActivations
     -- | CR 118.3: whether a part of the cost can't be paid once the source has
     -- left its zone; False where the cost itself moves the source, which
     -- `claims` holds.
-    rooted :: Bool
+    rooted :: Bool,
+    -- | CR 107.6: whether the cost untaps the source.
+    untaps :: Bool,
+    -- | CR 118.3: `times`, were every permanent its cost taps or untaps turned
+    -- back after each activation.
+    turned :: Natural.Natural
   }
   deriving (Eq, Ord, Show)

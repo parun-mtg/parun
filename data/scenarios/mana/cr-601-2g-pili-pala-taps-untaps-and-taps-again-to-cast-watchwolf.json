@@ -1,0 +1,90 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Citanul Hierophants",
+            "label": "hier",
+            "tapped": true
+          },
+          {
+            "card": "Pili-Pala",
+            "label": "pili",
+            "ready": true
+          },
+          {
+            "card": "Wastes",
+            "label": "wastes"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Watchwolf",
+            "label": "wolf"
+          },
+          {
+            "card": "White Knight",
+            "label": "knight"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2g Pili-Pala taps, untaps and taps again to cast Watchwolf",
+  "note": "Citanul Hierophants lets it tap for {G}, which with the Wastes pays its {2}, {Q} for {W}; it then taps for the {G}. White Knight's {W}{W} is out of reach.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $wolf",
+            "ActivateManaAbility $pili",
+            "ActivateManaAbility $wastes"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
