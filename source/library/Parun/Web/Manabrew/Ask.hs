@@ -517,7 +517,7 @@ payment context = do
             source,
             Wire.fields
               [ ("id", Just (Value.text name)),
-                ("type", Just (Value.string "activateAbility")),
+                ("type", Just (Value.string "activateManaAbility")),
                 ("cardId", Just (Value.text (Wire.card oid))),
                 ("abilityIndex", Just (Value.integer 0)),
                 ("description", Just (Value.text (Text.pack "Tap " <> nameOf context source <> Text.pack " for mana"))),

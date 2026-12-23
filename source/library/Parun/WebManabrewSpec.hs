@@ -124,6 +124,7 @@ spec s registry = Spec.describe s "WebManabrew" $ do
     match <- begun s registry (Just S.alice) burn >>= untilWhen (asks "payManaCost") (casting "Lightning Bolt")
     let shown key = promptOf match >>= at ["input", key]
     Spec.assertEqWith s "cost" (shown "manaCost") (Just (Value.string "{R}"))
+    Spec.assertEqWith s "the one source" (fmap (fmap (at ["type"])) (shown "actions" >>= listed)) (Just [Just (Value.string "activateManaAbility")])
     Spec.assertEqWith s "spell" (shown "cardName") (Just (Value.string "Lightning Bolt"))
     Spec.assertEqWith s "not covered yet" (shown "canConfirmFromPool") (Just (Value.boolean False))
     unpaid <- Match.respond S.alice (Match.promptId match) (output "payManaCost" [("type", Value.string "pay"), ("auto", Value.boolean False)]) match
