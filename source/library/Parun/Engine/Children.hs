@@ -695,7 +695,7 @@ filterChildren children predicate = case predicate of
   -- ONE: a neighbor of the one player the slot binds.
   Filter.HeldBy holder (ControllerRelation.Neighbor neighbor (Just name)) -> fmap (Filter.HeldBy holder . ControllerRelation.Neighbor neighbor . Just) (slot children SlotArity.One name)
   Filter.HeldBy _ _ -> pure predicate
-  Filter.ControllerIsOwner -> pure predicate
+  Filter.ControllerIs _ -> pure predicate
   Filter.ControlledByRole _ -> pure predicate
   -- ONE: `matches` answers it off a slot naming exactly one player.
   Filter.HeldByBound holder name -> fmap (Filter.HeldByBound holder) (slot children SlotArity.One name)

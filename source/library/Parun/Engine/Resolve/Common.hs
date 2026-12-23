@@ -1831,9 +1831,12 @@ entryAttack legal resolving entry gs = case EntryRiders.attacking entry of
 --
 -- Its OWNER is the caster, which CR 112.2a states outright -- "the owner of that
 -- copy is the player who is instructed to create it and given permission to cast
--- it" -- and which has to be settled here rather than at the cast: parun indexes
--- a zone by seat, so the copy is put into the caster's share of the zone it was
--- made in and CR 704.5e's sweep can find it there again.
+-- it". The hand, library or graveyard it is put into is the one the original lies
+-- in, whoever's that is, so it is cast from there (Object.castFromPileOf):
+-- Reversal of Fortune's ruling of 2004-12-01, "the spell is cast from your
+-- opponent's hand, not yours". The scenario
+-- vega-the-watcher-draws-for-a-copy-reversal-of-fortune-casts-from-an-opponent-s-hand
+-- proves it.
 --
 -- No zone-change event, Parun.Engine.Prepare.mint's reason: the copy is CREATED
 -- in that zone rather than moved there, so nothing was exiled or discarded and
@@ -1858,13 +1861,13 @@ castableCopy :: PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game (Maybe 
 castableCopy caster original = do
   gs <- State.get
   let found = case Game.lookupObject original gs of
-        Just obj -> Just (Just obj, Object.source obj, Object.zone obj)
+        Just obj -> Just (Just obj, Object.source obj, Object.zone obj, Maybe.fromMaybe caster (Game.pileHolderOf original gs))
         Nothing -> case Map.lookup original (Snapshots.stackArchive (GameState.snapshots gs)) of
-          Just obj -> Just (Just obj, Object.source obj, Zone.Exile)
-          Nothing -> fmap (\known -> (Nothing, LastKnown.source known, LastKnown.zone known)) (Map.lookup original (Snapshots.lastKnown (GameState.snapshots gs)))
+          Just obj -> Just (Just obj, Object.source obj, Zone.Exile, caster)
+          Nothing -> fmap (\known -> (Nothing, LastKnown.source known, LastKnown.zone known, LastKnown.owner known)) (Map.lookup original (Snapshots.lastKnown (GameState.snapshots gs)))
   case found of
     Nothing -> pure Nothing
-    Just (mObj, source, zone) -> case Game.printingIdOfSource source of
+    Just (mObj, source, zone, holder) -> case Game.printingIdOfSource source of
       Nothing -> pure Nothing
       Just printingId -> do
         let (copyId, gs1) = Game.freshObjectId gs
@@ -1879,7 +1882,7 @@ castableCopy caster original = do
                     Object.bindings = Binding.keptCopy (Game.copyStampOf obj) (Object.bindings obj)
                   }
               Nothing -> Object.new caster (Source.OfCardCopy printingId) zone ts
-        State.put (Game.insertIntoZone zone LibraryPosition.Top caster copyId gs2 {GameState.objects = Map.insert copyId copy (GameState.objects gs2)})
+        State.put (Game.insertIntoZone zone LibraryPosition.Top holder copyId gs2 {GameState.objects = Map.insert copyId copy (GameState.objects gs2)})
         pure (Just copyId)
 
 -- CR 615.5: a shield's additional effect, baked with the installing

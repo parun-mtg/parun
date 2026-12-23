@@ -644,6 +644,7 @@ objectWith before entry between closed =
         announcedX <- field Object.announcedX
         manaSpentOnX <- field Object.manaSpentOnX
         castFrom <- field Object.castFrom
+        castFromPileOf <- field Object.castFromPileOf
         castBy <- field Object.castBy
         landPlayedBy <- field Object.landPlayedBy
         castUsing <- field Object.castUsing
@@ -730,6 +731,7 @@ objectWith before entry between closed =
               Object.announcedX = announcedX,
               Object.manaSpentOnX = manaSpentOnX,
               Object.castFrom = castFrom,
+              Object.castFromPileOf = castFromPileOf,
               Object.castBy = castBy,
               Object.landPlayedBy = landPlayedBy,
               Object.castUsing = castUsing,

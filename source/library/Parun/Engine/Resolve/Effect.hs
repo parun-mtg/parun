@@ -385,13 +385,14 @@ offerCastOnce runSubgame context fits named caster optionality verb retake offer
       -- is taken stays the caster's choice below.
       --
       -- THE ZONE is the rule's own -- fuse "applies while the card with fuse is in
-      -- a player's hand" -- and so is the SEAT: "from their hand", which CR 400.3
-      -- makes the owner's, the seat Game.zoneMembers indexes a hand by. So an
-      -- offer letting a player cast out of somebody ELSE'S hand (Sen Triplets,
-      -- see #2169) offers that card's halves alone -- the rule's own narrowing
-      -- and not an elision. Parun.Engine.Cast.castableSpells'
+      -- a player's hand" -- and so is the SEAT: "from their hand", the seat
+      -- Game.zoneMembers indexes a hand by. So an offer letting a player cast
+      -- out of somebody ELSE'S hand offers those halves alone -- the rule's own
+      -- narrowing and not an elision. The scenario
+      -- reversal-of-fortune-offers-either-half-of-a-copied-wear-tear-but-not-both
+      -- proves it. Parun.Engine.Cast.castableSpells'
       -- fusedProposals is this same offer on the ordinary-action road, and the two
-      -- read the same zone for the same reason.
+      -- read the same zone and seat for the same reason.
       --
       -- FACE UP alone, that road's other narrowing: `faces` below offers a
       -- face-down cast its one proposal before this is asked.

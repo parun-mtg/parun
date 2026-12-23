@@ -73,7 +73,8 @@
                             "value": "Hand"
                           },
                           {
-                            "type": "ControllerIsOwner"
+                            "type": "ControllerIs",
+                            "value": "CastFromPile"
                           }
                         ]
                       }

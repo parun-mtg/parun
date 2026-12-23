@@ -1119,7 +1119,7 @@ snapshotView viewOf context gs shape event = case event of
   -- which it can -- CR 601.2i's trigger is checked while the spell is still
   -- there. The CHARACTERISTICS, that is: Game.ownerWithLastKnown reads the live object
   -- for the one field a snapshot cannot carry, wherever there still is one.
-  GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell snapshot _ from _ paid lapsed _ _ _) ->
+  GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell snapshot _ from pile _ paid lapsed _ _ _) ->
     let -- CR 113.6 / 604.2: on the stack. A regression fence: nothing in
         -- data/cards/ asks a cast whether it had an activated ability.
         --
@@ -1131,7 +1131,7 @@ snapshotView viewOf context gs shape event = case event of
         -- CR 601.2b: the costs announced for it are the event's too, so Vine
         -- Gecko's "the first kicked spell" sees an earlier kicked cast
         -- (data/scenarios/vine-gecko-discounts-only-the-first-kicked-spell-each-turn.json).
-        castView = (viewOfSnapshot False (Just caster) (Game.ownerWithLastKnown spell gs) False Map.empty Zone.Stack Zone.Battlefield lapsed snapshot) {Filter.castFrom = Just (Game.castOrigin from), Filter.paidCosts = paid, Filter.isCard = maybe False Game.sourceIsCard (Game.sourceOfWithLastKnown spell gs), Filter.doubleFaced = maybe False Card.isDoubleFaced (Game.cardOfWithLastKnown spell gs), Filter.identity = Just spell}
+        castView = (viewOfSnapshot False (Just caster) (Game.ownerWithLastKnown spell gs) False Map.empty Zone.Stack Zone.Battlefield lapsed snapshot) {Filter.castFrom = Just (Game.castOrigin from), Filter.castFromPileOf = pile, Filter.paidCosts = paid, Filter.isCard = maybe False Game.sourceIsCard (Game.sourceOfWithLastKnown spell gs), Filter.doubleFaced = maybe False Card.isDoubleFaced (Game.cardOfWithLastKnown spell gs), Filter.identity = Just spell}
      in case shape of
           -- CR 601.2a: "that player becomes its controller", so the caster the event
           -- recorded IS the view's controller and Filter.HeldBy Holder.Controller You answers "a
@@ -2159,6 +2159,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       -- cannot say where a cast came from either -- `zone` above's reason. The
       -- SpellCast arm supplies it off the event, as it does the owner.
       Filter.castFrom = Nothing,
+      Filter.castFromPileOf = Nothing,
       Filter.castBy = Nothing,
       Filter.landPlayedBy = Nothing,
       Filter.protector = Nothing,

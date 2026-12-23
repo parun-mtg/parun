@@ -40,6 +40,7 @@ spec s = Spec.describe s "Parun.Codec.SpellWasCast" $ do
             SpellWasCast.characteristics = ProjectedCharacteristicsSpec.testCharacteristics,
             SpellWasCast.announcedColors = Set.fromList [Color.Red, Color.Green],
             SpellWasCast.zone = Just Zone.Hand,
+            SpellWasCast.pileOf = Just (PlayerId.MkPlayerId 1),
             SpellWasCast.castUsing = Just Keyword.JumpStart,
             SpellWasCast.paidCosts = Map.singleton (Keyword.Offspring (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) [])) (Map.singleton (KeywordInstance.Own 1) 1),
             SpellWasCast.lapsedGrants = Set.singleton (Condition.Compares (Compares.MkCompares (Quantity.Literal 3) Comparison.AtLeast (Quantity.Literal 5))),
@@ -60,7 +61,7 @@ spec s = Spec.describe s "Parun.Codec.SpellWasCast" $ do
       )
       ( "{\"player\":0,\"spell\":7,\"characteristics\":"
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
-          <> ",\"announcedColors\":[\"Red\",\"Green\"],\"zone\":\"Hand\",\"castUsing\":{\"type\":\"JumpStart\"},\"paidCosts\":[{\"key\":{\"type\":\"Offspring\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}},\"value\":[{\"key\":{\"type\":\"Own\",\"value\":1},\"value\":1}]}],\"lapsedGrants\":[{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Literal\",\"value\":3},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":5}}}],\"exiledWith\":{\"source\":3},\"targets\":[{\"object\":4,\"characteristics\":"
+          <> ",\"announcedColors\":[\"Red\",\"Green\"],\"zone\":\"Hand\",\"pileOf\":1,\"castUsing\":{\"type\":\"JumpStart\"},\"paidCosts\":[{\"key\":{\"type\":\"Offspring\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}},\"value\":[{\"key\":{\"type\":\"Own\",\"value\":1},\"value\":1}]}],\"lapsedGrants\":[{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Literal\",\"value\":3},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":5}}}],\"exiledWith\":{\"source\":3},\"targets\":[{\"object\":4,\"characteristics\":"
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
           <> ",\"controller\":1,\"owner\":1,\"zone\":\"Battlefield\"}],\"permission\":5}"
       )

@@ -5329,7 +5329,7 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
               resolvedOnto = carrying == CarryOver.Carried && dest == Zone.Battlefield
               -- CR 707.10: a copy of a spell was not cast, so its `castFrom` is
               -- Nothing and no caster is stamped either (Holder.PlayedBy).
-              (carriedFrom, carriedBy) = if resolvedOnto then (Object.castFrom obj, under <* Object.castFrom obj) else (Nothing, Nothing)
+              (carriedFrom, carriedPile, carriedBy) = if resolvedOnto then (Object.castFrom obj, Object.castFromPileOf obj, under <* Object.castFrom obj) else (Nothing, Nothing, Nothing)
               arriving = case (Object.source obj, dest) of
                 (Source.OfSpellCopy printingId, Zone.Battlefield) -> becomesToken printingId
                 (Source.OfCardCopy printingId, Zone.Battlefield) | fromZone == Zone.Stack -> becomesToken printingId
@@ -5509,6 +5509,7 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
                     -- permanent. `paidCosts`' gate; a controller who isn't the
                     -- caster is the filter's to answer (Holder.Caster).
                     Object.castFrom = carriedFrom,
+                    Object.castFromPileOf = carriedPile,
                     Object.castBy = carriedBy,
                     -- CR 305.1: who played it as a land, `under` (CR 110.2), the
                     -- one door passing CarryOver.Played being the land play's.

@@ -678,7 +678,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.HasKeywordFamily {} -> False
   Filter.Type.HasEnchant {} -> False
   Filter.Type.HasProtectionFrom {} -> False
-  Filter.Type.ControllerIsOwner {} -> False
+  Filter.Type.ControllerIs {} -> False
   Filter.Type.HeldBy {} -> False
   Filter.Type.ControlledByRole {} -> False
   Filter.Type.HeldByBound {} -> False

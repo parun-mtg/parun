@@ -172,6 +172,7 @@ codec =
       <*> Fields.defaulted "announcedX" (Object.announcedX defaults) (Common.maybe Common.natural) Object.announcedX
       <*> Fields.defaulted "manaSpentOnX" (Object.manaSpentOnX defaults) (Common.maybe Mana.codec) Object.manaSpentOnX
       <*> Fields.defaulted "castFrom" (Object.castFrom defaults) (Common.maybe CastOrigin.codec) Object.castFrom
+      <*> Fields.defaulted "castFromPileOf" (Object.castFromPileOf defaults) (Common.maybe PlayerId.codec) Object.castFromPileOf
       <*> Fields.defaulted "castBy" (Object.castBy defaults) (Common.maybe PlayerId.codec) Object.castBy
       <*> Fields.defaulted "landPlayedBy" (Object.landPlayedBy defaults) (Common.maybe PlayerId.codec) Object.landPlayedBy
       <*> Fields.defaulted "castUsing" (Object.castUsing defaults) (Common.maybe Keyword.codec) Object.castUsing

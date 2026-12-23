@@ -717,6 +717,7 @@ player context ref = case ref of
           Holder.Owner -> "owner"
           Holder.Controller -> "controller"
           Holder.Caster -> "caster"
+          Holder.CastFromPile -> "player"
           Holder.PlayedBy -> "player"
           Holder.Protector -> "protector"
           Holder.Exiler -> "exiler"
