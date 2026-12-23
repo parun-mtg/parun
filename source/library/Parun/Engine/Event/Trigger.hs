@@ -374,7 +374,7 @@ standingOf gs =
       -- read is the whole graveyard as it stands, so eventTriggersGiven's
       -- `arrivedLater` narrows it per event group. A card that has left the
       -- graveyard by the boundary is the one this read cannot reach;
-      -- eventTriggersGiven's `leftGraveyard` is its source.
+      -- eventTriggersGiven's `leftZone` is its source, and `ceased` a token's.
       --
       -- Its `_ -> Nothing` arm is what keeps the two disjoint: `Game.lookupObject`
       -- fails for an id that has ceased, and a ceased id is exactly the one the
@@ -1718,14 +1718,15 @@ eventOccurrences matches admitted cond event = case cond of
 -- and never a wildcard: CR 603.10a states a closed list, so a condition the rule
 -- has not been read against must be classified rather than defaulted.
 --
--- The GRAVEYARD half has a hole of the same shape, and last known information
--- fills it the same way: a card that left a graveyard before the boundary is not
--- in the graveyard the boundary scan walks, so `leftGraveyardLater` offers it,
+-- The GRAVEYARD and EXILE half has a hole of the same shape, and last known
+-- information fills it the same way: a card that left either zone before the boundary is not
+-- in the zone the boundary scan walks, so `leftLater` offers it,
 -- from CR 608.2h, to every event of a strictly earlier group -- `laterGroups`
--- one zone over, and `leftGraveyardSame` offers a card that left at the event's
--- own group to its look-back abilities, `sameGroup` one zone over. The other
+-- one zone over, and `leftSame` offers a card that left at the event's
+-- own group to its look-back abilities, `sameGroup` one zone over. A token or
+-- copy that ceased to exist there is `ceasedAt`'s. The other
 -- direction is narrowed rather than widened: the
--- graveyard the boundary scan walks holds cards the batch put there, and
+-- zone the boundary scan walks holds cards the batch put there, and
 -- `arrivedLater` withholds each of them from every event of a strictly earlier
 -- group.
 --
@@ -1755,8 +1756,6 @@ eventTriggersGiven scope standing events gs =
   let -- The scope, applied to every source alike, so the triggers it leaves
       -- are exactly the whole scan's triggers from objects in it.
       restrict m = maybe m (Map.restrictKeys m) scope
-      inGraveyards = restrict (standingGraveyards standing)
-      inExile = restrict (standingExile standing)
       inStatedZones = restrict (standingStated standing)
       -- CR 603.10 in the command zone: the objects there immediately after the
       -- group's events, offered every ability, and those there immediately
@@ -2074,7 +2073,7 @@ eventTriggersGiven scope standing events gs =
       -- `leftBattlefield` keys a departure: ZoneChange.object is the incarnation
       -- that stood on the battlefield, and ZoneChange.departed names that same
       -- incarnation when it leaves, so the two coincide on exactly the permanent
-      -- this narrowing is about. `leftGraveyard`'s argument one zone over.
+      -- this narrowing is about. `leftZone`'s argument one zone over.
       --
       -- CR 111.3's token and a conjured card, which no rule covers, come through too:
       -- recordMintedArrival writes from == to == Battlefield, which fails every
@@ -2115,18 +2114,18 @@ eventTriggersGiven scope standing events gs =
       -- both arrived and departed in the event's OWN group is the case the two
       -- narrowings have to answer alike, and `arrivedLater` leaves it alone.
       arrivedOnBattlefieldLater = drop 1 (List.scanr (Set.union . arrivalsOnBattlefieldIn) Set.empty groups)
-      -- The ids a graveyard arrival in this block minted, keyed by the ARRIVING
-      -- incarnation -- ZoneChange.object, the key `inGraveyards` would hold them
-      -- under, and the key `leftGraveyard` files the same card's later departure
-      -- under (`leftGraveyard` argues that the two ids coincide).
-      arrivalsIn block = Set.fromList (Maybe.mapMaybe (arrivedInGraveyardAt . LoggedEvent.event) (Foldable.toList block))
-      arrivedInGraveyardAt event = case movedOf event of
-        Just zc | ZoneChange.to zc == Zone.Graveyard -> Just (ZoneChange.object zc)
+      -- The ids an arrival in `zone` in this block minted, keyed by the ARRIVING
+      -- incarnation -- ZoneChange.object, the key the live read would hold them
+      -- under, and the key `leftZone` files the same card's later departure
+      -- under (`leftZone` argues that the two ids coincide).
+      arrivalsIn zone block = Set.fromList (Maybe.mapMaybe (arrivedAt zone . LoggedEvent.event) (Foldable.toList block))
+      arrivedAt zone event = case movedOf event of
+        Just zc | ZoneChange.to zc == zone -> Just (ZoneChange.object zc)
         _ -> Nothing
       -- CR 603.10's first sentence on the ARRIVAL side, and `laterGroups`' mirror:
       -- a card that reached a graveyard at a STRICTLY LATER group did not exist
       -- immediately after this group's events, so it is no witness to them and is
-      -- subtracted from `inGraveyards` below. Strictly later for `laterGroups`'
+      -- subtracted from the live read below. Strictly later for `laterGroups`'
       -- reason -- two events of one group happened at the same time, so a card
       -- buried by an event of the SAME group did exist immediately after it, and
       -- keeping the two boundaries aligned is what stops the arrival and departure
@@ -2137,34 +2136,57 @@ eventTriggersGiven scope standing events gs =
       -- event in the log this scan reads, so it is in no entry here and survives
       -- every subtraction, which is the answer the rule wants. A Set and a right
       -- scan for `laterGroups`' reasons, `drop 1` being the same alignment.
-      arrivedLater = drop 1 (List.scanr (Set.union . arrivalsIn) Set.empty groups)
+      arrivedLater zone = drop 1 (List.scanr (Set.union . arrivalsIn zone) Set.empty groups)
       -- CR 603.10's first sentence on the graveyard's DEPARTURE side, and
-      -- `laterGroups`' graveyard twin: entry i holds every card that left a
-      -- graveyard at a STRICTLY LATER group, recovered from CR 608.2h last known
+      -- `laterGroups`' graveyard and exile twin: entry i holds every card that left
+      -- `zone` at a STRICTLY LATER group, recovered from CR 608.2h last known
       -- information. It was in the graveyard immediately after group i's events,
       -- so what CR 113.6k and 113.6m let function there is checked against them --
       -- Bloodghast's landfall seeing a land that entered before the same
-      -- resolution returned it to hand. Strictly later because a card removed by
+      -- resolution returned it to hand, or CR 702.55c's Blind Hunter leaving exile
+      -- to pay a cost its haunted creature was sacrificed for
+      -- (data/scenarios/leaves-trigger's cr-702-55c-blind-hunter-spent-* prove
+      -- it). Strictly later because a card removed by
       -- this group's own event did not exist immediately after it; the look-back
-      -- exception is `leftGraveyardSame` below.
+      -- exception is `leftSame` below.
       --
       -- A card that was there before the batch and one the batch put there are
-      -- served alike; the second is narrowed by `arrivedLater` in `graveyardAt`
+      -- served alike; the second is narrowed by `arrivedLater` in `zoneAt`
       -- below, so it reaches no event before its own arrival. Parun.ZoneTriggerSpec's
       -- Travel Through Caradhras case is the proving board. Both boundaries --
       -- strictly later, and that narrowing -- are regression fences: loosening
       -- either leaves the suite green, since no board in the suite offers a
       -- first-sentence graveyard condition the event that removes its card, and
       -- none buries a watcher after the event it would wrongly see.
-      leftGraveyardLater = drop 1 (List.scanr (Map.union . Map.unions . fmap (leftGraveyard . LoggedEvent.event)) Map.empty groups)
-      -- CR 603.10a's third family, `sameGroup`'s graveyard twin: a card that left
-      -- a graveyard at the event's OWN group, offered for its look-back abilities
+      leftLater zone = drop 1 (List.scanr (Map.union . Map.unions . fmap (leftZone zone . LoggedEvent.event)) Map.empty groups)
+      -- CR 603.10a's third family, `sameGroup`'s twin: a card that left `zone`
+      -- at the event's OWN group, offered for its look-back abilities
       -- only -- CR 113.6k's "when this card leaves your graveyard", whose bearer
       -- is the departing card itself and so is gone by the CR 117.5 boundary.
-      -- Disjoint from `leftGraveyardLater`'s entry, an id departing at exactly
+      -- Disjoint from `leftLater`'s entry, an id departing at exactly
       -- one group. Proved by Parun.ZoneTriggerSpec's "CR 603.10a a card's own
       -- leaves-your-graveyard trigger sees its own departure".
-      leftGraveyardSame = fmap (Map.filter (not . Foldable.null . snd) . Map.map (fmap (filter (looksBack . fst))) . Map.unions . fmap (leftGraveyard . LoggedEvent.event) . NonEmpty.toList) groups
+      -- In exile a regression fence: no board in the suite has a haunting card
+      -- leave in the event its creature dies in.
+      leftSame zone = fmap (Map.filter (not . Foldable.null . snd) . Map.map (fmap (filter (looksBack . fst))) . Map.unions . fmap (leftZone zone . LoggedEvent.event) . NonEmpty.toList) groups
+      -- CR 111.7 / 704.5e: the tokens and copies the batch put into `zone` that
+      -- have ceased to exist there. No event says so, unlike a departure, so the
+      -- filed boards say how long each stood: an ability is checked against the
+      -- board after the group, or, looking back (CR 603.10a), the board before
+      -- it. So a dying token copy of Kozilek, Butcher of Truth triggers, and a
+      -- token Nether Traitor sees the deaths up to the check that ends it:
+      -- data/scenarios/leaves-trigger's cr-111-7-*, cr-704-5e-*, cr-702-55a-a-*
+      -- and cr-603-10a-a-token-* prove it. In exile a regression fence: no board
+      -- in the suite gives a token a trigger that functions there.
+      ceased zone = Map.unions (fmap (recordedIn zone) (filter (\oid -> Maybe.isNothing (Game.lookupObject oid gs)) (Set.toAscList (foldMap (arrivalsIn zone) groups))))
+      ceasedAt zone =
+        let gone = ceased zone
+            standsIn board oid = maybe False ((== zone) . Object.zone) (Game.lookupObject oid board)
+            at group =
+              let after = Match.gameAfter group gs
+                  before = Map.findWithDefault after group (Snapshots.boardBeforeEvent (GameState.snapshots gs))
+               in Map.filter (not . Foldable.null . snd) (Map.mapWithKey (\oid -> fmap (filter (\(condition, _) -> standsIn (if looksBack condition then before else after) oid))) gone)
+         in fmap (at . LoggedEvent.group . NonEmpty.head) groups
       -- CR 603.10a on the ARRIVAL side: a look-back condition is checked against
       -- "the appearance of objects immediately prior to the event", when a card
       -- the event's OWN group put into a graveyard was not there yet. So such a
@@ -2173,14 +2195,23 @@ eventTriggersGiven scope standing events gs =
       -- into your graveyard at the same time, Nether Traitor's ability won't
       -- trigger". Parun.ZoneTriggerSpec's "CR 603.10a a Kami of Mourning grant
       -- does not see the death that buried its own card" proves it.
-      arrivedSame = fmap arrivalsIn groups
+      arrivedSame zone = fmap (arrivalsIn zone) groups
       notYetThere arrived =
         Map.filter (not . Foldable.null . snd) . Map.mapWithKey (\oid entry -> if Set.member oid arrived then fmap (filter (not . looksBack . fst)) entry else entry)
-      -- The graveyard each group's events are checked against: the live read,
-      -- plus what departed later or looks back at its own departure, less what
-      -- arrived later, and less the look-back conditions of what arrived in
-      -- this very group.
-      graveyardAt = List.zipWith4 (\same later arrived here -> notYetThere here (Map.withoutKeys (Map.unions [inGraveyards, later, same]) arrived)) leftGraveyardSame leftGraveyardLater arrivedLater arrivedSame
+      -- The graveyards, or exile, each group's events are checked against: the
+      -- live read, plus what departed later, looks back at its own departure or
+      -- ceased to exist, less what arrived later, and less the look-back
+      -- conditions of what arrived in this very group.
+      zoneAt zone live =
+        List.zipWith5
+          (\same later gone arrived here -> notYetThere here (Map.withoutKeys (Map.unions [restrict live, later, same, gone]) arrived))
+          (leftSame zone)
+          (leftLater zone)
+          (ceasedAt zone)
+          (arrivedLater zone)
+          (arrivedSame zone)
+      graveyardAt = zoneAt Zone.Graveyard (standingGraveyards standing)
+      exileAt = zoneAt Zone.Exile (standingExile standing)
       -- CR 603.10a, the other half of that rule: for a LOOK-BACK condition the
       -- board that matters is "the appearance of objects immediately prior to the
       -- event", on which every permanent this same event removed was still
@@ -2235,16 +2266,16 @@ eventTriggersGiven scope standing events gs =
                       Nothing -> Map.empty
                       Just lk -> offered (LastKnown.owner lk) (LastKnown.zone lk) (LastKnown.characteristics lk)
         _ -> Map.empty
-      -- A card this event took OUT of a graveyard, recovered from CR 608.2h last
-      -- known information: the graveyard twin of `leftBattlefield`, and what
-      -- `leftGraveyardLater` above offers to the batch's earlier events. Corpse
+      -- A card this event took OUT of a graveyard, or of exile, recovered from CR
+      -- 608.2h last known information: the twin of `leftBattlefield`, and what
+      -- `leftLater` above offers to the batch's earlier events. Corpse
       -- Churn milling Narcomoeba and returning it in one resolution is the board
       -- for a card the batch itself put there, in Parun.ZoneTriggerSpec's
       -- `graveyardTriggerSpec`.
       --
-      -- Keyed by `ZoneChange.departed`, the graveyard incarnation: the id
+      -- Keyed by `ZoneChange.departed`, the incarnation in that zone: the id
       -- `ZoneChange.object` named when it ARRIVED, which is the id `arrivedLater`
-      -- subtracts, the id `inGraveyards` would have offered, and the one
+      -- subtracts, the id the live read would have offered, and the one
       -- `matchesTriggerGiven` compares against for a Self PutIntoZone.
       -- The two ids coincide by construction, and that is the hinge of this source.
       --
@@ -2253,24 +2284,23 @@ eventTriggersGiven scope standing events gs =
       -- granted ability is seen here -- Oglor, Devoted Assistant's perpetual
       -- leaves-your-graveyard trigger, for a card that has already left, and
       -- Parun.ZoneTriggerSpec's "CR 603.10a Oglor's perpetual grant fires as the
-      -- milled card leaves the graveyard" proves it. Not `abilitiesOf` either,
-      -- and not `graveyardTriggeredAbilitiesOf`, which `inGraveyards` does consult:
-      -- both abilities on that roster -- CR 702.59a's recover and CR 702.55a's
-      -- haunt on an instant or sorcery -- move the card they are on, and an id
-      -- this source answers for has already left the graveyard and ceased, so
-      -- either would have nothing to move. Rule 310 mints nothing that functions
-      -- from a graveyard.
+      -- milled card leaves the graveyard" proves it. The KEYWORD-MINTED abilities
+      -- join them unfiltered, as in `standingOf`: haunt still targets and recover
+      -- still asks for its payment with no card left to move.
+      -- data/scenarios/leaves-trigger's cr-702-59a-grim-harvest-delved-* proves
+      -- it for recover.
       --
       -- The controller is `LastKnown.controller`, which for a graveyard card is
-      -- the OWNER and so agrees with `inGraveyards` -- CR 113.8's second clause,
-      -- CR 108.4 giving a card in a graveyard no controller. Not asserted by the
+      -- the OWNER and so agrees with `standingOf` -- CR 113.8's second clause,
+      -- CR 108.4 giving a card in a graveyard or exile no controller. Not asserted
+      -- by the
       -- read but true of the write: `changeZoneAttaching` computes it as
       -- Projection.controllerOf, which bottoms out at Object.enteredUnder and then
       -- the owner, and only a CR 613.1b layer-2 effect could move it -- those
       -- reach permanents (CR 110.2), never a card in a graveyard.
       --
-      -- `functionsIn Zone.Graveyard` is CR 113.6k's own gate, as it is for
-      -- `inGraveyards` and not for `leftBattlefield`: without it a departed Doomed
+      -- `functionsIn` is CR 113.6k's own gate, as it is for `standingOf` and
+      -- not for `leftBattlefield`: without it a departed Doomed
       -- Traveler would be offered its dies trigger from a graveyard, and a
       -- "whenever another creature dies" watcher would be offered ITS trigger for
       -- the very move that buried it -- CR 400.7 having minted a fresh id, the
@@ -2281,18 +2311,27 @@ eventTriggersGiven scope standing events gs =
       -- removing this filter hands her controller an experience counter for her
       -- own death.
       --
-      -- Disjoint from `inGraveyards` by construction, not by Map.union's bias: an
+      -- Disjoint from the live read by construction, not by Map.union's bias: an
       -- id in `lastKnown` is one the same write deleted from GameState.objects,
-      -- and CR 400.7 mints a fresh id per move, so `graveyardCandidate` drops it.
-      leftGraveyard event = case movedOf event of
-        Just zc
-          | ZoneChange.from zc == Zone.Graveyard && Game.leftOrigin zc ->
-              case Map.lookup (ZoneChange.departed zc) (Snapshots.lastKnown (GameState.snapshots gs)) of
-                Nothing -> Map.empty
-                Just lk ->
-                  case Maybe.mapMaybe (functionsIn (PC.subtypes (LastKnown.characteristics lk)) (PC.delayedAbilities (LastKnown.characteristics lk)) Zone.Graveyard) (PC.triggeredAbilities (LastKnown.characteristics lk)) of
+      -- and CR 400.7 mints a fresh id per move, so `standingOf` drops it.
+      --
+      -- Unprinted: a card exiled face down (CR 406.3a) whose own ability would
+      -- trigger there; its record is filed face up and would be offered.
+      leftZone zone event = case movedOf event of
+        Just zc | ZoneChange.from zc == zone && Game.leftOrigin zc -> recordedIn zone (ZoneChange.departed zc)
+        _ -> Map.empty
+      -- The abilities functioning in `zone` of an object that ceased there.
+      recordedIn zone oid = case Map.lookup oid (Snapshots.lastKnown (GameState.snapshots gs)) of
+        Just lk
+          | LastKnown.zone lk == zone ->
+              let pc = LastKnown.characteristics lk
+                  minted = case zone of
+                    Zone.Graveyard -> Keyword.graveyardTriggeredAbilitiesOf (PC.cardTypes pc) (Map.keysSet (PC.keywords pc))
+                    Zone.Exile -> Keyword.exileTriggeredAbilitiesOf (PC.keywords pc)
+                    _ -> []
+               in case Maybe.mapMaybe (functionsIn (PC.subtypes pc) (PC.delayedAbilities pc) zone) (PC.triggeredAbilities pc) <> fmap whole minted of
                     [] -> Map.empty
-                    abilities -> Map.singleton (ZoneChange.departed zc) (LastKnown.controller lk, abilities)
+                    abilities -> Map.singleton oid (LastKnown.controller lk, abilities)
         _ -> Map.empty
       -- CR 702.35a's SECOND ability, for the card its first ability exiled:
       -- minted off the madness ability the discard RECORDED as applied
@@ -2784,19 +2823,19 @@ eventTriggersGiven scope standing events gs =
       -- no other. `revealedInHand` and `spellCast` overlap `inStatedZones`, which
       -- comes last so the bias hands them the id: each offers the stated
       -- abilities the scan would, plus its keyword-minted ones.
-      candidates onBattlefield inCommand logged later same graveyard = let event = LoggedEvent.event logged in Map.toAscList (restrict (Map.unions [lookedBackAt onBattlefield logged, onBattlefield, leftBattlefield event, later, same, walkedAwayFrom logged, chaosEnsuedOn logged, spellCast event, revealedInHand event, graveyard, inCommand, Map.unionWith (\(c, a) (_, b) -> (c, a <> b)) inExile (exiledForMadness event), discardedCard event, inStatedZones]))
-      scanOne board arrived inCommand later same graveyard logged = Foldable.concatMap (forOne board arrived logged) (candidates (onBattlefieldOf (restrict board)) inCommand logged later same graveyard)
+      candidates onBattlefield inCommand logged later same graveyard inExile = let event = LoggedEvent.event logged in Map.toAscList (restrict (Map.unions [lookedBackAt onBattlefield logged, onBattlefield, leftBattlefield event, later, same, walkedAwayFrom logged, chaosEnsuedOn logged, spellCast event, revealedInHand event, graveyard, inCommand, Map.unionWith (\(c, a) (_, b) -> (c, a <> b)) inExile (exiledForMadness event), discardedCard event, inStatedZones]))
+      scanOne board arrived inCommand later same graveyard inExile logged = Foldable.concatMap (forOne board arrived logged) (candidates (onBattlefieldOf (restrict board)) inCommand logged later same graveyard inExile)
       -- The battlefield reading is per GROUP and so is hoisted out of the block:
       -- every event in one group happened at the same time, so they share it. A
       -- group with no events cannot occur, which `eventGroups` states in the type.
       -- A group no trigger condition can read (Match.anyTriggerReads, which
       -- every `fires` passes through) triggers nothing, so it is skipped before
       -- the candidates force its whole-board sample; see #11568.
-      scanBlock block later same graveyard =
+      scanBlock block later same graveyard inExile =
         if Foldable.any (Match.anyTriggerReads . LoggedEvent.event) block
-          then let group = LoggedEvent.group (NonEmpty.head block) in oncePerBatch fst (Foldable.concatMap (scanOne (battlefieldAt group gs) (arrivalsOnBattlefieldIn block) (commandAt group) later same graveyard) block)
+          then let group = LoggedEvent.group (NonEmpty.head block) in oncePerBatch fst (Foldable.concatMap (scanOne (battlefieldAt group gs) (arrivalsOnBattlefieldIn block) (commandAt group) later same graveyard inExile) block)
           else []
-   in Foldable.concat (List.zipWith4 scanBlock groups laterGroups sameGroup graveyardAt)
+   in Foldable.concat (List.zipWith5 scanBlock groups laterGroups sameGroup graveyardAt exileAt)
 
 -- CR 603.2c's FIRST sentence, applied to ONE event group's matches: a
 -- batch-scoped condition's trigger event is the whole group, which occurs once
@@ -3471,7 +3510,7 @@ zonesTriggeredFrom cond =
           ActingPermanent.Matching _ -> battlefield
         -- CR 113.6k: a card leaving a graveyard is in one until it leaves, so the
         -- zone it leaves is the one a Self subject can trigger from.
-        -- eventTriggersGiven's `leftGraveyardSame` is what serves it, the departure
+        -- eventTriggersGiven's `leftSame` is what serves it, the departure
         -- being its own event. A Matching card takes CR 113.6's default: Kishla
         -- Skimmer watches its controller's graveyard from the battlefield.
         TriggerCondition.LeavesZone t -> case LeavesZoneTrigger.card t of

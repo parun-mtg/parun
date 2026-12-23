@@ -294,7 +294,7 @@ gathered gs = fst (fst (S.runPureWith S.identityAnswer gs (Event.gatherTriggers 
 --
 -- The two Narcomoeba proving pairs, Tome Scour's live boundary scan and Corpse
 -- Churn's CR 608.2h last known information (Event.eventTriggers'
--- `leftGraveyard`), are the scenarios under data/scenarios/zone-trigger/.
+-- `leftZone`), are the scenarios under data/scenarios/zone-trigger/.
 --
 -- The Narcomoeba negatives (from a hand, from the battlefield, another card
 -- milled beside it) and Bloodghast's haste are scenarios there too.
