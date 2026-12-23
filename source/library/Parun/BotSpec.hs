@@ -250,7 +250,8 @@ spec s registry = Spec.describe s "Bot" $ do
     Spec.assertEqWith s "and the Elves' 1 as 1 of it" (snd (run plain plainAttackers 1)) [Map.singleton (Recipient.ToCreature plainGuard) 1, Map.empty]
 
   -- CR 601.2d: 4 among three targets, each at least 1, is three ways; CR
-  -- 115.7f's fixed parts 1 and 3 between two targets are two.
+  -- 115.7f's fixed parts 1 and 3 between two targets are two; up to 3 between
+  -- two is three.
   Spec.it s "divides among targets every legal way and no other" $ do
     let first = Recipient.ToCreature (ObjectId.MkObjectId 8)
         second = Recipient.ToCreature (ObjectId.MkObjectId 9)
@@ -259,6 +260,8 @@ spec s registry = Spec.describe s "Bot" $ do
         ways parts targets = Set.fromList (fmap (Map.fromList . zip targets) parts)
     Spec.assertEqWith s "totals" (drawn (Prompt.ChooseDivision decider S.alice oid (Dividing.Total 4) (first :| [second, player]))) (ways [[2, 1, 1], [1, 2, 1], [1, 1, 2]] [first, second, player])
     Spec.assertEqWith s "parts" (drawn (Prompt.ChooseDivision decider S.alice oid (Dividing.Parts (1 :| [3])) (first :| [second]))) (ways [[1, 3], [3, 1]] [first, second])
+    Spec.assertEqWith s "up to a total" (drawn (Prompt.ChooseDivision decider S.alice oid (Dividing.UpTo 3) (first :| [second]))) (ways [[1, 1], [1, 2], [2, 1]] [first, second])
+    Spec.assertEqWith s "up to a total, one target" (drawn (Prompt.ChooseDivision decider S.alice oid (Dividing.UpTo 3) (first :| []))) (ways [[1], [2], [3]] [first])
 
   Spec.it s "pays or declines what a resolving spell offers" $ do
     let offer = PayOffer.AtClause (ModeIndex.MkModeIndex 0) (ClauseIndex.MkClauseIndex 0)

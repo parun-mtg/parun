@@ -1976,6 +1976,10 @@ combatReplaySpec s =
           Spec.assertEqWith s "a split round trips" (Replay.decode p (Replay.encode p split)) (Just split)
           -- Discriminating: fails if it shares combat damage's response.
           Spec.assertEqWith s "and a combat damage transcript does not decode as one" (Replay.decode p (Response.AssignedCombatDamage split)) Nothing
+        Spec.it s "defaultAnswer divides all of an up-to total" $ do
+          let a = Recipient.ToCreature (ObjectId.MkObjectId 11)
+              b = Recipient.ToPlayer S.bob
+          Spec.assertEqWith s "one each and the rest first" (Replay.defaultAnswer (Prompt.ChooseDivision decider S.alice oid (Dividing.UpTo 4) (a :| [b]))) (Map.fromList [(a, 3), (b, 1)])
         -- CR 122.1 / 601.2h, where the payer divides by kind as well.
         Spec.it s "ChooseMixedCounterRemoval round-trips through the transcript" $ do
           let a = ObjectId.MkObjectId 11

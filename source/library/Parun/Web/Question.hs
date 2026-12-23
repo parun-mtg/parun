@@ -338,7 +338,7 @@ initial request =
         -- One to each target, the rest to the first (option n is n + 1).
         ("ChooseDivision", _)
           | Just targets <- Protocol.field "targets" offer >>= Protocol.arrayOf,
-            Just total <- Monad.mplus (Protocol.field "total" offer >>= Protocol.naturalOf) (fmap Foldable.sum (Protocol.field "parts" offer >>= Protocol.arrayOf >>= traverse Protocol.naturalOf)) ->
+            Just total <- Foldable.asum (fmap (\key -> Protocol.field key offer >>= Protocol.naturalOf) ["total", "most"] <> [fmap Foldable.sum (Protocol.field "parts" offer >>= Protocol.arrayOf >>= traverse Protocol.naturalOf)]) ->
               Set.fromList (fmap (\g -> (g, if g == 0 then Natural.minusSaturating total (Natural.length targets) else 0)) [0 .. Natural.length targets - 1])
         -- Each player keeps their own life total.
         ("ChooseRedistribution", _) -> Set.fromList (fmap (\g -> (g, g)) [0 .. maybe 0 Natural.length (Protocol.field "totals" offer >>= Protocol.arrayOf) - 1])
@@ -1193,11 +1193,14 @@ picker naming request =
             wanted <- min (Natural.length from) <$> (Protocol.field "count" offer >>= Protocol.naturalOf)
             pure $ MkPicker [cards (Text.pack "Choose up to " <> Wording.count wanted "card" <> Text.pack " to find") (zip from names) 0 wanted] (Right . R.Array . Foldable.concat) (\n -> Text.pack (if n == 0 then "Find nothing" else "Find"))
           -- CR 601.2d: an amount of at least one per target, adding up to the
-          -- total, or using exactly the parts given.
+          -- total, or to no more than the most, or using exactly the parts
+          -- given.
           "ChooseDivision" -> do
             targets <- Protocol.field "targets" offer >>= Protocol.arrayOf
             let parts = Protocol.field "parts" offer >>= Protocol.arrayOf >>= traverse Protocol.naturalOf
-            total <- maybe (Protocol.field "total" offer >>= Protocol.naturalOf) (Just . Foldable.sum) parts
+                most' = Protocol.field "most" offer >>= Protocol.naturalOf
+                fits given = maybe (given ==) (const (given <=)) most'
+            total <- Foldable.asum [fmap Foldable.sum parts, most', Protocol.field "total" offer >>= Protocol.naturalOf]
             let self = foldMap (Offer.objectName shown) (Protocol.field "source" offer)
             pure $
               MkPicker
@@ -1206,9 +1209,9 @@ picker naming request =
                     let given = do
                           [R.Number n] <- chosen
                           pure n
-                     in if Foldable.sum given == toInteger total && Foldable.all (\ps -> List.sort given == List.sort (fmap toInteger ps)) parts
+                     in if fits (Foldable.sum given) (toInteger total) && Foldable.all (\ps -> List.sort given == List.sort (fmap toInteger ps)) parts
                           then Right (R.Array (fmap (\(target, n) -> R.Array [target, R.Number n]) (zip targets given)))
-                          else Left (Text.pack "Divide " <> self <> Text.pack ("'s " <> show total <> " so it adds up" <> maybe "" (\ps -> ", using exactly " <> unwords (fmap show ps)) parts <> "."))
+                          else Left (Text.pack (if Maybe.isJust most' then "Divide at most " else "Divide ") <> self <> Text.pack ("'s " <> show total <> (if Maybe.isJust most' then "" else " so it adds up") <> maybe "" (\ps -> ", using exactly " <> unwords (fmap show ps)) parts <> "."))
                 )
                 (const (Text.pack "Divide"))
           -- Reverse the Sands: for each player, the player whose life total they take.
@@ -1759,7 +1762,7 @@ form naming request texts picked focused typed =
                   for' = if Text.null self then Text.empty else Text.pack " for " <> self
                   title' = case kind of
                     "AssignCombatDamage" -> Text.pack "Divide the combat damage."
-                    "ChooseDivision" -> Text.pack "Divide among the targets of " <> self <> Text.pack ", at least 1 each" <> foldMap (\n -> Text.pack (" (" <> show n <> " in all)")) (Protocol.field "total" offer >>= Protocol.naturalOf) <> Text.pack "."
+                    "ChooseDivision" -> Text.pack "Divide among the targets of " <> self <> Text.pack ", at least 1 each" <> foldMap (\n -> Text.pack (" (" <> show n <> " in all)")) (Protocol.field "total" offer >>= Protocol.naturalOf) <> foldMap (\n -> Text.pack (" (up to " <> show n <> " in all)")) (Protocol.field "most" offer >>= Protocol.naturalOf) <> Text.pack "."
                     "ChooseRedistribution" -> Text.pack "Redistribute the life totals."
                     "DividePiles" -> Text.pack "Divide the creatures into piles."
                     "ChooseWordSwap" -> Text.pack "Choose the words " <> self <> Text.pack " swaps."
