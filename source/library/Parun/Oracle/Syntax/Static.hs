@@ -356,7 +356,7 @@ becoming number =
           Grammar.embed
             (\m -> Modification.ChosenSubtype ChoiceOrdinal.First m family)
             (\m -> case m of Modification.ChosenSubtype _ how _ -> Just how; _ -> Nothing)
-            (Grammar.choice [Grammar.before "the chosen type" (mode "types"), Grammar.heard (Grammar.before "the chosen creature type" (mode "types"))])
+            (Grammar.choice (Grammar.before "the chosen type" (mode "types") : (Monad.guard (family == SubtypeFamily.CreatureType) *> [Grammar.before "the chosen creature type" (mode "types")])))
    in Grammar.choice
         ( Noun.having
             (Set.member Scope.Color)

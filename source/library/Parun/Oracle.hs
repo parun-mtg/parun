@@ -357,7 +357,9 @@ described face =
       legible = not (qualified face) && not (Foldable.any (Foldable.null . snd) heard)
       worded a = Monad.guard (legible || Foldable.any (Foldable.elem a . snd) heard) *> wording a
       -- A rule a sentence says beside another thing is no sentence of its own.
-      alone a = Monad.guard (Foldable.null heard || Foldable.any (Foldable.elem a . snd) heard) *> wording a
+      alone a = (Monad.guard (Foldable.null heard) *> wording a) <> said a
+      -- What the grammar reads in the face's own text.
+      said a = Monad.guard (Foldable.any (Foldable.elem a . snd) heard) *> wording a
       wording = fmap (Text.replace (Text.pack " \8226 ") (Text.pack "\n\8226 ")) . Ability.render self (scopeOf face)
       -- An ability word means nothing (CR 207.2c), so what it heads is the
       -- stamped text's to say.
@@ -409,7 +411,7 @@ described face =
         <> each DefiningPowerToughness (headed . Continuous.defining context (Face.power face) (Face.toughness face)) (Maybe.maybeToList (Face.characteristicPT face))
         <> each DefiningColors (colorDefining self) (Maybe.maybeToList (Face.characteristicColors face))
         <> grouped Static (filter (\y -> Foldable.notElem y statics) (Face.staticAbilities face), filter (\y -> Foldable.notElem y combat) (Face.combatRestrictions face)) joint
-        <> each Static (also (Continuous.static context attached (Face.enchant face)) (\s -> alone (Ability.Static mempty {Static.changes = [s]}))) (filter (\y -> Foldable.notElem y domain) statics)
+        <> each Static (also (Continuous.static context attached (Face.enchant face)) (\s -> said (Ability.Static mempty {Static.changes = [s]}))) (filter (\y -> Foldable.notElem y domain) statics)
         <> grouped Static domain (Monad.guard (not (Foldable.null domain)) *> [[domainSentence]])
         <> each Static selfCost (Face.costReductions face)
         <> entries
