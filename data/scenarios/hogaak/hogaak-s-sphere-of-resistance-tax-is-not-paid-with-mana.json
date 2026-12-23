@@ -1,0 +1,115 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Grizzly Bears",
+            "label": "bears",
+            "ready": true
+          },
+          {
+            "card": "Walking Corpse",
+            "label": "corpse",
+            "ready": true
+          },
+          {
+            "card": "Sphere of Resistance",
+            "label": "sphere"
+          },
+          {
+            "card": "Forest",
+            "label": "forest"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Goblin Piker",
+            "label": "g1"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "g2"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "g3"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "g4"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "g5"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Hogaak, Arisen Necropolis",
+            "label": "hogaak"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Hogaak taxed by Sphere of Resistance is not cast with five cards to delve and a Forest",
+  "note": "The five cards and two creatures pay the printed cost; the Forest's mana cannot pay the Sphere's {1}. The -delves-a-sixth-card file has a sixth card in the Forest's place.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $forest"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "Cast": {
+          "object": "$hogaak"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Hogaak, Arisen Necropolis",
+          "count": 1,
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Tapped": {
+          "object": "$forest",
+          "tapped": false
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

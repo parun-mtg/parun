@@ -46,4 +46,10 @@ spec s = Spec.describe s "Parun.Codec.ManaSpecification" $ do
       ManaSpecification.codec
       (ManaSpecification.ProducedBy (Set.fromList [ProductionTag.Subtype Subtype.Treasure, ProductionTag.Supertype Supertype.Basic]))
       " {\"type\":\"ProducedBy\",\"value\":[{\"Supertype\":\"Basic\"},{\"Subtype\":\"Treasure\"}]} "
+  Spec.it s "NoMana" $
+    Common.assertCodec
+      s
+      ManaSpecification.codec
+      ManaSpecification.NoMana
+      " {\"type\":\"NoMana\"} "
   Spec.it s "has a schema" $ Common.assertHasSchema s ManaSpecification.codec

@@ -1586,6 +1586,10 @@ subjectAllows subject unit =
 narrowsNothing :: ManaNarrowing.ManaNarrowing -> Bool
 narrowsNothing narrowing = Maybe.isNothing (ManaNarrowing.types narrowing) && Set.null (ManaNarrowing.tags narrowing)
 
+-- Does this narrowing admit no mana whatever (ManaSpecification.NoMana)?
+admitsNothing :: ManaNarrowing.ManaNarrowing -> Bool
+admitsNothing = maybe False Set.null . ManaNarrowing.types
+
 -- The mana a subject's own spend rule narrows its payment to.
 narrowingOf :: PaymentSubject.PaymentSubject -> ManaNarrowing.ManaNarrowing
 narrowingOf subject = case subject of

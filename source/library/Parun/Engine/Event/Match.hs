@@ -3174,10 +3174,12 @@ producedSpecified gs bearer specified produced = case specified of
   -- data/scenarios/ultima-origin-of-oblivion/ prove it for colorless.
   ManaSpecification.OfType manaType -> Set.member manaType produced
   -- Unprinted: a mana trigger narrowed to mana a kind of source produced would
-  -- read the producer's production tags, which the event does not carry. The
-  -- lint "no card narrows a mana trigger or an activation to mana a kind of
-  -- source produced" (Parun.FilterPositionLintSpec) keeps it out of card data.
+  -- read the producer's production tags, which the event does not carry, and one
+  -- narrowed to no mana would never fire. The lint "no card narrows a mana
+  -- trigger or an activation to mana a kind of source produced, or to none"
+  -- (Parun.FilterPositionLintSpec) keeps both out of card data.
   ManaSpecification.ProducedBy _ -> False
+  ManaSpecification.NoMana -> False
 
 -- CR 609.1: whether a CausedBy condition admits `cause` -- its controller
 -- related as stated to CR 109.5's "you", under a sourceKeyword an ability of

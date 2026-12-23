@@ -5749,7 +5749,9 @@ castProposed perform offerSpending pid oid sid printedFace castFrom preparedFor 
                               follows g = Maybe.isJust assist || Cost.substitutesOffered substituting pid sid paidCost g
                               -- The spell's keywords on the board each is asked on,
                               -- which a mana ability in CR 601.2g's window may change.
-                              substituting components named p o g = Cost.manaSubstitutions (Cost.asSpellProjected p o g) components named p o g
+                              substituting components named p o g =
+                                Cost.withoutSpending (PaymentSubject.Casting sid chosenNarrowing) named p o paidCost {Cost.Type.components = components} g
+                                  . Cost.manaSubstitutions (Cost.asSpellProjected p o g) components named p o g
                           (payment, substitutedBindings, manaPayment) <- Cost.paySubstituting (const False) perform before (foldMap (pure . snd) assist) PaymentMoment.OutsideResolution (PaymentSubject.Casting sid chosenNarrowing) (Just sid) announcedSpending pid sid assisting follows paidCost
                           case payment of
                             -- CR 601.2h: the payment failed, so the cast is illegal
