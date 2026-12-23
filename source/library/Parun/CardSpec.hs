@@ -7803,6 +7803,31 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "no card writes either" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any (Foldable.any offends . loopsOf . surveyedResolutionEffects) . snd) pool)) []
     Spec.assertEqWith s "a doctored Possessed Portal offered to every opponent is caught" (fmap (offends . opponents) printed) [True]
     Spec.assertEqWith s "and one with a body for paying, one member at a time" (fmap (offends . branching) printed) [True]
+  -- Parun.Engine.Resolve.Common.poolFor makes a pass's damage, losses and counters
+  -- happen together, so what one member's part did is not known as its body
+  -- runs. A loop over numbers has no pool for damage.
+  Spec.it s "CR 608.2f no loop tallies what its members do together" $ do
+    ps <- S.allPrintings s corpus
+    brawl <- S.printingOf s registry "Alpha Brawl"
+    let bodyOf face =
+          Foldable.concatMap
+            ( \effect -> case effect of
+                Effect.ForEach loop | not (ForEach.individually loop) -> fmap ((,) False) (Foldable.toList (Children.loopBodies loop))
+                Effect.ForEachNumber loop | not (ForEachNumber.individually loop) -> fmap ((,) True) (Foldable.toList (ForEachNumber.body loop))
+                _ -> []
+            )
+            (cardResolutionEffects face)
+        unpooled numbered effect = case effect of
+          Effect.DealDamage {} -> numbered || Maybe.isNothing (Resolve.Common.poolFor effect)
+          Effect.LoseLife {} -> Maybe.isNothing (Resolve.Common.poolFor effect)
+          Effect.PutCounters put -> Maybe.isJust (PutCounters.totalAtMost put)
+          _ -> False
+        offends (numbered, effect) = Foldable.any (unpooled numbered) (effectWithNested effect)
+        printed = bodyOf (S.combinedFace brawl)
+        tallied (numbered, effect) = (numbered, case effect of Effect.DealDamage damage -> Effect.DealDamage damage {DealDamage.tally = Just (SlotName.MkSlotName (Text.pack "dealt"))}; _ -> effect)
+    Spec.assertEqWith s "no card writes one" (fmap (S.nameOf . Printing.card) (filter (anyFace (Foldable.any offends . bodyOf) . Printing.card) ps)) []
+    Spec.assertEqWith s "a doctored Alpha Brawl counting its damage is caught" (fmap (offends . tallied) printed) [True, True]
+    Spec.assertEqWith s "and one dealing it once for each number" (fmap (\(_, effect) -> offends (True, effect)) printed) [True, True]
   -- CR 101.4 / 608.2e: a loop over several players makes each choice for every
   -- member before it acts, but only a choice that is an instruction of its own
   -- (Parun.Engine.Children.choosesOnly). One made inside the action is made as

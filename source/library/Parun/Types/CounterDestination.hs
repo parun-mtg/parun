@@ -14,7 +14,9 @@ import qualified Parun.Types.Zone as Zone
 --
 -- `only` narrows which countered spells it applies to -- Desertion's "if an
 -- artifact or creature spell is countered this way" -- and is read off the
--- spell on the stack; absent, it applies to every countered spell.
+-- spell on the stack; absent, it applies to every countered spell, a copy
+-- included (CR 707.10). Desertion's and Hinder's "that card" is
+-- Parun.Types.Filter.IsCard here (CR 108.2).
 --
 -- `slot` binds the cards the countering put into `zone`, as a group, for a
 -- later effect of the same resolution to name -- Delay's "exile it with three

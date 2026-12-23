@@ -12,7 +12,7 @@
           "condition": {
             "type": "Compares",
             "value": {
-              "comparison": "Exactly",
+              "comparison": "AtLeast",
               "measured": {
                 "type": "Count",
                 "value": {
@@ -20,40 +20,42 @@
                     "type": "Members"
                   },
                   "filter": {
-                    "type": "And",
-                    "value": [
-                      {
-                        "type": "HasCardType",
-                        "value": "Land"
-                      },
-                      {
-                        "type": "HasSupertype",
-                        "value": "Basic"
-                      },
-                      {
-                        "type": "HeldBy",
-                        "value": {
-                          "holder": "Controller",
-                          "relation": "Opponent"
+                    "type": "Not",
+                    "value": {
+                      "type": "Controls",
+                      "value": {
+                        "filter": {
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "HasCardType",
+                              "value": "Land"
+                            },
+                            {
+                              "type": "HasSupertype",
+                              "value": "Basic"
+                            }
+                          ]
+                        },
+                        "margin": {
+                          "type": "AtLeast",
+                          "value": 1
                         }
                       }
-                    ]
+                    }
                   },
                   "scope": {
-                    "type": "InZone",
+                    "type": "OverPlayers",
                     "value": {
-                      "player": {
-                        "type": "Relative",
-                        "value": "AnyPlayer"
-                      },
-                      "zone": "Battlefield"
+                      "type": "Relative",
+                      "value": "Opponent"
                     }
                   }
                 }
               },
               "threshold": {
                 "type": "Literal",
-                "value": 0
+                "value": 1
               }
             }
           },

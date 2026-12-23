@@ -1842,7 +1842,7 @@ affectsCandidate frame grants peers source oid a view onBattlefield inReach gs =
 -- source's controller, and CR 607.2d's link puts the SOURCE's choices beside it
 -- (SourceContext.sourceContext), since the ability that chose and the affected
 -- clause that reads the choice are printed on the one permanent. Read off the
--- OBJECT and not its card: Object.chosenColors is per-incarnation, and CR 707.6
+-- OBJECT and not its card: ObjectChoices.colors is per-incarnation, and CR 707.6
 -- leaves a copy to make its own choice, so two permanents of the one printing
 -- answer differently.
 --
@@ -5798,7 +5798,7 @@ filterReadsPeers f = case f of
   -- Parun.Engine.Resolve.Slots.effectContext -- no peer projection is read here.
   Filter.Type.ControllerRelatesToBound {} -> False
   Filter.Type.HasChosenName {} -> False
-  -- The source's chosen colour arrives on the Context, read off Object.chosenColors
+  -- The source's chosen colour arrives on the Context, read off ObjectChoices.colors
   -- rather than off a projection; the candidate's own colours come from its
   -- partial, so no PEER is projected, but for an anchor's, as Shares reads it.
   Filter.Type.HasChosenColor anchor -> Foldable.any anchorReadsPeers anchor

@@ -10,8 +10,6 @@ import qualified Parun.Codec.AloneAmong as AloneAmong
 import qualified Parun.Codec.AttackTarget as AttackTarget
 import qualified Parun.Codec.Binding as Binding
 import qualified Parun.Codec.CardName as CardName
-import qualified Parun.Codec.CardType as CardType
-import qualified Parun.Codec.Color as Color
 import qualified Parun.Codec.Condition as Condition
 import qualified Parun.Codec.ControlClock as ControlClock
 import qualified Parun.Codec.CounterKind as CounterKind
@@ -22,9 +20,9 @@ import qualified Parun.Codec.Mana as Mana
 import qualified Parun.Codec.ManaType as ManaType
 import qualified Parun.Codec.ModeIndex as ModeIndex
 import qualified Parun.Codec.Object as Object
+import qualified Parun.Codec.ObjectChoices as ObjectChoices
 import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.ObjectSnapshot as ObjectSnapshot
-import qualified Parun.Codec.PlayerChoice as PlayerChoice
 import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.Codec.PrintingId as PrintingId
 import qualified Parun.Codec.ProjectedCharacteristics as ProjectedCharacteristics
@@ -32,7 +30,6 @@ import qualified Parun.Codec.Recipient as Recipient
 import qualified Parun.Codec.Source as Source
 import qualified Parun.Codec.StackedAbility as StackedAbility
 import qualified Parun.Codec.StickerPlacement as StickerPlacement
-import qualified Parun.Codec.Subtype as Subtype
 import qualified Parun.Codec.Zone as Zone
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -60,15 +57,7 @@ codec =
       <*> Fields.defaulted "face" Nothing (Common.maybe CardName.codec) LastKnown.face
       <*> Fields.required "attached" (Common.naturalMap ObjectId.codec ObjectSnapshot.codec) LastKnown.attached
       <*> Fields.defaulted "host" Nothing (Common.maybe Recipient.codec) LastKnown.host
-      <*> Fields.required "chosenNames" (Common.keyedList (Common.keyValue Acquisition.codec (Common.naturalMap PlayerId.codec (Common.set CardName.codec)))) LastKnown.chosenNames
-      <*> Fields.defaulted "chosenPlayers" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.keyedList (Common.keyValue PlayerChoice.codec PlayerId.codec)))) LastKnown.chosenPlayers
-      <*> Fields.defaulted "chosenColors" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.set Color.codec))) LastKnown.chosenColors
-      <*> Fields.defaulted "chosenColorless" Map.empty (Common.keySet Acquisition.codec) LastKnown.chosenColorless
-      <*> Fields.defaulted "chosenSubtype" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.nonEmpty Subtype.codec))) LastKnown.chosenSubtype
-      <*> Fields.defaulted "chosenCardType" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.nonEmpty CardType.codec))) LastKnown.chosenCardType
-      <*> Fields.defaulted "chosenNumber" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.nonEmpty Common.natural))) LastKnown.chosenNumber
-      <*> Fields.defaulted "chosenNumberBy" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.naturalMap PlayerId.codec Common.natural))) LastKnown.chosenNumberBy
-      <*> Fields.defaulted "chosenObjects" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.set ObjectId.codec))) LastKnown.chosenObjects
+      <*> Fields.contramap LastKnown.chosen (ObjectChoices.fieldsWith (Fields.required "chosenNames"))
       <*> Fields.defaulted "acquisition" Acquisition.Own Acquisition.codec LastKnown.acquisition
       <*> Fields.required "attacking" Common.boolean LastKnown.attacking
       <*> Fields.defaulted "attackingAlone" Set.empty (Common.set AloneAmong.codec) LastKnown.attackingAlone

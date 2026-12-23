@@ -153,6 +153,7 @@ import qualified Parun.Codec.CountIsSpec
 import qualified Parun.Codec.CountSpec
 import qualified Parun.Codec.CountedAgainstSpec
 import qualified Parun.Codec.CountedDiscardSpec
+import qualified Parun.Codec.CounterCauseSpec
 import qualified Parun.Codec.CounterChangeSpec
 import qualified Parun.Codec.CounterDestinationSpec
 import qualified Parun.Codec.CounterGroupingSpec
@@ -329,6 +330,7 @@ spec s = do
   Parun.Codec.CouldProduceSpec.spec s
   Parun.Codec.CountedDiscardSpec.spec s
   Parun.Codec.CounterabilitySpec.spec s
+  Parun.Codec.CounterCauseSpec.spec s
   Parun.Codec.CounterChangeSpec.spec s
   Parun.Codec.CounterDestinationSpec.spec s
   Parun.Codec.CounteredEndSpec.spec s

@@ -2,7 +2,6 @@
 
 module Parun.Types.LastKnown where
 
-import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -12,8 +11,6 @@ import qualified Parun.Types.AloneAmong as AloneAmong
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.Binding as Binding
 import qualified Parun.Types.CardName as CardName
-import qualified Parun.Types.CardType as CardType
-import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.ControlClock as ControlClock
 import qualified Parun.Types.CounterKind as CounterKind
@@ -23,9 +20,9 @@ import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ModeIndex as ModeIndex
+import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
-import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
@@ -34,7 +31,6 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Types.StickerPlacement as StickerPlacement
-import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Zone as Zone
 
 -- | CR 608.2h: what an object WAS, filed under the id it had while it existed.
@@ -160,48 +156,19 @@ data LastKnown = MkLastKnown
     --
     -- Nothing where it was attached to nothing.
     host :: !(Maybe Recipient.Recipient),
-    -- | CR 201.4: the card names that had been chosen for it -- the same
-    -- Object.chosenNames the live object carried. What CR 608.2h answers for an
-    -- ability whose source chose a name and then left the zone it was expected
-    -- to be in (Parun.Engine.SourceContext.choicesOf).
+    -- | CR 607.2d: the choices made for it -- the same Object.chosen the live
+    -- object carried. What CR 608.2h answers for an ability whose source chose
+    -- and then left the zone it was expected to be in
+    -- (Parun.Engine.SourceContext.choicesOf): a gift trigger whose permanent has
+    -- left (Parun.CastSpec's Scrapshooter killed in response), Stuffy Doll's
+    -- damage once the Doll is gone (Parun.EntryReplacementSpec), Pentarch Paladin
+    -- destroyed in response (Parun.TargetSpec), and a leave trigger of a bearer
+    -- that left beside the object it chose (CR 603.10a).
     --
-    -- Not a characteristic either -- CR 109.3's list has no chosen name -- and
-    -- not recoverable from `characteristics` or `copiable`, since choosing a name
-    -- changes nothing the projection folds. So it sits beside them for
-    -- `controller`'s reason.
-    chosenNames :: !(Map.Map Acquisition.Acquisition (Map.Map PlayerId.PlayerId (Set.Set CardName.CardName))),
-    -- | CR 614.1c / 702.174a: the players chosen for it -- the same
-    -- Object.chosenPlayers the live object carried. What CR 608.2h answers for a
-    -- gift trigger whose permanent has left (Parun.CastSpec's Scrapshooter killed
-    -- in response) and for Stuffy Doll's damage once the Doll is gone
-    -- (Parun.EntryReplacementSpec). Not a characteristic, for `chosenNames`'
-    -- reason.
-    chosenPlayers :: !(Map.Map Acquisition.Acquisition (Map.Map PlayerChoice.PlayerChoice PlayerId.PlayerId)),
-    -- | CR 614.1c / 607.2d: the colours chosen for it as it entered -- the same
-    -- Object.chosenColors the live object carried. What CR 608.2h answers for an
-    -- ability of the object asking for "the chosen color" once the object has
-    -- left (Pentarch Paladin destroyed in response, Parun.TargetSpec). Not a
-    -- characteristic, for `chosenNames`' reason.
-    chosenColors :: !(Map.Map Acquisition.Acquisition (Set.Set Color.Color)),
-    -- | Whether colorless was chosen instead, `chosenColors`'s sibling for
-    -- Object.chosenColorless.
-    chosenColorless :: !(Map.Map Acquisition.Acquisition ()),
-    -- | The subtypes chosen for it as it entered, `chosenColors`'s sibling for
-    -- Object.chosenSubtype.
-    chosenSubtype :: !(Map.Map Acquisition.Acquisition (NonEmpty.NonEmpty Subtype.Subtype)),
-    -- | The card types chosen for it, in the order chosen, `chosenColors`'s
-    -- sibling for Object.chosenCardType.
-    chosenCardType :: !(Map.Map Acquisition.Acquisition (NonEmpty.NonEmpty CardType.CardType)),
-    -- | The number last chosen for it, `chosenColors`'s sibling for
-    -- Object.chosenNumber.
-    chosenNumber :: !(Map.Map Acquisition.Acquisition (NonEmpty.NonEmpty Natural.Natural)),
-    -- | The word each player last chose for it, `chosenColors`'s sibling for
-    -- Object.chosenNumberBy.
-    chosenNumberBy :: !(Map.Map Acquisition.Acquisition (Map.Map PlayerId.PlayerId Natural.Natural)),
-    -- | The objects chosen for it, `chosenColors`'s sibling for
-    -- Object.chosenObjects: what a leave trigger of a bearer that left beside
-    -- the chosen object reads (CR 603.10a).
-    chosenObjects :: !(Map.Map Acquisition.Acquisition (Set.Set ObjectId.ObjectId)),
+    -- Not a characteristic (CR 109.3), and not recoverable from
+    -- `characteristics` or `copiable`, since a choice changes nothing the
+    -- projection folds. So it sits beside them for `controller`'s reason.
+    chosen :: !ObjectChoices.ObjectChoices,
     -- | CR 607.5: the acquisition of the abilities it had as it left --
     -- Game.acquisitionOf, for what a leave trigger refers to.
     acquisition :: !Acquisition.Acquisition,

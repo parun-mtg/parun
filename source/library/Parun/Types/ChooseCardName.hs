@@ -17,7 +17,7 @@ import qualified Parun.Types.SlotName as SlotName
 -- Conundrum Sphinx's. Parun.Types.Search carries two of these for the same
 -- reason: whose library is searched is a question the card asks, not a constant.
 --
--- Each chooser's name is kept under that player in Object.chosenNames, so "the
+-- Each chooser's name is kept under that player in ObjectChoices.names, so "the
 -- name THEY chose" reads its own chooser's (Filter.HasChosenName's NameChooser).
 --
 -- @among@ confines the offer to the names of the cards an earlier effect bound

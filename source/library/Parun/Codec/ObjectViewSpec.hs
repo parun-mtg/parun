@@ -22,6 +22,7 @@ import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ModeIndex as ModeIndex
+import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectLink as ObjectLink
 import qualified Parun.Types.ObjectView as ObjectView
@@ -88,8 +89,11 @@ spec s = Spec.describe s "Parun.Codec.ObjectView" $ do
       s
       ObjectView.codec
       ( hidden
-          { ObjectView.chosenSubtype = Map.singleton Acquisition.Own (NonEmpty.singleton Subtype.Merfolk),
-            ObjectView.chosenPlayers = Map.singleton Acquisition.Own (Map.singleton PlayerChoice.SecretChooser (PlayerId.MkPlayerId 0))
+          { ObjectView.chosen =
+              ObjectChoices.empty
+                { ObjectChoices.subtype = Map.singleton Acquisition.Own (NonEmpty.singleton Subtype.Merfolk),
+                  ObjectChoices.players = Map.singleton Acquisition.Own (Map.singleton PlayerChoice.SecretChooser (PlayerId.MkPlayerId 0))
+                }
           }
       )
       (CommonSpec.withMembers hiddenJson "\"chosenSubtype\":[{\"key\":{\"type\":\"Own\"},\"value\":[\"Merfolk\"]}],\"chosenPlayers\":[{\"key\":{\"type\":\"Own\"},\"value\":[{\"key\":{\"type\":\"SecretChooser\"},\"value\":0}]}]")
@@ -148,15 +152,7 @@ hidden =
       ObjectView.designations = Set.empty,
       ObjectView.onAdventure = False,
       ObjectView.ventureRoom = Nothing,
-      ObjectView.chosenColors = Map.empty,
-      ObjectView.chosenColorless = Map.empty,
-      ObjectView.chosenSubtype = Map.empty,
-      ObjectView.chosenCardType = Map.empty,
-      ObjectView.chosenNames = Map.empty,
-      ObjectView.chosenPlayers = Map.empty,
-      ObjectView.chosenNumber = Map.empty,
-      ObjectView.chosenNumberBy = Map.empty,
-      ObjectView.chosenObjects = Map.empty,
+      ObjectView.chosen = ObjectChoices.empty,
       ObjectView.commanderTax = Nothing
     }
 

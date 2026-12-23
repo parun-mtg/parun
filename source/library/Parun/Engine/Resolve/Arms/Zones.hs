@@ -100,6 +100,7 @@ import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.CopyChoice as CopyChoice
 import qualified Parun.Types.CountedAct as CountedAct
 import qualified Parun.Types.CountedDiscard as CountedDiscard
+import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.Departure as Departure.Type
 import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.Discover as Discover.Type
@@ -151,6 +152,7 @@ import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.LoopPick as LoopPick
+import qualified Parun.Types.LoopPool as LoopPool
 import qualified Parun.Types.MakeForetold as MakeForetold
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.MatchScope as MatchScope
@@ -1045,7 +1047,7 @@ grantPlayFromExile resolving source controller legal (GrantPlayFromExile.MkGrant
             _ -> gs
 
 -- CR 601.3 / 707.12: store a standing permission to cast one copy of the card
--- with each name this resolution chose (CR 201.4, Object.chosenNames on the
+-- with each name this resolution chose (CR 201.4, ObjectChoices.names on the
 -- source), its printing looked up in the Oracle card reference (CR 108.1). The
 -- copy is created outside the game, as CR 707.13's is, each time its holder
 -- has priority (Event.offerOutside), and a cast spends the row. A name the
@@ -1150,8 +1152,8 @@ healArm resolving source controller legal ref =
               Foldable.foldr (Map.adjust heal) (GameState.objects gs) (Slots.objectRefObjects legal resolving controller source gs ref)
           }
 
-forEach :: Settle.Settle -> (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe (Consequence.Consequence [(Recipient.Recipient, (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural), [Response.Response]))]) -> [Recipient.Recipient] -> PayGate.PayGate -> Game.Type.Game [(Recipient.Recipient, (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural), [Response.Response]))]) -> (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ForEach.ForEach (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
-forEach settle applyEffectWith loopOffers announce runSubgame resolving source controller legal chosen loop@(ForEach.MkForEach ref membership slot _ individually gate outcomes loopOrder) = do
+forEach :: Settle.Settle -> ([DamageEvent.DamageEvent] -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe (Consequence.Consequence [(Recipient.Recipient, (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural), [Response.Response]))]) -> [Recipient.Recipient] -> PayGate.PayGate -> Game.Type.Game [(Recipient.Recipient, (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural), [Response.Response]))]) -> (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ForEach.ForEach (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
+forEach settle deal applyEffectWith loopOffers announce runSubgame resolving source controller legal chosen loop@(ForEach.MkForEach ref membership slot _ individually gate outcomes loopOrder) = do
   -- CR 608.2f: WHICH members, swept ONCE from the pre-loop board and then fixed,
   -- so the body can neither shorten the batch nor add to it. Recipients rather
   -- than objects, since rule 608.2f is about "players and/or objects" and
@@ -1201,13 +1203,21 @@ forEach settle applyEffectWith loopOffers announce runSubgame resolving source c
       -- prove it. The gate's own read is a FENCE: no pool loop pairs a gate
       -- reading its member with a body that does not.
       --
+      -- Nor is it asked where no gate stands and the body only does what happens
+      -- for every member at once (Common.orderless): the rule's order is for an
+      -- action that can't be processed simultaneously. Solar Blaze's scenarios
+      -- prove it.
+      --
       -- Slots.slotsAreExhaustive is not consulted, as Engine.orderInert does:
       -- the one pool loop reading its member only where slotsOf misses it is
       -- Chancellor of the Annex's ArmDelayedTrigger, one delayed ability per
       -- opponent, each watching only its own, which no order changes.
       memberSlots = Set.insert slot (Set.insert Binding.chosenForOthers (Map.keysSet (Map.filter (Maybe.isJust . Binding.Type.perMember) (maybe Map.empty Object.bindings (Game.lookupObject resolving gs0)))))
       bodyList = Foldable.toList (Children.loopBodies loop)
+      atOnce = not individually && Maybe.isNothing gate && Foldable.all Common.orderless bodyList
       orderObservable =
+        not atOnce && bodyOrderObservable
+      bodyOrderObservable =
         not (Foldable.all (Set.disjoint memberSlots . Map.keysSet . Slots.payGateSlots) gate)
           || not (Set.null (foldMap Slots.boundSlots bodyList))
           || not (Set.disjoint memberSlots (Map.keysSet (Slots.sequenceSlots Set.empty bodyList)))
@@ -1427,7 +1437,7 @@ forEach settle applyEffectWith loopOffers announce runSubgame resolving source c
                           ((made', asked'), unentered) <- Event.enteringAtOnce settle Common.intoCombatAfterEntry (Common.onOneBoard settle effect (overMembers False (\member state' -> step member state' effect) chosen'))
                           State.modify' (Common.asOneControlEffect before)
                           pure (fmap (Common.withoutObjects unentered) made', asked')
-                    maybe (pure chosen') ((<* afterPass) . Event.simultaneously . Event.together . pass) action
+                    maybe (pure chosen') (\effect -> Common.dealingTogether deal effect (Event.simultaneously (Event.together (pass effect))) <* afterPass) action
                 )
                 state0
                 (Common.loopActions (Foldable.toList body))
@@ -1521,6 +1531,9 @@ forEachNumber settle applyLoopBody numberOffers announce runSubgame resolving so
             -- What this number's run bound, against what the loop started from.
             produced = Common.producedAcross resolving bodyDefined gs1
             -- One board too, where the body is the one action (Common.onOneBoard).
+            -- Unprinted: a loop over numbers dealing damage, which would need
+            -- Common.dealingTogether; Parun.CardSpec's "CR 608.2f no loop tallies
+            -- what its members do together" keeps it out of card data.
             onOneBoard = case Common.loopActions (Foldable.toList body) of
               [(_, Just action)] -> Common.onOneBoard settle action
               _ -> id
@@ -2406,12 +2419,12 @@ loseLife settle resolving source controller legal (LifeLoss.MkLifeLoss ref quant
   -- where the same player at the same life survives 3 damage and dies to
   -- Stronghold Discipline's 3.
   --
-  -- A loop of losses makes them all as it ends (Common.poolingLosses), but for
-  -- one that counts its own, which must know them now.
+  -- A loop of losses makes them all as it ends (Common.poolFor), but for one
+  -- that counts its own, which must know them now.
   let owed = Map.fromListWith (flip (<>)) (Maybe.mapMaybe (\pid -> fmap ((,) pid . Seq.singleton . Integer.toNaturalSaturating) (Monad.mfilter (> 0) (Common.evaluateForRecipient viewOf context gs resolving source pid quantity))) losers)
-  pool <- State.gets (Scratch.pooledLosses . GameState.scratch)
+  pool <- State.gets (Scratch.loopPool . GameState.scratch)
   lost <- case pool of
-    Just earlier | Maybe.isNothing mTally -> 0 <$ State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.pooledLosses = Just (Map.unionWith (<>) earlier owed)}})
+    Just (LoopPool.Losses pooledCause earlier) -> 0 <$ State.modify' (Common.setPool (Just (LoopPool.Losses pooledCause (Map.unionWith (<>) earlier owed))))
     _ -> Event.simultaneously (Common.loseTogether settle cause owed)
   -- Rule 702.101a's "the total life lost this way", written where a later
   -- effect of this resolution reads it as Quantity.InSlot. The SETTLED total,
@@ -2608,13 +2621,16 @@ setLifeTotal settle resolving source controller legal (PlayerQuantity.MkPlayerQu
 -- draw the rule states. APNAP (CR 608.2f) orders the departures, the Shuffle
 -- arm's reason -- the order is a fact about the rules rather than about
 -- PlayerId's Ord -- and apnapOrder is SEATING, so the survivors are filtered in
--- separately. A player an effect says can't lose the game is not named.
+-- separately (Common.loseGameTogether). A loop's losers join one such call as
+-- its pass ends (Common.poolFor). A player an effect says can't lose the game is
+-- not named.
 loseGame :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerRef.PlayerRef -> Game.Type.Game ()
 loseGame resolving source controller legal ref = do
   gs <- State.get
   let named = Set.fromList (filter (\pid -> not (PlayerEffect.precludes GameOutcome.Lose pid gs)) (Slots.playerRefPlayers legal resolving source controller gs ref))
-      alive = Set.fromList (Game.stillPlaying gs)
-  Departure.leaveGameTogether True Departure.Type.Lost (filter (\pid -> Set.member pid named && Set.member pid alive) (Game.apnapOrder gs))
+  case Scratch.loopPool (GameState.scratch gs) of
+    Just (LoopPool.Losers earlier) -> State.modify' (Common.setPool (Just (LoopPool.Losers (Set.union earlier named))))
+    _ -> Common.loseGameTogether named
 
 -- CR 104.2b with CR 801.14: a player the reference names wins the game, which
 -- is each of their opponents within their range losing it. Under an unlimited

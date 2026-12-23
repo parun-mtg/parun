@@ -4057,8 +4057,8 @@ entryCounterKinds effect =
         _ -> Set.empty
 
 -- Whether a row's whole work is a choice its entering or attaching object's controller alone
--- makes and the object records (Object.chosenColors, chosenSubtype,
--- chosenCardType, chosenPlayers, chosenNames, chosenNumber) -- `oneSentenceOfChoices`' question.
+-- makes and the object records (ObjectChoices.colors, subtype,
+-- cardType, players, names, number) -- `oneSentenceOfChoices`' question.
 recordsAChoice :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 recordsAChoice effect = case effect of
   ReplacementEffect.EntryR (EntryR.MkEntryR matching rewrite) -> case rewrite of
@@ -4779,7 +4779,7 @@ splitDamage covered event = case event of
 -- the order its events are offered in when CR 615.7 asks which of them a shield
 -- prevents.
 --
--- TWO callers. A CR 510.2 batch holds several dealers, and the key's source
+-- Its callers. A CR 510.2 batch holds several dealers, and the key's source
 -- component is what keeps them apart: two blockers striking one creature stay
 -- two events.
 --
@@ -4789,6 +4789,9 @@ splitDamage covered event = case event of
 --     come through there -- two attacking creatures hitting one player are two
 --     sources, so CR 615.10's floor applies to each -- and neither must a fight,
 --     whose two blows have different dealers (CR 701.14a).
+--   * Resolve.Common.settlePool, over every member's part of a loop's one action,
+--     one moment as well.
+--   * Damage.dealWave, for a creature blocked by the planeswalker it attacks.
 --   * Event.resolveDamageBatch, over what the batch's CR 616.1 loops came out with:
 --     joining what a redirect landed on a recipient beside another of the same
 --     source's damage (a split that moved nothing is rejoined earlier, by
@@ -4798,7 +4801,7 @@ splitDamage covered event = case event of
 -- Parun.ReplacementSpec's Ajani Steadfast emblem case proves
 -- the first: CR 615.10's floor applies once per event, so 4 and 2 at one
 -- recipient deal 1 as one event and would deal 2 as two. No test proves the
--- second: an unmoved split rejoins in Event.chooseAndApply, and halves two
+-- last: an unmoved split rejoins in Event.chooseAndApply, and halves two
 -- redirects land together join earlier, in Event.settleThreads.
 oneEventPerRecipient :: [DamageEvent.DamageEvent] -> [DamageEvent.DamageEvent]
 oneEventPerRecipient = fmap fst . oneThreadPerRecipient (\_ _ -> Set.empty) . fmap (\event -> (event, Set.empty))

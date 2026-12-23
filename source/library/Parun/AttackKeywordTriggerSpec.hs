@@ -23,13 +23,11 @@ import qualified Parun.Types.AttackCompany as AttackCompany
 import qualified Parun.Types.AttackTrigger as AttackTrigger
 import qualified Parun.Types.AttackerTrigger as AttackerTrigger
 import qualified Parun.Types.CardType as CardType
-import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.Filter as Filter.Type
-import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.Measure as Measure
@@ -39,7 +37,6 @@ import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Operand as Operand
-import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerRole as PlayerRole
@@ -99,8 +96,6 @@ frenzySpec s registry =
       declining who attackers p = case p of
         Prompt.DeclareBlockers {} -> Map.empty
         _ -> plan who attackers p
-      atDamage :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
-      atDamage = S.runToStep (Phase.Combat CombatStep.CombatDamage)
    in Spec.describe s "Frenzy" $ do
         -- The proving test and its control, on ONE board differing only in the
         -- answer to Prompt.DeclareBlockers. The Frenzy Sliver stays home in both,
@@ -112,12 +107,12 @@ frenzySpec s registry =
               Spec.assertEqWith
                 s
                 "unblocked: +1/+0 on the attacker, and none on the Frenzy Sliver at home"
-                (S.powerToughnessOf venser (atDamage (declining S.bob [venser]) gs), S.powerToughnessOf sliver (atDamage (declining S.bob [venser]) gs))
+                (S.powerToughnessOf venser (S.atDamage (declining S.bob [venser]) gs), S.powerToughnessOf sliver (S.atDamage (declining S.bob [venser]) gs))
                 (Just (4, 3), Just (1, 1))
               Spec.assertEqWith
                 s
                 "blocked: the attacker is its printed 3/3"
-                (S.powerToughnessOf venser (atDamage (plan S.bob [venser]) gs))
+                (S.powerToughnessOf venser (S.atDamage (plan S.bob [venser]) gs))
                 (Just (3, 3))
               Spec.assertEqWith
                 s
@@ -137,7 +132,7 @@ frenzySpec s registry =
           (gs, mine, _, _) <- board ["Frenzy Sliver", "Venser's Sliver"] []
           case mine of
             [_, venser] -> do
-              Spec.assertEqWith s "4/3 at the damage step" (S.powerToughnessOf venser (atDamage (plan S.bob [venser]) gs)) (Just (4, 3))
+              Spec.assertEqWith s "4/3 at the damage step" (S.powerToughnessOf venser (S.atDamage (plan S.bob [venser]) gs)) (Just (4, 3))
               Spec.assertEqWith s "and bob took 4" (S.lifeOf S.bob (S.runCombat (plan S.bob [venser]) gs)) (Just 16)
             _ -> Spec.assertFailure s "fixture should give alice two Slivers"
         -- "ALL SLIVER CREATURES", read as the card's own filter: the bearer is in
@@ -152,7 +147,7 @@ frenzySpec s registry =
               Spec.assertEqWith
                 s
                 "the 1/1 Sliver is 2/1 and the 3/3 Giant is untouched"
-                (S.powerToughnessOf sliver (atDamage (plan S.bob [sliver, giant]) gs), S.powerToughnessOf giant (atDamage (plan S.bob [sliver, giant]) gs))
+                (S.powerToughnessOf sliver (S.atDamage (plan S.bob [sliver, giant]) gs), S.powerToughnessOf giant (S.atDamage (plan S.bob [sliver, giant]) gs))
                 (Just (2, 1), Just (3, 3))
               Spec.assertEqWith s "bob took 2 and 3" (S.lifeOf S.bob (S.runCombat (plan S.bob [sliver, giant]) gs)) (Just 15)
             _ -> Spec.assertFailure s "fixture should give alice a Frenzy Sliver and a Hill Giant"
@@ -165,7 +160,7 @@ frenzySpec s registry =
           case mine of
             [_, venser] -> do
               let after = S.runCombat (plan S.carol [venser]) gs
-              Spec.assertEqWith s "4/3 all the same" (S.powerToughnessOf venser (atDamage (plan S.carol [venser]) gs)) (Just (4, 3))
+              Spec.assertEqWith s "4/3 all the same" (S.powerToughnessOf venser (S.atDamage (plan S.carol [venser]) gs)) (Just (4, 3))
               Spec.assertEqWith s "carol took the 4 and bob took nothing" (S.lifeOf S.bob after, S.lifeOf S.carol after) (Just 20, Just 16)
             _ -> Spec.assertFailure s "fixture should give alice two Slivers"
         -- CR 702.68b: "if a creature has multiple instances of frenzy, each
@@ -200,8 +195,6 @@ exaltedSpec s registry =
       only oid p = case p of
         Prompt.DeclareAttackers _ _ ids -> filter (== oid) ids
         _ -> S.aggressiveAnswer p
-      atDamage :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
-      atDamage = S.runToStep (Phase.Combat CombatStep.CombatDamage)
    in Spec.describe s "Exalted" $ do
         -- The proving test, and the one that pins WHICH object the payload moves.
         -- alice's Aven Squire stays home while her Hill Giant attacks alone: the
@@ -216,7 +209,7 @@ exaltedSpec s registry =
               Spec.assertEqWith
                 s
                 "the attacking Giant took the +1/+1 and the Squire took none"
-                (S.powerToughnessOf giant (atDamage (only giant) gs), S.powerToughnessOf squire (atDamage (only giant) gs))
+                (S.powerToughnessOf giant (S.atDamage (only giant) gs), S.powerToughnessOf squire (S.atDamage (only giant) gs))
                 (Just (4, 4), Just (1, 1))
             _ -> Spec.assertFailure s "fixture should give alice a Squire and a Giant"
         -- CR 506.5's "the ONLY creature declared as an attacker", which is the
@@ -230,7 +223,7 @@ exaltedSpec s registry =
               Spec.assertEqWith
                 s
                 "both are at their printed sizes"
-                (S.powerToughnessOf giant (atDamage S.aggressiveAnswer gs), S.powerToughnessOf squire (atDamage S.aggressiveAnswer gs))
+                (S.powerToughnessOf giant (S.atDamage S.aggressiveAnswer gs), S.powerToughnessOf squire (S.atDamage S.aggressiveAnswer gs))
                 (Just (3, 3), Just (1, 1))
             _ -> Spec.assertFailure s "fixture should give alice a Squire and a Giant"
         -- The same multiplicity one permanent over, asserted of the MINT because
@@ -279,8 +272,6 @@ mentorSpec s registry =
         Prompt.DeclareAttackers _ _ ids -> filter (\x -> Foldable.elem x attackers) ids
         Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToCreature target))) sets
         _ -> S.aggressiveAnswer p
-      atDamage :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
-      atDamage = S.runToStep (Phase.Combat CombatStep.CombatDamage)
       -- CR 122.1: what is actually on the permanent, which a +1/+1 EFFECT would
       -- leave empty while reading the same 3/2.
       countersOn oid gs = maybe Map.empty Object.counters (Game.lookupObject oid gs)
@@ -293,7 +284,7 @@ mentorSpec s registry =
           (gs, mine, _) <- board ["Blade Instructor", "Goblin Piker"] []
           case mine of
             [instructor, piker] -> do
-              let after = atDamage (plan [instructor, piker] piker) gs
+              let after = S.atDamage (plan [instructor, piker] piker) gs
               Spec.assertEqWith
                 s
                 "the Piker is 3/2 and the Instructor is untouched"
@@ -309,7 +300,7 @@ mentorSpec s registry =
           (gs, mine, _) <- board ["Blade Instructor", "Goblin Piker", "Icehide Golem"] []
           case mine of
             [instructor, piker, golem] -> do
-              let after = atDamage (plan [instructor, piker, golem] golem) gs
+              let after = S.atDamage (plan [instructor, piker, golem] golem) gs
               Spec.assertEqWith
                 s
                 "the Golem took the counter and the Piker did not"
@@ -328,7 +319,7 @@ mentorSpec s registry =
               Spec.assertEqWith
                 s
                 "3 < 5, so the Giant is 4/4"
-                (S.powerToughnessOf giant (atDamage (plan [dropper, giant] giant) gs))
+                (S.powerToughnessOf giant (S.atDamage (plan [dropper, giant] giant) gs))
                 (Just (4, 4))
             _ -> Spec.assertFailure s "fixture should give alice a Dropper and a Giant"
         -- The same multiplicity asserted of the MINT, as exalted's and flanking's
@@ -385,8 +376,6 @@ mentorsTriggerSpec s registry =
         Prompt.DeclareAttackers _ _ ids -> filter (\x -> Foldable.elem x attackers) ids
         Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToCreature target))) sets
         _ -> S.aggressiveAnswer p
-      atDamage :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
-      atDamage = S.runToStep (Phase.Combat CombatStep.CombatDamage)
       countersOn oid gs = maybe Map.empty Object.counters (Game.lookupObject oid gs)
    in Spec.describe s "CR 702.134c a creature mentoring another" $ do
         -- The proving test, and the whole of rule 702.134c in one board: the mentor
@@ -399,7 +388,7 @@ mentorsTriggerSpec s registry =
           (gs, mine, _) <- board ["Hill Giant", "Goblin Piker", "Aegis of the Legion"]
           case mine of
             [giant, piker, aegis] -> do
-              let after = atDamage (plan [giant, piker] piker) (S.attach aegis giant gs)
+              let after = S.atDamage (plan [giant, piker] piker) (S.attach aegis giant gs)
               Spec.assertEqWith
                 s
                 "the Piker carries rule 702.134a's counter and rule 702.134c's"
@@ -427,7 +416,7 @@ mentorsTriggerSpec s registry =
           (gs, mine, _) <- board ["Hill Giant", "Goblin Piker", "Aegis of the Legion", "Doubling Season"]
           case mine of
             [giant, piker, aegis, _] -> do
-              let after = atDamage (plan [giant, piker] piker) (S.attach aegis giant gs)
+              let after = S.atDamage (plan [giant, piker] piker) (S.attach aegis giant gs)
               Spec.assertEqWith
                 s
                 "two of each"
@@ -445,7 +434,7 @@ mentorsTriggerSpec s registry =
           (gs, mine, _) <- board ["Hill Giant", "Goblin Piker", "Aegis of the Legion", "Hardened Scales"]
           case mine of
             [giant, piker, aegis, _] -> do
-              let after = atDamage (plan [giant, piker] piker) (S.attach aegis giant gs)
+              let after = S.atDamage (plan [giant, piker] piker) (S.attach aegis giant gs)
               Spec.assertEqWith
                 s
                 "two +1/+1 counters, one shield counter"
@@ -462,7 +451,7 @@ mentorsTriggerSpec s registry =
           (gs, mine, _) <- board ["Blade Instructor", "Goblin Piker", "Icehide Golem", "Aegis of the Legion"]
           case mine of
             [instructor, piker, golem, aegis] -> do
-              let after = atDamage (plan [instructor, piker] piker) (S.attach aegis golem gs)
+              let after = S.atDamage (plan [instructor, piker] piker) (S.attach aegis golem gs)
               Spec.assertEqWith
                 s
                 "the Instructor's counter landed and no shield counter did"

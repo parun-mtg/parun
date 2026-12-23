@@ -2055,7 +2055,7 @@ data Context = MkContext
     --
     -- The SOURCE's and not a slot's, which is what separates it from slotNames
     -- above: CR 201.4's name is not an object, so no slot ever holds it, and
-    -- Parun.Types.Object.chosenNames is where both this and CR 614.1c's as-enters
+    -- Parun.Types.ObjectChoices.names is where both this and CR 614.1c's as-enters
     -- twin put it.
     --
     -- Read LIVE off the board rather than captured when the resolution began: CR
@@ -2152,7 +2152,7 @@ data Context = MkContext
     --
     -- The SOURCE's, sourceChosenNames' direction rather than carrierChosenPlayer's:
     -- the permanent whose ability asks is the permanent that made the choice, and
-    -- the candidate is what the filter is matched against. Object.chosenColors is
+    -- the candidate is what the filter is matched against. ObjectChoices.colors is
     -- per-incarnation (CR 707.6 does not copy it), so two Gauntlets naming two
     -- colours answer differently on the one board.
     --
@@ -2201,7 +2201,7 @@ data Context = MkContext
     -- and NameStickerTest.BeginningWithChosenLetter.
     -- Filled where sourceChosenColors above is.
     sourceChosenNumber :: Maybe Natural.Natural,
-    -- CR 607.2d: the objects the SOURCE last chose (Object.chosenObjects), for
+    -- CR 607.2d: the objects the SOURCE last chose (ObjectChoices.objects), for
     -- IsChosenObject. Filled where sourceExiled is, and empty everywhere else.
     sourceChosenObjects :: Set.Set ObjectId.ObjectId,
     -- CR 607.2a: the last card exiled with the source, for IsLastExiledWithSource.

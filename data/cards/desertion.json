@@ -34,15 +34,23 @@
                     "value": {
                       "instead": {
                         "only": {
-                          "type": "Or",
+                          "type": "And",
                           "value": [
                             {
-                              "type": "HasCardType",
-                              "value": "Artifact"
+                              "type": "IsCard"
                             },
                             {
-                              "type": "HasCardType",
-                              "value": "Creature"
+                              "type": "Or",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Artifact"
+                                },
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                }
+                              ]
                             }
                           ]
                         },

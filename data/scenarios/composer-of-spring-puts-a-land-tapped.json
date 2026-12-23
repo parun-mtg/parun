@@ -18,6 +18,18 @@
           {
             "card": "Plains",
             "label": "alice-land3"
+          },
+          {
+            "card": "Glorious Anthem"
+          },
+          {
+            "card": "Glorious Anthem"
+          },
+          {
+            "card": "Glorious Anthem"
+          },
+          {
+            "card": "Glorious Anthem"
           }
         ],
         "hand": [
@@ -34,7 +46,8 @@
             "label": "spare"
           },
           {
-            "card": "Grizzly Bears"
+            "card": "Grizzly Bears",
+            "label": "bear"
           }
         ],
         "library": [
@@ -87,7 +100,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 603.2: Composer of Spring puts a land card from hand onto the battlefield tapped when an enchantment enters",
-  "note": "One enchantment, so only a land is offered.",
+  "note": "The fifth enchantment enters, one short of six, so the prompt offers the lands and not the Grizzly Bears.",
   "timeline": [
     {
       "do": {
@@ -123,6 +136,26 @@
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseCardInHand",
+            "offer": {
+              "source": "Composer of Spring",
+              "options": [
+                "$chosen",
+                "$spare"
+              ]
+            }
+          }
+        }
+      }
     },
     {
       "do": {

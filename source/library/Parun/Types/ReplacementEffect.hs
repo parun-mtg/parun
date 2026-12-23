@@ -134,7 +134,7 @@ data ReplacementEffect card ability effect
     TransformR (TransformR.TransformR effect)
   | -- | CR 701.32b: "As you set this scheme in motion, choose an opponent"
     -- (Bow to My Command): the relation of the player the scheme's controller
-    -- chooses, written to Object.chosenPlayers. Its own arm because setting a
+    -- chooses, written to ObjectChoices.players. Its own arm because setting a
     -- scheme in motion is its own event class: the scheme neither enters nor
     -- transforms. No subject, an unpatterned UntapR's posture: "this scheme" is
     -- the row's own source. Raised by Parun.Engine.Archenemy.setOne.

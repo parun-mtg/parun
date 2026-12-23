@@ -35,7 +35,7 @@ data ManaProduction
     -- Heart's "{T}: Add one mana of the chosen color", linked to its "As this
     -- artifact enters, choose a color".
     --
-    -- Read off Object.chosenColors, which is where CR 614.1c's entry rewrite
+    -- Read off ObjectChoices.colors, which is where CR 614.1c's entry rewrite
     -- writes -- the same field Modification.ChosenColor reads for Painter's
     -- Servant, and the same link CR 607.2d describes -- and where a
     -- ChooseQuality earlier in the same resolution writes (CR 608.2d; Radiant
