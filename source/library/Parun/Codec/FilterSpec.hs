@@ -583,7 +583,7 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
     Common.assertCodec
       s
       codec
-      (Filter.DeclaredThisTurn AttackWindow.ThisCombat (DeclaredRole.BlockedBy BlockRoads.AnyRoad (Filter.IsBound (SlotName.MkSlotName (Text.pack "target")))))
+      (Filter.DeclaredThisTurn AttackWindow.ThisCombat (DeclaredRole.BlockedBy (Just (BlockRoads.AnyRoad, Filter.IsBound (SlotName.MkSlotName (Text.pack "target"))))))
       " {\"type\":\"DeclaredThisCombat\",\"value\":{\"type\":\"BlockedBy\",\"value\":{\"type\":\"IsBound\",\"value\":\"target\"}}} "
   Spec.it s "CouldAttackThisTurn" $
     Common.assertCodec
