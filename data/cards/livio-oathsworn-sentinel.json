@@ -31,21 +31,25 @@
                             "type": "InSlot",
                             "value": "target"
                           },
-                          "riders": {
-                            "counters": [
-                              {
-                                "count": {
-                                  "type": "Literal",
-                                  "value": 1
-                                },
-                                "kind": {
-                                  "type": "Named",
-                                  "value": "aegis"
-                                }
-                              }
-                            ]
-                          },
+                          "slot": "exiled",
                           "zone": "Exile"
+                        }
+                      },
+                      {
+                        "type": "PutCounters",
+                        "value": {
+                          "kind": {
+                            "type": "Named",
+                            "value": "aegis"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "exiled"
+                          }
                         }
                       }
                     ],
