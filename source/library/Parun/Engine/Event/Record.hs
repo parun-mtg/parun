@@ -221,9 +221,13 @@ recordEventOver sample event gs =
 -- battlefield read. The last-known read is a regression fence: no loop in the
 -- suite moves an otherwise uninvolved player's permanent off the battlefield.
 involveActedOn :: GameEvent.GameEvent -> GameState.GameState -> GameState.GameState
-involveActedOn event gs
+involveActedOn event gs = involveInRange (Maybe.mapMaybe (\x -> Projection.controllerWithLastKnown x gs) (fst (Trigger.participants event))) gs
+
+-- CR 104.4f: Game.involve for these players, under limited range only.
+involveInRange :: [PlayerId.PlayerId] -> GameState.GameState -> GameState.GameState
+involveInRange pids gs
   | GameSettings.rangeOfInfluence (MatchScope.settings (GameState.match gs)) == RangeOfInfluence.unlimited = gs
-  | otherwise = Foldable.foldr Game.involve gs (Maybe.mapMaybe (\x -> Projection.controllerWithLastKnown x gs) (fst (Trigger.participants event)))
+  | otherwise = Foldable.foldr Game.involve gs pids
 
 -- CR 704.3 / CR 608.2f: run `body` as ONE event, so every event it records
 -- shares an EventGroup and CR 603.10a's look-back can tell "at the same time"

@@ -1,0 +1,121 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Helm of Obedience",
+            "label": "helm"
+          }
+        ],
+        "library": [
+          {
+            "card": "Plains"
+          }
+        ],
+        "manaPool": "C",
+        "name": "alice",
+        "range": 1
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Grizzly Bears"
+          }
+        ],
+        "name": "bob",
+        "range": 1
+      },
+      {
+        "battlefield": [
+          {
+            "attached": "bob",
+            "card": "Wheel of Sun and Moon"
+          }
+        ],
+        "library": [
+          {
+            "card": "Plains"
+          }
+        ],
+        "name": "carol",
+        "range": 1
+      },
+      {
+        "library": [
+          {
+            "card": "Plains"
+          }
+        ],
+        "name": "dave",
+        "range": 1
+      },
+      {
+        "library": [
+          {
+            "card": "Plains"
+          }
+        ],
+        "name": "erin",
+        "range": 1
+      },
+      {
+        "library": [
+          {
+            "card": "Plains"
+          }
+        ],
+        "name": "frank",
+        "range": 1
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 104.4f: at range 1 the endless process draws the controllers of Helm of Obedience and of Wheel of Sun and Moon, and everyone in their range",
+  "final": [
+    {
+      "View": {
+        "is": {
+          "won": "erin"
+        },
+        "of": "Result"
+      }
+    }
+  ],
+  "note": "Carol's Wheel is on bob. Alice, bob and carol are in the loop; frank and dave are beside them. Erin alone plays on, and wins. Were the Wheel not counted, dave would play on too.",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "object": "$helm",
+          "x": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseTargets": {
+          "target": [
+            "$bob"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

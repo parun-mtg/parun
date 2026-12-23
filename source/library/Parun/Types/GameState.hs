@@ -152,8 +152,9 @@ data GameState = MkGameState
     notes :: Map.Map ObjectId.ObjectId Noted.Noted,
     -- | CR 801.16: for each player, nextTimestamp as a triggered ability of
     -- theirs, or one an effect of theirs made trigger, was last put on the
-    -- stack, or, under limited range, an event last acted on an object of
-    -- theirs (Parun.Engine.Game.involve).
+    -- stack, a repeated process of theirs last ended a run, or, under limited
+    -- range, an event last acted on an object of theirs or a replacement effect
+    -- of theirs last applied (Parun.Engine.Game.involve).
     -- Parun.Engine.Departure.checkMandatoryLoop reads the recent ones as the loop's
     -- players.
     loopInvolvement :: Map.Map PlayerId.PlayerId Timestamp.Timestamp,

@@ -952,6 +952,11 @@ stepChosen settle batch applied prevented exiledBy shuffling arriving split cand
   -- osseous-sticktwister-s-damage-is-not-prevented-beside-a-sacrificed-leyline-of-punishment
   -- proves it.
   let inert = Replacement.inertPrevention (Game.eventBoard gs) candidate event
+  -- CR 104.4f: a replacement applied in every cycle of a loop is in it.
+  -- The scenario
+  -- helm-of-obedience-against-another-players-wheel-of-sun-and-moon-draws-everyone-near-either
+  -- proves it.
+  State.modify' (Record.involveInRange (Maybe.maybeToList (ReplacementCandidate.controller candidate)))
   outcome <- case inert of
     Just rewrite -> Step.applyInertly candidate rewrite event
     Nothing -> apply settle batch applied prevented candidate event

@@ -22,8 +22,8 @@ data LoopTally = MkLoopTally
     -- | How many times each phase or step has begun, for a loop that runs
     -- through turns, extra phases or repeated cleanup steps (CR 514.3a).
     steps :: !(Map.Map Phase.Phase Natural.Natural),
-    -- | The state-based action passes in a row, one count per check under way,
-    -- the innermost first.
+    -- | The state-based action passes in a row, or the runs of a repeated
+    -- process, one count per check or process under way, the innermost first.
     passes :: ![Natural.Natural],
     -- | CR 801.16: nextTimestamp as a measure last got halfway to its limit,
     -- which GameState.loopInvolvement's stamps are compared with.
