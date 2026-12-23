@@ -1151,6 +1151,8 @@ manaValueComparisons wanted value = case value of
 -- its {X}, on mana a source could still make: everywhere but in a spell's or a
 -- triggered ability's own effects, whose mana is in the pool once added. An
 -- activated ability inside one of those (a token's, a granted one's) counts.
+-- A spend trigger's criterion (Parun.Types.WhenSpent) restricts nothing: Gilanra,
+-- Caller of Wirewood's mana pays for any spell.
 sourcedManaValueRestrictions :: Value.Value -> Int
 sourcedManaValueRestrictions =
   let within sourced value = case value of
@@ -1160,7 +1162,7 @@ sourcedManaValueRestrictions =
               granted = Foldable.any (\pair -> keyed pair == Text.pack "type" && Foldable.elem (Pair.value pair) (fmap (Value.String . String.MkString . Text.pack) ["Activated", "MayTapForMana"])) pairs
               below pair
                 | granted || keyed pair == Text.pack "activatedAbilities" = True
-                | Foldable.elem (keyed pair) (fmap Text.pack ["spell", "triggeredAbilities"]) = False
+                | Foldable.elem (keyed pair) (fmap Text.pack ["spell", "triggeredAbilities", "whenSpent"]) = False
                 | otherwise = sourced
               offends pair = sourced && keyed pair == Text.pack "casts" && manaValueComparisons (const True) (Pair.value pair) /= 0 && jsonAtoms (Text.pack "VariableSymbol") (Pair.value pair) == 0
            in Foldable.sum (fmap (\pair -> (if offends pair then 1 else 0) + within (below pair) (Pair.value pair)) pairs)
