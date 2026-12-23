@@ -150,6 +150,7 @@ coherent kind as ns qs =
       distributed f = kindred || kind /= Permanent || Foldable.elem f [Filter.IsTapped, Filter.Not Filter.IsTapped]
       shared f = case f of
         Filter.HeldBy _ _ -> True
+        Filter.ControlledByRole (PlayerRole.Holding _) -> True
         Filter.Not (Filter.HeldBy _ _) -> True
         Filter.Measures m -> Measures.measure m == Measure.ManaValue
         Filter.Or _ -> hues f
@@ -351,6 +352,7 @@ kindWord kind number = Text.pack $ case (kind, number) of
 isHeld :: Conjunct -> Bool
 isHeld f = case f of
   Filter.HeldBy _ _ -> True
+  Filter.ControlledByRole (PlayerRole.Holding _) -> True
   Filter.Not (Filter.HeldBy _ _) -> True
   _ -> False
 
