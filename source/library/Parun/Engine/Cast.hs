@@ -5137,13 +5137,11 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
       reaches modes later paid = case later of
         [] -> completes modes paid
         question : rest -> reaches modes rest paid || reaches modes rest (declareOptional question paid)
-      -- CR 601.2b / 601.4: a `bare` cast's modes are the ones it can be completed
-      -- with, where there are any. The scenarios wild-evocation-casts-widow-s-bite-*
+      -- CR 601.2b / 601.4: a `bare` cast chooses as many modes as it can be
+      -- completed with, where that is one number. The scenarios wild-evocation-casts-widow-s-bite-*
       -- and wild-evocation-casts-doomsday-confluence-* prove it.
       completable = if bare then filter (\modes -> reaches modes questions Map.empty) (Modal.selections legal instructed) else []
-      (choosable, selection)
-        | Foldable.null completable = (legal, instructed)
-        | otherwise = (Set.fromList (Foldable.concatMap Foldable.toList completable), Modal.narrowedTo completable instructed)
+      selection = Modal.narrowedTo completable instructed
   -- CR 601.2b: modes are chosen BEFORE X and targets. Forced and unprompted
   -- exactly when there is nothing to choose, which Modal.forcedSelection decides
   -- -- ordinarily as many legal modes as the selection demands or fewer, so every
@@ -5164,15 +5162,15 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
   -- with a repeated mode's instances adjacent (CR 700.2d). The answerer's order
   -- carries no information: the player chooses WHICH modes, never in what order
   -- they resolve.
-  chosenModes <- case Modal.forcedSelection choosable selection of
+  chosenModes <- case Modal.forcedSelection legal selection of
     _ | entwineWithdrawn -> pure Seq.empty
     Just forced -> pure forced
     -- CR 700.2e: asked of the chooser, who need not be the caster.
-    Nothing -> fmap Seq.sort (Game.choose (Prompt.ChooseModes (Decide.deciderFor modeChooser gs) modeChooser sid choosable selection))
+    Nothing -> fmap Seq.sort (Game.choose (Prompt.ChooseModes (Decide.deciderFor modeChooser gs) modeChooser sid legal selection))
   -- Reject-not-repair: an answer that does not satisfy the printed instruction --
   -- wrong size, an illegal mode, or a repeat the instruction does not permit (CR
   -- 700.2d) -- rewinds the whole cast, guarding every step below.
-  if entwineWithdrawn || Maybe.isNothing answeredChooser || not (Modal.selectionSatisfiedBy choosable selection chosenModes)
+  if entwineWithdrawn || Maybe.isNothing answeredChooser || not (Modal.selectionSatisfiedBy legal selection chosenModes)
     then reject
     else do
       -- CR 700.17: the chooser faced a dilemma. A rejection below rewinds it
