@@ -767,14 +767,21 @@ dropAtCleanup gs =
 -- settle: settleUnbegun begins its rows first.
 --
 -- `changed` is a scan over sourcedExpiries rather than a compare of rebuilt
--- carriers, and `State.put` is skipped when nothing changed, so a no-op sweep
+-- carriers, and the board is Nothing when nothing changed, so a no-op sweep
 -- -- the usual one, since this runs at every settle -- rewrites nothing.
 sweepConditional :: Maybe ObjectId.ObjectId -> Game.Type.Game Bool
 sweepConditional resolution = do
-  (moved, gs) <- State.gets (settleUnbegun resolution)
-  let changed = moved || Foldable.any (uncurry (endsAt gs Settle)) (sourcedExpiries gs) || Foldable.any (orphanedHostCopy gs) (StoredEffects.copyEffects (GameState.stored gs))
-  Monad.when changed $ State.put (dropOrphanedHostCopies (sweep Settle gs))
-  pure changed
+  swept <- State.gets (sweptConditional resolution)
+  Foldable.for_ swept State.put
+  pure (Maybe.isJust swept)
+
+-- `sweepConditional`'s board, Nothing where nothing changed: also what
+-- Parun.Engine.Cost.lifeOrderObservable foresees of a payment.
+sweptConditional :: Maybe ObjectId.ObjectId -> GameState.GameState -> Maybe GameState.GameState
+sweptConditional resolution before =
+  let (moved, gs) = settleUnbegun resolution before
+      changed = moved || Foldable.any (uncurry (endsAt gs Settle)) (sourcedExpiries gs) || Foldable.any (orphanedHostCopy gs) (StoredEffects.copyEffects (GameState.stored gs))
+   in Monad.guard changed *> Just (dropOrphanedHostCopies (sweep Settle gs))
 
 -- CR 611.2b's third sentence: a "for as long as" duration that has yet to
 -- begin (While.unbegun) begins where its condition holds, and otherwise waits

@@ -632,7 +632,7 @@ resampleEntry oid gs = case Game.entryGroup oid gs of
 -- Resolve.Arms.Zones.moveToZone), before what an
 -- event's "until" returns or phases in (CR 610.3, MoveDuration.returnDue; CR
 -- 610.4, Phasing.phaseInDue), as each part of a cost is paid
--- (CR 601.2h, Cost.payInOrder), as each spell is cast (CR 601.2i,
+-- (CR 601.2h, Cost.payPart), as each spell is cast (CR 601.2i,
 -- Cast.castProposed), as each land is played (CR 305.1, Cast.playLand) and
 -- before each state-based action check
 -- (Sba.performStateBasedActions). The first filing stands, and a group a
