@@ -202,7 +202,9 @@ candidateName self candidate =
               Just m <- [Protocol.field "mana" candidate >>= decoded Codec.ManaCost.codec]
               Monad.guard (not (Foldable.null (ManaCost.unwrap m)))
               pure (Wording.manaCost m)
-            components = foldMap (fmap (componentName self)) (Protocol.field "components" candidate >>= Protocol.arrayOf)
+            -- CostComponent.OneInstruction groups parts and names nothing.
+            grouping component = (Protocol.field "type" component >>= textOf) == Just (Text.pack "OneInstruction")
+            components = foldMap (fmap (componentName self) . filter (not . grouping)) (Protocol.field "components" candidate >>= Protocol.arrayOf)
          in if Foldable.null (mana <> components) then plainName candidate else Text.intercalate (Text.pack ", ") (mana <> components)
    in Maybe.fromMaybe piecewise (decoded (Codec.Cost.codec Codec.Keyword.codec) candidate >>= Maybe.listToMaybe . Oracle.Cost.cost self (Oracle.Keyword.keywordWord self))
 

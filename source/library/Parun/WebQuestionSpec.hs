@@ -86,6 +86,7 @@ import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.CommandZoneDecision as CommandZoneDecision
 import qualified Parun.Types.Cost as Cost
+import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostStep as CostStep
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterKindFor as CounterKindFor
@@ -362,6 +363,18 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (Text.isInfixOf (Text.pack "Grizzly Bears: pay ") (Html.content view)) "names the cost"
     Spec.assertEqWith s "pay" (fmap (\event -> Question.Web.step Wording.unnamed request Set.empty event Text.empty) (tap "Pay")) (Just (Question.Web.MkReplied (R.Text (Text.pack "Pays"))))
     Spec.assertEqWith s "reads" (Protocol.decodeAnswer prompt (R.Text (Text.pack "Pays"))) (Right PaymentDecision.Pays)
+
+  Spec.it s "CR 118.1 the parts of one instruction are named and ordered together, its mark never" $ do
+    bears <- S.printingOf s registry "Grizzly Bears"
+    let (source, gs) = S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers)
+        -- VariableAtLeast prints nothing, so the cost is named part by part.
+        cost = Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.OneInstruction 2, CostComponent.ExertThis, CostComponent.SacrificeThis, CostComponent.VariableAtLeast 1]
+        shown request = Html.content (Question.Web.view Wording.unnamed request Question.Web.blank)
+        paying = shown (requestFor gs (Prompt.ChooseToPay (Decider.MkDecider S.alice) S.alice source PayOffer.InsteadOfDraw cost Seq.empty))
+        ordering = shown (requestFor gs (Prompt.OrderCostComponents (Decider.MkDecider S.alice) S.alice source [CostComponent.ExertThis :| [CostComponent.SacrificeThis], pure CostComponent.UntapThis]))
+    Spec.assertBool s (Text.isInfixOf (Text.pack "Exert Grizzly Bears, Sacrifice Grizzly Bears") paying) "the parts are named"
+    Spec.assertBool s (not (Text.isInfixOf (Text.pack "one instruction") (Text.toLower paying))) "the mark is not"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "Exert Grizzly Bears and Sacrifice Grizzly Bears") ordering) "one entry for the instruction"
 
   Spec.it s "CR 903.9a / 903.9b a commander's move to the command zone asks in words, the command zone first" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
