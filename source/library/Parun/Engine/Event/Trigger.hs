@@ -82,6 +82,7 @@ import qualified Parun.Types.BlockTrigger as BlockTrigger
 import qualified Parun.Types.BlocksDeclared as BlocksDeclared
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CardAbilities as CardAbilities
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.ChoseSecretly as ChoseSecretly
 import qualified Parun.Types.ClassLevelChange as ClassLevelChange
@@ -659,9 +660,10 @@ fileBoardsAfter gs =
 -- the game state matches", even for a moment within a resolution.
 -- data/scenarios/between-instructions' cr-603-8-* scenarios prove it.
 --
--- Not while an event is open (CR 608.2f), nor while a permanent's as-enters
--- effects run (CR 614.12): neither board ever stands. Fences: no scenario arms
--- a state trigger on either.
+-- Not while an event is open (CR 608.2f), but for the check around a lost
+-- game's replacement (Scratch.bracketsAroundReplacement), nor while a
+-- permanent's as-enters effects run (CR 614.12): neither board ever stands.
+-- Fences: no scenario arms a state trigger on either.
 holdBoard :: GameState.GameState -> GameState.GameState
 holdBoard gs =
   let held = Snapshots.heldBoards (GameState.snapshots gs)
@@ -669,7 +671,7 @@ holdBoard gs =
       armed boards = case reverse boards of
         [] -> 0
         latest : earlier -> Foldable.length (stateTriggersAcross Nothing (reverse earlier) latest)
-      partway = Bookkeeping.eventGroupDepth (GameState.bookkeeping gs) > 0 || not (Map.null (Scratch.enteringSubjects (GameState.scratch gs)))
+      partway = Bookkeeping.eventGroupDepth (GameState.bookkeeping gs) > Scratch.bracketsAroundReplacement (GameState.scratch gs) || not (Map.null (Scratch.enteringSubjects (GameState.scratch gs)))
    in if partway || not (mayBearStateTrigger gs) || armed (held <> [board]) <= armed held
         then gs
         else gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.heldBoards = held <> [board]}}
@@ -677,7 +679,10 @@ holdBoard gs =
 -- Could any object bear a CR 603.8 state trigger? holdBoard's gate, read
 -- without projecting the board: the abilities each object that could have one
 -- starts from, and whatever grants one. A superset of what `stateTriggersOn`
--- arms.
+-- arms: a lend, a full text and an exchanged text box are taken to bring one,
+-- since what they bring is on another object, which may have left. The scenarios
+-- data/scenarios/between-instructions/cr-603-8-cloudshift-on-the-only-other-creature-costs-a-*
+-- prove the three.
 mayBearStateTrigger :: GameState.GameState -> Bool
 mayBearStateTrigger gs =
   let states ability = case TriggeredAbility.condition ability of
@@ -685,15 +690,15 @@ mayBearStateTrigger gs =
         _ -> False
       -- A merged permanent has its other components' abilities too (CR 702.140e).
       merged oid = maybe False (not . Seq.null . Game.componentsOf . Object.source) (Game.lookupObject oid gs)
+      brings m = case m of
+        Modification.GainCardAbilities lend -> CardAbilities.triggered lend
+        Modification.HasFullText _ -> True
+        Modification.ExchangeTextBoxes -> True
+        _ -> Projection.grantsAbilityWhere (\g -> case g of GrantedAbility.Triggered ability -> states ability; _ -> False) m
       bears oid = merged oid || Foldable.any (Foldable.any states . Face.triggeredAbilities) (Projection.abilityFaceOfId oid gs)
    in Foldable.any bears (GameState.battlefield gs)
         || Foldable.any bears (GameState.command gs)
-        || Projection.grantInForce
-          ( \m -> case m of
-              Modification.GainAbility (GrantedAbility.Triggered ability) -> states ability
-              _ -> False
-          )
-          gs
+        || Projection.grantInForce brings gs
 
 -- A board to file or hold, which carries none of its own.
 withoutFiledBoards :: GameState.GameState -> GameState.GameState
@@ -3918,14 +3923,16 @@ stateTriggersOn given gs =
 -- triggered although a later action or state-based action check made its
 -- condition false,
 -- and is gathered off the board it was armed on, CR 603.4's check with it. Each
--- earlier board adds only the instances of a source's ability, for one watched
--- object (`became`, as stateTriggersOn arms them), beyond what the later
+-- later board adds only the instances of a source's ability, for one watched
+-- object (`became`, as stateTriggersOn arms them), beyond what the earlier
 -- readings already hold: an instance armed on two boards is one waiting
--- ability, CR 603.8 holding it back until it has left the stack. The live
--- reading comes first and keeps its order. data/scenarios/trigger's City in a
--- Bottle scenario proves it, its Bomb Squad one for a watched object a
--- state-based action then kills, data/scenarios/turn's Synthetic Final
--- Raising one the boards CR 725.1c's check hands on, and
+-- ability, CR 603.8 holding it back until it has left the stack, and it
+-- triggered on the first, whose controller has it (CR 603.3a):
+-- data/scenarios/between-instructions/cr-603-3a-covetous-dragon-s-ability-is-its-controller-s-as-the-last-artifact-went.json
+-- proves it. data/scenarios/trigger's City in a Bottle scenario proves the
+-- held board, its Bomb Squad one for a watched object a state-based action
+-- then kills, data/scenarios/turn's Synthetic Final Raising one the boards CR
+-- 725.1c's check hands on, and
 -- data/scenarios/between-instructions' cr-603-8-* ones a board within a
 -- resolution.
 --
@@ -3939,10 +3946,8 @@ stateTriggersAcross given boards live =
   let armedOn snapshot board = Maybe.mapMaybe (asTriggered board) (stateTriggersOn snapshot board)
       key pending = (PendingTrigger.source pending, PendingTrigger.ability pending, Map.lookup Binding.became (PendingTrigger.bindings pending))
       held k = Foldable.length . filter ((== k) . key)
-      widen acc board =
-        let earlier = armedOn Nothing board
-         in acc <> fmap snd (filter (\(before, pending) -> held (key pending) before >= held (key pending) acc) (zip (List.inits earlier) earlier))
-   in Foldable.foldl' widen (armedOn given live) (reverse boards)
+      widen acc armed = acc <> fmap snd (filter (\(before, pending) -> held (key pending) before >= held (key pending) acc) (zip (List.inits armed) armed))
+   in Foldable.foldl' widen [] (fmap (armedOn Nothing) boards <> [armedOn given live])
 
 -- CR 603.7a's floor is the watermark's job, and is all an ordinary entry
 -- needs. This is the card's OWN further restriction: an ability printed "on

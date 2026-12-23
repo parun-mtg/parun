@@ -51,6 +51,7 @@ import qualified Parun.Engine.Target as Target
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.Asked as Asked
+import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CommandZoneDecision as CommandZoneDecision
 import qualified Parun.Types.CounterKind as CounterKind
@@ -1137,10 +1138,14 @@ checkOnce instead = do
       -- board and by rule (CR 704.5g/h; Hyena Umbra's ruling): Event.asPartOf.
       partOf = Event.asPartOf gs DestructionCause.ByRule
   sparedMoves <- State.gets (\now -> foldMap (\pending -> wouldMove (partOf (instead pending)) now) spared)
-  Foldable.for_ (fmap (\pending -> (pending, moving <> sparedMoves, id)) lost <> fmap (\pending -> (pending, moving, partOf)) spared) $ \(pending, contested, within) -> do
-    State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.contested = contesting pending contested}})
+  -- CR 603.8 / 614.1a: a loss's replacement is instructions followed in order,
+  -- so a state trigger can be armed between two of them
+  -- (docs/decisions/a-state-between-a-lost-games-replacement-instructions-triggers.md);
+  -- a destruction's are part of this pass's event.
+  Foldable.for_ (fmap (\pending -> (pending, moving <> sparedMoves, id, Bookkeeping.eventGroupDepth . GameState.bookkeeping)) lost <> fmap (\pending -> (pending, moving, partOf, const 0)) spared) $ \(pending, contested, within, brackets) -> do
+    State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.contested = contesting pending contested, Scratch.bracketsAroundReplacement = brackets g}})
     within (instead pending)
-  State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.contested = Map.empty}})
+  State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.contested = Map.empty, Scratch.bracketsAroundReplacement = 0}})
   -- Every put-into-graveyard this pass performs, as ONE deduplicated batch:
   -- CR 704.5f (toughness <= 0), CR 704.5i (loyalty 0), CR 704.5j (the legend
   -- rule's losers), CR 704.5k (the world rule's), CR 704.5m (an Aura attached to

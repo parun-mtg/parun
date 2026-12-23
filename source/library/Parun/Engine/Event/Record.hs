@@ -106,8 +106,7 @@ fileBoardAfter = fileBoardOn (\over snaps -> snaps {Snapshots.boardAfterEvent = 
 -- the map `field` updates, unless one is filed there already.
 fileBoardOn :: ((Map.Map EventGroup.EventGroup GameState.GameState -> Map.Map EventGroup.EventGroup GameState.GameState) -> Snapshots.Snapshots GameState.GameState -> Snapshots.Snapshots GameState.GameState) -> GameState.GameState -> GameState.GameState -> GameState.GameState
 fileBoardOn field board gs =
-  let filed = board {GameState.snapshots = (GameState.snapshots board) {Snapshots.boardAfterEvent = Map.empty, Snapshots.boardBeforeEvent = Map.empty, Snapshots.boardAtControlSample = Nothing}}
-   in gs {GameState.snapshots = field (Map.insertWith (\_ kept -> kept) (Bookkeeping.nextEventGroup (GameState.bookkeeping gs)) filed) (GameState.snapshots gs)}
+  gs {GameState.snapshots = field (Map.insertWith (\_ kept -> kept) (Bookkeeping.nextEventGroup (GameState.bookkeeping gs)) (Trigger.withoutFiledBoards board)) (GameState.snapshots gs)}
 
 -- The OBSERVATION POINT for a control change (CR 613.1b puts control in layer 2,
 -- so the projection re-reads it live and nothing announces the answer changing).

@@ -211,6 +211,12 @@ data Scratch = MkScratch
     -- runDamageRewriteEffect), the rows that had their opportunity at the event
     -- they replace (PendingReplacementEffect.spent), which no event they make is
     -- offered (Parun.Engine.Event.Step.freshCandidates). Empty outside such a drain.
-    spentReplacements :: !(Set.Set CandidateId.CandidateId)
+    spentReplacements :: !(Set.Set CandidateId.CandidateId),
+    -- | CR 603.8 / 614.1a: how many Event.simultaneously brackets surround the
+    -- effects that replaced a loss in a state-based action check
+    -- (Parun.Engine.Sba.checkOnce), whose instructions are followed in order
+    -- within them, so Parun.Engine.Event.Trigger.holdBoard reads the board after
+    -- each. Zero outside those effects.
+    bracketsAroundReplacement :: !Natural.Natural
   }
   deriving (Eq, Ord, Show)

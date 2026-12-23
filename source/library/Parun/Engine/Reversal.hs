@@ -19,13 +19,16 @@ module Parun.Engine.Reversal where
 
 import qualified Data.Foldable as Foldable
 import Data.List ((\\))
+import qualified Data.Map.Lazy as Map.Lazy
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
+import qualified Parun.Engine.Event.Leave as Leave
 import qualified Parun.Engine.Event.Life as Event
+import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Ledger as Ledger
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Types.Bookkeeping as Bookkeeping
@@ -35,15 +38,18 @@ import qualified Parun.Types.CountersPlaced as CountersPlaced
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.History as History
+import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.MatchScope as MatchScope
+import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.ZoneChange as ZoneChange
 
 -- CR 734.1: `closed` with the announcement undone -- "the entire action is
 -- reversed and any payments already made are canceled", while the mana
@@ -140,6 +146,19 @@ withoutAnnouncement before entry between closed =
       -- both, and `one` answers them unchanged.
       eventsOf :: (GameState.GameState -> Seq.Seq a) -> Maybe (Seq.Seq a)
       eventsOf field = Just (Seq.take (Seq.length (field before)) (field closed) <> Seq.drop (Seq.length (field entry)) (field closed))
+      logLength = Seq.length . TurnRegisters.events . GameState.turn
+      -- CR 734.1: a board the window filed still shows the undone action (the
+      -- spell gone from its caster's hand), and "no abilities trigger" off
+      -- that, so the announcement is undone on the board as on `closed`. Only
+      -- the states the window had passed through by then are read. The scenarios
+      -- data/scenarios/cost/cr-734-1-a-hand-emptied-by-an-undone-cast-* and
+      -- cr-734-1-a-counter-removed-by-a-kept-mana-ability-costs-endangered-armodon
+      -- prove it.
+      boardWithout board = withoutAnnouncement before entry (filter (\state -> logLength state <= logLength board) between) board
+      filed :: (Ord k) => (Snapshots.Snapshots GameState.GameState -> Map.Map k GameState.GameState) -> Maybe (Map.Map k GameState.GameState)
+      filed field =
+        let at = field . GameState.snapshots
+         in mapOf at >>= Map.traverseWithKey (\key board -> if Map.member key (at entry) then Just board else boardWithout board)
    in do
         settings <- one (MatchScope.settings . GameState.match)
         objects <- objectsWith (GameState.objects before) (GameState.objects entry) (fmap GameState.objects between) (GameState.objects closed)
@@ -160,25 +179,50 @@ withoutAnnouncement before entry between closed =
         departedCards <- mapOf GameState.departedCards
         manaPool <- pools (GameState.manaPool before) (GameState.manaPool entry) (GameState.manaPool closed)
         combat <- combatWith (TurnRegisters.combat (GameState.turn before)) (TurnRegisters.combat (GameState.turn entry)) (TurnRegisters.combat (GameState.turn closed))
-        events <- rebaseCounters before entry . Event.restampLifeChanges . withoutIdleTaps =<< eventsOf (TurnRegisters.events . GameState.turn)
+        loggedEvents <- rebaseCounters before entry . Event.restampLifeChanges . withoutIdleTaps =<< eventsOf (TurnRegisters.events . GameState.turn)
         nextEventGroup <- newest (Bookkeeping.nextEventGroup . GameState.bookkeeping)
         eventGroupDepth <- one (Bookkeeping.eventGroupDepth . GameState.bookkeeping)
         enteringTogether <- one (Scratch.enteringTogether . GameState.scratch)
         arrivals <- one (Scratch.arrivals . GameState.scratch)
         payingOnResolution <- one (Scratch.payingOnResolution . GameState.scratch)
         causing <- one (Scratch.causing . GameState.scratch)
-        lastKnown <- mapOf (Snapshots.lastKnown . GameState.snapshots)
+        filedKnown <- mapOf (Snapshots.lastKnown . GameState.snapshots)
         stackArchive <- mapOf (Snapshots.stackArchive . GameState.snapshots)
         scannedThrough <- one (TurnRegisters.scannedThrough . GameState.turn)
         stackCaused <- setOf (TurnRegisters.stackCaused . GameState.turn)
-        battlefieldWhenTriggered <- mapOfMaps (Snapshots.battlefieldWhenTriggered . GameState.snapshots)
-        boardAfterEvent <- mapOf (Snapshots.boardAfterEvent . GameState.snapshots)
-        boardBeforeEvent <- mapOf (Snapshots.boardBeforeEvent . GameState.snapshots)
+        samples <- mapOfMaps (Snapshots.battlefieldWhenTriggered . GameState.snapshots)
+        boardAfterEvent <- filed Snapshots.boardAfterEvent
+        boardBeforeEvent <- filed Snapshots.boardBeforeEvent
+        -- What else the window read off a board showing the undone action, read
+        -- again off that board without it: CR 603.10's sample after each event,
+        -- and CR 608.2h's record of each permanent that left, which its Moved
+        -- event carries too. The scenarios
+        -- data/scenarios/cost/cr-734-1-a-full-text-an-undone-flashback-uncovered-*
+        -- and cr-734-1-a-threshold-an-undone-flashback-broke-* prove it.
+        let inWindow field boards = Map.withoutKeys boards (Map.keysSet (field (GameState.snapshots entry)))
+            battlefieldWhenTriggered = Map.Lazy.unionWith const (Map.Lazy.map Trigger.battlefieldCandidates (Map.intersection (inWindow Snapshots.boardAfterEvent boardAfterEvent) samples)) samples
+            departed event = case LoggedEvent.event event of
+              GameEvent.Moved moved -> do
+                board <- Map.lookup (LoggedEvent.group event) (inWindow Snapshots.boardBeforeEvent boardBeforeEvent)
+                let oid = ZoneChange.departed (Moved.change moved)
+                known <- Leave.lastKnownRecord board oid
+                Just (event {LoggedEvent.event = GameEvent.Moved moved {Moved.characteristics = LastKnown.characteristics known}}, (oid, known))
+              _ -> Nothing
+            -- Forced, so neither the log nor the record holds a thunk over a board.
+            reread event = case departed event of
+              Nothing -> Just (event, Nothing)
+              Just (relogged, (oid, known)) -> seq known (Just (relogged, Just (oid, known)))
+        readAgain <- traverse reread loggedEvents
+        let events = fmap fst readAgain
+            lastKnown = Map.union (Map.fromList (Maybe.mapMaybe snd (Foldable.toList readAgain))) filedKnown
         controlSample <- mapOf (Snapshots.controlSample . GameState.snapshots)
         controlBarred <- mapOf (Snapshots.controlBarred . GameState.snapshots)
         -- A sample, retaken at every check either side ran.
         boardAtControlSample <- newest (Snapshots.boardAtControlSample . GameState.snapshots)
-        heldBoards <- one (Snapshots.heldBoards . GameState.snapshots)
+        -- The list only grows, so the announcement's own boards are the ones
+        -- between the two lengths, as `eventsOf`'s segment is.
+        let boards = Snapshots.heldBoards . GameState.snapshots
+        heldBoards <- fmap (take (Foldable.length (boards before)) (boards closed) <>) (traverse boardWithout (drop (Foldable.length (boards entry)) (boards closed)))
         boardAsCast <- mapOf (Snapshots.boardAsCast . GameState.snapshots)
         enclosingEvent <- one (Snapshots.enclosingEvent . GameState.snapshots)
         unbegunRows <- one (Snapshots.unbegunRows . GameState.snapshots)
@@ -329,6 +373,7 @@ withoutAnnouncement before entry between closed =
         replacementAcquisitions <- mapOf (Scratch.replacementAcquisitions . GameState.scratch)
         substituting <- mapOf (Scratch.substituting . GameState.scratch)
         spentReplacements <- one (Scratch.spentReplacements . GameState.scratch)
+        bracketsAroundReplacement <- one (Scratch.bracketsAroundReplacement . GameState.scratch)
         activating <- one (Scratch.activating . GameState.scratch)
         removing <- one (Scratch.removing . GameState.scratch)
         casting <- one (Scratch.casting . GameState.scratch)
@@ -431,7 +476,8 @@ withoutAnnouncement before entry between closed =
                     Scratch.casting = casting,
                     Scratch.replacementAcquisitions = replacementAcquisitions,
                     Scratch.substituting = substituting,
-                    Scratch.spentReplacements = spentReplacements
+                    Scratch.spentReplacements = spentReplacements,
+                    Scratch.bracketsAroundReplacement = bracketsAroundReplacement
                   },
               GameState.bookkeeping =
                 Bookkeeping.MkBookkeeping

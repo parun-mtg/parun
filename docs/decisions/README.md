@@ -56,6 +56,7 @@ exist and on an entry the index misses.
 - [Whether two "an additional time" grants stack](whether-two-an-additional-time-grants-stack.md)
 - [What follows a replaced entry is its own event](what-follows-a-replaced-entry-is-its-own-event.md)
 - [A state trigger watching several objects triggers per object](a-state-trigger-watching-several-objects-triggers-per-object.md)
+- [A state between a lost game's replacement instructions triggers](a-state-between-a-lost-games-replacement-instructions-triggers.md)
 - [Which targets trigger Psychic Battle](which-targets-trigger-psychic-battle.md)
 - [Whether a Chain Veil grant adds to a twice-each-turn loyalty grant](whether-a-chain-veil-grant-adds-to-a-twice-each-turn-loyalty-grant.md)
 - [Thick-Skinned Goblin and an echo whose permanent is gone](thick-skinned-goblin-and-an-echo-whose-permanent-is-gone.md)
