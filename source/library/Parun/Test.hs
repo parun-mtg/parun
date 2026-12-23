@@ -156,6 +156,12 @@ import qualified Parun.PhasingSpec
 import qualified Parun.PlanechaseSpec
 import qualified Parun.PlaneswalkerCombatSpec
 import qualified Parun.PlaneswalkerSpec
+import qualified Parun.Play.Ab.ConfigSpec
+import qualified Parun.Play.Ab.PoolSpec
+import qualified Parun.Play.Ab.RecordSpec
+import qualified Parun.Play.Ab.ReportSpec
+import qualified Parun.Play.Ab.ScoreSpec
+import qualified Parun.Play.AbSpec
 import qualified Parun.Play.Command.ConfigSpec
 import qualified Parun.Play.Command.FlagSpec
 import qualified Parun.Play.FitSpec
@@ -374,6 +380,12 @@ spec s dataRoot reference corpus = do
   Parun.Extra.Word64Spec.spec s
   Parun.Play.GeneratorSpec.spec s
   Parun.Play.KeySpec.spec s
+  Parun.Play.Ab.ConfigSpec.spec s
+  Parun.Play.Ab.PoolSpec.spec s
+  Parun.Play.Ab.RecordSpec.spec s
+  Parun.Play.Ab.ReportSpec.spec s
+  Parun.Play.Ab.ScoreSpec.spec s
+  Parun.Play.AbSpec.spec s
   Parun.Play.Command.ConfigSpec.spec s
   Parun.Play.Command.FlagSpec.spec s
   Parun.Play.Match.ConfigSpec.spec s

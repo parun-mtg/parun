@@ -163,6 +163,71 @@ The under-rating of the first smoke run is gone against Rakdos. 25 games say
 little of Jeskai, whose real rate is inside the interval. The turns count both players', so
 a game lasts about 7 or 8 of each.
 
+## Measuring a bot change
+
+`parun ab` tests whether a change makes the search bot win more (#10578). A PR
+that changes how the bot plays reports the run's verdict and deals. Seat 1's
+flags are the change, seat 2's the bot it is measured against, a flag for
+neither both's:
+
+```
+$PARUN ab --jobs 4 --decks precon --cutoff 40 --finals 1=2 --finals 2=0 finals-2-against-0
+```
+
+- Each deal is played twice, the change in each seat. It counts only if the
+  change won, or lost, both; a deal one seat won twice is split, and says
+  nothing. Many split deals mean a pairing the deck or the draw decides.
+- After each batch a sequential probability ratio test over the deals that
+  count stops at "better" or "not better", or at "undecided" once the batches
+  run out. `--p1`, `--alpha`, `--beta`, `--batch` and `--max-batches` set it.
+  A test that stops early overstates how much better the change is, and "not
+  better" is not "worse": it says 70% (`--p1`) of the deals is too much to
+  believe.
+- `--decks` is `pauper` (Mono Red against Jeskai, and the Mono Red mirror, a
+  weak test), `precon` (two pairings a batch among the core sets' decks) or
+  `standard` (two among the snapshot above's).
+- The name seeds the deals, so the same name replays the same games and two
+  names share none. Finished batches are kept in `_scratch/ab/NAME`, and a
+  killed run picks up from them; other settings under a used name are refused.
+  The build is not checked: give each build's experiment its own name.
+- `--jobs N` plays N batches at once and looks after each N, so it can play up
+  to N - 1 batches too many. A smaller `--batch` makes up for it.
+- A game that stopped, crashed or outlasted `--limit` (two hours by the clock)
+  is no draw: its deal is left out, and counted as such. Standard error names
+  each deal's seed and game number, which `parun match --seed` replays.
+- Both bots come from one build. Two versions of the code need two.
+
+### Finals at the play budget, 2026-12-23
+
+`--finals 2` against `--finals 0` at `--cutoff 40`, over core-set precons,
+stopped after about two hours of games on four cores:
+
+```
+parun ab --jobs 16 --decks precon --batch 2 --max-batches 16 --limit 1200 \
+  --cutoff 40 --finals 1=2 --finals 2=0 finals-2-against-0
+```
+
+| Verdict | Deals | Won both ways | Lost both ways | Split | Left out | Game win rate | Sign test p |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| undecided | 64 | 5 | 9 | 49 | 1 | 46.8% | 0.424 |
+
+The log likelihood ratio, -2.92, ends just short of "not better" at -2.94. So
+nothing here says finals help, and 14 deals that count can't say they hurt. The
+deal left out holds a game that never finished (#15013). 49 of the 63 deals
+finished were split, over 32 pairings: most of these games go to the deck or the draw. The
+batches were played in several sittings, up to 4, 8 or 16 at once.
+
+What finals cost, both seats at the same setting and the two settings side by
+side on one machine, the CPU time including loading the cards:
+
+| Decks | Games each | CPU seconds a turn, `--finals 2` | `--finals 0` |
+| --- | --- | --- | --- |
+| Mono Red against Rakdos Madness | 8 | 3.6 | 1.8 |
+| Mystical Might against Vampire Onslaught (M12) | 6 | 1.8 | 1.2 |
+| Nature's Fury against Presence of Mind (M10) | 6 | 2.6 | 1.8 |
+
+`parun play` and the web client keep playing without finals.
+
 ## Fitting the evaluation weights
 
 `parun fit` fits the search bot's evaluation weights (`Parun.Types.Weights`)

@@ -2773,6 +2773,19 @@ library
     Parun.PlanechaseSpec
     Parun.PlaneswalkerCombatSpec
     Parun.PlaneswalkerSpec
+    Parun.Play.Ab
+    Parun.Play.Ab.Config
+    Parun.Play.Ab.ConfigSpec
+    Parun.Play.Ab.Flag
+    Parun.Play.Ab.Pool
+    Parun.Play.Ab.PoolSpec
+    Parun.Play.Ab.Record
+    Parun.Play.Ab.RecordSpec
+    Parun.Play.Ab.Report
+    Parun.Play.Ab.ReportSpec
+    Parun.Play.Ab.Score
+    Parun.Play.Ab.ScoreSpec
+    Parun.Play.AbSpec
     Parun.Play.Bot
     Parun.Play.Chance
     Parun.Play.Command
@@ -2872,6 +2885,9 @@ library
     Parun.TriggerSpec
     Parun.Trustworthy.Directory
     Parun.TurnSpec
+    Parun.Types.AbCount
+    Parun.Types.AbDeal
+    Parun.Types.AbEnding
     Parun.Types.AbilityAct
     Parun.Types.AbilityAddsMana
     Parun.Types.AbilityFacts
@@ -2885,6 +2901,10 @@ library
     Parun.Types.AbilityWasActivated
     Parun.Types.AbilityWatch
     Parun.Types.AbilityWord
+    Parun.Types.AbOptions
+    Parun.Types.AbPairing
+    Parun.Types.AbPool
+    Parun.Types.AbVerdict
     Parun.Types.Acquisition
     Parun.Types.ActedOn
     Parun.Types.ActingPermanent
@@ -3969,6 +3989,7 @@ library
     Parun.Types.SecretChoice
     Parun.Types.Selection
     Parun.Types.SelfInclusion
+    Parun.Types.SequentialTest
     Parun.Types.SetBasePowerToughness
     Parun.Types.SetClassLevel
     Parun.Types.SetHalfLocked

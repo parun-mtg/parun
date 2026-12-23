@@ -15,6 +15,7 @@ module Parun.Trustworthy.Directory
     Directory.removeDirectoryRecursive,
     Directory.removeFile,
     Directory.removePathForcibly,
+    Directory.renameFile,
   )
 where
 

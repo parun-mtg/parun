@@ -109,9 +109,10 @@
 - modules:
   - name: [Debug.Trace, System.IO.Unsafe, Unsafe.Coerce]
     within: []
-  # The test runner's worker pool and per-case timeout, and the spec of both.
+  # The test runner's worker pool and per-case timeout, and the spec of both;
+  # parun ab's batches at once.
   - name: [Control.Concurrent]
-    within: [Parun.Test.Runner, Parun.Test.RunnerSpec]
+    within: [Parun.Play.Ab, Parun.Test.Runner, Parun.Test.RunnerSpec]
 
 # Layers. Each layer is a set of namespaces under source/library/, and each
 # rule below names one layer's modules or one edge: the layers a layer may
