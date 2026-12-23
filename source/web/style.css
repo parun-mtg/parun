@@ -4343,6 +4343,12 @@ details.log[open] + .log-recent {
     font-size: 17px;
   }
 
+  /* The column is short, so the control leaves its height to the text. */
+  #app .inspector .views button {
+    min-height: 32px;
+    padding: 0 0.8em;
+  }
+
   .log-pane {
     flex: 1 1 140px;
     padding: 8px 20px 12px;
@@ -4535,7 +4541,7 @@ details.log[open] + .log-recent {
   gap: 0.45em;
 }
 
-#app .sheet .views button {
+#app .views button {
   min-height: 44px;
   padding: 0 1em;
 }
