@@ -338,6 +338,12 @@ loyaltyAsToughness oid kind gs =
     && Set.member oid (GameState.battlefield gs)
     && PC.loyaltyIsToughness (Projection.project oid gs)
 
+-- CR 101.2 / 122.6: can a counter of this kind be put on this permanent?
+-- Core.putCountersTogether's gate, a loyalty that is toughness moving no counter
+-- to refuse.
+takes :: GameState.GameState -> ObjectId.ObjectId -> CounterKind.CounterKind Keyword.Type.Keyword -> Bool
+takes gs oid kind = loyaltyAsToughness oid kind gs || not (CounterRestriction.prohibited oid kind gs)
+
 -- CR 613.4c: a layer 7c change to this permanent's toughness that lasts (CR
 -- 611.2a), timestamped now (CR 613.7a); the permanent is its own source.
 moveToughness :: ObjectId.ObjectId -> Integer -> GameState.GameState -> GameState.GameState

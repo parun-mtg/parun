@@ -147,7 +147,10 @@ restrictedWhere bars candidates gs =
           | otherwise ->
               let affected = ObjectRestriction.affected restriction
                in fmap (\x -> (x, answer)) (filter (named source (if Foldable.null changes then affected else Projection.rewriteAffected changes affected)) candidates)
-   in Foldable.concatMap (\source -> fromPermanent source <> fromGrant source) (Set.toList (GameState.battlefield gs))
+   in -- CR 614.17a / 614.12a: an as-enters sacrifice is chosen before anything
+      -- entering with it is there to forbid it. Proved by the scenario
+      -- counter-restriction/cr-614-17d-garland-returned-beside-mycoloth-lets-it-devour-a-stolen-creature.
+      Foldable.concatMap (\source -> fromPermanent source <> fromGrant source) (Projection.establishedSources gs)
 
 -- The same question about ONE permanent, for the callers that hold a victim
 -- rather than a candidate list: the CR 701.21 funnel itself, the two cost

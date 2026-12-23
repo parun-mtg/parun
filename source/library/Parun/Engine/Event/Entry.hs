@@ -158,7 +158,7 @@ pendingSacrifices chooser gs = do
   (_, ReplacementEffect.EntryR (EntryR.MkEntryR pattern_ rewrite)) <- Projection.replacementsOf Zone.Battlefield member gs
   -- CR 614.12: its own row applies to it only where it affects it alone,
   -- Replacement.matchesPrinted's entry gate.
-  Monad.guard (Replacement.confinedToSource pattern_)
+  Monad.guard (Filter.confinedToSource pattern_)
   Monad.guard (Filter.matches (Projection.sourceContext gs (Just controller) member) (Projection.viewOfObject member gs) pattern_)
   (count, criterion) <- Maybe.maybeToList (Replacement.entryCostOf rewrite)
   pure (count, Replacement.sacrificeCandidates (Just chooser) Map.empty chooser (Just member) criterion gs)

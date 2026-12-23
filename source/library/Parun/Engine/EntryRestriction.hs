@@ -106,6 +106,9 @@ prohibited oid origin gs =
       fromRestriction source changes restriction =
         let affected = EntryRestriction.affected restriction
          in Set.member origin (EntryRestriction.origins restriction)
+              -- Proved by the scenario
+              -- entry-restriction/cr-614-17d-worms-of-the-earth-entering-as-a-land-is-not-barred-by-itself.
+              && Projection.prohibitionStands gs source affected
               && named source (if Foldable.null changes then affected else Projection.rewriteAffected changes affected)
       -- CR 611.2a: a resolution's stored row, which outlives its source (Bad
       -- Wolf Bay planeswalks away in the same resolution). Proved by

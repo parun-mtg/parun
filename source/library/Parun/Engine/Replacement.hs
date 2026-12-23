@@ -965,15 +965,6 @@ affected event = case event of
   ProposedEvent.WouldCounter countering -> ([Countering.countered countering], [])
   ProposedEvent.WouldPlaneswalk pid _ -> ([], [pid])
 
--- CR 614.12: does this entry pattern confine itself to its own source ("this
--- permanent"), rather than naming a general subset of permanents that happens
--- to include it? A conjunct of Filter.IsSource is the only atom that confines.
-confinedToSource :: Filter.Type.Filter keyword -> Bool
-confinedToSource pat = case pat of
-  Filter.Type.IsSource -> True
-  Filter.Type.And fs -> Foldable.any confinedToSource fs
-  _ -> False
-
 -- CR 731.3e: does this filter, failing a merged permanent that is a token (CR
 -- 731.2d), still reach the cards among its components? It does when it fails
 -- the permanent only for being a token: the rest of what it names is read off
@@ -1113,14 +1104,14 @@ matchesPrinted viewOf gs event candidate =
         -- does not apply to its own source entering (Conclave Mentor's, Pir's and
         -- Vizier of Remedies's rulings). The scenario
         -- cr-614-12-conclave-mentor-scales-another-creature-s-entering-counters-and-not-its-own
-        -- proves it. `confinedToSource` is the rule's other half, Mowu, Loyal
+        -- proves it. `Filter.confinedToSource` is the rule's other half, Mowu, Loyal
         -- Companion's ruling: the scenario
         -- mowu-enters-with-one-more-plus-one-counter proves it.
         (ReplacementEffect.CounterR (CounterR.MkCounterR pat _ _), ProposedEvent.WouldEnter oid) ->
           not (Map.null (matchingEnteringCounters gs candidate pat oid))
             && matchesController gs candidate (CounterPattern.whose pat) oid
             && matchesFiltered viewOf gs candidate (CounterPattern.onWhat pat) oid
-            && (src /= oid || confinedToSource (CounterPattern.onWhat pat))
+            && (src /= oid || Filter.confinedToSource (CounterPattern.onWhat pat))
         -- CR 109.5: "under YOUR control" -- the tokens' controller against the
         -- candidate's "you". No producer today names an opponent here.
         --
@@ -1181,7 +1172,7 @@ matchesPrinted viewOf gs event candidate =
         (ReplacementEffect.EntryR (EntryR.MkEntryR pat rewrite), ProposedEvent.WouldEnter oid) ->
           matchesFiltered viewOf gs candidate pat oid
             && admitsEntry gs oid rewrite
-            && (src /= oid || confinedToSource pat)
+            && (src /= oid || Filter.confinedToSource pat)
         -- CR 614.1e: which permanents turning face up this replacement watches.
         -- The same Filter language the entry arm above uses, and every producer
         -- writes Filter.IsSource -- CR 614.1e's printed wording is always "as
@@ -3764,8 +3755,8 @@ entryMembers gs arriving seated =
 outsideReaches :: GameState.GameState -> Set.Set ObjectId.ObjectId -> Bool
 outsideReaches gs arriving =
   let general effect = case effect of
-        ReplacementEffect.EntryR (EntryR.MkEntryR matching _) -> not (confinedToSource matching)
-        ReplacementEffect.CounterR (CounterR.MkCounterR pat _ _) -> not (confinedToSource (CounterPattern.onWhat pat))
+        ReplacementEffect.EntryR (EntryR.MkEntryR matching _) -> not (Filter.confinedToSource matching)
+        ReplacementEffect.CounterR (CounterR.MkCounterR pat _ _) -> not (Filter.confinedToSource (CounterPattern.onWhat pat))
         _ -> False
       printed (_, (source, _, effect)) = not (Set.member source arriving) && general effect
    in Foldable.any (general . ActiveReplacement.effect) (StoredEffects.replacements (GameState.stored gs))
