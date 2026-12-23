@@ -75,7 +75,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 601.3 / 202.3e: Glarb, Calamity's Augur's permission is judged at the X its caster may announce, so Molten Disaster on top of alice's library, mana value 2 as a card, is offered and cast at X 2",
-  "note": "Glarb's ruling: choose an X that makes the spell's mana value 4 or greater. CR 601.2e re-asks the X announced (cr-601-2e-serra-paragon-admits-protean-hydra-at-x-2-and-not-at-x-3).",
+  "note": "Glarb's ruling: choose an X that makes the spell's mana value 4 or greater. CR 601.2e re-asks the X announced (cr-601-2e-serra-paragon-admits-protean-hydra-at-x-2-and-not-at-x-3). Four Mountains pay the kicker only at X 1, which the permission refuses, so it is not offered.",
   "timeline": [
     {
       "check": {
@@ -90,17 +90,6 @@
           ],
           "of": "Offered",
           "player": "alice"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Answer": {
-          "prompt": "ChooseKicker",
-          "with": 0
         }
       },
       "player": "alice",

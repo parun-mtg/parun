@@ -215,11 +215,12 @@ import qualified Parun.Types.Zone as Zone
 -- the recursion -- a round that somehow left its card where it was cannot offer
 -- it for ever.
 --
--- A cast taken back twice the same way (offerCastOnce) drops its card for the
--- same bound, and spends no part of the offer: CR 601.2 returns to the moment
--- before it. The scenario
+-- A cast taken back twice the same way (offerCastOnce) drops that half of its
+-- card (CR 709.3a) for the same bound, and spends no part of the offer: CR 601.2
+-- returns to the moment before it, so Once still has its one spell to cast. The
+-- scenarios sram-s-expertise-still-offers-* prove that, and
 -- cr-608-2g-invoke-calamity-the-same-cast-abandoned-twice-drops-its-card-alone
--- proves it.
+-- the count.
 --
 -- A DECLINE ENDS IT, and no reachable board can tell that from a decline that
 -- skipped one card and went on: the caster names which card they are declining by
@@ -257,36 +258,31 @@ offerCast runSubgame context reading admits named caster optionality verb retake
       -- TotalCap.weight's read; a negative one is unobserved, mana value having
       -- none (CR 202.3).
       weighs weight oid view = Maybe.fromMaybe 0 (reading (Just (oid, view)) weight)
-      again :: ([ObjectId.ObjectId] -> ObjectId.ObjectId -> Bool) -> Maybe (ObjectId.ObjectId -> Filter.View -> Integer, Integer) -> Maybe Integer -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> Game.Type.Game [ObjectId.ObjectId]
-      again joins budget casts cast remaining = case casts of
+      again :: ([ObjectId.ObjectId] -> ObjectId.ObjectId -> Bool) -> Maybe (ObjectId.ObjectId -> Filter.View -> Integer, Integer) -> Maybe Integer -> [ObjectId.ObjectId] -> Set.Set (ObjectId.ObjectId, CardName.CardName) -> [ObjectId.ObjectId] -> Game.Type.Game [ObjectId.ObjectId]
+      again joins budget casts cast dropped remaining = case casts of
         Just left | left <= 0 -> pure []
         _ -> do
           let fits = maybe (\_ _ -> True) (\(weigh, room) oid view -> weigh oid view <= room) budget
-          taken <- offerCastOnce runSubgame context fits remaining caster optionality verb retake offer
+          taken <- offerCastOnce runSubgame context fits dropped remaining caster optionality verb retake offer
           let next oid spells = do
                 gs <- State.get
                 let spent weigh = Foldable.sum (Maybe.mapMaybe (\sid -> fmap (weigh sid) (Projection.fullView gs sid)) spells)
-                (spells <>) <$> again joins (fmap (\(weigh, room) -> (weigh, room - spent weigh)) budget) (fmap (subtract 1) casts) (oid : cast) (filter (\x -> x /= oid && joins (oid : cast) x) remaining)
+                (spells <>) <$> again joins (fmap (\(weigh, room) -> (weigh, room - spent weigh)) budget) (fmap (subtract 1) casts) (oid : cast) dropped (filter (\x -> x /= oid && joins (oid : cast) x) remaining)
           case taken of
             OfferOutcome.Declined -> pure []
             -- CR 601.2: no cast was made, so neither the count, the total nor
             -- OnePer's cards have changed.
-            OfferOutcome.Reversed oid -> again joins budget casts cast (filter (/= oid) remaining)
+            OfferOutcome.Reversed oid name _ -> again joins budget casts cast (Set.insert (oid, name) dropped) remaining
             OfferOutcome.Played oid -> next oid []
             OfferOutcome.Cast oid sid -> next oid [sid]
-      spellsOf outcome = case outcome of
-        OfferOutcome.Cast _ sid -> [sid]
-        OfferOutcome.Played _ -> []
-        OfferOutcome.Reversed _ -> []
-        OfferOutcome.Declined -> []
    in do
         subjects <- if copied then Maybe.catMaybes <$> traverse (Common.castableCopy caster) named else pure named
         case repetition of
-          CastRepetition.Once -> spellsOf <$> offerCastOnce runSubgame context (\_ _ -> True) subjects caster optionality verb retake offer
-          CastRepetition.AnyNumber -> again (\_ _ -> True) Nothing Nothing [] subjects
-          CastRepetition.OnePer per -> again (admits per) Nothing Nothing [] subjects
-          CastRepetition.WithinTotal total -> again (\_ _ -> True) (Just (budgetOf total)) Nothing [] subjects
-          CastRepetition.UpTo (UpToCasts.MkUpToCasts casts total) -> again (\_ _ -> True) (fmap budgetOf total) (Just (Maybe.fromMaybe 0 (reading Nothing casts))) [] subjects
+          CastRepetition.Once -> again (\_ _ -> True) Nothing (Just 1) [] Set.empty subjects
+          CastRepetition.AnyNumber -> again (\_ _ -> True) Nothing Nothing [] Set.empty subjects
+          CastRepetition.OnePer per -> again (admits per) Nothing Nothing [] Set.empty subjects
+          CastRepetition.WithinTotal total -> again (\_ _ -> True) (Just (budgetOf total)) Nothing [] Set.empty subjects
+          CastRepetition.UpTo (UpToCasts.MkUpToCasts casts total) -> again (\_ _ -> True) (fmap budgetOf total) (Just (Maybe.fromMaybe 0 (reading Nothing casts))) [] Set.empty subjects
 
 -- CR 707.13 / 707.14: offer the cast of one copy of these printings, each
 -- created outside the game (Event.mintOutside), bracketing the offer with the
@@ -383,21 +379,33 @@ instructionGatePaid runSubgame resolving source controller legal gate = do
 -- cr-734-1-a-cast-wild-evocation-forces-is-asked-again-once-taken-back and
 -- cr-118-3c-a-cast-wild-evocation-forces-stays-unmade-when-its-player-taps-nothing
 -- prove it.
-offerCastOnce :: Game.Type.Game Result.Result -> Filter.Context -> (ObjectId.ObjectId -> Filter.View -> Bool) -> [ObjectId.ObjectId] -> PlayerId.PlayerId -> CastObligation.CastObligation -> PermissionVerb.PermissionVerb -> Maybe PlayerId.PlayerId -> CastOffer.CastOffer -> Game.Type.Game OfferOutcome.OfferOutcome
-offerCastOnce runSubgame context fits named caster optionality verb retake offer =
-  let attempt failed = do
-        (outcome, answered) <- Replay.recording (offerCastAttempt runSubgame context fits named caster optionality verb retake offer)
+--
+-- A forced cast its player could have announced without mana must be made (Wild
+-- Evocation's ruling of 2010-08-15), so once it stands reversed it is offered a
+-- last time with every announcement that adds mana withheld (Cast.castSpellWith's
+-- `bare`), to the same bound: withheld no sooner, since the player may yet mean
+-- to pay. The scenarios wild-evocation-casts-*-unpaid-twice prove it.
+--
+-- `dropped` is the halves offerCast no longer offers.
+offerCastOnce :: Game.Type.Game Result.Result -> Filter.Context -> (ObjectId.ObjectId -> Filter.View -> Bool) -> Set.Set (ObjectId.ObjectId, CardName.CardName) -> [ObjectId.ObjectId] -> PlayerId.PlayerId -> CastObligation.CastObligation -> PermissionVerb.PermissionVerb -> Maybe PlayerId.PlayerId -> CastOffer.CastOffer -> Game.Type.Game OfferOutcome.OfferOutcome
+offerCastOnce runSubgame context fits dropped named caster optionality verb retake offer =
+  let attempt bare failed = do
+        (outcome, answered) <- Replay.recording (offerCastAttempt runSubgame bare context fits dropped named caster optionality verb retake offer)
         let stood = case outcome of
-              OfferOutcome.Reversed _ -> Nothing
+              OfferOutcome.Reversed {} -> Nothing
               OfferOutcome.Declined -> Just outcome
               OfferOutcome.Played _ -> Just outcome
               OfferOutcome.Cast _ _ -> Just outcome
-        Common.payAgain failed answered stood (Maybe.fromMaybe outcome) attempt
-   in attempt Set.empty
+        Common.payAgain failed answered stood (Maybe.fromMaybe outcome) (attempt bare)
+   in do
+        outcome <- attempt False Set.empty
+        case outcome of
+          OfferOutcome.Reversed _ _ True -> attempt True Set.empty
+          _ -> pure outcome
 
 -- One making of offerCastOnce's offer.
-offerCastAttempt :: Game.Type.Game Result.Result -> Filter.Context -> (ObjectId.ObjectId -> Filter.View -> Bool) -> [ObjectId.ObjectId] -> PlayerId.PlayerId -> CastObligation.CastObligation -> PermissionVerb.PermissionVerb -> Maybe PlayerId.PlayerId -> CastOffer.CastOffer -> Game.Type.Game OfferOutcome.OfferOutcome
-offerCastAttempt runSubgame context fits named caster optionality verb retake offer = do
+offerCastAttempt :: Game.Type.Game Result.Result -> Bool -> Filter.Context -> (ObjectId.ObjectId -> Filter.View -> Bool) -> Set.Set (ObjectId.ObjectId, CardName.CardName) -> [ObjectId.ObjectId] -> PlayerId.PlayerId -> CastObligation.CastObligation -> PermissionVerb.PermissionVerb -> Maybe PlayerId.PlayerId -> CastOffer.CastOffer -> Game.Type.Game OfferOutcome.OfferOutcome
+offerCastAttempt runSubgame bare context fits dropped named caster optionality verb retake offer = do
   gs <- State.get
   let -- Whether this offer states CR 118.9's alternative cost, in any of the
       -- wordings `applied` below reads. NOT `transformed`, which is CR
@@ -587,7 +595,8 @@ offerCastAttempt runSubgame context fits named caster optionality verb retake of
             atSomeValue candidate =
               let board = boardFor candidate
                in Foldable.any admitsAt (PlayerEffect.proposedViews (faceView candidate) (Maybe.fromMaybe (Filter.Type.And []) (CastOffer.restriction offer)) oid (Cast.candidateChoice caster oid board candidate) board)
-         in if (Maybe.isNothing (CastOffer.restriction offer) || Exile.mayLookAt caster oid gs)
+         in if Set.notMember (oid, name) dropped
+              && (Maybe.isNothing (CastOffer.restriction offer) || Exile.mayLookAt caster oid gs)
               && Cast.castableWhenOffered (CastOffer.spending offer) caster oid name candidates proposed
               then
                 -- CR 118.8c, read off the same candidates the cast will be
@@ -598,7 +607,7 @@ offerCastAttempt runSubgame context fits named caster optionality verb retake of
                 -- through. Parun.InvestigateSpec's "CR 118.8c an additional cost
                 -- another effect applies excuses the cast too" proves it.
                 let excused = Foldable.any ((\cost -> Cost.statesHiddenQuality (Cost.plusComponents (Cost.spellAdjustments (Cost.asSpellProjected caster oid proposed) (Cost.announcedRecords cost) Map.empty caster oid proposed) cost)) . CandidateCost.cost) candidates
-                 in Just (oid, name, candidates, excused, admitsAtValue)
+                 in Just (oid, name, candidates, excused, admitsAtValue, Cast.manaAnnounceable caster oid candidates proposed)
               else Nothing
       -- EVERY object the reference names, each contributing one entry per
       -- castable half (CR 709.3a) -- Shell of the Last Kappa's whole exiled pile
@@ -629,7 +638,7 @@ offerCastAttempt runSubgame context fits named caster optionality verb retake of
       everything = fmap Left landOffers <> fmap Right offers
       keyOf entry = case entry of
         Left (oid, _, name) -> (oid, name)
-        Right (oid, name, _, _, _) -> (oid, name)
+        Right (oid, name, _, _, _, _) -> (oid, name)
   -- No survivor is no offer; one survivor is one outcome, so CR 608.2d's choice
   -- is elided there rather than asked.
   chosen <- case everything of
@@ -659,11 +668,11 @@ offerCastAttempt runSubgame context fits named caster optionality verb retake of
       case optionality of
         CastObligation.Mandatory -> play
         CastObligation.Optional -> mayDo oid name play
-    Just (Right (oid, name, applied, excused, admitsAtValue)) -> do
+    Just (Right (oid, name, applied, excused, admitsAtValue, adding)) -> do
       let obligation = if excused then CastObligation.Optional else optionality
           cast = do
             stackBefore <- State.gets (TurnRegisters.stack . GameState.turn)
-            Cast.castSpellWith (performManaAbility runSubgame) False True obligation admitsAtValue applied (CastOffer.spending offer) caster oid name facing
+            Cast.castSpellWith (performManaAbility runSubgame) False True bare obligation admitsAtValue applied (CastOffer.spending offer) caster oid name facing
             -- CR 608.2g: the spell is the new topmost object. A cast that was
             -- reversed put nothing new on top.
             stackAfter <- State.gets (TurnRegisters.stack . GameState.turn)
@@ -688,7 +697,7 @@ offerCastAttempt runSubgame context fits named caster optionality verb retake of
                         PlayerControl.timestamp = stamp
                       }
               _ -> pure ()
-            pure (maybe (OfferOutcome.Reversed oid) (OfferOutcome.Cast oid) spell)
+            pure (maybe (OfferOutcome.Reversed oid name (adding && obligation == CastObligation.Mandatory)) (OfferOutcome.Cast oid) spell)
       case obligation of
         CastObligation.Mandatory -> cast
         CastObligation.Optional -> mayDo oid name cast

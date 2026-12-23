@@ -696,8 +696,8 @@ withOptionalAdditions pid oid gs candidate =
       variants candidates offer = Foldable.concatMap (\sofar -> [sofar, paying sofar offer]) candidates
    in Foldable.foldl' variants [candidate] (PlayerEffect.spellOptionalAdditions pid oid board)
 
--- | The optional-cost declarations castability is asked under, Cast.paidReadings'
--- shape for the mana total: none, or one of the spell's optional additional
+-- | The optional-cost declarations castability is asked under, for a target as
+-- for the total (Cast.payableDeclaring): none, or one of the spell's optional additional
 -- costs (CR 118.8b) declared once.
 --
 -- Unprinted: a reduction read off two optional costs declared together, or one
