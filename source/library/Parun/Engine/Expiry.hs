@@ -140,7 +140,7 @@ arm resolution targets controller source duration gs =
         Duration.Perpetual -> Just Expiry.Perpetual
         -- CR 611.2a: ends as the seat's next turn begins, the seat sampled once
         -- through seatOf; a reference naming nobody stores nothing, as below.
-        Duration.UntilNextTurnOf ref -> Expiry.AtTurnOf <$> seatOf reading targets controller gs ref
+        Duration.UntilNextTurnOf ref -> Expiry.AtTurnOf <$> seatOf reading source targets controller gs ref
         -- CR 611.2a: ends as the named step of that player's turn next begins. A
         -- duration armed during that very step outlives
         -- it: the step has already begun, so only a later beginning ends it. A
@@ -172,7 +172,7 @@ arm resolution targets controller source duration gs =
            in case (boundController targets gs ref, edge) of
                 (Just oid, StepEdge.Begins) -> Just (Expiry.AtStepOfControllerOf (StepOfControllerOf.MkStepOfControllerOf step oid))
                 (Just _, StepEdge.Ends) -> Nothing
-                (Nothing, _) -> (\seats -> Expiry.AtStepOf (StepOfSeats.MkStepOfSeats step seats endsAfter)) <$> seatsOf reading targets controller gs ref
+                (Nothing, _) -> (\seats -> Expiry.AtStepOf (StepOfSeats.MkStepOfSeats step seats endsAfter)) <$> seatsOf reading source targets controller gs ref
         -- CR 611.2a: "until the end of your next turn". Two samples, both taken here
         -- and neither ever rewritten: the controller (CR 109.5's "you", as above) and
         -- the turn this duration began on. endsAt ends it with the first turn of the
@@ -198,7 +198,7 @@ arm resolution targets controller source duration gs =
         Duration.UntilEndOfNextTurnOf ref ->
           fmap
             (\pid -> Expiry.AtEndOfTurnOf (AfterTurn.MkAfterTurn (Just pid) (TurnRegisters.turnNumber (GameState.turn gs))))
-            (seatOf reading targets controller gs ref)
+            (seatOf reading source targets controller gs ref)
         -- CR 611.2a: the same seat and the same turn number as the arm above, under an
         -- arm that also states a BEGINNING. Sampled through seatOf for that arm's
         -- reasons, and Nothing where the reference names nobody for that arm's reason
@@ -214,12 +214,12 @@ arm resolution targets controller source duration gs =
             Nothing ->
               fmap
                 (\pid -> Expiry.DuringTurnOf (AfterTurn.MkAfterTurn (Just pid) (TurnRegisters.turnNumber (GameState.turn gs))))
-                (seatOf reading targets controller gs ref)
+                (seatOf reading source targets controller gs ref)
           -- CR 502.3: the turn's seat, sampled the same way. No turn is sampled: no
           -- player receives priority during an untap step (CR 502.4), so nothing arms
           -- this inside the window it names, and the first of that player's untap
           -- steps to begin is the next one.
-          NextWindow.UntapStep -> fmap Expiry.DuringUntapStepOf (seatOf reading targets controller gs ref)
+          NextWindow.UntapStep -> fmap Expiry.DuringUntapStepOf (seatOf reading source targets controller gs ref)
           -- CR 506.1: the bound object's controller, read live
           -- (docs/decisions/whose-combat-phase-its-controllers-next-combat-phase-is-after-a-control-change.md),
           -- with no turn sampled: reachCombatPhase pins the row as a combat
@@ -289,7 +289,7 @@ arm resolution targets controller source duration gs =
         -- ability" -- and unlike that rule's static-ability sentence it must not follow
         -- the source's control afterwards. A payer naming nobody offers nothing.
         Duration.UntilPaid (UntilPaid.MkUntilPaid payer cost) ->
-          fmap (\pid -> Expiry.WhenPaid (PaidExpiry.MkPaidExpiry pid cost resolving)) (seatOf reading targets controller gs payer)
+          fmap (\pid -> Expiry.WhenPaid (PaidExpiry.MkPaidExpiry pid cost resolving)) (seatOf reading source targets controller gs payer)
         -- CR 611.2a: nothing about the game's clock or a payment is baked in --
         -- Parun.Engine.PlayerEffect.spentByCast/spentByLandPlay/adaptIgnoringCounters
         -- are what end this early, matching the stored effect's own Filter against
@@ -344,9 +344,11 @@ boundController targets gs ref = case ref of
 -- next turns", 2026-09-25, no hit).
 --
 -- Parun.Engine.Players' reading over the resolution's slots, CR 608.2h's last
--- known information answering a controller or owner: Suspend Aggression's "its
--- owner" is asked of a card already in exile, which CR 108.4 leaves with no
--- controller, and CR 108.4a then answers with the owner.
+-- known information answering a controller or owner. A controller is
+-- Projection.controllerAsMoved's, the read every other player reference of the
+-- resolution of `source` makes, so an effect and its window name one seat.
+-- Unprinted: a window counted against the last controller of a card its own
+-- effect moved, the one board telling that from controllerWithLastKnown.
 --
 -- Not cut to the controller's range: a window names a turn and affects nobody,
 -- which is what CR 801.10 cuts.
@@ -354,17 +356,17 @@ boundController targets gs ref = case ref of
 -- Candidate names nobody here: it is the member a per-player fold has reached,
 -- and the one fold that states such a window substitutes the member as Specific
 -- before arming (perSeat).
-seatOf :: (ObjectId.ObjectId -> Acquisition.Acquisition) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> GameState.GameState -> PlayerRef.PlayerRef -> Maybe PlayerId.PlayerId
-seatOf acquisition targets controller gs ref = case fmap Set.toList (seatsOf acquisition targets controller gs ref) of
+seatOf :: (ObjectId.ObjectId -> Acquisition.Acquisition) -> ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> GameState.GameState -> PlayerRef.PlayerRef -> Maybe PlayerId.PlayerId
+seatOf acquisition source targets controller gs ref = case fmap Set.toList (seatsOf acquisition source targets controller gs ref) of
   Just [pid] -> Just pid
   _ -> Nothing
 
 -- Every seat a reference names, sampled as the window begins: seatOf's reading
 -- without its cut to one. Nothing where it names nobody, CR 611.2b's "the
 -- duration never started".
-seatsOf :: (ObjectId.ObjectId -> Acquisition.Acquisition) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> GameState.GameState -> PlayerRef.PlayerRef -> Maybe (Set.Set PlayerId.PlayerId)
-seatsOf acquisition targets controller gs ref =
-  let given = Players.resolution (\x -> Projection.controllerWithLastKnown x gs) (\x -> Game.ownerWithLastKnown x gs) (\x -> Just (Projection.viewOfObject x gs)) acquisition targets (Just controller) controller gs
+seatsOf :: (ObjectId.ObjectId -> Acquisition.Acquisition) -> ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> GameState.GameState -> PlayerRef.PlayerRef -> Maybe (Set.Set PlayerId.PlayerId)
+seatsOf acquisition source targets controller gs ref =
+  let given = Players.resolution (\x -> Projection.controllerAsMoved source x gs) (\x -> Game.ownerWithLastKnown x gs) (\x -> Just (Projection.viewOfObject x gs)) acquisition targets (Just controller) controller gs
    in case Players.named given {Players.reaches = const True} gs ref of
         Just pids@(_ : _) -> Just (Set.fromList pids)
         _ -> Nothing

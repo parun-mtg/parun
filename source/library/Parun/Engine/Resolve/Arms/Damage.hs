@@ -216,7 +216,7 @@ dealDamage runPreventionRiders settleWith runSubgame resolving source controller
     -- data/scenarios/divide's Forked Lightning case proves it.
     let amountFor context quantity recipient =
           let sharing = context {Filter.shares = Binding.sharesOf recipient (Slots.slotBindings resolving gs)}
-           in case Common.recipientSeat gs recipient of
+           in case Common.recipientSeat source gs recipient of
                 Nothing -> Quantity.evaluateFor viewOf sharing gs resolving source quantity
                 Just pid -> Common.evaluateForRecipient viewOf sharing gs resolving source pid quantity
         -- ONE event list from EVERY clause the instruction names, so a

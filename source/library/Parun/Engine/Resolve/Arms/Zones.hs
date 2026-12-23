@@ -1201,7 +1201,7 @@ forEach settle applyEffectWith loopOffers announce runSubgame resolving source c
   ordered <-
     if loopOrder == LoopOrder.ByController && orderObservable
       then Common.askOrder resolving controller id picked
-      else Common.forEachOrder resolving startSeat (\_ -> if orderObservable then Just controller else Nothing) picked
+      else Common.forEachOrder resolving source startSeat (\_ -> if orderObservable then Just controller else Nothing) picked
   -- CR 118.12a per member: every offer is made before the first body runs.
   -- Each outcome's instructions then run as a loop of their own over the
   -- members that outcome selects, `body` first (ForEach.outcomes).
@@ -1325,7 +1325,7 @@ forEach settle applyEffectWith loopOffers announce runSubgame resolving source c
             -- docs/decisions/whether-a-nonactive-team-names-its-players-order.md.
             overMembers observable run state
               | observable && loopOrder == LoopOrder.Apnap = do
-                  let seatOf = Common.recipientSeat gsRun
+                  let seatOf = Common.recipientSeat source gsRun
                       ofSeat pid = filter ((== Just pid) . seatOf) members
                   seated <- Event.inActiveTeamOrder (\_ _ -> True) (ListUtils.nubOrd (Maybe.mapMaybe seatOf members)) (\pid state' -> Foldable.foldlM (flip run) state' (ofSeat pid)) state
                   Foldable.foldlM (flip run) seated (filter (Maybe.isNothing . seatOf) members)
@@ -1351,10 +1351,10 @@ forEach settle applyEffectWith loopOffers announce runSubgame resolving source c
               _ : _ -> do
                 gs <- State.get
                 let order = Game.turnOrderFrom seat gs
-                    rank member = maybe (Foldable.length order) (\pid -> Maybe.fromMaybe (Foldable.length order) (List.elemIndex pid order)) (Common.recipientSeat gs member)
+                    rank member = maybe (Foldable.length order) (\pid -> Maybe.fromMaybe (Foldable.length order) (List.elemIndex pid order)) (Common.recipientSeat source gs member)
                     next = Foldable.minimumBy (\a b -> compare (rank a) (rank b)) pending
                 state' <- run next state
-                seat' <- State.gets (\gs' -> Maybe.fromMaybe seat (Common.recipientSeat gs' next))
+                seat' <- State.gets (\gs' -> Maybe.fromMaybe seat (Common.recipientSeat source gs' next))
                 inTurnOrder (List.delete next pending) seat' run state'
             -- CR 608.2e / 608.2f's second sentence: the body's actions in written
             -- order, each one's choices made for every member and then the action
@@ -2184,9 +2184,9 @@ explore settle resolving source controller legal ref = do
   -- CR 701.44d's order, through forEachOrder: APNAP across seats, then that
   -- seat's OWN choice within it -- `id`, not the resolving controller CR 608.2f
   -- names one rule up. The seat comes from recipientSeat, which reads
-  -- Projection.controllerWithLastKnown, so it agrees with exploreOne about a
-  -- permanent that has left (CR 701.44c).
-  ordered <- Common.forEachOrder resolving Nothing id (Common.objectRefRecipients legal resolving controller source gs ref)
+  -- a departed permanent's last known controller, so it agrees with exploreOne
+  -- about one that has left (CR 701.44c).
+  ordered <- Common.forEachOrder resolving source Nothing id (Common.objectRefRecipients legal resolving controller source gs ref)
   Foldable.traverse_ (Common.exploreOne settle resolving) (Maybe.mapMaybe Recipient.objectOf ordered)
 
 connive :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Connive.Type.Connive -> Game.Type.Game ()
@@ -2196,7 +2196,7 @@ connive settle resolving source controller legal (Connive.Type.MkConnive quantit
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
   -- Explore's sweep and order, CR 701.50c stating CR 701.44d's rule over again,
   -- its seats read through last known information by CR 701.50b.
-  ordered <- Common.forEachOrder resolving Nothing id (Common.objectRefRecipients legal resolving controller source gs ref)
+  ordered <- Common.forEachOrder resolving source Nothing id (Common.objectRefRecipients legal resolving controller source gs ref)
   -- CR 701.50d's N, read ONCE as this instruction is reached (CR 608.2h):
   -- Raffine, Scheming Seer's "the number of attacking creatures" cannot move
   -- because an earlier conniver in the same instruction drew and discarded.

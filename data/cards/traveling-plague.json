@@ -170,7 +170,7 @@
                                 "value": {
                                   "holder": "Controller",
                                   "hop": "Itself",
-                                  "slot": "thatDepartedCard"
+                                  "slot": "thatDepartedPermanent"
                                 }
                               }
                             }

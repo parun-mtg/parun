@@ -1571,7 +1571,7 @@ villainousPass resolving source controller idx legal orElse limbs performLimb ac
         Nothing -> instruct Nothing legal (acc0, Seq.empty)
         Just (OrElseLoop.MkOrElseLoop members slot) -> do
           swept <- State.gets (\gs -> Common.objectRefRecipients legal resolving controller source gs (ObjectRef.InSlot members))
-          ordered <- Common.forEachOrder resolving Nothing (const (Just controller)) swept
+          ordered <- Common.forEachOrder resolving source Nothing (const (Just controller)) swept
           Foldable.foldlM
             ( \acc member -> do
                 State.modify' (bindMember slot member)

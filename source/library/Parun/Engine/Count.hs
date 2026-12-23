@@ -521,11 +521,18 @@ revealedArriving gs oid =
 -- storm-entity-does-not-count-its-own-cast proves.
 departedAs :: GameState.GameState -> ObjectId.ObjectId -> Maybe ObjectId.ObjectId
 departedAs gs oid =
-  let departure event = case LoggedEvent.event event of
-        GameEvent.Moved m | Foldable.elem oid (Moved.arrivals m) -> Just (ZoneChange.departed (Moved.change m))
+  Foldable.asum
+    [ fmap (ZoneChange.departed . Moved.change) (arrivingMove gs oid),
+      Map.lookup oid (Scratch.enteringSpells (GameState.scratch gs))
+    ]
+
+-- The move this turn that made this incarnation (CR 400.7), off the log.
+arrivingMove :: GameState.GameState -> ObjectId.ObjectId -> Maybe Moved.Moved
+arrivingMove gs oid =
+  let arrival event = case LoggedEvent.event event of
+        GameEvent.Moved m | Foldable.elem oid (Moved.arrivals m) -> Just m
         _ -> Nothing
-      entering = Map.lookup oid (Scratch.enteringSpells (GameState.scratch gs))
-   in Maybe.listToMaybe (Maybe.mapMaybe departure (Foldable.toList (Turn.eventsThisTurn gs)) <> Maybe.maybeToList entering)
+   in Maybe.listToMaybe (Maybe.mapMaybe arrival (Foldable.toList (Turn.eventsThisTurn gs)))
 
 -- CR 109.1 / 120.1: THE player candidate's view -- Parun.Engine.Filter.playerView
 -- with the fields a bare PlayerId cannot answer filled from the board.

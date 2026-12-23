@@ -93,8 +93,8 @@ spec s = Spec.describe s "Parun.Codec.Duration" $ do
     Common.assertCodec
       s
       Duration.codec
-      (Duration.UntilEndOfNextTurnOf (PlayerRef.HolderOfBound Holder.Controller Hop.Itself (SlotName.MkSlotName (Text.pack "exiled"))))
-      " {\"type\":\"UntilEndOfNextTurnOf\",\"value\":{\"type\":\"HolderOfBound\",\"value\":{\"holder\":\"Controller\",\"hop\":\"Itself\",\"slot\":\"exiled\"}}} "
+      (Duration.UntilEndOfNextTurnOf (PlayerRef.HolderOfBound Holder.Owner Hop.Itself (SlotName.MkSlotName (Text.pack "exiled"))))
+      " {\"type\":\"UntilEndOfNextTurnOf\",\"value\":{\"type\":\"HolderOfBound\",\"value\":{\"holder\":\"Owner\",\"hop\":\"Itself\",\"slot\":\"exiled\"}}} "
   -- CR 611.2a: the WINDOW, carrying its unit and the reference its seat is
   -- sampled from (Wall of Dust's "its controller's next turn").
   Spec.it s "DuringNextOf carries its window and reference" $
