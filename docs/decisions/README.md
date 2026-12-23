@@ -223,6 +223,7 @@ exist and on an entry the index misses.
 - [A capped target set is re-totalled over its legal targets](a-capped-target-set-is-re-totalled-over-its-legal-targets.md)
 - [Two "that mana becomes" replacements are chosen between once for the pool](two-that-mana-becomes-replacements-are-chosen-between-once-for-the-pool.md)
 - [Whether False Dawn retypes the mana Drain Power moves](whether-false-dawn-retypes-the-mana-drain-power-moves.md)
+- [When what a departed land could produce is measured](when-a-departed-lands-could-produce-is-measured.md)
 - [Whose lands Mojave Desert's chaos counts](whose-lands-mojave-deserts-chaos-counts.md)
 - [Whether a warp granted to a card in a hand carries onto the spell](whether-a-warp-granted-to-a-card-in-a-hand-carries-onto-the-spell.md)
 - [One opponent losing exactly the amount is enough](one-opponent-losing-exactly-the-amount-is-enough.md)

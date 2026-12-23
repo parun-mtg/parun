@@ -14,7 +14,7 @@ import qualified Parun.Types.SpendTrigger as SpendTrigger
 
 -- | One unit of mana in a pool.
 --
--- NINE axes, and four of them are facts about how the mana was made: the tags,
+-- TEN axes, and four of them are facts about how the mana was made: the tags,
 -- what its source had chosen (`sourceChoices` below), the card
 -- last exiled with its source (`sourceLastExiled`), and, rarely, the source
 -- itself (`producer`).
@@ -151,7 +151,11 @@ data ManaUnit = MkManaUnit
     -- observable.
     -- The id dangles by design: a source that changed zones is a new object (CR
     -- 400.7) that produced none of it.
-    producer :: Maybe ObjectId.ObjectId
+    producer :: Maybe ObjectId.ObjectId,
+    -- | CR 105.4 / 109.5: somebody other than the activator is still to choose
+    -- this mana's color (Parun.Engine.Production.undecided), `manaType` holding
+    -- the place. Only mana being offered; a pool's is always settled.
+    undecided :: Bool
   }
   deriving (Eq, Ord, Show)
 
@@ -167,5 +171,6 @@ plain t =
       spendTrigger = Nothing,
       sourceChoices = Nothing,
       sourceLastExiled = Nothing,
-      producer = Nothing
+      producer = Nothing,
+      undecided = False
     }

@@ -586,7 +586,8 @@ addMana resolving source controller legal (ManaAddition.MkManaAddition ref produ
             ManaUnit.spendTrigger = Production.spendTriggerOf (Slots.resolvingAbilityName resolving gs0) controller source gs0 =<< whenSpent,
             ManaUnit.sourceChoices = Production.sourceChoicesOf source gs0,
             ManaUnit.sourceLastExiled = Production.lastExiledWith (Slots.resolvingAbilityName resolving gs0) (Game.readingAcquisition resolving source gs0 source) source gs0,
-            ManaUnit.producer = Production.producerOf sourceHere source gs0
+            ManaUnit.producer = Production.producerOf sourceHere source gs0,
+            ManaUnit.undecided = False
           }
       -- CR 614.1a: False Dawn's "spells and abilities you control that would
       -- add colored mana instead add that much white mana", applied to the

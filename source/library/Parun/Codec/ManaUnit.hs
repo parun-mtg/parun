@@ -22,10 +22,10 @@ import qualified Parun.Types.ManaUnit as ManaUnit
 --
 -- Every key REQUIRED, unlike Parun.Codec.ManaAddition's. This is game state
 -- rather than card data, written and read back by the replay transcript, so a
--- defaulted key would let a dropped field round trip silently. The four
--- exceptions are `moreRestrictions`, `sourceLastExiled`, `spendTrigger` and
--- `producer`, empty on all but Cultivator Drone's under Piracy, Ice Cauldron's,
--- Pyromancer's Goggles' and Tecutlan's mana and so
+-- defaulted key would let a dropped field round trip silently. The five
+-- exceptions are `moreRestrictions`, `sourceLastExiled`, `spendTrigger`,
+-- `producer` and `undecided`, empty on all but Cultivator Drone's under Piracy, Ice Cauldron's,
+-- Pyromancer's Goggles' and Tecutlan's mana and mana being offered, and so
 -- written only when set, which
 -- keeps the pools every scenario renders unchanged; their round trip is still
 -- exact.
@@ -35,7 +35,7 @@ import qualified Parun.Types.ManaUnit as ManaUnit
 codec :: Codec.Codec ManaUnit.ManaUnit
 codec =
   Fields.object $
-    ( \manaType tags retention restriction moreRestrictions rider sourceChoices spendTrigger sourceLastExiled producer ->
+    ( \manaType tags retention restriction moreRestrictions rider sourceChoices spendTrigger sourceLastExiled producer undecided ->
         ManaUnit.MkManaUnit
           { ManaUnit.manaType = manaType,
             ManaUnit.tags = tags,
@@ -45,7 +45,8 @@ codec =
             ManaUnit.spendTrigger = spendTrigger,
             ManaUnit.sourceChoices = sourceChoices,
             ManaUnit.sourceLastExiled = sourceLastExiled,
-            ManaUnit.producer = producer
+            ManaUnit.producer = producer,
+            ManaUnit.undecided = undecided
           }
     )
       <$> Fields.required "manaType" ManaType.codec ManaUnit.manaType
@@ -58,3 +59,4 @@ codec =
       <*> Fields.defaulted "spendTrigger" Nothing (Common.maybe SpendTrigger.codec) ManaUnit.spendTrigger
       <*> Fields.defaulted "sourceLastExiled" Nothing (Common.maybe ObjectId.codec) ManaUnit.sourceLastExiled
       <*> Fields.defaulted "producer" Nothing (Common.maybe ObjectId.codec) ManaUnit.producer
+      <*> Fields.defaulted "undecided" False Common.boolean ManaUnit.undecided

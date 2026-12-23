@@ -1,0 +1,127 @@
+{
+  "description": "CR 701.10f Doubling Cube doubles four mana of a color bob would choose into the eight Aladdin's Ring costs",
+  "note": "{C}{C}{C} pays for the Cube, Piracy's mana being only for spells.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "manaPool": "UUCCC",
+        "battlefield": [
+          {
+            "card": "Doubling Cube",
+            "ready": true,
+            "label": "cube"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Piracy",
+            "label": "piracy"
+          },
+          {
+            "card": "Aladdin's Ring",
+            "label": "ring"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Pulse of Llanowar",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "ready": true,
+            "label": "forest"
+          },
+          {
+            "card": "Grizzly Bears",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "ready": true,
+            "label": "forest1"
+          },
+          {
+            "card": "Forest",
+            "ready": true,
+            "label": "forest2"
+          },
+          {
+            "card": "Forest",
+            "ready": true,
+            "label": "forest3"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$piracy",
+          "mana": [
+            null
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Offered",
+          "player": "alice",
+          "is": [
+            "Pass",
+            "Cast $ring",
+            "ActivateManaAbility $cube",
+            "ActivateManaAbility $forest",
+            "ActivateManaAbility $forest1",
+            "ActivateManaAbility $forest2",
+            "ActivateManaAbility $forest3"
+          ]
+        }
+      }
+    }
+  ]
+}
