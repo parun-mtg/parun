@@ -241,6 +241,7 @@ import qualified Parun.Types.Mill as Mill
 import qualified Parun.Types.MillTally as MillTally
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
+import qualified Parun.Types.ModeInstance as ModeInstance
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MonarchTarget as MonarchTarget
@@ -4406,6 +4407,34 @@ resolvingRequirements resolving gs = case Game.lookupObject resolving gs of
           foldMap (Target.requirementsOf enchant . Face.spell) (Projection.spellFaceOf resolving gs)
             <> Map.elems (Game.splicedTargetSlots obj gs)
      in fmap (Projection.rewriteTargetSlot (Projection.textChangesAffecting resolving gs)) printed
+
+-- A resolving spell's PROJECTED modes: only its chosen ones (CR 608.2c/700.2),
+-- with every text change affecting it applied (CR 612). Modes rather than a flat
+-- effect list because CR 603.5's "may" belongs to a clause within a mode.
+--
+-- The mode's TARGET SLOTS are rewritten by targetSlotsOf instead: CR 608.2b
+-- re-reads them off the spell's face (Projection.spellFaceOf), which unions in
+-- CR 303.4a's enchant slot and, for CR 702.96b's overloaded spell, drops them
+-- all.
+modesOf :: ObjectId.ObjectId -> GameState.GameState -> [(ModeInstance.ModeInstance, Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
+modesOf oid gs = case Game.lookupObject oid gs of
+  Nothing -> []
+  Just obj -> case Projection.spellFaceOf oid gs of
+    Nothing -> []
+    Just face ->
+      let chosen = Binding.modesOf (Object.bindings obj)
+          changes = Projection.textChangesAffecting oid gs
+          rewrite = Projection.rewriteEffect changes
+          rewriteClause c =
+            c
+              { Clause.effects = fmap rewrite (Clause.effects c),
+                -- A clause gate's Filters are printed words CR 612.1 changes.
+                Clause.condition = fmap (Projection.rewriteCondition changes) (Clause.condition c)
+              }
+          rewriteMode m = m {Mode.clauses = fmap rewriteClause (Mode.clauses m)}
+       in -- CR 702.47b: the spliced text after the spell's own, and CR 702.47c
+          -- makes it the spell's text, so CR 612's changes reach it too.
+          fmap (fmap rewriteMode) (Card.chosenModes chosen face <> Game.splicedModes obj gs)
 
 -- The ref a Parun.Types.RestrictedCreatures names, when its Named arm does; the
 -- Matching arm is a Filter, read by matchingSlots instead.
