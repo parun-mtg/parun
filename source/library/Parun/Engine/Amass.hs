@@ -26,6 +26,7 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Create as Event
 import qualified Parun.Engine.Event.Mint as Event
+import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Mint as Mint
@@ -293,11 +294,13 @@ amass :: Settle.Settle -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.Obj
 amass settle pid source resolving kind n = do
   gs0 <- State.get
   -- First: the token, and only if they control no candidate.
-  Monad.when (Foldable.null (candidatesOf kind pid gs0))
-    . Monad.void
-    -- Entered before the choice below, which may pick it.
-    . Event.enteringNow
-    $ Event.createTokens settle pid (NonEmpty.singleton (tokenOf kind, Nothing, 1)) Nothing TapState.Untapped Map.empty Nothing Set.empty
+  Monad.when (Foldable.null (candidatesOf kind pid gs0)) $ do
+    Monad.void
+      -- Entered before the choice below, which may pick it.
+      . Event.enteringNow
+      $ Event.createTokens settle pid (NonEmpty.singleton (tokenOf kind, Nothing, 1)) Nothing TapState.Untapped Map.empty Nothing Set.empty
+    -- CR 603.8: the 0/0 stands before its counters.
+    State.modify' Trigger.fileBoards
   gs1 <- State.get
   -- CR 701.47b: an impossible choice is not a failed amass. Neither rule is a
   -- "may".
@@ -313,7 +316,8 @@ amass settle pid source resolving kind n = do
         AmassKind.EmpowerJace -> pure ()
         AmassKind.Army subtype ->
           Monad.unless (Set.member subtype (Projection.subtypesOf chosen gs2)) $ do
-            let (ts, gs3) = Game.freshTimestamp gs2
+            -- CR 603.8: the counters are on it before it gains the subtype.
+            let (ts, gs3) = Game.freshTimestamp (Trigger.fileBoards gs2)
                 effect =
                   ContinuousEffect.MkContinuousEffect
                     { ContinuousEffect.source = source,

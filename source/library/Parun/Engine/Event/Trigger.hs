@@ -625,7 +625,9 @@ resampleEntry oid gs = case Game.entryGroup oid gs of
 -- CR 603.4: file `gs` as the board after every unscanned event that has none
 -- yet (Snapshots.boardAfterEvent). Called where an event is over with whatever
 -- else its instruction or action does: as each instruction of a resolution
--- finishes (CR 608.2c, Resolve.applyEffectWith), as each draw, manifest, cloak
+-- finishes (CR 608.2c, Resolve.applyEffectWith), between the steps of one
+-- instruction (Resolve.Common.inTurn, Amass.amass) and between a step's
+-- turn-based actions (Engine.runTurnBasedActions), as each draw, manifest, cloak
 -- and card moved "until" of a sequence finishes (CR 121.2, 701.40e, 701.58e;
 -- Resolve.Arms.Zones.moveToZone), before what an
 -- event's "until" returns or phases in (CR 610.3, MoveDuration.returnDue; CR

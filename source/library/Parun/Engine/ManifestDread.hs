@@ -26,6 +26,7 @@ import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Move as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Event.Reveal as Event
+import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.FaceDownCharacteristics as FaceDownCharacteristics
@@ -93,6 +94,8 @@ manifestDread settle source pid = do
       manifested = Foldable.concatMap (filter onBattlefield . Foldable.toList) entered
   let stillInLibrary oid = fmap Object.zone (Game.lookupObject oid after) == Just Zone.Library
       rest = filter stillInLibrary looked
+  -- CR 603.8: the one is manifested before the other is put into the graveyard.
+  State.modify' Trigger.fileBoards
   arrived <- if Foldable.null rest then pure [] else Event.changeZonesTogether settle (fmap (\oid -> (oid, Zone.Graveyard)) rest)
   landed <- State.get
   let inGraveyard oid = fmap Object.zone (Game.lookupObject oid landed) == Just Zone.Graveyard

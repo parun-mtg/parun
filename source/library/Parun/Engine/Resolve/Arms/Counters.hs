@@ -1383,7 +1383,7 @@ proliferate source controller legal targeted =
         Nothing -> do
           outcome <- Event.applyReplacements (ProposedEvent.WouldPerform PlayerInstruction.Proliferate Nothing controller 1)
           Foldable.for_ (outcome >>= Replacement.asPerformed PlayerInstruction.Proliferate) $ \(_, times) ->
-            Monad.replicateM_ (Natural.toIntSaturating times) (Common.proliferateOnce source controller)
+            Common.inTurn (List.genericReplicate times (Common.proliferateOnce source controller))
         Just (AnotherCounter.EachKind (SlotStep.MkSlotStep slot step)) -> do
           gs <- State.get
           let (permanents, players) = inSlot slot

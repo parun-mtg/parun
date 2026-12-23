@@ -26,6 +26,7 @@ import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Leave as Event
 import qualified Parun.Engine.Event.Record as Event
+import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.GrandMelee as GrandMelee
@@ -171,6 +172,8 @@ planeswalk cause from to pid = proposed cause pid $ do
       marker = markerOf pid now
       walked = walkedFrom now away
   bottomAll away
+  -- CR 603.8: the board under no plane, before the next is turned up.
+  State.modify' Trigger.fileBoards
   case to of
     Nothing -> encounterTop marker pid walked (Set.fromList away)
     Just cards -> encounterAll marker pid cards walked (Set.fromList away)
@@ -281,6 +284,8 @@ playersLeft before pids = do
                 pure (walker, Object.planarMarker obj)
             )
         away = Set.fromList (left <> filter (\oid -> isPlane oid && Foldable.notElem oid ceased) (faceUp before))
+    -- CR 603.8: the board their planes left, planeswalk's filing.
+    State.modify' Trigger.fileBoards
     Foldable.for_ walkers (\(walker, marker) -> proposed PlaneswalkCause.OwnerLeft walker (encounterTop marker walker (walkedFrom before (Set.toList away)) away))
   markerlessToBottom
 
