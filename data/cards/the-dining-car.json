@@ -292,7 +292,7 @@
                           "players": {
                             "type": "Scoped",
                             "value": {
-                              "type": "You"
+                              "type": "AnyPlayer"
                             }
                           }
                         }

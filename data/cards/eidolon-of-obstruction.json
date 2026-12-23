@@ -43,6 +43,13 @@
                     "value": "Planeswalker"
                   },
                   {
+                    "type": "HeldBy",
+                    "value": {
+                      "holder": "Controller",
+                      "relation": "Opponent"
+                    }
+                  },
+                  {
                     "type": "IsInZone",
                     "value": "Battlefield"
                   }
@@ -57,7 +64,7 @@
             }
           },
           "scope": {
-            "type": "Opponent"
+            "type": "AnyPlayer"
           }
         }
       ],
