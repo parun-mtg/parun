@@ -1,0 +1,112 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Tamiyo, Compleated Sage",
+            "counters": [
+              {
+                "key": {
+                  "type": "Loyalty"
+                },
+                "value": 5
+              }
+            ],
+            "label": "tamiyo"
+          },
+          {
+            "card": "Opalescence"
+          },
+          {
+            "card": "Maskwood Nexus"
+          },
+          {
+            "card": "Life and Limb"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Worms of the Earth"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 614.17d a token of Worms of the Earth made as a land is not barred by itself",
+  "final": [
+    {
+      "Count": {
+        "card": "Worms of the Earth",
+        "count": 1,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    },
+    {
+      "Types": {
+        "object": "Worms of the Earth#2",
+        "types": [
+          "Creature",
+          "Enchantment",
+          "Land"
+        ]
+      }
+    }
+  ],
+  "note": "Opalescence makes the token a creature, Maskwood Nexus a Saproling and Life and Limb a land. Its \"lands can't enter\" names a general subset that includes it, which rule 614.17d leaves out.",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "ability": 1,
+          "object": "$tamiyo",
+          "x": 5
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

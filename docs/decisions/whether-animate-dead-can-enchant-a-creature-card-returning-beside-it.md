@@ -18,5 +18,7 @@
 - **Site**: `Parun.Engine.Attach`'s `hostStands`, proved by the scenarios
   `aura/cr-303-4f-animate-dead-returned-with-the-only-creature-card-has-nothing-to-enchant`
   and
-  `aura/cr-303-4f-animate-dead-returned-after-the-only-creature-card-has-nothing-to-enchant`.
-- **Issue**: #14658.
+  `aura/cr-303-4f-animate-dead-returned-after-the-only-creature-card-has-nothing-to-enchant`,
+  and for a copy of it by
+  `aura/cr-303-4g-a-copy-of-animate-dead-returned-before-the-only-creature-card-stays-in-the-graveyard`.
+- **Issue**: #14658, #14979.

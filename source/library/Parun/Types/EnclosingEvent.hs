@@ -24,7 +24,7 @@ data EnclosingEvent state = MkEnclosingEvent
     -- taken off the battlefield (Parun.Engine.Resolve.Common.applyClause), or an
     -- offer's payments (Parun.Engine.Resolve.Effect.payRehearsed), whose effects
     -- a later instruction's entry or damage is still subject to
-    -- (Parun.Engine.Event.Core.withDeparted). Empty for any other event.
+    -- (Parun.Engine.Game.withDeparted). Empty for any other event.
     departed :: !(Set.Set ObjectId.ObjectId)
   }
   deriving (Eq, Ord, Show)

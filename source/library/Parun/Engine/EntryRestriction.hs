@@ -39,6 +39,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.RuleAbilities as RuleAbilities
+import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Zone as Zone
 
 -- CR 101.2 with CR 400.4a: does an effect in force right now say that `oid`,
@@ -123,9 +124,11 @@ prohibited oid origin gs =
 -- as it now is, be refused there before any replacement applied (CR 614.17c)? The
 -- first ask of Event.runEntry's `barred`, made ahead of the move for a pick of
 -- what moves; `prohibited` on the card where it is stays the caller's own ask.
--- Proved by the scenarios out-of-the-tombs/cr-608-2d-out-of-the-tombs-offers-no-creature-card-that-can-t-enter
--- and entry-restriction/cr-608-2d-aurora-awakener-under-worms-offers-no-land-card.
+-- Its own "can't" counts as it would there. Proved by the scenarios
+-- out-of-the-tombs/cr-608-2d-out-of-the-tombs-offers-no-creature-card-that-can-t-enter
+-- and entry-restriction/cr-608-2d-aurora-awakener-under-worms-offers-no-land-card
+-- and entry-restriction/cr-608-2d-show-and-tell-offers-worms-of-the-earth-entering-as-a-land.
 prohibitedArrival :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 prohibitedArrival under oid gs = case Game.lookupObject oid gs of
   Nothing -> False
-  Just obj -> prohibited oid (Object.zone obj) (Game.arrivingUnder under oid gs)
+  Just obj -> prohibited oid (Object.zone obj) (Game.amidEntry Nothing (Scratch.enteringBeside (GameState.scratch gs)) oid (Game.arrivingUnder under oid gs))
