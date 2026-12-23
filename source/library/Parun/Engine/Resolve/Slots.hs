@@ -3413,10 +3413,10 @@ resolutionReads legal resolving source controller gs =
 
 -- CR 608.2d: the CANDIDATES an ObjectRef.ChosenPermanents offers, out of its
 -- zone. The battlefield's are battlefieldMatching's below; any other zone's are
--- its objects the Filter matches, in APNAP order of owner and then ascending
--- ObjectId, matched in this effect's context with its player slots baked as
--- battlefieldMatching bakes them -- Mirror of Fate's "face-up exiled cards you
--- own", CR 109.5's "you" being the resolving controller.
+-- its cards (Game.cardsIn) the Filter matches, in APNAP order of owner and then
+-- ascending ObjectId, matched in this effect's context with its player slots
+-- baked as battlefieldMatching bakes them -- Mirror of Fate's "face-up exiled
+-- cards you own", CR 109.5's "you" being the resolving controller.
 --
 -- After them, the same read over the chooser's ownZones, where the chooser ref
 -- names one seat; Parun.Codec.ChosenPermanents refuses the ref that can name
@@ -3432,7 +3432,7 @@ chosenCandidates legal resolving controller source gs choice =
       context = effectContext gs resolving controller source legal (slotBindings resolving gs)
       viewOf = Projection.viewsOf gs
       baked = Filter.bakeBound (Binding.playerSlots (slotBindings resolving gs)) Map.empty Map.empty (const Nothing) (ChosenPermanents.filter choice)
-      inZoneOf zone pid = List.sort (filter (\oid -> Filter.matches context (viewOf oid) baked) (Game.zoneMembers zone pid gs))
+      inZoneOf zone pid = List.sort (filter (\oid -> Filter.matches context (viewOf oid) baked) (Game.cardsIn zone pid gs))
    in shared <> case playerRefPlayers legal resolving source controller gs (ChosenPermanents.chooser choice) of
         [pid] -> Foldable.concatMap (\x -> inZoneOf x pid) (Set.toList (ChosenPermanents.ownZones choice))
         _ -> []

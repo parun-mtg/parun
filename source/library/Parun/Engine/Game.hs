@@ -3594,8 +3594,9 @@ isDoubleFacedCard oid gs = maybe False Card.isDoubleFaced (cardOf oid gs)
 -- text says: a token awaiting CR 704.5d sits in the zone without being one.
 -- data/scenarios' deadly-brew-offers-no-token-a-thief-sacrificed,
 -- sutured-ghoul-exiles-no-token-polymorph-destroyed,
--- superior-spider-man-copies-no-token-polymorph-destroyed and
--- recoil-discards-no-token-it-returned prove it.
+-- superior-spider-man-copies-no-token-polymorph-destroyed,
+-- recoil-discards-no-token-it-returned and
+-- worldpurge-offers-no-token-it-returned-as-a-card-to-keep prove it.
 cardsIn :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 cardsIn zone pid gs = filter (\x -> isCardObject x gs) (zoneMembers zone pid gs)
 
