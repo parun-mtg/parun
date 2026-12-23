@@ -163,6 +163,10 @@
     "name": "Commander Legends: Battle for Baldur's Gate",
     "releaseDate": "2022-06-10"
   },
+  "CMR": {
+    "name": "Commander Legends",
+    "releaseDate": "2020-11-20"
+  },
   "CON": {
     "name": "Conflux",
     "releaseDate": "2009-02-06"
