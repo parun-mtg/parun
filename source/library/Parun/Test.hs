@@ -555,6 +555,7 @@ spec s dataRoot reference corpus = do
   Parun.WebQuestionSpec.subgameSpec dataRoot s registry
   Parun.WebQuestionSpec.replaySpec dataRoot s registry
   Parun.WebQuestionSpec.multiplayerSpec dataRoot s registry
+  Parun.WebQuestionSpec.shapedSpec dataRoot s registry
   Parun.ZeptoSpec.spec s
   Parun.ZoneChangeSpec.spec s registry
   Parun.ZoneReplacementSpec.spec s registry
