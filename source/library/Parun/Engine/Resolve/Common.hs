@@ -68,6 +68,7 @@ import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.Planechase as Planechase
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Players as Players
+import qualified Parun.Engine.Prepare as Prepare
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Quantity as Quantity
@@ -165,7 +166,9 @@ import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.DeferredLot as DeferredLot
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
+import qualified Parun.Types.Designate as Designate
 import qualified Parun.Types.Designation as Designation
+import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.DestructionCause as DestructionCause
 import qualified Parun.Types.DieResult as DieResult
 import qualified Parun.Types.DifferentIn as DifferentIn
@@ -333,6 +336,7 @@ import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TypeLine as TypeLine
+import qualified Parun.Types.Undesignate as Undesignate
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.Voted as Voted
 import qualified Parun.Types.WhichCounters as WhichCounters
@@ -3028,8 +3032,8 @@ causable act performer resolving source controller gs candidates = case PlayerEf
 -- CR 101.2 / 608.2d: may this resolution have `act` performed on `oid`? By the
 -- player the act's rule names: a permanent's controller sacrifices it (CR
 -- 701.21a), a card's owner discards it (CR 701.9a), and an effect's controller
--- exiles (Event.exileProhibited). A destruction asks only the permanent (CR
--- 702.12b).
+-- exiles (Event.exileProhibited). A destruction (CR 702.12b) and a designation
+-- ask only the permanent.
 mayBeActedOn :: CausedAct.CausedAct -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 mayBeActedOn act resolving source controller oid gs =
   let by performer = not (Foldable.null (causable act performer resolving source controller gs [oid]))
@@ -3038,6 +3042,19 @@ mayBeActedOn act resolving source controller oid gs =
         CausedAct.Sacrifice -> not (ObjectRestriction.prohibited RestrictedAction.Sacrifice oid gs) && Foldable.all by (Projection.controllerOf oid gs)
         CausedAct.Exile -> by controller
         CausedAct.Destroy -> Event.destructible oid gs
+        CausedAct.Designate designation -> mayGainDesignation designation oid gs
+
+-- Can the permanent gain the designation? Not one that already has it, as an
+-- instruction to give it again does nothing (CR 701.60d, 723.3a), one that can't
+-- have it (Prepare.mayGain), or one an effect keeps from it (CR 101.2: Airtight
+-- Alibi's "can't become suspected", proved by
+-- airtight-alibi-keeps-the-enchanted-creature-from-becoming-suspected). Shared
+-- by Objects.designate and the CR 608.2d offers and choices of what to mark.
+mayGainDesignation :: Designation.Designation -> ObjectId.ObjectId -> GameState.GameState -> Bool
+mayGainDesignation designation oid gs =
+  maybe False (not . Set.member designation . Object.designations) (Game.lookupObject oid gs)
+    && Prepare.mayGain designation oid gs
+    && not (ObjectRestriction.prohibited (RestrictedAction.BecomeDesignated designation) oid gs)
 
 -- CR 608.2d / 701.21a: may this resolution have the player its instruction
 -- addresses (sacrificerFor) sacrifice `oid`? Only a permanent that player
@@ -3955,14 +3972,19 @@ clauseIsImpossible asked resolving source controller legal gs clause =
         ObjectRef.FromAnywhere (FromAnywhere.MkFromAnywhere slot among _) -> Foldable.all (\x -> Set.member x defined) (slot : Foldable.toList among)
         ObjectRef.AllOf refs -> Foldable.all (readsOnly defined) refs
         _ -> False
+      -- What the instruction acts on: Effect.Designate names it by a bare slot,
+      -- which is no ObjectRef.
+      actedOn effect = case effect of
+        Effect.Designate (Designate.MkDesignate _ slot _) -> [ObjectRef.InSlot slot]
+        _ -> Slots.effectObjectRefs effect
       dependent defined effect =
-        let refs = Slots.effectObjectRefs effect
+        let refs = actedOn effect
          in not (Foldable.null refs) && Foldable.all (Map.null . Slots.playerRefSlots) (Slots.effectPlayerRefs effect) && Foldable.all (readsOnly defined) refs
       weighed = zip definedBefore effects
       noneCanHappen = Foldable.all (effectIsImpossible asked resolving source controller legal gs . snd) :: [(Set.Set SlotName.SlotName, Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))] -> Bool
       independent = filter (\(defined, effect) -> not (dependent defined effect)) weighed
       acting = filter (not . onlyChooses . snd) weighed
-      actsOnChosen defined = Foldable.any (Foldable.any (\slot -> Set.member slot defined) . Map.keys . Slots.objectRefSlots) . Slots.effectObjectRefs
+      actsOnChosen defined = Foldable.any (Foldable.any (\slot -> Set.member slot defined) . Map.keys . Slots.objectRefSlots) . actedOn
    in Foldable.any (offersForbiddenAct resolving source controller legal gs) effects
         || (not (Foldable.null independent) && noneCanHappen independent)
         || (not (Foldable.null acting) && not (Foldable.any (uncurry actsOnChosen) acting) && noneCanHappen acting)
@@ -4189,7 +4211,18 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Effect.RestartGame {} -> False
         Effect.ControlPlayerNext {} -> False
         Effect.ControlPlayerThisResolution {} -> False
-        Effect.Destroy {} -> False
+        -- CR 702.12b: nothing named or to choose from can be destroyed. A
+        -- regeneration or umbra armor replaces the destruction (CR 701.8c), so
+        -- it stays an option.
+        -- data/scenarios/cr-702-12b-floral-spuzzem-isn-t-offered-an-indestructible-artifact.json
+        -- proves it. An "all" destroys all it can, here none:
+        -- docs/decisions/whether-destroying-all-of-only-indestructible-permanents-can-be-chosen.md.
+        Effect.Destroy (Destroy.MkDestroy ref _ _ _ _) ->
+          let can oid = not (Foldable.null (Event.doomedAmong gs gs [oid]))
+           in case ref of
+                ObjectRef.EachMatching _ -> False
+                ObjectRef.AttachedToBound _ -> False
+                _ -> choosesFromNone can ref || noneNamed can ref
         -- CR 608.2d / 701.21a: nothing this resolution can have sacrificed, named
         -- or to choose from (The Master, Multiplied; Assault Suit), so no "if you
         -- do" pays off. The ogre-head-helm-offers-no-sacrifice and
@@ -4537,9 +4570,16 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Effect.CreateEmblem {} -> False
         Effect.BecomeMonarch {} -> False
         Effect.TakeTheInitiative {} -> False
-        Effect.Designate {} -> False
+        -- CR 101.2 / 701.60d: nothing named can gain the mark, the executing
+        -- arm's own test. data/scenarios/
+        -- cr-608-2d-rubblebelt-braggart-under-airtight-alibi-isn-t-offered-its-suspicion.json
+        -- proves it; a creature to be chosen is ChoosePermanents.act's to judge.
+        Effect.Designate (Designate.MkDesignate designation slot _) -> noneNamed (\oid -> mayGainDesignation designation oid gs) (ObjectRef.InSlot slot)
         Effect.SetClassLevel {} -> False
-        Effect.Undesignate {} -> False
+        -- CR 608.2d: nothing named has the mark to lose, being gone or without it.
+        -- data/scenarios/cr-608-2d-deadly-complication-destroying-its-own-suspect-asks-nothing.json
+        -- proves the first.
+        Effect.Undesignate (Undesignate.MkUndesignate designation ref) -> noneNamed (maybe False (Set.member designation . Object.designations) . flip Game.lookupObject gs) ref
         -- CR 709.5f/g: locking chooses an UNLOCKED half of the Room and unlocking a
         -- locked one, so a Room holding no half of the wanted kind has nothing to
         -- choose among. Both readers are the executing arm's.

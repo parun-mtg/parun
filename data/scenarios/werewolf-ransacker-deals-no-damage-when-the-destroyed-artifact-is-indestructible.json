@@ -55,8 +55,8 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.8a, 702.12b, 608.2c: Werewolf Ransacker's 3 damage needs the artifact to be put into a graveyard this way, so an indestructible artifact stays and bob takes nothing",
-  "note": "Same board with Darksteel Relic: the destroy is exercised but the Relic stays on the battlefield and bob remains at 20.",
+  "description": "CR 608.2d, 702.12b, 608.2c: Werewolf Ransacker isn't offered to destroy an indestructible artifact, and bob takes nothing",
+  "note": "Same board with Darksteel Relic: the destroy is not offered (an unscheduled prompt would fail this run), the Relic stays on the battlefield and bob remains at 20.",
   "timeline": [
     {
       "check": {
@@ -113,14 +113,6 @@
     {
       "do": "Pass",
       "player": "bob",
-      "step": "Upkeep",
-      "turn": 2
-    },
-    {
-      "do": {
-        "ChooseOptional": "Exercises"
-      },
-      "player": "alice",
       "step": "Upkeep",
       "turn": 2
     },

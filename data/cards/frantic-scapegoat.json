@@ -106,6 +106,7 @@
                       {
                         "type": "ChoosePermanents",
                         "value": {
+                          "act": "Suspected",
                           "permanents": {
                             "filter": {
                               "type": "IsBound",

@@ -5855,6 +5855,7 @@ withoutForbiddenPayments slots subject pid oid gs cost =
         CausedAct.Sacrifice -> Set.toList (GameState.battlefield gs)
         CausedAct.Exile -> Set.toList (GameState.battlefield gs)
         CausedAct.Destroy -> Set.toList (GameState.battlefield gs)
+        CausedAct.Designate _ -> Set.toList (GameState.battlefield gs)
       without act criterion
         | Map.member act forbidden = Filter.Type.And [criterion, Filter.Type.Not (Filter.Type.Or (fmap Filter.Type.IsObject (filter (forbids act) (among act))))]
         | otherwise = criterion
