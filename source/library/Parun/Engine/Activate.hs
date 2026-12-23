@@ -94,10 +94,9 @@ import qualified Parun.Types.Zone as Zone
 -- nothing to activate, and mana abilities never reach this function (CR 605.3b
 -- keeps them off the stack).
 --
--- This reveal is also what CR 702.49a's "Reveal this card from your hand" comes
--- to. Rule 602.2a fires on the same activation and rule 701.20a gives the two one
--- duration, so Parun.Engine.Keyword.ninjutsu mints no reveal component of its own
--- and no component of its minted cost reveals the card.
+-- This reveal is also what CR 702.49a's and CR 702.57a's "Reveal this card from
+-- your hand" come to: rule 602.2a fires on the same activation and rule 701.20a
+-- gives the two one duration, so paying CostComponent.RevealThis reveals nothing.
 --
 -- Answers whether it revealed, so the caller can stamp CR 701.20a's duration
 -- once the ability's stack object exists: `revealWindowFor`.
