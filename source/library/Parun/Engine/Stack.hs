@@ -437,7 +437,7 @@ resolveCardBacked runSubgame oid rest printingId = do
       -- that ALSO printed a still-legal target would keep resolving as an
       -- Aura here, where rule 702.103e reads the enchant slot alone.
       --
-      -- One-way, like Parun.Engine.Sba's CR 702.103f clear: nothing sets
+      -- One-way, like Event.detachIn's CR 702.103f clear: nothing sets
       -- the field back.
       Monad.when (Object.bestowed obj && Resolve.targetsAllIllegal oid gs) $
         State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.bestowed = False}) oid (GameState.objects g)})
@@ -540,16 +540,13 @@ resolveCardBacked runSubgame oid rest printingId = do
           -- refusing mutate branch below reach the same move rather than
           -- restating it. `seed` is CR 303.4's host and `facing` CR 708.4's
           -- status, the two things those branches differ in.
-          entersAs seed facing defiant = do
+          entersAs seed facing = do
             Monad.void (Resolve.noteResolved oid (Resolve.spellController obj oid gs1))
             -- CR 400.7b, stored against the spell so the move's CarryOver.Carried
             -- re-keys it onto the permanent before CR 614.12's entry loop reads
             -- it.
             State.modify' (carryGrants oid)
             arrivals <- Event.changeZoneAttaching (Resolve.settleWith runSubgame) Nothing Set.empty oid Zone.Battlefield LibraryPosition.defaultValue seed (maybe TapState.Untapped EntryRiders.tapped sneak) Map.empty (Just controller) entering facing False False CarryOver.Carried False Seq.empty
-            -- CR 608.3c / 702.16p: an Aura the host refused enters anyway, and
-            -- is marked so that no `spares` keeps it there (Parun.Engine.Sba).
-            Monad.when defiant (State.modify' (\g -> g {GameState.objects = Foldable.foldr (Map.adjust (\o -> o {Object.attachedInDefiance = True})) (GameState.objects g) arrivals}))
             -- After the move, against the instances the permanent has.
             State.modify' (\g -> Foldable.foldr settlePromises g arrivals)
             State.modify' (\g -> Foldable.foldr settleEvoke g arrivals)
@@ -562,7 +559,7 @@ resolveCardBacked runSubgame oid rest printingId = do
             -- CR 506.3a-c are guards inside that function rather than here.
             Foldable.for_ sneakAttack (\choice -> Foldable.traverse_ (Combat.putOntoBattlefieldAttacking choice) arrivals)
             armBecame oid obj gs1 arrivals
-          entersOrdinarily = entersAs Nothing (Object.facing obj) False
+          entersOrdinarily = entersAs Nothing (Object.facing obj)
        in if not (Card.isPermanent face)
             then Resolve.resolveSpellWith runSubgame oid
             else
@@ -656,13 +653,18 @@ resolveCardBacked runSubgame oid rest printingId = do
                           -- seeded into the new incarnation rather than written
                           -- after the move (see Event.changeZoneAttaching).
                           --
-                          -- Judged on `gs1`, BEFORE the Aura entered: whether the
-                          -- host refused it then is what "already attached"
-                          -- asks (CR 702.16p), so a restriction the Aura itself
-                          -- starts is no defiance.
+                          -- CR 303.4i / 608.3e: a target that can't be enchanted
+                          -- is still legal (CR 608.2b), so the spell resolves,
+                          -- but the Aura goes to the graveyard instead of
+                          -- entering, a bestowed one too.
+                          -- docs/decisions/whether-an-aura-spell-enters-attached-to-a-permanent-that-cant-be-enchanted.md.
                           let host = enchantedBy oid gs1
-                              defiant = maybe False (\h -> AttachRestriction.refuses oid h gs1) (host >>= Recipient.objectOf)
-                           in entersAs host Facing.FaceUp defiant
+                              refused = maybe False (\h -> AttachRestriction.refuses oid h gs1) (host >>= Recipient.objectOf)
+                           in if refused
+                                then do
+                                  Monad.void (Resolve.noteResolved oid (Resolve.spellController obj oid gs1))
+                                  Event.changeZone (Resolve.settleWith runSubgame) oid Zone.Graveyard
+                                else entersAs host Facing.FaceUp
     _ ->
       State.put
         gs

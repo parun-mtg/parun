@@ -689,7 +689,6 @@ objectWith before entry between closed =
         acquisition <- field Object.acquisition
         paidCosts <- field Object.paidCosts
         tributePaid <- field Object.tributePaid
-        attachedInDefiance <- field Object.attachedInDefiance
         bestowed <- field Object.bestowed
         mutating <- field Object.mutating
         prototyped <- field Object.prototyped
@@ -776,7 +775,6 @@ objectWith before entry between closed =
               Object.acquisition = acquisition,
               Object.paidCosts = paidCosts,
               Object.tributePaid = tributePaid,
-              Object.attachedInDefiance = attachedInDefiance,
               Object.bestowed = bestowed,
               Object.mutating = mutating,
               Object.prototyped = prototyped,

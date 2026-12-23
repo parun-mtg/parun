@@ -530,7 +530,9 @@ phaseIn oid gs =
         -- attachment that phased out directly.
         Just PhasedOut.Until {} -> not (hostRemains oid gs)
         Nothing -> False
-      detach o = o {Object.attachedTo = Nothing}
+      -- CR 702.103g: a bestowed Aura that phases in unattached ceases to be
+      -- bestowed.
+      detach o = o {Object.attachedTo = Nothing, Object.bestowed = False}
    in gs
         { GameState.battlefield = Set.insert oid (GameState.battlefield gs),
           GameState.phasedOut = Map.delete oid (GameState.phasedOut gs),

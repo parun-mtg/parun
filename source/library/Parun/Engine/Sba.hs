@@ -274,8 +274,7 @@ destroyedBySba gs pc oid =
 --
 -- A permanent carrying BOTH subtypes must satisfy BOTH: rule 301.5 and rule
 -- 301.6 each state their own "can't legally be attached", and CR 101.2 makes
--- neither yield to the other. Nothing in the pool is both, and the conjunction
--- is what makes the single-subtype cases fall out unchanged.
+-- neither yield to the other, as Attach.attachmentBySubtype has it for the move.
 -- Reading the shared pre-pass projection (a per-object project here would
 -- reintroduce the cubic sweep) means an Equipment whose creature dies THIS pass
 -- detaches on the NEXT one, exactly as an Aura falls off on the next one.
@@ -461,7 +460,11 @@ fallsOff pools gs oid =
         Nothing -> False
         Just pc | Set.notMember Subtype.Aura (PC.subtypes pc) -> False
         Just pc -> case Card.foldEnchant (PC.enchant pc) of
-          Nothing -> False
+          -- CR 303.4 / 702.5a: with no enchant ability it can legally enchant
+          -- nothing (Immovable Rod's ruling, 2021-07-23). The scenario
+          -- aura/cr-704-5m-an-aura-that-loses-its-enchant-ability-is-buried
+          -- proves it.
+          Nothing -> True
           Just slot -> case Game.lookupObject oid gs of
             Nothing -> False
             Just obj -> case Object.attachedTo obj of
@@ -473,8 +476,7 @@ fallsOff pools gs oid =
                   -- slot above cannot see: the HOST's own prohibition on what may
                   -- enchant it (CR 303.4's last sentence, CR 101.2), read through
                   -- Parun.Engine.AttachRestriction -- the same answer
-                  -- Attach.attachmentFor refuses a move by, so an Aura that CR 608.3c
-                  -- put here anyway is buried on this pass. Consecrate Land's Gatherer
+                  -- Attach.attachmentFor refuses a move by. Consecrate Land's Gatherer
                   -- ruling is this clause: an Aura already on the land goes to its
                   -- owner's graveyard when Consecrate Land arrives.
                   --
@@ -923,10 +925,10 @@ checkOnce instead = do
       -- same one, so the rule and its exception cannot come apart: whatever would
       -- have buried the Aura unbestows it.
       --
-      -- Judged against the same pre-pass pcs/gs as everything else (CR 704.3), so
-      -- a bestowed permanent whose host dies THIS pass unbestows on the next --
-      -- fallsOff's own timing, and the rule's, since the Aura is still legally
-      -- attached until the pass that sees the host gone.
+      -- Judged against the same pre-pass pcs/gs as everything else (CR 704.3).
+      -- What reaches it is a host still there that the Aura can no longer
+      -- enchant, or an Aura with no enchant ability left; a host that leaves
+      -- unbestows it as it goes (Event.Caused.unbestowFrom).
       unbestowing = filter (\oid -> fallsOff pools gs oid && isBestowed gs oid) onBattlefield
       -- CR 704.5n and CR 704.5p: computed from the same pre-pass state, for the
       -- same reason. One list because they share an action -- detach, stay on
@@ -1075,12 +1077,6 @@ checkOnce instead = do
   -- and not an event: CR 310.9a's designation is a mark on the object, and neither
   -- rule 704.5x nor 704.5y makes it trigger anything.
   State.modify' (\g -> g {GameState.objects = Foldable.foldl' (\m (oid, picked) -> Map.adjust (\o -> o {Object.protector = picked}) oid m) (GameState.objects g) redesignated})
-  -- CR 702.16p: this pass has read every Aura's defiance mark (fallsOff,
-  -- through AttachRestriction.removesGiven), so each is cleared; an Aura it
-  -- left standing was attached when its host stopped refusing it.
-  State.modify' $ \g ->
-    let marked = Map.keys (Map.filter Object.attachedInDefiance (GameState.objects g))
-     in g {GameState.objects = Foldable.foldl' (flip (Map.adjust (\o -> o {Object.attachedInDefiance = False}))) (GameState.objects g) marked}
   -- CR 310.11's second sentence: "if no player can be chosen this way, the battle
   -- is put into its owner's graveyard". NOT EXERCISED by any test, and no board
   -- can exercise it: CR 310.9a's two branches are the whole candidate rule, and
@@ -1207,26 +1203,10 @@ checkOnce instead = do
   -- through Parun.Engine.Event's zone-change road: no Moved event and no
   -- replacement. It does record CR 701.3d's own event, below.
   --
-  -- CR 701.3d's becoming unattached, recorded before the write clears the field
-  -- the host is read off. `gs` and not the live board: this pass may already have
-  -- buried the host, and the Recipient wanted is the one the permanent was
-  -- attached to when the pass began.
-  Foldable.for_ detaching (\oid -> Foldable.for_ (Game.lookupObject oid gs >>= Object.attachedTo) (Event.unattach gs oid))
-  State.modify' (\g -> g {GameState.objects = Foldable.foldl' (flip (Map.adjust (\o -> o {Object.attachedTo = Nothing}))) (GameState.objects g) detaching})
-  -- CR 702.103f: the two halves of "it becomes unattached and ceases to be
-  -- bestowed", in one write for the reason the detach above is one -- neither is
-  -- a zone change, so neither funnels through Parun.Engine.Event.Core. Clearing the
-  -- designation is what ends CR 702.103b's three modifications: the projection
-  -- mints them from this field (Projection.bestowGathered), so the permanent is a
-  -- creature again on the very next projection, with no effect to expire.
-  --
-  -- ONE WAY: no rule makes an object bestowed again, and CR 702.103a's choice is
-  -- available only while casting.
-  --
-  -- Rule 702.103f says "becomes unattached" in as many words, so it is a CR
-  -- 701.3d event like the detach above and is recorded the same way.
-  Foldable.for_ unbestowing (\oid -> Foldable.for_ (Game.lookupObject oid gs >>= Object.attachedTo) (Event.unattach gs oid))
-  State.modify' (\g -> g {GameState.objects = Foldable.foldl' (flip (Map.adjust (\o -> o {Object.attachedTo = Nothing, Object.bestowed = False}))) (GameState.objects g) unbestowing})
+  -- CR 702.103f shares the action, Event.detachIn ending the bestowed state of
+  -- whatever it detaches. `gs` is the board the event looks back to, since this
+  -- pass may already have buried the host.
+  Foldable.traverse_ (Event.detachIn gs) (ListUtils.nubOrd (detaching <> unbestowing))
   -- CR 704.5g/h: the destructions settled above go to their graveyards, with
   -- the put-into-graveyard batch's board for CR 704.3's reason. A member Lich's
   -- Mirror's reset took is gone, and the move finds nothing (CR 614.7).

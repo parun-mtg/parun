@@ -694,10 +694,6 @@ data Object = MkObject
     -- Per-incarnation, and not copiable (CR 707.2): it records a choice rather
     -- than a characteristic, `paidCosts`'s argument.
     tributePaid :: Bool,
-    -- | CR 608.3c / 702.16p: this Aura arrived attached to a host that refused
-    -- it, so a restriction's `spares` does not cover it. Set by
-    -- Parun.Engine.Stack, read and cleared by Parun.Engine.Sba's next pass.
-    attachedInDefiance :: Bool,
     -- | CR 702.103b: is this object BESTOWED? Stamped by Parun.Engine.Cast at CR
     -- 601.2b, and read by Parun.Engine.Projection.bestowGathered, which mints the
     -- three modifications that rule names on every projection.
@@ -710,12 +706,12 @@ data Object = MkObject
     -- the spell becomes ceases to be bestowed.
     --
     -- One-way, and cleared where "ceases to be bestowed" happens: CR 702.103f's
-    -- unattachment (Parun.Engine.Sba) and CR 702.103e's illegal target
+    -- unattachment (Parun.Engine.Event.Caused.detachIn), CR 702.103g's phasing
+    -- in unattached (Parun.Engine.Phasing.phaseIn) and CR 702.103e's illegal target
     -- (Parun.Engine.Stack.resolveTopWith). CR 702.103c's copy is bestowed by
     -- construction, which data/scenarios/copy's "CR 702.103c a copy of a bestowed
     -- Rollicker resolves as a token Aura attached to the same host" proves; CR
-    -- 702.103g's phasing in unattached reaches the CR 702.103f pass one pass
-    -- later (CR 702.26i), which the scenario
+    -- 702.103g's phasing in unattached (CR 702.26i) the scenario
     -- phasing/cr-702-103g-a-bestowed-aura-that-phases-in-unattached-is-a-creature-again
     -- proves.
     bestowed :: Bool,
@@ -1183,7 +1179,6 @@ new o s z t =
       -- functions only as the creature ENTERS, and the permanent it produces is
       -- the incarnation the answer was stamped on.
       tributePaid = False,
-      attachedInDefiance = False,
       -- CR 702.103b's record is written back by
       -- Parun.Engine.Event.Core.changeZoneAttaching's mkObj for the one move that
       -- keeps it, `paidCosts` above's route.

@@ -83,8 +83,8 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 101.2, 608.3c, 702.16p, 704.5m: while Guardian Beast is untapped, Auras resolving onto noncreature artifacts its controller controls are buried and Steal Artifact takes nothing",
-  "note": "Bob casts Power Artifact on one Millstone and Steal Artifact on the other while alice's Guardian Beast is untapped. Each enters attached (CR 608.3c) in defiance of the Beast, so its \"doesn't remove Auras already attached\" spares neither: both go to bob's graveyard, and the stolen Millstone never leaves alice. Both Millstones have indestructible; the Beast does not.",
+  "description": "CR 101.2, 303.4i: while Guardian Beast is untapped, Auras resolving onto noncreature artifacts its controller controls go to the graveyard and Steal Artifact takes nothing",
+  "note": "Bob casts Power Artifact on one Millstone and Steal Artifact on the other while alice's Guardian Beast is untapped. Neither can legally enchant its target, so neither enters (CR 303.4i): both go to bob's graveyard, and the stolen Millstone never leaves alice. Both Millstones have indestructible; the Beast does not.",
   "timeline": [
     {
       "check": {

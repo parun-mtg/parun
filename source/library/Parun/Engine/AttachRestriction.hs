@@ -11,14 +11,13 @@
 -- The only reader of Parun.Types.AttachRestriction. Its callers ask about a PAIR
 -- and never learn which card produced the answer.
 --
--- THREE places ask, and all three are needed for the reason
+-- FOUR places ask, and all four are needed for the reason
 -- Parun.Engine.ObjectRestriction's header gives about its own two: CR 101.2
 -- makes the "can't" beat the "can", so a refused pairing must neither be
 -- ATTACHED (Parun.Engine.Attach.attachmentFor, which every CR 701.3 move and every
 -- Filter.CanHostSubject offer goes through) nor be left STANDING once it somehow
--- is. Gating only the first would leave CR 608.3c's Aura spell -- which enters
--- attached to its target whatever the destination says -- permanently enchanting
--- a permanent that refuses it.
+-- is, by a restriction that began later. CR 608.3c's Aura spell goes through no
+-- attachmentFor, so Parun.Engine.Stack asks `refuses` itself before it enters.
 --
 -- The STANDING half is two askers rather than one because the two outcomes the
 -- rulebook states are two state-based actions: an Aura is buried
@@ -33,11 +32,12 @@
 -- `refuses` and `removesGiven` differ in whether a row's `spares` is read and
 -- in nothing else. Guardian Beast prints the same sentence on its own row.
 --
--- TARGETING is not one of the three, and that is the rule rather than an
+-- TARGETING is not one of the four, and that is the rule rather than an
 -- omission: CR 702.5a gives the enchant ability both jobs and this restriction is
 -- neither, so an Aura spell may still target a permanent that refuses it (CR
--- 608.2b keeps it legal, CR 608.3c attaches it, CR 704.5m buries it on the next
--- state-based check). Protection is the one quality that also forbids the
+-- 608.2b keeps it legal, and it is put into the graveyard as it resolves:
+-- docs/decisions/whether-an-aura-spell-enters-attached-to-a-permanent-that-cant-be-enchanted.md).
+-- Protection is the one quality that also forbids the
 -- targeting, in a clause of its own (CR 702.16b), which
 -- Parun.Engine.Target.targetable answers off Keyword.Protection -- and, for a
 -- player, off Parun.Engine.PlayerEffect.protectedFrom.
@@ -68,7 +68,6 @@ import qualified Parun.Engine.WordSwap as WordSwap
 import qualified Parun.Types.AttachRestriction as AttachRestriction
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameState as GameState
-import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.RuleAbilities as RuleAbilities
@@ -121,13 +120,9 @@ refuses = barredBy id Map.empty
 -- Attach.hostsFor projects it a third time (Projection.viewOfObject), so a map
 -- there would drop one projection of several. Measured 2026-09-01 by making
 -- `refuses` throw: no Parun.Benchmark scenario reaches it, the Aura pair included,
--- since CR 608.3c attaches an Aura spell without going through attachmentFor.
+-- since an Aura spell resolved without asking `refuses` then.
 removesGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-removesGiven pcs subject host gs =
-  -- CR 702.16p: an Aura CR 608.3c attached in defiance of its host was not
-  -- "already attached", so no `spares` covers it (Parun.Engine.Stack marks it).
-  let defiant = Foldable.any Object.attachedInDefiance (Game.lookupObject subject gs)
-   in barredBy (if defiant then id else removal) pcs subject host gs
+removesGiven = barredBy removal
 
 -- CR 702.16n: a row asked as CR 704.5m's or CR 704.5n's question rather than CR
 -- 701.3a's -- its attachers less its `spares`, a Not conjoined in the row's own

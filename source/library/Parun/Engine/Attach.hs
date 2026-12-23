@@ -24,12 +24,14 @@
 -- itself makes -- the same standing Parun.Engine.Keyword has over rule 702.
 module Parun.Engine.Attach where
 
+import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
+import qualified Data.Traversable as Traversable
 import qualified Parun.Engine.AttachRestriction as AttachRestriction
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Filter as Filter
@@ -146,52 +148,61 @@ attachmentWith equippable src destination gs
   | Maybe.maybe False (\pid -> PlayerEffect.protectedFrom src pid gs) (Recipient.playerOf destination) = Nothing
   | otherwise = attachmentBySubtype equippable (Projection.subtypesOf src gs) src destination gs
 
--- attachmentWith past its prohibitions, by the attachment's subtype.
+-- attachmentWith past its prohibitions, by the attachment's subtypes. One of
+-- several (Dan Lewis makes an artifact Aura or Fortification an Equipment too)
+-- answers to the rules of each: CR 101.2 has none of their "can't"s yield. The
+-- scenarios aura/cr-303-4j-an-aura-equipment-is-not-equipped-to-a-creature-its-enchant-ability-refuses
+-- and aura/cr-301-6-a-fortification-equipment-is-not-equipped-to-a-nonland-creature
+-- prove it, as Dan Lewis's ruling (2023-10-13) has it for the Aura.
+--
+-- The Aura's own recipient first, since Sba.stillLegalEnchant compares its tag;
+-- the other two are re-read by the object.
 attachmentBySubtype :: (ObjectId.ObjectId -> GameState.GameState -> Bool) -> Set.Set Subtype.Subtype -> ObjectId.ObjectId -> Recipient.Recipient -> GameState.GameState -> Maybe Recipient.Recipient
-attachmentBySubtype equippable subtypes src destination gs
-  -- CR 301.5, "it can't legally be attached to anything that isn't a creature" --
-  -- which is also why a player destination falls to Nothing here rather than
-  -- getting a branch of its own.
-  | Set.member Subtype.Equipment subtypes =
-      let hasReconfigure = Foldable.any ((== Just KeywordFamily.Reconfigure) . Keyword.familyOf) (Map.keys (Projection.keywordsOf src gs))
-       in if Projection.isCreatureOf src gs && not hasReconfigure
-            then Nothing
-            else case Recipient.objectOf destination of
-              Just oid | equippable oid gs -> Just (Recipient.ToCreature oid)
-              _ -> Nothing
-  -- CR 301.6, the Equipment branch above with a land where that rule has a
-  -- creature: "a Fortification can be attached to a land. It can't legally be
-  -- attached to an object that isn't a land." A player destination falls to
-  -- Nothing here for the same reason it does above. Recipient.ToObject and not
-  -- ToCreature, because rule 301.6's host is named as a land and CR 115's
-  -- creature tag would be a lie about a land that is not one -- and because
-  -- Sba.becomesUnattached's re-read compares by the object, not by the tag.
-  --
-  -- The second conjunct is rule 301.6's own clarification of CR 301.5c: a
-  -- Fortification that is also a creature can't fortify, UNLESS it is a land
-  -- itself. Read through the projection, so an animated Fortification stops
-  -- being able to fortify while it is a creature.
-  --
-  -- Below the Equipment branch, so a permanent carrying both subtypes is
-  -- attached as an Equipment. That is the guard order and not a reading of the
-  -- rules; Sba.becomesUnattached takes CR 101.2's conjunctive one and would
-  -- detach it on the next pass. Nothing in the pool is both.
-  | Set.member Subtype.Fortification subtypes =
-      if Projection.isCreatureOf src gs && not (Set.member CardType.Land (Projection.cardTypesOf src gs))
-        then Nothing
-        else case Recipient.objectOf destination of
-          Just oid | Set.member CardType.Land (Projection.cardTypesOf oid gs) -> Just (Recipient.ToObject oid)
-          _ -> Nothing
-  | Set.member Subtype.Aura subtypes =
-      if Projection.isCreatureOf src gs
-        then Nothing
-        else case Card.foldEnchant (Projection.enchantOf src gs) of
-          Nothing -> Nothing
-          Just slot ->
-            Foldable.find
-              (names destination)
-              (Set.toList (Target.admittedRecipients (Projection.controllerOf src gs) src slot gs))
-  | otherwise = Nothing
+attachmentBySubtype equippable subtypes src destination gs =
+  let -- CR 303.4's enchant ability, and CR 303.4d's "an Aura that's also a
+      -- creature can't enchant anything".
+      asAura =
+        if Projection.isCreatureOf src gs
+          then Nothing
+          else case Card.foldEnchant (Projection.enchantOf src gs) of
+            Nothing -> Nothing
+            Just slot ->
+              Foldable.find
+                (names destination)
+                (Set.toList (Target.admittedRecipients (Projection.controllerOf src gs) src slot gs))
+      hasReconfigure = Foldable.any ((== Just KeywordFamily.Reconfigure) . Keyword.familyOf) (Map.keys (Projection.keywordsOf src gs))
+      -- CR 301.5, "it can't legally be attached to anything that isn't a creature"
+      -- -- which is also why a player destination falls to Nothing here rather
+      -- than getting a branch of its own.
+      asEquipment =
+        if Projection.isCreatureOf src gs && not hasReconfigure
+          then Nothing
+          else case Recipient.objectOf destination of
+            Just oid | equippable oid gs -> Just (Recipient.ToCreature oid)
+            _ -> Nothing
+      -- CR 301.6, the Equipment branch above with a land where that rule has a
+      -- creature: "a Fortification can be attached to a land. It can't legally be
+      -- attached to an object that isn't a land." A player destination falls to
+      -- Nothing here for the same reason it does above. Recipient.ToObject and not
+      -- ToCreature, because rule 301.6's host is named as a land and CR 115's
+      -- creature tag would be a lie about a land that is not one -- and because
+      -- Sba.becomesUnattached's re-read compares by the object, not by the tag.
+      --
+      -- The second conjunct is rule 301.6's own clarification of CR 301.5c: a
+      -- Fortification that is also a creature can't fortify, UNLESS it is a land
+      -- itself. Read through the projection, so an animated Fortification stops
+      -- being able to fortify while it is a creature.
+      asFortification =
+        if Projection.isCreatureOf src gs && not (Set.member CardType.Land (Projection.cardTypesOf src gs))
+          then Nothing
+          else case Recipient.objectOf destination of
+            Just oid | Set.member CardType.Land (Projection.cardTypesOf oid gs) -> Just (Recipient.ToObject oid)
+            _ -> Nothing
+      answers = do
+        (subtype, answer) <- [(Subtype.Aura, asAura), (Subtype.Equipment, asEquipment), (Subtype.Fortification, asFortification)]
+        Monad.guard (Set.member subtype subtypes)
+        pure answer
+   in Traversable.sequenceA answers >>= Maybe.listToMaybe
 
 -- Same object, or same player, however either was tagged. Two object tags
 -- (ToCreature / ToObject) name one object; ToPlayer is the only player tag,
@@ -210,7 +221,7 @@ names a b = case (Recipient.objectOf a, Recipient.objectOf b) of
 moveFor :: (ObjectId.ObjectId -> Recipient.Recipient -> GameState.GameState -> Maybe Recipient.Recipient) -> ObjectId.ObjectId -> Recipient.Recipient -> GameState.GameState -> Maybe Recipient.Recipient
 moveFor legality subject destination gs = do
   attachment <- legality subject destination gs
-  if fmap Object.attachedTo (Game.lookupObject subject gs) == Just (Just attachment)
+  if Foldable.any (names attachment) (Game.lookupObject subject gs >>= Object.attachedTo)
     then Nothing
     else Just attachment
 
