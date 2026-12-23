@@ -674,7 +674,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.Not f -> readsSpellTargets f
   Filter.Type.Unwritten f -> readsSpellTargets f
   Filter.Type.Controls {} -> False
-  Filter.Type.Measures {} -> False
+  Filter.Type.Measures m -> Measures.measure m == Measure.TargetCount
   Filter.Type.MeasureParity {} -> False
   Filter.Type.ManaCostRepeatsSymbol {} -> False
   Filter.Type.ManaCostHasSymbol {} -> False
@@ -705,7 +705,6 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.PaidWithManaFromSource {} -> False
   Filter.Type.IsObject {} -> False
   Filter.Type.TargetsSource {} -> True
-  Filter.Type.HasSingleTarget {} -> True
   Filter.Type.TargetsOnlyOne {} -> True
   Filter.Type.TargetsMatching {} -> True
   -- Another object's targets, never the candidate's own.
@@ -4470,7 +4469,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 115.1 no card asks TargetedBy outside a source-framed position" $ do
     let offenders = fmap fst (filter (Foldable.any targetedByOffends . snd) pool)
     Spec.assertEqWith s "the atom sits only where the views are supplied" (fmap (S.nameOf . Printing.card) offenders) []
-    assertAuthors s registry pool "each author's atoms are framed" targetedByCounts [("Goblin Artisans", 1)]
+    assertAuthors s registry pool "each author's atoms are framed" targetedByCounts [("Goblin Artisans", 1), ("Orvar, the All-Form", 2)]
     -- The rejected side: the atom in a spell's scry amount, which no source
     -- frames, beside the same atom in a target slot, which one does.
     piker <- S.printingOf s registry "Goblin Piker"

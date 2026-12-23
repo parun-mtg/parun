@@ -2987,21 +2987,7 @@ modesOfStackObject gs oid = Maybe.fromMaybe Seq.empty $ do
 -- DROPPED rather than mapped to a blank view: CR 115.9b ignores it, and
 -- Parun.Engine.Filter answers the atom False for a missing key.
 targetViewsOfStackObject :: Count.ViewOf -> GameState.GameState -> ObjectId.ObjectId -> Map.Map Recipient.Recipient Filter.View
-targetViewsOfStackObject peers gs oid =
-  Map.fromList
-    (Maybe.mapMaybe (\r -> fmap ((,) r) (viewOfRecipient peers gs r)) (Set.toList (targetsOfStackObject gs oid)))
-
--- The view one recipient answers, splitting CR 115.1's two kinds of target: a
--- player is Count.playerView's candidate, and an object one the bounded reader
--- above answers for. Nothing for CR 406.4's pile, which is neither and which CR
--- 601.2c never leaves on a stack object anyway. Nothing too for a player no
--- longer in the game (CR 115.9b, 800.4a), as for an object no longer there.
-viewOfRecipient :: Count.ViewOf -> GameState.GameState -> Recipient.Recipient -> Maybe Filter.View
-viewOfRecipient peers gs r = case Recipient.playerOf r of
-  Just pid
-    | Foldable.elem pid (Game.stillPlaying gs) -> Just (Count.playerView gs pid)
-    | otherwise -> Nothing
-  Nothing -> Recipient.objectOf r >>= peers
+targetViewsOfStackObject peers gs oid = Count.targetViewsOf peers gs (targetsOfStackObject gs oid)
 
 -- One control-granting static ability, flattened: the source, the timestamp
 -- its effect takes (CR 613.7a), and its "as long as" clause (CR 611.3a), which

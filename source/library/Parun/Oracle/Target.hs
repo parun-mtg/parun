@@ -338,6 +338,7 @@ measure m = case m of
   Measure.UnlockedDoors -> []
   Measure.LockedDoors -> []
   Measure.ModesChosen -> []
+  Measure.TargetCount -> []
   Measure.ActivatedAbilityCount -> []
   Measure.TotalKeywordValue KeywordFamily.Toxic -> [Text.pack "total toxic value"]
   Measure.TotalKeywordValue _ -> []

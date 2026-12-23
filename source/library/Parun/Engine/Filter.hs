@@ -2283,8 +2283,10 @@ data Context = MkContext
     -- Parun.Engine.Resolve.gateHolds, a clause's if; empty in contextFor below.
     wouldDestroy :: ObjectId.ObjectId -> [View],
     -- | CR 405.1: the view of every object on the stack, for the TargetedBy
-    -- atom. Filled lazily by Parun.Engine.SourceContext.framedWith; empty in
-    -- contextFor below, so the atom is vacuously False there, and
+    -- atom, and of each a slot names that has left it, as it last existed (CR
+    -- 608.2h). Filled lazily by Parun.Engine.SourceContext.framedWith, the
+    -- departed by Parun.Engine.Projection.framedBySlots; empty in contextFor
+    -- below, so the atom is vacuously False there, and
     -- Parun.FilterPositionLintSpec keeps a card to the positions it is filled in.
     stackViews :: Seq.Seq View
   }
@@ -2526,6 +2528,12 @@ measureOf measure = case measure of
   Measure.UnlockedDoors -> Just . toInteger . Set.size . unlockedHalves
   Measure.LockedDoors -> Just . toInteger . Set.size . lockedHalves
   Measure.ModesChosen -> fmap toInteger . modesChosen
+  -- Counted per instance of the word "target" rather than per recipient: a
+  -- spell aimed at one creature through two of them has two targets, which
+  -- Deflection's ruling refuses ("targets the same player or object multiple
+  -- times") and Filter.TargetsOnlyOne admits. Parun.TargetSpec's Deflection
+  -- group proves it.
+  Measure.TargetCount -> Just . toInteger . targetCount
   Measure.ActivatedAbilityCount -> Just . toInteger . Foldable.length . activatedAbilityCosts
   -- CR 702.164b: 0 for an object with no ability of the family.
   Measure.TotalKeywordValue f -> Just . toInteger . Keyword.totalValue f . keywords
@@ -3337,12 +3345,6 @@ matches context view predicate = case predicate of
   Filter.TargetsOnlyOne f -> case ListUtils.nubOrdOn (\r -> maybe (Right r) Left (Recipient.objectOf r)) (Set.toList (targets view)) of
     [r] -> maybe False (\target -> matches context target f) (Map.lookup r (targetViews view))
     _ -> False
-  -- Arity alone, and counted per instance rather than per recipient: a spell
-  -- aimed at one creature through two "target" words has two targets, which
-  -- Deflection's ruling refuses ("targets the same player or object multiple
-  -- times") and TargetsOnlyOne above admits. Parun.TargetSpec's Deflection group
-  -- proves it.
-  Filter.HasSingleTarget -> targetCount view == 1
   -- The atom above without "only": ANY target's view the nest matches, in the
   -- same context, so "a permanent YOU control" (Rebuff the Wicked) reads the
   -- evaluating source's controller and never the candidate's. CR 115.9b ignores
@@ -4265,6 +4267,7 @@ manaValueThresholds predicate = case predicate of
       Measure.UnlockedDoors -> []
       Measure.LockedDoors -> []
       Measure.ModesChosen -> []
+      Measure.TargetCount -> []
       Measure.ActivatedAbilityCount -> []
       Measure.TotalKeywordValue _ -> []
       Measure.CastOrdinal -> []
@@ -4334,7 +4337,6 @@ manaValueThresholds predicate = case predicate of
   Filter.PaidWithManaFromSource -> []
   Filter.IsObject _ -> []
   Filter.TargetsSource -> []
-  Filter.HasSingleTarget -> []
   -- Descended into for AttachedTo's reason: the nest is a description of another
   -- object and may carry a mana-value bound of its own.
   Filter.TargetsOnlyOne f -> manaValueThresholds f
@@ -4537,7 +4539,6 @@ statesAQuality predicate = case predicate of
   -- CR 701.23b for IsSource's reason, and unreachable from a search besides: a
   -- card in a library targets nothing.
   Filter.TargetsSource -> True
-  Filter.HasSingleTarget -> True
   Filter.TargetsOnlyOne _ -> True
   Filter.TargetsMatching _ -> True
   Filter.TargetedBy _ -> True
@@ -4760,7 +4761,6 @@ readsSourceValues predicate = case predicate of
   Filter.PaidWithManaFromSource -> False
   Filter.IsObject _ -> False
   Filter.TargetsSource -> False
-  Filter.HasSingleTarget -> False
   Filter.TargetsOnlyOne f -> readsSourceValues f
   Filter.TargetsMatching f -> readsSourceValues f
   Filter.TargetedBy f -> readsSourceValues f
@@ -4920,7 +4920,6 @@ talliesWhatHappened predicate = case predicate of
   Filter.PaidWithManaFromSource {} -> False
   Filter.IsObject {} -> False
   Filter.TargetsSource {} -> False
-  Filter.HasSingleTarget {} -> False
   Filter.TargetsOnlyOne {} -> False
   Filter.TargetsMatching {} -> False
   Filter.TargetedBy {} -> False

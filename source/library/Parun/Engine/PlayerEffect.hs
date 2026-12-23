@@ -2545,7 +2545,7 @@ perEachCount pid oid gs source countedAgainst quantity =
 -- question of a single recipient.
 perTargetMatches :: PlayerId.PlayerId -> RowSource.RowSource -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> Recipient.Recipient -> Bool
 perTargetMatches pid source gs wanted r =
-  maybe False (\view -> Filter.matches (contextFor (Just (targetPerspective pid source gs)) source gs) view wanted) (Projection.viewOfRecipient (Projection.fullView gs) gs r)
+  maybe False (\view -> Filter.matches (contextFor (Just (targetPerspective pid source gs)) source gs) view wanted) (Count.viewOfRecipient (Projection.fullView gs) gs r)
 
 -- CR 109.5: the "you" a cost modifier's TARGET criteria are read with -- the
 -- row's controller, which is Kopala, Warden of Waves' "a Merfolk

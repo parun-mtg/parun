@@ -229,16 +229,11 @@ data Filter keyword
     -- player target answers a player view (Parun.Engine.Count.playerView), so
     -- "a single player" is IsPlayer and needs no separate arm.
     TargetsOnlyOne (Filter keyword)
-  | -- | CR 601.2c: the candidate, a stack object, has exactly one target,
-    -- counting an object once per instance of the word "target" that chose it
-    -- (Deflection's "spell with a single target"). Vacuously False where the
-    -- candidate targets nothing.
-    HasSingleTarget
   | -- | CR 115.9b: the candidate, a stack object, targets at least one thing
     -- this Filter matches (Rebuff the Wicked's "spell that targets a permanent
     -- you control"). TargetsOnlyOne without the arity.
     TargetsMatching (Filter keyword)
-  | -- | CR 115.1: TargetsMatching's converse, the candidate is a target of a stack object this Filter matches (Goblin Artisans).
+  | -- | CR 115.1 / 608.2h: TargetsMatching's converse, the candidate is a target of a stack object this Filter matches, one a slot names being read after it has left (Orvar, the All-Form).
     TargetedBy (Filter keyword)
   | -- | CR 115.1 / 115.10a: the candidate has a player in this relation to the
     -- perspective among its targets, a ToPlayer alone counting (Shell of the

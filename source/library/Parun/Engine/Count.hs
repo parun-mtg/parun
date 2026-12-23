@@ -1610,6 +1610,29 @@ lastZoned gs oid view = case Game.lastKnownOf oid gs of
   Just lastKnown -> view {Filter.zone = Just (LastKnown.zone lastKnown)}
   Nothing -> view
 
+-- CR 115.9b: the view of each of these targets, live or off a departed
+-- object's record, less a target no longer in the zone it was in or no longer
+-- in the game: that rule ignores it and refuses its last known information.
+-- `peers` may answer an id naming nothing with a blank view, so the object map
+-- decides. data/scenarios/ink-treader-nephilim-copies-nothing-once-both-it-and-the-spell-are-gone.json
+-- proves that.
+targetViewsOf :: ViewOf -> GameState.GameState -> Set.Set Recipient.Recipient -> Map.Map Recipient.Recipient Filter.View
+targetViewsOf peers gs targets =
+  let present r = maybe True (\oid -> Map.member oid (GameState.objects gs)) (Recipient.objectOf r)
+   in Map.fromList (Maybe.mapMaybe (\r -> fmap ((,) r) (viewOfRecipient peers gs r)) (Set.toList (Set.filter present targets)))
+
+-- The view one recipient answers, splitting CR 115.1's two kinds of target: a
+-- player is playerView's candidate, and an object one `peers` answers for.
+-- Nothing for CR 406.4's pile, which is neither and which CR 601.2c never
+-- leaves on a stack object anyway. Nothing too for a player no longer in the
+-- game (CR 115.9b, 800.4a).
+viewOfRecipient :: ViewOf -> GameState.GameState -> Recipient.Recipient -> Maybe Filter.View
+viewOfRecipient peers gs r = case Recipient.playerOf r of
+  Just pid
+    | Foldable.elem pid (Game.stillPlaying gs) -> Just (playerView gs pid)
+    | otherwise -> Nothing
+  Nothing -> Recipient.objectOf r >>= peers
+
 -- CR 608.2h: an object that has ceased, as its record shows it -- the one view
 -- of a LastKnown, read by a trigger or an intervening "if" asking about the
 -- object an event named (Parun.Engine.Projection.viewWithLastKnownAnywhere), by
@@ -1653,7 +1676,7 @@ lastZoned gs oid view = case Game.lastKnownOf oid gs of
 -- every grant functions.
 --
 -- Every other object field is the snapshot's blank, which is what the live read
--- answers for an id naming nothing too: no zone, no targets, no designations.
+-- answers for an id naming nothing too, a zone among them.
 lastKnownView :: ViewOf -> ObjectId.ObjectId -> GameState.GameState -> LastKnown.LastKnown -> Filter.View
 lastKnownView peers oid gs lastKnown =
   let deploy = deployIn gs (LastKnown.zone lastKnown)
@@ -1669,6 +1692,13 @@ lastKnownView peers oid gs lastKnown =
           (LastKnown.characteristics lastKnown)
       )
         { Filter.identity = Just oid,
+          -- CR 115.1 / 608.2h: a spell's targets as it left the stack. The
+          -- scenarios ink-treader-nephilim-still-copies-a-spell-countered-in-response
+          -- and orvar-the-all-form-copies-the-last-target-of-a-redirected-spell-then-countered
+          -- prove both; the count is a fence, no card asking it of a departed spell.
+          Filter.targets = Set.unions (Map.elems (LastKnown.targets lastKnown)),
+          Filter.targetViews = targetViewsOf peers gs (Set.unions (Map.elems (LastKnown.targets lastKnown))),
+          Filter.targetCount = Foldable.sum (fmap Natural.Extra.length (Map.elems (LastKnown.targets lastKnown))),
           Filter.isCard = Game.sourceIsCard (LastKnown.source lastKnown),
           Filter.doubleFaced = maybe False Card.isDoubleFaced (Game.cardOfSource gs (Just (LastKnown.source lastKnown))),
           Filter.tapped = LastKnown.tapped lastKnown,

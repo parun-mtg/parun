@@ -2043,6 +2043,7 @@ framedBySlots gs recipients context =
       oneObject named = case Set.toList named of
         [oid] -> Just oid
         _ -> Nothing
+      leftStack oid = fmap LastKnown.zone (Game.lastKnownOf oid gs) == Just Zone.Stack
       measures =
         Map.fromList
           ( do
@@ -2060,6 +2061,11 @@ framedBySlots gs recipients context =
           Filter.slotControllers = over (maybe Set.empty Set.singleton . Filter.controller),
           Filter.slotCreatureTypes = fmap (Map.unionsWith Set.union . fmap (\view -> Map.singleton (Filter.controller view) (Set.filter Subtype.isCreatureType (Filter.subtypes view))) . Maybe.mapMaybe lastKnown . Set.toList . objectsOf) recipients,
           Filter.slotCardTypes = over Filter.cardTypes,
+          -- CR 608.2h: beside the stack's objects, each stack object a slot
+          -- names that has left it, for TargetedBy. The scenario
+          -- orvar-the-all-form-copies-the-last-target-of-a-redirected-spell-then-countered
+          -- proves it.
+          Filter.stackViews = Filter.stackViews context <> Seq.fromList (Maybe.mapMaybe lastKnown (Set.toList (Set.filter leftStack (Set.unions (Map.elems objects))))),
           Filter.slotViews = fmap (Seq.fromList . Maybe.mapMaybe lastKnown . Set.toList . objectsOf) recipients,
           Filter.slotColors = over Filter.colors,
           Filter.slotMeasures = measures,
@@ -5486,6 +5492,8 @@ measureReads measure = case measure of
   Measure.LockedDoors -> Set.empty
   -- CR 601.2b: a choice made as the spell was cast, no layer's.
   Measure.ModesChosen -> Set.empty
+  -- CR 601.2c: likewise.
+  Measure.TargetCount -> Set.empty
   -- Filter.HasActivatedAbility's reads, whose field it counts.
   Measure.ActivatedAbilityCount -> everyAspect
   Measure.TotalKeywordValue _ -> Set.singleton Keywords
@@ -5568,7 +5576,6 @@ filterReads f = case f of
   -- CR 115.1 / 109.3: a target is a property of a stack object and no
   -- characteristic, so no Modification writes one.
   Filter.Type.TargetsSource -> Set.empty
-  Filter.Type.HasSingleTarget -> Set.empty
   -- DESCENT where its siblings above read nothing: the nest is matched against
   -- the TARGET's view, so whatever aspect it asks of that object is an aspect a
   -- Modification can move.
@@ -5990,7 +5997,6 @@ filterReadsPeers f = case f of
   Filter.Type.PaidWithManaFromSource -> False
   Filter.Type.IsObject _ -> False
   Filter.Type.TargetsSource -> False
-  Filter.Type.HasSingleTarget -> False
   Filter.Type.TargetsPlayer _ -> False
   Filter.Type.IsBound _ -> False
   Filter.Type.IsTarget -> False
