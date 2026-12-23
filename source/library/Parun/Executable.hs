@@ -50,6 +50,8 @@ import qualified Parun.JsonSchema.Define as Define
 import qualified Parun.Legality as Legality
 import qualified Parun.Oracle as Oracle
 import qualified Parun.Oracle.Normalise as Normalise
+import qualified Parun.Play.Ab
+import qualified Parun.Play.Ab.Config
 import qualified Parun.Play.Command
 import qualified Parun.Play.Command.Config
 import qualified Parun.Play.Fit
@@ -120,6 +122,7 @@ subcommands =
     MkSubcommand Parun.Play.Command.Config.command Parun.Play.Command.main,
     MkSubcommand Parun.Play.Match.Config.command Parun.Play.Match.main,
     MkSubcommand Parun.Play.Meta.command Parun.Play.Meta.main,
+    MkSubcommand Parun.Play.Ab.Config.command Parun.Play.Ab.main,
     MkSubcommand Parun.Play.Fit.command Parun.Play.Fit.main,
     MkSubcommand Parun.Benchmark.Config.command (\x -> Environment.withArgs x Parun.Benchmark.main),
     MkSubcommand Parun.Test.Config.command (\x -> Environment.withArgs x Parun.Test.main),

@@ -163,6 +163,39 @@ The under-rating of the first smoke run is gone against Rakdos. 25 games say
 little of Jeskai, whose real rate is inside the interval. The turns count both players', so
 a game lasts about 7 or 8 of each.
 
+## Measuring a bot change
+
+`parun ab` tests whether a change makes the search bot win more (#10578). A PR
+that changes how the bot plays reports the run's verdict and deals. Seat 1's
+flags are the change, seat 2's the bot it is measured against, a flag for
+neither both's:
+
+```
+$PARUN ab --jobs 4 --decks precon --cutoff 40 --finals 1=2 --finals 2=0 finals-2-against-0
+```
+
+- Each deal is played twice, the change in each seat. It counts only if the
+  change won, or lost, both; a deal one seat won twice is split, and says
+  nothing. Many split deals mean a pairing the deck or the draw decides.
+- After each batch a sequential probability ratio test over the deals that
+  count stops at "better" or "not better", or at "undecided" once the batches
+  run out. `--p1`, `--alpha`, `--beta`, `--batch` and `--max-batches` set it.
+  A test that stops early overstates how much better the change is, and "not
+  better" is not "worse": it says 70% (`--p1`) of the deals is too much to
+  believe.
+- `--decks` is `pauper` (Mono Red against Jeskai, and the Mono Red mirror, a
+  weak test), `precon` (two pairings a batch among the core sets' decks) or
+  `standard` (two among the snapshot above's).
+- The name seeds the deals, so the same name replays the same games and two
+  names share none. Finished batches are kept in `_scratch/ab/NAME`, and a
+  killed run picks up from them; other settings under a used name are refused.
+  The build is not checked: give each build's experiment its own name.
+- `--jobs N` plays N batches at once and looks after each N, so it can play up
+  to N - 1 batches too many. A smaller `--batch` makes up for it.
+- A game that stopped or crashed is no draw: its deal is left out, and counted
+  as such.
+- Both bots come from one build. Two versions of the code need two.
+
 ## Fitting the evaluation weights
 
 `parun fit` fits the search bot's evaluation weights (`Parun.Types.Weights`)

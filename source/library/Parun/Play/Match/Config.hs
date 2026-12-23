@@ -8,6 +8,7 @@ import qualified Control.Monad as Monad
 import qualified Control.Monad.Catch as Catch
 import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
@@ -83,6 +84,33 @@ applyFlag config flag =
         Flag.Seed s -> CommandLine.orInvalid ("not a seed: " <> s) (Key.fromHex (Text.pack s)) >>= \k -> set o {MatchOptions.seed = Just k}
         Flag.Turns s -> perSeat "a number of turns" Read.readMaybe (\n b -> b {SearchBudget.turns = n}) s
         Flag.Weights s -> weighed (Just . Right) s
+
+-- | Whether a flag's argument is for one seat alone.
+oneSeat :: Flag.Flag -> Bool
+oneSeat flag =
+  let prefixed = Maybe.isJust . seated
+   in case flag of
+        Flag.Candidates s -> prefixed s
+        Flag.Cutoff s -> prefixed s
+        Flag.Data _ -> False
+        Flag.Games _ -> False
+        Flag.Help _ -> False
+        Flag.Level s -> prefixed s
+        Flag.Finals s -> prefixed s
+        Flag.Margin s -> prefixed s
+        Flag.Meta _ -> False
+        Flag.Method s -> prefixed s
+        Flag.Mistakes s -> prefixed s
+        Flag.Persona s -> prefixed s
+        Flag.Playout s -> prefixed s
+        Flag.Pool _ -> False
+        Flag.Positions _ -> False
+        Flag.Samples s -> prefixed s
+        Flag.Save _ -> False
+        Flag.Search _ -> False
+        Flag.Seed _ -> False
+        Flag.Turns s -> prefixed s
+        Flag.Weights s -> prefixed s
 
 -- | The budgets with a value set in each seat's, or with a `SEAT=` prefix in
 -- that seat's alone; Nothing for a value that does not parse.
