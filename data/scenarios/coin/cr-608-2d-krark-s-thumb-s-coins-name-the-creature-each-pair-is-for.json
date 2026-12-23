@@ -1,0 +1,246 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Krark's Thumb",
+            "label": "thumb",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Rakdos, the Showstopper",
+            "label": "rakdos"
+          }
+        ],
+        "manaPool": "BRRRRR",
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Grizzly Bears",
+            "label": "bears",
+            "ready": true
+          },
+          {
+            "card": "Hill Giant",
+            "label": "giant",
+            "ready": true
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 608.2d Krark's Thumb's coins name the creature each pair is for",
+  "note": "Rakdos, the Showstopper flips a pair for bob's Bears and a pair for his Giant, each heads and tails. Each question names the creature its pair is for and whose the others are, so alice spares the Bears and destroys the Giant knowingly.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$rakdos"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "FlipCoin",
+          "with": "Heads"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "FlipCoin",
+          "with": "Tails"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "FlipCoin",
+          "with": "Tails"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "FlipCoin",
+          "with": "Heads"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": {
+            "kind": "ChooseCoinResult",
+            "offer": {
+              "flips": [
+                [
+                  "Heads",
+                  "Tails"
+                ],
+                [
+                  "Tails",
+                  "Heads"
+                ]
+              ],
+              "place": 0,
+              "member": [
+                "Object",
+                "$bears"
+              ],
+              "members": [
+                [
+                  "Object",
+                  "$bears"
+                ],
+                [
+                  "Object",
+                  "$giant"
+                ]
+              ],
+              "options": [
+                "Heads",
+                "Tails"
+              ]
+            }
+          },
+          "of": "Prompt"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCoinResult",
+          "with": "Heads"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": {
+            "kind": "ChooseCoinResult",
+            "offer": {
+              "flips": [
+                [
+                  "Heads",
+                  "Tails"
+                ],
+                [
+                  "Tails",
+                  "Heads"
+                ]
+              ],
+              "place": 1,
+              "member": [
+                "Object",
+                "$giant"
+              ],
+              "members": [
+                [
+                  "Object",
+                  "$bears"
+                ],
+                [
+                  "Object",
+                  "$giant"
+                ]
+              ],
+              "options": [
+                "Tails",
+                "Heads"
+              ]
+            }
+          },
+          "of": "Prompt"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCoinResult",
+          "with": "Tails"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Grizzly Bears",
+          "count": 1,
+          "player": "bob",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Hill Giant",
+          "count": 0,
+          "player": "bob",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

@@ -466,7 +466,7 @@ spec s registry = Spec.describe s "Protocol" $ do
     Spec.assertEqWith s "a land, a nonland, or neither" (options (Prompt.ChooseLandOrNonland alice S.alice o7)) (Right [Just LandOrNonland.Land, Just LandOrNonland.Nonland, Nothing])
     Spec.assertEqWith s "a mutate's sides" (options (Prompt.ChooseMutateSide alice S.alice o7 o9)) (Right [MutateSide.Over, MutateSide.Under])
     Spec.assertEqWith s "a library's ends" (options (Prompt.ChooseLibraryEnd alice S.alice o7 0)) (Right [LibraryPosition.Top, LibraryPosition.Bottom])
-    Spec.assertEqWith s "a die reroll, with no source, beside every die of the roll" (fmap (\key -> field key (PromptOffer.offerOf Protocol.namer gs (Prompt.Rethrow alice S.alice (ThrowResult.DieCameUp 4 :| [ThrowResult.DieCameUp 2]) 1 Nothing))) ["source", "result", "results", "place", "cost"]) [Nothing, Just (R.Number 2), Just (R.Array [R.Number 4, R.Number 2]), Just (R.Number 1), Nothing]
+    Spec.assertEqWith s "a die reroll, with no source, beside every die of the roll" (fmap (\key -> field key (PromptOffer.offerOf Protocol.namer gs (Prompt.Rethrow alice S.alice (fmap ((,) Nothing) (ThrowResult.DieCameUp 4 :| [ThrowResult.DieCameUp 2])) 1 Nothing))) ["source", "result", "results", "place", "cost"]) [Nothing, Just (R.Number 2), Just (R.Array [R.Number 4, R.Number 2]), Just (R.Number 1), Nothing]
     Spec.assertBool s (Foldable.all (Scenario.withinOffer dredge) [OptionalDecision.Exercises, OptionalDecision.Declines]) "every option within the offer"
 
   Spec.it s "a prompt answered by a set offers each candidate as an element of the answer, within its bounds" $ do

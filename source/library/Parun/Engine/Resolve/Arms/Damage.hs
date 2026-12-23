@@ -2199,9 +2199,9 @@ flipCoinArm settleWith runSubgame resolving source controller legal chosen flipC
   -- something. Nothing for a flip repeated until it is lost, which fixes no
   -- number.
   let fixed = case owners of
-        Just members -> Just (if flippersOwn then 1 else List.genericLength members)
+        Just members -> Just (\flipper -> fmap Just (if flippersOwn then [Recipient.ToPlayer flipper] else members))
         Nothing -> case FlipCoin.count flipCoin of
-          FlipCount.Coins quantity -> Just (Integer.toNaturalSaturating (Maybe.fromMaybe 0 (Quantity.evaluateFor viewOf context gs resolving source quantity)))
+          FlipCount.Coins quantity -> Just (const (List.genericReplicate (Integer.toNaturalSaturating (Maybe.fromMaybe 0 (Quantity.evaluateFor viewOf context gs resolving source quantity))) Nothing))
           FlipCount.UntilLoss {} -> Nothing
       -- The most flips an until-loss flip makes, read ONCE before the first
       -- coin as `fixed` is (CR 608.2h): Squee's Revenge's "that many times or
@@ -2217,7 +2217,7 @@ flipCoinArm settleWith runSubgame resolving source controller legal chosen flipC
       -- order, and data/scenarios/coin/cr-705-2-only-the-flipping-player-calls-*.json
       -- proves the call's by what the engine ASKED rather than by anything the
       -- board shows.
-      flipAll = Event.flipTogether (settleWith runSubgame) (FlipCoin.reading flipCoin) (Maybe.isJust owners)
+      flipAll = Event.flipTogether (settleWith runSubgame) (FlipCoin.reading flipCoin)
       -- Until a loss, each flip waits on the one before it, so none is flipped "at
       -- once" with another and the statements are read afresh per flip: Edgar wins
       -- only the first
@@ -2239,7 +2239,7 @@ flipCoinArm settleWith runSubgame resolving source controller legal chosen flipC
       untilLost flipper wins
         | maybe False (wins >=) most = pure []
         | otherwise = do
-            won <- fmap (== [[True]]) (flipAll [(flipper, 1)])
+            won <- fmap (== [[True]]) (flipAll [(flipper, [Nothing])])
             if won
               then do
                 again <- case FlipCoin.count flipCoin of
@@ -2253,7 +2253,7 @@ flipCoinArm settleWith runSubgame resolving source controller legal chosen flipC
               else pure [won]
   -- Bound AFTER every coin, since the slots read all of one instruction's flips.
   outcomes <- case fixed of
-    Just coins -> flipAll (fmap (\flipper -> (flipper, coins)) flippers)
+    Just coins -> flipAll (fmap (\flipper -> (flipper, coins flipper)) flippers)
     Nothing -> traverse (\flipper -> untilLost flipper (0 :: Natural.Type.Natural)) flippers
   case owners of
     Nothing -> do

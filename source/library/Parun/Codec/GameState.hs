@@ -74,6 +74,7 @@ import qualified Parun.Codec.Prevention as Prevention
 import qualified Parun.Codec.Printing as Printing
 import qualified Parun.Codec.PrintingId as PrintingId
 import qualified Parun.Codec.ProjectedCharacteristics as ProjectedCharacteristics
+import qualified Parun.Codec.Recipient as Recipient
 import qualified Parun.Codec.Removal as Removal
 import qualified Parun.Codec.RepeatPicks as RepeatPicks
 import qualified Parun.Codec.RestartSignal as RestartSignal
@@ -148,7 +149,7 @@ import qualified Parun.Types.TurnKind as TurnKind
 codec :: (CardName.Type.CardName -> Maybe Card.Type.Card) -> Codec.Codec GameState.GameState
 codec resolve =
   Fields.object $
-    ( \settings objects library hand graveyard battlefield phasedOut exile command ante sideDecks turn players outsideObjects broughtIn departedCards manaPool nextEventGroup eventGroupDepth enteringTogether arrivals payingOnResolution causing lastKnown stackArchive battlefieldWhenTriggered boardAfterEvent boardBeforeEvent controlSample controlBarred boardAtControlSample heldBoards boardAsCast enclosingEvent unbegunRows waitingPeriods handSights delayedTriggers continuousEffects copyEffects replacements laterPayments copyCasts pendingPreventionRiders pendingReplacementEffects pendingSkipEffects contested ambientAmounts detachedBindings pendingEntryEffects enteringBeside enteringSubjects enteringSpells enteredFrom enteringPutters putting enteringPending enteringSince deferredLots heldUses refusedEntries enteringCounters copyExceptionCounters playerEffects blockRequirements attackRequirements objectProhibitions attackProhibitions evasions ruleWaivers ignoredAbilities seating turnOrderReversed turnsBegun result restartSignal nextObjectId printings lookedUp referenceNames referenceCards outsideCopies outsideFinds copyStandIns namedCopyChoices notedCards notes nextPrintingId nextTimestamp sinceQuestion sinceChoice loopInvolvement drewFromEmpty fellShort loopGroups turnOrderReversedByStatic landsPlayed cardsPlayed keptFaceDown announcedTops actionTops loopPicks choosingLoops pooledLosses repeatPicks revealedTops departedThisTurn triggeredThisGame pendingControl control crowns initiative daytime pastTurns damagePreventedBy expiredLastTurns resolvedNames restartedLastTurn movedUntil haunting encoded exiledWith enteredWith counteredWith exilePiles exiledBeforeGame extraTurns awaitingExtraTurns turnMarkers parkedTurns subgamesThisMatch gamesThisMatch gameNumber limits throwing rethrowRequested thrownBeside rerolling pendingShuffles openSearches removing activating casting mustCast replacementAcquisitions substituting spentReplacements bracketsAroundReplacement undone ->
+    ( \settings objects library hand graveyard battlefield phasedOut exile command ante sideDecks turn players outsideObjects broughtIn departedCards manaPool nextEventGroup eventGroupDepth enteringTogether arrivals payingOnResolution causing lastKnown stackArchive battlefieldWhenTriggered boardAfterEvent boardBeforeEvent controlSample controlBarred boardAtControlSample heldBoards boardAsCast enclosingEvent unbegunRows waitingPeriods handSights delayedTriggers continuousEffects copyEffects replacements laterPayments copyCasts pendingPreventionRiders pendingReplacementEffects pendingSkipEffects contested ambientAmounts detachedBindings pendingEntryEffects enteringBeside enteringSubjects enteringSpells enteredFrom enteringPutters putting enteringPending enteringSince deferredLots heldUses refusedEntries enteringCounters copyExceptionCounters playerEffects blockRequirements attackRequirements objectProhibitions attackProhibitions evasions ruleWaivers ignoredAbilities seating turnOrderReversed turnsBegun result restartSignal nextObjectId printings lookedUp referenceNames referenceCards outsideCopies outsideFinds copyStandIns namedCopyChoices notedCards notes nextPrintingId nextTimestamp sinceQuestion sinceChoice loopInvolvement drewFromEmpty fellShort loopGroups turnOrderReversedByStatic landsPlayed cardsPlayed keptFaceDown announcedTops actionTops loopPicks choosingLoops pooledLosses repeatPicks revealedTops departedThisTurn triggeredThisGame pendingControl control crowns initiative daytime pastTurns damagePreventedBy expiredLastTurns resolvedNames restartedLastTurn movedUntil haunting encoded exiledWith enteredWith counteredWith exilePiles exiledBeforeGame extraTurns awaitingExtraTurns turnMarkers parkedTurns subgamesThisMatch gamesThisMatch gameNumber limits throwing rethrowRequested thrownBeside thrownFor rerolling pendingShuffles openSearches removing activating casting mustCast replacementAcquisitions substituting spentReplacements bracketsAroundReplacement undone ->
         GameState.MkGameState
           { GameState.match =
               MatchScope.MkMatchScope
@@ -205,6 +206,7 @@ codec resolve =
                   Scratch.throwing = throwing,
                   Scratch.rethrowRequested = rethrowRequested,
                   Scratch.thrownBeside = thrownBeside,
+                  Scratch.thrownFor = thrownFor,
                   Scratch.rerolling = rerolling,
                   Scratch.pendingShuffles = pendingShuffles,
                   Scratch.openSearches = openSearches,
@@ -459,6 +461,7 @@ codec resolve =
       <*> Fields.defaulted "throwing" Nothing (Common.maybe ThrowResult.codec) (Scratch.throwing . GameState.scratch)
       <*> Fields.defaulted "rethrowRequested" False Common.boolean (Scratch.rethrowRequested . GameState.scratch)
       <*> Fields.defaulted "thrownBeside" Seq.empty (Common.seq ThrownBeside.codec) (Scratch.thrownBeside . GameState.scratch)
+      <*> Fields.defaulted "thrownFor" Nothing (Common.maybe Recipient.codec) (Scratch.thrownFor . GameState.scratch)
       <*> Fields.defaulted "rerolling" Set.empty (Common.set ObjectId.codec) (Scratch.rerolling . GameState.scratch)
       <*> Fields.defaulted "pendingShuffles" Seq.empty (Common.seq PlayerId.codec) (Scratch.pendingShuffles . GameState.scratch)
       <*> Fields.defaulted "openSearches" Seq.empty (Common.seq OpenSearch.codec) (Scratch.openSearches . GameState.scratch)

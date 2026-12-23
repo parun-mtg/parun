@@ -11231,7 +11231,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- coin/cr-614-6-pokey-rolls-a-d20-to-pay-karplusan-minotaur-s-cumulative-upkeep
   -- is the proof.
   CostComponent.FlipCoin -> do
-    _ <- Event.flipTogether (ManaAbilityPerformer.settle perform) CoinReading.Wins False [(pid, 1)]
+    _ <- Event.flipTogether (ManaAbilityPerformer.settle perform) CoinReading.Wins [(pid, [Nothing])]
     pure bindsNothing
   -- CR 702.174a's first ability, paid by naming the opponent the gift is
   -- promised to, through Prompt.ChooseOpponent carrying the promise it records,

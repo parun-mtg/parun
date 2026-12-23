@@ -517,7 +517,7 @@ spec s registry = Spec.describe s "Bot" $ do
             ("unleashes", Prompt.ChooseUnleash decider S.alice oid),
             ("extras", Prompt.OfferedExtra decider S.alice oid PlayerEffect.CantCastSpells),
             ("miracles", Prompt.OfferedMiracleReveal decider S.alice oid (CardName.MkCardName (Text.pack "Temporal Mastery")) free),
-            ("rerolls", Prompt.Rethrow decider S.alice (ThrowResult.DieCameUp 3 :| []) 0 Nothing)
+            ("rerolls", Prompt.Rethrow decider S.alice ((Nothing, ThrowResult.DieCameUp 3) :| []) 0 Nothing)
           ]
         both = Set.fromList [OptionalDecision.Exercises, OptionalDecision.Declines]
     Spec.assertEqWith s "mays" (fmap (fmap drawn) prompts) (fmap (fmap (const both)) prompts)
@@ -616,7 +616,7 @@ spec s registry = Spec.describe s "Bot" $ do
     Spec.assertEqWith s "bolsters" (drawn (Prompt.ChooseBolster decider S.alice oid objects)) (every objects)
     Spec.assertEqWith s "graveyard cards" (drawn (Prompt.ChooseCardInGraveyard decider S.alice oid objects Seq.empty)) (every objects)
     Spec.assertEqWith s "card types" (drawn (Prompt.ChooseCardType decider S.alice oid (CardType.Artifact :| [CardType.Land]))) (Set.fromList [CardType.Artifact, CardType.Land])
-    Spec.assertEqWith s "coin results" (drawn (Prompt.ChooseCoinResult decider S.alice (CoinFace.Heads :| [CoinFace.Tails]) [[CoinFace.Heads, CoinFace.Tails]] 0)) (Set.fromList [CoinFace.Heads, CoinFace.Tails])
+    Spec.assertEqWith s "coin results" (drawn (Prompt.ChooseCoinResult decider S.alice (CoinFace.Heads :| [CoinFace.Tails]) [(Nothing, [CoinFace.Heads, CoinFace.Tails])] 0)) (Set.fromList [CoinFace.Heads, CoinFace.Tails])
     Spec.assertEqWith s "conjured cards" (drawn (Prompt.ChooseConjuredCard decider S.alice names)) (every names)
     Spec.assertEqWith s "counter kinds" (drawn (Prompt.ChooseCounterKind decider S.alice (CounterKindFor.MovedBetween oid (ObjectId.MkObjectId 9)) kinds)) (every kinds)
     Spec.assertEqWith s "defenders" (drawn (Prompt.ChooseDefender decider S.alice players)) (every players)

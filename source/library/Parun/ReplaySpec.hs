@@ -1194,20 +1194,20 @@ combatReplaySpec s =
         -- (Krark's Thumb). A choice like the call, and so its own Response
         -- constructor for the call's reason.
         Spec.it s "ChooseCoinResult round-trips through the transcript" $ do
-          let p = Prompt.ChooseCoinResult decider S.alice (CoinFace.Heads :| [CoinFace.Tails]) [[CoinFace.Heads, CoinFace.Tails]] 0
+          let p = Prompt.ChooseCoinResult decider S.alice (CoinFace.Heads :| [CoinFace.Tails]) [(Nothing, [CoinFace.Heads, CoinFace.Tails])] 0
           Spec.assertEqWith s "tails round trips" (Replay.decode p (Replay.encode p CoinFace.Tails)) (Just CoinFace.Tails)
           -- Discriminating: a decode that ignored the response and handed back
           -- the first candidate would pass the tails leg by accident.
           Spec.assertEqWith s "heads round trips" (Replay.decode p (Replay.encode p CoinFace.Heads)) (Just CoinFace.Heads)
         Spec.it s "a kept coin does not decode as a flip or a call" $ do
-          let p = Prompt.ChooseCoinResult decider S.alice (CoinFace.Heads :| [CoinFace.Tails]) [[CoinFace.Heads, CoinFace.Tails]] 0
+          let p = Prompt.ChooseCoinResult decider S.alice (CoinFace.Heads :| [CoinFace.Tails]) [(Nothing, [CoinFace.Heads, CoinFace.Tails])] 0
           Spec.assertEqWith s "flip for keep" (Replay.decode p (Response.FlippedCoin CoinFace.Tails)) Nothing
           Spec.assertEqWith s "keep for flip" (Replay.decode Prompt.FlipCoin (Response.ChoseCoinResult CoinFace.Tails)) Nothing
         Spec.it s "a short kept-coin transcript keeps the first coin flipped" $
           Spec.assertEqWith
             s
             "the head"
-            (Replay.defaultAnswer (Prompt.ChooseCoinResult decider S.alice (CoinFace.Tails :| [CoinFace.Heads]) [[CoinFace.Tails, CoinFace.Heads]] 0))
+            (Replay.defaultAnswer (Prompt.ChooseCoinResult decider S.alice (CoinFace.Tails :| [CoinFace.Heads]) [(Nothing, [CoinFace.Tails, CoinFace.Heads])] 0))
             CoinFace.Tails
         -- CR 507.1 / 703.4h: the defending-player choice round-trips like every
         -- other prompt. NonEmpty because the action only runs when there is at

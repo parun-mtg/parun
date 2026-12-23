@@ -99,10 +99,59 @@
       "turn": 1
     },
     {
-      "do": {
-        "Answer": {
-          "prompt": "Rethrow",
-          "with": "Declines"
+      "check": {
+        "View": {
+          "is": {
+            "kind": "Rethrow",
+            "offer": {
+              "face": "Heads",
+              "results": [
+                "Heads",
+                "Tails",
+                "Tails"
+              ],
+              "place": 0,
+              "member": [
+                "Object",
+                "$bookie"
+              ],
+              "members": [
+                [
+                  "Object",
+                  "$bookie"
+                ],
+                [
+                  "Object",
+                  "$bears"
+                ],
+                [
+                  "Object",
+                  "$giant"
+                ]
+              ],
+              "cost": {
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Red"
+                    }
+                  }
+                ],
+                "components": [
+                  {
+                    "type": "TapThis"
+                  }
+                ]
+              },
+              "options": [
+                "Exercises",
+                "Declines"
+              ]
+            }
+          },
+          "of": "Prompt"
         }
       },
       "player": "bob",
@@ -114,6 +163,137 @@
         "Answer": {
           "prompt": "Rethrow",
           "with": "Declines"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": {
+            "kind": "Rethrow",
+            "offer": {
+              "face": "Tails",
+              "results": [
+                "Heads",
+                "Tails",
+                "Tails"
+              ],
+              "place": 1,
+              "member": [
+                "Object",
+                "$bears"
+              ],
+              "members": [
+                [
+                  "Object",
+                  "$bookie"
+                ],
+                [
+                  "Object",
+                  "$bears"
+                ],
+                [
+                  "Object",
+                  "$giant"
+                ]
+              ],
+              "cost": {
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Red"
+                    }
+                  }
+                ],
+                "components": [
+                  {
+                    "type": "TapThis"
+                  }
+                ]
+              },
+              "options": [
+                "Exercises",
+                "Declines"
+              ]
+            }
+          },
+          "of": "Prompt"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Rethrow",
+          "with": "Declines"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": {
+            "kind": "Rethrow",
+            "offer": {
+              "face": "Tails",
+              "results": [
+                "Heads",
+                "Tails",
+                "Tails"
+              ],
+              "place": 2,
+              "member": [
+                "Object",
+                "$giant"
+              ],
+              "members": [
+                [
+                  "Object",
+                  "$bookie"
+                ],
+                [
+                  "Object",
+                  "$bears"
+                ],
+                [
+                  "Object",
+                  "$giant"
+                ]
+              ],
+              "cost": {
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Red"
+                    }
+                  }
+                ],
+                "components": [
+                  {
+                    "type": "TapThis"
+                  }
+                ]
+              },
+              "options": [
+                "Exercises",
+                "Declines"
+              ]
+            }
+          },
+          "of": "Prompt"
         }
       },
       "player": "bob",
