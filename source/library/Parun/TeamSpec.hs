@@ -226,7 +226,7 @@ sharedTurnsSpec s registry = Spec.describe s "SharedTeamTurns" $ do
                         pure i
                     )
                 _ -> pure (S.identityAnswer p)
-              ((_, placed), asked) = State.runState (Engine.runGame interleave began (Engine.placePendingTriggers [])) []
+              ((_, placed), asked) = State.runState (Engine.runGame interleave began Engine.placePendingTriggers) []
               sourceOf oid = case fmap Object.source (Game.lookupObject oid placed) of
                 Just (Source.OfTrigger triggered) -> Just (TriggeredAbilitySource.source triggered)
                 _ -> Nothing

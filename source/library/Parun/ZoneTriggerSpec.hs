@@ -284,7 +284,7 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 -- all, so nothing here is ever asked; Parun.EventTriggerSpec's Synthetic Singular
 -- Cure is where the question is.
 gathered :: GameState.GameState -> [PendingTrigger.PendingTrigger]
-gathered gs = fst (fst (S.runPureWith S.identityAnswer gs (Event.gatherTriggers Nothing (Event.unscannedGrouped gs) [] gs)))
+gathered gs = fst (fst (S.runPureWith S.identityAnswer gs (Event.gatherTriggers Nothing (Event.unscannedGrouped gs) gs)))
 
 -- CR 113.6k: "A trigger condition that can't trigger from the battlefield
 -- functions in all zones it can trigger from." Narcomoeba's "When this card is

@@ -132,7 +132,7 @@ castWave tidalWave island =
 -- reached; Parun.EventTriggerSpec's Synthetic Singular Cure is where the
 -- question is.
 gatheredIn :: [LoggedEvent.LoggedEvent] -> GameState.GameState -> [PendingTrigger.PendingTrigger]
-gatheredIn grouped gs = fst (fst (S.runPureWith S.identityAnswer gs (Event.gatherTriggers Nothing grouped [] gs)))
+gatheredIn grouped gs = fst (fst (S.runPureWith S.identityAnswer gs (Event.gatherTriggers Nothing grouped gs)))
 
 gathered :: GameState.GameState -> [PendingTrigger.PendingTrigger]
 gathered gs = gatheredIn (Event.unscannedGrouped gs) gs
@@ -181,7 +181,7 @@ logSpec s registry =
       let (_, gs) = S.addPermanent restInPeace S.alice (Setup.emptyGame S.bothPlayers)
           (pikerId, gs1) = S.addPermanent piker S.bob gs
           moved = S.runPure S.identityAnswer gs1 (Event.changeZone Settle.none pikerId Zone.Hand)
-          scanned = snd (Engine.runGamePure S.identityAnswer moved (Engine.placePendingTriggers []))
+          scanned = snd (Engine.runGamePure S.identityAnswer moved Engine.placePendingTriggers)
       Spec.assertEqWith s "nothing left unscanned" (Event.unscannedEvents scanned) []
       Spec.assertBool s (not (Foldable.null (S.zoneChangesOf scanned))) "the zone change is still recorded"
     -- The turn is the log's scope (CR 608.2i). Clearing at cleanup would be
@@ -392,7 +392,7 @@ sacrificeSpec s registry =
       let (ripId, gs0) = S.addPermanent restInPeace S.alice (Setup.emptyGame S.bothPlayers)
           entered = ZoneChange.MkZoneChange ripId ripId Zone.Stack Zone.Battlefield
           gs1 = S.withEvents [GameEvent.Moved (Moved.moved entered (Projection.project ripId gs0))] gs0
-          placed = snd (Engine.runGamePure S.identityAnswer gs1 (Engine.placePendingTriggers []))
+          placed = snd (Engine.runGamePure S.identityAnswer gs1 Engine.placePendingTriggers)
           bindingsOn oid = maybe Map.empty Object.bindings (Game.lookupObject oid placed)
           selfOf oid = Map.lookup Binding.triggerSource (Binding.targetsOf (bindingsOn oid))
       Spec.assertEqWith s "the trigger names its source" (fmap selfOf (TurnRegisters.stack (GameState.turn placed))) [Just (Set.singleton (Recipient.ToObject ripId))]

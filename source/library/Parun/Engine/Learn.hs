@@ -27,6 +27,7 @@ import qualified Data.Set as Set
 import qualified Parun.Engine.Event.Action as Event
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Outside as Event
+import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Extra.Natural as Natural
@@ -131,6 +132,10 @@ learnOnce settle pid resolving source = do
         -- 701.48a's "you may discard a card. If you do, draw" makes the discard a
         -- CR 118.12 cost paid on resolution, and a cost is not an effect.
         Event.discard settle DiscardCause.Ordinary pid discarded
+        -- CR 603.4 / 603.8: the board the discard left, before the draw.
+        -- data/scenarios/between-instructions' Igneous Inspiration scenario proves
+        -- it for a state trigger.
+        State.modify' Trigger.fileBoards
         -- CR 121.2a: an instruction to draw a card, through the draw funnel, so
         -- CR 121.4's empty library and CR 614's draw replacements, the
         -- instruction's own included, all get their opportunity.

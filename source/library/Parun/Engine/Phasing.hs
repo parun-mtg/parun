@@ -118,6 +118,7 @@ import qualified Parun.Engine.Prepare as Prepare
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.RestrictedCreatures as RestrictedCreatures
+import qualified Parun.Engine.Soulbond as Soulbond
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
@@ -484,12 +485,18 @@ orphanSchedule pid gs =
 -- has to survive the trip for either sentence to be answerable when the
 -- permanent comes back. Nothing else clears it meanwhile -- see the module
 -- comment.
+--
+-- Object.paired IS, since CR 702.95a's pairing lasts only while both creatures
+-- are on the battlefield (CR 702.26f). The creature left behind is
+-- Soulbond.endWhenBroken's. data/scenarios/phasing's cr-702-95a-* scenarios
+-- prove it.
 phaseOut :: PhasedOut.PhasedOut -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 phaseOut status oid gs =
   Game.removeFromCombat
     oid
     gs
-      { GameState.battlefield = Set.delete oid (GameState.battlefield gs),
+      { GameState.objects = Soulbond.unpair oid (GameState.objects gs),
+        GameState.battlefield = Set.delete oid (GameState.battlefield gs),
         GameState.phasedOut = Map.insert oid status (GameState.phasedOut gs)
       }
 

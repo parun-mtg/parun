@@ -743,7 +743,7 @@ worldPair s registry = do
 -- the rule with no candidates -- so this, and not the bare pass, is what these
 -- single-pass tests run.
 worldPass :: Game.Type.Game Bool
-worldPass = (Sba.sampleWorldSince =<< State.gets Projection.projectAll) >> fmap fst (Sba.performStateBasedActions S.insteadOfLoss [])
+worldPass = (Sba.sampleWorldSince =<< State.gets Projection.projectAll) >> fmap fst (Sba.performStateBasedActions S.insteadOfLoss)
 
 -- What Object.worldSince holds for one object, or Nothing if there is no such
 -- object at all.

@@ -774,7 +774,7 @@ roleVictims pcs grants gs =
 -- settleForPriority is the entry point a caller wanting a settled board should
 -- use.
 checkStateBasedActions :: (PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> Game.Type.Game ()
-checkStateBasedActions instead = Monad.void (performStateBasedActions instead [])
+checkStateBasedActions instead = Monad.void (performStateBasedActions instead)
 
 -- One SBA pass, also reporting whether any state-based action was PERFORMED (a
 -- creature buried or a player departed). CR 704.3: the caller repeats the check
@@ -801,12 +801,11 @@ checkStateBasedActions instead = Monad.void (performStateBasedActions instead []
 -- `instead` runs the effects a replacement put in place of a loss this pass
 -- meets (Lich's Mirror's reset), Parun.Engine.Resolve.runDamageRewriteEffect,
 -- which this module cannot import: they run INSIDE the pass, CR 614.1a's
--- "instead", before the pass moves anything (checkOnce says why). `boards` are
--- Engine.settlePasses', for CR 704.5v's triggered-but-not-placed abilities
--- (Event.triggeredSources). Also answers the Snapshot the pass judged by, with
--- the state it was taken of (Engine.settlePasses).
-performStateBasedActions :: (PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> [GameState.GameState] -> Game.Type.Game (Bool, (Snapshot.Snapshot, GameState.GameState))
-performStateBasedActions instead boards = Event.causedBy Nothing $ do
+-- "instead", before the pass moves anything (checkOnce says why). Also answers
+-- the Snapshot the pass judged by, with the state it was taken of
+-- (Engine.settlePasses).
+performStateBasedActions :: (PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> Game.Type.Game (Bool, (Snapshot.Snapshot, GameState.GameState))
+performStateBasedActions instead = Event.causedBy Nothing $ do
   -- CR 704.1 / 704.2: a state-based action is a game rule's, never the effect
   -- (CR 609.1) of a spell resolving around a mid-resolution check (CR 725.1c),
   -- so Tamiyo, Collector of Tales stops no CR 704.5s sacrifice.
@@ -815,12 +814,14 @@ performStateBasedActions instead boards = Event.causedBy Nothing $ do
   --
   -- CR 603.4: the board the events before this check left, which the check can
   -- change before their triggers are placed (CR 704.3). data/scenarios/trigger's
-  -- Lone Revenant scenario proves it.
+  -- Lone Revenant scenario proves it. CR 603.8: and the board a state trigger
+  -- armed on it has triggered on, which data/scenarios/trigger's City in a Bottle
+  -- scenario proves.
   State.modify' Trigger.fileBoards
   -- CR 800.4a's fourth clause comes "Then", after the departures this pass
   -- performs, so it runs once the pass's event has closed
   -- (Departure.leaveTogether).
-  (acted, judged, thenExile) <- Event.simultaneously (checkOnce instead boards)
+  (acted, judged, thenExile) <- Event.simultaneously (checkOnce instead)
   thenExile
   pure (acted, judged)
 
@@ -841,8 +842,8 @@ wouldMove act gs =
 
 -- The pass itself, which is one event; `performStateBasedActions` above says why
 -- CR 800.4a's fourth clause is handed back rather than run here.
-checkOnce :: (PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> [GameState.GameState] -> Game.Type.Game (Bool, (Snapshot.Snapshot, GameState.GameState), Game.Type.Game ())
-checkOnce instead boards = do
+checkOnce :: (PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> Game.Type.Game (Bool, (Snapshot.Snapshot, GameState.GameState), Game.Type.Game ())
+checkOnce instead = do
   gs <- State.get
   let -- CR 704.5f/g are checked against the state BEFORE any of them apply: SBAs
       -- are simultaneous. Project the whole board once (one gather) and judge each
@@ -992,7 +993,7 @@ checkOnce instead boards = do
       -- ability that "has triggered but not yet left the stack", and this pass
       -- runs before placePendingTriggers. Rule 704.5w exempts nothing. See
       -- Battle.awaitingAbility.
-      routed = Battle.defeated pcs (Event.triggeredSources boards gs) gs
+      routed = Battle.defeated pcs (Event.triggeredSources gs) gs
       -- CR 704.5x / 704.5y: the battles whose protector designation has become
       -- illegal, paired with the projection and controller the re-choice needs.
       -- What "illegal" means is CR 310.11, and it lives in Parun.Engine.Battle with

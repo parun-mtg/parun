@@ -43,10 +43,10 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 --
 -- Takes the GROUPED events, because eventTriggers is the one gatherer whose
 -- answer depends on which of them were simultaneous (CR 603.10a). The other two
--- take the events alone. `boards` are the states CR 603.8 reads, and `given`
--- a snapshot it may read of `gs` (Trigger.stateTriggers).
-gatherTriggers :: Maybe Snapshot.Snapshot -> [LoggedEvent.LoggedEvent] -> [GameState.GameState] -> GameState.GameState -> Game.Type.Game ([PendingTrigger.PendingTrigger], Seq.Seq DelayedTrigger.DelayedTrigger)
-gatherTriggers given grouped boards gs = do
+-- take the events alone. `given` is a snapshot CR 603.8's scan may read of `gs`
+-- (Trigger.stateTriggers).
+gatherTriggers :: Maybe Snapshot.Snapshot -> [LoggedEvent.LoggedEvent] -> GameState.GameState -> Game.Type.Game ([PendingTrigger.PendingTrigger], Seq.Seq DelayedTrigger.DelayedTrigger)
+gatherTriggers given grouped gs = do
   -- Already CR 603.4-filtered: delayedPending has to run the check itself,
   -- since which entries survive in its second component depends on the
   -- answer. Running it over these again would be a redundant no-op, the
@@ -56,7 +56,7 @@ gatherTriggers given grouped boards gs = do
   -- for the entry's controller, and every prompt goes through Game.ask. The
   -- other two gatherers stay pure and are merged in here.
   (fromDelayed, surviving) <- Trigger.delayedPending grouped gs
-  pure (Maybe.mapMaybe (Trigger.asTriggered gs) (Trigger.eventTriggers grouped gs) <> Trigger.stateTriggers given boards gs <> fromDelayed, surviving)
+  pure (Maybe.mapMaybe (Trigger.asTriggered gs) (Trigger.eventTriggers grouped gs) <> Trigger.stateTriggers given gs <> fromDelayed, surviving)
 
 -- | CR 603.3b: the abilities a round of GameEvent.AbilityTriggered records fires,
 -- for Parun.Engine.Engine.reactions to fold into the same batch.
@@ -82,8 +82,7 @@ reactionTriggersGiven scope standing events gs = Maybe.mapMaybe (Trigger.asTrigg
 -- under the CR 603.4 check and then withinTriggerLimit, since a spent "only once"
 -- rider means the ability did not trigger. The rest of the CR 603.7 store is left
 -- out, because whether such an entry triggers can turn on its controller's CR
--- 603.7b choice, which a state-based action cannot ask. `boards` are
--- gatherTriggers', so this names what that gather will place. No battle face in
+-- 603.7b choice, which a state-based action cannot ask. No battle face in
 -- MTGJSON's 2026-08-23 dump arms one: of the texts matching "next", "until",
 -- "delayed" or "when you do", the two "when you do"s are reflexive and the rest
 -- are durations or Invasion of Alara's "exile ... until".
@@ -93,14 +92,14 @@ reactionTriggersGiven scope standing events gs = Maybe.mapMaybe (Trigger.asTrigg
 -- Siege in data/cards/ has a state trigger, a reflexive ability, an intervening
 -- "if" or a rider, and dropping the limit filter left the suite green
 -- (2026-09-26).
-triggeredSources :: [GameState.GameState] -> GameState.GameState -> Set.Set ObjectId.ObjectId
-triggeredSources boards gs =
+triggeredSources :: GameState.GameState -> Set.Set ObjectId.ObjectId
+triggeredSources gs =
   let reflexive = do
         entry <- Foldable.toList (StoredEffects.delayedTriggers (GameState.stored gs))
         Monad.guard (Trigger.isReflexive entry)
         Monad.guard (Trigger.delayedArmed gs entry)
         pure (Trigger.reflexiveFiring entry)
-      pending = filter (Trigger.interveningHolds gs) (Trigger.eventTriggers (Record.unscannedGrouped gs) gs <> reflexive) <> Trigger.stateTriggers Nothing boards gs
+      pending = filter (Trigger.interveningHolds gs) (Trigger.eventTriggers (Record.unscannedGrouped gs) gs <> reflexive) <> Trigger.stateTriggers Nothing gs
    in Set.fromList
         ( do
             TriggerSource.OfObject oid <- fmap PendingTrigger.source (withinTriggerLimit gs pending)
