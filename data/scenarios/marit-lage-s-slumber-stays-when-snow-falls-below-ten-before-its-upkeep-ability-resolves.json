@@ -1,0 +1,170 @@
+{
+  "board": {
+    "active": "bob",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Marit Lage's Slumber",
+            "label": "slumber"
+          },
+          {
+            "card": "Snow-Covered Island",
+            "label": "i1"
+          },
+          {
+            "card": "Snow-Covered Island",
+            "label": "i2"
+          },
+          {
+            "card": "Snow-Covered Island",
+            "label": "i3"
+          },
+          {
+            "card": "Snow-Covered Island",
+            "label": "i4"
+          },
+          {
+            "card": "Snow-Covered Island",
+            "label": "i5"
+          },
+          {
+            "card": "Snow-Covered Island",
+            "label": "i6"
+          },
+          {
+            "card": "Snow-Covered Island",
+            "label": "i7"
+          },
+          {
+            "card": "Snow-Covered Island",
+            "label": "i8"
+          },
+          {
+            "card": "Snow-Covered Island",
+            "label": "i9"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Strip Mine",
+            "label": "mine"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 603.4: Marit Lage's Slumber with fewer than ten snow permanents as its upkeep ability resolves is not sacrificed",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "ability": 1,
+          "object": "$mine",
+          "targets": [
+            "$i1"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "Upkeep",
+      "turn": 2
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Snow-Covered Island",
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Marit Lage's Slumber",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Marit Lage",
+          "count": 0,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 2
+    }
+  ]
+}
