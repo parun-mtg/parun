@@ -112,6 +112,7 @@ import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.CoEntering as CoEntering
 import qualified Parun.Types.CoinFace as CoinFace
@@ -1236,8 +1237,8 @@ apply settle batch applied batchPrevented candidate event =
       --
       -- Written to Object.chosenPlayers, NOT to the copiable snapshot -- see
       -- EntryRewrite.ChoosePlayer.
-      EntryRewrite.ChoosePlayer relation -> do
-        Choice.choosePlayerAs candidate relation oid
+      EntryRewrite.ChoosePlayer ordinal relation -> do
+        Choice.choosePlayerAs candidate ordinal relation oid
         pure (Just event)
       -- CR 614.1c with CR 201.4: Null Chamber's as-enters name choices. Unlike
       -- the two arms above, this one has to settle WHO is asked before it can
@@ -4306,13 +4307,13 @@ apply settle batch applied batchPrevented candidate event =
     -- Shinryu, Transcendent Rival's "choose an opponent", the entry arm's
     -- process.
     (ReplacementEffect.TransformR (TransformR.MkTransformR _ (TransformRewrite.ChoosePlayer relation)), ProposedEvent.WouldTransform oid) -> do
-      Choice.choosePlayerAs candidate relation oid
+      Choice.choosePlayerAs candidate ChoiceOrdinal.First relation oid
       pure (Just event)
     -- Unreachable: `applies` admits TransformR only against WouldTransform.
     (ReplacementEffect.TransformR {}, _) -> pure (Just event)
     -- Bow to My Command's "choose an opponent", the transform arm's process.
     (ReplacementEffect.SetInMotionR relation, ProposedEvent.WouldSetInMotion oid) -> do
-      Choice.choosePlayerAs candidate relation oid
+      Choice.choosePlayerAs candidate ChoiceOrdinal.First relation oid
       pure (Just event)
     -- Unreachable: `applies` admits SetInMotionR only against WouldSetInMotion.
     (ReplacementEffect.SetInMotionR {}, _) -> pure (Just event)

@@ -77,6 +77,7 @@ import qualified Parun.Types.CarryOver as CarryOver
 import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.ChangeWord as ChangeWord
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChooseCastSpell as ChooseCastSpell
 import qualified Parun.Types.ChooseDamageSource as ChooseDamageSource
 import qualified Parun.Types.ChooseGroup as ChooseGroup
@@ -1635,7 +1636,7 @@ choosePlayer resolving source controller legal choice = do
     -- CR 608.2d: announced.
     Foldable.for_ seat $ \who -> Event.announce who source [AnnouncedChoice.MkPlayer pid]
     Monad.when (ChoosePlayer.linked choice) $
-      State.modify' (\g -> Game.recordChoice Chosen.Players (Game.readingAcquisition resolving source g source) (Just . Map.insert PlayerChoice.ChosenPlayer pid . Maybe.fromMaybe Map.empty) source g)
+      State.modify' (\g -> Game.recordChoice Chosen.Players (Game.readingAcquisition resolving source g source) (Just . Map.insert (PlayerChoice.ChosenPlayer ChoiceOrdinal.First) pid . Maybe.fromMaybe Map.empty) source g)
 
 -- ChoosePlayer's twin with the decision replaced by randomness (Ruhan of the
 -- Fomori's "choose an opponent at random", Strax, Sontaran Nurse's "choose a

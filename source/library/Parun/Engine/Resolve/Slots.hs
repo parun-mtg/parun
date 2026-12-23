@@ -622,8 +622,8 @@ playerRefSlots ref = case ref of
   -- Read at arity one: CR 508.5a determines it for one attacking creature.
   PlayerRef.DefendingPlayerOfBound slot -> Map.singleton slot SlotArity.One
   -- Read at arity one for that arm's reason: a slot naming several objects names
-  -- no one chooser.
-  PlayerRef.ChosenPlayerOfBound slot _ -> Map.singleton slot SlotArity.One
+  -- no one chooser. So is the player OtherChosenPlayers leaves out.
+  PlayerRef.ChosenPlayerOfBound slot choice -> joinSlots [Map.singleton slot SlotArity.One, Functor.getConst (QuantitySlot.overPlayerChoiceSlots (\x -> Functor.Const (Map.singleton x SlotArity.One)) choice)]
   -- Read at arity one for that arm's reason: a slot naming several players names
   -- no one player to have been attacked.
   PlayerRef.Attacking (AttackingPlayers.MkAttackingPlayers _ slot) -> Map.singleton slot SlotArity.One
@@ -1982,7 +1982,7 @@ entryRewriteReads rewrite = case rewrite of
   EntryRewrite.ChoiceOf _ -> ([], [])
   EntryRewrite.ChoiceByCoinFlip _ -> ([], [])
   EntryRewrite.ChooseQuality _ quality -> (chosenQualityReads quality, [])
-  EntryRewrite.ChoosePlayer _ -> ([], [])
+  EntryRewrite.ChoosePlayer _ _ -> ([], [])
   EntryRewrite.ChooseCardNames restriction -> ([restriction], [])
   -- CR 614.1c's count per kind, evaluated as the row applies and against the ROW's
   -- Context (Parun.Engine.Event's WithCounters arm), so a Quantity.InSlot in one
@@ -2291,7 +2291,7 @@ entryRewriteEffects rewrite = case rewrite of
   EntryRewrite.ChoiceOf _ -> []
   EntryRewrite.ChoiceByCoinFlip _ -> []
   EntryRewrite.ChooseQuality {} -> []
-  EntryRewrite.ChoosePlayer _ -> []
+  EntryRewrite.ChoosePlayer _ _ -> []
   EntryRewrite.ChooseCardNames _ -> []
   EntryRewrite.WithCounters _ -> []
   EntryRewrite.ChoiceOfCounters _ -> []

@@ -1298,7 +1298,8 @@ playerEffectParts asking =
 
 playerChoiceNames :: (Monoid r) => Asking r -> PlayerChoice.PlayerChoice -> r
 playerChoiceNames asking x = case x of
-  PlayerChoice.ChosenPlayer -> mempty
+  PlayerChoice.ChosenPlayer _ordinal -> mempty
+  PlayerChoice.OtherChosenPlayers slotName -> slotNames asking slotName
   PlayerChoice.Promised _gift instance_ -> keywordInstanceNames asking instance_
   PlayerChoice.SecretChooser -> mempty
   -- The slot is the named ability's, not this environment's.
