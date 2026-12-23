@@ -1243,7 +1243,7 @@ lentKeywordsOf triggered extra lender pc =
 -- slot (readsGranter). An ability a resolving lend named (Resolve.Common's
 -- expandGrant) keeps that name on every receiver: CR 609.4b's "those abilities"
 -- (ActivationScope.lentBy) reads the resolving ability off it, and
--- Binding.setGranter the first granter. The scenarios
+-- Binding.firstGranter the first granter. The scenarios
 -- grell-philosopher-s-horror-pays-a-lent-ability-as-any-color-with-blue and
 -- quicksilver-elemental-counts-the-arrows-on-the-aura-that-granted-a-gained-ability
 -- prove it.

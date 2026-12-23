@@ -1,14 +1,16 @@
 {-# LANGUAGE Safe #-}
 
--- | The effect DSL's one walk, answering four questions of a tree -- an effect,
+-- | The effect DSL's one walk, answering questions of a tree -- an effect,
 -- an ability, a replacement, a cost, a duration, a card -- through the leaves
 -- an Asking names: whether it might name one object, which
 -- Parun.Engine.Interchangeable asks of every stored row; which of the turn's
 -- history it reads (CR 733.3), which Parun.Engine.Fragmented asks of every
 -- printing; whether it reads what its source's prevention effect stopped
 -- (CR 615.13), which Parun.Engine.Replacement.choose asks of a waiting ability;
--- and which combined back faces it carries (CR 713.1a), which
--- Parun.Interpreter.chosenFace asks of the reference (CR 201.4e).
+-- which combined back faces it carries (CR 713.1a), which
+-- Parun.Interpreter.chosenFace asks of the reference (CR 201.4e); and whether
+-- it refers to its source's host or its granter (CR 609.7a), which
+-- Parun.Engine.Referent asks of an ability going on the stack.
 --
 -- One function per type, each matching every constructor POSITIONALLY, so a
 -- new constructor is a missing-pattern error here and a new field an arity
@@ -134,12 +136,15 @@ import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownCharacteristics as FaceDownCharacteristics
+import qualified Parun.Types.Fight as Fight
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.FloatingCandidate as FloatingCandidate
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HandAction as HandAction
 import qualified Parun.Types.Happening as Happening
 import qualified Parun.Types.HistoryRead as HistoryRead
+import qualified Parun.Types.Hop as Hop
+import qualified Parun.Types.HostOfBound as HostOfBound
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordCostRestriction as KeywordCostRestriction
@@ -151,6 +156,7 @@ import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeTally as LifeTally
 import qualified Parun.Types.ManaAddition as ManaAddition
+import qualified Parun.Types.ManaCostSource as ManaCostSource
 import qualified Parun.Types.ManaRestriction as ManaRestriction
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
@@ -242,6 +248,9 @@ data Asking r = MkAsking
     -- | A Filter atom reading the defending player its context frames (CR
     -- 506.2 / 508.5 / 802.2a).
     defending :: r,
+    -- | A reference, by the attachment and not by a slot, to what the source is
+    -- attached to (CR 301.5a / 303.4b).
+    host :: r,
     -- | What an inline card answers as a meld pair's combined back face (CR
     -- 713.1a), given what it answers as any inline card.
     melded :: r -> r
@@ -263,6 +272,7 @@ combinedBackFaces =
             exilePile = mempty,
             exileTally = mempty,
             defending = mempty,
+            host = mempty,
             melded = \(inline, backs) -> ([], inline <> backs)
           }
    in snd . foldMap (faceNames asking (\card -> ([card], []))) . Card.faces
@@ -282,6 +292,7 @@ readsPrevention =
             exilePile = mempty,
             exileTally = mempty,
             defending = mempty,
+            host = mempty,
             melded = id
           }
    in Monoid.getAny
@@ -305,6 +316,7 @@ readsSourceLinks =
       exilePile = mempty,
       exileTally = mempty,
       defending = mempty,
+      host = mempty,
       melded = id
     }
 
@@ -322,6 +334,7 @@ slotReads =
       exilePile = Set.empty,
       exileTally = Set.empty,
       defending = Set.empty,
+      host = Set.empty,
       melded = id
     }
 
@@ -336,6 +349,21 @@ readsExilePile = readsSourceLinks {sourceLinks = mempty, exilePile = Monoid.Any 
 -- its source has ever exiled (Parun.Engine.LinkReaders.countsOwnExiles).
 readsExileTally :: Asking Monoid.Any
 readsExileTally = readsSourceLinks {sourceLinks = mempty, exileTally = Monoid.Any True}
+
+-- | CR 609.7a: the question whose answer is whether an ability refers to what
+-- its source is attached to, by the attachment or by the slot an activation
+-- binds it under (Parun.Engine.Referent.hostReferredTo). Parun.AbilitySlotLintSpec's
+-- "CR 609.7a an ability refers to its host and its granter wherever its data
+-- names one" holds it to the pool.
+refersToHost :: Asking Monoid.Any
+refersToHost = readsSourceLinks {sourceLinks = mempty, host = Monoid.Any True, slotRead = Monoid.Any . (== Binding.Engine.attachedHost)}
+
+-- | CR 201.5a / 609.7a: the question whose answer is whether a granted ability
+-- refers to `granter`, the object that granted it, by the id its name was baked
+-- to (Parun.Engine.Projection.bakeGranter) or by slot
+-- (Parun.Engine.Referent.granterReferredTo).
+refersToGranter :: ObjectId.ObjectId -> Asking Monoid.Any
+refersToGranter granter = readsSourceLinks {sourceLinks = mempty, names = \named -> Monoid.Any (named granter), slotRead = Monoid.Any . (== Binding.Engine.grantingPermanent)}
 
 -- | CR 802.2a: does this mode read "defending player" outside its target
 -- slots, whose announcement already chose one
@@ -355,9 +383,27 @@ readsDefendingPlayer =
             exilePile = mempty,
             exileTally = mempty,
             defending = Monoid.Any True,
+            host = mempty,
             melded = id
           }
    in Monoid.getAny . Const.getConst . Children.modeChildren (modalVisitors asking (const mempty) (const mempty)) {Children.modalTargetSlot = const (Const.Const mempty)}
+
+-- A read of a slot's object, or under Hop.Host of what that is attached to: the
+-- source's own host where the slot is the source's.
+hoppedNames :: (Monoid r) => Asking r -> Hop.Hop -> SlotName.SlotName -> r
+hoppedNames asking hop slot =
+  slotNames asking slot <> case hop of
+    Hop.Host | slot == Binding.Engine.triggerSource -> host asking
+    _ -> mempty
+
+-- Does this Filter admit the source alone, or the source with a further
+-- quality? The nest of a HasAttached that names the source's host.
+isSource :: Filter.Filter keyword -> Bool
+isSource criterion = case criterion of
+  Filter.IsSource -> True
+  Filter.IsBound slot -> slot == Binding.Engine.triggerSource
+  Filter.And nested -> Foldable.any isSource nested
+  _ -> False
 
 -- Whether reading this slot might name the object, and the slot read.
 slotNames :: (Semigroup r) => Asking r -> SlotName.SlotName -> r
@@ -471,6 +517,9 @@ filterNames asking criterion = case criterion of
   Filter.CanAttachToSubject -> contextNames asking
   Filter.HostOfSubjectHasCardType _cardType -> contextNames asking
   Filter.ControlledByRole PlayerRole.Defending -> defending asking
+  Filter.IsHostOfSource -> host asking
+  Filter.HasAttached nested | isSource nested -> host asking <> filterNames asking nested
+  Filter.ControllerRelatesToBound _ hop slot -> hoppedNames asking hop slot
   _ ->
     Const.getConst $
       Children.filterChildren
@@ -693,7 +742,7 @@ copyVisitors asking onAbility onEffect =
     }
 
 costNames :: (Monoid r) => Asking r -> (keyword -> r) -> Cost.Cost keyword -> r
-costNames asking onKeyword = Const.getConst . Children.costChildren (costVisitors asking onKeyword)
+costNames asking onKeyword cost = foldMap (paidManaNames asking) (Cost.components cost) <> Const.getConst (Children.costChildren (costVisitors asking onKeyword) cost)
 
 costBasisNames :: (Semigroup r) => Asking r -> CostBasis.CostBasis -> r
 costBasisNames asking x = case x of
@@ -708,7 +757,14 @@ optionalCostNames asking x = case x of
   OptionalCost.MkOptionalCost cost _limit -> costNames asking (keywordNames asking) cost
 
 costComponentNames :: (Monoid r) => Asking r -> (keyword -> r) -> CostComponent.CostComponent keyword -> r
-costComponentNames asking onKeyword = Const.getConst . Children.costComponentChildren (costVisitors asking onKeyword)
+costComponentNames asking onKeyword component = paidManaNames asking component <> Const.getConst (Children.costComponentChildren (costVisitors asking onKeyword) component)
+
+-- A component's own reference to what the source is attached to: "enchanted
+-- creature's mana cost" (Merseine).
+paidManaNames :: (Monoid r) => Asking r -> CostComponent.CostComponent keyword -> r
+paidManaNames asking component = case component of
+  CostComponent.PayManaCostOf (ManaCostSource.OfObject Hop.Host) -> host asking
+  _ -> mempty
 
 -- The visitors costNames and costComponentNames share.
 costVisitors :: (Monoid r) => Asking r -> (keyword -> r) -> Children.CostChildren keyword (Const.Const r)
@@ -823,6 +879,7 @@ effectNames :: (Monoid r) => Asking r -> (card -> r) -> (ability -> r) -> Effect
 effectNames asking onCard onAbility x =
   let own = case x of
         Effect.ChooseQuality chosen | ChosenQuality.ExiledCard _ _ <- ChooseQuality.quality chosen -> exilePile asking
+        Effect.Fight fight -> hoppedNames asking (Fight.hop fight) (Fight.first fight)
         _ -> mempty
    in own <> effectParts asking onCard onAbility x
 
@@ -1150,6 +1207,7 @@ objectRefNames :: (Monoid r) => Asking r -> ObjectRef.ObjectRef -> r
 objectRefNames asking ref =
   let own = case ref of
         ObjectRef.EachCardInExiledPile _ -> exilePile asking
+        ObjectRef.HostOfBound bound -> hoppedNames asking Hop.Host (HostOfBound.slot bound)
         _ -> mempty
    in own <> Const.getConst (Children.objectRefChildren (objectRefVisitors asking) ref)
 
@@ -1260,8 +1318,8 @@ playerRefNames asking x = case x of
   PlayerRef.EachInSlot slotName -> slotNames asking slotName
   PlayerRef.Specific _playerId -> mempty
   PlayerRef.Candidate -> mempty
-  PlayerRef.HolderOfBound _holder _hop slotName -> slotNames asking slotName
-  PlayerRef.HoldersOfBound _holder _hop slotNames' -> foldMap (slotNames asking) slotNames'
+  PlayerRef.HolderOfBound _holder hop slotName -> hoppedNames asking hop slotName
+  PlayerRef.HoldersOfBound _holder hop slotNames' -> foldMap (hoppedNames asking hop) slotNames'
   PlayerRef.OwnersOfExiledBy _exiledPile slotName -> exilePile asking <> slotNames asking slotName
   PlayerRef.PlayerHostOfBound slotName -> slotNames asking slotName
   PlayerRef.AttackedByBound during slotName -> slotNames asking slotName <> foldMap (const (history asking HistoryRead.Attacks)) during

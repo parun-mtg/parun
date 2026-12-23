@@ -654,6 +654,7 @@ unread oid =
       Mentions.exilePile = mempty,
       Mentions.exileTally = mempty,
       Mentions.defending = mempty,
+      Mentions.host = mempty,
       Mentions.melded = id
     }
 
