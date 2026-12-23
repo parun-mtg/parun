@@ -20,9 +20,6 @@
                       {
                         "type": "ArmDelayedTrigger",
                         "value": {
-                          "duration": {
-                            "type": "UntilEndOfTurn"
-                          },
                           "name": "deal damage at end of combat"
                         }
                       }

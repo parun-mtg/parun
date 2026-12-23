@@ -140,7 +140,7 @@
                     "type": "ArmDelayedTrigger",
                     "value": {
                       "duration": {
-                        "type": "UntilEndOfTurn"
+                        "type": "UntilUsed"
                       },
                       "name": "tap the blocked creatures"
                     }
