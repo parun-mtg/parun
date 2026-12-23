@@ -1,6 +1,41 @@
 {
   "faces": [
     {
+      "delayedAbilities": {
+        "return that card": {
+          "condition": {
+            "type": "Leaves",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "MoveToZone",
+                        "value": {
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "exiled"
+                          },
+                          "riders": {
+                            "under": {
+                              "type": "Owner"
+                            }
+                          },
+                          "zone": "Battlefield"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
       "manaCost": [
         {
           "type": "Generic",
@@ -80,44 +115,14 @@
                             "type": "InSlot",
                             "value": "became"
                           },
+                          "slot": "exiled",
                           "zone": "Exile"
                         }
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "condition": {
-            "type": "Leaves",
-            "value": {}
-          },
-          "modal": {
-            "modes": [
-              {
-                "clauses": [
-                  {
-                    "effects": [
+                      },
                       {
-                        "type": "MoveToZone",
+                        "type": "ArmDelayedTrigger",
                         "value": {
-                          "ref": {
-                            "type": "EachCardInExiledPile",
-                            "value": {
-                              "pile": {
-                                "type": "OwnAbilities"
-                              }
-                            }
-                          },
-                          "riders": {
-                            "under": {
-                              "type": "Owner"
-                            }
-                          },
-                          "zone": "Battlefield"
+                          "name": "return that card"
                         }
                       }
                     ]
