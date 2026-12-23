@@ -2470,7 +2470,7 @@ chooserSeats controller source seed chooser gs =
         Nothing -> [controller]
         Just (PlayerRef.Relative r) -> Players.chooserOffer controller gs r
         Just ref -> case Players.named given {Players.reaches = const True} gs ref of
-          Just [seat] | Foldable.notElem seat (Game.stillPlaying gs) -> Players.standIns controller seat gs
+          Just [seat] | Foldable.notElem seat (Game.stillPlaying gs) -> Players.standIns controller source seat gs
           _ -> Maybe.fromMaybe [] (Players.named given gs ref)
 
 -- CR 601.2c / 608.2b: the seat that announced each slot whose chooser binds one
