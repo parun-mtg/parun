@@ -61,8 +61,8 @@
               "spell": {
                 "type": "Matching",
                 "value": {
-                  "type": "And",
-                  "value": []
+                  "type": "ControllerIs",
+                  "value": "CastFromPile"
                 }
               },
               "zone": "Hand"
