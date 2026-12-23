@@ -66,6 +66,7 @@ import qualified Parun.Engine.ObjectRestriction as ObjectRestriction
 import qualified Parun.Engine.Phasing as Phasing
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.Planechase as Planechase
+import qualified Parun.Engine.PlayerDesignation as PlayerDesignation
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Players as Players
 import qualified Parun.Engine.Prepare as Prepare
@@ -3203,18 +3204,15 @@ recordExilePile before gs =
            in gs1 {GameState.exilePiles = Foldable.foldr (\oid -> Map.insert oid stamp) kept unstamped}
 
 -- CR 725.1c / 725.2c: state-based action passes to a fixpoint (CR 704.3),
--- placing no trigger. CR 603.8 has a state trigger armed on the board before
--- a pass that performed something triggered, and 725.1f / 725.2f put it on the
--- stack at the next settle, so that board is kept for it
--- (Snapshots.heldBoards). data/scenarios/turn's Synthetic Final Raising and
--- Synthetic Raising Truce scenarios prove it.
+-- placing no trigger. A state trigger armed on the board before a pass has
+-- triggered (CR 603.8), and 725.1f / 725.2f put it on the stack at the next
+-- settle, off the board the pass held (Trigger.holdBoard).
+-- data/scenarios/turn's Synthetic Final Raising and Synthetic Raising Truce
+-- scenarios prove it.
 checkWithoutPriority :: (Game.Type.Game Result.Result -> PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> Game.Type.Game ()
 checkWithoutPriority runDamageRewriteEffect runReplacementEffects runSubgame =
   let go = do
-        held <- State.gets (Snapshots.heldBoards . GameState.snapshots)
-        board <- State.gets (\gs -> gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.heldBoards = []}})
-        performed <- fst <$> Sba.performStateBasedActions (runDamageRewriteEffect runSubgame) held
-        Monad.when performed (State.modify' (\gs -> gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.heldBoards = held <> [board]}}))
+        performed <- fst <$> Sba.performStateBasedActions (runDamageRewriteEffect runSubgame)
         runReplacementEffects runSubgame
         Departure.checkAfterPass
         ended <- State.gets (Maybe.isJust . GameState.result)
@@ -6249,11 +6247,16 @@ observeAction settle resolving = do
         -- yet to begin, begun or held off the board likewise.
         swept <- Expiry.sweepConditional resolving
         State.modify' (WaitingPeriod.sample resolving)
+        -- CR 702.131b / 702.195a: "any time you control", so the next action finds
+        -- the mark this one earned. data/scenarios/player-designation's Ocelot
+        -- Pride scenario proves it.
+        pcs <- State.gets Projection.projectAll
+        designated <- PlayerDesignation.settle pcs
         -- CR 704.5k: what became world by this action, ahead of what the returns
         -- below put down. The scenario
         -- cr-704-5k-of-two-world-enchantments-eureka-puts-down-in-turn-the-later-stays
         -- proves it.
-        Sba.sampleWorldSince =<< State.gets Projection.projectAll
+        Sba.sampleWorldSince =<< if designated then State.gets Projection.projectAll else pure pcs
         -- CR 800.4c: "as soon as the control-changing effect ends".
         orphaned <- Departure.exileOrphanedByEndedControl
         -- CR 603.2 / 603.10d: the control change itself.
@@ -6274,7 +6277,7 @@ observeAction settle resolving = do
         -- samples above of the board that event left.
         returned <- MoveDuration.returnDue settle
         phasedIn <- State.state Phasing.phaseInDue
-        Monad.when (swept || orphaned || unpaired || returned || phasedIn) observe
+        Monad.when (swept || designated || orphaned || unpaired || returned || phasedIn) observe
   Monad.unless open (Event.causedBy Nothing observe)
 
 -- CR 101.2: `oids` less what `gainer` can't gain control of (Guardian Beast) --

@@ -155,7 +155,7 @@ tableAnswer n p = case p of
 
 -- The pending enters trigger, put on the stack and not yet resolved.
 placeTable :: Natural.Natural -> GameState.GameState -> GameState.GameState
-placeTable n board = S.runPure (tableAnswer n) board (Engine.placePendingTriggers [])
+placeTable n board = S.runPure (tableAnswer n) board Engine.placePendingTriggers
 
 -- And resolved, under the same answerer, so the roll and the scry it selects are
 -- the same run.
@@ -348,7 +348,7 @@ nightShiftRun rolls rerolls shifts index spell board =
         gs <- State.get
         Monad.unless (n <= 0 || Foldable.null (TurnRegisters.stack (GameState.turn gs))) (Stack.resolveTop >> drain (n - 1))
       script :: State.StateT GameState.GameState (Program.Program (Asked.Asked GameState.GameState)) ()
-      script = S.cast S.alice spell >> Stack.resolveTop >> Engine.placePendingTriggers [] >> drain 8
+      script = S.cast S.alice spell >> Stack.resolveTop >> Engine.placePendingTriggers >> drain 8
       ((_, after), (_, _, _, shown)) = State.runState (Engine.runGame (nightShiftAnswer index) board script) (rolls, rerolls, shifts, [])
    in (after, reverse shown)
 

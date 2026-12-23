@@ -36,6 +36,7 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.Plane as Plane
+import qualified Parun.Engine.PlayerDesignation as PlayerDesignation
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
@@ -170,6 +171,7 @@ import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
 import qualified Parun.Types.Saddling as Saddling
+import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SecretChoice as SecretChoice
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
@@ -215,9 +217,15 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 -- since the projection this walks is the same one the controller walk needs.
 --
 -- Projected ONCE for the whole board rather than per permanent, Projection.project
--- rerunning the whole-board gather fold on every call.
+-- rerunning the whole-board gather fold on every call. Twice where the event
+-- earned a player a designation, which CR 702.131d and CR 702.195c apply first.
 battlefieldCandidates :: GameState.GameState -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)
-battlefieldCandidates gs = battlefieldCandidatesGiven Map.empty (Projection.controlGrants gs) gs
+battlefieldCandidates gs =
+  let pcs = Projection.projectAll gs
+      sampled board = battlefieldCandidatesGiven board (Projection.controlGrants gs)
+   in case PlayerDesignation.owing pcs gs of
+        Nothing -> sampled pcs gs
+        Just designated -> sampled (Projection.projectAll designated) designated
 
 -- The same sample over a board and grant list the caller already took of that
 -- same `gs`. An empty board (Snapshot.onDemand's) is projected here whole, and
@@ -630,14 +638,66 @@ resampleEntry oid gs = case Game.entryGroup oid gs of
 -- The open-group exemption is a regression fence: filing the open group too
 -- leaves the suite green, no pool card reading an intervening "if" off a
 -- multi-instruction CR 608.2f group.
+--
+-- Each of those moments is also one a CR 603.8 state trigger can be armed at,
+-- so the board is held for those too (`holdBoard`).
 fileBoards :: GameState.GameState -> GameState.GameState
-fileBoards gs =
+fileBoards = fileBoardsAfter . holdBoard
+
+-- `fileBoards`' CR 603.4 half.
+fileBoardsAfter :: GameState.GameState -> GameState.GameState
+fileBoardsAfter gs =
   let filed = Snapshots.boardAfterEvent (GameState.snapshots gs)
       open group = Bookkeeping.eventGroupDepth (GameState.bookkeeping gs) > 0 && group == Bookkeeping.nextEventGroup (GameState.bookkeeping gs)
       unfiled = Seq.takeWhileR (\logged -> Map.notMember (LoggedEvent.group logged) filed) (Seq.drop (Natural.toIntSaturating (TurnRegisters.scannedThrough (GameState.turn gs))) (TurnRegisters.events (GameState.turn gs)))
       groups = filter (not . open) (fmap LoggedEvent.group (Foldable.toList unfiled))
-      board = gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.boardAfterEvent = Map.empty, Snapshots.boardBeforeEvent = Map.empty, Snapshots.boardAtControlSample = Nothing}}
+      board = withoutFiledBoards gs
    in if Foldable.null groups then gs else gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.boardAfterEvent = Foldable.foldl' (\m group -> Map.insert group board m) filed groups}}
+
+-- CR 603.8: keep `gs` for the next scan (Snapshots.heldBoards) if a state
+-- trigger is armed on it that no board held already accounts for: "as soon as
+-- the game state matches", even for a moment within a resolution.
+-- data/scenarios/between-instructions' cr-603-8-* scenarios prove it.
+--
+-- Not while an event is open (CR 608.2f), nor while a permanent's as-enters
+-- effects run (CR 614.12): neither board ever stands. Fences: no scenario arms
+-- a state trigger on either.
+holdBoard :: GameState.GameState -> GameState.GameState
+holdBoard gs =
+  let held = Snapshots.heldBoards (GameState.snapshots gs)
+      board = withoutFiledBoards gs
+      armed boards = case reverse boards of
+        [] -> 0
+        latest : earlier -> Foldable.length (stateTriggersAcross Nothing (reverse earlier) latest)
+      partway = Bookkeeping.eventGroupDepth (GameState.bookkeeping gs) > 0 || not (Map.null (Scratch.enteringSubjects (GameState.scratch gs)))
+   in if partway || not (mayBearStateTrigger gs) || armed (held <> [board]) <= armed held
+        then gs
+        else gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.heldBoards = held <> [board]}}
+
+-- Could any object bear a CR 603.8 state trigger? holdBoard's gate, read
+-- without projecting the board: the abilities each object that could have one
+-- starts from, and whatever grants one. A superset of what `stateTriggersOn`
+-- arms.
+mayBearStateTrigger :: GameState.GameState -> Bool
+mayBearStateTrigger gs =
+  let states ability = case TriggeredAbility.condition ability of
+        TriggerCondition.StateIs _ -> True
+        _ -> False
+      -- A merged permanent has its other components' abilities too (CR 702.140e).
+      merged oid = maybe False (not . Seq.null . Game.componentsOf . Object.source) (Game.lookupObject oid gs)
+      bears oid = merged oid || Foldable.any (Foldable.any states . Face.triggeredAbilities) (Projection.abilityFaceOfId oid gs)
+   in Foldable.any bears (GameState.battlefield gs)
+        || Foldable.any bears (GameState.command gs)
+        || Projection.grantInForce
+          ( \m -> case m of
+              Modification.GainAbility (GrantedAbility.Triggered ability) -> states ability
+              _ -> False
+          )
+          gs
+
+-- A board to file or hold, which carries none of its own.
+withoutFiledBoards :: GameState.GameState -> GameState.GameState
+withoutFiledBoards gs = gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.boardAfterEvent = Map.empty, Snapshots.boardBeforeEvent = Map.empty, Snapshots.boardAtControlSample = Nothing, Snapshots.heldBoards = []}}
 
 -- The zone change an event describes, if it is one.
 movedOf :: GameEvent.GameEvent -> Maybe ZoneChange.ZoneChange
@@ -3853,9 +3913,10 @@ stateTriggersOn given gs =
         then []
         else Foldable.concatMap onBattlefield (Set.toAscList (GameState.battlefield gs)) <> Foldable.concatMap inCommand (Set.toAscList (GameState.command gs))
 
--- CR 603.8 across one settle: a state trigger triggers "as soon as the game
--- state matches", so one armed on any of `boards` (Engine.settlePasses') has
--- triggered although a later state-based action check made its condition false,
+-- CR 603.8: a state trigger triggers "as soon as the game state matches", so
+-- one armed on any board held since triggers were last placed (`holdBoard`) has
+-- triggered although a later action or state-based action check made its
+-- condition false,
 -- and is gathered off the board it was armed on, CR 603.4's check with it. Each
 -- earlier board adds only the instances of a source's ability, for one watched
 -- object (`became`, as stateTriggersOn arms them), beyond what the later
@@ -3863,12 +3924,18 @@ stateTriggersOn given gs =
 -- ability, CR 603.8 holding it back until it has left the stack. The live
 -- reading comes first and keeps its order. data/scenarios/trigger's City in a
 -- Bottle scenario proves it, its Bomb Squad one for a watched object a
--- state-based action then kills, and data/scenarios/turn's Synthetic Final
--- Raising one the boards CR 725.1c's check hands on (Snapshots.heldBoards).
+-- state-based action then kills, data/scenarios/turn's Synthetic Final
+-- Raising one the boards CR 725.1c's check hands on, and
+-- data/scenarios/between-instructions' cr-603-8-* ones a board within a
+-- resolution.
 --
--- `given` is stateTriggersOn's, for `live` alone.
-stateTriggers :: Maybe Snapshot.Snapshot -> [GameState.GameState] -> GameState.GameState -> [PendingTrigger.PendingTrigger]
-stateTriggers given boards live =
+-- `given` is stateTriggersOn's, for `gs` alone.
+stateTriggers :: Maybe Snapshot.Snapshot -> GameState.GameState -> [PendingTrigger.PendingTrigger]
+stateTriggers given gs = stateTriggersAcross given (Snapshots.heldBoards (GameState.snapshots gs)) gs
+
+-- `stateTriggers` over the boards given, oldest first.
+stateTriggersAcross :: Maybe Snapshot.Snapshot -> [GameState.GameState] -> GameState.GameState -> [PendingTrigger.PendingTrigger]
+stateTriggersAcross given boards live =
   let armedOn snapshot board = Maybe.mapMaybe (asTriggered board) (stateTriggersOn snapshot board)
       key pending = (PendingTrigger.source pending, PendingTrigger.ability pending, Map.lookup Binding.became (PendingTrigger.bindings pending))
       held k = Foldable.length . filter ((== k) . key)

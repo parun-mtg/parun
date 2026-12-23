@@ -238,7 +238,7 @@ spec s registry =
           let fast = S.fourPlayerGame {GameState.players = Map.adjust (\p -> p {Player.speed = Just 1}) S.alice (GameState.players S.fourPlayerGame)}
               losing pid = S.withEvents [GameEvent.LifeLost (LifeChange.MkLifeChange pid 2 True (Just LifeLossCause.ByEffect) Nothing)] fast
               settle gs =
-                let placed = S.runPure S.identityAnswer gs (Engine.placePendingTriggers [])
+                let placed = S.runPure S.identityAnswer gs Engine.placePendingTriggers
                  in if Foldable.null (TurnRegisters.stack (GameState.turn placed)) then placed else S.runPure S.identityAnswer placed Stack.resolveTop
               speedAfter gs = Player.speed =<< Map.lookup S.alice (GameState.players (settle gs))
           Spec.assertEqWith s "alice is the active player" (TurnRegisters.activePlayer (GameState.turn fast)) S.alice

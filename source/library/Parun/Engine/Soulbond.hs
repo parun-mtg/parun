@@ -15,7 +15,9 @@
 -- asks Object.paired, and the sweep is what keeps that record from outliving what
 -- rule 702.95e ends. The sweep is SYMMETRIC -- its predicate names both creatures
 -- and neither in particular -- which is what keeps the two rows from drifting
--- apart, one creature paired with another that is not paired back.
+-- apart, one creature paired with another that is not paired back. It walks the
+-- battlefield, so a creature phasing out drops its own half as it goes
+-- (Phasing.phaseOut).
 --
 -- Casing on rule 702.95 is the closed half reading its own rulebook,
 -- Parun.Engine.Goad's standing over rule 701.15: what a reader learns here is
@@ -70,7 +72,7 @@ pair under one other gs =
 
 -- CR 702.95b read backwards: drop this permanent's half of a pairing. Only ever
 -- CLEARS, Parun.Engine.Ring.endOnControlChange's posture -- no rule restores a
--- pairing that CR 702.95e has ended.
+-- pairing that CR 702.95e, or a phasing out, has ended.
 unpair :: ObjectId.ObjectId -> Map.Map ObjectId.ObjectId Object.Object -> Map.Map ObjectId.ObjectId Object.Object
 unpair = Map.adjust (\o -> o {Object.paired = Nothing})
 

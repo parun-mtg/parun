@@ -81,10 +81,10 @@ data Snapshots state = MkSnapshots
     -- change would hand to one of them; held here because that module sits
     -- below Parun.Engine.ObjectRestriction, which answers it.
     controlBarred :: !(Map.Map ObjectId.ObjectId (Set.Set PlayerId.PlayerId)),
-    -- | CR 603.8 across CR 725.1c's or 725.2c's check: the board before each
-    -- pass of it that performed a state-based action, oldest first, which the
-    -- next settle opens with (Parun.Engine.Engine.performSettle). Each entry's
-    -- own copy of this field is empty.
+    -- | CR 603.8: each board since triggers were last placed that armed a state
+    -- trigger no earlier one had, oldest first. Each entry's own copy of this
+    -- field and of the filed boards is empty. Written by
+    -- Parun.Engine.Event.Trigger.holdBoard, cleared as triggers are placed.
     heldBoards :: ![state],
     -- | CR 601.2i: the whole game as each spell whose text holds a
     -- Quantity.AsCast, or which is a permanent spell, became cast, beside the

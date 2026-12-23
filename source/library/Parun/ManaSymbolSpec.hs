@@ -777,7 +777,7 @@ outriderBoard s registry greenLand genericLand = do
   entrant <- S.printingOf s registry "Tomakul Honor Guard"
   let (_, board) = S.addPermanent outrider S.alice (S.landsFor other S.alice 1 (S.landsInPlay green 1))
       (gs, spellId) = S.handOne entrant board
-  pure (S.runPure S.identityAnswer gs (S.cast S.alice spellId *> Engine.placePendingTriggers [] *> Stack.resolveTop *> Stack.resolveTop))
+  pure (S.runPure S.identityAnswer gs (S.cast S.alice spellId *> Engine.placePendingTriggers *> Stack.resolveTop *> Stack.resolveTop))
 
 -- Alice's Tomakul Honor Guard on the battlefield, or a placeholder id that reads
 -- as nothing -- `bergStriderOn` above's posture, so a board where the spell never

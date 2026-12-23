@@ -115,7 +115,7 @@ increaseSpec s = Spec.describe s "Increase" $ do
 -- trigger owed, and the assertions are about the resolution itself.
 resolveTrigger :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
 resolveTrigger answer gs =
-  let placed = S.runPure answer gs (Engine.placePendingTriggers [])
+  let placed = S.runPure answer gs Engine.placePendingTriggers
    in S.runPure answer placed Stack.resolveTop
 
 -- CR 702.179d's "only once each turn" allowance, read the way

@@ -1349,7 +1349,7 @@ mandatoryLoopBoardSpec s registry = Spec.describe s "a mandatory loop (CR 104.4b
             )
             (S.addPlayerCounter PlayerCounterKind.Poison 10 S.alice stocked)
         short = (GameState.bookkeeping board) {Bookkeeping.sinceQuestion = LoopTally.Type.empty {LoopTally.Type.passes = [LoopTally.mandatoryLoopLimit - 10]}}
-        after = S.runPure S.identityAnswer (board {GameState.bookkeeping = short}) (Engine.settlePasses [])
+        after = S.runPure S.identityAnswer (board {GameState.bookkeeping = short}) Engine.settlePasses
     Spec.assertEqWith s "CR 104.4b" (GameState.result after) (Just Result.Drawn)
 
   -- The same loop with nothing to move: alice owns no card at all, so the reset

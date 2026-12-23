@@ -745,14 +745,14 @@ advanceSagas phase pid = do
 -- by Parun.DepartureSpec's "CR 603.3a/800.4d a borrowed permanent's trigger is
 -- the departing player's, so it is never put on the stack". CR 800.4d's FIRST
 -- sentence and CR 800.4b's SECOND are enforced at the head of
--- `Event.createTokens`. `boards` are settlePasses'.
-placePendingTriggers :: [GameState.GameState] -> Game.Type.Game Bool
+-- `Event.createTokens`.
+placePendingTriggers :: Game.Type.Game Bool
 placePendingTriggers = placePendingTriggersGiven Nothing
 
 -- placePendingTriggers, CR 603.8's scan of the live board reading `given`, a
 -- Snapshot of it (settlePasses).
-placePendingTriggersGiven :: Maybe Snapshot.Snapshot -> [GameState.GameState] -> Game.Type.Game Bool
-placePendingTriggersGiven given boards = do
+placePendingTriggersGiven :: Maybe Snapshot.Snapshot -> Game.Type.Game Bool
+placePendingTriggersGiven given = do
   gs <- State.get
   let -- The unscanned events with their CR 608.2f groups still on them, which
       -- every gatherer below reads: a group's CR 603.10 sample is the board as
@@ -775,7 +775,7 @@ placePendingTriggersGiven given boards = do
   -- question for the controller of a delayed entry that matched two simultaneous
   -- occurrences -- and it is asked BEFORE the watermark below moves, so the game
   -- the question carries is the one the batch occurred in.
-  (pending, surviving) <- Event.gatherTriggers given logged boards gs
+  (pending, surviving) <- Event.gatherTriggers given logged gs
   -- MODIFY rather than put the snapshot back: the gather above may have asked a
   -- question, and Game.choose restarts Bookkeeping.sinceQuestion, which CR
   -- 104.4b's mandatory-loop watchdog reads. Putting `gs` would drop that. Nothing
@@ -789,10 +789,12 @@ placePendingTriggersGiven given boards = do
             },
         -- CR 603.10's per-group samples are spent with the batch they were taken
         -- for. Cleared rather than left standing, which bounds both the map and
-        -- the game states its unforced thunks retain.
+        -- the game states its unforced thunks retain. CR 603.8's held boards are
+        -- spent likewise.
         GameState.snapshots =
           (GameState.snapshots g)
-            { Snapshots.boardAfterEvent = Map.empty,
+            { Snapshots.heldBoards = [],
+              Snapshots.boardAfterEvent = Map.empty,
               Snapshots.boardBeforeEvent = Map.empty,
               Snapshots.battlefieldWhenTriggered = Map.empty
             },
@@ -1549,24 +1551,17 @@ performSettle = fst <$> performSettleHanding
 -- only Object.revealed, which no module in a Snapshot's import closure reads.
 performSettleHanding :: Game.Type.Game (Bool, Maybe (Snapshot.Snapshot, GameState.GameState))
 performSettleHanding = do
-  -- CR 725.1f / 725.2f: the boards CR 725.1c's or 725.2c's check left behind
-  -- (Resolve.Common.checkWithoutPriority) open this settle's.
-  held <- State.gets (Snapshots.heldBoards . GameState.snapshots)
-  State.modify' (\gs -> gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.heldBoards = []}})
-  settled <- Departure.countingPasses (settlePasses held)
+  settled <- Departure.countingPasses settlePasses
   State.modify' (Event.closeReveal RevealWindow.UntilPriority)
   pure settled
 
--- performSettle's passes, each counted (Departure.checkAfterPass). `boards` are
--- the states this settle stood in before each state-based action check that
--- performed something since triggers were last placed, oldest first: the boards
--- CR 603.8 reads (Trigger.stateTriggers).
+-- performSettle's passes, each counted (Departure.checkAfterPass).
 --
 -- Also answers the last pass's state-based action Snapshot, with the state it
 -- was taken of, where `readsLike` holds from there to the settle's end; the CR
 -- 603.8 scan reads it where `readsLike` holds up to the scan.
-settlePasses :: [GameState.GameState] -> Game.Type.Game (Bool, Maybe (Snapshot.Snapshot, GameState.GameState))
-settlePasses boards = do
+settlePasses :: Game.Type.Game (Bool, Maybe (Snapshot.Snapshot, GameState.GameState))
+settlePasses = do
   -- CR 612.7: FIRST, so every state-based action and state trigger below reads
   -- a name grant's whole reference.
   learnReferenceNames
@@ -1610,8 +1605,7 @@ settlePasses boards = do
   -- CR 702.131b / 702.195a, checked here for CR 704.3's reason and not because
   -- they are state-based actions -- rule 704.5 lists neither. Before the SBA pass,
   -- since a mark granted here turns on the "as long as you have" clauses that read
-  -- it and CR 702.131d / 702.195c want continuous effects reapplied before the
-  -- trigger check.
+  -- it. CR 702.131d / 702.195c's trigger check is Trigger.battlefieldCandidates'.
   designated <- PlayerDesignation.settle board1
   -- Also before the SBA pass: a permanent that just became world must be stamped
   -- before CR 704.5k reads the clock. No reason to loop.
@@ -1648,10 +1642,7 @@ settlePasses boards = do
   -- a sculptor is still on the battlefield, and inside the recursion guard for
   -- Soulbond's reason.
   unsectored <- SpaceSculptor.settle
-  -- CR 603.8: the board before this check, which a state trigger armed on it
-  -- has triggered on if the check acts and placement waits.
-  board <- State.get
-  (acted, judged) <- Sba.performStateBasedActions (Resolve.runDamageRewriteEffect playSubgame) boards
+  (acted, judged) <- Sba.performStateBasedActions (Resolve.runDamageRewriteEffect playSubgame)
   -- CR 614.1a: a loss the pass replaced (Lich's Mirror) ran its effects inside
   -- the pass (its `instead`); anything else queued runs HERE, before the
   -- triggers are placed.
@@ -1665,7 +1656,7 @@ settlePasses boards = do
   -- CR 704.3: triggers wait for a check that performs no state-based action, so
   -- a pass that acted repeats the check first. Proved by the scenario "CR 704.3
   -- triggers from two state-based action passes go on the stack together".
-  placed <- if acted then pure False else placePendingTriggersGiven (if readable then Just (fst judged) else Nothing) boards
+  placed <- if acted then pure False else placePendingTriggersGiven (if readable then Just (fst judged) else Nothing)
   fighting <- State.gets (TurnRegisters.combat . GameState.turn)
   -- Last, and for the same reason the conditional sweep runs first: all three read
   -- state this settle can still change -- CONTROL for all three, and CARD TYPES
@@ -1695,7 +1686,7 @@ settlePasses boards = do
   -- CR 603.7 store, which `readsLike` compares.
   let handed = if readable && not placed && fighting == fought && not resickened && not unmarked && readsLike (snd judged) settled then Just judged else Nothing
   if not ended && (swept || returned || phasedIn || orphaned || dayNight || designated || sampledControl || unpaired || unsectored || acted || placed)
-    then (\(more, handedOn) -> (acted || placed || more, handedOn)) <$> settlePasses (if acted then boards <> [board] else [])
+    then (\(more, handedOn) -> (acted || placed || more, handedOn)) <$> settlePasses
     else pure (acted || placed, handed)
 
 -- Whether a Snapshot taken of `taken` reads `now` alike, a state-based action
@@ -3176,7 +3167,7 @@ afterTurnBasedActions phase = do
   grants <- grantsPriorityNow phase
   -- CR 704.3, the step's own check, taken as the settle a player is about to
   -- get priority after, so CR 603.8 reads the board a turn-based action (combat
-  -- damage) left before the check buries anything (settlePasses' `boards`).
+  -- damage) left before the check buries anything (Trigger.holdBoard).
   -- Nothing is left for a cleanup step that grants, since `grantsPriorityNow`
   -- has just settled it to a fixpoint. A step that grants none checks nothing:
   -- CR 704.3 checks only where a player would get priority, and the cleanup

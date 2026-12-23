@@ -371,7 +371,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
         drawing p = case p of
           Prompt.RandomNumber _ greatest -> greatest
           _ -> S.identityAnswer p
-        gs = S.runPure drawing attacked (Engine.placePendingTriggers [])
+        gs = S.runPure drawing attacked Engine.placePendingTriggers
     Foldable.for_ [S.alice, S.bob] $ \pid -> do
       let view = PlayerView.viewFor pid gs
           words' = Text.pack "Each opponent loses 2 life and you gain 2 life."
