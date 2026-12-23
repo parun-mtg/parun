@@ -401,6 +401,7 @@ blankGame match order active =
       GameState.exilePiles = Map.empty,
       GameState.exiledBeforeGame = Map.empty,
       GameState.extraTurns = [],
+      GameState.awaitingExtraTurns = [],
       GameState.turnMarkers = [],
       GameState.parkedTurns = Map.empty
     }

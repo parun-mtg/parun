@@ -34,48 +34,6 @@
           }
         }
       ],
-      "delayedAbilities": {
-        "extra turn": {
-          "condition": {
-            "type": "StepBegins",
-            "value": {
-              "phase": {
-                "type": "Ending",
-                "value": "EndStep"
-              },
-              "scope": {
-                "type": "PlayersTurn",
-                "value": {
-                  "type": "Relative",
-                  "value": "AnyPlayer"
-                }
-              }
-            }
-          },
-          "modal": {
-            "modes": [
-              {
-                "clauses": [
-                  {
-                    "effects": [
-                      {
-                        "type": "TakeExtraTurn",
-                        "value": {
-                          "player": {
-                            "type": "InSlot",
-                            "value": "target"
-                          },
-                          "skips": []
-                        }
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          }
-        }
-      },
       "keywords": [
         {
           "type": "Flying"
@@ -141,16 +99,14 @@
                         }
                       },
                       {
-                        "type": "ArmDelayedTrigger",
+                        "type": "TakeExtraTurn",
                         "value": {
-                          "name": "extra turn",
-                          "onset": {
-                            "type": "FromNextTurnOf",
-                            "value": {
-                              "type": "InSlot",
-                              "value": "target"
-                            }
-                          }
+                          "after": "TakersNextTurn",
+                          "player": {
+                            "type": "InSlot",
+                            "value": "target"
+                          },
+                          "skips": []
                         }
                       }
                     ]

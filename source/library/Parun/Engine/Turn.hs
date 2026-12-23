@@ -312,6 +312,10 @@ firstTurnBegun settings order starter = countTurnBegun TurnKind.AnyTurn (filter 
 -- there is none, as when the controller named by the extra-turn clause was not
 -- the one taking it. Onset.FromThatExtraTurn and Duration.DuringThatExtraTurn
 -- both name their turn through this.
+--
+-- Unprinted: "that turn" said of a turn added after its taker's next one
+-- (ExtraTurnPlacement.TakersNextTurn) would need GameState.awaitingExtraTurns
+-- searched too.
 thatExtraTurn :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Maybe Timestamp.Timestamp
 thatExtraTurn source controller gs =
   let created turn = ExtraTurn.source turn == source && sharesTurn gs controller (ExtraTurn.taker turn)

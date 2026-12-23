@@ -266,6 +266,10 @@ data GameState = MkGameState
     -- | CR 500.7: the extra turns created and not yet taken, most recently
     -- created first, each carrying the steps that turn skips (CR 500.11).
     extraTurns :: [ExtraTurn.ExtraTurn],
+    -- | CR 500.7: the extra turns waiting for the turn they follow, their
+    -- taker's next, most recently created first; Parun.Engine.Engine.newTurn
+    -- moves each onto extraTurns as that turn begins.
+    awaitingExtraTurns :: [ExtraTurn.ExtraTurn],
     -- | CR 807.4: a Grand Melee game's turn markers in number order, written
     -- by Parun.Engine.GrandMelee; empty in every other game.
     turnMarkers :: [TurnMarker.TurnMarker],

@@ -150,6 +150,7 @@ import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.ExchangeCardZones as ExchangeCardZones
 import qualified Parun.Types.ExileHaunting as ExileHaunting
 import qualified Parun.Types.ExiledPile as ExiledPile
+import qualified Parun.Types.ExtraTurnPlacement as ExtraTurnPlacement
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForEach as ForEach
@@ -7372,7 +7373,7 @@ giftEffect something instance_ =
         Gift.Octopus subtype -> giftToken chosen TapState.Untapped (blueCreatureToken subtype 8 8)
         Gift.Food -> giftToken chosen TapState.Untapped foodToken
         Gift.Treasure -> giftToken chosen TapState.Untapped treasureToken
-        Gift.ExtraTurn -> Effect.TakeExtraTurn TakeExtraTurn.MkTakeExtraTurn {TakeExtraTurn.player = chosen, TakeExtraTurn.skips = Set.empty, TakeExtraTurn.count = TakeExtraTurn.defaultCount}
+        Gift.ExtraTurn -> Effect.TakeExtraTurn TakeExtraTurn.MkTakeExtraTurn {TakeExtraTurn.player = chosen, TakeExtraTurn.skips = Set.empty, TakeExtraTurn.count = TakeExtraTurn.defaultCount, TakeExtraTurn.after = ExtraTurnPlacement.ThisTurn}
 
 -- CR 702.174d's, 702.174f's, 702.174h's and 702.174i's effect: "the chosen
 -- player creates a [token]".

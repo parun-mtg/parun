@@ -9,7 +9,8 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Timestamp as Timestamp
 
 -- | CR 500.7: one turn that has been created and not yet taken, as an entry on
--- GameState.extraTurns. Runtime-only, like ActiveReplacement: card data writes
+-- GameState.extraTurns, or on GameState.awaitingExtraTurns until the turn it
+-- follows begins. Runtime-only, like ActiveReplacement: card data writes
 -- the Effect.TakeExtraTurn that makes one, never one of these.
 --
 -- `skipped` is CR 500.11's "cause a step, phase, or turn to be skipped", scoped
