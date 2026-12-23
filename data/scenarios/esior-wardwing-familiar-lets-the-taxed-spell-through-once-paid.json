@@ -1,0 +1,131 @@
+{
+  "description": "A spell targeting your commander through Esior costs exactly {3} more",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Esior, Wardwing Familiar",
+            "label": "esior",
+            "commander": true
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Shock",
+            "label": "s2"
+          }
+        ],
+        "manaPool": "RRRRR"
+      }
+    ],
+    "active": "bob",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {
+      "step": "PrecombatMain",
+      "player": "bob",
+      "turn": 1,
+      "do": {
+        "Cast": {
+          "object": "$s2",
+          "targets": [
+            "$esior"
+          ]
+        }
+      }
+    },
+    {
+      "step": "PrecombatMain",
+      "player": "bob",
+      "turn": 1,
+      "do": "Pass"
+    },
+    {
+      "step": "PrecombatMain",
+      "player": "bob",
+      "turn": 1,
+      "check": {
+        "View": {
+          "of": "ManaPool",
+          "is": [
+            {
+              "manaType": {
+                "type": "Colored",
+                "value": "Red"
+              },
+              "tags": [],
+              "retention": "Ordinary",
+              "restriction": null,
+              "rider": null,
+              "sourceChoices": null
+            }
+          ],
+          "player": "bob"
+        }
+      }
+    },
+    {
+      "step": "PrecombatMain",
+      "player": "alice",
+      "turn": 1,
+      "do": "Pass"
+    },
+    {
+      "step": "PrecombatMain",
+      "player": "bob",
+      "turn": 1,
+      "check": {
+        "Damage": {
+          "object": "$esior",
+          "damage": 2
+        }
+      }
+    }
+  ]
+}
