@@ -18,6 +18,6 @@
   needed is read. It would count an {X} creature's X as 0 (CR 202.3e), most
   often flooring Runadi's X to 0 (CR 107.1b).
 - **Site**: `Parun.Engine.Resolve.Arms.Objects`'s `bakeAmount`, which settles
-  every `EntryR` counter count naming a slot as the row is installed, proved by
+  every `EntryR` counter count as the row is installed, proved by
   the scenario `runadi-behemoth-caller-reads-an-x-spells-mana-value-as-cast`.
 - **Issue**: #5703.

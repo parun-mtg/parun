@@ -122,8 +122,10 @@ putPlayerCounters placements = do
   settled <- Traversable.for placements $ \(pid, asked) -> do
     -- CR 101.2 with CR 122.1: a player an effect in force says can't get counters
     -- gets none (Solemnity, Melira, Sylvok Outcast). putCountersTogether's gate on
-    -- the player axis, ahead of CR 616.1's loop for CR 614.17c's reason.
-    allowed <- State.gets (\gs -> Map.filter (not . Map.null) (fmap (Map.filterWithKey (\kind _ -> not (PlayerEffect.prohibitsCounters pid kind gs))) asked))
+    -- the player axis, ahead of CR 616.1's loop for CR 614.17c's reason. What left
+    -- in the same event still says so (Game.eventBoard), proved by the scenario
+    -- osseous-sticktwister-s-infect-damage-gives-no-poison-beside-a-sacrificed-solemnity.
+    allowed <- State.gets ((\gs -> Map.filter (not . Map.null) (fmap (Map.filterWithKey (\kind _ -> not (PlayerEffect.prohibitsCounters pid kind gs))) asked)) . Game.eventBoard)
     resolved <- if Map.null allowed then pure Nothing else resolvePlayerCounters pid allowed
     -- Past the gate, a prohibition in force now is one this placement's own
     -- replacement installed.
