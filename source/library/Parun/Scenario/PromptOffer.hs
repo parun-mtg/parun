@@ -840,13 +840,14 @@ indexing :: Reply.Namer -> Prompt.Prompt Natural.Type.Natural -> Maybe ObjectId.
 indexing namer prompt source told entries = choosing namer prompt "options" source (told <> [("entries", R.Array entries)]) (zipWith const [0 ..] entries)
 
 -- | CR 616.1: a replacement entry as its source and, where it renders, the
--- Oracle text of its effect, which tells apart two effects of one source.
+-- Oracle text of its effect, which tells apart two effects of one source, or
+-- the rule exiling a resolving spell (CR 702.88a / 716.3d).
 replacementEntry :: Reply.Namer -> GameState.GameState -> ReplacementEntry.ReplacementEntry -> R.Reply
 replacementEntry namer gs entry =
   let source = ReplacementEntry.source entry
       self = snapshotName (Projection.project source gs)
       printed = PrintedReplacement.MkPrintedReplacement Nothing (ReplacementEntry.effect entry) Set.empty Nothing
-   in fields (("source", object namer source) : fmap (\text -> ("text", R.Text text)) (take 1 (Oracle.Replacement.replacement (Oracle.contextOf self []) printed)))
+   in fields (("source", object namer source) : fmap (\text -> ("text", R.Text text)) (take 1 (fmap (Text.pack . show) (Foldable.toList (ReplacementEntry.spellExile entry)) <> Oracle.Replacement.replacement (Oracle.contextOf self []) printed)))
 
 -- | CR 700.2a: a mode as its Oracle text, as it reads now
 -- (Resolve.resolvingMode) or, for a spell whose modes are not yet chosen, as

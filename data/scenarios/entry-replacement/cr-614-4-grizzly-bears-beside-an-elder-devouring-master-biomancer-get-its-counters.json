@@ -5,8 +5,8 @@
       {
         "battlefield": [
           {
-            "card": "Conclave Mentor",
-            "label": "mentor"
+            "card": "Master Biomancer",
+            "label": "bio"
           },
           {
             "card": "Hill Giant",
@@ -31,7 +31,7 @@
             "label": "g0"
           },
           {
-            "card": "Barkhide Troll",
+            "card": "Grizzly Bears",
             "label": "g1"
           }
         ],
@@ -65,8 +65,8 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 616.1 / 614.16: Barkhide Troll returned beside Thunder-Thrash Elder and applied first enters with two counters, before the Elder devours Conclave Mentor",
-  "note": "Victimize returns both after alice sacrifices Hill Giant. The Mentor's row scales the counter the Troll enters with. The control applies the Elder first, so the Troll enters with one.",
+  "description": "CR 614.4 / 616.1: Grizzly Bears returned beside a Thunder-Thrash Elder that devours Master Biomancer enter with two counters, and no order is asked",
+  "note": "Victimize returns both after alice sacrifices Hill Giant. The Elder moves first, so Biomancer is gone when the Bears enter.",
   "timeline": [
     {
       "do": {
@@ -105,11 +105,8 @@
     {
       "do": {
         "Answer": {
-          "prompt": "OrderEntries",
-          "with": [
-            1,
-            0
-          ]
+          "prompt": "ChooseReplacement",
+          "with": 0
         }
       },
       "player": "alice",
@@ -121,7 +118,7 @@
         "Answer": {
           "prompt": "ChooseAnyNumberToSacrifice",
           "with": [
-            "$mentor"
+            "$bio"
           ]
         }
       },
@@ -150,7 +147,7 @@
           "kind": {
             "type": "PlusOnePlusOne"
           },
-          "object": "Barkhide Troll"
+          "object": "Grizzly Bears"
         }
       },
       "player": "alice",

@@ -461,6 +461,12 @@ gameStateRoundTripSpec s registry corpus = do
     let board = S.oneMountainState mountain Phase.PrecombatMain
     roundTrips "a board at a control sample" board {GameState.snapshots = (GameState.snapshots board) {Snapshots.boardAtControlSample = Just board}}
 
+  -- Snapshots.boardAsEntryBegan, CR 614.12's board as an entry began, likewise.
+  Spec.it s "a board as an entry began round trips" $ do
+    mountain <- S.printingOf s registry "Mountain"
+    let board = S.oneMountainState mountain Phase.PrecombatMain
+    roundTrips "a board as an entry began" board {GameState.snapshots = (GameState.snapshots board) {Snapshots.boardAsEntryBegan = Just board}}
+
   -- Snapshots.unbegunRows, CR 611.2b's rows in waiting, likewise.
   Spec.it s "unbegun rows round trip" $ do
     mountain <- S.printingOf s registry "Mountain"

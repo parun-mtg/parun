@@ -65,8 +65,8 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 616.1 / 614.16: Thunder-Thrash Elder applied first devours Conclave Mentor, so Barkhide Troll returned beside it enters with one counter",
-  "note": "The pair of the board applying the Troll first.",
+  "description": "CR 614.4 / 614.16: Barkhide Troll returned beside a Thunder-Thrash Elder that devours Conclave Mentor enters with two counters, and no order is asked",
+  "note": "The Elder moves first, so the Mentor is gone when the Troll enters.",
   "timeline": [
     {
       "do": {
@@ -105,20 +105,6 @@
     {
       "do": {
         "Answer": {
-          "prompt": "OrderEntries",
-          "with": [
-            0,
-            1
-          ]
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Answer": {
           "prompt": "ChooseAnyNumberToSacrifice",
           "with": [
             "$mentor"
@@ -146,7 +132,7 @@
     {
       "check": {
         "Counters": {
-          "count": 1,
+          "count": 2,
           "kind": {
             "type": "PlusOnePlusOne"
           },

@@ -6275,6 +6275,7 @@ installCastFromGraveyard caster keywords castFor spellId gs0 =
                   ActiveReplacement.expiry = Expiry.Never,
                   ActiveReplacement.uses = Uses.Once,
                   ActiveReplacement.origin = ReplacementOrigin.Other,
+                  ActiveReplacement.spellExile = Nothing,
                   -- No clause: no keyword ability this arms states one (see
                   -- Parun.Types.ActiveReplacement).
                   ActiveReplacement.condition = Nothing,

@@ -104,6 +104,13 @@ data Snapshots state = MkSnapshots
     -- the payments of one offer (Parun.Engine.Event.Caused.asPartOf), its board's
     -- own copy of this field empty. Nothing outside those three.
     enclosingEvent :: !(Maybe (EnclosingEvent.EnclosingEvent state)),
+    -- | CR 614.4 / 614.12: the board the first entry of the event under way began
+    -- on, its entrants taken off, held until the event ends: the life totals a
+    -- later member's condition reads, and the permanents whose effects still
+    -- apply once a member's own entry took them
+    -- (docs/decisions/whether-an-entry-s-effects-outlast-what-the-same-event-removes.md).
+    -- Its own copy of this field is empty. Nothing outside an entry.
+    boardAsEntryBegan :: !(Maybe state),
     -- | CR 611.2b: the rows a resolution stored whose "for as long as"
     -- duration has yet to begin, held off the board on a copy of it holding
     -- no other row until a later instruction of that resolution begins them

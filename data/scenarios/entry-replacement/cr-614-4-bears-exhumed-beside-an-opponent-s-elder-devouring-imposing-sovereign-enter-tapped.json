@@ -1,32 +1,13 @@
 {
   "board": {
-    "active": "bob",
+    "active": "alice",
     "seats": [
       {
         "battlefield": [
           {
             "card": "Imposing Sovereign",
             "label": "sovereign"
-          }
-        ],
-        "graveyard": [
-          {
-            "card": "Thunder-Thrash Elder",
-            "label": "elder"
-          }
-        ],
-        "library": [
-          {
-            "card": "Island"
           },
-          {
-            "card": "Island"
-          }
-        ],
-        "name": "alice"
-      },
-      {
-        "battlefield": [
           {
             "card": "Swamp",
             "label": "s1"
@@ -38,8 +19,8 @@
         ],
         "graveyard": [
           {
-            "card": "Grizzly Bears",
-            "label": "bears"
+            "card": "Thunder-Thrash Elder",
+            "label": "elder"
           }
         ],
         "hand": [
@@ -56,14 +37,30 @@
             "card": "Island"
           }
         ],
+        "name": "alice"
+      },
+      {
+        "graveyard": [
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
         "name": "bob"
       }
     ],
-    "step": "PrecombatMain",
-    "turn": 2
+    "step": "PrecombatMain"
   },
-  "description": "CR 616.1 / 101.4: Grizzly Bears exhumed on their controller's turn beside an opponent's Thunder-Thrash Elder apply first in APNAP order, so they enter tapped before it devours Imposing Sovereign",
-  "note": "Imposing Sovereign's row is all that applies to the Bears. On alice's turn, in the control, her Elder applies first and they enter untapped.",
+  "description": "CR 614.4 / 101.4: an opponent's Grizzly Bears exhumed beside a Thunder-Thrash Elder that devours Imposing Sovereign enter tapped",
+  "note": "The Elder is the active player's, so the Sovereign is gone when the Bears enter.",
   "timeline": [
     {
       "do": {
@@ -75,21 +72,21 @@
           "object": "$exhume"
         }
       },
-      "player": "bob",
+      "player": "alice",
       "step": "PrecombatMain",
-      "turn": 2
-    },
-    {
-      "do": "Pass",
-      "player": "bob",
-      "step": "PrecombatMain",
-      "turn": 2
+      "turn": 1
     },
     {
       "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 2
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
       "do": {
@@ -102,7 +99,7 @@
       },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 2
+      "turn": 1
     },
     {
       "check": {
@@ -113,7 +110,7 @@
       },
       "player": "bob",
       "step": "PrecombatMain",
-      "turn": 2
+      "turn": 1
     }
   ]
 }

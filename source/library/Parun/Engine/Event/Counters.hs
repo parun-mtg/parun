@@ -225,10 +225,9 @@ placeEntryCounters :: ReplacementCandidate.ReplacementCandidate -> ObjectId.Obje
 placeEntryCounters candidate oid counters = do
   gs <- State.get
   let viewOf = Projection.viewAsEntering Projection.viewWithLastKnownAnywhere gs
-      context = Replacement.candidateContext gs candidate
       announcedX = Game.announcedXOf oid gs
   Foldable.for_ (Map.toList counters) $ \(kind, quantity) ->
-    case Quantity.evaluate viewOf context (Projection.boardAsEntering gs) oid (Quantity.substituteAnnouncedX announcedX quantity) of
+    case Replacement.entryAmount viewOf gs candidate oid (Quantity.substituteAnnouncedX announcedX quantity) of
       Nothing -> pure () -- unevaluable quantity: no counters (Resolve's PutCounters posture)
       Just n -> addEnteringCounters Nothing oid kind (Integer.toNaturalSaturating n)
 

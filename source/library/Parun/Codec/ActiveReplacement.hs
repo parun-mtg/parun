@@ -14,6 +14,7 @@ import qualified Parun.Codec.Recipient as Recipient
 import qualified Parun.Codec.ReplacementEffect as ReplacementEffect
 import qualified Parun.Codec.ReplacementOrigin as ReplacementOrigin
 import qualified Parun.Codec.SourceChoices as SourceChoices
+import qualified Parun.Codec.SpellExile as SpellExile
 import qualified Parun.Codec.Timestamp as Timestamp
 import qualified Parun.Codec.Uses as Uses
 import qualified Parun.JsonCodec.Codec as Codec
@@ -41,6 +42,7 @@ codec =
       <*> Fields.required "expiry" Expiry.codec ActiveReplacement.expiry
       <*> Fields.required "uses" Uses.codec ActiveReplacement.uses
       <*> Fields.required "origin" ReplacementOrigin.codec ActiveReplacement.origin
+      <*> Fields.defaulted "spellExile" Nothing (Common.maybe SpellExile.codec) ActiveReplacement.spellExile
       <*> Fields.required "condition" (Common.maybe Condition.codec) ActiveReplacement.condition
       <*> Fields.required "rider" (Common.maybe PreventionRider.codec) ActiveReplacement.rider
       <*> Fields.required
