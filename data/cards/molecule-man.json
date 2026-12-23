@@ -49,7 +49,10 @@
               "value": {
                 "type": "Miracle",
                 "value": {
-                  "mana": []
+                  "type": "Stated",
+                  "value": {
+                    "mana": []
+                  }
                 }
               }
             }

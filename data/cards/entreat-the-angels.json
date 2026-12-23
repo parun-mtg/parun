@@ -5,25 +5,28 @@
         {
           "type": "Miracle",
           "value": {
-            "mana": [
-              {
-                "type": "Variable"
-              },
-              {
-                "type": "OfType",
-                "value": {
-                  "type": "Colored",
-                  "value": "White"
+            "type": "Stated",
+            "value": {
+              "mana": [
+                {
+                  "type": "Variable"
+                },
+                {
+                  "type": "OfType",
+                  "value": {
+                    "type": "Colored",
+                    "value": "White"
+                  }
+                },
+                {
+                  "type": "OfType",
+                  "value": {
+                    "type": "Colored",
+                    "value": "White"
+                  }
                 }
-              },
-              {
-                "type": "OfType",
-                "value": {
-                  "type": "Colored",
-                  "value": "White"
-                }
-              }
-            ]
+              ]
+            }
           }
         }
       ],

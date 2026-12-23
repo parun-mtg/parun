@@ -5,7 +5,6 @@ module Parun.Types.CostKeyword where
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
-import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.OwnPrice as OwnPrice
 
 -- | A rule-702 keyword whose whole payload is one [cost], named WITHOUT that
@@ -36,8 +35,6 @@ data CostKeyword
     Replicate
   | -- | CR 702.119a (Herigast, Erupting Nullkite).
     Emerge
-  | -- | CR 702.94a (Aminatou, Veil Piercer), the mana cost reduced by this amount (CR 118.7).
-    Miracle ManaCost.ManaCost
   | -- | CR 702.138a (Confession Dial), the mana cost plus exiling this many other cards from your graveyard.
     Escape Natural.Natural
   | -- | CR 702.196a (Scotty, Miracle Worker), with Parun.Types.BeamMeUp's unreturnable.

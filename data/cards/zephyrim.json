@@ -11,19 +11,22 @@
         {
           "type": "Miracle",
           "value": {
-            "mana": [
-              {
-                "type": "Generic",
-                "value": 1
-              },
-              {
-                "type": "OfType",
-                "value": {
-                  "type": "Colored",
-                  "value": "White"
+            "type": "Stated",
+            "value": {
+              "mana": [
+                {
+                  "type": "Generic",
+                  "value": 1
+                },
+                {
+                  "type": "OfType",
+                  "value": {
+                    "type": "Colored",
+                    "value": "White"
+                  }
                 }
-              }
-            ]
+              ]
+            }
           }
         },
         {

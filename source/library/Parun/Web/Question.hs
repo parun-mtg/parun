@@ -2137,7 +2137,7 @@ headingOf naming shown request =
         "ChooseFromOutsideTheGame" -> Just (Text.pack "Choose cards from outside the game")
         "ChooseCardFromAmong" -> Just (Text.pack "Choose a card for " <> self <> Text.pack ".")
         "ChooseExert" -> Just (Text.pack "Exert " <> self <> Text.pack " as it attacks?")
-        "OfferedCast" -> Just (Text.pack "Cast " <> Maybe.fromMaybe self (Protocol.field "name" offer >>= Offer.textOf) <> Text.pack "?")
+        "OfferedCast" -> Just (Text.pack "Cast " <> Maybe.fromMaybe self (Protocol.field "name" offer >>= Offer.textOf) <> Offer.castFacing offer <> Text.pack "?")
         "OfferedTokenCopy" -> Just (Text.pack "Create a token copy of " <> Maybe.fromMaybe self (Protocol.field "name" offer >>= Offer.textOf) <> Text.pack "?")
         "ChoosePlayPermission" -> Just (Text.pack "Choose the permission to play " <> self <> Text.pack " by.")
         "ChooseCompanion" -> Just (Text.pack "Reveal a companion? It waits outside the game, and you may put it into your hand for {3}.")

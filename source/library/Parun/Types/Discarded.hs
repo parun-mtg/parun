@@ -6,7 +6,7 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.DiscardCause as DiscardCause
 import qualified Parun.Types.Keyword as Keyword
-import qualified Parun.Types.MadnessCost as MadnessCost
+import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 
@@ -36,7 +36,7 @@ data Discarded = MkDiscarded
     -- A FIELD beside the cause rather than a second event: the act is one
     -- discard, and rule 702.35a's trigger asks about the replacement applied to
     -- it, not about a further thing that happened.
-    madness :: Maybe (MadnessCost.MadnessCost Keyword.Keyword),
+    madness :: Maybe (KeywordCost.KeywordCost Keyword.Keyword),
     -- | CR 609.1: the spell or ability whose effect made the
     -- discard, Parun.Types.Moved's `causedBy` for the same act.
     causedBy :: Maybe Cause.Cause,

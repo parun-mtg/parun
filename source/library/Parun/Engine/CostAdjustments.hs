@@ -1,9 +1,9 @@
 {-# LANGUAGE Safe #-}
 
 -- CR 601.2f / 118.7: a cost's mana part with increases and reductions applied,
--- pure and board-free. Split out of Parun.Engine.Cost so the projection can
--- price a keyword granted at a mana cost reduced by an amount
--- (Parun.Engine.Keyword.withCost), Cost being unreachable from there.
+-- pure and board-free. Split out of Parun.Engine.Cost so
+-- Parun.Engine.Keyword.keywordCostFor can price a keyword's cost stated as a mana
+-- cost reduced by an amount, Cost being unreachable from there.
 module Parun.Engine.CostAdjustments where
 
 import qualified Data.Foldable as Foldable
@@ -22,13 +22,11 @@ import qualified Parun.Types.ManaType as ManaType
 -- `applyAdjustments`', a reduction arriving here being a reduction like any
 -- other; an empty amount takes nothing off.
 --
--- SHARED by the three provenances that describe a cost this way, so none can
--- drift from the others: CR 702.143d's foretell cost
--- (Parun.Engine.Cost.grantedForetellCost), settled as the cast is proposed; CR
--- 118.6's resolution cost (Parun.Types.CostBasis), settled as
--- Parun.Engine.Resolve offers the gate; and a keyword granted at a mana cost
--- reduced by an amount (Parun.Engine.Keyword.withCost, Aminatou, Veil
--- Piercer's miracle). All stay COSTS rather than becoming CR 601.2f reductions
+-- SHARED by the provenances that describe a cost this way, so none can drift
+-- from the others: a keyword's cost (Parun.Engine.Keyword.keywordCostFor: CR
+-- 702.143d's foretell, Aminatou, Veil Piercer's miracle), settled as the cast is
+-- proposed; and CR 118.6's resolution cost (Parun.Types.CostBasis), settled as
+-- Parun.Engine.Resolve offers the gate. Both stay COSTS rather than becoming CR 601.2f reductions
 -- -- grantedForetellCost's haddock is where that is argued.
 reducedManaCost :: ManaCost.ManaCost -> ManaCost.ManaCost -> ManaCost.ManaCost
 reducedManaCost amount = applyAdjustments (plusReductions [AppliedReduction.MkAppliedReduction amount 0 Nothing] noAdjustments)

@@ -1145,8 +1145,6 @@ library
     Parun.Codec.ForEachNumber
     Parun.Codec.ForEachNumberSpec
     Parun.Codec.ForEachSpec
-    Parun.Codec.ForetellCost
-    Parun.Codec.ForetellCostSpec
     Parun.Codec.Format
     Parun.Codec.FormatSpec
     Parun.Codec.FreeCast
@@ -1253,10 +1251,12 @@ library
     Parun.Codec.KeptDrawUnrevealed
     Parun.Codec.KeptDrawUnrevealedSpec
     Parun.Codec.Keyword
+    Parun.Codec.KeywordCost
     Parun.Codec.KeywordCostPart
     Parun.Codec.KeywordCostPartSpec
     Parun.Codec.KeywordCostRestriction
     Parun.Codec.KeywordCostRestrictionSpec
+    Parun.Codec.KeywordCostSpec
     Parun.Codec.KeywordCount
     Parun.Codec.KeywordCountSpec
     Parun.Codec.KeywordDesignator
@@ -1376,8 +1376,6 @@ library
     Parun.Codec.LoyaltyKind
     Parun.Codec.LoyaltyKindSpec
     Parun.Codec.LoyaltySpec
-    Parun.Codec.MadnessCost
-    Parun.Codec.MadnessCostSpec
     Parun.Codec.MakeForetold
     Parun.Codec.MakeForetoldSpec
     Parun.Codec.Mana
@@ -3503,7 +3501,6 @@ library
     Parun.Types.ForbiddenPayment
     Parun.Types.ForEach
     Parun.Types.ForEachNumber
-    Parun.Types.ForetellCost
     Parun.Types.Format
     Parun.Types.FreeCast
     Parun.Types.FromAnywhere
@@ -3571,6 +3568,7 @@ library
     Parun.Types.KeptDrawUnrevealed
     Parun.Types.Key
     Parun.Types.Keyword
+    Parun.Types.KeywordCost
     Parun.Types.KeywordCostPart
     Parun.Types.KeywordCostRestriction
     Parun.Types.KeywordCount
@@ -3642,7 +3640,6 @@ library
     Parun.Types.LoyaltyClause
     Parun.Types.LoyaltyGrant
     Parun.Types.LoyaltyKind
-    Parun.Types.MadnessCost
     Parun.Types.MakeForetold
     Parun.Types.Mana
     Parun.Types.ManaAbilityPerformer

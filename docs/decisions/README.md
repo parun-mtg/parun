@@ -43,6 +43,7 @@ exist and on an entry the index misses.
 - [Whether another player may choose a departed player's tap](whether-another-player-may-choose-a-departed-players-tap.md)
 - [Where a player's event team comes from](where-a-players-event-team-comes-from.md)
 - [Whether an alternative cost only the announced X gives a spell is offered](whether-an-alternative-cost-only-the-announced-x-gives-a-spell-is-offered.md)
+- [Which face prices a granted madness or miracle cost](which-face-prices-a-granted-madness-or-miracle-cost.md)
 - [Who is the active player while a turn is skipped](who-is-the-active-player-while-a-turn-is-skipped.md)
 - [What "since your last turn ended" spans before your first turn](what-since-your-last-turn-ended-spans-before-your-first-turn.md)
 - [Whether a mulligan-time action can be repeated before declaring](whether-a-mulligan-time-action-can-be-repeated-before-declaring.md)

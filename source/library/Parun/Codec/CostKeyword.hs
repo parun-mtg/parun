@@ -4,7 +4,6 @@ module Parun.Codec.CostKeyword where
 
 import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.Keyword as Keyword
-import qualified Parun.Codec.ManaCost as ManaCost
 import qualified Parun.Codec.OwnPrice as OwnPrice
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
@@ -28,7 +27,6 @@ codec =
       Arm.nullary "Mayhem" CostKeyword.Mayhem,
       Arm.nullary "Replicate" CostKeyword.Replicate,
       Arm.nullary "Emerge" CostKeyword.Emerge,
-      Arm.payload "Miracle" ManaCost.codec CostKeyword.Miracle (\x -> case x of CostKeyword.Miracle y -> Just y; _ -> Nothing),
       Arm.payload "Escape" Common.natural CostKeyword.Escape (\x -> case x of CostKeyword.Escape y -> Just y; _ -> Nothing),
       Arm.optionalPayload "BeamMeUp" (Filter.codec Keyword.codec) CostKeyword.BeamMeUp (\x -> case x of CostKeyword.BeamMeUp y -> Just y; _ -> Nothing)
     ]
@@ -46,6 +44,5 @@ tagOf x = case x of
   CostKeyword.Mayhem -> "Mayhem"
   CostKeyword.Replicate -> "Replicate"
   CostKeyword.Emerge -> "Emerge"
-  CostKeyword.Miracle {} -> "Miracle"
   CostKeyword.Escape {} -> "Escape"
   CostKeyword.BeamMeUp {} -> "BeamMeUp"

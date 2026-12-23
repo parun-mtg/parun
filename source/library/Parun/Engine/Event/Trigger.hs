@@ -2340,14 +2340,13 @@ eventTriggersGiven scope standing events gs =
       -- card's keywords now. The trigger fires on the discard (CR 603.2), so a
       -- madness Falkenrath Gorger granted still triggers after the Gorger has
       -- left -- state-based actions run before triggers are gathered (CR
-      -- 117.5). The controller is the OWNER, `inExile`'s reason; the mana cost
-      -- is the exiled card's projected one. Parun.CastSpec's "CR 702.35a the
+      -- 117.5). The controller is the OWNER, `inExile`'s reason. Parun.CastSpec's "CR 702.35a the
       -- Gorger dying before the trigger is gathered still casts the Vampire"
       -- proves the grant case.
       exiledForMadness event = case event of
         GameEvent.Discarded (Discarded.MkDiscarded _ oid _ (Just payload) _ _)
           | Just obj <- Game.lookupObject oid gs ->
-              Map.singleton oid (Object.owner obj, [whole (Keyword.madnessCast (PC.manaCost (Projection.project oid gs)) payload)])
+              Map.singleton oid (Object.owner obj, [whole (Keyword.madnessCast payload)])
         _ -> Map.empty
       -- CR 603.10g: the planes and phenomena a planeswalk walked away from, read
       -- back in time. Each that is gone by the scan -- turned face down into a

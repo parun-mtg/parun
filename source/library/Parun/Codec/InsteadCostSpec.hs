@@ -21,6 +21,14 @@ spec s = Spec.describe s "Parun.Codec.InsteadCost" $ do
       (InsteadCost.Stated (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) []))
       " {\"type\":\"Stated\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}} "
 
+  -- CR 702.94a: Aminatou, Veil Piercer's "its mana cost reduced by {4}".
+  Spec.it s "ManaCostReducedBy" $
+    CommonSpec.assertCodec
+      s
+      InsteadCost.codec
+      (InsteadCost.ManaCostReducedBy (ManaCost.MkManaCost [ManaSymbol.Generic 4]))
+      " {\"type\":\"ManaCostReducedBy\",\"value\":[{\"type\":\"Generic\",\"value\":4}]} "
+
   -- CR 702.62a: The Face of Boe's "its suspend cost".
   Spec.it s "SuspendCost" $
     CommonSpec.assertCodec

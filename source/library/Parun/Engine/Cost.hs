@@ -191,7 +191,6 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownState as FaceDownState
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
-import qualified Parun.Types.ForetellCost as ForetellCost
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
@@ -201,6 +200,7 @@ import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.Keyword as Keyword.Type
+import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.KeywordCostPart as KeywordCostPart
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.LibraryPosition as LibraryPosition
@@ -454,26 +454,11 @@ faceDownCost =
 --
 -- No additional costs ride along: the caller wraps this in `withAdditional`, CR
 -- 118.9d, exactly as it wraps a printed foretell cost.
-grantedForetellCost :: Face.Face card -> Object.Object -> Maybe (ForetellCost.ForetellCost Keyword.Type.Keyword, Cost.Cost Keyword.Type.Keyword)
+grantedForetellCost :: Face.Face card -> Object.Object -> Maybe (KeywordCost.KeywordCost Keyword.Type.Keyword, Cost.Cost Keyword.Type.Keyword)
 grantedForetellCost face obj = do
-  payload <- ForetellCost.ManaCostReducedBy <$> Object.foretellCostReduction obj
-  cost <- foretellCostFor face payload
+  payload <- KeywordCost.ManaCostReducedBy <$> Object.foretellCostReduction obj
+  cost <- Keyword.keywordCostFor (Face.manaCost face) payload
   pure (payload, cost)
-
--- CR 702.143a: a foretell keyword's payload settled against the face being cast
--- -- the stated cost as printed, or that face's mana cost reduced (CR 118.7),
--- grantedForetellCost's reading and for its reasons. Nothing for a reduction off
--- a face with no mana cost (CR 202.1b).
-foretellCostFor :: Face.Face card -> ForetellCost.ForetellCost Keyword.Type.Keyword -> Maybe (Cost.Cost Keyword.Type.Keyword)
-foretellCostFor face payload = case payload of
-  ForetellCost.Stated cost -> Just cost
-  ForetellCost.ManaCostReducedBy amount -> do
-    manaCost <- Face.manaCost face
-    pure
-      Cost.MkCost
-        { Cost.mana = Just (CostAdjustments.Engine.reducedManaCost amount manaCost),
-          Cost.components = []
-        }
 
 -- The candidate costs for CASTING this object (CR 601.2b) -- from hand, the
 -- printed one first, then each alternative, and last any standing CR 118.9
@@ -1694,7 +1679,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                           (payload, cost) <-
                             Maybe.maybeToList (grantedForetellCost face obj) <> do
                               stated <- Keyword.foretellCosts (Face.keywordSet face)
-                              Just settled <- [foretellCostFor face stated]
+                              Just settled <- [Keyword.keywordCostFor (Face.manaCost face) stated]
                               pure (stated, settled)
                           pure (CandidateCost.plain (Just (Keyword.Type.Foretell payload)) (withAdditional cost))
                       )
