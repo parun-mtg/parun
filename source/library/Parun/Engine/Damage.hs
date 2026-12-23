@@ -705,6 +705,10 @@ type Division = Either (Map.Map Recipient.Recipient Natural.Type.Natural) [Damag
 -- rules forced it, the division, and the thresholds its gates are stated over.
 type Assignment = (Maybe PlayerId.PlayerId, Division, Map.Map Recipient.Recipient Natural.Type.Natural)
 
+-- A creature assigning combat damage: an attacker and what it attacks, or a
+-- blocker and the attackers it blocks.
+type Assigning = Either (ObjectId.ObjectId, AttackTarget.AttackTarget) (ObjectId.ObjectId, Set.Set ObjectId.ObjectId)
+
 -- What a division deals: nothing, for one that was not one.
 divisionEvents :: Division -> [DamageEvent.DamageEvent]
 divisionEvents = Either.fromRight []
@@ -785,6 +789,7 @@ gatherCombatDamage assigns = do
       -- a division that is not one, or an attacking creature's that fails a
       -- CR 702.19b-c gate over every attacking creature's announcement so far,
       -- which is what both rules' last sentences take into account.
+      illegal :: [(Assigning, Assignment)] -> [PlayerId.PlayerId]
       illegal current =
         let attacking = do
               (i, (Left _, (_, division, thresholds))) <- zip [0 :: Int ..] current
@@ -805,6 +810,7 @@ gatherCombatDamage assigns = do
       -- not its controller's. A repeated illegal answer is kept, as
       -- Combat.attemptBlockDeclaration keeps a repeated declaration, and
       -- settleAssignments drops what it must.
+      settle :: Set.Set ([PlayerId.PlayerId], [Division]) -> [(Assigning, Assignment)] -> Game.Type.Game (Set.Set ([PlayerId.PlayerId], [Division]), [(Assigning, Assignment)])
       settle rejected current =
         let answersOf group = do
               (_, (Just chooser, division, _)) <- current
@@ -857,7 +863,7 @@ gatherCombatDamage assigns = do
 -- effect reaches it (Scryfall `o:"would assign"`, 2026-10-22, the Mask alone), so
 -- CR 616.1 has one candidate and applying it here is that loop -- Event.tap's
 -- reasoning for the tap, one event over.
-turnUpToAssign :: Either (ObjectId.ObjectId, AttackTarget.AttackTarget) (ObjectId.ObjectId, Set.Set ObjectId.ObjectId) -> Game.Type.Game ()
+turnUpToAssign :: Assigning -> Game.Type.Game ()
 turnUpToAssign entry = do
   gs <- State.get
   let creature = either fst fst entry

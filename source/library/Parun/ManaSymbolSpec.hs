@@ -685,7 +685,8 @@ spendChoiceSpec s = Spec.describe s "Choosing which mana to spend" $ do
   -- that was not offered must not spend one. The payment still happens, out of
   -- the first offered unit.
   Spec.it s "CR 601.2h an answer outside the offered set does not spend it" $ do
-    let liar p = case p of
+    let liar :: Prompt.Prompt r -> r
+        liar p = case p of
           Prompt.ChooseManaToSpend {} -> ManaSourceSpec.plainGreen
           _ -> S.identityAnswer p
         (paid, after) = S.runPureWith liar (seededPool [snowRed, basicRed]) (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced S.alice (ManaCost.MkManaCost [ManaSymbol.Generic 1]))

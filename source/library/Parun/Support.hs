@@ -1425,6 +1425,12 @@ runToStep step answer gs0 =
           else go (n - 1) (snd (Engine.runGamePure answer g Engine.runStep))
    in go 8 gs0
 
+-- runToStep's two commonest stops. Named here because a local partial
+-- application needs a rank-2 signature under compilers other than GHC.
+atBlockers, atDamage :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
+atBlockers = runToStep declareBlockers
+atDamage = runToStep combatDamage
+
 inCombatPhase :: Phase.Phase -> Bool
 inCombatPhase p = case p of
   Phase.Combat _ -> True
