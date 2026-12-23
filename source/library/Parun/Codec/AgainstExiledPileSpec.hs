@@ -9,7 +9,9 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AgainstExiledPile as AgainstExiledPile
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ExiledPile as ExiledPile
+import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Quantity as Quantity
 
@@ -24,6 +26,12 @@ spec s = Spec.describe s "Parun.Codec.AgainstExiledPile" $ do
     Common.assertCodec
       s
       codec
-      AgainstExiledPile.MkAgainstExiledPile {AgainstExiledPile.pile = ExiledPile.CraftMaterials, AgainstExiledPile.quantity = Quantity.Measure Measure.Power}
+      AgainstExiledPile.MkAgainstExiledPile {AgainstExiledPile.pile = ExiledPile.CraftMaterials, AgainstExiledPile.filter = Filter.And [], AgainstExiledPile.quantity = Quantity.Measure Measure.Power}
       " {\"pile\":{\"type\":\"CraftMaterials\"},\"quantity\":{\"type\":\"Measure\",\"value\":\"Power\"}} "
+  Spec.it s "filter" $
+    Common.assertCodec
+      s
+      codec
+      AgainstExiledPile.MkAgainstExiledPile {AgainstExiledPile.pile = ExiledPile.OwnAbilities, AgainstExiledPile.filter = Filter.HasCardType CardType.Creature, AgainstExiledPile.quantity = Quantity.Measure Measure.Power}
+      " {\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"pile\":{\"type\":\"OwnAbilities\"},\"quantity\":{\"type\":\"Measure\",\"value\":\"Power\"}} "
   Spec.it s "has a schema" $ Common.assertHasSchema s codec

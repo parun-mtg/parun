@@ -470,10 +470,10 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- is the proof.
         --
         -- Terminating: the payload is a strictly smaller subterm.
-        Quantity.AgainstExiledPile (AgainstExiledPile.MkAgainstExiledPile pile inner) ->
+        Quantity.AgainstExiledPile (AgainstExiledPile.MkAgainstExiledPile pile criterion inner) ->
           case Filter.source context of
             Nothing -> Nothing
-            Just src -> fmap Foldable.sum (traverse (\o -> evaluateAgainst viewOf context gs announcedOn (Just o) (viewOf o) inner) (Game.linkedPile (Filter.perspective context) (Filter.reader context) (Count.readerAcquisition context src gs) pile src gs))
+            Just src -> fmap Foldable.sum (traverse (\o -> evaluateAgainst viewOf context gs announcedOn (Just o) (viewOf o) inner) (filter (matchesCard viewOf context criterion) (Game.linkedPile (Filter.perspective context) (Filter.reader context) (Count.readerAcquisition context src gs) pile src gs)))
         -- The arm above narrowed to ONE card, lastCardExiledWith's, so there is
         -- nothing to sum. Nothing when no linked card matches: "the last creature
         -- card exiled with it" is then no card at all.
@@ -2331,8 +2331,11 @@ greatestOfOneValue stored =
 lastCardExiledWith :: Count.ViewOf -> Filter.Context -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> Maybe ObjectId.ObjectId
 lastCardExiledWith viewOf context gs criterion = do
   src <- Filter.source context
-  let matching o = maybe False (\view -> Filter.matches context view criterion) (viewOf o)
-  Game.lastExiled (filter matching (Game.linkedPile Nothing (Filter.reader context) (Count.readerAcquisition context src gs) ExiledPile.OwnAbilities src gs)) gs
+  Game.lastExiled (filter (matchesCard viewOf context criterion) (Game.linkedPile Nothing (Filter.reader context) (Count.readerAcquisition context src gs) ExiledPile.OwnAbilities src gs)) gs
+
+-- Does this linked card match the filter naming which of the pile count?
+matchesCard :: Count.ViewOf -> Filter.Context -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> Bool
+matchesCard viewOf context criterion = maybe False (\view -> Filter.matches context view criterion) . viewOf
 
 -- CR 901.11b: is this event one of these players planeswalking to this card?
 walkedTo :: [PlayerId.PlayerId] -> ObjectId.ObjectId -> GameEvent.GameEvent -> Bool

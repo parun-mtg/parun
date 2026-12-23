@@ -1051,7 +1051,7 @@ quantityChildren children quantity =
         -- Filter.soleInSlot, which declines a slot naming several.
         Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot name inner) -> fmap Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot <$> slot children SlotArity.One name <*> redirected children inner)
         -- CR 607.2a's pile is a relation on the board, named by no slot.
-        Quantity.AgainstExiledPile (AgainstExiledPile.MkAgainstExiledPile pile inner) -> fmap (Quantity.AgainstExiledPile . AgainstExiledPile.MkAgainstExiledPile pile) (redirected children inner)
+        Quantity.AgainstExiledPile (AgainstExiledPile.MkAgainstExiledPile pile criterion inner) -> fmap Quantity.AgainstExiledPile (AgainstExiledPile.MkAgainstExiledPile pile <$> nest children criterion <*> redirected children inner)
         Quantity.AgainstLastCardExiledWith (AgainstLastCardExiledWith.MkAgainstLastCardExiledWith criterion inner) -> fmap Quantity.AgainstLastCardExiledWith (AgainstLastCardExiledWith.MkAgainstLastCardExiledWith <$> nest children criterion <*> redirected children inner)
         Quantity.StationMeasure -> pure quantity
         Quantity.ControllerGranted _ -> pure quantity
