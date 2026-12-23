@@ -2846,7 +2846,7 @@ manaCostColors mc = case mc of
 --
 -- Empty of exclusions at every priority window, so outside an entry loop this is
 -- the battlefield. Three layer walks read it -- this module's static-ability gather,
--- its CR 305.7 set-subtype scan and its layer-2 control grants -- which together
+-- its CR 305.7 scan (anySetsLandSubtype) and its layer-2 control grants -- which together
 -- are every place a permanent's own static ability becomes a continuous effect.
 -- All three read that ability list through staticAbilitiesOf, so a copy's rules
 -- text reaches each of them (CR 707.2a). Only the FIRST has an observer: Parun.ReplacementSpec's "a Wood Elemental
@@ -2889,7 +2889,7 @@ prohibitionStands gs source affected =
 -- classification -- one question, asked by each of gatherGiven's static-ability
 -- walks that HAS a CR 113.6 default to fall back on and by the two battlefield
 -- walks beside them
--- (setLandSubtypeEffectsGiven and controlGrants), so a permanent's printed
+-- (textChangeStaticsGiven and controlGrants), so a permanent's printed
 -- ability cannot become a continuous effect through one of those three and not
 -- the others.
 --
@@ -3069,7 +3069,7 @@ data ControlGrant = MkControlGrant
 -- to supply CR 109.5's "you", so a controlGrants that consulted the layers would
 -- be mutually recursive with it. That is why controlNames below reads copiable
 -- values rather than the projection, and why no CR 305.7 gate is applied here.
--- Hoisted for the same reason setLandSubtypeEffects is: `controls` calls
+-- Hoisted because `controls` calls
 -- controllerOf once per battlefield object.
 --
 -- The ability list is staticAbilitiesOf, so a copy's control-granting text is

@@ -53,7 +53,7 @@ additionalBlocks :: [ObjectId.ObjectId] -> GameState.GameState -> Map.Map Object
 additionalBlocks candidates gs =
   let -- Hoisted out of the walk exactly as CombatRestriction.inForce hoists them,
       -- and unforced until some permanent actually prints a permission.
-      setEffs = Projection.setLandSubtypeEffects gs
+      anySetter = Projection.anySetsLandSubtype gs
       removed = Projection.abilityRemoval gs
       -- One whole-board projection and one grant walk for the whole walk, both
       -- unforced until some permanent actually reaches `named`.
@@ -113,7 +113,7 @@ additionalBlocks candidates gs =
           -- The same two ability losses CombatRestriction.inForce asks about:
           -- CR 305.7's basic-land subtype set, and CR 604.2 against a CR
           -- 613.1f layer-6 removal.
-          if Projection.liveAfterLayers setEffs source gs && not (removed source)
+          if Projection.liveAfterLayers anySetter source gs && not (removed source)
             then
               -- CR 612.1's word swap over the source's own text, computed here
               -- rather than hoisted for CombatRestriction.inForce's reason: the

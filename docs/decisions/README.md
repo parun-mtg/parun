@@ -129,6 +129,7 @@ exist and on an entry the index misses.
 - [Whether an Aura spell enters attached to a permanent that can't be enchanted](whether-an-aura-spell-enters-attached-to-a-permanent-that-cant-be-enchanted.md)
 - [Whether Animate Dead can enchant a creature card returning beside it](whether-animate-dead-can-enchant-a-creature-card-returning-beside-it.md)
 - [Whether a land-subtype setter strips a characteristic-defining ability that applied first](whether-a-land-subtype-setter-strips-a-characteristic-defining-ability-that-applied-first.md)
+- [When a land-type setter's reach is judged for a dependency](when-a-land-type-setters-reach-is-judged-for-a-dependency.md)
 - [What a toughness that is loyalty does](what-a-toughness-that-is-loyalty-does.md)
 - [Whether Tainted Pact ends on an empty library](whether-tainted-pact-ends-on-an-empty-library.md)
 - [Whether a commander redirected from the hand was put there](whether-a-commander-redirected-from-the-hand-was-put-there.md)
