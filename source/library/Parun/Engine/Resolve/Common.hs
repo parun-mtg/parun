@@ -84,6 +84,7 @@ import qualified Parun.Engine.Sticker as Sticker
 import qualified Parun.Engine.Summoning as Summoning
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.Turn as Turn
+import qualified Parun.Engine.WaitingPeriod as WaitingPeriod
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
@@ -3076,7 +3077,7 @@ recordExiledWith link before gs =
       filed = gs {GameState.exiledWith = Map.restrictKeys (Foldable.foldr file (GameState.exiledWith gs) arrived) (GameState.exile gs)}
    in if Set.null (Set.difference arrived (Map.keysSet (GameState.exiledWith gs)))
         then filed
-        else Expiry.sweep (Expiry.ExiledWith (ExileLink.source link)) filed
+        else Expiry.sweep (Expiry.ExiledWith (ExileLink.source link) (ExileLink.controller link)) filed
 
 -- CR 406.4's separate piles, filed off the same window: "face-down cards in exile
 -- should be kept in separate piles based on when they were exiled and how they
@@ -6133,6 +6134,7 @@ observeAction settle resolving = do
         -- control it handed back is observed; one this resolution stored that has
         -- yet to begin, begun or held off the board likewise.
         swept <- Expiry.sweepConditional resolving
+        State.modify' (WaitingPeriod.sample resolving)
         -- CR 704.5k: what became world by this action, ahead of what the returns
         -- below put down. The scenario
         -- cr-704-5k-of-two-world-enchantments-eureka-puts-down-in-turn-the-later-stays

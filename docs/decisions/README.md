@@ -93,6 +93,7 @@ exist and on an entry the index misses.
 - [Who on a winning team takes the ante](who-on-a-winning-team-takes-the-ante.md)
 - [What ends a duration until combat on your next turn when it has no combat phase](what-ends-a-duration-until-combat-on-your-next-turn-when-it-has-no-combat-phase.md)
 - [When a duration until the end of a turn whose phases are reversed ends](when-a-duration-until-the-end-of-a-turn-whose-phases-are-reversed-ends.md)
+- [When a "for as long as" duration starts while its ability waits](when-a-for-as-long-as-duration-starts-while-its-ability-waits.md)
 - [Which draw is the first one drawn in a draw step](which-draw-is-the-first-one-drawn-in-a-draw-step.md)
 - [Bedtime story's lore counter is a turn-based action](bedtime-storys-lore-counter-is-a-turn-based-action.md)
 - [Whose combat phase its controller's next combat phase is after a control change](whose-combat-phase-its-controllers-next-combat-phase-is-after-a-control-change.md)

@@ -3895,7 +3895,7 @@ linkExiles :: ObjectId.ObjectId -> ExileLink.ExileLink -> [ObjectId.ObjectId] ->
 linkExiles oid link arrived = do
   gs <- State.get
   let exiled = filter (\x -> Set.member x (GameState.exile gs)) arrived
-  Monad.unless (Foldable.null exiled) (State.put (Expiry.sweep (Expiry.ExiledWith oid) gs {GameState.exiledWith = Foldable.foldr (\x -> Map.insert x link) (GameState.exiledWith gs) exiled}))
+  Monad.unless (Foldable.null exiled) (State.put (Expiry.sweep (Expiry.ExiledWith oid (ExileLink.controller link)) gs {GameState.exiledWith = Foldable.foldr (\x -> Map.insert x link) (GameState.exiledWith gs) exiled}))
 
 -- CR 607.2q: whether a cost component paid for the spell `oid` is one an ability
 -- printed on its card states -- an additional cost, a choice, an alternative

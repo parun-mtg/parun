@@ -5,6 +5,7 @@ module Parun.Types.Snapshots where
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Parun.Types.BattlefieldCandidate as BattlefieldCandidate
+import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.EnclosingEvent as EnclosingEvent
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.LastKnown as LastKnown
@@ -12,6 +13,7 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
+import qualified Parun.Types.WaitingPeriod as WaitingPeriod
 
 -- | CR 603.10 / 608.2h: the game as it stood at earlier moments, held whole as
 -- GameState.snapshots, `state` being the whole game a board snapshot keeps.
@@ -106,6 +108,11 @@ data Snapshots state = MkSnapshots
     -- no other row until a later instruction of that resolution begins them
     -- (Parun.Engine.Expiry.sweepConditional). Its own copy of this field and
     -- of the filed boards is empty. Nothing while none waits.
-    unbegunRows :: !(Maybe state)
+    unbegunRows :: !(Maybe state),
+    -- | CR 611.2b: how far each "for as long as" duration a spell or ability on
+    -- the stack states has run, by that object and then by the duration's
+    -- condition, its slots baked. Written by Parun.Engine.WaitingPeriod.sample
+    -- and read by Parun.Engine.Expiry.arm.
+    waitingPeriods :: !(Map.Map ObjectId.ObjectId (Map.Map Condition.Condition WaitingPeriod.WaitingPeriod))
   }
   deriving (Eq, Ord, Show)

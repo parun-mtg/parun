@@ -95,6 +95,7 @@ import qualified Parun.Engine.Suspend as Suspend
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.UntapRestriction as UntapRestriction
+import qualified Parun.Engine.WaitingPeriod as WaitingPeriod
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityPutOntoStack as AbilityPutOntoStack
@@ -1576,6 +1577,7 @@ settlePasses boards = do
   -- A fence: Resolve.applyEffectWith drains every shuffle a search left.
   Common.runPendingShuffles
   swept <- Expiry.sweepConditional Nothing
+  State.modify' (WaitingPeriod.sample Nothing)
   -- CR 610.3's second one-shot effect, Palace Jailer's and Banisher Priest's
   -- alike: a return zone change is not something an Expiry sweep can perform.
   returned <- MoveDuration.returnDue (Resolve.settleWith playSubgame)

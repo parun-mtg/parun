@@ -29,6 +29,7 @@ import qualified Parun.Codec.CandidateId as CandidateId
 import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.CardName as CardName
 import qualified Parun.Codec.Cause as Cause
+import qualified Parun.Codec.Condition as Condition
 import qualified Parun.Codec.ContinuousEffect as ContinuousEffect
 import qualified Parun.Codec.CounterKind as CounterKind
 import qualified Parun.Codec.CounterLink as CounterLink
@@ -84,6 +85,7 @@ import qualified Parun.Codec.Timestamp as Timestamp
 import qualified Parun.Codec.TurnMarker as TurnMarker
 import qualified Parun.Codec.TurnRegisters as TurnRegisters
 import qualified Parun.Codec.Undoing as Undoing
+import qualified Parun.Codec.WaitingPeriod as WaitingPeriod
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
@@ -144,7 +146,7 @@ import qualified Parun.Types.TurnKind as TurnKind
 codec :: (CardName.Type.CardName -> Maybe Card.Type.Card) -> Codec.Codec GameState.GameState
 codec resolve =
   Fields.object $
-    ( \settings objects library hand graveyard battlefield phasedOut exile command ante sideDecks turn players outsideObjects broughtIn departedCards manaPool nextEventGroup eventGroupDepth enteringTogether arrivals payingOnResolution causing lastKnown stackArchive battlefieldWhenTriggered boardAfterEvent boardBeforeEvent controlSample controlBarred boardAtControlSample heldBoards boardAsCast enclosingEvent unbegunRows delayedTriggers continuousEffects copyEffects replacements laterPayments copyCasts pendingPreventionRiders pendingReplacementEffects pendingSkipEffects contested ambientAmounts detachedBindings pendingEntryEffects enteringBeside enteringSubjects enteringSpells enteredFrom enteringPutters putting enteringPending enteringSince deferredLots heldUses refusedEntries enteringCounters copyExceptionCounters playerEffects blockRequirements attackRequirements objectProhibitions attackProhibitions evasions ruleWaivers ignoredAbilities seating turnOrderReversed turnsBegun result restartSignal nextObjectId printings lookedUp referenceNames referenceCards outsideCopies outsideFinds copyStandIns namedCopyChoices notedCards notes nextPrintingId nextTimestamp sinceQuestion sinceChoice loopInvolvement drewFromEmpty fellShort loopGroups turnOrderReversedByStatic landsPlayed cardsPlayed keptFaceDown announcedTops actionTops loopPicks choosingLoops repeatPicks revealedTops departedThisTurn triggeredThisGame pendingControl control crowns initiative daytime pastTurns damagePreventedBy expiredLastTurns resolvedNames restartedLastTurn movedUntil haunting encoded exiledWith enteredWith counteredWith exilePiles exiledBeforeGame extraTurns turnMarkers parkedTurns subgamesThisMatch gamesThisMatch gameNumber limits throwing rethrowRequested thrownBeside rerolling pendingShuffles removing activating casting replacementAcquisitions substituting spentReplacements undone ->
+    ( \settings objects library hand graveyard battlefield phasedOut exile command ante sideDecks turn players outsideObjects broughtIn departedCards manaPool nextEventGroup eventGroupDepth enteringTogether arrivals payingOnResolution causing lastKnown stackArchive battlefieldWhenTriggered boardAfterEvent boardBeforeEvent controlSample controlBarred boardAtControlSample heldBoards boardAsCast enclosingEvent unbegunRows waitingPeriods delayedTriggers continuousEffects copyEffects replacements laterPayments copyCasts pendingPreventionRiders pendingReplacementEffects pendingSkipEffects contested ambientAmounts detachedBindings pendingEntryEffects enteringBeside enteringSubjects enteringSpells enteredFrom enteringPutters putting enteringPending enteringSince deferredLots heldUses refusedEntries enteringCounters copyExceptionCounters playerEffects blockRequirements attackRequirements objectProhibitions attackProhibitions evasions ruleWaivers ignoredAbilities seating turnOrderReversed turnsBegun result restartSignal nextObjectId printings lookedUp referenceNames referenceCards outsideCopies outsideFinds copyStandIns namedCopyChoices notedCards notes nextPrintingId nextTimestamp sinceQuestion sinceChoice loopInvolvement drewFromEmpty fellShort loopGroups turnOrderReversedByStatic landsPlayed cardsPlayed keptFaceDown announcedTops actionTops loopPicks choosingLoops repeatPicks revealedTops departedThisTurn triggeredThisGame pendingControl control crowns initiative daytime pastTurns damagePreventedBy expiredLastTurns resolvedNames restartedLastTurn movedUntil haunting encoded exiledWith enteredWith counteredWith exilePiles exiledBeforeGame extraTurns turnMarkers parkedTurns subgamesThisMatch gamesThisMatch gameNumber limits throwing rethrowRequested thrownBeside rerolling pendingShuffles removing activating casting replacementAcquisitions substituting spentReplacements undone ->
         GameState.MkGameState
           { GameState.match =
               MatchScope.MkMatchScope
@@ -242,7 +244,8 @@ codec resolve =
                   Snapshots.heldBoards = heldBoards,
                   Snapshots.boardAsCast = boardAsCast,
                   Snapshots.enclosingEvent = enclosingEvent,
-                  Snapshots.unbegunRows = unbegunRows
+                  Snapshots.unbegunRows = unbegunRows,
+                  Snapshots.waitingPeriods = waitingPeriods
                 },
             GameState.stored =
               StoredEffects.MkStoredEffects
@@ -345,6 +348,7 @@ codec resolve =
       <*> Fields.defaulted "boardAsCast" Map.empty (Common.naturalMap ObjectId.codec (Common.tuple ObjectId.codec (codec resolve))) (Snapshots.boardAsCast . GameState.snapshots)
       <*> Fields.defaulted "enclosingEvent" Nothing (Common.maybe (EnclosingEvent.codec (codec resolve))) (Snapshots.enclosingEvent . GameState.snapshots)
       <*> Fields.defaulted "unbegunRows" Nothing (Common.maybe (codec resolve)) (Snapshots.unbegunRows . GameState.snapshots)
+      <*> Fields.defaulted "waitingPeriods" Map.empty (Common.naturalMap ObjectId.codec (Common.keyedList (Common.tuple Condition.codec WaitingPeriod.codec))) (Snapshots.waitingPeriods . GameState.snapshots)
       <*> Fields.defaulted "delayedTriggers" Seq.empty (Common.seq DelayedTrigger.codec) (StoredEffects.delayedTriggers . GameState.stored)
       <*> Fields.defaulted "continuousEffects" [] (Common.list (ContinuousEffect.codec Card.codec)) (StoredEffects.continuousEffects . GameState.stored)
       <*> Fields.defaulted "copyEffects" [] (Common.list ActiveCopy.codec) (StoredEffects.copyEffects . GameState.stored)

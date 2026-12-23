@@ -45,56 +45,56 @@
                       {
                         "type": "GrantPlayFromExile",
                         "value": {
-                          "duration": {
-                            "type": "ForAsLongAs",
+                          "condition": {
+                            "type": "Compares",
                             "value": {
-                              "type": "Compares",
-                              "value": {
-                                "comparison": "AtLeast",
-                                "measured": {
-                                  "type": "Count",
-                                  "value": {
-                                    "aggregation": {
-                                      "type": "Members"
-                                    },
-                                    "filter": {
-                                      "type": "And",
-                                      "value": [
-                                        {
-                                          "type": "HasCardType",
-                                          "value": "Planeswalker"
-                                        },
-                                        {
-                                          "type": "HasSubtype",
-                                          "value": "Lukka"
-                                        },
-                                        {
-                                          "type": "HeldBy",
-                                          "value": {
-                                            "holder": "Controller",
-                                            "relation": "You"
-                                          }
+                              "comparison": "AtLeast",
+                              "measured": {
+                                "type": "Count",
+                                "value": {
+                                  "aggregation": {
+                                    "type": "Members"
+                                  },
+                                  "filter": {
+                                    "type": "And",
+                                    "value": [
+                                      {
+                                        "type": "HasCardType",
+                                        "value": "Planeswalker"
+                                      },
+                                      {
+                                        "type": "HasSubtype",
+                                        "value": "Lukka"
+                                      },
+                                      {
+                                        "type": "HeldBy",
+                                        "value": {
+                                          "holder": "Controller",
+                                          "relation": "You"
                                         }
-                                      ]
-                                    },
-                                    "scope": {
-                                      "type": "InZone",
-                                      "value": {
-                                        "player": {
-                                          "type": "Relative",
-                                          "value": "AnyPlayer"
-                                        },
-                                        "zone": "Battlefield"
                                       }
+                                    ]
+                                  },
+                                  "scope": {
+                                    "type": "InZone",
+                                    "value": {
+                                      "player": {
+                                        "type": "Relative",
+                                        "value": "AnyPlayer"
+                                      },
+                                      "zone": "Battlefield"
                                     }
                                   }
-                                },
-                                "threshold": {
-                                  "type": "Literal",
-                                  "value": 1
                                 }
+                              },
+                              "threshold": {
+                                "type": "Literal",
+                                "value": 1
                               }
                             }
+                          },
+                          "duration": {
+                            "type": "Indefinite"
                           },
                           "ref": {
                             "type": "EachCardFromAmong",

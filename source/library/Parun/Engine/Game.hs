@@ -607,7 +607,8 @@ blankSnapshots =
       Snapshots.heldBoards = [],
       Snapshots.boardAsCast = Map.empty,
       Snapshots.enclosingEvent = Nothing,
-      Snapshots.unbegunRows = Nothing
+      Snapshots.unbegunRows = Nothing,
+      Snapshots.waitingPeriods = Map.empty
     }
 
 -- The resolution scratch of a game nothing is resolving in.

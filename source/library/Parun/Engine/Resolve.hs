@@ -40,7 +40,6 @@ import qualified Parun.Engine.Phasing as Phasing
 import qualified Parun.Engine.PlayerDesignation as PlayerDesignation
 import qualified Parun.Engine.Players as Players
 import qualified Parun.Engine.Projection as Projection
-import qualified Parun.Engine.Projection.Rewrite as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Resolve.Common as Common
@@ -244,41 +243,13 @@ putBindings holder bindings gs =
   let put obj = obj {Object.bindings = Map.union bindings (Object.bindings obj)}
    in gs {GameState.objects = Map.adjust put holder (GameState.objects gs)}
 
--- A resolving spell's PROJECTED modes: only its chosen ones (CR 608.2c/700.2),
--- with every text change affecting it applied (CR 612). Modes rather than a flat
--- effect list because CR 603.5's "may" belongs to a clause within a mode.
---
--- The mode's TARGET SLOTS are rewritten by targetSlotsOf instead: CR 608.2b
--- re-reads them off the spell's face (Projection.spellFaceOf), which unions in
--- CR 303.4a's enchant slot and, for CR 702.96b's overloaded spell, drops them
--- all.
-modesOf :: ObjectId.ObjectId -> GameState.GameState -> [(ModeInstance.ModeInstance, Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
-modesOf oid gs = case Game.lookupObject oid gs of
-  Nothing -> []
-  Just obj -> case Projection.spellFaceOf oid gs of
-    Nothing -> []
-    Just face ->
-      let chosen = Binding.modesOf (Object.bindings obj)
-          changes = Projection.textChangesAffecting oid gs
-          rewrite = Projection.rewriteEffect changes
-          rewriteClause c =
-            c
-              { Clause.effects = fmap rewrite (Clause.effects c),
-                -- A clause gate's Filters are printed words CR 612.1 changes.
-                Clause.condition = fmap (Projection.rewriteCondition changes) (Clause.condition c)
-              }
-          rewriteMode m = m {Mode.clauses = fmap rewriteClause (Mode.clauses m)}
-       in -- CR 702.47b: the spliced text after the spell's own, and CR 702.47c
-          -- makes it the spell's text, so CR 612's changes reach it too.
-          fmap (fmap rewriteMode) (Card.chosenModes chosen face <> Game.splicedModes obj gs)
-
 -- | The mode at this index of what resolves as it reads now: a spell's through
--- 'modesOf', an ability's off its own modal (Stack.resolveOneWith's reads).
+-- 'Slots.modesOf', an ability's off its own modal (Stack.resolveOneWith's reads).
 resolvingMode :: ObjectId.ObjectId -> ModeIndex.ModeIndex -> GameState.GameState -> Maybe (Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
 resolvingMode oid idx gs =
   let spell =
         Maybe.listToMaybe
-          (fmap snd (filter (\(mi, _) -> ModeInstance.index mi == idx) (modesOf oid gs)))
+          (fmap snd (filter (\(mi, _) -> ModeInstance.index mi == idx) (Slots.modesOf oid gs)))
    in case fmap Object.source (Game.lookupObject oid gs) of
         Just (Source.OfAbility src) -> Modal.resolvingModeAt idx (ActivatedAbility.modal (ActivatedAbilitySource.ability src))
         Just (Source.OfTrigger src) -> Modal.resolvingModeAt idx (TriggeredAbility.modal (TriggeredAbilitySource.ability src))
@@ -397,7 +368,7 @@ resolveSpellWith runSubgame oid = do
                 -- City's "if you have the city's blessing, draw three cards
                 -- instead" reads the mark this line may just have granted.
                 PlayerDesignation.ascendOnSpellResolution oid effectController
-                Foldable.for_ (modesOf oid gs) $ \(mi, mode) -> withDefinedSlots oid mi mode $ do
+                Foldable.for_ (Slots.modesOf oid gs) $ \(mi, mode) -> withDefinedSlots oid mi mode $ do
                   let idx = ModeInstance.index mi
                       -- CR 608.2c's printed order, and the lookup CR 608.2d's
                       -- either-or reads its SIBLING back out of.
@@ -1282,7 +1253,7 @@ wouldDestroyOf gs oid = case (Game.lookupObject oid gs, Projection.spellFaceOf o
                in if unconditional clause && gated
                     then Foldable.concatMap (Slots.objectRefObjects legalHere oid controller oid gs) (filter Slots.namesWithoutChoice (Maybe.mapMaybe Slots.destroyedRef (Foldable.toList (Clause.effects clause))))
                     else []
-         in filter (\x -> Set.member x (GameState.battlefield gs)) (ListUtils.nubOrd (Foldable.concatMap (\m -> Foldable.concatMap (destroys m) (Mode.clauses (snd m))) (modesOf oid gs)))
+         in filter (\x -> Set.member x (GameState.battlefield gs)) (ListUtils.nubOrd (Foldable.concatMap (\m -> Foldable.concatMap (destroys m) (Mode.clauses (snd m))) (Slots.modesOf oid gs)))
   _ -> []
 
 -- CR 608.2d: which branch of an either-or clause pair happens -- Twiddle's "you

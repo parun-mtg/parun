@@ -84,7 +84,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Lukka's permission lasts only as long as its controller controls a Lukka planeswalker (CR 611.2b): once Lukka dies the exiled creatures can't be cast",
+  "description": "Lukka's exiled creatures are castable only while their caster controls a Lukka planeswalker (his 2020-04-17 ruling): with Lukka dead they can't be cast",
   "note": "Lukka +1 goes from 1 to 2 loyalty, then a Shock (2 damage) kills it; the exiled Hill Giant and Grizzly Bears are no longer offered.",
   "timeline": [
     {

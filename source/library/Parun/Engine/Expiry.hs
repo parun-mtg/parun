@@ -58,6 +58,7 @@ import qualified Parun.Types.AfterTurn as AfterTurn
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.CombatStep as CombatStep
+import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControlDuration as ControlDuration
 import qualified Parun.Types.CopyCoverage as CopyCoverage
@@ -102,6 +103,7 @@ import qualified Parun.Types.StoredKind as StoredKind
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnWindow as TurnWindow
 import qualified Parun.Types.UntilPaid as UntilPaid
+import qualified Parun.Types.WaitingPeriod as WaitingPeriod
 import qualified Parun.Types.While as While
 import qualified Parun.Types.WhileLimit as WhileLimit
 
@@ -257,8 +259,12 @@ arm resolution targets controller source duration gs =
         -- instruction begins it. With no resolution behind it, nothing can.
         Duration.ForAsLongAs cond limit ->
           let baked = Condition.bakeBound targets cond
-              holds = Condition.holds (Projection.fullView gs) (Projection.sourceContext gs (Just controller) source) gs source baked
-           in case (holds, resolution) of
+              -- CR 611.2b: ended while the spell or ability waited to resolve, and
+              -- begun again before it did, so not during its resolution. Proved by
+              -- data/scenarios/rubinia-soulsinger-untapped-and-retapped-in-response-keeps-only-the-second-creature.json.
+              lapsed = (Map.lookup baked =<< Map.lookup resolving (Snapshots.waitingPeriods (GameState.snapshots gs))) == Just WaitingPeriod.Resumed
+           in case (conditionHolds controller source baked gs, resolution) of
+                (True, _) | lapsed -> Nothing
                 (True, _) -> Just (Expiry.While (While.MkWhile controller baked Nothing limit))
                 (False, Just _) -> Just (Expiry.While (While.MkWhile controller baked resolution limit))
                 (False, Nothing) -> Nothing
@@ -314,6 +320,12 @@ arm resolution targets controller source duration gs =
                     DurationEvent.CardCast _ -> event
                 )
             )
+
+-- CR 611.2b: does a "for as long as" duration's condition hold now, read as
+-- `you` off the effect's source? The ONE reading arm, every sweep and
+-- Parun.Engine.WaitingPeriod share.
+conditionHolds :: PlayerId.PlayerId -> ObjectId.ObjectId -> Condition.Type.Condition -> GameState.GameState -> Bool
+conditionHolds you source condition gs = Condition.holds (Projection.fullView gs) (Projection.sourceContext gs (Just you) source) gs source condition
 
 -- CR 611.2a: the object whose controller "its controller's next ..." names, a
 -- bound object still in the game; Nothing for every other reference.
@@ -508,9 +520,10 @@ data Moment
   | -- | CR 901.11: a player planeswalked, away from a plane (APlane) or from
     -- phenomena or nothing only (AnyCard).
     Planeswalked PlaneswalkedFrom.PlaneswalkedFrom
-  | -- | CR 607.2a: an instruction of this object exiled a card. Ends the
-    -- effects it is the source of, PaidFor's grain.
-    ExiledWith ObjectId.ObjectId
+  | -- | CR 607.2a: an instruction of this object exiled a card for the player
+    -- controlling it (CR 109.5's "you"), where one can be read. Ends that
+    -- player's effects it is the source of.
+    ExiledWith ObjectId.ObjectId (Maybe PlayerId.PlayerId)
   deriving (Eq, Show)
 
 -- CR 611.2: does the expiry a row from `source` stores end at this moment? The
@@ -547,7 +560,7 @@ endsAt gs moment source expiry =
         -- CR 514.2: a stated "until end of turn" ends it at cleanup as well,
         -- AtCleanup's moment.
         Expiry.While (While.MkWhile you cond Nothing limit) ->
-          (moment == Settle && not (Condition.holds (Projection.fullView gs) (Projection.sourceContext gs (Just you) source) gs source cond))
+          (moment == Settle && not (conditionHolds you source cond gs))
             || (moment == Cleanup && limit == WhileLimit.UntilEndOfTurn)
         -- CR 611.2b: not yet begun, so nothing ends it; sweepConditional begins it
         -- or holds it off the board.
@@ -657,10 +670,11 @@ endsAt gs moment source expiry =
             PlaneswalkedFrom.AnyCard -> True
             PlaneswalkedFrom.APlane -> walked == PlaneswalkedFrom.APlane
           _ -> False
-        -- CR 607.2a: ended by its own source exiling a card. Not by its source
+        -- CR 607.2a / 109.5: ended by its own source exiling a card for the same
+        -- player, "until YOU exile another card". Not by its source
         -- leaving (Furious Rise's 2020-06-23 ruling): the row names the old id, which
         -- CR 400.7 means a later object's exile can't end.
-        Expiry.OnEvent (EventExpiry.MkEventExpiry _ DurationEvent.SourceExiledCard) -> moment == ExiledWith source
+        Expiry.OnEvent (EventExpiry.MkEventExpiry you DurationEvent.SourceExiledCard) -> moment == ExiledWith source (Just you)
         -- CR 702.26d: a phased-out source has not left. One that left before the row
         -- was armed ends it at the first settle, so the effect does nothing:
         -- Squidnapper's 2019-11-12 ruling on this duration (Oubliette's 2020-08-07,
@@ -784,7 +798,7 @@ settleUnbegun resolution gs =
       waiting = Maybe.isJust . unbegunOf
       bare = keepWhere (\_ -> not . waiting) gs
       holdsNow source expiry = case unbegunOf expiry of
-        Just (_, w) -> Condition.holds (Projection.fullView bare) (Projection.sourceContext bare (Just (While.player w)) source) bare source (While.condition w)
+        Just (_, w) -> conditionHolds (While.player w) source (While.condition w) bare
         Nothing -> False
       begin expiry = case expiry of
         Expiry.While w -> Expiry.While w {While.unbegun = Nothing}
