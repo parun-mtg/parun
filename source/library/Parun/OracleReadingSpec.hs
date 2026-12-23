@@ -413,6 +413,12 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         said whose = read_ ("whenever a creature you control attacks, you may sacrifice another creature. when you do, you gain x life, where x is " <> whose <> " power.")
     Spec.assertEqWith s "the creature sacrificed is read" (Foldable.length (said "the sacrificed creature's")) 1
     Spec.assertEqWith s "that creature is the one sacrificed" (said "that creature's") (said "the sacrificed creature's")
+    -- What it targets is chosen as it is put on the stack, not before (CR 603.3d).
+    let targeted = do
+          Ability.Triggered t <- read_ "when ~ enters, you may pay {2}. when you do, destroy target creature."
+          m <- Foldable.toList (Modal.modes (TriggeredAbility.modal t))
+          [Map.keys (Mode.targetSlots m)]
+    Spec.assertEqWith s "the ability paid for has no target" targeted [[]]
     Spec.assertEqWith s "nothing after the ability" (read_ "when ~ enters, you may pay {2}. when you do, draw a card") []
 
   -- Two such abilities of one card need two names, and inlining them undoes it.
