@@ -11,8 +11,8 @@ import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
-import qualified GHC.Clock as Clock
 import qualified GHC.Stack as Stack
+import qualified Parun.Extra.Clock as Clock
 import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Extra.Text as Text.Extra

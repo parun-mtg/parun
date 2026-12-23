@@ -374,7 +374,8 @@ mergeComponents permanent =
         -- No copy of a card parun mints is on the battlefield to be merged INTO: CR
         -- 723.3c's stays in exile, and a cast copy of a permanent card (Shiko,
         -- Paragon of the Way) becomes a token as it resolves (CR 608.3f,
-        -- Parun.Engine.Event.Core).
+        -- Parun.Engine.Event.Core) or a merged permanent's component
+        -- (`mergingComponent` below).
         Source.OfCardCopy _ -> Nothing
         Source.OfInherentTrigger _ -> Nothing
 
@@ -383,11 +384,13 @@ mergeComponents permanent =
 -- copy of one can be a spell on the stack -- a token is never one (CR 111.1) and
 -- a melded permanent is put onto the battlefield (CR 701.42a).
 --
--- The COPY arm is a token: a copy of a permanent spell becomes one as it
--- resolves (CR 111.13, 707.10f), merging included, so CR 731.2d makes the
+-- Both COPY arms are tokens: a copy of a permanent spell becomes one as it
+-- resolves (CR 111.13, 608.3f), merging included, so CR 731.2d makes the
 -- merged permanent a token while the copy is topmost.
 -- data/scenarios/mutate/cr-731-2d-111-13-a-merged-permanent-whose-topmost-component-is-a-spell-copy-is-a.json
--- proves it.
+-- proves it of a spell copied on the stack (CR 707.10), and
+-- data/scenarios/kaervek-s-cast-copy-of-dirge-bat-mutates-over-a-bear-and-is-a-token.json
+-- of a copy that was cast (CR 707.12).
 --
 -- Nothing where the object is no spell at all, which `merge` and `mergeable`
 -- both report as a refusal.
@@ -395,11 +398,7 @@ mergingComponent :: Object.Object -> Maybe MergeComponent.MergeComponent
 mergingComponent spell = case Object.source spell of
   Source.OfCard pid -> Just (MergeComponent.OfCard (Game.componentCardOf spell pid))
   Source.OfSpellCopy pid -> Just (MergeComponent.OfToken pid)
-  -- Not implemented: merging a cast copy of a card with mutate (Nashi, Moon's
-  -- Legacy; Kaervek, the Punisher), which CR 731.2's "card or copy" admits
-  -- (#14848). CR 723.3c's copy has only the characteristics of a prepare spell,
-  -- so it never has mutate.
-  Source.OfCardCopy _ -> Nothing
+  Source.OfCardCopy pid -> Just (MergeComponent.OfToken pid)
   Source.OfMeld _ -> Nothing
   Source.OfMerge _ -> Nothing
   Source.OfToken _ -> Nothing

@@ -21,6 +21,7 @@ import qualified Parun.Engine.Children as Children
 import qualified Parun.Types.AttackingPlayers as AttackingPlayers
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.InZone as InZone
+import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Scope as Scope
@@ -195,7 +196,7 @@ overPlayerRefSlots f ref = case ref of
   PlayerRef.DefendingPlayerOfBound slot -> fmap PlayerRef.DefendingPlayerOfBound (f slot)
   PlayerRef.Together refs -> fmap PlayerRef.Together (traverse (overPlayerRefSlots f) refs)
   -- The arm above's namespace, one record over.
-  PlayerRef.ChosenPlayerOfBound slot choice -> fmap (\x -> PlayerRef.ChosenPlayerOfBound x choice) (f slot)
+  PlayerRef.ChosenPlayerOfBound slot choice -> PlayerRef.ChosenPlayerOfBound <$> f slot <*> overPlayerChoiceSlots f choice
   -- The granting resolution's slots, which are the namespace of the effect
   -- holding the grant.
   PlayerRef.AtGrant inner -> fmap PlayerRef.AtGrant (overPlayerRefSlots f inner)
@@ -209,6 +210,16 @@ overPlayerRefSlots f ref = case ref of
   PlayerRef.Superlative _ -> pure ref
   PlayerRef.InRole _ -> pure ref
   PlayerRef.Neighbor _ -> pure ref
+
+-- | The slots a chosen player's choice names in the reader's namespace:
+-- Targeted's is the named ability's instead.
+overPlayerChoiceSlots :: (Applicative f) => (SlotName.SlotName -> f SlotName.SlotName) -> PlayerChoice.PlayerChoice -> f PlayerChoice.PlayerChoice
+overPlayerChoiceSlots f choice = case choice of
+  PlayerChoice.OtherChosenPlayers slot -> fmap PlayerChoice.OtherChosenPlayers (f slot)
+  PlayerChoice.ChosenPlayer _ -> pure choice
+  PlayerChoice.Promised _ _ -> pure choice
+  PlayerChoice.SecretChooser -> pure choice
+  PlayerChoice.Targeted _ _ -> pure choice
 
 -- A scope's own slot, renamed -- scopeRefs' Right arm turned around, and paired
 -- with it arm for arm. Only CR 400.7j's fold names a slot outright; the players

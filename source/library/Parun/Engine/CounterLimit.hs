@@ -28,14 +28,14 @@ import qualified Parun.Types.RuleAbilities as RuleAbilities
 -- every permanent in almost every game, is never projected.
 excess :: ObjectId.ObjectId -> GameState.GameState -> [(CounterKind.CounterKind Keyword.Keyword, Natural.Natural)]
 excess oid gs =
-  let setEffs = Projection.setLandSubtypeEffects gs
+  let anySetter = Projection.anySetsLandSubtype gs
       -- CR 613.1f: a stored grant's rows, whose gates
       -- Projection.grantedRuleAbilities has asked already.
       granted = RuleAbilities.counterLimits (Projection.grantedRuleAbilities gs oid)
       printed = case RuleAbilities.counterLimits (Projection.ruleAbilitiesOf oid gs) of
         [] -> []
         rows
-          | Projection.liveAfterLayers setEffs oid gs && not (Projection.abilityRemoval gs oid) -> rows
+          | Projection.liveAfterLayers anySetter oid gs && not (Projection.abilityRemoval gs oid) -> rows
           | otherwise -> []
       limits = printed <> granted
    in case Object.counters <$> Game.lookupObject oid gs of

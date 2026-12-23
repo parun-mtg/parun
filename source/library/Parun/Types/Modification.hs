@@ -65,7 +65,8 @@ import qualified Parun.Types.Zone as Zone
 data Modification ability
   = GainKeyword Keyword.Keyword -- layer 6 (Serpent's Gift)
   | -- | layer 6, CR 613.1f / CR 202.1a: this object gains the keyword, priced at
-    -- its own mana cost (Varolz, the Scar-Striped's scavenge).
+    -- its own mana cost (Varolz, the Scar-Striped's scavenge), or at its mana
+    -- value where the payload says so.
     GainKeywordAtManaCost CostKeyword.CostKeyword
   | -- | layer 6, CR 613.1f / CR 702.5a: this object gains an enchant ability --
     -- "becomes an Aura enchantment WITH ENCHANT CREATURE", the clause every

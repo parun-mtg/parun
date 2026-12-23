@@ -20,6 +20,7 @@ import qualified Parun.Types.CardIdentity as CardIdentity
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastOrigin as CastOrigin
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ControlClock as ControlClock
@@ -158,7 +159,7 @@ spec s = Spec.describe s "Parun.Codec.Object" $ do
           Object.chosenNumberBy = Map.singleton Acquisition.Own (Map.singleton (PlayerId.MkPlayerId 3) 2),
           Object.chosenObjects = Map.singleton Acquisition.Own (Set.singleton (ObjectId.MkObjectId 11)),
           Object.chosenNames = Map.singleton Acquisition.Own (Map.singleton (PlayerId.MkPlayerId 29) (Set.singleton (CardName.MkCardName (Text.pack "Mountain")))),
-          Object.chosenPlayers = Map.singleton Acquisition.Own (Map.fromList [(PlayerChoice.ChosenPlayer, PlayerId.MkPlayerId 9), (PlayerChoice.Promised Gift.Card (KeywordInstance.Granted (ObjectId.MkObjectId 4) (Timestamp.MkTimestamp 6) 2), PlayerId.MkPlayerId 10)]),
+          Object.chosenPlayers = Map.singleton Acquisition.Own (Map.fromList [(PlayerChoice.ChosenPlayer ChoiceOrdinal.First, PlayerId.MkPlayerId 9), (PlayerChoice.Promised Gift.Card (KeywordInstance.Granted (ObjectId.MkObjectId 4) (Timestamp.MkTimestamp 6) 2), PlayerId.MkPlayerId 10)]),
           Object.timestamp = Timestamp.MkTimestamp 10,
           Object.face = Just (CardName.MkCardName (Text.pack "Delver of Secrets")),
           Object.turnedOverAt = Just (Timestamp.MkTimestamp 11),

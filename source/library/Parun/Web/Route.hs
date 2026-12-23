@@ -13,8 +13,8 @@ import qualified Data.Foldable as Foldable
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
-import qualified Data.Text.Encoding.Error as Error
 import qualified Numeric.Natural as Natural
+import qualified Parun.Extra.Encoding as Encoding.Extra
 import qualified Parun.Uri.Query as Query
 import qualified Parun.Web.Replay as Web.Replay
 import qualified Text.Read as Read
@@ -95,7 +95,7 @@ render =
 -- position that does not read is the first.
 parse :: Text.Text -> Route
 parse query =
-  let decoded = Encoding.decodeUtf8With Error.lenientDecode
+  let decoded = Encoding.Extra.decodeUtf8Lenient
       given = fmap (Bifunctor.bimap decoded decoded) . Query.parse $ Encoding.encodeUtf8 query
       field key = lookup (Text.pack key) given
       named key = fmap (\value -> if Text.null value then Nothing else Just value) (field key)

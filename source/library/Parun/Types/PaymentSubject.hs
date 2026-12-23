@@ -11,18 +11,19 @@ import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
 
 -- | WHAT a cost is being paid for, at the one grain CR 106.6's restrictions ask
 -- about: a spell being cast, an ability being activated, a permanent being
--- unlocked or turned face up, a card being foretold, or none of those.
+-- unlocked or turned face up, a card being foretold, suspended or plotted, or
+-- none of those.
 --
 -- CR 601.2h's payment is a cast's, CR 602.2b's is an activation's, and CR 116.2m
 -- \/ 709.5e's, CR 116.2b's and CR 116.2h's are three special actions' -- a
 -- restricted mana may admit any of them, under a predicate each
 -- (Parun.Types.ManaRestriction).
 --
--- FIVE named payments and not one per special action: CR 116.2 lists twelve, and
--- what earns an arm is a PRINTED rider naming that payment. No mana rider names
--- plotting, so it shares ForNeither with CR 508.1j \/ 509.1f's combat toll and
--- CR 118.12's resolution-time payment, which are no special action at all -- an
--- arm of their own rather than an absent one.
+-- Not one per special action, of which CR 116.2 lists twelve: what earns an arm
+-- is a PRINTED rider naming that payment, or an object the action acts on once
+-- its cost is paid (Parun.Engine.Cost.actedOn). The rest share ForNeither with CR
+-- 508.1j \/ 509.1f's combat toll and CR 118.12's resolution-time payment, which
+-- are no special action at all.
 --
 -- Carried into Parun.Engine.Cost.pay from the caller rather than derived there,
 -- on Parun.Types.PaymentMoment's precedent and for its reason: the cost itself
@@ -33,8 +34,8 @@ import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
 -- runtime argument, as PaymentMoment is, and not a field of any type
 -- Parun.Codec covers.
 data PaymentSubject
-  = -- | None of the five arms below: a special action no printed rider names
-    -- (CR 116.2k's plot), a combat toll, or CR 118.12's payment as a spell or
+  = -- | None of the arms below: a special action acting on no object of its
+    -- payer's (CR 116.2g's companion), a combat toll, or CR 118.12's payment as a spell or
     -- ability resolves, with the CR 702 keyword that minted the resolving
     -- ability (CR 702.24a's cumulative upkeep cost, which Adarkar Unicorn's
     -- mana pays) and the cost as announced (Parun.Engine.Cost.announcingFor).
@@ -72,4 +73,7 @@ data PaymentSubject
     TurningFaceUp ObjectId.ObjectId TurnUpProcedure.TurnUpProcedure ManaNarrowing.ManaNarrowing
   | -- | CR 116.2h \/ 702.143a: the CARD being foretold from its owner's hand.
     Foretelling ObjectId.ObjectId
+  | -- | CR 116.2f \/ 116.2k: the CARD being suspended or plotted, and the cost as
+    -- announced. No printed rider tells the two apart.
+    SettingAside ObjectId.ObjectId ManaNarrowing.ManaNarrowing
   deriving (Eq, Ord, Show)

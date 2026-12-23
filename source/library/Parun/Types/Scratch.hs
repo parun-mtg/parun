@@ -21,6 +21,7 @@ import qualified Parun.Types.LoopPick as LoopPick
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OpenSearch as OpenSearch
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Removal as Removal
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.ThrowResult as ThrowResult
@@ -172,6 +173,11 @@ data Scratch = MkScratch
     -- stand, which a question over one of its throws shows beside it
     -- (Parun.Engine.Throwing). Empty outside one.
     thrownBeside :: !(Seq.Seq ThrownBeside.ThrownBeside),
+    -- | CR 608.2d: the object or player the coin or die a question is over is
+    -- thrown for (Rakdos, the Showstopper's "flip a coin for each creature"),
+    -- where the prompt doesn't carry it (Parun.Engine.Throwing.throwingFor).
+    -- Nothing for a throw for nothing in particular, and outside one.
+    thrownFor :: !(Maybe Recipient.Recipient),
     -- | CR 706.2b: the Die creatures whose reroll is being thrown, which no
     -- ability activated inside that throw may choose to reroll
     -- (Parun.Engine.Resolve.Arms.Damage.rerollShownDie).

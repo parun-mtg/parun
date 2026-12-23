@@ -40,6 +40,7 @@ import qualified Parun.CommandLine.Scenario.Config as Scenario.Config
 import qualified Parun.CommandLine.Scenario.Flag as Scenario.Flag
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Exceptions.InvalidOption as InvalidOption
+import qualified Parun.Extra.Encoding as Encoding.Extra
 import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Ingest as Ingest
 import qualified Parun.Ingest.Reading as Reading
@@ -201,18 +202,12 @@ deck dataRoot format poolPath path = do
 -- The deck list a file holds, or a stop naming why it holds none.
 readDeckList :: Registry.Registry IO -> FilePath -> IO DeckList.Listed
 readDeckList registry path = do
-  bytes <- ByteString.readFile path
-  case Encoding.decodeUtf8' bytes of
-    Left err -> do
-      IO.hPutStrLn IO.stderr $ path <> ": not valid UTF-8: " <> show err
+  result <- readUtf8 path >>= DeckList.parse registry
+  case result of
+    Left corpus -> do
+      IO.hPutStrLn IO.stderr (Exception.displayException corpus)
       Exit.exitFailure
-    Right contents -> do
-      result <- DeckList.parse registry contents
-      case result of
-        Left corpus -> do
-          IO.hPutStrLn IO.stderr (Exception.displayException corpus)
-          Exit.exitFailure
-        Right listed -> pure listed
+    Right listed -> pure listed
 
 -- | `parun ingest`: its command line read (Parun.CommandLine.Bare.Config),
 -- then 'ingest'.
@@ -249,7 +244,7 @@ ingest :: DataRoot.DataRoot -> FilePath -> IO ()
 ingest dataRoot path = do
   bytes <- ByteString.readFile path
   let parsed = do
-        contents <- either (\err -> Left (Text.pack ("not valid UTF-8: " <> show err))) Right (Encoding.decodeUtf8' bytes)
+        contents <- Encoding.Extra.decodeUtf8 bytes
         fields <- Common.parse contents >>= Common.asObject
         records <- Common.field "cards" fields >>= Common.asArray
         known <- Common.field "texts" fields >>= Ingest.texts
@@ -386,10 +381,10 @@ readCards dataRoot candidatesPath out set requested =
 readUtf8 :: FilePath -> IO Text.Text
 readUtf8 path = do
   bytes <- ByteString.readFile path
-  case Encoding.decodeUtf8' bytes of
+  case Encoding.Extra.decodeUtf8 bytes of
     Right text -> pure text
-    Left err -> do
-      IO.hPutStrLn IO.stderr $ path <> ": not valid UTF-8: " <> show err
+    Left problem -> do
+      TextIO.hPutStrLn IO.stderr $ Text.pack (path <> ": ") <> problem
       Exit.exitFailure
 
 -- Each ability's wordings in the cards given, normalised, with the names of the

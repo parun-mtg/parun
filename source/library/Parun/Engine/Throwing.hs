@@ -4,6 +4,7 @@
 module Parun.Engine.Throwing where
 
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
@@ -11,6 +12,7 @@ import qualified Data.Set as Set
 import qualified Parun.Types.Game as Game
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.LandedThrow as LandedThrow
+import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.ThrownBeside as ThrownBeside
 
@@ -68,3 +70,26 @@ beside others step = do
   result <- step
   set previous
   pure result
+
+-- | Run an act of throwing with the member it is for named to the questions it
+-- asks (Scratch.thrownFor), restored on the way out. A payment or activation
+-- made inside one runs with Nothing, its questions being about something else.
+throwingFor :: Maybe Recipient.Recipient -> Game.Game a -> Game.Game a
+throwingFor member act = do
+  previous <- State.gets (Scratch.thrownFor . GameState.scratch)
+  let set shown = State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.thrownFor = shown}})
+  set member
+  result <- act
+  set previous
+  pure result
+
+-- | A whole throw made for one member: each step run under `throwingFor`, and
+-- each result shown as the member's.
+belonging :: Maybe Recipient.Recipient -> LandedThrow.LandedThrow a -> LandedThrow.LandedThrow a
+belonging member throw =
+  let tagged shown = shown {ThrownBeside.results = fmap (Bifunctor.first (const member)) (ThrownBeside.results shown)}
+   in LandedThrow.MkLandedThrow
+        { LandedThrow.showing = tagged (LandedThrow.showing throw),
+          LandedThrow.offers = throwingFor member (fmap (fmap (belonging member)) (LandedThrow.offers throw)),
+          LandedThrow.keep = throwingFor member (fmap (Bifunctor.bimap tagged (throwingFor member . fmap (Bifunctor.first tagged))) (LandedThrow.keep throw))
+        }

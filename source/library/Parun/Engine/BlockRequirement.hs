@@ -84,7 +84,7 @@ instances ::
 instances able candidates attackers gs =
   let -- Hoisted out of the walk as PlayerEffect.applying hoists them, and both
       -- unforced until some permanent actually declares a requirement.
-      setEffs = Projection.setLandSubtypeEffects gs
+      anySetter = Projection.anySetsLandSubtype gs
       removed = Projection.abilityRemoval gs
       -- CR 613.1f: what a stored grant gave the permanent, whose gates
       -- Projection.grantedRuleAbilities has asked already, with no CR 612.1
@@ -115,11 +115,11 @@ instances able candidates attackers gs =
           -- CR 613.11's placement is also why the CR 305.7 gate is
           -- liveAfterLayers: the projection is finished here, so its record of
           -- the strip is read, as `named` below reads it for the subject set.
-          if Projection.liveAfterLayers setEffs source gs
+          if Projection.liveAfterLayers anySetter source gs
             && not (removed source)
             then
               -- CR 612.1's word swap over the source's own text, computed HERE
-              -- rather than hoisted beside setEffs, the placement
+              -- rather than hoisted beside anySetter, the placement
               -- CombatRestriction.restricted argues for: readerTextChanges
               -- folds the whole continuous-effect list, and the empty case above
               -- already turned away every permanent that prints no requirement.

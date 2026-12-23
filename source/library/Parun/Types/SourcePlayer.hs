@@ -13,7 +13,7 @@ data SourcePlayer
     Enchanted
   | -- | CR 303.4b / 110.2: the controller of the object the source is attached to (Brand of Ill Omen).
     HostController
-  | -- | CR 607.2d: the source's chosen player (PlayerChoice.ChosenPlayer).
+  | -- | CR 607.2d: the source's chosen player, or each of several (PlayerChoice.ChosenPlayer; Sower of Discord).
     Chosen
   | -- | CR 607.2f: the players whose last choice for the source was its word at this 1-based position (Object.chosenNumberBy; Two Streams Facility).
     LastChoseWord Natural.Natural

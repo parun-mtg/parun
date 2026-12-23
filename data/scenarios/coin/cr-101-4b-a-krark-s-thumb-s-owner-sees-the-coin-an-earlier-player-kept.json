@@ -105,6 +105,10 @@
           "is": {
             "kind": "ChooseCoinResult",
             "offer": {
+              "member": [
+                "Player",
+                "alice"
+              ],
               "beside": [
                 {
                   "thrower": "bob",
@@ -144,6 +148,10 @@
           "is": {
             "kind": "ChooseCoinResult",
             "offer": {
+              "member": [
+                "Player",
+                "bob"
+              ],
               "beside": [
                 {
                   "thrower": "alice",

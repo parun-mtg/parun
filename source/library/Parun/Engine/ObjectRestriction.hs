@@ -98,7 +98,7 @@ restrictedWhere bars candidates live =
       gs = Game.entryBoard live
       -- Hoisted out of the walk as AttackRequirement.instances hoists them, and
       -- both unforced until some permanent actually declares a prohibition.
-      setEffs = Projection.setLandSubtypeEffects gs
+      anySetter = Projection.anySetsLandSubtype gs
       removed = Projection.abilityRemoval gs
       -- One whole-board projection and one grant walk for the whole walk, both
       -- unforced until some permanent actually reaches `named`.
@@ -131,12 +131,12 @@ restrictedWhere bars candidates live =
           -- CR 613.1f layer-6 removal. Why CR 613.6 cannot rescue a
           -- restriction that has started to apply is argued in
           -- BlockRequirement.instances, as is why CR 613.11 also lets the CR
-          -- 305.7 gate be liveAfterLayers rather than liveGiven.
-          if Projection.liveAfterLayers setEffs source gs
+          -- 305.7 gate, liveAfterLayers, read the finished projection.
+          if Projection.liveAfterLayers anySetter source gs
             && not (removed source)
             then
               -- CR 612.1's word swap over the SOURCE's own text, computed here
-              -- rather than hoisted beside setEffs, the placement
+              -- rather than hoisted beside anySetter, the placement
               -- CombatRestriction.restricted argues for: readerTextChanges
               -- folds the whole continuous-effect list, and the empty case
               -- above already turned away every permanent that prints no

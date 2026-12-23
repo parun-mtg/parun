@@ -6,12 +6,13 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.OwnPrice as OwnPrice
 
 -- | A rule-702 keyword whose whole payload is one [cost], named WITHOUT that
 -- cost: what Parun.Types.Modification's GainKeywordAtManaCost hands out, priced
--- at the receiving card's own mana cost (CR 202.1a), plus or minus what a
--- payload states. One constructor per keyword a printed "the [keyword] cost is
--- equal to its mana cost" grants.
+-- at the receiving card's own mana cost (CR 202.1a), as a payload changes it.
+-- One constructor per keyword a printed "the [keyword] cost is equal to its mana
+-- cost" grants.
 data CostKeyword
   = -- | CR 702.34a (Lier, Disciple of the Drowned).
     Flashback
@@ -21,8 +22,8 @@ data CostKeyword
     Unearth
   | -- | CR 702.128a (Cursecloth Wrappings).
     Embalm
-  | -- | CR 702.141a (Wire Surgeons).
-    Encore
+  | -- | CR 702.141a (Wire Surgeons), at the mana cost or the mana value.
+    Encore OwnPrice.OwnPrice
   | -- | CR 702.168a (Disguise Agent).
     Disguise
   | -- | CR 702.152a (Henzie "Toolbox" Torre).

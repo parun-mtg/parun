@@ -4625,7 +4625,7 @@ modificationFilters amounts modification = case modification of
     CostKeyword.Scavenge -> []
     CostKeyword.Unearth -> []
     CostKeyword.Embalm -> []
-    CostKeyword.Encore -> []
+    CostKeyword.Encore _ -> []
     CostKeyword.Disguise -> []
     CostKeyword.Blitz -> []
     CostKeyword.Harmonize -> []
@@ -5142,7 +5142,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.BlocksFromPiles -> []
   PlayerEffect.YouChoose _ _ -> []
   PlayerEffect.ExilesFoundWhileSearching -> []
-  PlayerEffect.CantAttackWithCreatures -> []
+  PlayerEffect.CantAttackWithCreatures _ -> []
   -- CR 508.1h: the taxed creatures, a counted share's and an "as long as"'s
   -- Filters, as ruleAbilitiesFilters reads a printed cost's.
   PlayerEffect.CostToAttack cost ->
@@ -5312,7 +5312,7 @@ entryRewriteFilters entryRewrite = case entryRewrite of
   EntryRewrite.ChoiceOf options -> Foldable.concatMap entryOptionFilters options
   EntryRewrite.ChoiceByCoinFlip f -> entryOptionFilters (EntryFlip.heads f) <> entryOptionFilters (EntryFlip.tails f)
   EntryRewrite.ChooseQuality _ quality -> chosenQualityFilters quality
-  EntryRewrite.ChoosePlayer _ -> []
+  EntryRewrite.ChoosePlayer _ _ -> []
   EntryRewrite.ReadAhead -> []
   -- CR 614.1c's amount is a Quantity (Undergrowth Scavenger's "equal to the number
   -- of creature cards in all graveyards"), so a Count inside it holds card text on

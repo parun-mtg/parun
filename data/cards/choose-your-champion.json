@@ -63,7 +63,8 @@
                             }
                           },
                           "effect": {
-                            "type": "CantAttackWithCreatures"
+                            "type": "CantAttackWithCreatures",
+                            "value": {}
                           },
                           "players": {
                             "type": "AllBut",

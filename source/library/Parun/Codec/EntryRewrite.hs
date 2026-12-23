@@ -2,10 +2,12 @@
 
 module Parun.Codec.EntryRewrite where
 
+import qualified Data.Text as Text
 import qualified Data.Typeable as Typeable
 import qualified Parun.Codec.ActOnPermanents as ActOnPermanents
 import qualified Parun.Codec.AsCopy as AsCopy
 import qualified Parun.Codec.ChoiceOfCounters as ChoiceOfCounters
+import qualified Parun.Codec.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Codec.ChosenQuality as ChosenQuality
 import qualified Parun.Codec.EntersWith as EntersWith
 import qualified Parun.Codec.EntryFlip as EntryFlip
@@ -23,6 +25,7 @@ import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal.Type
 import qualified Parun.Types.ChosenQuality as ChosenQuality.Type
 import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.EntryRun as EntryRun
@@ -51,7 +54,9 @@ codec abilityCodec effectCodec =
       Arm.payload "WithCounters" WithCounters.codec EntryRewrite.WithCounters (\x -> case x of EntryRewrite.WithCounters y -> Just y; _ -> Nothing),
       Arm.payload "ChoiceOfCounters" ChoiceOfCounters.codec EntryRewrite.ChoiceOfCounters (\x -> case x of EntryRewrite.ChoiceOfCounters y -> Just y; _ -> Nothing),
       Arm.payload "ChooseQuality" chooseQuality (uncurry EntryRewrite.ChooseQuality) (\x -> case x of EntryRewrite.ChooseQuality chooser quality -> Just (chooser, quality); _ -> Nothing),
-      Arm.payload "ChoosePlayer" PlayerRelation.codec EntryRewrite.ChoosePlayer (\x -> case x of EntryRewrite.ChoosePlayer y -> Just y; _ -> Nothing),
+      Arm.payload "ChoosePlayer" PlayerRelation.codec (EntryRewrite.ChoosePlayer ChoiceOrdinal.Type.First) (\x -> case x of EntryRewrite.ChoosePlayer ChoiceOrdinal.Type.First y -> Just y; _ -> Nothing),
+      -- A later one of several choices, which the bare relation above has no room for.
+      Arm.payload "ChooseAnotherPlayer" chooseAnotherPlayer (uncurry EntryRewrite.ChoosePlayer) (\x -> case x of EntryRewrite.ChoosePlayer ordinal y -> Just (ordinal, y); _ -> Nothing),
       Arm.payload "ChooseCardNames" (Filter.codec Keyword.codec) EntryRewrite.ChooseCardNames (\x -> case x of EntryRewrite.ChooseCardNames y -> Just y; _ -> Nothing),
       Arm.payload "EntersWith" (EntersWith.codec abilityCodec) EntryRewrite.EntersWith (\x -> case x of EntryRewrite.EntersWith y -> Just y; _ -> Nothing),
       Arm.payload "UnderControlOf" PlayerRelation.codec EntryRewrite.UnderControlOf (\x -> case x of EntryRewrite.UnderControlOf y -> Just y; _ -> Nothing),
@@ -92,6 +97,14 @@ chooseQuality =
       <$> Fields.defaulted "chooser" PlayerRelation.Type.You PlayerRelation.codec fst
       <*> Fields.required "quality" (ChosenQuality.codec Keyword.codec) snd
 
+-- | The first choice is refused: ChoosePlayer spells it.
+chooseAnotherPlayer :: Codec.Codec (ChoiceOrdinal.Type.ChoiceOrdinal, PlayerRelation.Type.PlayerRelation)
+chooseAnotherPlayer =
+  Fields.objectWith (\(ordinal, relation) -> if ordinal == ChoiceOrdinal.Type.First then Left (Text.pack "ChooseAnotherPlayer: the first choice is ChoosePlayer") else Right (ordinal, relation)) $
+    (,)
+      <$> Fields.required "ordinal" ChoiceOrdinal.codec fst
+      <*> Fields.required "relation" PlayerRelation.codec snd
+
 tagOf :: EntryRewrite.EntryRewrite ability effect -> String
 tagOf x = case x of
   EntryRewrite.AsCopy {} -> "AsCopy"
@@ -100,7 +113,8 @@ tagOf x = case x of
   EntryRewrite.WithCounters {} -> "WithCounters"
   EntryRewrite.ChoiceOfCounters {} -> "ChoiceOfCounters"
   EntryRewrite.ChooseQuality {} -> "ChooseQuality"
-  EntryRewrite.ChoosePlayer {} -> "ChoosePlayer"
+  EntryRewrite.ChoosePlayer ChoiceOrdinal.Type.First _ -> "ChoosePlayer"
+  EntryRewrite.ChoosePlayer {} -> "ChooseAnotherPlayer"
   EntryRewrite.ChooseCardNames {} -> "ChooseCardNames"
   EntryRewrite.EntersWith {} -> "EntersWith"
   EntryRewrite.UnderControlOf {} -> "UnderControlOf"

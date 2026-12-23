@@ -1,0 +1,56 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ashaya, Soul of the Wild",
+            "counters": [
+              {
+                "key": {
+                  "type": "PlusOnePlusOne"
+                },
+                "value": 1
+              }
+            ],
+            "label": "ashaya"
+          },
+          {
+            "card": "Blood Moon"
+          },
+          {
+            "card": "Rootpath Purifier",
+            "label": "purifier"
+          },
+          {
+            "card": "Reliquary Tower",
+            "label": "tower"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 613.8b an Ashaya-animated Rootpath Purifier and an older Blood Moon: Blood Moon applies first and removes the Purifier's ability",
+  "note": "Once Ashaya has made the Purifier a nonbasic land, Blood Moon would remove its ability and the Purifier's effect would take the lands out of Blood Moon's set: a dependency loop, applied in timestamp order (CR 613.8b).",
+  "timeline": [
+    {
+      "check": {
+        "Subtypes": {
+          "object": "$tower",
+          "subtypes": [
+            "Mountain"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

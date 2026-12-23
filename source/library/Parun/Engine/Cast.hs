@@ -729,6 +729,9 @@ payableAmong among (MkPricedBoard board boardReads snapshot sources _) modes win
 -- cost with none of these keeps the least X, the only value the climb could not
 -- overrun.
 --
+-- The same climb where the X feeds the cost's own graveyard readers
+-- (Cost.growthFeeds), stopped by the rest of the components.
+--
 -- CR 107.3c: a face whose text defines X is asked at that X alone, once per
 -- player its caster may choose before it (Face.chosenPlayer), so the cast is
 -- offered where SOME choice is payable, as Activatable.leastX gates Bargaining
@@ -743,10 +746,11 @@ announcedGateXs :: ProposalReads -> PlayerId.PlayerId -> ObjectId.ObjectId -> Ga
 announcedGateXs boardReads@(MkProposalReads _ spell _) pid oid gs cost =
   let least = leastX (Game.faceOf oid gs) cost
       ceiling_ = (\face -> Cost.maximumX pid oid face gs) =<< Game.faceOf oid gs
-      componentsAt x = Cost.componentsPayable Map.empty pid oid (Cost.Type.components (Cost.substituteCounts (Map.fromSet (const 0) (Set.fromList (Cost.announcedCounts cost))) (Cost.substituteX x cost))) gs
+      componentsAt x = Cost.componentsPayable Map.empty pid oid (Cost.Type.components (Cost.substituteCounts (Map.fromSet (const 0) (Set.fromList (Cost.announcedCounts cost))) (Cost.substituteX x cost {Cost.Type.components = Cost.climbedOver Binding.variableX (Cost.Type.components cost)}))) gs
+      feeds = Cost.growthFeeds Binding.variableX (Cost.Type.components cost)
       bounded = Maybe.isJust ceiling_ || Foldable.any (Cost.componentDemandGrowsWith Binding.variableX) (Cost.Type.components cost)
       climbed
-        | readsAnnouncedX spell pid oid cost gs && bounded = takeWhile (\x -> Foldable.all (x <=) ceiling_ && componentsAt x) [least + 1 ..]
+        | (feeds || readsAnnouncedX spell pid oid cost gs) && bounded = takeWhile (\x -> Foldable.all (x <=) ceiling_ && componentsAt x) [least + 1 ..]
         | otherwise = []
    in Set.toAscList (Set.fromList (Activatable.gateXs ceiling_ least pid oid gs cost <> climbed <> pricedXs boardReads pid oid gs cost))
 
@@ -870,14 +874,15 @@ payableCostAt modes window board sources x extra spending unannounced boardReads
 -- CR 601.2b: the values a gate asks one count announced beside X at -- every
 -- value up to the first whose COMPONENTS alone cannot be paid, `gateXs`' climb
 -- over the count instead of X, and for its reason: a reduction reading the
--- count is not monotone in it. The other counts are asked at 0 and X at `x`.
+-- count is not monotone in it, nor is a count feeding the cost's own graveyard
+-- readers (Cost.climbedOver, which leaves those out). The other counts are asked at 0 and X at `x`.
 -- Zero alone where no component's demand grows with the count
 -- (Cost.componentDemandGrowsWith), the only value the climb could not overrun.
 countValues :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Natural.Type.Natural -> Cost.Type.Cost Keyword.Type.Keyword -> SlotName.SlotName -> [Natural.Type.Natural]
 countValues pid oid gs x cost slot =
   let atX = Cost.substituteX x cost
       zeroed = Map.fromSet (const (0 :: Natural.Type.Natural)) (Set.fromList (Cost.announcedCounts atX))
-      componentsAt n = Cost.componentsPayable Map.empty pid oid (Cost.Type.components (Cost.substituteCounts (Map.insert slot n zeroed) atX)) gs
+      componentsAt n = Cost.componentsPayable Map.empty pid oid (Cost.Type.components (Cost.substituteCounts (Map.insert slot n zeroed) atX {Cost.Type.components = Cost.climbedOver slot (Cost.Type.components atX)})) gs
    in if Foldable.any (Cost.componentDemandGrowsWith slot) (Cost.Type.components atX)
         then 0 : takeWhile componentsAt [1 ..]
         else [0]
@@ -1155,7 +1160,8 @@ castAimable key announced x pid oid gs = case Game.faceOf oid gs of
 -- that already passed payableCost and only when Cost.hasVariable holds.
 --
 -- The predicates that are NOT monotone are a spell whose own reduction reads
--- the X (readsAnnouncedX), Torgaar's least X being its dearest, and a cost whose
+-- the X (readsAnnouncedX), Torgaar's least X being its dearest, a cost whose X
+-- feeds its own graveyard readers (Cost.growthFeeds), and one whose
 -- criterion compares against it (Activatable.criterionReadsX), Nahiri's
 -- Sacrifice's being payable only at the mana values on the board. Those are the
 -- greatest payable X among `gateXs`.
@@ -1166,7 +1172,7 @@ affordableX modes mCeiling extra spending narrowing pid oid gs cost =
       sources = castSources board effects pid gs
       greatestOf = Maybe.fromMaybe 0 . Foldable.find payableAt . reverse
       payableAt x = payableCostAt (Just modes) Nothing board sources x extra spending narrowing boardReads pid oid gs cost
-   in if readsAnnouncedX spell pid oid cost gs || Activatable.criterionReadsX cost
+   in if readsAnnouncedX spell pid oid cost gs || Activatable.criterionReadsX cost || Cost.growthFeeds Binding.variableX (Cost.Type.components cost)
         then greatestOf (gateXs boardReads pid oid gs cost)
         else Cost.greatestPayableX (greatestOf (pricedXs boardReads pid oid gs cost)) mCeiling payableAt cost
 
