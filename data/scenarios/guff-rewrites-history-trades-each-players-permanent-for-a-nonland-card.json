@@ -3,12 +3,7 @@
     "active": "alice",
     "seats": [
       {
-        "battlefield": [
-          {
-            "card": "Sol Ring",
-            "label": "ring"
-          }
-        ],
+        "battlefield": [],
         "hand": [
           {
             "card": "Guff Rewrites History",
@@ -31,8 +26,9 @@
       {
         "battlefield": [
           {
-            "card": "Grizzly Bears",
-            "label": "bears"
+            "card": "Sol Ring",
+            "controller": "alice",
+            "label": "ring"
           },
           {
             "card": "Glorious Anthem",
@@ -50,11 +46,36 @@
           }
         ],
         "name": "bob"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Mogg Fanatic",
+            "label": "fanatic"
+          },
+          {
+            "card": "Grizzly Bears",
+            "controller": "bob",
+            "label": "bears"
+          }
+        ],
+        "library": [
+          {
+            "card": "Swamp",
+            "label": "c1"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "c2"
+          }
+        ],
+        "name": "carol"
       }
     ],
     "step": "PrecombatMain"
   },
-  "description": "Guff Rewrites History shuffles each target away and offers each controller the nonland card they exile",
+  "description": "Guff Rewrites History shuffles each permanent into its owner's library and has its controller exile a nonland card, and a target sacrificed in response costs its controller nothing",
+  "note": "Alice controls bob's Sol Ring and bob carol's Grizzly Bears: the owners shuffle, the controllers exile. Carol's own Mogg Fanatic is an illegal target by resolution (CR 608.2b).",
   "timeline": [
     {
       "do": {
@@ -77,11 +98,36 @@
     },
     {
       "do": {
+        "Activate": {
+          "object": "$fanatic",
+          "targets": [
+            "$bob"
+          ]
+        }
+      },
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
         "Answer": {
           "prompt": "Shuffle",
           "with": [
-            "$a1",
-            "$a2",
+            "$b1",
+            "$b2",
             "Sol Ring"
           ]
         }
@@ -95,8 +141,8 @@
         "Answer": {
           "prompt": "Shuffle",
           "with": [
-            "$b1",
-            "$b2",
+            "$c1",
+            "$c2",
             "Grizzly Bears"
           ]
         }
@@ -149,19 +195,6 @@
     {
       "check": {
         "Count": {
-          "card": "Gray Ogre",
-          "count": 1,
-          "player": "bob",
-          "zone": "Exile"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "check": {
-        "Count": {
           "card": "Island",
           "count": 1,
           "player": "alice",
@@ -175,9 +208,35 @@
     {
       "check": {
         "Count": {
+          "card": "Gray Ogre",
+          "count": 1,
+          "player": "bob",
+          "zone": "Exile"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Forest",
+          "count": 1,
+          "player": "bob",
+          "zone": "Library"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
           "card": "Sol Ring",
           "count": 1,
-          "player": "alice",
+          "player": "bob",
           "zone": "Library"
         }
       },
@@ -190,8 +249,34 @@
         "Count": {
           "card": "Grizzly Bears",
           "count": 1,
-          "player": "bob",
+          "player": "carol",
           "zone": "Library"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Goblin Piker",
+          "count": 1,
+          "player": "carol",
+          "zone": "Library"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Mogg Fanatic",
+          "count": 1,
+          "player": "carol",
+          "zone": "Graveyard"
         }
       },
       "player": "alice",
