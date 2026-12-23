@@ -133,7 +133,6 @@
                         "type": "InSlot",
                         "value": "target"
                       },
-                      "slot": "put",
                       "zone": "Battlefield"
                     }
                   },
@@ -145,23 +144,13 @@
                         "value": "You"
                       },
                       "quantity": {
-                        "type": "Count",
+                        "type": "AgainstSlot",
                         "value": {
-                          "aggregation": {
-                            "type": "Total",
-                            "value": {
-                              "type": "Measure",
-                              "value": "ManaValue"
-                            }
+                          "quantity": {
+                            "type": "Measure",
+                            "value": "ManaValue"
                           },
-                          "filter": {
-                            "type": "IsBound",
-                            "value": "put"
-                          },
-                          "scope": {
-                            "type": "OverBound",
-                            "value": "put"
-                          }
+                          "slot": "target"
                         }
                       }
                     }

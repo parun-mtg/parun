@@ -75,7 +75,6 @@
                               }
                             ]
                           },
-                          "slot": "returned",
                           "zone": "Battlefield"
                         }
                       },
@@ -87,23 +86,13 @@
                             "value": "You"
                           },
                           "quantity": {
-                            "type": "Count",
+                            "type": "AgainstSlot",
                             "value": {
-                              "aggregation": {
-                                "type": "Greatest",
-                                "value": {
-                                  "type": "Measure",
-                                  "value": "ManaValue"
-                                }
+                              "quantity": {
+                                "type": "Measure",
+                                "value": "ManaValue"
                               },
-                              "filter": {
-                                "type": "And",
-                                "value": []
-                              },
-                              "scope": {
-                                "type": "OverBound",
-                                "value": "returned"
-                              }
+                              "slot": "target"
                             }
                           }
                         }

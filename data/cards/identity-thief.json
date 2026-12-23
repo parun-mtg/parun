@@ -135,7 +135,7 @@
                             "type": "OfObject",
                             "value": {
                               "type": "InSlot",
-                              "value": "exiled"
+                              "value": "target"
                             }
                           },
                           "subject": {

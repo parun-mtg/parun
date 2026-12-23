@@ -47,8 +47,16 @@
                           "type": "Members"
                         },
                         "filter": {
-                          "type": "HasSubtype",
-                          "value": "God"
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "IsCard"
+                            },
+                            {
+                              "type": "HasSubtype",
+                              "value": "God"
+                            }
+                          ]
                         },
                         "scope": {
                           "type": "OverBound",
@@ -73,7 +81,7 @@
                           "anchor": {
                             "type": "Bound",
                             "value": {
-                              "slot": "target"
+                              "slot": "exiled"
                             }
                           },
                           "trait": {
