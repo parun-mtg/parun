@@ -58,6 +58,7 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Interchangeable.Mentions as Mentions
 import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Mint as Mint
+import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.PlayerEffect as PlayerEffect.Engine
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Rewrite
@@ -5747,6 +5748,29 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (caught target extirpate) "a controller read under Extirpate's text is rejected"
     Spec.assertBool s (not (caught target swords)) "one under Swords to Plowshares' text is accepted"
     Spec.assertBool s (caught Binding.departedCard swords) "one of the departed permanent's card is rejected"
+  -- CR 731.3c / 713.8c, swept over the pool. See mergedArrivalOffends.
+  Spec.it s "CR 731.3c no card reads one holder of what a permanent became" $ do
+    let offenders = fmap fst (filter (Foldable.any mergedArrivalOffends . snd) pool)
+    Spec.assertEqWith s "the holder of a merged permanent's cards is read off all of them" (fmap (S.nameOf . Printing.card) offenders) []
+  -- The REJECTING direction: a target, the source and a card a hand received.
+  -- Carrion Locust's target is one card in a graveyard.
+  Spec.it s "the lint itself catches one holder read of what a permanent became" $ do
+    release <- S.printingOf s registry "Release to the Wind"
+    locust <- S.printingOf s registry "Carrion Locust"
+    let offends = mergedArrivalOffends . CardSpec.survey
+        exiled = SlotName.MkSlotName (Text.pack "exiled")
+        drawing ref = Effect.Draw (Draw.MkDraw ref (Quantity.Type.Literal 1) Nothing Nothing Nothing)
+        exiling from = Effect.MoveToZone (MoveToZone.MkMoveToZone (ObjectRef.InSlot from) Zone.Exile EntryRiders.defaultValue (Just exiled) Nothing LibraryPlacement.defaultValue Nothing False)
+        planted effects = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.fromList effects)}
+        targeting face = face {Face.spell = Mint.oneModeTargeting (Modal.allTargetSlots (Face.spell face)) (Seq.fromList [exiling (SlotName.MkSlotName (Text.pack "target")), drawing (one exiled)])}
+        one = PlayerRef.HolderOfBound Holder.Owner Hop.Itself
+        every slot = PlayerRef.HoldersOfBound Holder.Owner Hop.Itself (NonEmpty.singleton slot)
+    Spec.assertBool s (not (CardSpec.anyFace offends (Printing.card release))) "the real Release to the Wind is accepted"
+    Spec.assertBool s (not (CardSpec.anyFace offends (Printing.card locust))) "the real Carrion Locust is accepted"
+    Spec.assertBool s (CardSpec.anyFace (offends . targeting) (Printing.card release)) "one owner read of an exiled target is rejected"
+    Spec.assertBool s (offends (planted [exiling Binding.triggerSource, drawing (one exiled)])) "one owner read of the exiled source is rejected"
+    Spec.assertBool s (not (offends (planted [exiling Binding.triggerSource, drawing (every exiled)]))) "every owner of it is accepted"
+    Spec.assertBool s (offends (planted [drawing (one Binding.handArrival)])) "one owner read of a hand's arrival is rejected"
   -- CR 500.8, swept over the pool. See thatCombatPhaseOffends.
   Spec.it s "CR 500.8 no card writes during or at that combat phase without adding one" $ do
     let writes = (/= 0) . CardSpec.surveyedAtoms (Text.pack "DuringThatCombatPhase")
@@ -6401,6 +6425,32 @@ hiddenMoveSlots effects =
         Monad.guard (unrevealed (MoveToZone.ref m))
         Just slot <- [MoveToZone.slot m]
         pure slot
+
+-- CR 731.3c / 713.8c: does the face read ONE holder of the cards a battlefield
+-- permanent became, which PlayerRef.HolderOfBound answers nobody for where a
+-- merged or melded permanent became two (Release to the Wind's "its owner")?
+-- PlayerRef.HoldersOfBound reads every card. The permanent is the ability's
+-- source or a target from a pool with permanents in it; Binding.handArrival can
+-- be one's cards too (Firestorm Phoenix).
+mergedArrivalOffends :: CardSpec.Surveyed -> Bool
+mergedArrivalOffends card =
+  let face = CardSpec.surveyedFace card
+      ofPermanents = Map.keysSet . Map.filter (Card.poolWithin Pool.Creatures . TargetSlot.pool)
+      permanents = Set.insert Binding.triggerSource (foldMap (ofPermanents . Modal.allTargetSlots) (CardSpec.faceModals face))
+      arrivals = Set.insert Binding.handArrival . Set.fromList $ do
+        Effect.MoveToZone m <- CardSpec.surveyedAuthoredEffects card
+        Monad.guard (MoveToZone.zone m /= Zone.Battlefield)
+        ObjectRef.InSlot from <- [MoveToZone.ref m]
+        Monad.guard (Set.member from permanents)
+        Foldable.toList (MoveToZone.slot m)
+   in writesTagged
+        PlayerRef.Codec.codec
+        ["HolderOfBound"]
+        ( \ref -> case ref of
+            PlayerRef.HolderOfBound _ Hop.Itself slot -> Set.member slot arrivals
+            _ -> False
+        )
+        card
 
 -- CR 113.7a / 603.4 / 608.2h: how many battlefield counts a resolving ability
 -- takes of its own source that ask it for a quality or an amount. A source that

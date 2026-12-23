@@ -44,11 +44,13 @@
                         "type": "Indefinite"
                       },
                       "player": {
-                        "type": "HolderOfBound",
+                        "type": "HoldersOfBound",
                         "value": {
                           "holder": "Owner",
                           "hop": "Itself",
-                          "slot": "exiled"
+                          "slots": [
+                            "exiled"
+                          ]
                         }
                       },
                       "ref": {
