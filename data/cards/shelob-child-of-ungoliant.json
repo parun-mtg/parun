@@ -236,7 +236,7 @@
                             "type": "OfObject",
                             "value": {
                               "type": "InSlot",
-                              "value": "became"
+                              "value": "thatDepartedPermanent"
                             }
                           }
                         }

@@ -57,74 +57,34 @@
       "triggeredAbilities": [
         {
           "condition": {
-            "type": "AnyOf",
-            "value": [
-              {
-                "type": "Enters",
+            "type": "Enters",
+            "value": {
+              "permanent": {
+                "type": "Matching",
                 "value": {
-                  "permanent": {
-                    "type": "Matching",
-                    "value": {
-                      "type": "And",
-                      "value": [
-                        {
-                          "type": "Not",
-                          "value": {
-                            "type": "IsSource"
-                          }
-                        },
-                        {
-                          "type": "HasCardType",
-                          "value": "Creature"
-                        },
-                        {
-                          "type": "HeldBy",
-                          "value": {
-                            "holder": "Controller",
-                            "relation": "You"
-                          }
-                        }
-                      ]
-                    }
-                  }
-                }
-              },
-              {
-                "type": "Leaves",
-                "value": {
-                  "destinations": [
+                  "type": "And",
+                  "value": [
                     {
-                      "zone": "Graveyard"
+                      "type": "Not",
+                      "value": {
+                        "type": "IsSource"
+                      }
+                    },
+                    {
+                      "type": "HasCardType",
+                      "value": "Creature"
+                    },
+                    {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "You"
+                      }
                     }
-                  ],
-                  "permanent": {
-                    "type": "Matching",
-                    "value": {
-                      "type": "And",
-                      "value": [
-                        {
-                          "type": "Not",
-                          "value": {
-                            "type": "IsSource"
-                          }
-                        },
-                        {
-                          "type": "HasCardType",
-                          "value": "Creature"
-                        },
-                        {
-                          "type": "HeldBy",
-                          "value": {
-                            "holder": "Controller",
-                            "relation": "You"
-                          }
-                        }
-                      ]
-                    }
-                  }
+                  ]
                 }
               }
-            ]
+            }
           },
           "intervening": {
             "type": "Compares",
@@ -138,6 +98,91 @@
                     "value": "Power"
                   },
                   "slot": "became"
+                }
+              },
+              "threshold": {
+                "type": "Measure",
+                "value": "Power"
+              }
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "PutCounters",
+                        "value": {
+                          "kind": {
+                            "type": "PlusOnePlusOne"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "self"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "condition": {
+            "type": "Leaves",
+            "value": {
+              "destinations": [
+                {
+                  "zone": "Graveyard"
+                }
+              ],
+              "permanent": {
+                "type": "Matching",
+                "value": {
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "Not",
+                      "value": {
+                        "type": "IsSource"
+                      }
+                    },
+                    {
+                      "type": "HasCardType",
+                      "value": "Creature"
+                    },
+                    {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "You"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "intervening": {
+            "type": "Compares",
+            "value": {
+              "comparison": "GreaterThan",
+              "measured": {
+                "type": "AgainstSlot",
+                "value": {
+                  "quantity": {
+                    "type": "Measure",
+                    "value": "Power"
+                  },
+                  "slot": "thatDepartedPermanent"
                 }
               },
               "threshold": {

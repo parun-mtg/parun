@@ -615,8 +615,11 @@ exiledPermanent = SlotName.MkSlotName (Text.pack "thatExiledPermanent")
 -- The EXILE incarnation rather than the id the object had before the move, which
 -- is the other way round from sacrificedPermanent: CR 400.7 makes the exiled
 -- card a new object, and it is that object the printed sentence goes on to move,
--- so every read is CURRENT information (CR 608.2h's first clause) and
--- Parun.Engine.Resolve.Slots.effectViewOf needs no arm.
+-- so a plain read is CURRENT information (CR 608.2h's first clause) and
+-- Parun.Engine.Resolve.Slots.effectViewOf needs no arm. "The exiled card's
+-- power" is the card as it last was in the graveyard, read through
+-- BoundReading.BeforeMove instead (Corpse Explosion's 2022-04-29 ruling;
+-- corpse-explosion-reads-lhurgoyf-s-power-as-it-last-was-in-the-graveyard).
 --
 -- Bound by Parun.Engine.Cost.payComponent's MoveThisFrom arm's exile, the
 -- component that exiles the object the cost is on, and by its

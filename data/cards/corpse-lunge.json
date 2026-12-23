@@ -43,13 +43,23 @@
                       "parts": [
                         {
                           "quantity": {
-                            "type": "AgainstSlot",
+                            "type": "Count",
                             "value": {
-                              "quantity": {
-                                "type": "Measure",
-                                "value": "Power"
+                              "aggregation": {
+                                "type": "Total",
+                                "value": {
+                                  "type": "Measure",
+                                  "value": "Power"
+                                }
                               },
-                              "slot": "thatExiledCard"
+                              "filter": {
+                                "type": "And",
+                                "value": []
+                              },
+                              "scope": {
+                                "type": "OverBoundBeforeMove",
+                                "value": "thatExiledCard"
+                              }
                             }
                           },
                           "ref": {
