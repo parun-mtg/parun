@@ -1,18 +1,13 @@
 {
-  "description": "CR 701.10f with a Forest fewer Doubling Cube makes six mana, too few for Aladdin's Ring",
-  "note": "{C}{C}{C} pays for the Cube, Piracy's mana being only for spells.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
-        "manaPool": "UUCCC",
         "battlefield": [
           {
             "card": "Doubling Cube",
-            "ready": true,
-            "label": "cube"
+            "label": "cube",
+            "ready": true
           }
         ],
         "hand": [
@@ -23,6 +18,10 @@
           {
             "card": "Aladdin's Ring",
             "label": "ring"
+          },
+          {
+            "card": "Llanowar Elves",
+            "label": "elves"
           }
         ],
         "library": [
@@ -35,10 +34,11 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "manaPool": "UUCCC",
+        "name": "alice"
       },
       {
-        "name": "bob",
         "battlefield": [
           {
             "card": "Pulse of Llanowar",
@@ -46,8 +46,8 @@
           },
           {
             "card": "Forest",
-            "ready": true,
-            "label": "forest"
+            "label": "forest",
+            "ready": true
           },
           {
             "card": "Grizzly Bears",
@@ -55,13 +55,13 @@
           },
           {
             "card": "Forest",
-            "ready": true,
-            "label": "forest1"
+            "label": "forest1",
+            "ready": true
           },
           {
             "card": "Forest",
-            "ready": true,
-            "label": "forest2"
+            "label": "forest2",
+            "ready": true
           }
         ],
         "library": [
@@ -74,47 +74,51 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 701.10f with a Forest fewer Doubling Cube makes six mana, too few for Aladdin's Ring, and none of them promised green",
+  "note": "{C}{C}{C} pays for the Cube, Piracy's mana being only for spells.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
-          "object": "$piracy",
           "mana": [
             null
-          ]
+          ],
+          "object": "$piracy"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "Offered",
-          "player": "alice",
           "is": [
             "Pass",
             "ActivateManaAbility $cube",
             "ActivateManaAbility $forest",
             "ActivateManaAbility $forest1",
             "ActivateManaAbility $forest2"
-          ]
+          ],
+          "of": "Offered",
+          "player": "alice"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }
