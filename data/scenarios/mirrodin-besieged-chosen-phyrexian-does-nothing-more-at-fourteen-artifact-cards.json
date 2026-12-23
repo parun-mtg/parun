@@ -181,7 +181,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Mirrodin Besieged's Phyrexian: it draws, discards, then counts artifact cards in the graveyard, the discarded one included",
+  "description": "Mirrodin Besieged's Phyrexian: with fourteen artifact cards in the graveyard after the discard, its target opponent does not lose",
   "timeline": [
     {
       "do": {
