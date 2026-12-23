@@ -1,0 +1,94 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Citanul Hierophants",
+            "label": "hier",
+            "tapped": true
+          },
+          {
+            "card": "Pili-Pala",
+            "label": "pili",
+            "ready": true
+          },
+          {
+            "card": "Izzet Signet",
+            "label": "signet"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Goblin Electromancer",
+            "label": "electro"
+          },
+          {
+            "card": "Azorius Guildmage",
+            "label": "guild"
+          },
+          {
+            "card": "White Knight",
+            "label": "knight"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 107.6 Pili-Pala's last tap does not pay to untap it through Izzet Signet",
+  "note": "Its {G} buys the Signet's {U}{R}, and there both pay for Goblin Electromancer or are eaten by its {2}. The {U}{R} cannot also become {W}{U}: that takes the untap after the last tap.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $electro",
+            "ActivateManaAbility $pili",
+            "ActivateManaAbility $signet"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

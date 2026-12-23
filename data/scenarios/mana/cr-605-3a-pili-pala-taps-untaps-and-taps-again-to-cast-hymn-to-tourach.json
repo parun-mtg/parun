@@ -1,0 +1,89 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Cryptolith Rite",
+            "label": "rite"
+          },
+          {
+            "card": "Forest",
+            "label": "f"
+          },
+          {
+            "card": "Pili-Pala",
+            "label": "pili",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Hymn to Tourach",
+            "label": "hymn"
+          },
+          {
+            "card": "Goblin Chieftain",
+            "label": "chief"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 605.3a Pili-Pala taps, untaps and taps again to cast Hymn to Tourach",
+  "note": "Under Cryptolith Rite its {T} and the Forest pay its {2}, {Q} for one {B}, and its next {T} makes the other. The Forest's {G} alone could not be black, and no third mana is there for Goblin Chieftain.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $hymn",
+            "ActivateManaAbility $f",
+            "ActivateManaAbility $pili"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

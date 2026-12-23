@@ -31,6 +31,7 @@ import qualified Parun.Engine.Event.Entry as Entry
 import qualified Parun.Engine.Event.Leave as Leave
 import qualified Parun.Engine.Event.Life as Event
 import qualified Parun.Engine.Event.Limit as Event
+import qualified Parun.Engine.Event.Propose as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Event.Reveal as Event
 import qualified Parun.Engine.Event.Trigger as Trigger
@@ -124,6 +125,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.ProductionTag as ProductionTag
+import qualified Parun.Types.Program as Program
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Quantity as Quantity.Type
@@ -257,7 +259,7 @@ supplyCapacity capacity _measure pcs pid oid cost restrictions ability gs = case
 -- No activation at all: the answer a Capacity gives for a route this player
 -- cannot take.
 noActivations :: Activations.Activations
-noActivations = Activations.MkActivations {Activations.times = 0, Activations.claims = [], Activations.life = 0, Activations.harms = 0, Activations.energy = 0, Activations.takes = [], Activations.charges = [], Activations.chargesNext = [], Activations.counters = 0, Activations.carried = 0, Activations.rooted = False}
+noActivations = Activations.MkActivations {Activations.times = 0, Activations.claims = [], Activations.life = 0, Activations.harms = 0, Activations.energy = 0, Activations.takes = [], Activations.charges = [], Activations.chargesNext = [], Activations.counters = 0, Activations.carried = 0, Activations.rooted = False, Activations.untaps = False, Activations.turned = 0}
 
 -- CR 105.1 / 106.1b: the colours among some mana's types, colourless having none.
 colorsAmong :: [ManaType.ManaType] -> Set.Set Color.Color
@@ -328,18 +330,12 @@ plainYield mana = MkYield {yieldMana = mana, yieldDoubling = Map.empty, yieldX =
 -- payableResolutionsGiven sees both at once. The mana part beside them is the
 -- route's PRINTED one, which tells an announced {X} (`announcing`).
 --
--- The count rides on the YIELD rather than the route because that is what the
--- supply model consumes (sourceOptions). Two routes with the same yield collapse
--- to the LARGER count and not to their sum: they are separate activations, so
--- the sum would be exact, but no card in the pool prints two, and understating
--- supply only ever refuses a cost the payment loop could have paid -- where
--- overstating it offers a cast that cannot be paid. What survives the collapse is
--- that one route's whole answer, claims, life and mana part included, so the
--- count and what it spends describe one activation of one route rather than a
--- blend of two. A TIE is broken toward the mana-FREE route, the same direction:
--- two routes alike in count and yield but not in what they charge are one option
--- either way, and the one charging nothing burdens the board with no demand. No
--- printing in `data/cards/` puts two routes on one yield at all.
+-- Two routes with one yield are both kept, being separate activations: Skull of
+-- Ramos' {T} and its sacrifice are two {B}, and what they spend keeps two that
+-- compete from both being taken (Claim.satisfiable). data/scenarios/mana's
+-- cr-605-3a-skull-of-ramos-taps-and-is-sacrificed-to-cast-hymn-to-tourach is
+-- the proof. One that another is always at least as good as is dropped
+-- (`covers`), which only prunes.
 --
 -- Separate from manaYieldsOf above rather than replacing it, and CR 106.7 is why
 -- rather than tidiness: "the type of mana a permanent could produce" is defined
@@ -713,18 +709,30 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
                 | not (Foldable.null same) -> same
                 | not (Foldable.null alike) -> alike
                 | otherwise -> [Mana.MkMana []]
-      -- CR 613.1f: each yield says which card lent its ability, so the
-      -- collapse below never merges a lent ability's yield with another's.
+      -- CR 613.1f: each yield says which card lent its ability, so `covers`
+      -- never drops a lent ability's yield for another's.
       lent option (activations, yield, manaCost, own) = (activations, yield {yieldLender = Binding.acquiredSource =<< ActivatedAbility.name =<< ManaOption.ability option}, manaCost, own)
       counted = Foldable.concatMap (\option -> foldMap (\extra -> Foldable.concatMap (fmap (lent option) . triggered option . fmap (restricted extra)) (perCandidate option)) (routeAccess (mayTakeRoute controls pid oid gs) borrowed (ManaOption.cost option) (ManaOption.ability option))) options
       available = filter (\(activations, _, _, _) -> Activations.times activations > 0) counted
-      yieldOf (_, yield, _, _) = yield
-      -- Ordered so `maximumBy` prefers the larger count, and a mana-free route
-      -- over a mana-eating one at equal counts.
-      rankOf (activations, _, _, _) = (Activations.times activations, not (eatsMana activations))
-   in fmap
-        (\yield -> Foldable.maximumBy (Ord.comparing rankOf) (filter ((==) yield . yieldOf) available))
-        (ListUtils.nubOrd (fmap yieldOf available))
+      -- A mana-free route claiming what another with its yield does, spending no
+      -- more and there as often, leaves the other nothing to add.
+      covers (activations, yield, _, own) (activations', yield', _, own') =
+        yield == yield'
+          && not (eatsMana activations)
+          && not (Foldable.null (Activations.claims activations))
+          && Activations.times activations >= Activations.times activations'
+          && spends activations activations'
+          && spends own own'
+      spends each other =
+        Activations.claims each == Activations.claims other
+          && Activations.takes each == Activations.takes other
+          && Activations.counters each == Activations.counters other
+          && Activations.carried each == Activations.carried other
+          && Activations.life each <= Activations.life other
+          && Activations.harms each <= Activations.harms other
+          && Activations.energy each <= Activations.energy other
+      keep kept route = if Foldable.any (\each -> covers each route) kept then kept else route : filter (not . covers route) kept
+   in reverse (Foldable.foldl' keep [] (ListUtils.nubOrd available))
 
 -- What Parun.Engine.Mana.triggeredYields reads of one board, taken once for
 -- every source a sweep measures: the CR 603.10 sample, the trigger scan's
@@ -3197,7 +3205,7 @@ sourceOptions clauses admitting contends board demanded needs supplies =
             -- yields, rather than one group per yield multiplying the boards.
             -- Parun.ManaSpec's Priest of Yawgmoth group is the proof.
             exclusive = not sharing && not announcing && Foldable.any ((/= untaken activations) . untaken . snd) entries
-            untaken each = each {Activations.takes = []}
+            untaken each = each {Activations.takes = [], Activations.turned = 0}
             -- Whether some activation removes counters another group or the
             -- cost could take, each kept back being worth something then.
             rivalled = Foldable.any (not . Foldable.null . Activations.takes) (activations : fmap snd entries)
@@ -3608,6 +3616,7 @@ freeRepeats = 64
 -- of times at any point of the payment its source is there for (CR 605.3a), it
 -- only widens what a mana could be, so payableResolutionsGiven gives it no
 -- option on a board but for one activation open as its source leaves (`lateOf`).
+-- One needing its source where it is (`turnsOf`'s) is none.
 converts :: (Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations) -> Bool
 converts (activations, yield, _, own) =
   Activations.times activations == unlimitedRepeats
@@ -3615,6 +3624,7 @@ converts (activations, yield, _, own) =
     && Activations.life activations == 0
     && Activations.energy activations == 0
     && own == activations
+    && not (Activations.rooted activations)
     && Map.null (yieldDoubling yield)
     && Maybe.isNothing (yieldX yield)
     && Natural.length (Production.unitsOf (yieldMana yield)) == 1
@@ -3979,17 +3989,136 @@ data Sources = MkSources
     -- The same sources once each mana whose color another player picks is of a
     -- picked color, one entry per way to pick them; none where nobody does.
     sourceDecided :: [Sources],
-    -- The permanents holding a mana ability whose mana or availability turns on
-    -- the board (`readsBoard`), the ones holding one that gains life, and
-    -- whether one there pays life: what decides whether activating one mana
-    -- ability first could help (Parun.Engine.Cost.madeFirst).
+    -- The permanents holding a mana ability of this player's to activate whose
+    -- mana or availability turns on the board (`readsBoard`), the ones holding
+    -- one that gains life, and whether one there pays life: what decides whether
+    -- activating one mana ability first could help (Parun.Engine.Cost.madeFirst).
     sourceReading :: Set.Set ObjectId.ObjectId,
     sourceGaining :: Set.Set ObjectId.ObjectId,
     sourcePayingLife :: Bool,
     -- For each source whose mana-eating ability counts something of the board,
     -- the objects whose leaving makes it count less (CR 608.2h).
-    sourceSpoiled :: Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId)
+    sourceSpoiled :: Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId),
+    -- The permanents some supply here taps and untaps again (`turnsOf`), each
+    -- of which one last tap ends.
+    sourceTurning :: Set.Set ObjectId.ObjectId
   }
+
+-- CR 107.6 / 605.3a: what a permanent makes by being tapped for mana and then
+-- untapping itself for more, as one supply leaving it as it was: Pili-Pala's
+-- "{2}, {Q}: Add one mana of any color" after Cryptolith Rite's {T} is "{1}: Add
+-- one mana of any color", as often as the payer likes. An untapped permanent's
+-- activations are some number of those and at most one last tap, which its own
+-- supply is, and which comes after them (payableSparing's `spoils`).
+--
+-- `tapping` is every source's routes on the board as it stands, any of which
+-- could tap `oid` (Grand Architect's), and `untapping` its own once tapped. What
+-- a tap adds pays what it can of the generic mana the untap costs, `affords`
+-- saying which mana may; less of it only where something else could be better
+-- spent there: `restricted` mana, or a tap making a type the untap doesn't.
+--
+-- Each stands under the card its tap or untap is read from where one of
+-- `takeable_` could leave (`yieldLender`). Parun.Engine.Cost.madeFirst takes a
+-- tap and an untap with such a leaving between them, or with two such cards.
+turnsOf :: (ManaUnit.ManaUnit -> Bool) -> Bool -> Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> [(ObjectId.ObjectId, (Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations))] -> [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)] -> [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]
+turnsOf affords restricted takeable_ oid tapping untapping =
+  let simple (activations, yield, _, own) =
+        own == activations
+          && Map.null (yieldDoubling yield)
+          && Maybe.isNothing (yieldX yield)
+          && Foldable.null (Activations.takes activations)
+          && Activations.counters activations == 0
+      tapsIt claim = Claim.Type.axis claim == ClaimAxis.Tapping && Maybe.isNothing (Claim.Type.selection claim) && Set.member oid (Claim.Type.pool claim)
+      -- The tap's claims once one of them has taken `oid`.
+      remaining claims = case List.sortOn (Set.size . Claim.Type.pool) (filter tapsIt claims) of
+        [] -> Nothing
+        first : _ ->
+          let rest = first {Claim.Type.count = Natural.minusSaturating (Claim.Type.count first) 1} : List.delete first claims
+              left = filter ((> 0) . Claim.Type.count) (fmap (Claim.without oid) rest)
+           in if Claim.satisfiable left then Just left else Nothing
+      genericOf symbol = case symbol of
+        ManaSymbol.Generic n -> Just n
+        _ -> Nothing
+      genericIn (ManaCost.MkManaCost symbols) = Foldable.sum (Maybe.mapMaybe genericOf symbols)
+      -- A cost with this much of its generic mana paid.
+      lessened paid cost =
+        filter (Maybe.isNothing . genericOf) (ManaCost.unwrap cost) <> (if genericIn cost > paid then [ManaSymbol.Generic (genericIn cost - paid)] else [])
+      unitsIn (_, yield, _, _) = Production.unitsOf (yieldMana yield)
+      typesOf_ units = Set.unions (fmap madeTypes units)
+      untapTypes = typesOf_ (Foldable.concatMap unitsIn untapping)
+      lenderOf source yield = if source == oid then yieldLender yield else Just source
+      standingUnder tapLender untapLender tapEats = case filter (\card -> Set.member card takeable_) (ListUtils.nubOrd (Maybe.catMaybes [tapLender, untapLender])) of
+        [] -> Just (if tapEats then tapLender else untapLender)
+        [one] -> Just (Just one)
+        _ -> Nothing
+      choosing n xs = filter ((== n) . Natural.length) (List.subsequences xs)
+      turned = do
+        (source, tap@(tapped, tapYield, _, _)) <- tapping
+        Monad.guard (simple tap)
+        claims <- Maybe.maybeToList (remaining (Activations.claims tapped))
+        untap@(untapped, untapYield, _, _) <- untapping
+        Monad.guard (simple untap && Foldable.null (Activations.claims untapped))
+        lender <- Maybe.maybeToList (standingUnder (lenderOf source tapYield) (yieldLender untapYield) (eatsMana tapped))
+        tapCost <- Activations.charges tapped
+        untapCost <- Activations.charges untapped
+        let (paying, held) = List.partition (\unit -> affords unit && paysGeneric unit) (unitsIn tap)
+            most = min (genericIn untapCost) (Natural.length paying)
+        paid <- if restricted || not (Set.isSubsetOf (typesOf_ (unitsIn tap)) untapTypes) then reverse [0 .. most] else [most]
+        left <- ListUtils.nubOrd (fmap List.sort (choosing (Natural.length paying - paid) paying))
+        let charge = ManaCost.MkManaCost (ManaCost.unwrap tapCost <> lessened paid untapCost)
+            limits =
+              [Activations.turned tapped, Activations.turned untapped]
+                <> (if Foldable.null claims then [] else [Claim.repeats claims])
+                <> (if Foldable.null (ManaCost.unwrap charge) then [freeRepeats] else [])
+            activations =
+              tapped
+                { Activations.times = Foldable.foldl' min unlimitedRepeats limits,
+                  Activations.claims = claims,
+                  Activations.life = Activations.life tapped + Activations.life untapped,
+                  Activations.harms = Activations.harms tapped + Activations.harms untapped,
+                  Activations.energy = Activations.energy tapped + Activations.energy untapped,
+                  Activations.charges = [charge],
+                  Activations.chargesNext = [],
+                  Activations.rooted = True,
+                  Activations.untaps = False,
+                  Activations.turned = 0
+                }
+        Monad.guard (Activations.times activations > 0)
+        pure (activations, (plainYield (Mana.MkMana (left <> held <> unitsIn untap))) {yieldLender = lender}, charge, activations)
+      -- Those costing nothing at all are no choice between them, each being had
+      -- as often as the payment wants, so one supply makes what they all do.
+      costsNothing (activations, _, _, _) = not (eatsMana activations) && Foldable.null (Activations.claims activations) && Activations.life activations == 0 && Activations.harms activations == 0 && Activations.energy activations == 0
+      (costless, costly) = List.partition costsNothing (ListUtils.nubOrd turned)
+      joined = case costless of
+        (activations, yield, manaCost, _) : _ : _
+          | Foldable.any ((> 1) . Foldable.length . unitsIn) costless ->
+              let every = activations {Activations.times = Foldable.foldl' max 0 (fmap (\(each, _, _, _) -> Activations.times each) costless)}
+               in [(every, yield {yieldMana = Mana.MkMana (ListUtils.nubOrd (Foldable.concatMap unitsIn costless))}, manaCost, every)]
+        _ -> costless
+   in joined <> costly
+
+-- What an act does to this board, run and discarded, or Nothing where it asks a
+-- player something: the real run asks it.
+foreseen :: Game.Type.Game a -> GameState.GameState -> Maybe (a, GameState.GameState)
+foreseen act gs = case State.runStateT act gs of
+  Program.Return outcome -> Just outcome
+  Program.Then _ _ -> Nothing
+
+-- The boards paying one of these totals of a mana ability of `oid`'s, lent by
+-- `lender`, out of the mana in the pool alone, and with no life (CR 602.2b).
+paidFromPool :: ObjectId.ObjectId -> Maybe ObjectId.ObjectId -> Sources -> [ManaCost.ManaCost] -> PlayerId.PlayerId -> GameState.GameState -> [GameState.GameState]
+paidFromPool oid lender swept charges pid gs =
+  let clauses = sourceClauses swept <> sourceActivating swept oid lender
+      admits = admitsUnder (PaymentSubject.Activating oid AbilityKind.ManaAbility Nothing Nothing ManaNarrowing.none) (ManaCost.MkManaCost []) pid gs
+      pay pools demand = ListUtils.nubOrd $ do
+        pool <- pools
+        unit <- ListUtils.nubOrd pool
+        Monad.guard (admits unit && serves (rewriteSupply clauses (supplyOf (const Set.empty) unit)) demand)
+        pure (List.delete unit pool)
+   in do
+        (demands, generic, life) <- eatenWays charges
+        Monad.guard (life == 0)
+        fmap (\pool -> setPool pid (Mana.MkMana pool) gs) (Foldable.foldl' pay [List.sort (Production.unitsOf (Game.poolOf pid gs))] (demands <> List.genericReplicate generic anyTypeDemand))
 
 -- What the supplies say of the life an ability's own effects take from its
 -- player (Activations.harms).
@@ -4060,13 +4189,39 @@ supplySourcesGiven capacity grants pcs off pid gs =
   let -- One gather of `pid`'s player rows for the sweep, its grants and its
       -- life for mana.
       effects = PlayerEffect.applying pid gs
-      ids = manaSourcesGiven Set.empty (supplyCapacity capacity) grants pcs off effects pid gs
+      swept = manaSourcesGiven Set.empty (supplyCapacity capacity) grants pcs off effects pid gs
       borrowed = PlayerEffect.tapForManaGrants effects gs
       watch = watchOf pcs grants gs
       rewritesOf = Replacement.manaRewrites gs (Just pid)
       colors = PlayerEffect.lifeForSymbols effects
-      suppliesAt limit oid = suppliesWithLife colors pid oid gs (manaSuppliesGiven limit capacity watch rewritesOf pcs pid (borrowed oid) oid gs)
-      measured = fmap (suppliesAt 0) ids
+      suppliesAt = suppliesOn gs
+      suppliesOn board limit oid = suppliesWithLife colors pid oid gs (manaSuppliesGiven limit capacity watch rewritesOf pcs pid (borrowed oid) oid board)
+      unturned = fmap (suppliesAt 0) swept
+      -- What each untapped permanent of the payer's that untaps itself makes by
+      -- turning.
+      turning =
+        Map.filter
+          (not . Foldable.null)
+          ( Map.fromList
+              ( do
+                  oid <- Projection.controlsGiven grants pid gs
+                  Monad.guard (Foldable.any untapsItself (foldMap PC.activatedAbilities (Map.lookup oid pcs)))
+                  Monad.guard (fmap Object.tapped (Game.lookupObject oid gs) == Just TapState.Untapped)
+                  let tapped = gs {GameState.objects = Map.adjust (\object -> object {Object.tapped = TapState.Tapped}) oid (GameState.objects gs)}
+                      -- CR 614.6: not where something else would happen, as with
+                      -- a stun counter on it (CR 122.1d).
+                      untapped = fmap (\((), after) -> fmap Object.tapped (Game.lookupObject oid after)) (foreseen (Event.untap oid) tapped) == Just (Just TapState.Untapped)
+                      untapping = filter (\(activations, _, _, _) -> Activations.untaps activations && Activations.times activations > 0) (suppliesOn tapped 0 oid)
+                      restricted = Foldable.any (not . Set.null . ManaUnit.restrictions) (Production.unitsOf (Game.poolOf pid gs) <> Foldable.concatMap (Foldable.concatMap (\(_, yield, _, _) -> Production.unitsOf (yieldMana yield))) unturned)
+                      affords = admitsUnder (PaymentSubject.Activating oid AbilityKind.ManaAbility Nothing Nothing ManaNarrowing.none) (ManaCost.MkManaCost []) pid gs
+                  pure (oid, if Foldable.null untapping || not untapped then [] else turnsOf affords restricted (removableBy unturned) oid (Foldable.concat (zipWith (fmap . (,)) swept unturned)) untapping)
+              )
+          )
+      untapsItself ability = ManaAbility.isManaAbility ability && Foldable.elem CostComponent.UntapThis (Cost.components (ActivatedAbility.cost ability))
+      -- One tapped only for another source's ability is no source by itself.
+      others = Map.withoutKeys turning (Set.fromList swept)
+      ids = swept <> Map.keys others
+      measured = zipWith (\oid routes -> routes <> Map.findWithDefault [] oid turning) swept unturned <> Map.elems others
       rows = PlayerEffect.spendManaAsThoughRows pid gs
       clauses = PlayerEffect.spendManaAsThoughEvery rows
       lifeForMana = PlayerEffect.lifeForMana effects
@@ -4081,7 +4236,9 @@ supplySourcesGiven capacity grants pcs off pid gs =
         if Foldable.any (Foldable.any pickable) supplies
           then traverse (\routes -> if Foldable.any pickable routes then fmap (\manaType -> fmap (pickedAs manaType) routes) (Foldable.toList Production.colors) else [routes]) supplies
           else []
-      holding admits = Map.keysSet (Map.filter (Foldable.any admits . PC.activatedAbilities) pcs)
+      -- Only what `pid` could activate.
+      controlled = Set.fromList (Projection.controlsGiven grants pid gs)
+      holding admits = Map.keysSet (Map.filterWithKey (\oid -> Foldable.any (\ability -> admits ability && (Set.member oid controlled || namesAnother (Just ability) || not (Foldable.null (borrowed oid)))) . PC.activatedAbilities) pcs)
       reading = holding readsBoard
       gaining = holding (\ability -> ManaAbility.isManaAbility ability && Foldable.any (Foldable.any ManaAbility.gainsLife . Mode.allEffects) (Modal.Type.modes (ActivatedAbility.modal ability)))
       payingLife = not (Set.null (holding (\ability -> ManaAbility.isManaAbility ability && Foldable.any isLife (Cost.components (ActivatedAbility.cost ability)))))
@@ -4137,6 +4294,7 @@ supplySourcesGiven capacity grants pcs off pid gs =
                 sourceGaining = gaining,
                 sourcePayingLife = payingLife || not (Set.null colors) || not (Foldable.null lifeForMana),
                 sourceSpoiled = spoiled,
+                sourceTurning = Map.keysSet turning,
                 sourceLifeForMana = lifeForMana,
                 sourceLifeForSymbols = colors,
                 sourceLifePayable = Event.lifePayable pid gs,
@@ -5107,16 +5265,19 @@ payableSparing sought loosely subject spending costClauses unspared pcs pid comm
       -- CR 608.2h: the sources whose mana-eating ability would count less once
       -- this option has taken an object it could take. Such an ability is measured
       -- as the board stands, so it goes ahead of the option (`behind`); one
-      -- resolving after is Parun.Engine.Cost.madeFirst's.
+      -- resolving after is Parun.Engine.Cost.madeFirst's. One tapping and
+      -- untapping its source (`turnsOf`) likewise goes ahead of what could tap
+      -- that for good.
       -- data/scenarios/mana's
       -- cr-608-2h-selvala-is-not-fed-by-sacrificing-the-dreadmaw-she-counts is
       -- the proof.
       spoils option
-        | Map.null (sourceSpoiled swept) = Set.empty
+        | Map.null (sourceSpoiled swept) && Set.null (sourceTurning swept) = Set.empty
         | otherwise =
             let taken = Set.unions (fmap Claim.Type.pool (filter removes (optionClaims option)))
-             in Map.keysSet (Map.filter (not . Set.disjoint taken) (sourceSpoiled swept))
-      spoilable (oid, _) = Map.lookup oid (sourceSpoiled swept)
+                tapped = Set.unions (fmap Claim.Type.pool (filter ((== ClaimAxis.Tapping) . Claim.Type.axis) (optionClaims option)))
+             in Set.union (Set.intersection tapped (sourceTurning swept)) (Map.keysSet (Map.filter (not . Set.disjoint taken) (sourceSpoiled swept)))
+      spoilable (oid, _) = (Map.lookup oid (sourceSpoiled swept), if Set.member oid (sourceTurning swept) then Just oid else Nothing)
       doubles = Foldable.any (Foldable.any (doubling . snd)) options
       doubling = not . Foldable.null . optionDoublings
       -- What the relaxation below holds the CLAIMS to: the objects contention
