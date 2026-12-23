@@ -4,6 +4,7 @@ module Parun.Codec.TargetSlot where
 
 import qualified Data.Map.Strict as Map
 import qualified Parun.Codec.CardSelection as CardSelection
+import qualified Parun.Codec.DivisionBound as DivisionBound
 import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.IllegalTarget as IllegalTarget
 import qualified Parun.Codec.Keyword as Keyword
@@ -18,6 +19,7 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.CardSelection as CardSelection.Type
+import qualified Parun.Types.DivisionBound as DivisionBound.Type
 import qualified Parun.Types.IllegalTarget as IllegalTarget.Type
 import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
@@ -38,7 +40,8 @@ import qualified Parun.Types.TargetSlot as TargetSlot
 -- unchanged. The chooser key is omitted on the same terms: CR 115.1's default is
 -- the ability's controller, which nearly every slot takes.
 -- The perPlayer key likewise: only CR 601.2c's "for each opponent" and "for each
--- player" slots name one, the divided key: only CR 601.2d's divided slots, and
+-- player" slots name one, the divided key: only CR 601.2d's divided slots,
+-- the dividedBound key: only one dividing up to its total, and
 -- the together key: only a slot whose targets must share a zone, the total key:
 -- only a slot capping its targets' sum, and the asCast key: only a slot narrowed
 -- as the spell is cast, the selection key: only a slot randomness fills, and
@@ -54,6 +57,7 @@ codec =
       <*> Fields.defaulted "chooser" Nothing (Common.maybe SlotChooser.codec) TargetSlot.chooser
       <*> Fields.defaulted "perPlayer" Nothing (Common.maybe PlayerSlot.codec) TargetSlot.perPlayer
       <*> Fields.defaulted "divided" Nothing (Common.maybe Quantity.codec) TargetSlot.divided
+      <*> Fields.defaulted "dividedBound" DivisionBound.Type.Exactly DivisionBound.codec TargetSlot.dividedBound
       <*> Fields.defaulted "together" Nothing (Common.maybe Together.codec) TargetSlot.together
       <*> Fields.defaulted "total" Nothing (Common.maybe TotalCap.codec) TargetSlot.total
       <*> Fields.defaulted "asCast" Nothing (Common.maybe (Filter.codec Keyword.codec)) TargetSlot.asCast

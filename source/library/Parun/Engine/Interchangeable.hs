@@ -416,6 +416,8 @@ representatives pcs gs candidates =
 --     permanent, so namedByAnother already separates it.
 --   * Snapshots.waitingPeriods is keyed by stack objects, and a condition in it
 --     names only what that object's bindings do, which namedByAnother searches.
+--   * Snapshots.handSights is keyed by cards in hands and is bookkeeping, as
+--     Object.exposed is: who has seen a card changes no rule's answer.
 --   * GameState.damagePreventedBy is read only for the source of the ability
 --     resolving, a spell already gone from the stack, never for a candidate.
 --   * TurnRegisters.drawsThisTurn names cards, and is read here through the same two
@@ -606,6 +608,7 @@ unread oid =
       Mentions.prevention = mempty,
       Mentions.sourceLinks = mempty,
       Mentions.exilePile = mempty,
+      Mentions.exileTally = mempty,
       Mentions.defending = mempty,
       Mentions.melded = id
     }
@@ -847,6 +850,7 @@ namedByRelation oid gs =
         || keyed (TurnRegisters.castPermissionsUsedThisTurn (GameState.turn gs))
         || keyed (TurnRegisters.rollModifiersUsedThisTurn (GameState.turn gs))
         || keyed (TurnRegisters.freeCastsUsedThisTurn (GameState.turn gs))
+        || keyed (TurnRegisters.notedThisTurn (GameState.turn gs))
         || keyed (GameState.namedCopyChoices gs)
         || keyed (GameState.notedCards gs)
         || keyed (GameState.notes gs)
@@ -877,6 +881,7 @@ namedByRelation oid gs =
         || Foldable.any (keyed . TurnRegisters.castPermissionsUsedThisTurn) parked
         || Foldable.any (keyed . TurnRegisters.rollModifiersUsedThisTurn) parked
         || Foldable.any (keyed . TurnRegisters.freeCastsUsedThisTurn) parked
+        || Foldable.any (keyed . TurnRegisters.notedThisTurn) parked
         || Foldable.any (Foldable.any (triggeredNames oid) . TurnRegisters.instructionsTakenThisTurn) parked
         || Foldable.any
           (triggeredNames oid)

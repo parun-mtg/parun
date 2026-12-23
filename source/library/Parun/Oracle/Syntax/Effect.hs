@@ -22,6 +22,7 @@ import qualified Parun.Oracle.Cost as Cost
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Predefined as Predefined
 import qualified Parun.Oracle.Prose as Prose
+import qualified Parun.Oracle.SharedAmount as SharedAmount
 import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
 import qualified Parun.Oracle.Syntax.Count as Count
@@ -996,10 +997,12 @@ units :: Natural.Natural -> [Unit]
 units place =
   let may = Optionality.Optional Reference.you MayPass.AllSeatsFirst
       effects = Foldable.toList . Clause.effects
-      sentence = Grammar.distinct . Count.defining $ Grammar.chunked (Grammar.choice [apart ", then ", Grammar.word " and ", Grammar.heard (apart ", ")]) (instruction Stated)
+      defining :: Grammar [Effect] -> Grammar [Effect]
+      defining = Count.defining (SharedAmount.bind SharedAmount.counted) SharedAmount.unbind
+      sentence = Grammar.distinct . defining $ Grammar.chunked (Grammar.choice [apart ", then ", Grammar.word " and ", Grammar.heard (apart ", ")]) (instruction Stated)
       sentences = Grammar.distinct $ Grammar.sentenced (Grammar.choice (fmap apart [". ", ". then "])) sentence
       -- "You may" governs what is joined to it, not the next sentence.
-      offered = Count.defining . Grammar.chunked (Grammar.choice (fmap Grammar.word [" and ", ", then "]))
+      offered = defining . Grammar.chunked (Grammar.choice (fmap Grammar.word [" and ", ", then "]))
       plain = Grammar.embed (clause Optionality.Mandatory Nothing) (Just . effects) sentences
       optional = Grammar.embed (clause may Nothing) (Just . effects) (Grammar.choice [Grammar.before "you may " (offered (instruction Offered)), Grammar.before "you may have " (offered (instruction Had))])
       following = Grammar.embed (clause Optionality.Mandatory (Just (IfTaken.AnyTaken (ClauseIndex.MkClauseIndex place :| [])))) (Just . effects) (Grammar.before ". if you do, " sentences)

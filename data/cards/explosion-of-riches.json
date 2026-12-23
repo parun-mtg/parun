@@ -1,0 +1,199 @@
+{
+  "faces": [
+    {
+      "delayedAbilities": {
+        "damage": {
+          "condition": {
+            "type": "Reflexive"
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "DealDamage",
+                        "value": {
+                          "parts": [
+                            {
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 5
+                              },
+                              "ref": {
+                                "type": "InSlot",
+                                "value": "target"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "targetSlots": {
+                  "target": {
+                    "filter": {
+                      "type": "IsPlayer",
+                      "value": "Opponent"
+                    },
+                    "pool": {
+                      "type": "Players"
+                    },
+                    "selection": "AtRandom"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 5
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        }
+      ],
+      "name": "Explosion of Riches",
+      "oracleText": "Draw a card, then each other player may draw a card. Whenever a card is drawn this way, Explosion of Riches deals 5 damage to target opponent chosen at random from among your opponents.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "Draw",
+                    "value": {
+                      "counted": "mine",
+                      "player": {
+                        "type": "Relative",
+                        "value": "You"
+                      },
+                      "quantity": {
+                        "type": "Literal",
+                        "value": 1
+                      }
+                    }
+                  },
+                  {
+                    "type": "ForEach",
+                    "value": {
+                      "body": [
+                        {
+                          "type": "ArmDelayedTrigger",
+                          "value": {
+                            "name": "damage"
+                          }
+                        }
+                      ],
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "mine"
+                      },
+                      "slot": "mineCard"
+                    }
+                  },
+                  {
+                    "type": "ForEach",
+                    "value": {
+                      "body": [
+                        {
+                          "type": "ChooseNumber",
+                          "value": {
+                            "chooser": {
+                              "type": "InSlot",
+                              "value": "player"
+                            },
+                            "slot": "number",
+                            "upTo": {
+                              "type": "Literal",
+                              "value": 1
+                            }
+                          }
+                        }
+                      ],
+                      "ref": {
+                        "type": "Players",
+                        "value": {
+                          "players": {
+                            "type": "EachPlayerExcept",
+                            "value": "you"
+                          }
+                        }
+                      },
+                      "slot": "player"
+                    }
+                  },
+                  {
+                    "type": "ForEach",
+                    "value": {
+                      "body": [
+                        {
+                          "type": "Draw",
+                          "value": {
+                            "counted": "theirs",
+                            "player": {
+                              "type": "InSlot",
+                              "value": "player"
+                            },
+                            "quantity": {
+                              "type": "InSlot",
+                              "value": "number"
+                            }
+                          }
+                        },
+                        {
+                          "type": "ForEach",
+                          "value": {
+                            "body": [
+                              {
+                                "type": "ArmDelayedTrigger",
+                                "value": {
+                                  "name": "damage"
+                                }
+                              }
+                            ],
+                            "ref": {
+                              "type": "InSlot",
+                              "value": "theirs"
+                            },
+                            "slot": "theirsCard"
+                          }
+                        }
+                      ],
+                      "individually": true,
+                      "ref": {
+                        "type": "Players",
+                        "value": {
+                          "players": {
+                            "type": "EachPlayerExcept",
+                            "value": "you"
+                          }
+                        }
+                      },
+                      "slot": "player"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Sorcery"
+        ]
+      }
+    }
+  ]
+}

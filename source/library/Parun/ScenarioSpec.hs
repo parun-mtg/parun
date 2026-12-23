@@ -648,6 +648,17 @@ spec s registry = Spec.describe s "Scenario" $ do
       Left failure -> Spec.assertFailure s (S.renderFailure failure)
       Right _ -> Spec.assertFailure s "a declaration that stood passed as refused"
 
+  -- CR 108.3: the Mountain alice plays from exile is bob's, so it enters under
+  -- her control but among his permanents.
+  Spec.it s "a refused land play of another player's card that stands fails" $ do
+    result <- runJson s registry kanzashiRefusingLand
+    case result of
+      Left (ScenarioFailure.MkUnrefusedMove key verb _) -> do
+        Spec.assertEqWith s "the moment it was taken" key (When.MkWhen 1 S.precombatMain (S.seatLabel S.alice) 0)
+        Spec.assertBool s (case verb of Move.PlayLand {} -> True; _ -> False) "the move named is the land play"
+      Left failure -> Spec.assertFailure s (S.renderFailure failure)
+      Right _ -> Spec.assertFailure s "a land play that stood passed as refused"
+
   -- CR 601.2c: Roaming Ghostlight's "up to one target" admits none, so a refused
   -- entry omitting the slot names an offered count of 0 and must not be
   -- passed over as refused already.
@@ -1104,6 +1115,24 @@ runJson :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m
 runJson s registry json = case Common.parse (Text.pack json) >>= Codec.decode Codec.Scenario.codec of
   Left problem -> Spec.assertFailure s (Text.unpack problem)
   Right scenario -> Scenario.run registry scenario
+
+-- alice's Ornate Kanzashi exiles bob's top card, a Mountain she may play this
+-- turn, and she refuses to.
+kanzashiRefusingLand :: String
+kanzashiRefusingLand =
+  let entry player body = "{\"turn\":1,\"step\":\"PrecombatMain\",\"player\":\"" <> player <> "\"," <> body <> "}"
+      ready label card = "{\"card\":\"" <> card <> "\",\"label\":\"" <> label <> "\",\"ready\":true}"
+   in "{\"description\":\"x\",\"board\":{\"seats\":[{\"name\":\"alice\",\"battlefield\":["
+        <> List.intercalate "," [ready "kanzashi" "Ornate Kanzashi", ready "i1" "Island", ready "i2" "Island"]
+        <> "]},{\"name\":\"bob\",\"library\":[{\"card\":\"Mountain\"},{\"card\":\"Island\"}]}],\"active\":\"alice\",\"step\":\"PrecombatMain\"},\"timeline\":["
+        <> List.intercalate
+          ","
+          [ entry "alice" "\"do\":{\"Activate\":{\"object\":\"$kanzashi\",\"mana\":[\"$i1\",\"$i2\"]}}",
+            entry "alice" "\"do\":\"Pass\"",
+            entry "bob" "\"do\":\"Pass\"",
+            entry "alice" "\"refuse\":{\"PlayLand\":\"Mountain\"}"
+          ]
+        <> "]}"
 
 -- alice casts Roaming Ghostlight and its enters trigger refuses `refused`
 -- before returning bob's Hill Giant.

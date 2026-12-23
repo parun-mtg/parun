@@ -43,7 +43,6 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CharacteristicColors as CharacteristicColors
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ComponentCard as ComponentCard
-import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.DraftBooster as DraftBooster
 import qualified Parun.Types.Face as Face
@@ -552,21 +551,15 @@ lethalDamage pid gs
       Nothing -> False
       Just player -> Foldable.any (>= 21) (Map.elems (Player.commanderDamage player))
 
--- | CR 903.8: "a commander cast from the command zone costs an additional {2}
--- for each previous time the player casting it has cast it from the command zone
--- that game", as an amount of GENERIC mana.
+-- | CR 903.8: how many times over `pid` owes the commander tax to cast `oid` --
+-- the previous times they cast it from the command zone this game.
+-- Parun.Engine.Cost.commanderTax says what each one costs.
 --
 -- Zero when the object is not a commander, when its owner is not the caster, or
 -- when it has never been cast from there -- so every ordinary spell in every
 -- ordinary game gets 0 and the tax costs nothing to ask about.
---
--- Read as a CR 601.2f cost INCREASE by Parun.Engine.Cost, alongside the ones cards
--- generate. It belongs on that side of rule 601.2f rather than being folded into
--- the mana cost, because rule 903.8 says "an additional {2}" -- an increase after
--- the cost is determined, so a cost reduction applies to the total afterwards
--- exactly as CR 601.2f orders them.
-tax :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Natural.Type.Natural
-tax pid oid gs
+taxedCasts :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Natural.Type.Natural
+taxedCasts pid oid gs
   | not (canCastFromCommandZone pid oid gs) = 0
   -- Rule 903.8 taxes casting it FROM THE COMMAND ZONE, so the object has to be
   -- there NOW. Without this the tax would follow the card everywhere: a commander
@@ -579,7 +572,7 @@ tax pid oid gs
   -- your other commander has been cast", so the count is the one kept against
   -- THIS designation. `commanderCardOf` cannot be Nothing past the guard
   -- above, which is `isCommander`.
-  | otherwise = 2 * maybe 0 (\(_, identity) -> castCount pid identity gs) (commanderCardOf oid gs)
+  | otherwise = maybe 0 (\(_, identity) -> castCount pid identity gs) (commanderCardOf oid gs)
 
 -- | CR 903.8's permission half: may this player cast this object from the command
 -- zone? Only its OWNER may, and only if it is a commander -- rule 903.8 says "a
@@ -604,22 +597,6 @@ timesCastFromCommandZone :: ObjectId.ObjectId -> GameState.GameState -> Natural.
 timesCastFromCommandZone oid gs = case commanderCardOf oid gs of
   Nothing -> 0
   Just (_, identity) -> Foldable.sum (fmap (Map.findWithDefault 0 identity . Player.commanderCasts) (GameState.players gs))
-
--- | CR 903.8's tax as a function on ONE candidate cost: add {2} per previous cast
--- to its mana part, or leave it alone when there is no tax to add.
---
--- Takes the PRE-MOVE object, because `tax` asks whether it is in the command zone
--- and CR 601.2a's move has not happened yet at the only call site
--- (Parun.Engine.Cast.castSpell), which is the whole reason this exists rather than
--- the tax being left to Cost.total.
---
--- A cost with no mana part (Nothing, CR 118.6a's unpayable) stays unpayable: fmap
--- leaves it alone rather than inventing a {2} cost for it.
-taxCandidates :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Cost Keyword.Keyword -> Cost.Cost Keyword.Keyword
-taxCandidates pid oid gs cost =
-  let owed = tax pid oid gs
-      add (ManaCost.MkManaCost symbols) = ManaCost.MkManaCost (symbols <> [ManaSymbol.Generic owed])
-   in if owed == 0 then cost else cost {Cost.mana = fmap add (Cost.mana cost)}
 
 -- | CR 903.9a: the commanders their owners may put into the command zone right
 -- now, paired with the owner to ask.

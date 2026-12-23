@@ -2025,6 +2025,8 @@ everyTriggerCondition =
     TriggerCondition.PermanentsDealDamageToPlayer (PermanentsDealDamageToPlayer.MkPermanentsDealDamageToPlayer (Filter.Type.And []) (Just DamageKind.Combat) PlayerRelation.AnyPlayer False False False Nothing),
     TriggerCondition.PermanentsDealDamageToPlayer (PermanentsDealDamageToPlayer.MkPermanentsDealDamageToPlayer (Filter.Type.And []) (Just DamageKind.Combat) PlayerRelation.AnyPlayer False True False Nothing),
     TriggerCondition.PermanentsDealDamageToPlayer (PermanentsDealDamageToPlayer.MkPermanentsDealDamageToPlayer (Filter.Type.And []) (Just DamageKind.Combat) PlayerRelation.AnyPlayer False False True Nothing),
+    TriggerCondition.PermanentsDealDamageToPlayer (PermanentsDealDamageToPlayer.MkPermanentsDealDamageToPlayer (Filter.Type.And []) (Just DamageKind.Combat) PlayerRelation.AnyPlayer True False False Nothing),
+    TriggerCondition.PermanentsDealDamageToPlayer (PermanentsDealDamageToPlayer.MkPermanentsDealDamageToPlayer (Filter.Type.And []) (Just DamageKind.Combat) PlayerRelation.AnyPlayer True False True Nothing),
     -- And Tamiyo, Upriser Crowned's "while", a state that stamps nothing of its own.
     TriggerCondition.PermanentsDealDamageToPlayer (PermanentsDealDamageToPlayer.MkPermanentsDealDamageToPlayer (Filter.Type.And []) (Just DamageKind.Combat) PlayerRelation.AnyPlayer False True False (Just (Condition.Type.Compares (Compares.MkCompares (Quantity.Type.Literal 0) Comparison.Exactly (Quantity.Type.Literal 0))))),
     TriggerCondition.CreatureDealtCombatDamageToMonarch Crown.Monarch,

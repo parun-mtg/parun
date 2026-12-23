@@ -4,6 +4,7 @@
 -- each later source of visibility joins as a term of sees.
 module Parun.Engine.Visibility where
 
+import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.Map as Map
 import qualified Data.Set as Set
@@ -175,6 +176,24 @@ seenByEveryone :: ObjectId.ObjectId -> GameState.GameState -> Bool
 seenByEveryone oid gs =
   let printed = PlayerEffect.printedRows gs
    in Foldable.all (\seat -> seesGiven printed seat oid gs == Visibility.Visible) (Game.stillPlaying gs)
+
+-- | CR 400.2: each card in a hand and the other players who may see its face
+-- now, bar one shown only by a reveal, which is logged. Over printedRows taken
+-- of this same `gs`; a hand nothing shows is asked no further.
+handsShown :: [PlayerEffect.PrintedRow] -> GameState.GameState -> Map.Map ObjectId.ObjectId (Set.Set PlayerId.PlayerId)
+handsShown printed gs =
+  Map.fromList
+    ( do
+        owner <- Map.keys (GameState.players gs)
+        let shown = Foldable.any ((== ShownCards.Hand) . Shows.cards . snd) (PlayerEffect.shownGrantsGiven printed owner gs)
+            mayBeShown seat = seat /= owner && (shown || not (Map.null (GameState.control gs)) || reviewsHandOf seat owner gs)
+            seats = filter mayBeShown (Game.stillPlaying gs)
+        Monad.guard (not (Foldable.null seats))
+        oid <- Game.zoneMembers Zone.Hand owner gs
+        let seers = filter (\seat -> seesGiven printed seat oid gs == Visibility.Visible) seats
+        Monad.guard (not (Foldable.null seers))
+        pure (oid, Set.fromList seers)
+    )
 
 -- | CR 724.5: the players whose decisions this player makes, by the reading
 -- Parun.Engine.Decide.deciderFor makes, so a dormant row waiting for its spell

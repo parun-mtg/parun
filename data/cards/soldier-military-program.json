@@ -84,6 +84,37 @@
                   {
                     "effects": [
                       {
+                        "type": "ChoosePermanents",
+                        "value": {
+                          "permanents": {
+                            "count": {
+                              "type": "UpTo",
+                              "value": {
+                                "type": "Literal",
+                                "value": 2
+                              }
+                            },
+                            "filter": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasSubtype",
+                                  "value": "Soldier"
+                                },
+                                {
+                                  "type": "HeldBy",
+                                  "value": {
+                                    "holder": "Controller",
+                                    "relation": "You"
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          "slot": "chosen"
+                        }
+                      },
+                      {
                         "type": "PutCounters",
                         "value": {
                           "kind": {
@@ -95,43 +126,13 @@
                           },
                           "ref": {
                             "type": "InSlot",
-                            "value": "target"
+                            "value": "chosen"
                           }
                         }
                       }
                     ]
                   }
-                ],
-                "targetSlots": {
-                  "target": {
-                    "count": {
-                      "type": "Printed",
-                      "value": {
-                        "least": 0,
-                        "most": 2
-                      }
-                    },
-                    "filter": {
-                      "type": "And",
-                      "value": [
-                        {
-                          "type": "HasSubtype",
-                          "value": "Soldier"
-                        },
-                        {
-                          "type": "HeldBy",
-                          "value": {
-                            "holder": "Controller",
-                            "relation": "You"
-                          }
-                        }
-                      ]
-                    },
-                    "pool": {
-                      "type": "Permanents"
-                    }
-                  }
-                }
+                ]
               }
             ],
             "selection": {

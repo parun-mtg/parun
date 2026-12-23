@@ -297,6 +297,7 @@ layer m = case m of
   -- applies after every layer, with CR 613.11's rules-modifying effects.
   Modification.Intensify _ -> Layer.Rules
   Modification.LoyaltyIsToughness -> Layer.Rules
+  Modification.NotesExiled -> Layer.Rules
   Modification.LethalDamage _ -> Layer.Rules
   -- CR 613.11: goaded is a designation (CR 701.15b), a rules change and not a
   -- characteristic.
@@ -645,7 +646,7 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
         -- lends nothing until the spell becomes cast or the ability activated
         -- (Game.shownTop, the ruling on Conspicuous Snoop). A card returned to
         -- the top from within its library is a new object (CR 401.6,
-        -- Event.settleRevealedTops), so it lends afresh.
+        -- Event.settleShown), so it lends afresh.
         --
         -- CR 404 / 108.2: in a graveyard, only a card, never a token awaiting
         -- CR 704.5d (Game.cardsIn).
@@ -687,10 +688,10 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
         -- koh-the-face-stealer-has-no-static-keyword-of-the-chosen-card proves.
         --
         -- LoseKeyword, LoseKeywordFamily and CantHaveKeyword below take a
-        -- recorded keyword, and CR 113.11's bar here keeps one out. Unproven:
-        -- no card in data/cards/ names in one of them a keyword with a
-        -- battlefield activated or triggered ability (`jq` over the three
-        -- payloads, 2026-11-13); "loses flanking" would.
+        -- recorded keyword, which the scenario
+        -- barbed-foliage-takes-the-flanking-koh-the-face-stealer-borrowed
+        -- proves of the first, and CR 113.11's bar here keeps one out. Unproven
+        -- of the bar and the other two.
         --
         -- CR 602.1b: with them the "this ability costs {1} less to activate"
         -- of each, part of the ability and kept as a player ability beside it
@@ -801,8 +802,9 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
                   -- test wipes a card carrying a granted one.
                   PC.grantedSpendManaAsThough = wiped (PC.grantedSpendManaAsThough pc),
                   -- The same for a granted static ability: only an EARLIER grant is
-                  -- gone. Unproven: no card in data/cards/ grants a static ability
-                  -- to a permanent an ability wipe reaches.
+                  -- gone;
+                  -- cr-613-7-an-artifact-land-loses-the-static-ability-dan-lewis-gave-it
+                  -- in data/scenarios/blood-sun proves it.
                   PC.grantedStaticAbilities = wiped (PC.grantedStaticAbilities pc),
                   -- The same for a granted rule ability;
                   -- urban-burgeoning-s-land-stays-tapped-once-alpine-moon-names-it
@@ -1135,6 +1137,9 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
         -- nothing.
         Modification.LoyaltyIsToughness ->
           pc {PC.loyaltyIsToughness = True}
+        -- CR 607.2e: a bare marker, read as a card is put into exile.
+        Modification.NotesExiled ->
+          pc {PC.notesExiled = True}
         -- CR 120.6 / 704.5g: a marker, read wherever lethal damage is.
         Modification.LethalDamage reading ->
           pc {PC.lethalDamage = Set.insert reading (PC.lethalDamage pc)}
@@ -1153,9 +1158,10 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
 -- condition counts over. Named by id, so a granter that has since changed
 -- zones is a different object and is not found (CR 400.7).
 -- data/scenarios' Trusty Boomerang files prove the object and its Heliod's
--- Punishment files the condition. The triggered arm shares the bake, which no
--- card in data/cards reaches; Spare Dagger would. A slot-named position is
--- readsGranter's.
+-- Punishment files the condition. The triggered arm shares the bake,
+-- unproven there: Animal Friend's "other than Animal Friend" reaches it, but
+-- dropping it leaves that card's scenarios green. A slot-named position is
+-- readsGranter's, and Spare Dagger's payment, no effect, is not descended into.
 --
 -- Unprinted: the name in a target slot's filter, judged before
 -- Binding.setGranter binds the slot, or in a quoted ability, where this does
@@ -1372,6 +1378,7 @@ cardTypesAfter m types = case m of
   Modification.TapsCounting {} -> types
   Modification.Intensify _ -> types
   Modification.LoyaltyIsToughness -> types
+  Modification.NotesExiled -> types
   Modification.LethalDamage _ -> types
   Modification.Goaded _ -> types
   Modification.LandSubtype {} -> types
@@ -2213,7 +2220,8 @@ readsCastBoard pc =
 -- information once it has left (viewWithLastKnownAnywhere): CR 608.2b's
 -- re-check and CR 608.2h's effects alike: the fields the source-comparison
 -- atoms read (Filter.Measures' OfSource and OfSourceCounters operands and
--- Filter.Shares Source's colours, names, sectors and creature types).
+-- Filter.Shares Source's colours, names, sectors, creature types and attacked
+-- player or planeswalker).
 -- Leaves every other field alone, so CR 509.1b's pairwise restrictions, framed
 -- by the creature being compared rather than by an ability's source, take these
 -- and not its choices.
@@ -2234,6 +2242,7 @@ withCharacteristicsFrom view object gs context =
       Filter.sourceSectors = foldMap (Sector.sectorsIn . Filter.designations) view,
       Filter.sourceNames = foldMap Filter.names view,
       Filter.sourceCreatureTypes = foldMap (Set.filter Subtype.isCreatureType . Filter.subtypes) view,
+      Filter.sourceAttacked = foldMap Filter.attackTargets view,
       Filter.sourceDealtDamage = Count.dealtDamageTo object gs,
       Filter.sourceDealtDamageEarlier = Count.dealtDamageEarlier object gs,
       Filter.sourceActedOn = Count.actedOnThisTurn object gs,
@@ -2293,7 +2302,7 @@ standingAt atEvent oid view
             { Filter.attacking = Filter.attacking stood,
               Filter.attackingAlone = Filter.attackingAlone stood,
               Filter.attackingPlayer = Filter.attackingPlayer stood,
-              Filter.attackingPlaneswalkerController = Filter.attackingPlaneswalkerController stood,
+              Filter.attackingPlaneswalker = Filter.attackingPlaneswalker stood,
               Filter.attackingBattle = Filter.attackingBattle stood,
               Filter.blocking = Filter.blocking stood,
               Filter.blockingAlone = Filter.blockingAlone stood,
@@ -2702,6 +2711,7 @@ freezeQuantities viewOf gs announcedOn source context m =
         Modification.AssignCombatDamageAs {} -> Just m
         Modification.Intensify n -> fmap Modification.Intensify (freeze n)
         Modification.LoyaltyIsToughness -> Just m
+        Modification.NotesExiled -> Just m
         Modification.LethalDamage _ -> Just m
         -- CR 701.15b / 608.2h: the goader is the resolving ability's
         -- controller, the context's perspective, fixed now so a goad
@@ -2767,6 +2777,7 @@ quantitiesOf m = case m of
   Modification.AssignCombatDamageAs {} -> []
   Modification.Intensify n -> [n]
   Modification.LoyaltyIsToughness -> []
+  Modification.NotesExiled -> []
   Modification.LethalDamage _ -> []
   Modification.Goaded _ -> []
 
@@ -2824,6 +2835,7 @@ referenceQuery m = case m of
   Modification.AssignCombatDamageAs {} -> Nothing
   Modification.Intensify _ -> Nothing
   Modification.LoyaltyIsToughness -> Nothing
+  Modification.NotesExiled -> Nothing
   Modification.LethalDamage _ -> Nothing
   Modification.Goaded _ -> Nothing
 
@@ -2923,6 +2935,7 @@ setsLandSubtype m = case m of
   -- Not a characteristic at all.
   Modification.Intensify _ -> False
   Modification.LoyaltyIsToughness -> False
+  Modification.NotesExiled -> False
   Modification.LethalDamage _ -> False
   Modification.Goaded _ -> False
 
@@ -4658,6 +4671,7 @@ removesAbilities m = case m of
   Modification.TapsCounting {} -> False
   Modification.Intensify _ -> False
   Modification.LoyaltyIsToughness -> False
+  Modification.NotesExiled -> False
   Modification.LethalDamage _ -> False
   Modification.Goaded _ -> False
   Modification.ChangeWord {} -> False
@@ -5545,6 +5559,8 @@ traitReads trait = case trait of
   Trait.CardType _ -> Set.singleton Types
   -- Measure.ManaValue's reading, and for its reason.
   Trait.ManaValue -> Set.empty
+  -- IsAttackingPlaneswalker's, and a regression fence for its reason.
+  Trait.Attacked -> Set.fromList [Controller, Types]
 
 -- Which aspects a Filter reads. Exhaustive on purpose: a new Filter arm reading
 -- a projected characteristic must be classified here, or CR 613.8a would
@@ -5916,7 +5932,7 @@ filterReads f = case f of
 -- Whether a Filter's answer can turn on ANOTHER object's projection: the seven
 -- Filter.View fields viewOfCharacteristics fills through `peers` --
 -- attachedToView, attachedViews, blockedViews, blocksThisTurn,
--- attackingPlaneswalkerController, attackingBattle and
+-- attackingPlaneswalker, attackingBattle and
 -- activatedAbilityCosts -- and the
 -- OfEachOtherCandidate operand's Filter.Context.candidateMeasures, since
 -- Filter.matches reads no other channel into a second object and every other
@@ -5994,7 +6010,8 @@ filterReadsPeers f = case f of
   -- own come from its partial, so no PEER is projected.
   -- A group anchor reads every view of its pool (Filter.Context.battlefieldViews,
   -- graveyardViews, exiledViews, castViews), and Host the candidate's attachedToView.
-  Filter.Type.Shares _ anchor -> anchorReadsPeers anchor
+  -- The attacked planeswalker is a peer, as IsAttackingPlaneswalker's is.
+  Filter.Type.Shares trait anchor -> trait == Trait.Attacked || anchorReadsPeers anchor
   Filter.Type.HasSubtype _ -> False
   Filter.Type.ProducesColorOf _ -> False
   Filter.Type.CouldProduceTypeOf _ -> True
@@ -6286,6 +6303,8 @@ modificationWrites m = case m of
   -- Writes PC.intensity, which no Aspect names: no Filter atom reads it.
   Modification.Intensify _ -> Set.empty
   Modification.LoyaltyIsToughness -> Set.singleton Keywords
+  -- Writes PC.notesExiled, which no Filter atom reads.
+  Modification.NotesExiled -> Set.empty
   -- Writes PC.lethalDamage, which no Filter atom reads.
   Modification.LethalDamage _ -> Set.empty
   -- Writes PC.goadedBy, which Filter.IsGoaded reads and Aspect has no finer
@@ -6364,6 +6383,7 @@ modificationReads m = case m of
   Modification.TapsCounting {} -> Set.empty
   Modification.Intensify n -> quantityReads n
   Modification.LoyaltyIsToughness -> Set.empty
+  Modification.NotesExiled -> Set.empty
   Modification.LethalDamage _ -> Set.empty
   Modification.Goaded _ -> Set.empty
   Modification.LandSubtype {} -> Set.empty
@@ -6508,6 +6528,7 @@ quantityReads q = case q of
   Quantity.Type.RollTotalsThisTurn tally -> quantityReads (RollTotalsThisTurn.total tally)
   Quantity.Type.PermanentsDiedThisTurn -> Set.empty
   Quantity.Type.DamagePreventedThisWay -> Set.empty
+  Quantity.Type.CardsExiledWithSource -> Set.empty
   Quantity.Type.SpellsCastUsingThisTurn _ -> Set.empty
   Quantity.Type.PhasesBegunThisTurn _ -> Set.empty
   Quantity.Type.SubgamesThisMatch -> Set.empty
@@ -8044,7 +8065,9 @@ intrinsicReplacementsOf announcedX phyrexianLifePaid castUsing pc =
        )
     -- CR 310.4b's intrinsic defense counters -- CR 306.5b's clause one rule
     -- number over, keyed on the projected card type and lost the same way.
-    -- Unproven: no card in data/cards/ strips a battle as it enters.
+    -- data/scenarios/battle's
+    -- cr-310-4b-a-battle-titania-s-song-strips-as-it-enters-gets-no-defense-counters
+    -- proves it.
     <> ( if Set.member CardType.Battle (PC.cardTypes pc) && not (Set.member AbilityKind.NonManaAbility (PC.lostAbilities pc))
            then
              fmap
@@ -8594,6 +8617,7 @@ grantsKeywordWhere p m = case m of
   Modification.AssignCombatDamageAs {} -> False
   Modification.Intensify _ -> False
   Modification.LoyaltyIsToughness -> False
+  Modification.NotesExiled -> False
   Modification.LethalDamage _ -> False
   Modification.Goaded _ -> False
 
@@ -8684,6 +8708,7 @@ grantsMintingType m = case m of
   Modification.AssignCombatDamageAs {} -> False
   Modification.Intensify _ -> False
   Modification.LoyaltyIsToughness -> False
+  Modification.NotesExiled -> False
   Modification.LethalDamage _ -> False
   Modification.Goaded _ -> False
 
@@ -8787,6 +8812,7 @@ grantsAbilityWhere p m = case m of
   Modification.AssignCombatDamageAs {} -> False
   Modification.Intensify _ -> False
   Modification.LoyaltyIsToughness -> False
+  Modification.NotesExiled -> False
   Modification.LethalDamage _ -> False
   Modification.Goaded _ -> False
 

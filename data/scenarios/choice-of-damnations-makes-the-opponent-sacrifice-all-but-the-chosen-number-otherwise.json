@@ -172,10 +172,8 @@
       "player": "bob",
       "do": {
         "Answer": {
-          "prompt": "ChooseAnyNumberOfPermanents",
-          "with": [
-            "$b2"
-          ]
+          "prompt": "ChoosePermanent",
+          "with": "$b2"
         }
       }
     },

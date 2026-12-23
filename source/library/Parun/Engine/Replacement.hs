@@ -4316,7 +4316,7 @@ applyEntryOption source oid option gs =
 -- decline-to-copy clause.
 applyCopyExceptions :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card)] -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 applyCopyExceptions this own exceptions snapshot =
-  let excepted = Projection.withCopyExceptions this own exceptions
+  let excepted copied = Projection.withCopyExceptions this own (Projection.applicableCopyExceptions copied exceptions) copied
    in (excepted snapshot) {PC.flipped = fmap excepted (PC.flipped snapshot)}
 
 -- CR 707.5 / 614.12a: the objects an entering copy may choose. Members of the
@@ -5031,10 +5031,10 @@ liveDestination gs oid
 -- None is CR 614.9's "the effect does nothing", which Parun.Engine.Event.Core.apply
 -- turns into the event handed back unchanged -- the same answer a baked
 -- destination that left the battlefield gets, and for the same sentence.
--- SEVERAL is that answer too, and no card in the pool reaches it: the pool's one
--- printed destination is Filter.IsHostOfSource (Pariah), which names at most one
--- permanent. Nothing in the type stops a card describing several, so this is the
--- answer the rule leaves for that shape -- it redirects to "another battle,
+-- SEVERAL is that answer too, and no card in the pool reaches it: the pool's
+-- printed destinations are Filter.IsHostOfSource (Pariah) and Filter.IsSource
+-- (Palisade Giant), and each names at most one permanent. Nothing in the type
+-- stops a card describing several, so this is the answer the rule leaves for that shape -- it redirects to "another battle,
 -- creature, planeswalker, or player" and never to a set.
 --
 -- The battlefield rather than every object, because that is where CR 614.9's

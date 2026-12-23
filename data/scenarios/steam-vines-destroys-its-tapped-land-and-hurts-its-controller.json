@@ -123,8 +123,8 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.8, 608.2d whole card: when Steam Vines' land becomes tapped it is destroyed and deals 1 damage to that land's controller, who may attach it to a land of their choice",
-  "note": "Three seats, so the land's controller, the Aura's controller and the land's new controller all differ: alice's Steam Vines on bob's Forest hits bob for 1 and goes to carol's Swamp by his choice; carol then declines and takes 1 as it dies with her Swamp.",
+  "description": "CR 701.8, 608.2d whole card: when Steam Vines' land becomes tapped it is destroyed and deals 1 damage to that land's controller, who attaches it to a land of their choice",
+  "note": "Three seats, so the land's controller, the Aura's controller and the land's new controller all differ: alice's Steam Vines on bob's Forest hits bob for 1 and goes to carol's Swamp by his choice; carol then takes 1 as her Swamp dies, and moves it to alice's Mountain. Neither is asked whether to move it.",
   "timeline": [
     {
       "do": {
@@ -138,14 +138,6 @@
     },
     {
       "do": "Pass",
-      "player": "bob",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "ChooseOptional": "Exercises"
-      },
       "player": "bob",
       "step": "PrecombatMain",
       "turn": 1
@@ -238,7 +230,10 @@
     },
     {
       "do": {
-        "ChooseOptional": "Declines"
+        "Answer": {
+          "prompt": "ChoosePermanent",
+          "with": "$mountain"
+        }
       },
       "player": "carol",
       "step": "PrecombatMain",
@@ -259,11 +254,10 @@
     },
     {
       "check": {
-        "Count": {
-          "card": "Steam Vines",
-          "count": 1,
-          "player": "alice",
-          "zone": "Graveyard"
+        "View": {
+          "is": "$mountain",
+          "object": "$vines",
+          "of": "AttachedTo"
         }
       },
       "player": "carol",

@@ -5359,7 +5359,7 @@ drawsFromBottom pid gs = Foldable.any ((== PlayerEffect.DrawsFromBottom) . snd) 
 -- more times this turn? Read for Draw at 1 by prohibitsDrawing, rule 121.2b's
 -- individual draw, and at the number offered by
 -- Parun.Engine.Resolve.Common.effectIsImpossible, the choice the same rule
--- withholds, and at a cost's draws by Parun.Engine.Cost.jointlyPayableGiven;
+-- withholds, and at a cost's draws by Parun.Engine.Cost.jointlyPayable;
 -- for Venture at 1 by Parun.Engine.Dungeon.venture. Per player: CR 810 shares
 -- life totals and poison, not draws or ventures.
 --
@@ -5930,8 +5930,12 @@ targetingRestrictions =
 -- CR 115 / 101.2: may a spell or ability of `kind`, whose projection is
 -- `aimerView`, NOT target `candidate`, which `pid` controls, under `pid`'s
 -- targetingRestrictions? The aimers are matched against the aiming object's
--- view as Parun.Engine.TargetRestriction.stops matches Karplusan Strider's, and
--- both filters' "you" is `pid`.
+-- view as Parun.Engine.TargetRestriction.stops matches Karplusan Strider's. Both
+-- filters' "you" is the effect's controller (CR 109.5, RowSource.controller),
+-- `pid` only where the row has none: Vines of Vastwood on an opponent's creature
+-- stops the caster's opponents, which
+-- data/scenarios/vines-of-vastwood-on-an-opponents-creature-stops-its-controller-and-not-the-caster.json
+-- proves.
 --
 -- Read live at every target choice and every CR 608.2b recheck, so a creature
 -- `pid` gains control of after Autumn's Veil resolved is covered (CR 611.2c:
@@ -5940,9 +5944,10 @@ forbidsTargeting :: [(RowSource.RowSource, TargetRestriction.TargetRestriction (
 forbidsTargeting restrictions pid kind aimerView candidate gs =
   Foldable.any
     ( \(source, r) ->
-        TargetRestriction.kind r == kind
-          && matchesObjectFor pid source (TargetRestriction.affected r) candidate gs
-          && Filter.matches (contextFor (Just pid) source gs) aimerView (TargetRestriction.aimers r)
+        let you = Maybe.fromMaybe pid (RowSource.controller source)
+         in TargetRestriction.kind r == kind
+              && matchesObjectFor you source (TargetRestriction.affected r) candidate gs
+              && Filter.matches (contextFor (Just you) source gs) aimerView (TargetRestriction.aimers r)
     )
     restrictions
 

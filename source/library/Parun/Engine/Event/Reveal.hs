@@ -16,12 +16,14 @@ import qualified Parun.Engine.Conspiracy as Conspiracy
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Event.Carry as Carry
 import qualified Parun.Engine.Event.Record as Record
+import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Visibility as Visibility
+import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.DrawReveal as DrawReveal
 import qualified Parun.Types.DrawnUnder as DrawnUnder
 import qualified Parun.Types.Face as Face
@@ -29,6 +31,7 @@ import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.HandSight as HandSight
 import qualified Parun.Types.KeptDrawUnrevealed as KeptDrawUnrevealed
 import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.Object as Object
@@ -46,6 +49,7 @@ import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.ShownComponent as ShownComponent
 import qualified Parun.Types.SideDeck as SideDeck
+import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.Visibility as Visibility.Type
 import qualified Parun.Types.WhichTurn as WhichTurn
@@ -189,9 +193,10 @@ remint oid gs = case Game.lookupObject oid gs of
 -- reveals it now -- is re-minted where it lies (remint), so it is a new object
 -- once revealed again; then each library's revealed top is recorded
 -- (Visibility.revealedTop), and each top card any seat sees, a look's audience
--- included, is exposed (CR 701.24a, forgetShown). Settled at CR 117.5 and after each instruction
--- (Parun.Engine.Resolve.Effect.applyEffectWith), so a run that ends and
--- resumes within one resolution is seen.
+-- included, is exposed (CR 701.24a, forgetShown), and each card seen in
+-- another player's hand noted (noteHandSights). Settled at CR 117.5 and after
+-- each instruction (Parun.Engine.Resolve.Effect.applyEffectWith), so a run that
+-- ends and resumes within one resolution is seen.
 --
 -- data/scenarios/conspicuous-snoop-a-goblin-back-on-top-after-another-card-is-a-new-object.json
 -- proves a run that ends under another card,
@@ -199,8 +204,8 @@ remint oid gs = case Game.lookupObject oid gs of
 -- one that ends and resumes within one resolution, and
 -- data/scenarios/conspicuous-snoop-a-goblin-shuffled-back-on-top-is-a-new-object.json
 -- one that a shuffle ends (forgetShown).
-settleRevealedTops :: GameState.GameState -> GameState.GameState
-settleRevealedTops gs =
+settleShown :: GameState.GameState -> GameState.GameState
+settleShown gs =
   let printed = PlayerEffect.printedRows gs
       now =
         Map.fromList
@@ -219,7 +224,25 @@ settleRevealedTops gs =
         Just top <- [Game.shownTop pid reminted]
         Monad.guard (Foldable.any (\seat -> Visibility.seesGiven printedReminted seat top reminted == Visibility.Type.Visible) seated)
         pure top
-   in (Foldable.foldl' (flip Record.expose) reminted seen) {GameState.revealedTops = now}
+   in noteHandSights printedReminted (Foldable.foldl' (flip Record.expose) reminted seen) {GameState.revealedTops = now}
+
+-- CR 400.2: each card another player sees in a hand now (Visibility.handsShown),
+-- as it is now, and the earlier sights of the cards still in one
+-- (Snapshots.handSights). Over printedRows taken of this same `gs`.
+noteHandSights :: [PlayerEffect.PrintedRow] -> GameState.GameState -> GameState.GameState
+noteHandSights printed gs =
+  let snapshots = GameState.snapshots gs
+      earlier = Snapshots.handSights snapshots
+      shown = Visibility.handsShown printed gs
+      -- Without its own sights or filed boards, which the lazy characteristics
+      -- would otherwise keep, each settle's in the next's.
+      board = Trigger.withoutFiledBoards gs {GameState.snapshots = snapshots {Snapshots.handSights = Map.empty}}
+      sightOf oid = HandSight.MkHandSight (Bookkeeping.nextEventGroup (GameState.bookkeeping gs)) (Projection.project oid board)
+      latest = Map.mapWithKey (\oid -> let sight = sightOf oid in Map.fromSet (const sight)) shown
+      held = Map.filterWithKey (\oid _ -> Game.zoneOf oid gs == Just Zone.Hand) earlier
+   in if Map.null earlier && Map.null shown
+        then gs
+        else gs {GameState.snapshots = snapshots {Snapshots.handSights = Map.unionWith Map.union latest held}}
 
 -- forgetShown over every card an instruction reordered, in the order given.
 forgetAllShown :: (Foldable t) => t ObjectId.ObjectId -> GameState.GameState -> GameState.GameState

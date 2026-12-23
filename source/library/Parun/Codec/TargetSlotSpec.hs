@@ -10,6 +10,7 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.DivisionBound as DivisionBound
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -130,6 +131,13 @@ spec s = Spec.describe s "Parun.Codec.TargetSlot" $ do
       TargetSlot.codec
       ((TargetSlot.required Pool.Creatures Nothing) {TargetSlot.count = SlotCount.Printed (TargetCount.MkTargetCount 1 (Just 3)), TargetSlot.divided = Just (Quantity.Literal 4)})
       " {\"pool\":{\"type\":\"Creatures\"},\"count\":{\"type\":\"Printed\",\"value\":{\"least\":1,\"most\":3}},\"divided\":{\"type\":\"Literal\",\"value\":4}} "
+  -- CR 601.2d's division of up to a total (Lathiel, the Bounteous Dawn).
+  Spec.it s "a spec dividing up to its total" $
+    Common.assertCodec
+      s
+      TargetSlot.codec
+      ((TargetSlot.anyNumber Pool.Creatures Nothing) {TargetSlot.divided = Just (Quantity.Literal 4), TargetSlot.dividedBound = DivisionBound.UpTo})
+      " {\"pool\":{\"type\":\"Creatures\"},\"count\":{\"type\":\"Printed\",\"value\":{\"least\":0}},\"divided\":{\"type\":\"Literal\",\"value\":4},\"dividedBound\":\"UpTo\"} "
   -- CR 601.2c's capped total: the one case that spends the total key (Fire
   -- Lord Sozin).
   Spec.it s "a total spec" $

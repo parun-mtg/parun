@@ -451,16 +451,20 @@ described face =
 -- a count of the announced targets less one with no condition.
 selfCost :: CostReduction.CostReduction -> [Text.Text]
 selfCost reduction = case reduction of
-  CostReduction.MkCostReduction amount [] (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.BoundCount _) (Quantity.Literal (-1))))) Nothing Nothing False direction ->
+  CostReduction.MkCostReduction amount [] (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.BoundCount _) (Quantity.Literal (-1))))) Nothing Nothing False direction -> do
+    word <- case direction of
+      CostDirection.More -> [Text.pack " more"]
+      CostDirection.Less -> [Text.pack " less"]
+      CostDirection.InsteadOfTax -> []
     let plain =
           Prose.sentence
             ( Text.pack "this spell costs "
                 <> Cost.manaCost amount
-                <> Text.pack (case direction of CostDirection.More -> " more"; CostDirection.Less -> " less")
+                <> word
                 <> Text.pack " to cast for each target beyond the first"
             )
-     in -- Free: printed under the strive ability word (CR 207.2c), Aerial Formation.
-        [plain, Text.pack "Strive \8212 " <> plain]
+    -- Free: printed under the strive ability word (CR 207.2c), Aerial Formation.
+    [plain, Text.pack "Strive \8212 " <> plain]
   _ -> []
 
 -- | For each constructor that only abilities with no wording hold (read off

@@ -30,47 +30,8 @@
               {
                 "effects": [
                   {
-                    "type": "DealDamage",
+                    "type": "BindAmount",
                     "value": {
-                      "parts": [
-                        {
-                          "quantity": {
-                            "type": "Count",
-                            "value": {
-                              "aggregation": {
-                                "type": "Members"
-                              },
-                              "filter": {
-                                "type": "HasKeywordFamily",
-                                "value": "Cycling"
-                              },
-                              "scope": {
-                                "type": "InZone",
-                                "value": {
-                                  "player": {
-                                    "type": "Relative",
-                                    "value": "You"
-                                  },
-                                  "zone": "Graveyard"
-                                }
-                              }
-                            }
-                          },
-                          "ref": {
-                            "type": "InSlot",
-                            "value": "target"
-                          }
-                        }
-                      ]
-                    }
-                  },
-                  {
-                    "type": "GainLife",
-                    "value": {
-                      "player": {
-                        "type": "Relative",
-                        "value": "You"
-                      },
                       "quantity": {
                         "type": "Count",
                         "value": {
@@ -92,6 +53,37 @@
                             }
                           }
                         }
+                      },
+                      "slot": "cyclers"
+                    }
+                  },
+                  {
+                    "type": "DealDamage",
+                    "value": {
+                      "parts": [
+                        {
+                          "quantity": {
+                            "type": "InSlot",
+                            "value": "cyclers"
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "target"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "type": "GainLife",
+                    "value": {
+                      "player": {
+                        "type": "Relative",
+                        "value": "You"
+                      },
+                      "quantity": {
+                        "type": "InSlot",
+                        "value": "cyclers"
                       }
                     }
                   }

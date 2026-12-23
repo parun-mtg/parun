@@ -79,13 +79,9 @@
       "triggeredAbilities": [
         {
           "condition": {
-            "type": "Leaves",
+            "type": "PutIntoZone",
             "value": {
-              "destinations": [
-                {
-                  "zone": "Graveyard"
-                }
-              ]
+              "to": "Graveyard"
             }
           },
           "modal": {
@@ -99,7 +95,7 @@
                         "value": {
                           "ref": {
                             "type": "InSlot",
-                            "value": "became"
+                            "value": "self"
                           }
                         }
                       }

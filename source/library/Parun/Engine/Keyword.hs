@@ -2891,9 +2891,9 @@ numberOf keyword = case keyword of
 -- | CR 702.1: whether a card lending its activated abilities, and its
 -- triggered ones where `triggered`, lends an ability of this keyword. One
 -- that functions only in a hand or a graveyard counts (CR 113.6), though
--- nothing is minted for it. Unproven: no Filter in data/cards/ names such a
--- keyword (`jq` over HasKeyword and HasKeywordFamily, 2026-11-13); "creature
--- with cycling" would.
+-- nothing is minted for it: the scenario
+-- abandoned-sarcophagus-exiles-koh-the-face-stealer-with-borrowed-cycling proves
+-- it for a hand.
 lends :: Bool -> Keyword.Keyword -> Natural.Type.Natural -> Bool
 lends triggered keyword count =
   let expansion = expansionOf keyword
@@ -5783,8 +5783,11 @@ timesPaid designator paid =
 
 -- | What an effect making an object lose `lost` leaves of `keyword` (CR
 -- 113.10b, 613.1f), Nothing where it takes the whole of it: the keyword itself,
--- and with banding every "bands with other" (CR 702.22b). data/scenarios'
--- Synthetic Unbanding Ouphe scenario proves the second.
+-- with banding every "bands with other" (CR 702.22b), and with a landwalk every
+-- kind of it
+-- (docs/decisions/whether-losing-or-ignoring-a-landwalk-reaches-its-snow-kind.md).
+-- data/scenarios' Synthetic Unbanding Ouphe scenario proves the second, and
+-- urborg-takes-snow-swampwalk-with-swampwalk the third.
 --
 -- Protection goes by its quality alone: what an instance spares is no part of
 -- the quality (CR 702.16n), and one from several qualities is several abilities,
@@ -5797,8 +5800,31 @@ leftAfterLosing lost keyword = case (lost, keyword) of
       (\quality -> Keyword.Protection protection {Protection.quality = quality})
       (withoutQualities (separateQualities (Protection.quality gone)) (Protection.quality protection))
   (Keyword.Banding, _) | familyOf keyword == Just KeywordFamily.BandsWithOther -> Nothing
+  (Keyword.Landwalk gone, Keyword.Landwalk criterion) | landwalkIsKindOf gone criterion -> Nothing
   _ | keyword == lost -> Nothing
   _ -> Just keyword
+
+-- | Is a landwalk with criterion `has` a kind of the one with criterion
+-- `named` (CR 702.14a)? Snow islandwalk is islandwalk (Merfolk Assassin's
+-- ruling, 2006-10-15), its criterion asking all that islandwalk's asks and
+-- more; islandwalk is not snow islandwalk.
+landwalkIsKindOf :: Filter.Filter Keyword.Keyword -> Filter.Filter Keyword.Keyword -> Bool
+landwalkIsKindOf named has =
+  let clauses criterion = case criterion of
+        Filter.And criteria -> Foldable.concatMap clauses criteria
+        _ -> [criterion]
+   in Foldable.all (\clause -> Foldable.elem clause (clauses has)) (clauses named)
+
+-- | Does an object with these keywords have `wanted`? Membership, and for a
+-- landwalk any kind of it (landwalkIsKindOf).
+hasAmong :: Keyword.Keyword -> Map.Map Keyword.Keyword a -> Bool
+hasAmong wanted held = case wanted of
+  Keyword.Landwalk named ->
+    let isKind keyword = case keyword of
+          Keyword.Landwalk criterion -> landwalkIsKindOf named criterion
+          _ -> False
+     in Foldable.any isKind (Map.keys held)
+  _ -> Map.member wanted held
 
 -- CR 702.16h / 702.16i: the qualities a protection quality is shorthand for,
 -- each a separate ability's.
@@ -6891,13 +6917,14 @@ bushidoHalf condition n =
 -- ("the tapped creature"), bound at the arming to the creature the cost tapped.
 -- CR 611.2d freezes it as the ability resolves, so a creature that has since
 -- changed power still pumps by what it is worth then rather than at declaration.
+-- A power below zero adds zero (CR 107.1b).
 enlistReflexive :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 enlistReflexive =
   let effect =
         Effect.ModifyTarget
           ( ModifyTarget.MkModifyTarget
               Duration.UntilEndOfTurn
-              (Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot Binding.tappedPermanent (Quantity.Measure Measure.Power))) (Quantity.Literal 0)))
+              (Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (Quantity.Arithmetic (Arithmetic.NonNegative (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot Binding.tappedPermanent (Quantity.Measure Measure.Power))))) (Quantity.Literal 0)))
               (ObjectRef.EachMatching Filter.IsSource)
               Nothing
           )

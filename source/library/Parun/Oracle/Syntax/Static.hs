@@ -44,6 +44,7 @@ import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 import qualified Parun.Types.Audience as Audience
 import qualified Parun.Types.BlockPermission as BlockPermission
 import qualified Parun.Types.BlockRequirement as BlockRequirement
+import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.CandidateScope as CandidateScope
 import qualified Parun.Types.CantAttackPlayer as CantAttackPlayer
 import qualified Parun.Types.CantBeBlockedBy as CantBeBlockedBy
@@ -610,8 +611,8 @@ part number =
           Effect.only (rule (Grammar.embed (BlocksMore . Just . Quantity.Literal) (\r -> case r of BlocksMore (Just (Quantity.Literal n)) -> Just n; _ -> Nothing) (Grammar.before "can block an additional " (Grammar.after Number.several " creatures each combat")))),
           stated "can block any number of creatures" (BlocksMore Nothing),
           stated ("can attack as though " <> it <> " didn't have defender") (Waived RuleWaiver.Defender),
-          stated "can block creatures with shadow as though they didn't have shadow" (Waived RuleWaiver.ShadowEvasion),
-          stated ("can block creatures with shadow as though " <> it <> " had shadow") (Waived RuleWaiver.ShadowEvasion),
+          stated "can block creatures with shadow as though they didn't have shadow" (Waived (RuleWaiver.ShadowEvasion BlockRole.Attacker)),
+          stated ("can block creatures with shadow as though " <> it <> " had shadow") (Waived (RuleWaiver.ShadowEvasion BlockRole.Blocker)),
           Effect.only (rule (Grammar.before (stays <> " untap during ") (Grammar.choice [Grammar.exactly "your untap step" (StaysTapped Yours), Grammar.exactly their (StaysTapped Controllers)])))
         ]
 
@@ -710,7 +711,7 @@ entering =
       failing = Grammar.partial (\c -> Just (tapped, Just c)) (\(r, c) -> Monad.guard (r == tapped) *> c)
       provided :: Grammar a -> Grammar (a, Maybe Condition.Type.Condition)
       provided g = Grammar.partial (\(r, c) -> Just (r, Just c)) (\(r, c) -> fmap ((,) r) c) (Grammar.both g (Grammar.before " if " Condition.condition))
-      with = Grammar.before "with " (Count.defining laden)
+      with = Grammar.before "with " (Count.defining (const id) (const Nothing) laden)
       -- "That player", after "as ~ enters, choose an opponent".
       named g =
         let known s = if Set.member Scope.Player (Scope.choices s) then s {Scope.whom = Just Reference.chosenPlayer} else s

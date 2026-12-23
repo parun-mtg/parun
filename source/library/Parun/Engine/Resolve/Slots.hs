@@ -611,6 +611,8 @@ playerRefSlots ref = case ref of
   PlayerRef.PlayerHostOfBound slot -> Map.singleton slot SlotArity.One
   -- Read at arity one for that arm's reason.
   PlayerRef.AttackedByBound _ slot -> Map.singleton slot SlotArity.One
+  -- Read at arity one: CR 508.5a determines it for one attacking creature.
+  PlayerRef.DefendingPlayerOfBound slot -> Map.singleton slot SlotArity.One
   -- Read at arity one for that arm's reason: a slot naming several objects names
   -- no one chooser.
   PlayerRef.ChosenPlayerOfBound slot _ -> Map.singleton slot SlotArity.One
@@ -1715,10 +1717,10 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- is a READ: the instruction's own Quantity may name a slot an earlier effect
   -- of this same resolution bound, CR 608.2c following the list in written order.
   --
-  -- A SHAPE CORRECTION, not a tested behaviour: every modifier in data/cards/ is
-  -- a Count naming no slot (Diviner's Portent) and every count is a Literal
-  -- (Valiant Endeavor), so leaving this Map.empty leaves the suite green. A card whose roll added "the number of cards you drew this
-  -- way" would refute that. The same holds of the two arms below.
+  -- A SHAPE CORRECTION, not a tested behaviour: Neverwinter Hydra's count reads X
+  -- and Gale's Redirection's modifier the exiled spell, but leaving this
+  -- Map.empty leaves those cards' scenarios green. The same holds of the two arms
+  -- below.
   Effect.RollDie rollDie -> quantitySlots (RollDie.count rollDie) <> maybe Map.empty quantitySlots (RollDie.modifier rollDie)
   -- And a DEFINITION too, on top of the slots the coin count reads.
   Effect.FlipCoin flipCoin -> case FlipCoin.count flipCoin of
@@ -3478,12 +3480,22 @@ battlefieldMatching legal resolving controller source gs filter_ =
         Just pid -> Maybe.fromMaybe last_ (List.elemIndex pid order)
    in List.sortOn (\oid -> (seat oid, oid)) matching
 
--- CR 508.1b / 608.2h: what each creature the slot holds is attacking, read live,
--- or off CR 608.2h's record for one that has left (Game.attackTargetWithLastKnown).
--- A creature attacking nothing (CR 506.4c) names nothing.
-attackedBy :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> SlotName.SlotName -> [AttackTarget.AttackTarget]
+-- CR 508.1b / 608.2h: the player or planeswalker each creature the slot holds
+-- is attacking, read live, or off CR 608.2h's record for one that has left
+-- (Game.attackTargetWithLastKnown). A creature attacking a battle, or nothing
+-- (CR 506.4c), names nothing: Raid Bombardment's ruling (2023-09-01). A
+-- permanent answers by its card types now, not by the announcement, since CR
+-- 506.4e keeps one that is or was both a planeswalker and a battle attacked;
+-- proved by the scenario
+-- planeswalker-combat/cr-506-4e-raid-bombardment-damages-a-planeswalker-attacked-as-a-battle.
+attackedBy :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> SlotName.SlotName -> [Recipient.Recipient]
 attackedBy legal resolving controller source gs slot =
-  ListUtils.nubOrd (Maybe.mapMaybe (\x -> Game.attackTargetWithLastKnown x gs) (objectRefObjects legal resolving controller source gs (ObjectRef.InSlot slot)))
+  let planeswalker oid = if Projection.isPlaneswalkerOf oid gs then Just (Recipient.ToPlaneswalker oid) else Nothing
+      attacked target = case target of
+        AttackTarget.OfPlayer pid -> Just (Recipient.ToPlayer pid)
+        AttackTarget.OfPlaneswalker oid -> planeswalker oid
+        AttackTarget.OfBattle oid -> planeswalker oid
+   in ListUtils.nubOrd (Maybe.mapMaybe (\x -> attacked =<< Game.attackTargetWithLastKnown x gs) (objectRefObjects legal resolving controller source gs (ObjectRef.InSlot slot)))
 
 -- The objects an ObjectRef names DURING a resolution, for every arm whose answer
 -- is a READ. The arms that are a CR 608.2d QUESTION answer [] here and are
@@ -3560,14 +3572,9 @@ objectRefObjects legal resolving controller source gs ref = case ref of
                 buried arrival = Game.zoneOf arrival gs == Just Zone.Graveyard && Filter.matches context (viewOf arrival) filter_
              in Foldable.concatMap (\oid -> filter buried (Game.arrivalsOf WhichTurn.ThisTurn oid gs)) (Set.toList (foldMap departedWith hosts))
           _ -> filter (\x -> Set.member x attached) (battlefieldMatching legal resolving controller source gs filter_)
-  -- The attacked planeswalkers and battles; an attacked player is no object, so
-  -- only objectRefRecipients names one.
-  ObjectRef.AttackedBy slot ->
-    let attackedObject target = case target of
-          AttackTarget.OfPlayer _ -> Nothing
-          AttackTarget.OfPlaneswalker oid -> Just oid
-          AttackTarget.OfBattle oid -> Just oid
-     in Maybe.mapMaybe attackedObject (attackedBy legal resolving controller source gs slot)
+  -- The attacked planeswalkers; an attacked player is no object, so only
+  -- objectRefRecipients names one.
+  ObjectRef.AttackedBy slot -> Maybe.mapMaybe Recipient.objectOf (attackedBy legal resolving controller source gs slot)
   -- CR 608.2h: the host each object the slot holds has now, or had as it last
   -- existed (Game.hostAsLastExisted), by the id it had then. A host that has
   -- since moved is a new object (CR 400.7), so an opcode over that id acts on
@@ -4260,6 +4267,26 @@ clauseSlots clause =
       -- nothing, so a read reported nowhere else dangles here.
       maybe Map.empty conditionSlots (Clause.condition clause)
     ]
+
+-- Every slot a mode reads but those holding a number an earlier instruction of
+-- the same clause worked out (workedOutSlots): what it is told. A clause's
+-- instructions are followed together or not at all, in order (CR 608.2c), so
+-- the earlier one has run.
+outsideSlots :: Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set SlotName.SlotName
+outsideSlots mode =
+  let instruction (inside, outside) effect = (Set.union inside (workedOutSlots effect), Set.union outside (Set.difference (Map.keysSet (slotsOf effect)) inside))
+      ofClause clause = Set.union (Map.keysSet (clauseSlots clause {Clause.effects = mempty})) (snd (Foldable.foldl' instruction (Set.empty, Set.empty) (Clause.effects clause)))
+   in Set.union
+        (Foldable.foldMap ofClause (Mode.clauses mode))
+        (Foldable.foldMap (Map.keysSet . targetSlotSlots) (Mode.targetSlots mode))
+
+-- The slots an instruction binds that hold a number worked out off the board
+-- and nothing it did. Every other effect answers none, the safe direction: a
+-- batch reading what it binds is still asked about (Engine.orderInert).
+workedOutSlots :: Effect.Effect card ability -> Set.Set SlotName.SlotName
+workedOutSlots effect = case effect of
+  Effect.BindAmount payload -> Set.singleton (BindAmount.slot payload)
+  _ -> Set.empty
 
 -- Every slot a CR 118.12 gate reads, wherever it rides (a clause, or a CR
 -- 608.2f loop's ForEach.payGate). Its payer; its "for each" multiplier

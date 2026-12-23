@@ -41,12 +41,8 @@
                   {
                     "effects": [
                       {
-                        "type": "LoseLife",
+                        "type": "BindAmount",
                         "value": {
-                          "player": {
-                            "type": "Relative",
-                            "value": "Opponent"
-                          },
                           "quantity": {
                             "type": "Count",
                             "value": {
@@ -80,6 +76,20 @@
                                 }
                               }
                             }
+                          },
+                          "slot": "shrines"
+                        }
+                      },
+                      {
+                        "type": "LoseLife",
+                        "value": {
+                          "player": {
+                            "type": "Relative",
+                            "value": "Opponent"
+                          },
+                          "quantity": {
+                            "type": "InSlot",
+                            "value": "shrines"
                           }
                         }
                       },
@@ -91,38 +101,8 @@
                             "value": "You"
                           },
                           "quantity": {
-                            "type": "Count",
-                            "value": {
-                              "aggregation": {
-                                "type": "Members"
-                              },
-                              "filter": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "HasSubtype",
-                                    "value": "Shrine"
-                                  },
-                                  {
-                                    "type": "HeldBy",
-                                    "value": {
-                                      "holder": "Controller",
-                                      "relation": "You"
-                                    }
-                                  }
-                                ]
-                              },
-                              "scope": {
-                                "type": "InZone",
-                                "value": {
-                                  "player": {
-                                    "type": "Relative",
-                                    "value": "AnyPlayer"
-                                  },
-                                  "zone": "Battlefield"
-                                }
-                              }
-                            }
+                            "type": "InSlot",
+                            "value": "shrines"
                           }
                         }
                       }

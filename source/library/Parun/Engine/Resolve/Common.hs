@@ -1688,13 +1688,8 @@ objectRefRecipients legal resolving controller source gs ref =
         ObjectRef.AttachedToBound _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
         ObjectRef.HostOfBound _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
         -- CR 120.3a: the attacked player is a damage recipient, and the attacked
-        -- permanent is named by its own CR 115.4 tag, as Damage.combatRecipient names it.
-        ObjectRef.AttackedBy slot ->
-          let attacked target = case target of
-                AttackTarget.OfPlayer pid -> Recipient.ToPlayer pid
-                AttackTarget.OfPlaneswalker oid -> Recipient.ToPlaneswalker oid
-                AttackTarget.OfBattle oid -> Recipient.ToBattle oid
-           in filter (Foldable.all reached . Recipient.playerOf) (fmap attacked (Slots.attackedBy legal resolving controller source gs slot))
+        -- planeswalker is named by its own CR 115.4 tag, as Damage.combatRecipient names it.
+        ObjectRef.AttackedBy slot -> filter (Foldable.all reached . Recipient.playerOf) (Slots.attackedBy legal resolving controller source gs slot)
         -- CR 120.1 / 608.2h: the latest of this turn's damage to the resolving
         -- controller whose source the Filter admits as it dealt the damage
         -- (Filter.dealtByView), and who controlled that source then: a spell's last
@@ -2002,7 +1997,7 @@ preventionRider chosen controller source kind obligation riderEffects =
 -- source it watches. Nothing on a side means EVERY recipient or every source,
 -- which is DamagePattern's own reading of the field. Dovin, Hand of Control's
 -- "-1: prevent all damage that would be dealt to and dealt BY target permanent"
--- is one row of each, so no row today names both -- nothing here forbids one.
+-- is one row of each; Circle of Protection: Red's one row names both.
 --
 -- The source half carries both halves of CR 615.9 -- the printed properties and
 -- the id -- so a row cannot be given an id without the recheck that goes with
@@ -2014,11 +2009,10 @@ preventionRider chosen controller source kind obligation riderEffects =
 -- written on the card and asking nobody to choose (Scarecrow's "by creatures
 -- with flying"). It reaches the same DamagePattern field as the pair's filter
 -- above, so a caller writing both gets their conjunction; `And []` on either
--- side drops out rather than nesting. No card in data/cards/ writes both.
--- Effect.PreventAllDamage and Effect.RedirectDamage (Kjeldoran Royal Guard's
--- "by unblocked creatures") pass a non-trivial one; no card in data/cards/
--- pairs CR 609.7b's properties with CR 615.7's countdown or CR 615.8's single
--- instance (Circle of Solace would), so those two opcodes carry no such field.
+-- side drops out rather than nesting. Desperate Gambit writes both. All four
+-- opcodes carry the field: Kjeldoran Royal Guard's "by unblocked creatures" is a
+-- redirection's, Circle of Solace's chosen type CR 615.8's single instance's and
+-- Torrent of Lava's "by Torrent of Lava" CR 615.7's countdown's.
 --
 -- `resolving` is the object resolving, which picks the acquisition the duration
 -- reads its source's choices under (Expiry.arm, Game.readingAcquisition).
@@ -3133,7 +3127,8 @@ onStackKind resolving gs = if Game.zoneOf resolving gs == Just Zone.Stack then G
 -- cards, so an arrival cannot be confused with a card already in exile (CR
 -- 400.7). The INNERMOST filing wins, which is what insertWith keeps, since
 -- applyEffectWith recurses. Then RESTRICTED to what is still in exile, so the
--- map cannot grow over a game.
+-- map cannot grow over a game, but for the rows of a source that counts every
+-- card it has exiled (LinkReaders.countsOwnExiles).
 --
 -- What insertWith ALSO keeps is CR 614.14's link, which Parun.Engine.Event's
 -- EntryRewrite.ExileFromGraveyard arm files as the entry replacement applies --
@@ -3165,7 +3160,8 @@ recordExiledWith :: ExileLink.ExileLink -> Set.Set ObjectId.ObjectId -> GameStat
 recordExiledWith link before gs =
   let arrived = Set.difference (GameState.exile gs) before
       file oid = Map.insertWith (\_ inner -> inner) oid link
-      filed = gs {GameState.exiledWith = Map.restrictKeys (Foldable.foldr file (GameState.exiledWith gs) arrived) (GameState.exile gs)}
+      kept oid row = Set.member oid (GameState.exile gs) || LinkReaders.countsOwnExiles gs (ExileLink.source row)
+      filed = gs {GameState.exiledWith = Map.filterWithKey kept (Foldable.foldr file (GameState.exiledWith gs) arrived)}
    in if Set.null (Set.difference arrived (Map.keysSet (GameState.exiledWith gs)))
         then filed
         else Expiry.sweep (Expiry.ExiledWith (ExileLink.source link) (ExileLink.controller link)) filed

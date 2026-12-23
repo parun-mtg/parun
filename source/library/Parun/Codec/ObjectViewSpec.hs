@@ -17,6 +17,7 @@ import qualified Parun.Types.AbilityView as AbilityView
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.ClassLevel as ClassLevel
+import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
@@ -114,7 +115,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectView" $ do
   Spec.it s "CR 607.2a a card exiled with a permanent" $
     Common.assertCodec s ObjectView.codec hidden {ObjectView.links = Seq.singleton (ObjectLink.ExiledWith (ObjectId.MkObjectId 3))} (Common.withMembers hiddenJson "\"links\":[{\"type\":\"ExiledWith\",\"value\":3}]")
   Spec.it s "CR 903.8 a commander's tax" $
-    Common.assertCodec s ObjectView.codec hidden {ObjectView.commanderTax = 4} (Common.withMembers hiddenJson "\"commanderTax\":4")
+    Common.assertCodec s ObjectView.codec hidden {ObjectView.commanderTax = Just (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 4])) [])} (Common.withMembers hiddenJson "\"commanderTax\":{\"mana\":[{\"type\":\"Generic\",\"value\":4}]}")
   Spec.it s "has a schema" $ Common.assertHasSchema s ObjectView.codec
 
 -- Tapped and damaged, so neither status key encodes a default.
@@ -156,7 +157,7 @@ hidden =
       ObjectView.chosenNumber = Map.empty,
       ObjectView.chosenNumberBy = Map.empty,
       ObjectView.chosenObjects = Map.empty,
-      ObjectView.commanderTax = 0
+      ObjectView.commanderTax = Nothing
     }
 
 hiddenJson :: String

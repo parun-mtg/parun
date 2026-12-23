@@ -72,7 +72,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 509.1b: with no artifact land under the defending player's control Tanglewalker restricts no block",
+  "description": "CR 509.1b: with no artifact land under the defending player's control Tanglewalker's restriction does nothing",
   "note": "The same board with a basic Swamp instead of Seat of the Synod: bob blocks Hill Giant with Grizzly Bears.",
   "timeline": [
     {

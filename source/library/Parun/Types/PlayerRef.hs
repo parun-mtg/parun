@@ -180,6 +180,10 @@ data PlayerRef
     -- or was as it left (Nothing, Capricopian), or attacked in a window (Angel of Destiny's "this turn",
     -- Territorial Hellkite's "your last combat", CR 109.5's "you").
     AttackedByBound (Maybe AttackedDuring.AttackedDuring) SlotName.SlotName
+  | -- | CR 508.5: the defending player for the creature a slot names, attacking or
+    -- removed from combat: the attacked player, planeswalker's controller or
+    -- battle's protector (Mercadia's Downfall).
+    DefendingPlayerOfBound SlotName.SlotName
   | -- | HolderOfBound's BAKED half, and runtime-only: the controller or owner of
     -- one particular object, read at each check (CR 611.2b, 108.3, 108.4).
     -- Written by Parun.Engine.Quantity.bakePlayerRef; no card may write it.

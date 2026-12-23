@@ -92,7 +92,7 @@
                                 },
                                 "riders": {
                                   "attacking": {
-                                    "type": "UnderPlayer",
+                                    "type": "ThatPlayer",
                                     "value": "opponent"
                                   },
                                   "tapped": "Tapped"

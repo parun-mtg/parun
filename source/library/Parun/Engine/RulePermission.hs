@@ -68,8 +68,9 @@ blockWaived :: RuleWaiver.RuleWaiver -> [ObjectId.ObjectId] -> [ObjectId.ObjectI
 blockWaived waiver blockers attackers gs = Map.keysSet (blockWaivedBy (\waives -> if waives == waiver then Just () else Nothing) blockers attackers gs)
 
 -- blockWaived over the waivers `select` picks, each pair keyed to what it
--- picked from them: the landwalk criteria RuleWaiver.LandwalkEvasion names
--- (Gosta Dirk's islandwalk), Nothing for every landwalk (Street Savvy).
+-- picked from them: the sides RuleWaiver.ShadowEvasion names, or the landwalk
+-- criteria RuleWaiver.LandwalkEvasion names (Gosta Dirk's islandwalk), Nothing
+-- for every landwalk (Street Savvy).
 blockWaivedBy :: (Ord a) => (RuleWaiver.RuleWaiver -> Maybe a) -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> GameState.GameState -> Map.Map (ObjectId.ObjectId, ObjectId.ObjectId) (Set.Set a)
 blockWaivedBy select blockers attackers gs = Map.fromListWith Set.union $ do
   (blocker, waives, _, wanted) <- granted blockers gs

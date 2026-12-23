@@ -60,6 +60,7 @@
                               {
                                 "type": "DealDamage",
                                 "value": {
+                                  "dealer": "thatGrantingPermanent",
                                   "parts": [
                                     {
                                       "quantity": {

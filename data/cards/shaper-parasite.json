@@ -87,23 +87,17 @@
                           },
                           "ref": {
                             "type": "InSlot",
-                            "value": "boosted"
+                            "value": "target"
                           }
                         }
                       }
-                    ]
-                  }
-                ],
-                "targetSlots": {
-                  "boosted": {
-                    "pool": {
-                      "type": "Creatures"
+                    ],
+                    "orElse": {
+                      "siblings": [
+                        1
+                      ]
                     }
-                  }
-                }
-              },
-              {
-                "clauses": [
+                  },
                   {
                     "effects": [
                       {
@@ -127,15 +121,20 @@
                           },
                           "ref": {
                             "type": "InSlot",
-                            "value": "shrunk"
+                            "value": "target"
                           }
                         }
                       }
-                    ]
+                    ],
+                    "orElse": {
+                      "siblings": [
+                        0
+                      ]
+                    }
                   }
                 ],
                 "targetSlots": {
-                  "shrunk": {
+                  "target": {
                     "pool": {
                       "type": "Creatures"
                     }

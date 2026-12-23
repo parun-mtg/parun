@@ -332,10 +332,12 @@ passPriorityFrom gs pid =
 -- made, the actions happen simultaneously". Beside theirs, what a
 -- UntapHold.DuringOthersSteps rule untaps of a non-active player's permanents
 -- (Seedborn Muse, Horizon Boughs) joins the same simultaneous untap, with no
--- choice in it (its ruling of 2007-07-15). None of the carriers above holds it back or is spent
--- by it: each is worded against its controller's own untap step, which this
--- one is not (its ruling of 2004-10-04). UntapHold.Never is the exception,
--- worded against every untap and asked in Event.proposeUntap. A stun counter
+-- choice in it (its ruling of 2007-07-15). A carrier above worded against its
+-- controller's own untap step neither holds it back nor is spent by it, this
+-- step not being that one (its ruling of 2004-10-04). Two are not so worded:
+-- UntapRestriction.heldWholeStep names every permanent in the step (Blinding
+-- Beam), and UntapHold.Never, worded against every untap, is asked in
+-- Event.proposeUntap. A stun counter
 -- (CR 122.1d) still takes it, any untap being its event.
 --
 -- Beside the untap, and not instead of it, the permanents an active player
@@ -356,7 +358,8 @@ untapAll settle actives = do
               (UntapHold.DuringOthersSteps _, named) <- UntapRestriction.gathered (Projection.projectAll gs) others gs
               pure named
           )
-      untapping = Foldable.concatMap fst determined <> filter (\x -> Set.member x extended) others
+      heldBack = UntapRestriction.heldWholeStep others gs
+      untapping = Foldable.concatMap fst determined <> filter (\x -> Set.member x extended && not (Set.member x heldBack)) others
       held = Foldable.concatMap snd determined
       countDown obj = obj {Object.doesNotUntapFor = Object.doesNotUntapFor obj - 1}
       returning = do
@@ -1463,13 +1466,14 @@ interchangeable entries = case entries of
 -- the engine's canonical order without asking? Five conditions -- no intervening
 -- "if" (CR 603.4), which is re-checked as the ability resolves; one mode and a
 -- ChooseExactly 1 selection, so CR 603.3c / 700.2b has nothing to announce; no
--- target slots, CR 603.3d importing CR 601.2c; the mode reads NO slot at all
--- (Resolve.modeSlots); and that answer is complete (Resolve.slotsAreExhaustive),
--- which is where an opcode carrying a nested payload has to be caught. Reading no
--- slot AT ALL rather than "no slot that varies across the batch" is deliberately
--- conservative -- Binding.you and Binding.triggerSource are constant across a
--- batch of equal entries -- so do not widen it without a card that needs the
--- width. Not a case on any effect's IDENTITY.
+-- target slots, CR 603.3d importing CR 601.2c; the mode reads NO slot but a
+-- number it worked out itself (Resolve.outsideSlots), as Sanctum of Stone Fangs
+-- reads its X; and that answer is complete (Resolve.slotsAreExhaustive), which
+-- is where an opcode carrying a nested payload has to be caught. Reading no
+-- other slot AT ALL rather than "no slot that varies across the batch" is
+-- deliberately conservative -- Binding.you and Binding.triggerSource are
+-- constant across a batch of equal entries -- so do not widen it without a card
+-- that needs the width. Not a case on any effect's IDENTITY.
 orderInert :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Bool
 orderInert ability =
   let modal = TriggeredAbility.modal ability
@@ -1478,7 +1482,7 @@ orderInert ability =
         && case Foldable.toList (Modal.Type.modes modal) of
           [mode] ->
             Map.null (Mode.targetSlots mode)
-              && Map.null (Resolve.modeSlots mode)
+              && Set.null (Resolve.outsideSlots mode)
               && Foldable.all Resolve.slotsAreExhaustive (Mode.allEffects mode)
           _ -> False
 
@@ -1627,10 +1631,10 @@ settlePasses = do
   -- matter -- a change any later step here makes is seen on the next pass, and a
   -- pass on which nothing acted is one on which control did not move.
   State.modify' Exile.accrueLookers
-  -- CR 401.6's revealed top card, sampled for accrueLookers' reason: nothing
-  -- announces that a card stops being revealed. Stamp-only, so its position does
-  -- not matter either.
-  State.modify' Event.settleRevealedTops
+  -- CR 401.6's revealed top card and CR 400.2's cards seen in a hand, sampled
+  -- for accrueLookers' reason: nothing announces that a card stops being shown.
+  -- Stamp-only, so its position does not matter either.
+  State.modify' Event.settleShown
   -- CR 702.95e, checked here for CR 704.3's reason and not because it is a
   -- state-based action -- rule 704.5 lists it nowhere, rule 702.95a giving the
   -- pairing its own duration. BEFORE the SBA pass, unlike the three samples
@@ -2688,6 +2692,8 @@ closeTurn gs =
                 -- the next turn, for every object.
                 TurnRegisters.instructionsTakenThisTurn = Seq.empty,
                 TurnRegisters.rollsThisTurn = Seq.empty,
+                -- CR 607.2e's "noted for it this turn", for every object.
+                TurnRegisters.notedThisTurn = Map.empty,
                 -- Cleared with the log they describe, as the boards below are.
                 TurnRegisters.scannedThrough = 0,
                 TurnRegisters.damageScannedThrough = 0,

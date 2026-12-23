@@ -120,6 +120,10 @@
                           "ref": {
                             "type": "EachCardInExiledPile",
                             "value": {
+                              "filter": {
+                                "type": "IsBound",
+                                "value": "exiled"
+                              },
                               "pile": {
                                 "type": "OwnAbilities"
                               }

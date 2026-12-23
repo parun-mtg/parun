@@ -2,6 +2,7 @@
 
 module Parun.Types.DifferingValue where
 
+import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
@@ -27,4 +28,6 @@ data DifferingValue
     MkSubtype Subtype.Subtype
   | -- | A sector designation (CR 702.158e).
     MkDesignation Designation.Designation
+  | -- | What an attacking creature is attacking (CR 508.1b).
+    MkAttackTarget AttackTarget.AttackTarget
   deriving (Eq, Ord, Show)

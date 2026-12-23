@@ -117,6 +117,7 @@ codec =
       <*> Fields.defaulted "tapCounts" Map.empty (Common.keyedList (Common.keyValue TapKeyword.codec (Common.list (Common.keyValue (Filter.codec Keyword.codec) TapCount.codec)))) PC.tapCounts
       <*> Fields.defaulted "loyaltyIsToughness" False Common.boolean PC.loyaltyIsToughness
       <*> Fields.defaulted "lethalDamage" Set.empty (Common.set LethalDamage.codec) PC.lethalDamage
+      <*> Fields.defaulted "notesExiled" False Common.boolean PC.notesExiled
       <*> Fields.defaulted "additionalCosts" [] (Common.list (CostComponent.codec Keyword.codec)) PC.additionalCosts
       <*> Fields.defaulted "additionalCostChoices" [] (Common.list CostChoice.codec) PC.additionalCostChoices
       <*> Fields.defaulted "optionalCosts" [] (Common.list OptionalCost.codec) PC.optionalCosts

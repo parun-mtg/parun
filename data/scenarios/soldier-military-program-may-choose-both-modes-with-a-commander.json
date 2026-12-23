@@ -1,5 +1,6 @@
 {
-  "description": "CR 603.3c: controlling a commander, both modes may be chosen",
+  "description": "CR 603.3c, 608.2d: controlling a commander, both modes may be chosen, and the second may put a counter on the Soldier the first made",
+  "note": "The second mode doesn't target, so its Soldiers are chosen as it resolves, the new token among them; a third is refused.",
   "board": {
     "active": "alice",
     "seats": [
@@ -20,6 +21,11 @@
           {
             "card": "Elite Vanguard",
             "label": "vanguard",
+            "ready": true
+          },
+          {
+            "card": "Veteran Armorer",
+            "label": "armorer",
             "ready": true
           },
           {
@@ -111,9 +117,26 @@
       "turn": 1,
       "step": "BeginningOfCombat",
       "player": "alice",
+      "refuse": {
+        "Answer": {
+          "prompt": "ChooseAnyNumberOfPermanents",
+          "with": [
+            "Soldier Token",
+            "$vanguard",
+            "$armorer"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "BeginningOfCombat",
+      "player": "alice",
       "do": {
-        "ChooseTargets": {
-          "target": [
+        "Answer": {
+          "prompt": "ChooseAnyNumberOfPermanents",
+          "with": [
+            "Soldier Token",
             "$vanguard"
           ]
         }
@@ -122,10 +145,11 @@
   ],
   "final": [
     {
-      "Count": {
-        "player": "alice",
-        "zone": "Battlefield",
-        "card": "Soldier Token",
+      "Counters": {
+        "object": "Soldier Token",
+        "kind": {
+          "type": "PlusOnePlusOne"
+        },
         "count": 1
       }
     },
@@ -136,6 +160,15 @@
           "type": "PlusOnePlusOne"
         },
         "count": 1
+      }
+    },
+    {
+      "Counters": {
+        "object": "$armorer",
+        "kind": {
+          "type": "PlusOnePlusOne"
+        },
+        "count": 0
       }
     }
   ]

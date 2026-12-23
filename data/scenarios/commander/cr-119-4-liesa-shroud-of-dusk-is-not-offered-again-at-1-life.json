@@ -1,0 +1,193 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Plains",
+            "label": "s1"
+          },
+          {
+            "card": "Plains",
+            "label": "s2"
+          },
+          {
+            "card": "Plains",
+            "label": "s3"
+          },
+          {
+            "card": "Plains",
+            "label": "s4"
+          },
+          {
+            "card": "Swamp",
+            "label": "s5"
+          },
+          {
+            "card": "Plains",
+            "label": "s6"
+          },
+          {
+            "card": "Plains",
+            "label": "s7"
+          },
+          {
+            "card": "Plains",
+            "label": "s8"
+          },
+          {
+            "card": "Plains",
+            "label": "s9"
+          },
+          {
+            "card": "Swamp",
+            "label": "s10"
+          },
+          {
+            "card": "Plains",
+            "label": "s11"
+          },
+          {
+            "card": "Plains",
+            "label": "s12"
+          },
+          {
+            "card": "Spawning Pit",
+            "label": "pit"
+          }
+        ],
+        "command": [
+          {
+            "card": "Liesa, Shroud of Dusk",
+            "commander": true,
+            "label": "liesa"
+          }
+        ],
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "life": 1,
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 119.4 Liesa, Shroud of Dusk's life tax can't be paid at 1 life, whatever mana there is",
+  "note": "The untapped lands could pay {2}{W}{W}{B} and the {2} of an ordinary commander tax. cr-119-4-liesa-shroud-of-dusk-is-cast-again-at-3-life--control differs in alice's life alone.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$s1",
+            "$s2",
+            "$s3",
+            "$s4",
+            "$s5",
+            null
+          ],
+          "object": "$liesa"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Activate": {
+          "ability": 0,
+          "object": "$pit"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ReturnCommander",
+          "with": "Returns"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $s6",
+            "ActivateManaAbility $s7",
+            "ActivateManaAbility $s8",
+            "ActivateManaAbility $s9",
+            "ActivateManaAbility $s10",
+            "ActivateManaAbility $s11",
+            "ActivateManaAbility $s12"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Liesa, Shroud of Dusk",
+          "count": 1,
+          "player": "alice",
+          "zone": "Command"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 1,
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

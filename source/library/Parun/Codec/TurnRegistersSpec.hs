@@ -10,6 +10,7 @@ import qualified Parun.Codec.CombatSpec as CombatSpec
 import qualified Parun.Codec.TurnRegisters as TurnRegisters
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.EndTurnSignal as EndTurnSignal
 import qualified Parun.Types.LoopTrail as LoopTrail
@@ -22,7 +23,8 @@ import qualified Parun.Types.TurnResume as TurnResume
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TurnRegisters" $ do
   -- CR 807.5: the second marker's turn parked in its upkeep with a spell on
-  -- its own stack and its window open, every defaulted field at its default.
+  -- its own stack and its window open, every defaulted field but the CR 607.2e
+  -- notes at its default.
   Spec.it s "a turn parked with a spell on its stack" $
     Common.assertCodec
       s
@@ -57,10 +59,11 @@ spec s = Spec.describe s "Parun.Codec.TurnRegisters" $ do
           TurnRegisters.freeCastsUsedThisTurn = Map.empty,
           TurnRegisters.instructionsTakenThisTurn = Seq.empty,
           TurnRegisters.rollsThisTurn = Seq.empty,
+          TurnRegisters.notedThisTurn = Map.singleton (ObjectId.MkObjectId 7) (Set.singleton (Acquisition.Own, 4)),
           TurnRegisters.turnResume = TurnResume.InWindow,
           TurnRegisters.loopTrail = LoopTrail.empty
         }
-      (" {\"activePlayer\":4,\"phase\":{\"type\":\"Beginning\",\"value\":\"Upkeep\"},\"remaining\":[],\"stack\":[7],\"priority\":5,\"combat\":" <> CombatSpec.emptyJson <> ",\"turnNumber\":2,\"turnResume\":\"InWindow\"} ")
+      (" {\"activePlayer\":4,\"phase\":{\"type\":\"Beginning\",\"value\":\"Upkeep\"},\"remaining\":[],\"stack\":[7],\"priority\":5,\"combat\":" <> CombatSpec.emptyJson <> ",\"turnNumber\":2,\"notedThisTurn\":{\"7\":[[{\"type\":\"Own\"},4]]},\"turnResume\":\"InWindow\"} ")
   -- The two scan cursors differ, so they cannot trade places.
   Spec.it s "a turn whose event scans have moved on" $
     Common.assertCodec
@@ -96,6 +99,7 @@ spec s = Spec.describe s "Parun.Codec.TurnRegisters" $ do
           TurnRegisters.freeCastsUsedThisTurn = Map.empty,
           TurnRegisters.instructionsTakenThisTurn = Seq.empty,
           TurnRegisters.rollsThisTurn = Seq.empty,
+          TurnRegisters.notedThisTurn = Map.empty,
           TurnRegisters.turnResume = TurnResume.InWindow,
           TurnRegisters.loopTrail = LoopTrail.empty
         }

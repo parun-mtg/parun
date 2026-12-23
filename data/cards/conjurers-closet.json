@@ -63,18 +63,14 @@
                           "zone": "Battlefield"
                         }
                       }
-                    ]
+                    ],
+                    "optionality": {
+                      "type": "Optional"
+                    }
                   }
                 ],
                 "targetSlots": {
                   "target": {
-                    "count": {
-                      "type": "Printed",
-                      "value": {
-                        "least": 0,
-                        "most": 1
-                      }
-                    },
                     "filter": {
                       "type": "And",
                       "value": [

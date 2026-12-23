@@ -62,12 +62,8 @@
                   {
                     "effects": [
                       {
-                        "type": "Draw",
+                        "type": "BindAmount",
                         "value": {
-                          "player": {
-                            "type": "Relative",
-                            "value": "You"
-                          },
                           "quantity": {
                             "type": "AtMost",
                             "value": {
@@ -124,6 +120,20 @@
                                 }
                               }
                             }
+                          },
+                          "slot": "kept"
+                        }
+                      },
+                      {
+                        "type": "Draw",
+                        "value": {
+                          "player": {
+                            "type": "Relative",
+                            "value": "You"
+                          },
+                          "quantity": {
+                            "type": "InSlot",
+                            "value": "kept"
                           }
                         }
                       },
@@ -142,61 +152,8 @@
                                 "value": 3
                               },
                               "quantity": {
-                                "type": "AtMost",
-                                "value": {
-                                  "limits": [
-                                    {
-                                      "type": "Count",
-                                      "value": {
-                                        "aggregation": {
-                                          "type": "Members"
-                                        },
-                                        "filter": {
-                                          "type": "And",
-                                          "value": []
-                                        },
-                                        "scope": {
-                                          "type": "InZone",
-                                          "value": {
-                                            "player": {
-                                              "type": "Relative",
-                                              "value": "You"
-                                            },
-                                            "zone": "Library"
-                                          }
-                                        }
-                                      }
-                                    }
-                                  ],
-                                  "quantity": {
-                                    "type": "Plus",
-                                    "value": {
-                                      "left": {
-                                        "type": "Literal",
-                                        "value": 2
-                                      },
-                                      "right": {
-                                        "type": "Negate",
-                                        "value": {
-                                          "type": "Count",
-                                          "value": {
-                                            "aggregation": {
-                                              "type": "Members"
-                                            },
-                                            "filter": {
-                                              "type": "And",
-                                              "value": []
-                                            },
-                                            "scope": {
-                                              "type": "OverBound",
-                                              "value": "surveilled"
-                                            }
-                                          }
-                                        }
-                                      }
-                                    }
-                                  }
-                                }
+                                "type": "InSlot",
+                                "value": "kept"
                               }
                             }
                           }

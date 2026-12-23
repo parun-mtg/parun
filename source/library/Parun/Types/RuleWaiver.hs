@@ -3,6 +3,7 @@
 module Parun.Types.RuleWaiver where
 
 import qualified Numeric.Natural as Natural
+import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 
@@ -18,8 +19,8 @@ data RuleWaiver
     CleanupDamage
   | -- | CR 702.9b / 702.17b: "can block ... as though it had reach".
     FlyingEvasion
-  | -- | CR 702.28b: "can block creatures with shadow as though they didn't have shadow".
-    ShadowEvasion
+  | -- | CR 702.28b: "can block creatures with shadow as though ...", the side read otherwise: the Blocker "had shadow" (Heartwood Dryad), the Attacker "didn't have" it (Aetherflame Wall).
+    ShadowEvasion BlockRole.BlockRole
   | -- | CR 702.14c: "can be blocked as though they didn't have [type]walk", the Keyword.Landwalk criterion named; Nothing is every landwalk (Staff of the Ages).
     LandwalkEvasion (Maybe (Filter.Filter Keyword.Keyword))
   | -- | CR 509.1a's "must be untapped": "can block as though they were untapped".

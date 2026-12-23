@@ -53,6 +53,7 @@ import qualified Parun.Codec.GuessSpec
 import qualified Parun.Codec.GuessSubjectSpec
 import qualified Parun.Codec.HalfUnlockedSpec
 import qualified Parun.Codec.HandActionSpec
+import qualified Parun.Codec.HandSightSpec
 import qualified Parun.Codec.HappeningSpec
 import qualified Parun.Codec.HexproofExemptionSpec
 import qualified Parun.Codec.HiddenZoneSpec
@@ -196,6 +197,7 @@ spec s = do
   Parun.Codec.GrantZoneSpec.spec s
   Parun.Codec.GraveyardOrderSpec.spec s
   Parun.Codec.HalfUnlockedSpec.spec s
+  Parun.Codec.HandSightSpec.spec s
   Parun.Codec.HandActionSpec.spec s
   Parun.Codec.HexproofExemptionSpec.spec s
   Parun.Codec.HiddenZoneSpec.spec s

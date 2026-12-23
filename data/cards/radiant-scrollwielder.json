@@ -157,8 +157,17 @@
                               "destination": "Exile",
                               "matching": {
                                 "whatObject": {
-                                  "type": "IsBound",
-                                  "value": "exiled"
+                                  "type": "And",
+                                  "value": [
+                                    {
+                                      "type": "IsBound",
+                                      "value": "exiled"
+                                    },
+                                    {
+                                      "type": "IsInZone",
+                                      "value": "Stack"
+                                    }
+                                  ]
                                 },
                                 "whenDestination": "Graveyard"
                               }

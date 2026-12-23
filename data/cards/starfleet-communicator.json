@@ -65,12 +65,8 @@
                           {
                             "effects": [
                               {
-                                "type": "Draw",
+                                "type": "BindAmount",
                                 "value": {
-                                  "player": {
-                                    "type": "Relative",
-                                    "value": "You"
-                                  },
                                   "quantity": {
                                     "type": "Count",
                                     "value": {
@@ -117,6 +113,20 @@
                                         }
                                       }
                                     }
+                                  },
+                                  "slot": "communicators"
+                                }
+                              },
+                              {
+                                "type": "Draw",
+                                "value": {
+                                  "player": {
+                                    "type": "Relative",
+                                    "value": "You"
+                                  },
+                                  "quantity": {
+                                    "type": "InSlot",
+                                    "value": "communicators"
                                   }
                                 }
                               },
@@ -129,51 +139,8 @@
                                       "count": {
                                         "type": "UpTo",
                                         "value": {
-                                          "type": "Count",
-                                          "value": {
-                                            "aggregation": {
-                                              "type": "Members"
-                                            },
-                                            "filter": {
-                                              "type": "And",
-                                              "value": [
-                                                {
-                                                  "type": "HasCardType",
-                                                  "value": "Creature"
-                                                },
-                                                {
-                                                  "type": "HeldBy",
-                                                  "value": {
-                                                    "holder": "Controller",
-                                                    "relation": "You"
-                                                  }
-                                                },
-                                                {
-                                                  "type": "Not",
-                                                  "value": {
-                                                    "type": "IsSource"
-                                                  }
-                                                },
-                                                {
-                                                  "type": "HasAttached",
-                                                  "value": {
-                                                    "type": "HasSubtype",
-                                                    "value": "Communicator"
-                                                  }
-                                                }
-                                              ]
-                                            },
-                                            "scope": {
-                                              "type": "InZone",
-                                              "value": {
-                                                "player": {
-                                                  "type": "Relative",
-                                                  "value": "AnyPlayer"
-                                                },
-                                                "zone": "Battlefield"
-                                              }
-                                            }
-                                          }
+                                          "type": "InSlot",
+                                          "value": "communicators"
                                         }
                                       },
                                       "filter": {

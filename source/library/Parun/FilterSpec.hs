@@ -149,7 +149,7 @@ blackCreature =
       Filter.attacking = False,
       Filter.attackingAlone = Set.empty,
       Filter.attackingPlayer = Nothing,
-      Filter.attackingPlaneswalkerController = Nothing,
+      Filter.attackingPlaneswalker = Nothing,
       Filter.attackingBattle = Nothing,
       Filter.declaredAttackedBy = Set.empty,
       Filter.blocking = False,
@@ -280,7 +280,7 @@ devoidBigCreature =
       Filter.attacking = False,
       Filter.attackingAlone = Set.empty,
       Filter.attackingPlayer = Nothing,
-      Filter.attackingPlaneswalkerController = Nothing,
+      Filter.attackingPlaneswalker = Nothing,
       Filter.attackingBattle = Nothing,
       Filter.declaredAttackedBy = Set.empty,
       Filter.blocking = False,
@@ -588,6 +588,11 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
           islandwalk = Keyword.Landwalk (Filter.Type.HasSubtype Subtype.Island)
       Spec.assertBool s (Filter.matches self (withKeyword swampwalk) (Filter.Type.HasKeyword swampwalk)) "Quagmire reaches swampwalk"
       Spec.assertBool s (not (Filter.matches self (withKeyword islandwalk) (Filter.Type.HasKeyword swampwalk))) "and not islandwalk"
+      let snowSwampwalk = Keyword.Landwalk (Filter.Type.And [Filter.Type.HasSupertype Supertype.Snow, Filter.Type.HasSubtype Subtype.Swamp])
+          snowLandwalk = Keyword.Landwalk (Filter.Type.HasSupertype Supertype.Snow)
+      Spec.assertBool s (Filter.matches self (withKeyword snowSwampwalk) (Filter.Type.HasKeyword swampwalk)) "snow swampwalk is swampwalk"
+      Spec.assertBool s (not (Filter.matches self (withKeyword swampwalk) (Filter.Type.HasKeyword snowSwampwalk))) "swampwalk is not snow swampwalk"
+      Spec.assertBool s (not (Filter.matches self (withKeyword snowLandwalk) (Filter.Type.HasKeyword swampwalk))) "snow landwalk is not swampwalk"
       Spec.assertBool s (Filter.matches self (withKeyword swampwalk) (Filter.Type.HasKeywordFamily KeywordFamily.Landwalk)) "Staff of the Ages reaches swampwalk"
       Spec.assertBool s (Filter.matches self (withKeyword islandwalk) (Filter.Type.HasKeywordFamily KeywordFamily.Landwalk)) "and islandwalk too"
 
@@ -1852,7 +1857,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
           blackCreature
             { Filter.attacking = True,
               Filter.attackingPlayer = Nothing,
-              Filter.attackingPlaneswalkerController = Just (PlayerId.MkPlayerId 0)
+              Filter.attackingPlaneswalker = Just (ObjectId.MkObjectId 90, PlayerId.MkPlayerId 0)
             }
 
     Spec.it s "matches a creature attacking the perspective" $ do
@@ -1918,7 +1923,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     let attackingPlaneswalkerOf pid =
           blackCreature
             { Filter.attacking = True,
-              Filter.attackingPlaneswalkerController = Just (PlayerId.MkPlayerId pid)
+              Filter.attackingPlaneswalker = Just (ObjectId.MkObjectId 90, PlayerId.MkPlayerId pid)
             }
         attackingPlayer pid = blackCreature {Filter.attacking = True, Filter.attackingPlayer = Just (PlayerId.MkPlayerId pid)}
 
@@ -1969,7 +1974,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
               Filter.attackingBattle = Just (blackCreature {Filter.protector = Just (PlayerId.MkPlayerId pid)})
             }
         attackingPlayer pid = blackCreature {Filter.attacking = True, Filter.attackingPlayer = Just (PlayerId.MkPlayerId pid)}
-        attackingPlaneswalkerOf pid = blackCreature {Filter.attacking = True, Filter.attackingPlaneswalkerController = Just (PlayerId.MkPlayerId pid)}
+        attackingPlaneswalkerOf pid = blackCreature {Filter.attacking = True, Filter.attackingPlaneswalker = Just (ObjectId.MkObjectId 90, PlayerId.MkPlayerId pid)}
 
     Spec.it s "matches a creature attacking a battle the perspective protects" $ do
       Spec.assertBool s (Filter.matches self (attackingBattleOf 0) (Filter.Type.IsAttackingBattle Holder.Protector PlayerRelation.You)) "attacking your battle"

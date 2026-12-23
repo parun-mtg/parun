@@ -123,80 +123,65 @@
                   {
                     "effects": [
                       {
-                        "type": "ForEach",
+                        "type": "BindAmount",
                         "value": {
-                          "body": [
-                            {
-                              "type": "BindAmount",
-                              "value": {
-                                "quantity": {
-                                  "type": "AgainstExiledPile",
-                                  "value": {
-                                    "pile": {
-                                      "type": "OwnAbilities"
-                                    },
-                                    "quantity": {
-                                      "type": "Measure",
-                                      "value": "ManaValue"
-                                    }
-                                  }
-                                },
-                                "slot": "manaValue"
-                              }
-                            },
-                            {
-                              "type": "Create",
-                              "value": {
-                                "card": {
-                                  "faces": [
-                                    {
-                                      "colorIndicator": [
-                                        "White"
-                                      ],
-                                      "name": "Spirit Token",
-                                      "power": {
-                                        "type": "InSlot",
-                                        "value": "manaValue"
-                                      },
-                                      "toughness": {
-                                        "type": "InSlot",
-                                        "value": "manaValue"
-                                      },
-                                      "typeLine": {
-                                        "subtypes": [
-                                          "Spirit"
-                                        ],
-                                        "types": [
-                                          "Creature"
-                                        ]
-                                      }
-                                    }
-                                  ]
-                                },
-                                "creator": {
-                                  "type": "HolderOfBound",
-                                  "value": {
-                                    "holder": "Owner",
-                                    "hop": "Itself",
-                                    "slot": "exiled"
-                                  }
-                                },
-                                "quantity": {
-                                  "type": "Literal",
-                                  "value": 1
-                                }
-                              }
-                            }
-                          ],
-                          "ref": {
-                            "type": "EachCardInExiledPile",
+                          "quantity": {
+                            "type": "AgainstExiledPile",
                             "value": {
                               "pile": {
                                 "type": "OwnAbilities"
+                              },
+                              "quantity": {
+                                "type": "Measure",
+                                "value": "ManaValue"
                               }
                             }
                           },
-                          "slot": "exiled"
+                          "slot": "manaValue"
+                        }
+                      },
+                      {
+                        "type": "Create",
+                        "value": {
+                          "card": {
+                            "faces": [
+                              {
+                                "colorIndicator": [
+                                  "White"
+                                ],
+                                "name": "Spirit Token",
+                                "power": {
+                                  "type": "InSlot",
+                                  "value": "manaValue"
+                                },
+                                "toughness": {
+                                  "type": "InSlot",
+                                  "value": "manaValue"
+                                },
+                                "typeLine": {
+                                  "subtypes": [
+                                    "Spirit"
+                                  ],
+                                  "types": [
+                                    "Creature"
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          "creator": {
+                            "type": "OwnersOfExiledBy",
+                            "value": {
+                              "pile": {
+                                "type": "OwnAbilities"
+                              },
+                              "slot": "self"
+                            }
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          }
                         }
                       }
                     ]

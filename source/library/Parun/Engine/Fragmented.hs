@@ -15,6 +15,7 @@
 module Parun.Engine.Fragmented where
 
 import qualified Control.Monad as Monad
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -32,6 +33,7 @@ import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.LinkReaders as LinkReaders
 import qualified Parun.Engine.MoveDuration as MoveDuration
 import qualified Parun.Engine.Planechase as Planechase
+import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
@@ -137,11 +139,13 @@ import qualified Text.Read as Read
 -- Trimmed to the ids the rest of the state holds, as `lastKnown` is (CR
 -- 400.7): the rows of `movedUntil` (CR 610.3), `exiledWith`, `enteredWith`
 -- and `counteredWith`, keyed by the moved or linked object; of `notes`
--- (CR 607.1, 607.2e), `notedCards` (CR 707.14) and `namedCopyChoices` (CR 707.13),
+-- and `notedThisTurn` (CR 607.1, 607.2e), `notedCards` (CR 707.14) and `namedCopyChoices` (CR 707.13),
 -- keyed by the noting source; of `haunting` (CR 702.55b), `encoded` (CR
 -- 702.99b) and `exilePiles` (CR 406.4), keyed by the card in exile; and the
 -- stored rows fixed to TheseObjects (CR 611.2c), each kept while it names one
--- such id. None of them applies to a departed object, and what reads one -- a
+-- such id. None of them applies to a departed object, but for an `exiledWith`
+-- row whose source counts it (LinkReaders.countsOwnExiles), kept while the
+-- state holds the source, and what reads one -- a
 -- dies trigger, an ability on the stack -- holds its id. The Animate Dead
 -- loop scenario in data/scenarios/fragmented proves the entry and fixed rows,
 -- and Parun.FragmentedSpec's departed-link and departed-note cases the others.
@@ -177,20 +181,23 @@ digest gs =
       fixedTo row = case ContinuousEffect.affected row of
         Affected.TheseObjects oids -> Just oids
         _ -> Nothing
-      unkeyed = without blankRendered (show unlinked {GameState.movedUntil = Map.empty, GameState.exiledWith = Map.empty, GameState.enteredWith = Map.empty, GameState.counteredWith = Map.empty, GameState.notes = Map.empty, GameState.notedCards = Map.empty, GameState.namedCopyChoices = Map.empty, GameState.haunting = Map.empty, GameState.encoded = Map.empty, GameState.exilePiles = Map.empty, GameState.stored = (GameState.stored unlinked) {StoredEffects.continuousEffects = filter (Maybe.isNothing . fixedTo) effects}})
+      unkeyed = without blankRendered (show unlinked {GameState.turn = unnoted (GameState.turn unlinked), GameState.parkedTurns = fmap unnoted (GameState.parkedTurns unlinked), GameState.movedUntil = Map.empty, GameState.exiledWith = Map.empty, GameState.enteredWith = Map.empty, GameState.counteredWith = Map.empty, GameState.notes = Map.empty, GameState.notedCards = Map.empty, GameState.namedCopyChoices = Map.empty, GameState.haunting = Map.empty, GameState.encoded = Map.empty, GameState.exilePiles = Map.empty, GameState.stored = (GameState.stored unlinked) {StoredEffects.continuousEffects = filter (Maybe.isNothing . fixedTo) effects}})
+      unnoted registers = registers {TurnRegisters.notedThisTurn = Map.empty}
       linked = rankedIds unkeyed
       watched = Map.restrictKeys (GameState.movedUntil unlinked) linked
-      exiled = Map.restrictKeys (GameState.exiledWith unlinked) linked
+      -- A departed card's row stays where its source counts it (CR 607.2a).
+      exiled = Map.filterWithKey (\oid link -> Set.member oid linked || (Set.member (ExileLink.source link) linked && LinkReaders.countsOwnExiles gs (ExileLink.source link))) (GameState.exiledWith unlinked)
       entered = Map.restrictKeys (GameState.enteredWith unlinked) linked
       countered = Map.restrictKeys (GameState.counteredWith unlinked) linked
       noted = Map.restrictKeys (GameState.notes unlinked) linked
+      notedNumbers = Map.restrictKeys (fmap (Set.map (Bifunctor.first reacquire)) (Turn.keyedThisTurn Set.union TurnRegisters.notedThisTurn unlinked)) linked
       notedCards = Map.restrictKeys (GameState.notedCards unlinked) linked
       named = Map.restrictKeys (GameState.namedCopyChoices unlinked) linked
       haunts = Map.restrictKeys (GameState.haunting unlinked) linked
       encodings = Map.restrictKeys (GameState.encoded unlinked) linked
       piles = Map.restrictKeys (GameState.exilePiles unlinked) linked
       live row = maybe True (not . Set.disjoint linked) (fixedTo row)
-      shown = unkeyed <> show (filter (Maybe.isJust . fixedTo) (filter live effects), watched, exiled, entered, countered) <> show (noted, notedCards, named, haunts, encodings, piles)
+      shown = unkeyed <> show (filter (Maybe.isJust . fixedTo) (filter live effects), watched, exiled, entered, countered) <> show (noted, notedNumbers, notedCards, named, haunts, encodings, piles)
       held = rankedIds shown
       -- What the log says of each held id, as the readers keyed by one ask it
       -- (`readers`), so a renamed id is the same object only where the
@@ -564,6 +571,7 @@ historyReads =
       Mentions.prevention = Set.empty,
       Mentions.sourceLinks = Set.empty,
       Mentions.exilePile = Set.empty,
+      Mentions.exileTally = Set.empty,
       Mentions.defending = Set.empty,
       Mentions.melded = id
     }

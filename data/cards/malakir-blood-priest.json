@@ -37,6 +37,19 @@
                   {
                     "effects": [
                       {
+                        "type": "BindAmount",
+                        "value": {
+                          "quantity": {
+                            "type": "PartySize",
+                            "value": {
+                              "type": "Relative",
+                              "value": "You"
+                            }
+                          },
+                          "slot": "party"
+                        }
+                      },
+                      {
                         "type": "LoseLife",
                         "value": {
                           "player": {
@@ -44,11 +57,8 @@
                             "value": "Opponent"
                           },
                           "quantity": {
-                            "type": "PartySize",
-                            "value": {
-                              "type": "Relative",
-                              "value": "You"
-                            }
+                            "type": "InSlot",
+                            "value": "party"
                           }
                         }
                       },
@@ -60,11 +70,8 @@
                             "value": "You"
                           },
                           "quantity": {
-                            "type": "PartySize",
-                            "value": {
-                              "type": "Relative",
-                              "value": "You"
-                            }
+                            "type": "InSlot",
+                            "value": "party"
                           }
                         }
                       }

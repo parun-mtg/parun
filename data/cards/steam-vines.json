@@ -121,18 +121,7 @@
                         "type": "Attach",
                         "value": "newLand"
                       }
-                    ],
-                    "optionality": {
-                      "type": "Optional",
-                      "value": {
-                        "type": "HolderOfBound",
-                        "value": {
-                          "holder": "Controller",
-                          "hop": "Itself",
-                          "slot": "thatTappedPermanent"
-                        }
-                      }
-                    }
+                    ]
                   }
                 ]
               }

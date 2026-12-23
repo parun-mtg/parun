@@ -90,11 +90,11 @@ import qualified Parun.Types.Zone as Zone
 --
 -- The Aura branch's first test is CR 303.4d's "an Aura that's also a creature
 -- can't enchant anything", whose state-based half is Sba.cannotBeAttached.
--- Unreachable in this pool, written because it costs one comparison. The Equipment
--- branch has the same shape with CR 301.5c's exception on it -- "an Equipment
--- that's also a creature can't equip a creature unless that Equipment has
--- reconfigure" -- asked as the FAMILY (CR 702.151a's cost is not part of the
--- question) and off the projection, so a granted reconfigure counts and Humility
+-- data/scenarios/aura's cr-303-4i-a-role-token-that-would-be-a-creature-is-not-created
+-- proves it. The Equipment branch has the same shape with CR 301.5c's exception on
+-- it -- "an Equipment that's also a creature can't equip a creature unless that
+-- Equipment has reconfigure" -- asked as the FAMILY (CR 702.151a's cost is not
+-- part of the question) and off the projection, so a granted reconfigure counts and Humility
 -- takes it away. The Fortification branch has a third, and rule 301.6 states it
 -- outright rather than by reference: "a Fortification that's also a creature (not
 -- a land) can't fortify a land". No reconfigure exception attaches to that one,

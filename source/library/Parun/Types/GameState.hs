@@ -169,7 +169,7 @@ data GameState = MkGameState
     -- a later turn (CR 603.7), and CR 400.7 never reuses an id.
     cardsPlayed :: Map.Map ObjectId.ObjectId PlayerId.PlayerId,
     -- | CR 401.6: each library's top card as the last settle found it revealed
-    -- to every player by a player effect (Event.settleRevealedTops).
+    -- to every player by a player effect (Event.settleShown).
     revealedTops :: Map.Map PlayerId.PlayerId ObjectId.ObjectId,
     -- | CR 801.2c: the players who have left the game since this turn began,
     -- whose seats still count toward range of influence until the next turn
@@ -233,7 +233,8 @@ data GameState = MkGameState
     -- Parun.Engine.Event's EntryRewrite.ExileFromGraveyard arm, which names the
     -- entering permanent outright: no diff can find it, an entry replacement
     -- being neither an opcode's window nor a redirected move. Cleaned up by key
-    -- only.
+    -- only, and a card that left exile keeps its row where its source counts it
+    -- (Parun.Engine.LinkReaders.countsOwnExiles).
     exiledWith :: Map.Map ObjectId.ObjectId ExileLink.ExileLink,
     -- | CR 400.7 / 607.5: the objects whose effects put each permanent onto the
     -- battlefield or assimilated it (CR 701.72c), the acquisition each

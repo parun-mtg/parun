@@ -418,6 +418,10 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     -- | CR 120.6 / 704.5g: how lethal damage to this creature is read
     -- (Modification.LethalDamage). Not copiable (CR 707.2).
     lethalDamage :: Set.Set LethalDamage.LethalDamage,
+    -- | CR 607.2e: does this permanent note each card put into exile
+    -- (Modification.NotesExiled)? Not copiable (CR 707.2): the static ability
+    -- writing it is.
+    notesExiled :: Bool,
     -- | CR 707.2 / 601.2b: the printed additional costs the copiable face
     -- carries (Face.additionalCosts), read by Game.castingFaceOf.
     additionalCosts :: [CostComponent.CostComponent Keyword.Keyword],

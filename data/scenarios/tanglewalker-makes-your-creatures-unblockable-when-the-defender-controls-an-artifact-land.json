@@ -72,7 +72,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 509.1b: a creature you control attacking a player who controls an artifact land cannot be blocked, and has no landwalk for it",
+  "description": "CR 509.1b: while the defending player controls an artifact land, Tanglewalker keeps each creature you control from being blocked",
   "note": "Hill Giant (not the Walker itself) attacks bob, who controls Seat of the Synod; his untapped Grizzly Bears is offered no block and bob takes 3.",
   "timeline": [
     {

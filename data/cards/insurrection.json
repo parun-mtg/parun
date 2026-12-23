@@ -37,6 +37,16 @@
               {
                 "effects": [
                   {
+                    "type": "Untap",
+                    "value": {
+                      "type": "EachMatching",
+                      "value": {
+                        "type": "HasCardType",
+                        "value": "Creature"
+                      }
+                    }
+                  },
+                  {
                     "type": "GainControl",
                     "value": {
                       "duration": {
@@ -50,13 +60,6 @@
                         }
                       },
                       "slot": "taken"
-                    }
-                  },
-                  {
-                    "type": "Untap",
-                    "value": {
-                      "type": "InSlot",
-                      "value": "taken"
                     }
                   },
                   {

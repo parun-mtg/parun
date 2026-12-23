@@ -411,6 +411,7 @@ import qualified Parun.Types.NextStepOf as NextStepOf
 import qualified Parun.Types.NextWindowOf as NextWindowOf
 import qualified Parun.Types.Ninjutsu as Ninjutsu
 import qualified Parun.Types.NoteKind as NoteKind
+import qualified Parun.Types.NoteReading as NoteReading
 import qualified Parun.Types.NumberGuess as NumberGuess
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectDamage as ObjectDamage
@@ -1009,7 +1010,10 @@ quantityChildren children quantity =
         Quantity.ChosenColorsItIs -> pure quantity
         Quantity.ChosenSubtypes -> pure quantity
         Quantity.ChosenNumber chooser -> fmap Quantity.ChosenNumber (traverse (player children) chooser)
-        Quantity.NotedNumber reader -> fmap Quantity.NotedNumber (traverse (player children) reader)
+        Quantity.NotedNumber reading -> case reading of
+          NoteReading.Latest -> pure quantity
+          NoteReading.TotalFor ref -> fmap (Quantity.NotedNumber . NoteReading.TotalFor) (player children ref)
+          NoteReading.GreatestThisTurn -> pure quantity
         Quantity.ManaSpent _ -> pure quantity
         Quantity.WasToken -> pure quantity
         Quantity.WasAttacking _ -> pure quantity
@@ -1035,6 +1039,7 @@ quantityChildren children quantity =
         Quantity.RollTotalsThisTurn (RollTotalsThisTurn.MkRollTotalsThisTurn ref total) -> fmap Quantity.RollTotalsThisTurn (RollTotalsThisTurn.MkRollTotalsThisTurn <$> player children ref <*> term children total)
         Quantity.PermanentsDiedThisTurn -> pure quantity
         Quantity.DamagePreventedThisWay -> pure quantity
+        Quantity.CardsExiledWithSource -> pure quantity
         Quantity.SpellsCastUsingThisTurn _ -> pure quantity
         Quantity.PhasesBegunThisTurn _ -> pure quantity
         Quantity.SubgamesThisMatch -> pure quantity
@@ -1051,7 +1056,7 @@ quantityChildren children quantity =
         -- Filter.soleInSlot, which declines a slot naming several.
         Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot name inner) -> fmap Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot <$> slot children SlotArity.One name <*> redirected children inner)
         -- CR 607.2a's pile is a relation on the board, named by no slot.
-        Quantity.AgainstExiledPile (AgainstExiledPile.MkAgainstExiledPile pile inner) -> fmap (Quantity.AgainstExiledPile . AgainstExiledPile.MkAgainstExiledPile pile) (redirected children inner)
+        Quantity.AgainstExiledPile (AgainstExiledPile.MkAgainstExiledPile pile criterion inner) -> fmap Quantity.AgainstExiledPile (AgainstExiledPile.MkAgainstExiledPile pile <$> nest children criterion <*> redirected children inner)
         Quantity.AgainstLastCardExiledWith (AgainstLastCardExiledWith.MkAgainstLastCardExiledWith criterion inner) -> fmap Quantity.AgainstLastCardExiledWith (AgainstLastCardExiledWith.MkAgainstLastCardExiledWith <$> nest children criterion <*> redirected children inner)
         Quantity.StationMeasure -> pure quantity
         Quantity.ControllerGranted _ -> pure quantity
@@ -4265,6 +4270,7 @@ modificationChildren c modification = case modification of
   Modification.GrantsController _ -> pure modification
   Modification.TapsCounting keywords count -> (\x -> Modification.TapsCounting x count) <$> traverse (modificationFilter c) keywords
   Modification.LoyaltyIsToughness -> pure modification
+  Modification.NotesExiled -> pure modification
   Modification.LethalDamage _ -> pure modification
   Modification.Goaded _ -> pure modification
   Modification.Intensify quantity -> Modification.Intensify <$> modificationQuantity c quantity
@@ -4707,10 +4713,11 @@ permissionLeaves =
     }
 
 -- | A target slot's children (CR 115.1, 601.2c). A printed count, the players
--- a per-player slot is announced for, its "together" rider, its selection and
--- its CR 608.2b rider are left as they are; its total's weight and ceiling are quantities.
+-- a per-player slot is announced for, its division's bound, its "together"
+-- rider, its selection and its CR 608.2b rider are left as they are; its
+-- total's weight and ceiling are quantities.
 targetSlotChildren :: (Applicative f) => PermissionChildren f -> TargetSlot.TargetSlot -> f TargetSlot.TargetSlot
-targetSlotChildren c (TargetSlot.MkTargetSlot pool filter_ count amount chooser perPlayer divided together total asCast selection illegal) =
+targetSlotChildren c (TargetSlot.MkTargetSlot pool filter_ count amount chooser perPlayer divided dividedBound together total asCast selection illegal) =
   let poolChildren p = case p of
         Pool.Creatures -> pure p
         Pool.Players -> pure p
@@ -4741,6 +4748,7 @@ targetSlotChildren c (TargetSlot.MkTargetSlot pool filter_ count amount chooser 
         <*> traverse (\(SlotChooser.MkSlotChooser who bound) -> SlotChooser.MkSlotChooser <$> permissionPlayer c who <*> traverse (permissionSlot c) bound) chooser
         <*> traverse perPlayerChildren perPlayer
         <*> traverse (permissionQuantity c) divided
+        <*> pure dividedBound
         <*> pure together
         <*> traverse (\(TotalCap.MkTotalCap weight most) -> TotalCap.MkTotalCap <$> permissionQuantity c weight <*> permissionQuantity c most) total
         <*> traverse (permissionFilter c) asCast

@@ -212,7 +212,7 @@ viewOfCardLapsed lapsed face =
           -- CR 508.1b: a printed face attacks nothing, for the reason above.
           Filter.attackingPlayer = Nothing,
           -- CR 508.1b: nor any planeswalker, for the same reason.
-          Filter.attackingPlaneswalkerController = Nothing,
+          Filter.attackingPlaneswalker = Nothing,
           -- CR 310.9d: nor any battle, for the same reason.
           Filter.attackingBattle = Nothing,
           Filter.blocking = False,
@@ -701,7 +701,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- makes it safe here: `viewUpTo` already calls it for the candidate's own
       -- controller from INSIDE the CR 613 layer fold, so asking it for one more
       -- object re-enters nothing that `peers` guards against.
-      Filter.attackingPlaneswalkerController = case Map.lookup oid (Combat.attackers (TurnRegisters.combat (GameState.turn gs))) of
+      Filter.attackingPlaneswalker = case Map.lookup oid (Combat.attackers (TurnRegisters.combat (GameState.turn gs))) of
         Just target@(AttackTarget.OfPlaneswalker pw)
           | Set.notMember oid (Combat.attackingNothing (TurnRegisters.combat (GameState.turn gs))),
             Set.member pw (GameState.battlefield gs),
@@ -720,7 +720,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
             Map.notMember oid (Combat.attackedControlledBy (TurnRegisters.combat (GameState.turn gs)))
               || Foldable.any (Set.member CardType.Battle . Filter.cardTypes) (peers pw)
               || controllerOf pw gs == Battle.protectorOf pw gs ->
-              controllerOf pw gs
+              fmap ((,) pw) (controllerOf pw gs)
         -- CR 506.4e: a battle announcement whose permanent stopped being a
         -- battle but is still a planeswalker its protector controls, the second
         -- disjunct of Parun.Engine.Combat.targetStillAttacked's battle arm. A
@@ -735,7 +735,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
             controllerOf pw gs == Battle.protectorOf pw gs,
             Foldable.any (\defending -> controllerOf pw gs == Just defending) (Defender.defendingPlayers gs),
             Foldable.any (Set.member CardType.Planeswalker . Filter.cardTypes) (peers pw) ->
-              controllerOf pw gs
+              fmap ((,) pw) (controllerOf pw gs)
         _ -> Nothing,
       -- CR 508.1b: the SAME map's last arm, followed to the attacked battle's
       -- own view through `peers`, whose holders IsAttackingBattle reads.
@@ -943,12 +943,12 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- CR 708.12's "ignoring any continuous effects", and the only site that
       -- fills the field: the card representing this object, read off
       -- Game.faceUpFaceOf so that CR 708.2a's substitution in Game.faceOf does not
-      -- reach it. Nothing where no card is behind the object -- a token, an
-      -- ability on the stack -- and Filter.RepresentedByCard is False there.
+      -- reach it. Nothing where no card is behind the object -- a token (CR 108.2b),
+      -- an ability on the stack -- and Filter.RepresentedByCard is False there.
       --
       -- NOT scoped to the battlefield: CR 708.12's read is of a card, which an
       -- object in any zone either has or has not.
-      Filter.representedCard = fmap (\face -> (viewOfCard face) {Filter.doubleFaced = Game.isDoubleFacedCard oid gs}) (Game.faceUpFaceOf oid gs),
+      Filter.representedCard = fmap (\face -> (viewOfCard face) {Filter.doubleFaced = Game.isDoubleFacedCard oid gs}) (Monad.guard (Game.isCardObject oid gs) *> Game.faceUpFaceOf oid gs),
       -- CR 406.3's rider, and the only site that fills the field. NO zone
       -- conjunct beside it, unlike the line above: Object.exiledFaceDown is
       -- per-incarnation state that only the move into exile writes, and CR 400.7
@@ -1203,6 +1203,62 @@ withCopyExceptions this own exceptions pc =
   (Foldable.foldl' (applyCopyException this own) pc exceptions)
     { PC.exceptions = PC.exceptions pc <> Foldable.concatMap (settleCopyException this own) exceptions
     }
+
+-- CR 707.9b: the exceptions of ONE copy effect that can apply to these copied
+-- values, each judged against the card types the copy has once every exception
+-- of the effect has applied, whatever their order. Run once, as the copy effect
+-- applies: the list withCopyExceptions records is already pruned, and a rebuild
+-- re-applies it as it stands.
+--
+-- An added or set subtype correlating with none of those types is dropped (CR
+-- 205.3d): Glasspool Mimic's ruling (2020-09-25), "it won't be a Shapeshifter
+-- Rogue, even if it becomes a creature later".
+--
+-- A stated power and toughness is dropped when the copy is no creature and what
+-- it copied no Vehicle: "a copy effect can't set the power and toughness of a
+-- permanent if being a creature isn't part of that permanent's copiable
+-- characteristics" (Mindlink Mech's ruling, 2022-02-18, which excepts a copied
+-- Vehicle; Quicksilver Gargantuan's, 2011-01-01). The Vehicle type the effect
+-- itself adds does not count, by the same ruling. CR 208.5's 0 then stands if
+-- the copy becomes a creature. An ability granted instead of numbers (Colossal
+-- Clone Master, CR 707.9a) stays.
+--
+-- data/scenarios/'s mindlink-mech-crewed-by-an-animated-mutavault-is-a-0-0-and-dies
+-- and mirrorhall-mimic-copying-an-animated-treetop-village-is-no-spirit prove
+-- the two, and mirrorhall-mimic-copying-an-animated-room-is-no-spirit the
+-- recorded list.
+applicableCopyExceptions :: PC.ProjectedCharacteristics -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card)] -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card)]
+applicableCopyExceptions copied exceptions =
+  let types = Foldable.foldl' typesAfter (PC.cardTypes copied) exceptions
+      typesAfter current exception = case exception of
+        CopyException.CardTypes mode stated -> exceptedCardTypes mode stated current
+        _ -> current
+      numbers exception = if Set.member CardType.Creature types || Set.member Subtype.Type.Vehicle (PC.subtypes copied) then Just exception else Nothing
+      applicable exception = case exception of
+        CopyException.AddSubtypes subtypes -> Just (CopyException.AddSubtypes (Set.filter (correspondsTo types) subtypes))
+        CopyException.SetCreatureSubtypes subtypes -> Just (CopyException.SetCreatureSubtypes (Set.filter (correspondsTo types) subtypes))
+        CopyException.SetPowerToughness stated -> case stated of
+          CopyPowerToughness.Numbers _ -> numbers exception
+          CopyPowerToughness.Own -> numbers exception
+          CopyPowerToughness.Defined _ -> Just exception
+        CopyException.GainKeywords _ -> Just exception
+        CopyException.GainThisAbility -> Just exception
+        CopyException.CardTypes {} -> Just exception
+        CopyException.AddSupertypes _ -> Just exception
+        CopyException.RemoveSupertypes _ -> Just exception
+        CopyException.SetName _ -> Just exception
+        CopyException.SetLoyalty _ -> Just exception
+        CopyException.SetColors {} -> Just exception
+        CopyException.NoManaCost -> Just exception
+        CopyException.GainAbility _ -> Just exception
+        CopyException.DontCopy _ -> Just exception
+   in Maybe.mapMaybe applicable exceptions
+
+-- CR 707.9b / 205.1a / 205.1b: the card types a CardTypes exception leaves.
+exceptedCardTypes :: ChangeMode.ChangeMode -> Set.Set CardType.CardType -> Set.Set CardType.CardType -> Set.Set CardType.CardType
+exceptedCardTypes mode stated current = case mode of
+  ChangeMode.InAddition -> Set.union current stated
+  ChangeMode.Replace -> Set.union stated (Set.filter retainedThroughCardTypeSet current)
 
 -- CR 707.9: an exception with the copy effect's context answered, so it means
 -- the same thing re-applied later with none. GainThisAbility becomes the ability
@@ -1481,12 +1537,11 @@ applyCopyException this own snapshot exception = case exception of
   -- CardType Replace arm over the copiable values.
   -- data/scenarios/dino-dna-copies-drop-the-copied-land-type-and-changeling.json
   -- proves the strip (Dryad Arbor's Forest).
-  CopyException.CardTypes mode types -> case mode of
-    ChangeMode.InAddition ->
-      snapshot {PC.cardTypes = Set.union (PC.cardTypes snapshot) types}
-    ChangeMode.Replace ->
-      let kept = Set.union types (Set.filter retainedThroughCardTypeSet (PC.cardTypes snapshot))
-       in snapshot {PC.cardTypes = kept, PC.subtypes = Set.filter (correspondsTo kept) (PC.subtypes snapshot)}
+  CopyException.CardTypes mode types ->
+    let kept = exceptedCardTypes mode types (PC.cardTypes snapshot)
+     in case mode of
+          ChangeMode.InAddition -> snapshot {PC.cardTypes = kept}
+          ChangeMode.Replace -> snapshot {PC.cardTypes = kept, PC.subtypes = Set.filter (correspondsTo kept) (PC.subtypes snapshot)}
   -- CR 707.9b / 205.3: "a Wall in addition to its other types" (Wall of Stolen
   -- Identity), the same union one part of the type line over. Into the snapshot
   -- for the arms above's reason, which is what makes the added subtype survive a
@@ -1516,13 +1571,17 @@ applyCopyException this own snapshot exception = case exception of
   CopyException.AddSupertypes supertypes ->
     snapshot {PC.supertypes = Set.union (PC.supertypes snapshot) supertypes}
   -- CR 707.9b / 205.1a's set over CR 205.3m's creature types: every copied
-  -- creature type goes and the clause's come in. CR 707.9d strips changeling
-  -- (CR 702.73a), the ability that would define them; the same scenario
-  -- proves it (Avian Changeling).
+  -- creature type goes and the clause's come in. CR 707.9d strips the abilities
+  -- that would define them: changeling (CR 702.73a), which the same scenario
+  -- proves (Avian Changeling), and a characteristic-defining static ability,
+  -- which data/scenarios/'s
+  -- the-scarab-god-s-copies-of-stonework-packbeast-and-mistform-ultimus-are-only-zombies
+  -- proves.
   CopyException.SetCreatureSubtypes subtypes ->
     snapshot
       { PC.subtypes = Set.union subtypes (Set.filter (not . Subtype.isCreatureType) (PC.subtypes snapshot)),
-        PC.keywords = Map.delete Keyword.Type.Changeling (PC.keywords snapshot)
+        PC.keywords = Map.delete Keyword.Type.Changeling (PC.keywords snapshot),
+        PC.staticAbilities = filter (not . definesCreatureTypes) (PC.staticAbilities snapshot)
       }
   -- CR 707.9b over CR 205.4a's part of the type line: "except it isn't legendary"
   -- (Multiversal Recruitment), so a DIFFERENCE rather than an empty set -- the
@@ -2242,6 +2301,7 @@ noCharacteristics =
       PC.tapCounts = Map.empty,
       PC.loyaltyIsToughness = False,
       PC.lethalDamage = Set.empty,
+      PC.notesExiled = False,
       -- CR 601.2b / 601.2f: no card, so no printed costs either.
       PC.additionalCosts = [],
       PC.additionalCostChoices = [],
@@ -2473,6 +2533,7 @@ baseCharacteristics printed oid gs = case printed of
               PC.tapCounts = Map.empty,
               PC.loyaltyIsToughness = False,
               PC.lethalDamage = Set.empty,
+              PC.notesExiled = False,
               -- CR 707.2: the cast-time costs printed in the rules text, copiable
               -- with it, so a card carrying a copy stamp or a conjured
               -- duplicate's values is cast with them (Game.castingFaceOf).
@@ -2719,6 +2780,16 @@ definesColorless = Set.member Keyword.Type.Devoid
 -- CR 702.73a, definesColorless' twin: the one place changeling is decided.
 definesEveryCreatureType :: Set.Set Keyword.Type.Keyword -> Bool
 definesEveryCreatureType = Set.member Keyword.Type.Changeling
+
+-- CR 604.3a(1): a characteristic-defining static ability that defines creature
+-- types (Stonework Packbeast, Mistform Ultimus).
+definesCreatureTypes :: StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
+definesCreatureTypes ability =
+  let writes modification = case modification of
+        Modification.CreatureSubtype {} -> True
+        Modification.AddEveryCreatureSubtype -> True
+        _ -> False
+   in StaticAbility.characteristicDefining ability && Foldable.any writes (StaticAbility.modifications ability)
 
 -- CR 202.1b: a land has no mana cost at all, so it contributes no colours.
 manaCostColors :: Maybe ManaCost.ManaCost -> Set.Set Color.Color

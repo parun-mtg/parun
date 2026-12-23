@@ -494,6 +494,12 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
       (Modification.Intensify (Quantity.Literal 1))
       " {\"type\":\"Intensify\",\"value\":{\"type\":\"Literal\",\"value\":1}} "
   -- Planeswalkerificate's "its toughness becomes its loyalty".
+  Spec.it s "NotesExiled" $
+    Common.assertCodec
+      s
+      (Modification.codec Common.text)
+      Modification.NotesExiled
+      " {\"type\":\"NotesExiled\"} "
   Spec.it s "LoyaltyIsToughness" $
     Common.assertCodec
       s

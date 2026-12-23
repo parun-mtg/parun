@@ -2984,8 +2984,15 @@ details.pile[open] {
   padding: 0;
 }
 
-/* A card seen earlier (Parun.Web.Card's remembered), dimmed beside those the
-   seat sees now. */
+/* A card seen earlier (Parun.Web.Card's remembered), and the count of them on
+   the hand's chip, dimmed beside those the seat sees now. */
+details.pile > summary > .remembered {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  opacity: 0.6;
+}
+
 #app .pile-cards > .card.remembered {
   opacity: 0.6;
 }

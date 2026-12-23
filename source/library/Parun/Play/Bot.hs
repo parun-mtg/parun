@@ -213,8 +213,9 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
     pickOr (Replay.defaultAnswer (Asked.prompt asked)) (filter (\division -> Damage.tiersCleared thresholds (Map.unionWith (+) paid division) Set.empty division) (divisions (Map.keys thresholds) power))
   Prompt.Search _ _ cards most -> atMost most cards
   -- CR 601.2d / 115.7f: every division the prompt allows.
-  Prompt.ChooseDivision _ _ _ dividing targets ->
-    pickOr (Replay.defaultAnswer (Asked.prompt asked)) (filter (Target.divides dividing targets) (divisions (NonEmpty.toList targets) (Dividing.total dividing)))
+  Prompt.ChooseDivision _ _ _ dividing targets -> case dividing of
+    Dividing.UpTo most -> fmap Map.fromList (sharesUpTo most (NonEmpty.toList targets))
+    _ -> pickOr (Replay.defaultAnswer (Asked.prompt asked)) (filter (Target.divides dividing targets) (divisions (NonEmpty.toList targets) (Dividing.total dividing)))
   Prompt.ChooseToPay {} -> Generator.pick (PaymentDecision.Declines :| [PaymentDecision.Pays])
   Prompt.ChoosePermanent _ _ _ candidates _ _ -> Generator.pick candidates
   Prompt.ChooseCardFromAmong _ _ _ candidates -> Generator.pick candidates
@@ -565,6 +566,16 @@ divisions keys amount = case keys of
   key : rest -> do
     share <- [0 .. amount]
     fmap (if share == 0 then id else Map.insert key share) (divisions rest (amount - share))
+
+-- | At least one to each key and at most the amount in all, every such
+-- division possible: drawn a key at a time, since listing them all grows with
+-- the amount, which life gained does not cap.
+sharesUpTo :: (Monad m) => Natural.Type.Natural -> [k] -> State.StateT Generator.Type.Generator m [(k, Natural.Type.Natural)]
+sharesUpTo most keys = case keys of
+  [] -> pure []
+  key : rest -> do
+    share <- Generator.between 1 (Natural.minusSaturating most (Natural.length rest))
+    fmap ((key, share) :) (sharesUpTo (Natural.minusSaturating most share) rest)
 
 -- | A "may" taken or declined, each equally likely.
 exercisesOrDeclines :: (Monad m) => State.StateT Generator.Type.Generator m OptionalDecision.OptionalDecision

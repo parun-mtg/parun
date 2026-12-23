@@ -907,6 +907,8 @@ library
     Parun.Codec.DistinctOfSpec
     Parun.Codec.Divide
     Parun.Codec.DivideSpec
+    Parun.Codec.DivisionBound
+    Parun.Codec.DivisionBoundSpec
     Parun.Codec.DoesNotUntapNext
     Parun.Codec.DoesNotUntapNextSpec
     Parun.Codec.DraftBooster
@@ -1191,6 +1193,8 @@ library
     Parun.Codec.HalfUnlockedSpec
     Parun.Codec.HandAction
     Parun.Codec.HandActionSpec
+    Parun.Codec.HandSight
+    Parun.Codec.HandSightSpec
     Parun.Codec.Happening
     Parun.Codec.HappeningSpec
     Parun.Codec.HexproofExemption
@@ -1527,6 +1531,8 @@ library
     Parun.Codec.NoteFoldSpec
     Parun.Codec.NoteKind
     Parun.Codec.NoteKindSpec
+    Parun.Codec.NoteReading
+    Parun.Codec.NoteReadingSpec
     Parun.Codec.NumberClass
     Parun.Codec.NumberClassSpec
     Parun.Codec.NumberFloor
@@ -2754,6 +2760,7 @@ library
     Parun.Oracle.Predicate
     Parun.Oracle.Prose
     Parun.Oracle.Replacement
+    Parun.Oracle.SharedAmount
     Parun.Oracle.Syntax.Ability
     Parun.Oracle.Syntax.Condition
     Parun.Oracle.Syntax.Cost
@@ -3345,6 +3352,7 @@ library
     Parun.Types.DistinctOf
     Parun.Types.Divide
     Parun.Types.Dividing
+    Parun.Types.DivisionBound
     Parun.Types.DoesNotUntapNext
     Parun.Types.DraftBooster
     Parun.Types.DraftNote
@@ -3504,6 +3512,7 @@ library
     Parun.Types.HandAction
     Parun.Types.HandActionIndex
     Parun.Types.HandActionPerformer
+    Parun.Types.HandSight
     Parun.Types.HandWindowCap
     Parun.Types.Happening
     Parun.Types.HexproofExemption
@@ -3709,6 +3718,7 @@ library
     Parun.Types.Noted
     Parun.Types.NoteFold
     Parun.Types.NoteKind
+    Parun.Types.NoteReading
     Parun.Types.NumberClass
     Parun.Types.NumberFloor
     Parun.Types.NumberGuess

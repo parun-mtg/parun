@@ -43,7 +43,11 @@
                         }
                       }
                     }
-                  },
+                  }
+                ]
+              },
+              {
+                "effects": [
                   {
                     "type": "Tap",
                     "value": {
@@ -67,36 +71,15 @@
                       }
                     }
                   }
-                ]
-              }
-            ],
-            "targetSlots": {
-              "player": {
-                "pool": {
-                  "type": "Players"
+                ],
+                "orElse": {
+                  "siblings": [
+                    2
+                  ]
                 }
-              }
-            }
-          },
-          {
-            "clauses": [
+              },
               {
                 "effects": [
-                  {
-                    "type": "ChooseQuality",
-                    "value": {
-                      "quality": {
-                        "type": "CardType",
-                        "value": {
-                          "among": [
-                            "Artifact",
-                            "Creature",
-                            "Land"
-                          ]
-                        }
-                      }
-                    }
-                  },
                   {
                     "type": "Untap",
                     "value": {
@@ -111,18 +94,23 @@
                             "type": "HeldByBound",
                             "value": {
                               "holder": "Controller",
-                              "slot": "player2"
+                              "slot": "player"
                             }
                           }
                         ]
                       }
                     }
                   }
-                ]
+                ],
+                "orElse": {
+                  "siblings": [
+                    1
+                  ]
+                }
               }
             ],
             "targetSlots": {
-              "player2": {
+              "player": {
                 "pool": {
                   "type": "Players"
                 }

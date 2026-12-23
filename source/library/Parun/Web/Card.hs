@@ -42,6 +42,7 @@ import qualified Parun.Types.CharacteristicColors as CharacteristicColors
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Cost as Cost
+import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Defense as Defense
@@ -50,6 +51,8 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Loyalty as Loyalty
+import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.ObjectId as ObjectId
@@ -374,9 +377,12 @@ marked naming o =
            pure ("Copy", "A copy: beneath the copy effect, it is " <> Text.unpack (CardName.unwrap n) <> " (CR 707.2)")
        )
     <> do
-      let n = ObjectView.commanderTax o
-      Monad.guard (n > 0)
-      [("Tax +" <> show n, "Costs {" <> show n <> "} more to cast from the command zone (CR 903.8)")]
+      Just tax <- [ObjectView.commanderTax o]
+      let mana = Foldable.sum (do ManaSymbol.Generic n <- foldMap ManaCost.unwrap (Cost.mana tax); pure n)
+          life = Foldable.sum (do CostComponent.PayLife (CostAmount.Fixed n) <- Cost.components tax; pure n)
+          more amount = "Costs " <> amount <> " more to cast from the command zone (CR 903.8)"
+      (Monad.guard (mana > 0) *> [("Tax +" <> show mana, more ("{" <> show mana <> "}"))])
+        <> (Monad.guard (life > 0) *> [("Tax +" <> show life <> " life", more (show life <> " life"))])
 
 -- | The choices an object holds (CR 607.2d), short and spelled out: a
 -- creature type, colour, card type, name, player, number or objects, each

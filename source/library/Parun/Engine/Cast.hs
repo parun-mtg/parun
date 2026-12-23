@@ -909,7 +909,7 @@ payableCountedAtGiven modes window board sources x extra spending narrowing (MkP
         let totalled = Cost.plusComponents adjustments substituted
             slots = Binding.withAnnouncedTargets aiming
             totals m = fmap (assisted . snd) (Cost.resolvedTotals (xConfinement spell oid gs) confinedX adjustments m)
-         in Cost.canPaySomeCompletionGiven slots subject spending costClauses sources board pid oid totals (Cost.manaSubstitutions pricedSpell (Cost.Type.components totalled) slots pid oid priced) totalled priced
+         in Cost.canPaySomeCompletionGiven slots subject spending costClauses sources board pid oid totals (Cost.manaSubstitutions pricedSpell (Cost.Type.components totalled) slots pid oid) totalled priced
       -- The adjustments with nothing aimed at, which are the adjustments under
       -- EVERY aiming unless they read the targets (readsTargets below), so the
       -- components they add are inspected for a criterion naming a slot exactly as
@@ -3456,6 +3456,8 @@ castSpellWith perform timed offered offerAdmits applied widened pid oid name fac
           -- per-incarnation state, so this line is the only point where the
           -- permanent the copy was minted for is still nameable.
           preparedFor = Game.lookupObject oid before >>= Object.preparedCopyOf
+          -- The proposal board's reads, shared by the narrowings below.
+          MkProposalReads proposedHere proposedSpell proposedRows = proposalReads pid oid proposed
           -- Read off the PROPOSED state, so a face-down cast is priced at CR
           -- 702.37a's {3} rather than at the card's own mana cost -- the same
           -- candidate list `castable` gated the offer on.
@@ -3480,9 +3482,7 @@ castSpellWith perform timed offered offerAdmits applied widened pid oid name fac
           -- The increase the card's own permission states is no part of a
           -- candidate: castProposed charges it to a cast made under that
           -- permission alone (Cost.permissionCostChanges).
-          taxed = Commander.taxCandidates pid oid before
-          -- The proposal board's reads, shared by the narrowings below.
-          MkProposalReads proposedHere proposedSpell proposedRows = proposalReads pid oid proposed
+          taxed = Cost.plusCommanderTax proposedSpell pid oid proposed
           -- CR 601.2b's candidates, each still carrying the keyword ability
           -- that offered it (Cost.candidateCostsFor). The tag is what CR
           -- 702.34a's "if the flashback cost was paid" is asked of once the
@@ -5564,7 +5564,7 @@ castProposed perform offerSpending pid oid sid printedFace castFrom preparedFor 
                       routeTotals mana = Foldable.concatMap (\g -> fmap snd (Cost.resolvedTotals confinement (Maybe.fromMaybe 0 mAmount) g mana)) aimedGathers
                   let totalledCost = Cost.plusComponents gathered announcedAtX
                       assistedTotal = Cost.assistable announcedSpell (PaymentSubject.Casting sid chosenNarrowing) pid sid announcedBoard
-                  (announcedCost, announcedSpending, phyrexianLifePaid) <- Cost.announce (PaymentSubject.Casting sid chosenNarrowing) chosenSpending pid sid (Cost.substitutedManas (Cost.manaSubstitutions announcedSpell (Cost.Type.components totalledCost) Map.empty pid sid announcedBoard) (fmap assistedTotal . routeTotals)) totalledCost
+                  (announcedCost, announcedSpending, phyrexianLifePaid) <- Cost.announce (PaymentSubject.Casting sid chosenNarrowing) chosenSpending pid sid (Cost.substitutedManas (Cost.manaSubstitutions announcedSpell (Cost.Type.components totalledCost) Map.empty pid sid (Cost.asItStands announcedBoard)) (fmap assistedTotal . routeTotals)) totalledCost
                   -- CR 400.7d's cost record, stamped on the SPELL and carried
                   -- onto the permanent it becomes by
                   -- Parun.Engine.Event.Core.changeZoneAttaching, `Object.paidCosts`'s
@@ -5752,11 +5752,11 @@ castProposed perform offerSpending pid oid sid printedFace castFrom preparedFor 
                           -- total cost" word for word.
                           --
                           -- AHEAD of CR 702.51b's substitution in the composition:
-                          -- both reduce the same total, and no printing states
-                          -- assist beside convoke, delve or improvise (Scryfall
-                          -- keyword:assist, 2026-09-20, sixteen cards, none of them
-                          -- also stating one of the three), so no card can tell the
-                          -- two orders apart.
+                          -- convoke, delve and improvise are ways the caster pays,
+                          -- and the chosen player pays before the caster begins to.
+                          -- data/scenarios/cost's
+                          -- cr-702-132a-the-chosen-player-pays-before-teval-s-delve-covers-the-rest
+                          -- proves it.
                           assist <- Cost.offerAssist perform (PaymentSubject.Casting sid chosenNarrowing) pid sid paidCost
                           let assisting c = do
                                 assisted <- maybe (pure c) (\(h, _) -> Cost.payAssist h (PaymentSubject.Casting sid chosenNarrowing) sid c) assist
@@ -5769,7 +5769,7 @@ castProposed perform offerSpending pid oid sid printedFace castFrom preparedFor 
                               -- which a mana ability in CR 601.2g's window may change.
                               substituting components named p o g =
                                 Cost.withoutSpending (PaymentSubject.Casting sid chosenNarrowing) named p o paidCost {Cost.Type.components = components} g
-                                  . Cost.manaSubstitutions (Cost.asSpellProjected p o g) components named p o g
+                                  . Cost.manaSubstitutions (Cost.asSpellProjected p o g) components named p o (Cost.asItStands g)
                           (payment, substitutedBindings, manaPayment) <- Cost.paySubstituting (const False) perform before (foldMap (pure . snd) assist) PaymentMoment.OutsideResolution (PaymentSubject.Casting sid chosenNarrowing) (Just sid) announcedSpending pid sid assisting follows paidCost
                           case payment of
                             -- CR 601.2h: the payment failed, so the cast is illegal

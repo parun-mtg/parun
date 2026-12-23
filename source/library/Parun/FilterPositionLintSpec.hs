@@ -1993,6 +1993,7 @@ pooledAtom atom = case atom of
           Trait.Owner -> False
           Trait.Sector -> False
           Trait.LandType -> False
+          Trait.Attacked -> False
      in framedPool && pooledTrait
   _ -> False
 
@@ -4303,6 +4304,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             ("Riveteers Charm", 1),
             ("Shadowgrange Archfiend", 1),
             ("Soul Shatter", 1),
+            ("Szat's Will", 1),
             ("Stronghold Gambit", 1), -- an EachCardFromAmong
             ("Tariff", 1),
             ("Topple", 1), -- a target slot
@@ -5531,7 +5533,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- this is what keeps that true.
   Spec.it s "CR 702.134a / 702.60a / 702.78a no card compares against the source outside the positions that fill it" $ do
     let ofSource = Value.String (String.MkString (Text.pack "OfSource"))
-        needles = ofSource : fmap (\trait -> atomJson (Filter.Type.Shares trait Anchor.Source)) [Trait.Name, Trait.Color, Trait.Sector, Trait.CreatureType]
+        needles = ofSource : fmap (\trait -> atomJson (Filter.Type.Shares trait Anchor.Source)) [Trait.Name, Trait.Color, Trait.Sector, Trait.CreatureType, Trait.Attacked]
         encoded = CardSpec.surveyedEncoding
         pairwise e needle c = Foldable.sum (fmap (occurrences needle . atomJson) (Foldable.concatMap pairwiseFilters (Face.combatRestrictions (CardSpec.surveyedFace c)))) + evasionBlockerAtoms needle e
         pairwiseFilters r = case r of

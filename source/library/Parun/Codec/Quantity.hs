@@ -40,6 +40,7 @@ import qualified Parun.Codec.ManaSpent as ManaSpent
 import qualified Parun.Codec.ManaSymbolKind as ManaSymbolKind
 import qualified Parun.Codec.Measure as Measure
 import qualified Parun.Codec.NameStickerTest as NameStickerTest
+import qualified Parun.Codec.NoteReading as NoteReading
 import qualified Parun.Codec.ObjectDamage as ObjectDamage
 import qualified Parun.Codec.PhaseSelector as PhaseSelector
 import qualified Parun.Codec.PlayerAction as PlayerAction
@@ -198,7 +199,7 @@ codec =
       Arm.nullary "ChosenColorsItIs" Quantity.ChosenColorsItIs,
       Arm.nullary "ChosenSubtypes" Quantity.ChosenSubtypes,
       Arm.optionalPayload "ChosenNumber" PlayerRef.codec Quantity.ChosenNumber (\x -> case x of Quantity.ChosenNumber y -> Just y; _ -> Nothing),
-      Arm.optionalPayload "NotedNumber" PlayerRef.codec Quantity.NotedNumber (\x -> case x of Quantity.NotedNumber y -> Just y; _ -> Nothing),
+      Arm.payload "NotedNumber" NoteReading.codec Quantity.NotedNumber (\x -> case x of Quantity.NotedNumber y -> Just y; _ -> Nothing),
       -- CR 702.191a's amount, nothing on the wire for the same reason: the object is
       -- whichever one the quantity is evaluated against.
       Arm.payload "ManaSpent" ManaSpent.codec Quantity.ManaSpent (\x -> case x of Quantity.ManaSpent y -> Just y; _ -> Nothing),
@@ -278,6 +279,7 @@ codec =
       Arm.payload "RollTotalsThisTurn" (RollTotalsThisTurn.codec codec) Quantity.RollTotalsThisTurn (\x -> case x of Quantity.RollTotalsThisTurn y -> Just y; _ -> Nothing),
       Arm.nullary "PermanentsDiedThisTurn" Quantity.PermanentsDiedThisTurn,
       Arm.nullary "DamagePreventedThisWay" Quantity.DamagePreventedThisWay,
+      Arm.nullary "CardsExiledWithSource" Quantity.CardsExiledWithSource,
       Arm.payload "SpellsCastUsingThisTurn" KeywordFamily.codec Quantity.SpellsCastUsingThisTurn (\x -> case x of Quantity.SpellsCastUsingThisTurn y -> Just y; _ -> Nothing),
       Arm.payload "PhasesBegunThisTurn" PhaseSelector.codec Quantity.PhasesBegunThisTurn (\x -> case x of Quantity.PhasesBegunThisTurn y -> Just y; _ -> Nothing),
       Arm.nullary "SubgamesThisMatch" Quantity.SubgamesThisMatch,
@@ -477,6 +479,7 @@ tagOf x = case x of
   Quantity.RollTotalsThisTurn {} -> "RollTotalsThisTurn"
   Quantity.PermanentsDiedThisTurn {} -> "PermanentsDiedThisTurn"
   Quantity.DamagePreventedThisWay {} -> "DamagePreventedThisWay"
+  Quantity.CardsExiledWithSource {} -> "CardsExiledWithSource"
   Quantity.SpellsCastUsingThisTurn {} -> "SpellsCastUsingThisTurn"
   Quantity.PhasesBegunThisTurn {} -> "PhasesBegunThisTurn"
   Quantity.SubgamesThisMatch {} -> "SubgamesThisMatch"

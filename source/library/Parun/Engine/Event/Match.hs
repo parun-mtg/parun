@@ -578,12 +578,9 @@ crewingsOf bearer gs =
 -- cast after it. Nothing for a cast the log does not hold, storm's answer: it
 -- has no place among the turn's casts, so no ordinal matches it.
 --
--- No board tells the walk from a count of the WHOLE log: mutating it away leaves
--- the suite green, because every cast a player can make gets its own CR 117.5
--- scan and no card in the pool casts twice in one resolution -- though a clause
--- list holding two Effect.OfferCast would, and the DSL admits one. So the stop
--- is a fence resting on the rule's ordering rather than a behaviour a test
--- proves.
+-- data/scenarios/event-trigger's
+-- cr-601-2i-three-copies-cast-in-one-resolution-fire-clarion-spirit-once proves
+-- the walk stops there: a count of the WHOLE log would answer 3 for each.
 --
 -- Unprinted: a pooled atom (Filter.Shares at AnyObject's Permanents, GraveyardCards or BoundAt)
 -- in a spell filter that also carries an ordinal. Each earlier cast is matched
@@ -3026,8 +3023,10 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                 _ -> False
         -- CR 702.159a / 701.52a: its controller rolled to visit, and the result is
         -- lit up on this Attraction. The lights are its printing's (Game.lightsOf);
-        -- being an Attraction is read off CR 603.10's board, a conjunct no board
-        -- observes, since nothing in data/cards/ takes the subtype away.
+        -- being an Attraction is read off CR 603.10's board, which
+        -- data/scenarios/attraction's
+        -- cr-701-52a-an-attraction-that-is-no-longer-an-artifact-is-not-visited
+        -- proves.
         TriggerCondition.Visit -> case event of
           GameEvent.RolledToVisit rolled ->
             DieResult.roller rolled == you

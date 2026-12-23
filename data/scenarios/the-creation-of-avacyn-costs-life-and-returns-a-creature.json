@@ -124,6 +124,20 @@
     },
     {
       "check": {
+        "View": {
+          "is": [
+            "alice"
+          ],
+          "object": "Hill Giant",
+          "of": "Seers"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
         "Life": {
           "life": 20,
           "player": "alice"
@@ -144,6 +158,21 @@
         "Life": {
           "life": 16,
           "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "alice",
+            "bob"
+          ],
+          "object": "Hill Giant",
+          "of": "Seers"
         }
       },
       "player": "alice",

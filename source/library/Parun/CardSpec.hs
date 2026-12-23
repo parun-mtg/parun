@@ -289,6 +289,7 @@ import qualified Parun.Types.DiscardSubject as DiscardSubject
 import qualified Parun.Types.DiscardTrigger as DiscardTrigger
 import qualified Parun.Types.Discover as Discover
 import qualified Parun.Types.Divide as Divide
+import qualified Parun.Types.DivisionBound as DivisionBound
 import qualified Parun.Types.DoesNotUntapNext as DoesNotUntapNext
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.DrawR as DrawR
@@ -2410,7 +2411,9 @@ modeDivisionDangles inherited mode =
               pure slot
           )
       offends (slot, ref) = ref /= ObjectRef.InSlot slot || not (Set.member slot sources)
-   in Foldable.any offends sharing || not (Set.isSubsetOf divided reads_)
+      -- "Up to" of no total.
+      bounded slot = Maybe.isNothing (TargetSlot.divided slot) && TargetSlot.dividedBound slot /= DivisionBound.Exactly
+   in Foldable.any offends sharing || not (Set.isSubsetOf divided reads_) || Foldable.any bounded (Mode.targetSlots mode)
 
 -- Unprinted: a targeted Proliferate offering another-or-one-fewer
 -- (KindStep.AnotherOrRemoveOne) whose slot admits a player, whose counters
@@ -2930,6 +2933,7 @@ reservedSlots =
         Binding.entryPutter,
         Binding.combatDamager,
         Binding.combatDamagers,
+        Binding.damagedPlayers,
         Binding.mentoredCreature,
         Binding.exploitedCreature,
         Binding.attachedHost,
@@ -3358,7 +3362,7 @@ tokenNameOffends token
 -- cards printing it, hand-kept for namedTokens' reason. Each must name every
 -- quality of the domain.
 protectionFromEach :: Set.Set CardName.CardName
-protectionFromEach = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Etched Champion", "Favor of the Mighty", "Iridescent Angel", "Spectra Ward", "Sygg, Wanderbrine Shield"])
+protectionFromEach = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Akroma's Will", "Etched Champion", "Favor of the Mighty", "Iridescent Angel", "Spectra Ward", "Sygg, Wanderbrine Shield"])
 
 -- CR 702.16g's "protection from [A] and from [B]": the cards printing a list,
 -- which any subset of the domain satisfies. Council Guardian's per-colour
@@ -4496,6 +4500,7 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.PermanentsDiedThisTurn -> []
   Quantity.Type.TurnIs _ -> []
   Quantity.Type.DamagePreventedThisWay -> []
+  Quantity.Type.CardsExiledWithSource -> []
   Quantity.Type.SpellsCastUsingThisTurn {} -> []
   Quantity.Type.PhasesBegunThisTurn {} -> []
   Quantity.Type.SubgamesThisMatch -> []
@@ -4518,8 +4523,9 @@ quantityKindFilters quantity = case quantity of
   -- AgainstSlot's answer: aiming the evaluation at CR 607.2a's linked cards
   -- does not stop the payload from naming a kind. The pile it aims at is
   -- listed as the IsExiledWithSource atom naming the same cards, refFilters'
-  -- EachCardInExiledPile posture.
-  Quantity.Type.AgainstExiledPile a -> (Unframed, Filter.Type.IsExiledWithSource (AgainstExiledPile.pile a)) : quantityKindFilters (AgainstExiledPile.quantity a)
+  -- EachCardInExiledPile posture, beside its own Filter, which no Count holds
+  -- and countFilters cannot see.
+  Quantity.Type.AgainstExiledPile a -> (Unframed, Filter.Type.IsExiledWithSource (AgainstExiledPile.pile a)) : (Unframed, AgainstExiledPile.filter a) : quantityKindFilters (AgainstExiledPile.quantity a)
   -- And its own Filter, which no Count holds and countFilters cannot see.
   Quantity.Type.AgainstLastCardExiledWith (AgainstLastCardExiledWith.MkAgainstLastCardExiledWith criterion inner) -> (Unframed, criterion) : quantityKindFilters inner
 
@@ -4694,6 +4700,7 @@ modificationFilters amounts modification = case modification of
   Modification.AssignCombatDamage _ -> []
   Modification.GrantsController _ -> []
   Modification.LoyaltyIsToughness -> []
+  Modification.NotesExiled -> []
   Modification.LethalDamage _ -> []
   Modification.Goaded _ -> []
   -- The permanent each keyword's cost sits on, card text like any other.
@@ -8112,9 +8119,13 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         rewrite f = face {Face.spell = (Face.spell face) {Modal.modes = fmap f (Modal.modes (Face.spell face))}}
         undivided mode = mode {Mode.targetSlots = fmap (\slot -> slot {TargetSlot.divided = Nothing}) (Mode.targetSlots mode)}
         unread mode = mode {Mode.clauses = fmap (\clause -> clause {Clause.effects = Seq.empty}) (Mode.clauses mode)}
+        upToNothing =
+          let bare = lintMode [Effect.Tap (Tap.plain (ObjectRef.InSlot Card.mutateSlot))] [Card.mutateSlot]
+           in bare {Mode.targetSlots = fmap (\slot -> slot {TargetSlot.dividedBound = DivisionBound.UpTo}) (Mode.targetSlots bare)}
     Spec.assertBool s (not (cardDivisionsDangle face)) "Forked Lightning reads its division, and is accepted"
     Spec.assertBool s (cardDivisionsDangle (rewrite undivided)) "a part read off an undivided slot is rejected"
     Spec.assertBool s (cardDivisionsDangle (rewrite unread)) "a division nothing reads is rejected"
+    Spec.assertBool s (cardDivisionsDangle face {Face.spell = (Face.spell face) {Modal.modes = Seq.singleton upToNothing}}) "up to a total no slot divides is rejected"
   -- And through a delayed ability, against Shambling Swarm misauthored on
   -- purpose: its removal reads the division its dies trigger's PutCounters
   -- slot binds.

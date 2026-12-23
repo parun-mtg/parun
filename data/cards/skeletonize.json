@@ -12,8 +12,20 @@
                 }
               ],
               "permanent": {
-                "type": "Bound",
-                "value": "target"
+                "type": "Matching",
+                "value": {
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "IsBound",
+                      "value": "damaged"
+                    },
+                    {
+                      "type": "HasCardType",
+                      "value": "Creature"
+                    }
+                  ]
+                }
               }
             }
           },
@@ -135,6 +147,7 @@
                   {
                     "type": "DealDamage",
                     "value": {
+                      "damaged": "damaged",
                       "parts": [
                         {
                           "quantity": {

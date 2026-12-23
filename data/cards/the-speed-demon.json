@@ -67,6 +67,19 @@
                   {
                     "effects": [
                       {
+                        "type": "BindAmount",
+                        "value": {
+                          "quantity": {
+                            "type": "Speed",
+                            "value": {
+                              "type": "Relative",
+                              "value": "You"
+                            }
+                          },
+                          "slot": "speed"
+                        }
+                      },
+                      {
                         "type": "Draw",
                         "value": {
                           "player": {
@@ -74,11 +87,8 @@
                             "value": "You"
                           },
                           "quantity": {
-                            "type": "Speed",
-                            "value": {
-                              "type": "Relative",
-                              "value": "You"
-                            }
+                            "type": "InSlot",
+                            "value": "speed"
                           }
                         }
                       },
@@ -90,11 +100,8 @@
                             "value": "You"
                           },
                           "quantity": {
-                            "type": "Speed",
-                            "value": {
-                              "type": "Relative",
-                              "value": "You"
-                            }
+                            "type": "InSlot",
+                            "value": "speed"
                           }
                         }
                       }

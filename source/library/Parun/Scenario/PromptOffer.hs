@@ -294,6 +294,7 @@ offerOf namer gs prompt = case prompt of
       ( [("source", object namer source), ("targets", Reply.encode (Reply.list Reply.recipient) namer (NonEmpty.toList targets))]
           <> case dividing of
             Dividing.Total total -> [("total", natural total)]
+            Dividing.UpTo total -> [("most", natural total)]
             Dividing.Parts parts -> [("parts", Reply.encode (Reply.list Reply.natural) namer (NonEmpty.toList parts))]
       )
   -- CR 615.7: each event's own amount, the points divided whole among them.

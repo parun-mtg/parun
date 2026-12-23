@@ -32,6 +32,10 @@
                       "duration": {
                         "type": "UntilEndOfTurn"
                       },
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "target"
+                      },
                       "riders": [
                         {
                           "type": "ForEach",
@@ -77,17 +81,19 @@
                             "slot": "redSource"
                           }
                         }
-                      ],
-                      "whatRecipient": {
-                        "type": "And",
-                        "value": []
-                      },
-                      "whoRecipient": "AnyPlayer"
+                      ]
                     }
                   }
                 ]
               }
-            ]
+            ],
+            "targetSlots": {
+              "target": {
+                "pool": {
+                  "type": "AnyTarget"
+                }
+              }
+            }
           }
         ]
       },

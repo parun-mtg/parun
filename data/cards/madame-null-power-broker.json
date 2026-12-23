@@ -68,11 +68,8 @@
                   {
                     "effects": [
                       {
-                        "type": "PutCounters",
+                        "type": "BindAmount",
                         "value": {
-                          "kind": {
-                            "type": "PlusOnePlusOne"
-                          },
                           "quantity": {
                             "type": "AgainstSlot",
                             "value": {
@@ -82,6 +79,23 @@
                               },
                               "slot": "became"
                             }
+                          },
+                          "slot": "power"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "effects": [
+                      {
+                        "type": "PutCounters",
+                        "value": {
+                          "kind": {
+                            "type": "PlusOnePlusOne"
+                          },
+                          "quantity": {
+                            "type": "InSlot",
+                            "value": "power"
                           },
                           "ref": {
                             "type": "InSlot",
@@ -109,14 +123,8 @@
                         "value": "You"
                       },
                       "perEach": {
-                        "type": "AgainstSlot",
-                        "value": {
-                          "quantity": {
-                            "type": "Measure",
-                            "value": "Power"
-                          },
-                          "slot": "became"
-                        }
+                        "type": "InSlot",
+                        "value": "power"
                       }
                     }
                   }

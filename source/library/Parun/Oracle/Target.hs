@@ -26,6 +26,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.DifferentIn as DifferentIn
+import qualified Parun.Types.DivisionBound as DivisionBound
 import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
 import qualified Parun.Types.Exponentiation as Exponentiation
 import qualified Parun.Types.Filter as Filter.Type
@@ -765,6 +766,7 @@ among context s = case Map.lookup s (slots context) of
       Maybe.isNothing (TargetSlot.total slot),
       Maybe.isNothing (TargetSlot.asCast slot),
       TargetSlot.selection slot == CardSelection.ByChoice,
+      TargetSlot.dividedBound slot == DivisionBound.Exactly,
       Just total <- TargetSlot.divided slot -> do
         (_, many) <- heads context slot
         text <- case TargetSlot.count slot of

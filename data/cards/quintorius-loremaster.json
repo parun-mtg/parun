@@ -78,8 +78,17 @@
                               "destination": "Library",
                               "matching": {
                                 "whatObject": {
-                                  "type": "IsBound",
-                                  "value": "target"
+                                  "type": "And",
+                                  "value": [
+                                    {
+                                      "type": "IsBound",
+                                      "value": "target"
+                                    },
+                                    {
+                                      "type": "IsInZone",
+                                      "value": "Stack"
+                                    }
+                                  ]
                                 },
                                 "whenDestination": "Graveyard"
                               }

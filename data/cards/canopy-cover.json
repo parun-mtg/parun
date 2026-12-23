@@ -59,34 +59,45 @@
       ],
       "name": "Canopy Cover",
       "oracleText": "Enchant creature\nEnchanted creature can't be blocked except by creatures with flying or reach.\nEnchanted creature can't be the target of spells or abilities your opponents control.",
-      "staticAbilities": [
+      "targetRestrictions": [
         {
           "affected": {
-            "type": "Matching",
+            "type": "Attached"
+          },
+          "aimers": {
+            "type": "HeldBy",
             "value": {
-              "type": "And",
-              "value": [
-                {
-                  "type": "HasCardType",
-                  "value": "Creature"
-                },
-                {
-                  "type": "HasAttached",
-                  "value": {
-                    "type": "IsSource"
-                  }
-                }
-              ]
+              "holder": "Controller",
+              "relation": "Opponent"
             }
           },
-          "modifications": [
-            {
-              "type": "GainKeyword",
-              "value": {
-                "type": "Hexproof"
-              }
+          "kind": "Spell"
+        },
+        {
+          "affected": {
+            "type": "Attached"
+          },
+          "aimers": {
+            "type": "HeldBy",
+            "value": {
+              "holder": "Controller",
+              "relation": "Opponent"
             }
-          ]
+          },
+          "kind": "ActivatedAbility"
+        },
+        {
+          "affected": {
+            "type": "Attached"
+          },
+          "aimers": {
+            "type": "HeldBy",
+            "value": {
+              "holder": "Controller",
+              "relation": "Opponent"
+            }
+          },
+          "kind": "TriggeredAbility"
         }
       ],
       "typeLine": {

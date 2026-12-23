@@ -27,6 +27,7 @@ import qualified Parun.Oracle.Filter as Filter
 import qualified Parun.Oracle.Keyword as Keyword.Oracle
 import qualified Parun.Oracle.Predicate as Predicate
 import qualified Parun.Oracle.Prose as Prose
+import qualified Parun.Oracle.SharedAmount as SharedAmount
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.AgainstSlot as AgainstSlot
@@ -904,6 +905,10 @@ instructions context es = case es of
     | not (Foldable.null (Object.putFromHand context (Just (BindAmount.slot b, BindAmount.quantity b)) m)) -> do
         p <- Object.putFromHand context (Just (BindAmount.slot b, BindAmount.quantity b)) m
         fmap (p :) (instructions (noting context [e, next]) rest)
+  -- A number bound for two or more instructions, each worded as counting it:
+  -- "you draw X cards and you lose X life, where X is" (Champion of Dusk).
+  Effect.BindAmount b : rest
+    | Just counting <- SharedAmount.unbound b rest -> instructions context counting
   e : rest
     | Just refs <- returnOf context e -> do
         p <- Object.returned context refs
@@ -1132,8 +1137,6 @@ modified context m more = do
       ]
         <> fmap (\text -> Predicate.MkPredicate Nothing (text <> Text.pack " " <> period) [] (Target.mentions who) Nothing False) (chosenFirst <> eachOfThem)
         <> (Monad.guard (Text.isPrefixOf (Text.pack " for each ") defined) *> [Predicate.MkPredicate (Just who) (change <> defined <> Text.pack " " <> period) [] [] Nothing False])
-        -- Vines of Vastwood, Veilstone Amulet: hexproof spelled out ends "this turn" (CR 702.11b).
-        <> (Monad.guard (Text.isPrefixOf (Text.pack "can't be the target") change) *> [Predicate.MkPredicate (Just who) (change <> Text.pack " this turn" <> defined) [] [] Nothing False])
 
 -- | One sentence and the next, as the context's breaks allow, or the next
 -- opened by "Then", which leaves the card's name capitalised. Free: "Then"

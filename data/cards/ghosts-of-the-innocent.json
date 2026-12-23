@@ -34,8 +34,10 @@
             "value": {
               "matching": {},
               "rewrite": {
-                "type": "PreventHalf",
-                "value": "Up"
+                "type": "Scale",
+                "value": {
+                  "type": "Halve"
+                }
               }
             }
           }

@@ -32,4 +32,6 @@ data Trait
     CardType (Maybe (Set.Set CardType.CardType))
   | -- | CR 202.3: a mana value (Thought Prison).
     ManaValue
+  | -- | CR 508.1b: the player or planeswalker it is attacking, a battle being neither (Kitesail Skirmisher).
+    Attacked
   deriving (Eq, Ord, Show)

@@ -1,6 +1,6 @@
 {
   "description": "CR 903.8 the second cast from the command zone costs {2} more",
-  "note": "The first cast taps four Mountains for {3}{R}, the second the other six for {5}{R}; a third cast on alice's next turn taps eight, the {4} tax the test reads off Commander.tax after two casts. The one-card libraries only keep both draw steps from ending the game (CR 704.5b).",
+  "note": "The first cast taps four Mountains for {3}{R}, the second the other six for {5}{R}; a third cast on alice's next turn taps eight, {4} of it the tax for two earlier casts. The one-card libraries only keep both draw steps from ending the game (CR 704.5b).",
   "board": {
     "active": "alice",
     "step": "PrecombatMain",

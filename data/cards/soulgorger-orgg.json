@@ -121,8 +121,11 @@
                           "quantity": {
                             "type": "NotedNumber",
                             "value": {
-                              "type": "Relative",
-                              "value": "You"
+                              "type": "TotalFor",
+                              "value": {
+                                "type": "Relative",
+                                "value": "You"
+                              }
                             }
                           }
                         }

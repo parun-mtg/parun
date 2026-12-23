@@ -22,5 +22,11 @@ spec s = Spec.describe s "Parun.Codec.CostDirection" $ do
       CostDirection.codec
       CostDirection.More
       " \"More\" "
+  Spec.it s "InsteadOfTax" $
+    Common.assertCodec
+      s
+      CostDirection.codec
+      CostDirection.InsteadOfTax
+      " \"InsteadOfTax\" "
   Spec.it s "round trips every constructor" $ Common.assertEnumCodec s CostDirection.codec
   Spec.it s "has a schema" $ Common.assertHasSchema s CostDirection.codec

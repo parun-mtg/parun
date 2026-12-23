@@ -73,10 +73,6 @@
                                       "value": "victim"
                                     },
                                     {
-                                      "type": "HasCardType",
-                                      "value": "Creature"
-                                    },
-                                    {
                                       "type": "IsInZone",
                                       "value": "Battlefield"
                                     }

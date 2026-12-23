@@ -255,29 +255,8 @@
                             "value": 1
                           },
                           "ref": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "DeclaredAttackerThisCombat"
-                                },
-                                {
-                                  "type": "HeldBy",
-                                  "value": {
-                                    "holder": "Controller",
-                                    "relation": "You"
-                                  }
-                                },
-                                {
-                                  "type": "Not",
-                                  "value": {
-                                    "type": "HasSubtype",
-                                    "value": "Gideon"
-                                  }
-                                }
-                              ]
-                            }
+                            "type": "InSlot",
+                            "value": "thoseAttackingCreatures"
                           }
                         }
                       }
