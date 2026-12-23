@@ -9,6 +9,7 @@ import qualified Parun.Types.EntryRun as EntryRun
 import qualified Parun.Types.Game as Game
 import qualified Parun.Types.LandedThrow as LandedThrow
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Throw as Throw
 
 -- | What the roads below Parun.Engine.Resolve reach of the resolver: the
@@ -36,9 +37,10 @@ data Settle = MkSettle
     -- offer (Parun.Engine.Event.Core.proposeFlips).
     throwRecorded :: Maybe (Throw.Throw -> Game.Game (LandedThrow.LandedThrow [Natural.Natural])),
     -- | CR 705.1: the window Goblin Bookie's reflip is activated in, over
-    -- every coin the flipper flipped at once and the places of those told apart;
+    -- every coin the flipper flipped at once, each beside the member it is for,
+    -- and the places of those told apart;
     -- answers the place of the coin to flip again, Nothing for none.
-    reflipWindow :: PlayerId.PlayerId -> NonEmpty.NonEmpty CoinFace.CoinFace -> [Natural.Natural] -> Game.Game (Maybe Natural.Natural),
+    reflipWindow :: PlayerId.PlayerId -> NonEmpty.NonEmpty (Maybe Recipient.Recipient, CoinFace.CoinFace) -> [Natural.Natural] -> Game.Game (Maybe Natural.Natural),
     -- | CR 610.3 / 610.4: what the event just over ends or returns, observed
     -- before the next one (Resolve.Common.observeAction) -- as each part of a
     -- cost paid outside a resolution is.

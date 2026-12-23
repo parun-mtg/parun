@@ -1881,9 +1881,9 @@ exploitedCreature = SlotName.MkSlotName (Text.pack "thatExploitedCreature")
 -- CR 608.2b posture and the same "no card's targetSlots may name it" sweep as
 -- `blockingCreature`.
 --
--- An activation stamps its source's host here as well
--- (Parun.Engine.Activate.activateAbility): Plasma Caster's ruling judges its
--- target against the creature equipped then.
+-- An activation whose ability refers to its source's host stamps that here as
+-- well (Parun.Engine.Referent.hostReferredTo): Plasma Caster's ruling judges
+-- its target against the creature equipped then.
 --
 -- And an attachment's own trigger that reads it stamps the host it had as it
 -- triggered (Parun.Engine.Event.Trigger.hostIfRead): Aggression's "that
@@ -1979,13 +1979,18 @@ toVotes tally = (toPlayers (Map.keysSet (Map.filter (> 0) tally))) {Binding.vote
 setTriggerSource :: ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setTriggerSource oid = Map.insert triggerSource (toObject oid)
 
--- CR 201.5a / 608.2h: bind the object that first granted an ability, as its
--- name records (acquiredSources), under the reserved grantingPermanent slot, so
--- the granted ability reads its granter by slot, off its last known information
--- once it has left, whatever has lent it on since. Nothing is bound for a name
+-- CR 201.5a: the object that first granted an ability, as its name records
+-- (acquiredSources), whatever has lent it on since; Nothing for a name
 -- acquiredFrom did not give.
-setGranter :: Maybe AbilityName.AbilityName -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
-setGranter name = maybe id (Map.insert grantingPermanent . toObject) (Maybe.listToMaybe . reverse . acquiredSources =<< name)
+firstGranter :: Maybe AbilityName.AbilityName -> Maybe ObjectId.ObjectId
+firstGranter name = Maybe.listToMaybe . reverse . acquiredSources =<< name
+
+-- CR 201.5a / 608.2h: bind an ability's granter under the reserved
+-- grantingPermanent slot, so the granted ability reads it by slot, off its last
+-- known information once it has left. Only for an ability that refers to it
+-- (Parun.Engine.Referent.granterReferredTo).
+setGranter :: ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
+setGranter oid = Map.insert grantingPermanent (toObject oid)
 
 -- Bind a player under the reserved you slot.
 setYou :: PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding

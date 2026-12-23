@@ -631,9 +631,9 @@ modifierName naming view entry place =
 -- place in the roll, counted from 1, and what it shows, the roll's every
 -- result where it has more than one, and the cost where there is one. A
 -- coin's (CR 705.1, Goblin Bookie's reflip) is worded as a reflip, beside
--- every coin of its unit.
-rerollQuestion :: Text.Text -> R.Reply -> Maybe Text.Text
-rerollQuestion self offer = do
+-- every coin its flipper flipped at once.
+rerollQuestion :: Naming.Naming -> PlayerView.PlayerView -> Text.Text -> R.Reply -> Maybe Text.Text
+rerollQuestion naming view self offer = do
   let face = fmap Text.toLower (Protocol.field "face" offer >>= textOf)
       (verb, thing, whole) = if Maybe.isJust face then ("Reflip", "coin", "The coins") else ("Reroll", "die", "The roll")
   shown <- Monad.mplus (fmap (Text.pack . show) (Protocol.field "result" offer >>= Protocol.naturalOf)) face
@@ -641,29 +641,47 @@ rerollQuestion self offer = do
   place <- Protocol.field "place" offer >>= Protocol.naturalOf
   let named result = maybe (Text.toLower (plainName result)) (Text.pack . show) (Protocol.naturalOf result)
       which
-        | Foldable.length results > 1 = Text.pack (verb <> " " <> thing <> " " <> show (place + 1) <> " of " <> show (Foldable.length results) <> ", showing ") <> shown <> Text.pack ("? " <> whole <> ": ") <> Text.intercalate (Text.pack ", ") (fmap named results) <> Text.pack "."
+        | Foldable.length results > 1 = Text.pack (verb <> " " <> thing <> " " <> show (place + 1) <> " of " <> show (Foldable.length results) <> ", showing ") <> shown <> Text.pack ("? " <> whole <> ": ") <> Text.intercalate (Text.pack ", ") (withMembers naming view offer (fmap named results)) <> Text.pack "."
         | otherwise = Text.pack (verb <> " the " <> thing <> " showing ") <> shown <> Text.pack "?"
   pure (which <> foldMap (\cost -> Text.pack " Cost: " <> candidateName self cost <> Text.pack ".") (Protocol.field "cost" offer))
 
 -- | CR 608.2f: which of the flips made at once Prompt.ChooseCoinResult keeps a
 -- coin of, counted from 1, and what every one came up; empty for one alone.
-flipsNote :: R.Reply -> Text.Text
-flipsNote offer = Maybe.fromMaybe Text.empty $ do
+flipsNote :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> Text.Text
+flipsNote naming view offer = Maybe.fromMaybe Text.empty $ do
   flips <- Protocol.field "flips" offer >>= Protocol.arrayOf
   place <- Protocol.field "place" offer >>= Protocol.naturalOf
   let faces = Text.intercalate (Text.pack " and ") . fmap (Text.toLower . plainName) . Foldable.concat . Protocol.arrayOf
-  pure (Text.pack (" Flip " <> show (place + 1) <> " of " <> show (Foldable.length flips) <> ". The flips: ") <> Text.intercalate (Text.pack ", ") (fmap faces flips) <> Text.pack ".")
+  pure (Text.pack (" Flip " <> show (place + 1) <> " of " <> show (Foldable.length flips) <> ". The flips: ") <> Text.intercalate (Text.pack ", ") (withMembers naming view offer (fmap faces flips)) <> Text.pack ".")
+
+-- | CR 608.2d: each throw an offer lists, with the object or player it is for
+-- in parentheses where the offer's "members" name one.
+withMembers :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> [Text.Text] -> [Text.Text]
+withMembers naming view offer throws =
+  let for' member = if member == R.Null then Text.empty else Text.pack " (" <> memberName naming view member <> Text.pack ")"
+   in zipWith (<>) throws (foldMap (fmap for') (Protocol.field "members" offer >>= Protocol.arrayOf) <> repeat Text.empty)
+
+-- | A recipient named inside a sentence.
+memberName :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> Text.Text
+memberName naming view member =
+  let name = recipientName naming view member
+   in maybe name (Text.pack "your " <>) (Text.stripPrefix (Text.pack "Your ") name)
+
+-- | CR 608.2d: a line for the object or player an offer's one throw, payment or
+-- branch is for (its "member").
+memberNotes :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> [Text.Text]
+memberNotes naming view offer = foldMap (\member -> [Text.pack "For " <> memberName naming view member <> Text.pack "."]) (Protocol.field "member" offer)
 
 -- | CR 608.2f: a line for each throw made at the same time as the one a
 -- question is over, by its thrower and what it shows.
-besideNotes :: Naming.Naming -> R.Reply -> [Text.Text]
-besideNotes naming offer = do
+besideNotes :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> [Text.Text]
+besideNotes naming view offer = do
   throws <- foldMap pure (Protocol.field "beside" offer >>= Protocol.arrayOf)
   throw <- throws
   Just seat <- [Protocol.field "thrower" throw >>= textOf >>= Read.readMaybe . Text.unpack]
   Just results <- [Protocol.field "results" throw >>= Protocol.arrayOf]
   let shown result = maybe (Text.toLower (plainName result)) (Text.pack . show) (Protocol.naturalOf result)
-  pure (Text.pack "Thrown at the same time by " <> Wording.player naming (PlayerId.MkPlayerId seat) <> Text.pack ": " <> Text.intercalate (Text.pack ", ") (fmap shown results) <> Text.pack ".")
+  pure (Text.pack "Thrown at the same time by " <> Wording.player naming (PlayerId.MkPlayerId seat) <> Text.pack ": " <> Text.intercalate (Text.pack ", ") (withMembers naming view throw (fmap shown results)) <> Text.pack ".")
 
 -- | CR 706.4: a result Prompt.ChooseDieResult offers, beside what its
 -- `carries` entry tells: who threw it, where another player did, each
@@ -725,7 +743,7 @@ amountKeyName naming view key
 -- | What a listed offer tells the seat beside its options, a line each, in
 -- the order the offer gives: a cost or mana as Oracle text prints it, a list of who
 -- did what as each beside its player, and anything else as an option is named.
--- An empty list says nothing.
+-- An empty list says nothing, and whom it is for is `memberNotes`'.
 told :: Naming.Naming -> PlayerView.PlayerView -> Text.Text -> R.Reply -> [Text.Text]
 told naming view self offer =
   let label key = capitalised (Wording.spaced key)
@@ -742,7 +760,7 @@ told naming view self offer =
         _ -> Nothing
    in case offer of
         R.Object pairs ->
-          fmap (\(key, reply) -> label key <> Text.pack ": " <> value key reply) (filter (\(key, reply) -> Foldable.notElem key (fmap Text.pack ["source", "options", "entries", "players", "among", "departed", "least", "most", "names", "costs", "counts", "repeats", "amounts", "floors", "recipients", "counters", "fromOne", "oneKind", "orNone"]) && (reply /= R.Array [])) pairs)
+          fmap (\(key, reply) -> label key <> Text.pack ": " <> value key reply) (filter (\(key, reply) -> Foldable.notElem key (fmap Text.pack ["source", "options", "entries", "players", "among", "departed", "member", "least", "most", "names", "costs", "counts", "repeats", "amounts", "floors", "recipients", "counters", "fromOne", "oneKind", "orNone"]) && (reply /= R.Array [])) pairs)
         _ -> []
 
 -- | A value as an offer spells it.

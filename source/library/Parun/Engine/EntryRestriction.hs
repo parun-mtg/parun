@@ -65,7 +65,7 @@ import qualified Parun.Types.Zone as Zone
 -- which printings can reach a token at all.
 prohibited :: ObjectId.ObjectId -> Zone.Zone -> GameState.GameState -> Bool
 prohibited oid origin gs =
-  let setEffs = Projection.setLandSubtypeEffects gs
+  let anySetter = Projection.anySetsLandSubtype gs
       removed = Projection.abilityRemoval gs
       -- The object's projection and the grant walk, taken once for every
       -- source rather than once per source; both unforced until some
@@ -91,11 +91,11 @@ prohibited oid origin gs =
         -- Every permanent in almost every game.
         [] -> False
         restrictions ->
-          Projection.liveAfterLayers setEffs source gs
+          Projection.liveAfterLayers anySetter source gs
             && not (removed source)
             && Foldable.any (fromRestriction source (Projection.readerTextChanges source gs)) restrictions
       -- Two of the three gates above are REGRESSION FENCES rather than proven
-      -- behaviour, and both were mutated: CR 305.7's setEffs gate cannot fire for
+      -- behaviour, and both were mutated: CR 305.7's anySetter gate cannot fire for
       -- any printing in the pool, none of which is a land, and no card in
       -- data/cards text-changes one of them, so dropping the CR
       -- 612.1 rewrite below leaves the suite green. They are copied from

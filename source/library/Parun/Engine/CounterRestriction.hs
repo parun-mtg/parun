@@ -61,7 +61,7 @@ prohibited :: ObjectId.ObjectId -> CounterKind.CounterKind Keyword.Keyword -> Ga
 prohibited oid kind live =
   let -- CR 614.17a: with what left in the event `oid` is entering in.
       gs = Game.entryBoard live
-      setEffs = Projection.setLandSubtypeEffects gs
+      anySetter = Projection.anySetsLandSubtype gs
       removed = Projection.abilityRemoval gs
       -- The object's projection and the grant walk, taken once for every
       -- source rather than once per source; both unforced until some
@@ -87,10 +87,10 @@ prohibited oid kind live =
         -- Every permanent in almost every game.
         [] -> False
         restrictions ->
-          Projection.liveAfterLayers setEffs source gs
+          Projection.liveAfterLayers anySetter source gs
             && not (removed source)
             && Foldable.any (fromRestriction source (Projection.readerTextChanges source gs)) restrictions
-      -- The CR 305.7 setEffs gate and the CR 612.1 rewrite are REGRESSION FENCES
+      -- The CR 305.7 anySetter gate and the CR 612.1 rewrite are REGRESSION FENCES
       -- rather than proven behaviour, exactly as Parun.Engine.EntryRestriction's
       -- header records of its own: neither printing in the pool is a land, and no
       -- card in data/cards text-changes a Solemnity or a Melira. The CR 604.2

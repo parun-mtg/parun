@@ -115,15 +115,20 @@ data CandidateCost = MkCandidateCost
     -- whose permission this candidate casts under. Apart from `keyword`, which
     -- names it only where nothing else offered the cost, since each permits the
     -- cast at any cost the spell could be cast for (Mulldrifter's evoke).
-    permittedBy :: Maybe Keyword.Keyword
+    permittedBy :: Maybe Keyword.Keyword,
+    -- | CR 118.9 / 607.2i: the components of the alternative cost the effect
+    -- offering this cast states (The Infamous Cruelclaw); empty for every other
+    -- candidate, one a keyword offers included.
+    stated :: [CostComponent.CostComponent Keyword.Keyword]
   }
   deriving (Eq, Ord, Show)
 
 -- | A candidate bringing no reduction, no window of its own, no delayed ability,
 -- no printed alternative, no grant, no spend rule, no entry counters, no
--- instance, no printed choice, no prototyping and no permission of its own.
+-- instance, no printed choice, no prototyping, no permission of its own and no
+-- cost an effect states.
 plain :: Maybe Keyword.Keyword -> Cost.Cost Keyword.Keyword -> CandidateCost
-plain k c = MkCandidateCost k c [] False Nothing Nothing Nothing Nothing [] [] Nothing [] Nothing Nothing
+plain k c = MkCandidateCost k c [] False Nothing Nothing Nothing Nothing [] [] Nothing [] Nothing Nothing []
 
 -- | CR 601.2b: what announcing this candidate makes of the spell.
 castAs :: CandidateCost -> CastAs.CastAs

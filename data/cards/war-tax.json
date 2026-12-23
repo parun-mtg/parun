@@ -39,7 +39,9 @@
                                   "value": "X"
                                 }
                               },
-                              "scope": "EveryAttack",
+                              "scope": {
+                                "type": "EveryAttack"
+                              },
                               "subject": {
                                 "type": "Matching",
                                 "value": {

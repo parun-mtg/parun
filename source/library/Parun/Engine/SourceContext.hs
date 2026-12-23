@@ -192,7 +192,7 @@ sourcePlayersOf :: (GameState.GameState -> Count.ViewOf) -> SourcePlayer.SourceP
 sourcePlayersOf viewOf which oid gs = case which of
   SourcePlayer.Enchanted -> foldMap Set.singleton (Game.enchantedPlayerOf oid gs)
   SourcePlayer.HostController -> foldMap Set.singleton (Filter.controller =<< viewOf gs =<< Game.hostOf oid gs)
-  SourcePlayer.Chosen -> foldMap Set.singleton (Game.chosenPlayerOf oid gs)
+  SourcePlayer.Chosen -> foldMap Game.chosenPlayersAmong (Game.currentChoice Chosen.Players oid gs)
   SourcePlayer.LastChoseWord n -> Game.lastChoseWord n (Game.currentChoice Chosen.NumberBy oid gs)
   SourcePlayer.Defending -> foldMap Set.singleton (Defender.defendingPlayerOf viewOf oid gs)
   SourcePlayer.AttackedThisTurn -> Players.attackedThisTurnBy oid gs
@@ -207,7 +207,7 @@ sourcePlayersWithLastKnown :: (GameState.GameState -> Count.ViewOf) -> Acquisiti
 sourcePlayersWithLastKnown viewOf acquisition which oid gs = case which of
   SourcePlayer.Enchanted -> foldMap Set.singleton (Game.enchantedPlayerWithLastKnown oid gs)
   SourcePlayer.HostController -> foldMap Set.singleton (Filter.controller =<< viewOf gs =<< Game.hostWithLastKnown oid gs)
-  SourcePlayer.Chosen -> foldMap Set.singleton (Game.chosenPlayerOf oid gs)
+  SourcePlayer.Chosen -> foldMap Game.chosenPlayersAmong (Game.currentChoice Chosen.Players oid gs)
   SourcePlayer.LastChoseWord n -> Game.lastChoseWord n (Game.choiceWithLastKnown Chosen.NumberBy acquisition oid gs)
   SourcePlayer.Defending -> foldMap Set.singleton (Defender.defendingPlayerOf viewOf oid gs)
   SourcePlayer.AttackedThisTurn -> Players.attackedThisTurnBy oid gs

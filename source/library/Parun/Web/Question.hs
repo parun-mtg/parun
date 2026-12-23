@@ -482,7 +482,7 @@ view naming request screen =
              [Element.el "p" ["playing"] [Element.attr "role" (Text.pack "note")] [Html.text (Text.pack "You're playing " <> Wording.player naming (Question.seat (Request.question request)) <> Text.pack ".")]]
          )
       <> fmap (\p -> Element.el "p" ["controlling"] [Element.attr "role" (Text.pack "note")] [Html.text (Text.pack "You're deciding for " <> Wording.player naming p <> Text.pack ", whom you control.")]) (Maybe.maybeToList (Question.for (Request.question request)))
-      <> fmap nudge (Offer.besideNotes naming (Question.offer (Request.question request)))
+      <> foldMap (\shown -> fmap nudge (Offer.memberNotes naming shown (Question.offer (Request.question request)) <> Offer.besideNotes naming shown (Question.offer (Request.question request)))) (Request.view request)
       <> form naming request (written screen) (selected screen) (focus screen) (query screen)
 
 -- | The newest turn begun since the seat last decided, unless it never has:
@@ -1313,7 +1313,7 @@ picker naming request =
                     sent picks
                       | kind == "ChooseProliferate" = R.Array [R.Array (filter (Maybe.isJust . Offer.objectOf) picks), R.Array (do R.Array [_, player] <- picks; pure player)]
                       | otherwise = R.Array picks
-                pure $ MkPicker [cards (Maybe.fromMaybe (capitalized (Question.kind question)) (headingOf shown request)) (fmap (\(option, name) -> (option, Maybe.fromMaybe (Offer.optionName naming shown option) name)) (zip among names)) least' most'] (Right . sent . Foldable.concat) (const (Text.pack "Done"))
+                pure $ MkPicker [cards (Maybe.fromMaybe (capitalized (Question.kind question)) (headingOf naming shown request)) (fmap (\(option, name) -> (option, Maybe.fromMaybe (Offer.optionName naming shown option) name)) (zip among names)) least' most'] (Right . sent . Foldable.concat) (const (Text.pack "Done"))
           -- An amount per item the offer lists, each within its range and in all
           -- within the offer's bounds (Protocol.amountsFit).
           _
@@ -1734,7 +1734,7 @@ form naming request texts picked focused typed =
         -- 608.2c), or a commander's move to the command zone (CR 903.9a-b).
         kind
           | Just shown <- Request.view request,
-            Just (asked, yes, no) <- yesOrNo shown request ->
+            Just (asked, yes, no) <- yesOrNo naming shown request ->
               Html.element (Text.pack "h2") [] (Mana.rich asked)
                 : fmap nudge (if kind == "ChooseToPay" then filter (not . Text.isPrefixOf (Text.pack "Cost:")) (Offer.told naming shown Text.empty offer) else answeredBefore naming shown (Request.question request))
                   <> [Element.el "div" ["passes"] [] [primary (MkAnswer (R.Text (Text.pack (fst yes)))) (Text.pack (snd yes)), button (MkAnswer (R.Text (Text.pack (fst no)))) (Text.pack (snd no))]]
@@ -1750,7 +1750,7 @@ form naming request texts picked focused typed =
                     | Just carried <- carry = Offer.resultName naming shown (Maybe.fromMaybe option entry) carried
                     | otherwise = maybe (name option) (Offer.entryName naming shown) entry
                   (labelled, sorting') = arranged shown (fmap (\(option, entry) -> (option, label option entry)) (zip options' (zip entries carries)))
-               in Html.element (Text.pack "h2") [] (Mana.rich $ Maybe.fromMaybe (capitalized (Question.kind question) <> foldMap (\source -> Text.pack " for " <> Offer.objectName shown source) (Protocol.field "source" offer) <> Text.pack ".") (headingOf shown request))
+               in Html.element (Text.pack "h2") [] (Mana.rich $ Maybe.fromMaybe (capitalized (Question.kind question) <> foldMap (\source -> Text.pack " for " <> Offer.objectName shown source) (Protocol.field "source" offer) <> Text.pack ".") (headingOf naming shown request))
                     : foldMap
                       ( \among ->
                           [ looking
@@ -2078,8 +2078,8 @@ answeredBefore naming shown question =
 
 -- | A yes-or-no question's heading and its answers' tags and labels, yes
 -- first.
-yesOrNo :: PlayerView.PlayerView -> Request.Request -> Maybe (Text.Text, (String, String), (String, String))
-yesOrNo shown request =
+yesOrNo :: Naming.Naming -> PlayerView.PlayerView -> Request.Request -> Maybe (Text.Text, (String, String), (String, String))
+yesOrNo naming shown request =
   let offer = Question.offer (Request.question request)
       self = foldMap (Offer.objectName shown) (Protocol.field "source" offer)
    in case Text.unpack (Question.kind (Request.question request)) of
@@ -2097,12 +2097,12 @@ yesOrNo shown request =
           Just (self <> wording, ("Exercises", "Yes"), ("Declines", "No"))
         "ChooseGuess" -> Just (self <> Text.pack ": guess whether it is as its text says.", ("Holds", "It is"), ("DoesNotHold", "It isn't"))
         "ReturnCommander" -> Just (Text.pack "Put " <> self <> Text.pack " into the command zone?", ("Returns", "Command zone"), ("Leaves", "Don't"))
-        "Rethrow" -> fmap (\asked -> (asked, ("Exercises", if Maybe.isJust (Protocol.field "face" offer) then "Reflip" else "Reroll"), ("Declines", "Keep it"))) (Offer.rerollQuestion self offer)
+        "Rethrow" -> fmap (\asked -> (asked, ("Exercises", if Maybe.isJust (Protocol.field "face" offer) then "Reflip" else "Reroll"), ("Declines", "Keep it"))) (Offer.rerollQuestion naming shown self offer)
         _ -> Nothing
 
 -- | A question's heading in words, where its kind's name says too little.
-headingOf :: PlayerView.PlayerView -> Request.Request -> Maybe Text.Text
-headingOf shown request =
+headingOf :: Naming.Naming -> PlayerView.PlayerView -> Request.Request -> Maybe Text.Text
+headingOf naming shown request =
   let question = Request.question request
       offer = Question.offer question
       named key = foldMap (Offer.objectName shown) (Protocol.field key offer)
@@ -2120,7 +2120,7 @@ headingOf shown request =
         -- CR 706.2b.
         "ChooseRollModifier" -> Just (Text.pack "Choose the modifier to apply to the roll next.")
         -- CR 705.1, Krark's Thumb.
-        "ChooseCoinResult" -> Just (Text.pack "Choose the coin to keep." <> Offer.flipsNote offer)
+        "ChooseCoinResult" -> Just (Text.pack "Choose the coin to keep." <> Offer.flipsNote naming shown offer)
         -- CR 706.4.
         "ChooseDieResult" -> Just (Text.pack "Choose the result to use.")
         "ChooseHalf" -> Just (Text.pack "Choose a door of " <> self <> Text.pack ".")

@@ -29,6 +29,7 @@ import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Players as Players
 import qualified Parun.Engine.Projection as Projection
+import qualified Parun.Engine.Referent as Referent
 import qualified Parun.Engine.Resolve.Common as Resolve
 import qualified Parun.Engine.Resolve.Effect as Resolve
 import qualified Parun.Engine.Resolve.Slots as Slots
@@ -504,14 +505,16 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
                   -- triggered, an ability exists on the stack independently of its
                   -- source."
                   --
-                  -- CR 201.5a: a granted ability named for its granter binds it too
-                  -- (Binding.setGranter), so CR 608.2h reads a granter that has left
-                  -- off its last known information.
+                  -- CR 201.5a: a granted ability that refers to its granter binds
+                  -- it too (Referent.granterReferredTo), so CR 608.2h reads a
+                  -- granter that has left off its last known information.
                   --
-                  -- What the source is attached to is stamped too, so a target
+                  -- What the source is attached to is stamped too where the
+                  -- ability refers to it (Referent.hostReferredTo), so a target
                   -- judged against it survives the source moving: the scenario
                   -- plasma-caster-moved-in-response-still-flips-for-the-blocker.
-                  State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.bindings = maybe id Binding.setAttachedHost (Game.hostOf srcId gs) (Binding.setGranter (ActivatedAbility.name ability) (Binding.setAnnouncedTargets chosen (Binding.setThisAbility abilId (Binding.setYou pid (Binding.setTriggerSource srcId (Target.stampChoosers slots seats (Target.stampDefendingPlayers srcId slots chosen g (Binding.setDivisions divisions (Binding.setPaid (maybe Map.empty (Binding.paidObjects Binding.definingCard . Set.singleton . Recipient.ToObject) mDefining) (Map.union chosenSeed (Binding.fromChoices chosen mAmount chosenModes)))))))))))}) abilId (GameState.objects g)})
+                  let declared = Projection.delayedSnapshotOf srcId gs
+                  State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.bindings = maybe id Binding.setAttachedHost (Monad.guard (Referent.hostReferredTo declared ability) *> Game.hostOf srcId gs) (maybe id Binding.setGranter (Referent.granterReferredTo declared (Left ability)) (Binding.setAnnouncedTargets chosen (Binding.setThisAbility abilId (Binding.setYou pid (Binding.setTriggerSource srcId (Target.stampChoosers slots seats (Target.stampDefendingPlayers srcId slots chosen g (Binding.setDivisions divisions (Binding.setPaid (maybe Map.empty (Binding.paidObjects Binding.definingCard . Set.singleton . Recipient.ToObject) mDefining) (Map.union chosenSeed (Binding.fromChoices chosen mAmount chosenModes)))))))))))}) abilId (GameState.objects g)})
                   -- CR 601.2c's board, before CR 601.2g/h's window and payment can
                   -- change it: what Event.becameTarget samples below.
                   announced <- State.get

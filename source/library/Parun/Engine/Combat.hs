@@ -761,7 +761,7 @@ attackCeiling candidates gs =
 --
 -- TWO restrictions land here and they key on an announcement DIFFERENTLY, which
 -- is why one set is built from two (plus `outOfReach`, a target-bound
--- permission's complement):
+-- permission's complement, and `astray`, a restriction on the attacking player):
 --
 --   * The AIMED-AT one (Blazing Archon, "creatures can't attack you"; Vow of
 --     Flight, "can't attack you or planeswalkers you control") names WHICH of CR
@@ -850,11 +850,20 @@ barredAnnouncements candidates gs =
       -- CR 801.3 / 809.3c under CR 805.10a: a defending player only a
       -- teammate of the creature's controller may attack.
       beyondController oid target = not (withinControllerReach oid gs target)
+      -- CR 508.1c: the creature's controller may attack only one player and that
+      -- player's planeswalkers (Teyo, Geometric Tactician), so no battle. Here
+      -- and not in attackableBy, so everyone else still defends (CR 802.2), and
+      -- a creature entering attacking is unaffected (CR 508.4c).
+      soleAttackable = Map.fromSet (\pid -> PlayerEffect.soleAttackable pid gs) (Set.fromList (Maybe.mapMaybe (\oid -> Projection.controllerOf oid gs) candidates))
+      awayFrom target sole = case target of
+        AttackTarget.OfBattle _ -> True
+        _ -> sole /= targetDefender target gs
+      astray oid target = Foldable.any (awayFrom target) (foldMap (\pid -> Map.findWithDefault [] pid soleAttackable) (Projection.controllerOf oid gs))
    in Set.fromList
         ( do
             oid <- candidates
             target <- targets
-            Monad.guard (aimedAt oid target || aimedPermanentAt oid target || gatedAt oid target || unattackableAt target || outOfReach oid target || beyondController oid target)
+            Monad.guard (aimedAt oid target || aimedPermanentAt oid target || gatedAt oid target || unattackableAt target || outOfReach oid target || beyondController oid target || astray oid target)
             pure (oid, target)
         )
 
