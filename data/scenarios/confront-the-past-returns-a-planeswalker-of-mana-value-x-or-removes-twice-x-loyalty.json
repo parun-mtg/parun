@@ -262,9 +262,6 @@
             "$s6",
             "$s7"
           ],
-          "modes": [
-            1
-          ],
           "object": "$c2",
           "targets": [
             "$nalaar"
