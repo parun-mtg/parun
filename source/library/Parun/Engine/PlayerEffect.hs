@@ -1741,8 +1741,7 @@ additionalMoveTriggers move pid subjects bearer effects board = List.genericLeng
 -- event, one entry per effect admitting it (Roaming Throne's ruling on two
 -- Thrones), asked of the game `gs` as the ability triggers: a Sanctum of All's
 -- "while you control six or more Shrines" is the row's own condition (Event.Match
--- picks the board). CR 109.5's "you" in the bearers is the bearer's controller,
--- or its owner for a dungeon card, which has none.
+-- picks the board). CR 109.5's "you" in the bearers is the row's controller.
 -- An ability is admitted by the keyword that minted it (TriggeredAbility.keyword),
 -- so Nowhere to Run's "ward abilities" reach rule 702.21a's and no printed twin.
 bearerTriggerings :: PlayerId.PlayerId -> ObjectId.ObjectId -> TriggeredAbility.TriggeredAbility card ability -> GameState.GameState -> [EntryTriggering.EntryTriggering]
@@ -2001,7 +2000,7 @@ combatCostsOver pid gs =
 --
 -- Evaluated against the PROJECTED view (Projection.viewOfObject) -- a card type
 -- is CR 613.1d layer 4 and a colour is CR 613.1e layer 5 -- never a printed
--- characteristic. The perspective is the object's own controller (CR 109.5). Runs
+-- characteristic. The perspective is the row's controller (CR 109.5). Runs
 -- through the identity-blind Filter.matches: this module never learns which
 -- card produced the Filter.
 --
@@ -2042,10 +2041,12 @@ matchesObjectFor :: PlayerId.PlayerId -> RowSource.RowSource -> Filter.Type.Filt
 matchesObjectFor you src filter_ oid gs =
   Filter.matches (contextFor (Just you) src gs) (Projection.viewOfObject oid gs) filter_
 
--- The Context matchesObjectFrom matches in: CR 109.5's "you" is the AFFECTED
--- object's own controller, and the source is the row's.
+-- The Context matchesObjectFrom matches in: CR 109.5's "you" is the row's
+-- controller, and the matched object's own only for a source naming none
+-- (liveSource). The Training Grounds scenarios under data/scenarios/activate
+-- prove it.
 contextFrom :: RowSource.RowSource -> ObjectId.ObjectId -> GameState.GameState -> Filter.Context
-contextFrom src oid gs = contextFor (Projection.controllerOf oid gs) src gs
+contextFrom src oid gs = contextFor (Foldable.asum [RowSource.controller src, Projection.controllerOf oid gs]) src gs
 
 -- contextFrom with the perspective supplied.
 --
@@ -2538,22 +2539,18 @@ perTargetMatches pid source gs wanted r =
   maybe False (\view -> Filter.matches (contextFor (Just (targetPerspective pid source gs)) source gs) view wanted) (Projection.viewOfRecipient (Projection.fullView gs) gs r)
 
 -- CR 109.5: the "you" a cost modifier's TARGET criteria are read with -- the
--- controller of the row's source, which is Kopala, Warden of Waves' "a Merfolk
+-- row's controller, which is Kopala, Warden of Waves' "a Merfolk
 -- you control" under a row scoped to that controller's opponents. Not the
 -- target's own controller, which would make Professor Hojo's "a creature you
 -- control" true of every creature, and not the paying player, who is Kopala's
 -- opponent. Parun.CostSpec's kopalaSpec on three seats proves it.
 --
--- perEachCount reads a ChangeSource count with the same "you", a fence rather
--- than a proof: every such `perEach` row in `data/cards/` is scoped to "you", so
--- the source's controller is the paying player.
+-- perEachCount reads a ChangeSource count with the same "you".
 --
--- The paying player where the source has no controller to read -- a stored
--- row whose spell has left the stack -- which coincides with the source's
--- controller for every such row in `data/cards/`, each scoped to "you". A fence,
--- not a proof.
+-- A source naming no controller (liveSource) falls back to its object's, then
+-- to the paying player.
 targetPerspective :: PlayerId.PlayerId -> RowSource.RowSource -> GameState.GameState -> PlayerId.PlayerId
-targetPerspective pid source gs = Maybe.fromMaybe pid (RowSource.object source >>= \oid -> Projection.controllerOf oid gs)
+targetPerspective pid source gs = Maybe.fromMaybe pid (Foldable.asum [RowSource.controller source, RowSource.object source >>= \oid -> Projection.controllerOf oid gs])
 
 -- Every question a cost change in force for `pid` asks of ONE target, answered:
 -- its `whichTargets` as 0 or 1 and its `perTarget` as the times the target
@@ -2589,10 +2586,9 @@ targetQuestions pid gs r =
 -- Filter.IsSource reads.
 nthActivation :: PlayerId.PlayerId -> RowSource.RowSource -> Filter.Type.Filter Keyword.Type.Keyword -> ActivationCriteria.ActivationCriteria Keyword.Type.Keyword -> Maybe (Filter.Type.Filter Keyword.Type.Keyword) -> GameState.GameState -> TurnOrdinal.TurnOrdinal -> Bool
 nthActivation pid source criterion criteria aimedAt gs (TurnOrdinal.MkTurnOrdinal scope n) =
-  let matchesSnapshot you criterion' snapshot = Filter.matches (contextFor you source gs) (Count.pastView snapshot) criterion'
-      admits past =
+  let admits past =
         PastActivation.activator past == pid
-          && matchesSnapshot (ObjectSnapshot.controller (PastActivation.source past)) criterion (PastActivation.source past)
+          && Filter.matches (contextFor (Just (targetPerspective pid source gs)) source gs) (Count.pastView (PastActivation.source past)) criterion
           && Count.activationMeets criteria past
           && aimedAtSome pid source gs aimedAt (PastActivation.targets past)
    in Turn.turnScopeAdmits (Count.scopePlayers (Projection.viewWithLastKnownAnywhere gs) (contextFor (Just pid) source gs) gs) gs scope (TurnRegisters.activePlayer (GameState.turn gs)) pid
@@ -4467,8 +4463,7 @@ landPlaysAllowed effects pid gs =
 -- (or `pid`'s, targetPerspective's fallback); 0 without a source object.
 rowQuantity :: PlayerId.PlayerId -> RowSource.RowSource -> Quantity.Type.Quantity -> GameState.GameState -> Natural.Type.Natural
 rowQuantity pid source quantity gs =
-  let you = Maybe.fromMaybe (targetPerspective pid source gs) (RowSource.controller source)
-      valueAt oid = Quantity.evaluate (Projection.fullView gs) (contextFor (Just you) source gs) gs oid quantity
+  let valueAt oid = Quantity.evaluate (Projection.fullView gs) (contextFor (Just (targetPerspective pid source gs)) source gs) gs oid quantity
    in maybe 0 Integer.toNaturalSaturating (RowSource.object source >>= valueAt)
 
 -- CR 701.38a: the one vote every seat casts, before rule 701.38d's extras.

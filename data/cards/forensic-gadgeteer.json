@@ -41,6 +41,13 @@
                     "value": "Artifact"
                   },
                   {
+                    "type": "HeldBy",
+                    "value": {
+                      "holder": "Controller",
+                      "relation": "You"
+                    }
+                  },
+                  {
                     "type": "IsInZone",
                     "value": "Battlefield"
                   }
@@ -53,7 +60,7 @@
             }
           },
           "scope": {
-            "type": "You"
+            "type": "AnyPlayer"
           }
         }
       ],

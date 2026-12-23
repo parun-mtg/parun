@@ -229,7 +229,7 @@
             }
           },
           "scope": {
-            "type": "You"
+            "type": "AnyPlayer"
           }
         }
       ],
