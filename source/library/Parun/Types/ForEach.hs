@@ -70,7 +70,7 @@ data ForEach effect = MkForEach
     --
     -- Rule 608.2f's own example is the True: Soulfire Eruption's player "can't
     -- exile the top card of their library multiple times at the same time".
-    -- Mutalith Vortex Beast's draws are another, by CR 121.2 -- cards are
+    -- Diminishing Returns' draws are another, by CR 121.2 -- cards are
     -- drawn one at a time -- and Thieves' Auction a third, each player
     -- choosing from what the player before left.
     --

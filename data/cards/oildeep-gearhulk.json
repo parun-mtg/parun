@@ -92,21 +92,19 @@
                   {
                     "effects": [
                       {
-                        "type": "Discard",
+                        "type": "BindObjects",
                         "value": {
-                          "type": "These",
-                          "value": {
-                            "cards": {
-                              "type": "ChosenCardFromAmong",
-                              "value": {
-                                "filter": {
-                                  "type": "And",
-                                  "value": []
-                                },
-                                "slot": "looked"
-                              }
+                          "objects": {
+                            "type": "ChosenCardFromAmong",
+                            "value": {
+                              "filter": {
+                                "type": "And",
+                                "value": []
+                              },
+                              "slot": "looked"
                             }
-                          }
+                          },
+                          "slot": "chosen"
                         }
                       }
                     ],
@@ -116,6 +114,18 @@
                   },
                   {
                     "effects": [
+                      {
+                        "type": "Discard",
+                        "value": {
+                          "type": "These",
+                          "value": {
+                            "cards": {
+                              "type": "InSlot",
+                              "value": "chosen"
+                            }
+                          }
+                        }
+                      },
                       {
                         "type": "Draw",
                         "value": {

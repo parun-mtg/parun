@@ -20,6 +20,8 @@ import qualified Parun.Types.PlayerId as PlayerId
 data LoopPool
   = -- | Each player's losses of life (CR 119.3).
     Losses LifeLossCause.LifeLossCause (Map.Map PlayerId.PlayerId (Seq.Seq Natural.Natural))
+  | -- | Each player's gains of life (CR 119.3).
+    Gains (Map.Map PlayerId.PlayerId (Seq.Seq Natural.Natural))
   | -- | The damage to be dealt (CR 120.4).
     Damage (Seq.Seq DamageEvent.DamageEvent)
   | -- | The counters to be put on each permanent, and how (CR 122.6).

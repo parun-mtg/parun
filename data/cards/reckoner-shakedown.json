@@ -43,29 +43,49 @@
               {
                 "effects": [
                   {
-                    "type": "Discard",
+                    "type": "BindObjects",
                     "value": {
-                      "type": "These",
-                      "value": {
-                        "cards": {
-                          "type": "ChosenCardFromAmong",
-                          "value": {
-                            "filter": {
-                              "type": "Not",
-                              "value": {
-                                "type": "HasCardType",
-                                "value": "Land"
-                              }
-                            },
-                            "slot": "revealed"
-                          }
+                      "objects": {
+                        "type": "ChosenCardFromAmong",
+                        "value": {
+                          "filter": {
+                            "type": "Not",
+                            "value": {
+                              "type": "HasCardType",
+                              "value": "Land"
+                            }
+                          },
+                          "slot": "revealed"
                         }
-                      }
+                      },
+                      "slot": "picked"
                     }
                   }
                 ],
                 "optionality": {
                   "type": "Optional"
+                }
+              },
+              {
+                "effects": [
+                  {
+                    "type": "Discard",
+                    "value": {
+                      "type": "These",
+                      "value": {
+                        "cards": {
+                          "type": "InSlot",
+                          "value": "picked"
+                        }
+                      }
+                    }
+                  }
+                ],
+                "ifTaken": {
+                  "type": "AnyTaken",
+                  "value": [
+                    1
+                  ]
                 }
               },
               {
