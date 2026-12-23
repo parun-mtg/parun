@@ -632,7 +632,7 @@ numberInstances =
 -- a permanent row's CR 109.5 "you" off it, and a source the batch has already
 -- removed has no controller, so the two have to agree on which board that is.
 --
--- `breaches` alone reads the LIVE board (`changesLoss`).
+-- `breaches` alone reads the LIVE board as well (`changesLoss`).
 --
 -- `affecting` is Projection.replacementsAffecting of that pre-batch board
 -- (`asOf`, else `gs`), as `collect` takes it.
@@ -642,7 +642,7 @@ applicable affecting asOf gs event =
       -- One gather and one grant walk, shared by every candidate asked.
       viewOf = Projection.viewsOf sources
       grants = Projection.controlGrants sources
-      matching candidate = applies viewOf grants sources event candidate && changesLoss gs event candidate
+      matching candidate = applies viewOf grants sources event candidate && changesLoss sources gs event candidate
    in collect affecting matching sources (StoredEffects.replacements (GameState.stored gs))
 
 -- CR 120.4c / 120.4d: would a LifeLossR row change this loss, judged on the
@@ -653,12 +653,13 @@ applicable affecting asOf gs event =
 -- by `collect`, reads the pre-batch board: CR 120.4d has not occurred, so "as long
 -- as you have" reads the total before it (Elderscale Wurm's ruling of 2012-07-01:
 -- "If you have less than 7 life, damage dealt to you reduces your life total as
--- normal"). What the floor does beside a loss in the same event is
+-- normal"). So does whether the total was already below the floor, from `before`,
+-- that same board. What the floor does beside a loss in the same event is
 -- docs/decisions/how-a-life-floor-treats-a-loss-in-the-same-damage-event.md.
-changesLoss :: GameState.GameState -> ProposedEvent.ProposedEvent -> ReplacementCandidate.ReplacementCandidate -> Bool
-changesLoss gs event candidate = case (ReplacementCandidate.effect candidate, event) of
+changesLoss :: GameState.GameState -> GameState.GameState -> ProposedEvent.ProposedEvent -> ReplacementCandidate.ReplacementCandidate -> Bool
+changesLoss before gs event candidate = case (ReplacementCandidate.effect candidate, event) of
   (ReplacementEffect.LifeLossR (LifeLossR.MkLifeLossR _ rewrite), ProposedEvent.WouldLoseLife _ pid n) ->
-    breaches gs candidate rewrite pid n
+    breaches before gs candidate rewrite pid n
   _ -> True
 
 -- CR 106.12b / 614.1a: what `oid`'s production of `units` -- by an ability
@@ -1475,18 +1476,25 @@ stocked gs rewrite pid = case rewrite of
   DrawRewrite.KeepOneOfTopThenDraw _ -> True
   DrawRewrite.RunEffects _ _ -> True
 
-breaches :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> LifeLossRewrite.LifeLossRewrite -> PlayerId.PlayerId -> Natural.Type.Natural -> Bool
-breaches gs candidate rewrite pid n = case rewrite of
+breaches :: GameState.GameState -> GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> LifeLossRewrite.LifeLossRewrite -> PlayerId.PlayerId -> Natural.Type.Natural -> Bool
+breaches before gs candidate rewrite pid n = case rewrite of
   -- Read off the LIVE board rather than off the event, because the event carries
-  -- only the loss and the rule's threshold is on the resulting TOTAL. A player
-  -- already at or below the floor answers True -- the loss would still take them
-  -- lower -- and the rewrite then cuts it to nothing.
+  -- only the loss and the rule's threshold is on the resulting TOTAL.
+  --
+  -- And off `before`, the total as the damage event began: a player already below
+  -- the floor is not reduced to below it, and takes the damage in full (Angel's
+  -- Grace's ruling of 2021-03-19). Not off the live total, which another loss in
+  -- the same event may have taken below it
+  -- (docs/decisions/how-a-life-floor-treats-a-loss-in-the-same-damage-event.md).
+  -- Proved by the scenario
+  -- cr-120-4c-worship-does-not-shield-a-player-already-below-1-life.
   --
   -- A player id nothing is filed under answers False: no total to compare, so
   -- nothing to replace.
-  LifeLossRewrite.LeaveAtLeast floor_ -> case Map.lookup pid (GameState.players gs) of
-    Nothing -> False
-    Just player -> Player.life player - toInteger n < toInteger floor_
+  LifeLossRewrite.LeaveAtLeast floor_ ->
+    let lifeOn = fmap Player.life . Map.lookup pid . GameState.players
+     in maybe False (>= toInteger floor_) (lifeOn before)
+          && maybe False (\life -> life - toInteger n < toInteger floor_) (lifeOn gs)
   -- Only a computed AddMore consults the board (`scale`): a scaling's whole
   -- applicability is arithmetic on the proposed amount, and rule 119.6's own death
   -- check is a state-based action rather than a bound this may not cross.

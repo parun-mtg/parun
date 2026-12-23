@@ -1231,7 +1231,7 @@ processDamage settle events = do
       -- CR 120.3e: mark the damage. CR 120.3d's alternative -- the -1/-1 counters
       -- a wither and/or infect source's damage causes instead -- is in
       -- `counterResults` below rather than here, since it goes through
-      -- Event.putCounters, CR 122.6's funnel, and this fold is pure.
+      -- Event.putCountersTogether, CR 122.6's funnel, and this fold is pure.
       --
       -- The disjunction is CR 120.3d's "wither and/or infect" verbatim, and its
       -- scope is this creature arm ALONE: CR 120.3a's life-loss exception names
@@ -1422,14 +1422,14 @@ processDamage settle events = do
           (ListUtils.nubOrd (Maybe.mapMaybe permanentHit survivors))
       -- CR 120.3b / 702.90b, CR 120.3d / 702.90c / 702.80a and CR 120.3g /
       -- 702.164c: the counters a damage event CAUSES, placed through
-      -- Event.putCounters and Event.putPlayerCounters -- CR 122.6's two funnels --
-      -- so each placement runs its own CR 616.1 loop and a counter replacement
-      -- reaches it (Vorinclex, Monstrous Raider).
+      -- Event.putCountersTogether and Event.putPlayerCounters -- CR 122.6's two
+      -- funnels -- so a counter replacement reaches them (Vorinclex, Monstrous Raider). This
+      -- answers one event's shares, keyed by putter and recipient; `addedUp` below
+      -- makes the batch's placements of them.
       --
-      -- A monadic pass of its own rather than an arm of markOne, because those
-      -- funnels are Game actions and the fold above is pure. That is the whole
-      -- reason for the split: the three rules are as much "the damage's results"
-      -- as the mark and the life loss are.
+      -- Not an arm of markOne, because those funnels are Game actions and the fold
+      -- above is pure. That is the whole reason for the split: the three rules are
+      -- as much "the damage's results" as the mark and the life loss are.
       --
       -- The PUTTER is the damage SOURCE's controller, which all three rules name
       -- outright: "that source's controller" in CR 120.3b and CR 120.3d, "that
@@ -1461,8 +1461,7 @@ processDamage settle events = do
               --
               -- ONE placement and not two:
               -- docs/decisions/whether-infect-and-toxic-from-one-source-give-poison-once.md.
-              -- Two calls would run two CR 616.1 loops over one player's
-              -- poison. No printing has both keywords, but Tainted Strike gives
+              -- No printing has both keywords, but Tainted Strike gives
               -- infect to a toxic creature (DamageSpec hand-builds the event).
               (if DamageEvent.dealtByInfect ev then DamageEvent.amount ev else 0)
                 + case DamageEvent.kind ev of
@@ -1477,17 +1476,11 @@ processDamage settle events = do
                 && Set.member CardType.Creature (damagedTypesOf ev)
                 then DamageEvent.amount ev
                 else 0
-            -- Nothing proposed for nothing to put on. CR 122.6 has no zero
-            -- placement to replace, and raising one would let a Uses.Once counter
-            -- replacement be spent on an event that never happened -- a fence
-            -- rather than an observable, no printing in the pool having a one-shot
-            -- counter replacement to spend.
-            place n go = [] <$ Monad.when (n > 0) (Monad.void (go n))
          in case Projection.controllerWithLastKnown (DamageEvent.source ev) board of
-              Nothing -> pure []
+              Nothing -> []
               Just putter ->
                 let cause = CounterCause.ByRule putter
-                    onObject oid = place minusOnes (Event.putCounters cause oid CounterKind.MinusOneMinusOne)
+                    onObject oid = [Left ((cause, oid), minusOnes)]
                  in case DamageEvent.target ev of
                       -- markOne's arms, one for one: every object-shaped recipient
                       -- routes through onObject, whose own gate is the card types.
@@ -1497,12 +1490,26 @@ processDamage settle events = do
                       Recipient.ToPlaneswalker oid -> onObject oid
                       Recipient.ToBattle oid -> onObject oid
                       Recipient.ToObject oid -> onObject oid
-                      -- Answered rather than placed, so the batch's player
-                      -- placements go through putPlayerCounters together.
-                      Recipient.ToPlayer pid ->
-                        pure
-                          (Monad.guard (poison > 0) *> [(cause, pid, Map.singleton PlayerCounterKind.Poison poison)])
-                      Recipient.ToPile _ -> pure []
+                      Recipient.ToPlayer pid -> [Right ((cause, pid), poison)]
+                      Recipient.ToPile _ -> []
+      -- CR 510.2: the batch's counters of one putter on one recipient are one
+      -- placement, so a replacement applies to their total once (CR 614.5;
+      -- Vizier of Remedies' ruling of 2017-04-18). In first-appearance order.
+      -- Proved by the scenarios
+      -- cr-510-2-vizier-of-remedies-saves-one-counter-from-two-infect-blockers and
+      -- cr-510-2-winding-constrictor-adds-one-poison-counter-for-two-infect-attackers.
+      --
+      -- Not implemented: adding up the counters of two putters, teammates whose
+      -- sources damage one recipient together (#15007).
+      --
+      -- A zero is dropped: CR 122.6 has no zero placement to replace, and raising
+      -- one would let a Uses.Once counter replacement be spent on an event that
+      -- never happened -- a fence, no printing in the pool having one to spend.
+      addedUp shares =
+        let totals = Map.fromListWith (+) shares
+         in Maybe.mapMaybe
+              (\key -> (,) key <$> Monad.mfilter (> 0) (Map.lookup key totals))
+              (ListUtils.nubOrd (fmap fst shares))
   -- CR 120.3f: lifelink damage gains its source's controller that much life, IN
   -- ADDITION to the damage's other results. A pass of its own over the same
   -- survivors, deliberately not a branch inside `markOne`: "in addition" is then
@@ -1707,15 +1714,18 @@ processDamage settle events = do
               (Foldable.concatMap (uncurry lifeLostBy) (zip survivors lost) <> fmap const (removalsBetween board marked))
     )
   -- CR 120.3's counter results, run AFTER the records above for `lifeLostBy`'s
-  -- reason: putCounters records CR 122.6's own CountersPut, and a cause reads
+  -- reason: putCountersTogether records CR 122.6's own CountersPut, and a cause reads
   -- before its consequence. Both land inside one CR 117.5 boundary, so what this
   -- settles is the canonical order and not which triggers are gathered.
   --
   -- The placements are simultaneous with the damage under CR 120.3, so nothing may
   -- observe the board between the fold above and this pass -- which is why it
   -- reads `board` rather than the state it is running against.
-  playerPlacements <- Foldable.concat <$> traverse counterResults survivors
-  Monad.void (Event.putPlayerCounters playerPlacements)
+  let (onObjects, onPlayers) = Either.partitionEithers (Foldable.concatMap counterResults survivors)
+      objectPlacements = addedUp onObjects
+  Foldable.for_ (ListUtils.nubOrd (fmap (fst . fst) objectPlacements)) $ \cause ->
+    Event.putCountersTogether Nothing cause (fmap (\((_, oid), n) -> (oid, Map.singleton CounterKind.MinusOneMinusOne n)) (filter ((== cause) . fst . fst) objectPlacements))
+  Monad.void (Event.putPlayerCounters (fmap (\((cause, pid), n) -> (cause, pid, Map.singleton PlayerCounterKind.Poison n)) (addedUp onPlayers)))
   -- CR 615.5: "the rest of the effect takes place immediately afterward". This
   -- module cannot run it -- Parun.Engine.Resolve depends on this one -- so the
   -- applications that carry an additional effect are QUEUED and Resolve drains
