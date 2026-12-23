@@ -82,8 +82,17 @@
                           },
                           "restriction": {
                             "activations": {
-                              "type": "HasCardType",
-                              "value": "Creature"
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                {
+                                  "type": "IsInZone",
+                                  "value": "Battlefield"
+                                }
+                              ]
                             },
                             "casts": {
                               "type": "HasCardType",
@@ -104,8 +113,17 @@
                           },
                           "restriction": {
                             "activations": {
-                              "type": "HasCardType",
-                              "value": "Creature"
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                {
+                                  "type": "IsInZone",
+                                  "value": "Battlefield"
+                                }
+                              ]
                             },
                             "casts": {
                               "type": "HasCardType",
@@ -126,8 +144,17 @@
                           },
                           "restriction": {
                             "activations": {
-                              "type": "HasCardType",
-                              "value": "Creature"
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                {
+                                  "type": "IsInZone",
+                                  "value": "Battlefield"
+                                }
+                              ]
                             },
                             "casts": {
                               "type": "HasCardType",
@@ -148,8 +175,17 @@
                           },
                           "restriction": {
                             "activations": {
-                              "type": "HasCardType",
-                              "value": "Creature"
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                {
+                                  "type": "IsInZone",
+                                  "value": "Battlefield"
+                                }
+                              ]
                             },
                             "casts": {
                               "type": "HasCardType",
@@ -170,8 +206,17 @@
                           },
                           "restriction": {
                             "activations": {
-                              "type": "HasCardType",
-                              "value": "Creature"
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                {
+                                  "type": "IsInZone",
+                                  "value": "Battlefield"
+                                }
+                              ]
                             },
                             "casts": {
                               "type": "HasCardType",
@@ -192,8 +237,17 @@
                           },
                           "restriction": {
                             "activations": {
-                              "type": "HasCardType",
-                              "value": "Creature"
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                {
+                                  "type": "IsInZone",
+                                  "value": "Battlefield"
+                                }
+                              ]
                             },
                             "casts": {
                               "type": "HasCardType",

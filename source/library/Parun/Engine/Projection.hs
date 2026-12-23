@@ -1967,6 +1967,12 @@ viewWithLastKnown src gs oid =
 viewWithLastKnownAnywhere :: GameState.GameState -> Count.ViewOf
 viewWithLastKnownAnywhere gs = Count.orLastKnown (fullView gs) gs
 
+-- CR 113.7a: the source of an ability, live or as it last existed, in the zone
+-- it last existed in (CR 109.2's "creature" is a permanent). An object that has
+-- left without a record reads as `viewOfObject`'s blank.
+viewOfAbilitySource :: ObjectId.ObjectId -> GameState.GameState -> Filter.View
+viewOfAbilitySource oid gs = Maybe.fromMaybe (viewOfObject oid gs) (Count.orLastZoned (fullView gs) gs oid)
+
 -- CR 611.3a / 611.3b: the colours a departed object's damage is read as coming
 -- from, `record` being its zoned last-known view -- its own colours under every
 -- AsDamageSource change in effect NOW whose affected set admits the record, in

@@ -130,7 +130,7 @@
                             "type": "InSlot",
                             "value": "exiled"
                           },
-                          "spending": "AnyColor",
+                          "spending": "AnyType",
                           "verb": "Cast"
                         }
                       }
