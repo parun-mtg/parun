@@ -1370,8 +1370,8 @@ batchScoped matches condition = case condition of
   -- at that arity by Parun.Engine.Combat, so EachOccurrence leaves it alone.
   -- OneOrMore is CR 603.2c's batch over CREATURES, "one or more creatures you
   -- control become blocked" (Neyith of the Dire Hunt): one trigger for the
-  -- declaration's whole Parun.Types.EventGroup, which Combat.declareBlockers
-  -- brackets. data/scenarios/card-trigger/'s
+  -- whole Parun.Types.EventGroup of a combat's declarations, which
+  -- Combat.declareBlockers brackets, or of one effect's blocks. data/scenarios/card-trigger/'s
   -- neyith-of-the-dire-hunt-draws-once-for-two-blocked-attackers is the proof.
   TriggerCondition.Blocks t -> BlockTrigger.batching t == Batching.OneOrMore
   -- CR 603.2c: OneOrMore names a whole CR 608.2f / 704.3 batch, which
