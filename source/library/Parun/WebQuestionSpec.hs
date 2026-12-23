@@ -325,7 +325,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         split x y = Right (Map.fromList [(Recipient.ToCreature a, x), (Recipient.ToCreature b, y)])
     Spec.assertEqWith s "all of it at first" (answered prompt request (Question.Web.initial request)) (split 3 1)
     Spec.assertEqWith s "less of it" (answered prompt request (Set.fromList [(0, 1), (1, 0)])) (split 2 1)
-    Spec.assertBool s (Either.isLeft (answered prompt request (Set.fromList [(0, 2), (1, 1)]))) "no more than it"
+    Spec.assertEqWith s "no more than it" (Question.Web.step Wording.unnamed request (Set.fromList [(0, 2), (1, 1)]) Question.Web.MkSubmit Text.empty) (Question.Web.MkRefused (Text.pack "Divide at most Grizzly Bears's 4."))
     Spec.assertBool s (Text.isInfixOf (Text.pack "(up to 4 in all)") (Html.toText (Question.Web.view Wording.unnamed request Question.Web.blank))) "the title says so"
 
   Spec.it s "CR 734.1 a choice of cost at CR 601.2b offers a Cancel answering one past the costs" $ do

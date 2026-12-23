@@ -1211,7 +1211,7 @@ picker naming request =
                           pure n
                      in if fits (Foldable.sum given) (toInteger total) && Foldable.all (\ps -> List.sort given == List.sort (fmap toInteger ps)) parts
                           then Right (R.Array (fmap (\(target, n) -> R.Array [target, R.Number n]) (zip targets given)))
-                          else Left (Text.pack "Divide " <> self <> Text.pack ("'s " <> show total <> " so it adds up" <> foldMap (const " to no more") most' <> maybe "" (\ps -> ", using exactly " <> unwords (fmap show ps)) parts <> "."))
+                          else Left (Text.pack (if Maybe.isJust most' then "Divide at most " else "Divide ") <> self <> Text.pack ("'s " <> show total <> (if Maybe.isJust most' then "" else " so it adds up") <> maybe "" (\ps -> ", using exactly " <> unwords (fmap show ps)) parts <> "."))
                 )
                 (const (Text.pack "Divide"))
           -- Reverse the Sands: for each player, the player whose life total they take.
