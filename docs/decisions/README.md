@@ -174,6 +174,7 @@ exist and on an entry the index misses.
 - [Whether an ability's own "prevent" is a self-replacement](whether-an-abilitys-own-prevent-is-a-self-replacement.md)
 - [Whether a phased-out permanent exiled with its departed controller leaves visibly](whether-a-phased-out-permanent-exiled-with-its-departed-controller-leaves-visibly.md)
 - [Whether a phased-out creature connives or explores](whether-a-phased-out-creature-connives-or-explores.md)
+- [When a permanent phasing in under another player came under their control](when-a-permanent-phasing-in-under-another-player-came-under-their-control.md)
 - [Whether an attached Equipment that gains reconfigure is a creature](whether-an-attached-equipment-that-gains-reconfigure-is-a-creature.md)
 - [What a face-down component gives its face-up merged permanent](what-a-face-down-component-gives-its-face-up-merged-permanent.md)
 - [Which component of a merged permanent answers for day and night](which-component-of-a-merged-permanent-answers-for-day-and-night.md)
