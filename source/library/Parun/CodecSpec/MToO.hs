@@ -4,7 +4,6 @@
 module Parun.CodecSpec.MToO where
 
 import qualified GHC.Stack as Stack
-import qualified Parun.Codec.MadnessCostSpec
 import qualified Parun.Codec.MakeForetoldSpec
 import qualified Parun.Codec.ManaAbilityResolvedSpec
 import qualified Parun.Codec.ManaAddedCauseSpec
@@ -133,7 +132,6 @@ spec s = do
   Parun.Codec.MoveCardsFromHandSpec.spec s
   Parun.Codec.ObjectLinkSpec.spec s
   Parun.Codec.ObjectViewSpec.spec s
-  Parun.Codec.MadnessCostSpec.spec s
   Parun.Codec.MakeForetoldSpec.spec s
   Parun.Codec.ManaAbilityResolvedSpec.spec s
   Parun.Codec.ManaAddedCauseSpec.spec s

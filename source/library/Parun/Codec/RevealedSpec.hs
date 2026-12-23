@@ -7,7 +7,7 @@ import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteri
 import qualified Parun.Codec.Revealed as Revealed
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
-import qualified Parun.Types.Cost as Cost
+import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
@@ -24,11 +24,11 @@ spec s = Spec.describe s "Parun.Codec.Revealed" $ do
       ( Revealed.MkRevealed
           { Revealed.player = PlayerId.MkPlayerId 0,
             Revealed.card = ObjectId.MkObjectId 7,
-            Revealed.cause = RevealCause.ForMiracle (Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = []}),
+            Revealed.cause = RevealCause.ForMiracle (KeywordCost.ManaCostReducedBy (ManaCost.MkManaCost [])),
             Revealed.characteristics = ProjectedCharacteristicsSpec.testCharacteristics
           }
       )
-      ( "{\"player\":0,\"card\":7,\"cause\":{\"type\":\"ForMiracle\",\"value\":{\"mana\":[]}},\"characteristics\":"
+      ( "{\"player\":0,\"card\":7,\"cause\":{\"type\":\"ForMiracle\",\"value\":{\"type\":\"ManaCostReducedBy\",\"value\":[]}},\"characteristics\":"
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
           <> "}"
       )

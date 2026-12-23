@@ -30,12 +30,11 @@ import qualified Parun.Types.Equip as Equip
 import qualified Parun.Types.EquipTarget as EquipTarget
 import qualified Parun.Types.ExileMaterials as ExileMaterials
 import qualified Parun.Types.Filter as Filter
-import qualified Parun.Types.ForetellCost as ForetellCost
 import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.Impending as Impending
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.KeywordCount as KeywordCount
-import qualified Parun.Types.MadnessCost as MadnessCost
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
@@ -508,7 +507,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- two name costs of opposite halves -- plot's is CR 116.2k's special action
   -- and foretell's is the later cast, where CR 116.2h fixes the action at {2}.
   Spec.it s "Foretell carries its cost, and is not Plot" $ do
-    let foretell n = Keyword.Foretell (ForetellCost.Stated (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) []))
+    let foretell n = Keyword.Foretell (KeywordCost.Stated (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) []))
         plotOf n = Keyword.Plot (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
     Common.assertCodec
       s
@@ -534,13 +533,13 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- tag: all three name a cost on a card, and miracle's is the one CR 118.9
   -- alternative the reveal window offers.
   Spec.it s "Miracle carries its cost, and is not Plot" $ do
-    let miracle n = Keyword.Miracle (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
+    let miracle n = Keyword.Miracle (KeywordCost.Stated (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) []))
         plotOf n = Keyword.Plot (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
     Common.assertCodec
       s
       Keyword.codec
       (miracle 2)
-      " {\"type\":\"Miracle\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}} "
+      " {\"type\":\"Miracle\",\"value\":{\"type\":\"Stated\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}}} "
     Spec.assertBool s (Codec.encode Keyword.codec (miracle 2) /= Codec.encode Keyword.codec (plotOf 2)) "the same cost under two keywords encodes differently"
   -- CR 702.6a's payload is a Cost and CR 702.6c's quality, Cycling's shape. The
   -- corpus load guards the DECODE direction for free -- the Equipment in
@@ -1734,7 +1733,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- share Mayhem's tag: rule 702.35a casts from exile off a trigger and rule
   -- 702.187b from a graveyard off a permission.
   Spec.it s "Madness carries its cost, and is not Mayhem" $ do
-    let madness n = Keyword.Madness (MadnessCost.Stated (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) []))
+    let madness n = Keyword.Madness (KeywordCost.Stated (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) []))
         mayhemOf n = Keyword.Mayhem (Just (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) []))
     Common.assertCodec
       s

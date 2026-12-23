@@ -49,7 +49,7 @@ offer namer gs action =
   let (kind, rest) = case action of
         Action.Pass -> ("Pass", [])
         Action.Play oid name -> ("PlayLand", on oid <> foldMap named name)
-        Action.Cast oid name facing -> ("Cast", on oid <> named name <> faceDown facing)
+        Action.Cast oid name facing -> ("Cast", on oid <> named name <> faceDown namer facing)
         Action.Activate oid ability ->
           let abilities = Projection.abilitiesOf oid gs
            in ( "Activate",
@@ -91,11 +91,15 @@ offer namer gs action =
       on :: ObjectId.ObjectId -> [(String, R.Reply)]
       on oid = [("object", Reply.encode Reply.object namer oid)]
       named name = [("name", R.Text (CardName.unwrap name))]
-      faceDown facing = case facing of
-        Facing.FaceUp -> []
-        Facing.FaceDown state -> [("faceDown", Reply.encode (Reply.viaCodec Codec.FaceDownReason.codec) namer (FaceDownState.reason state))]
       natural = Reply.encode Reply.natural namer
    in R.Object ((Text.pack "action", R.Text (Text.pack kind)) : fmap (Bifunctor.first Text.pack) rest)
+
+-- | The reason a face-down cast is made for (CR 708.4), and nothing for a
+-- face-up one.
+faceDown :: Reply.Namer -> Facing.Facing -> [(String, R.Reply)]
+faceDown namer facing = case facing of
+  Facing.FaceUp -> []
+  Facing.FaceDown state -> [("faceDown", Reply.encode (Reply.viaCodec Codec.FaceDownReason.codec) namer (FaceDownState.reason state))]
 
 -- | Each offer's line, as a scenario names it: its action and its object,
 -- then each further field's value only where another offer of the same

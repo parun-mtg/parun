@@ -6,8 +6,8 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.RevealCause as RevealCause
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
-import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.DrawnUnder as DrawnUnder
+import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.RevealCause as RevealCause
@@ -25,8 +25,8 @@ spec s = Spec.describe s "Parun.Codec.RevealCause" $ do
     Common.assertCodec
       s
       RevealCause.codec
-      (RevealCause.ForMiracle (Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = []}))
-      " {\"type\":\"ForMiracle\",\"value\":{\"mana\":[]}} "
+      (RevealCause.ForMiracle (KeywordCost.ManaCostReducedBy (ManaCost.MkManaCost [])))
+      " {\"type\":\"ForMiracle\",\"value\":{\"type\":\"ManaCostReducedBy\",\"value\":[]}} "
   Spec.it s "AsDrawnUnder" $
     Common.assertCodec
       s

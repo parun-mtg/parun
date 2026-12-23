@@ -23,6 +23,7 @@ import qualified Parun.Codec.CostComponent as Codec.CostComponent
 import qualified Parun.Codec.CounterKind as Codec.CounterKind
 import qualified Parun.Codec.EntryOption as Codec.EntryOption
 import qualified Parun.Codec.FaceDownReason as Codec.FaceDownReason
+import qualified Parun.Codec.Facing as Codec.Facing
 import qualified Parun.Codec.GameEvent as Codec.GameEvent
 import qualified Parun.Codec.Keyword as Codec.Keyword
 import qualified Parun.Codec.ManaCost as Codec.ManaCost
@@ -54,6 +55,8 @@ import qualified Parun.Types.DieResult as DieResult
 import qualified Parun.Types.EntryOption as EntryOption
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.FaceDownReason as FaceDownReason
+import qualified Parun.Types.FaceDownState as FaceDownState
+import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.HybridPayment as HybridPayment
 import qualified Parun.Types.LoggedEvent as LoggedEvent
@@ -183,6 +186,8 @@ optionName naming view reply = case reply of
     -- A permission to cast (Parun.Codec.CastFromZone) by where it opens: CR
     -- 400.11's outside the game, a zone, or both.
     | Just places <- permissionPlaces reply -> Text.pack "from " <> Text.intercalate (Text.pack " or ") places
+    -- A facing a cast may take (CR 708.4).
+    | Just (Facing.FaceDown state) <- decoded Codec.Facing.codec reply -> faceDownFor (FaceDownState.reason state)
     | Just tag <- Protocol.field "type" reply >>= textOf -> tagName tag <> foldMap (\value -> Text.pack " " <> optionName naming view value) (Protocol.field "value" reply)
     -- A cost, as Oracle text prints it.
     | Maybe.isJust (Protocol.field "components" reply) -> candidateName Text.empty reply
@@ -290,7 +295,11 @@ playedFrom naming view action = case Protocol.field "object" action >>= objectOf
 castFacing :: R.Reply -> Text.Text
 castFacing action = case Protocol.field "faceDown" action of
   Nothing -> Text.empty
-  Just reason -> Text.pack " face down" <> foldMap (\k -> Text.pack (" (" <> k <> ")")) (decoded Codec.FaceDownReason.codec reason >>= castKeyword)
+  Just reason -> foldMap (Text.cons ' ' . faceDownFor) (decoded Codec.FaceDownReason.codec reason)
+
+-- | Being cast face down, and the keyword that allows it.
+faceDownFor :: FaceDownReason.FaceDownReason -> Text.Text
+faceDownFor reason = Text.pack "face down" <> foldMap (\k -> Text.pack (" (" <> k <> ")")) (castKeyword reason)
 
 -- | The keyword a face-down cast announces: CR 702.37c's morph, megamorph's
 -- too (CR 702.37b), and CR 702.168b's disguise.
@@ -749,6 +758,7 @@ told naming view self offer =
   let label key = capitalised (Wording.spaced key)
       value key reply
         | key == Text.pack "cost" = candidateName self reply
+        | key == Text.pack "manaCostReducedBy", Just amount <- decoded Codec.ManaCost.codec reply = Wording.manaCost amount
         | key == Text.pack "symbol", Just symbol <- decoded Codec.ManaSymbol.codec reply = Wording.manaCost (ManaCost.MkManaCost [symbol])
         | key == Text.pack "mana", Just mana <- decoded Codec.ManaType.codec reply = Wording.manaType mana
         | Just pairs <- Protocol.arrayOf reply,

@@ -47,7 +47,6 @@ import qualified Parun.Types.CardName as CardName.Type
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition.Type
-import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.CounterKind as CounterKind
@@ -64,6 +63,8 @@ import qualified Parun.Types.HandSight as HandSight
 import qualified Parun.Types.History as History
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KeywordCost as KeywordCost
+import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.ObjectId as ObjectId
@@ -241,7 +242,7 @@ spec s registry corpus = Spec.describe s "Parun.Codec (integration)" $ do
     Spec.it s "GameEvent.Revealed round-trips with its snapshot" $ do
       typhoidRats <- S.printingOf s registry "Typhoid Rats"
       let (ratId, gs) = S.addLibraryCard typhoidRats S.alice (Setup.emptyGame S.bothPlayers)
-      roundTrip s "revealed" (Codec.encode GameEvent.Codec.codec) (Codec.decode GameEvent.Codec.codec) (GameEvent.Revealed (Revealed.MkRevealed S.alice ratId (RevealCause.ForMiracle (Cost.Type.MkCost {Cost.Type.mana = Nothing, Cost.Type.components = []})) (Projection.project ratId gs)))
+      roundTrip s "revealed" (Codec.encode GameEvent.Codec.codec) (Codec.decode GameEvent.Codec.codec) (GameEvent.Revealed (Revealed.MkRevealed S.alice ratId (RevealCause.ForMiracle (KeywordCost.ManaCostReducedBy (ManaCost.MkManaCost []))) (Projection.project ratId gs)))
     -- TriggerCondition's own per-constructor coverage lives in
     -- Parun.Codec.TriggerConditionSpec now.
     Spec.it s "Barbarian Outcast / Sarcomancy shaped Conditions round-trip" $

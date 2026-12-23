@@ -107,7 +107,6 @@ import qualified Parun.Types.ControlSubject as ControlSubject
 import qualified Parun.Types.ControlTrigger as ControlTrigger
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Copies as Copies
-import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CountedAct as CountedAct
 import qualified Parun.Types.CounterChange as CounterChange
 import qualified Parun.Types.CounterGrouping as CounterGrouping
@@ -160,6 +159,7 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HalfUnlocked as HalfUnlocked
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Keyword as Keyword.Type
+import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LandPlayed as LandPlayed
@@ -173,11 +173,11 @@ import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LifeTrigger as LifeTrigger
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LoyaltyKind as LoyaltyKind
-import qualified Parun.Types.MadnessCost as MadnessCost
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaAbilityResolved as ManaAbilityResolved
 import qualified Parun.Types.ManaAdded as ManaAdded
 import qualified Parun.Types.ManaAddedCause as ManaAddedCause
+import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManifestedDread as ManifestedDread
@@ -1521,7 +1521,7 @@ representativeEvents cond =
         -- CR 702.179d's own event, an opponent's loss.
         -- CR 702.94a's cause, so the event is one this condition genuinely
         -- admits; an Ordinary reveal would pin nothing.
-        TriggerCondition.SelfRevealedForMiracle -> one (GameEvent.Revealed (Revealed.MkRevealed S.alice departed (RevealCause.ForMiracle (Cost.Type.MkCost {Cost.Type.mana = Nothing, Cost.Type.components = []})) S.emptyCharacteristics))
+        TriggerCondition.SelfRevealedForMiracle -> one (GameEvent.Revealed (Revealed.MkRevealed S.alice departed (RevealCause.ForMiracle (KeywordCost.ManaCostReducedBy (ManaCost.MkManaCost []))) S.emptyCharacteristics))
         TriggerCondition.RevealedThisWay _ -> one (GameEvent.Revealed (Revealed.MkRevealed S.alice departed (RevealCause.AsDrawnUnder (DrawnUnder.MkDrawnUnder departed RevealTiming.AsDrawn)) S.emptyCharacteristics))
         -- Each way gets the events it genuinely admits, an event it rejected
         -- pinning nothing (eventBindings is consulted only for a match): BOTH
@@ -1541,8 +1541,8 @@ representativeEvents cond =
                   noTable (discarded DiscardCause.ToPayCyclingCost Nothing Nothing)
                     :| [noTable (discarded DiscardCause.ToPayCyclingCost Nothing (Just 2))]
                 DiscardWay.ExiledForMadness ->
-                  noTable (discarded DiscardCause.Ordinary (Just MadnessCost.OwnManaCost) Nothing)
-                    :| [noTable (discarded DiscardCause.Ordinary (Just MadnessCost.OwnManaCost) (Just 2))]
+                  noTable (discarded DiscardCause.Ordinary (Just (KeywordCost.ManaCostReducedBy (ManaCost.MkManaCost []))) Nothing)
+                    :| [noTable (discarded DiscardCause.Ordinary (Just (KeywordCost.ManaCostReducedBy (ManaCost.MkManaCost []))) (Just 2))]
         -- CR 701.17a's own event, one card milled.
         TriggerCondition.Mills _ -> one (GameEvent.Milled (Milled.MkMilled S.bob (Seq.singleton arrived)))
         -- The ordinal matches the condition's own, so the event is one this

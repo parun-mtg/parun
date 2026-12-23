@@ -1008,6 +1008,18 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "CR 702.37c the morph cast names morph" (labels riderId) (Just (fmap Text.pack ["Cast Snowhorn Rider", "Cast Snowhorn Rider face down (morph)"]))
     Spec.assertEqWith s "CR 702.168b the disguise cast names disguise" (labels smugglerId) (Just (fmap Text.pack ["Cast Bubble Smuggler", "Cast Bubble Smuggler face down (disguise)"]))
 
+  Spec.it s "CR 608.2g / 702.37c a cast offered during a resolution names its facing" $ do
+    marauder <- S.printingOf s registry "Skirk Marauder"
+    let (oid, gs) = S.addObjectIn Zone.Exile marauder S.alice (inMain (Setup.emptyGame S.bothPlayers))
+        name = CardName.MkCardName (Text.pack "Skirk Marauder")
+        down = Facing.faceDown FaceDownReason.Morphed
+        decider = Decider.MkDecider S.alice
+        drawn part request = Text.isInfixOf (Text.pack part) (Html.toText (Question.Web.view Wording.unnamed request Question.Web.blank))
+        both = requestFor gs $ Prompt.ChooseOfferedCastSpell decider S.alice ((oid, name, Facing.FaceUp) :| [(oid, name, down)])
+    Spec.assertBool s (drawn "Skirk Marauder, face down (morph)" both) "the face-down option"
+    Spec.assertBool s (drawn "Cast Skirk Marauder face down (morph)?" (requestFor gs (Prompt.OfferedCast decider S.alice oid name down))) "the face-down cast's heading"
+    Spec.assertBool s (drawn "Cast Skirk Marauder?" (requestFor gs (Prompt.OfferedCast decider S.alice oid name Facing.FaceUp))) "the face-up cast's heading"
+
   Spec.it s "a zone's chip draws its icon, its name read aloud" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
     let (_, gs1) = S.addObjectIn Zone.Graveyard bears S.alice (inMain (Setup.emptyGame S.bothPlayers))

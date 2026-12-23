@@ -1183,7 +1183,7 @@ pickpocketAnswer wanted p = case p of
       (Map.lookup (SlotName.MkSlotName (Text.pack "stolen")) sets)
       (\(_, rs) -> State.modify' (\(ts, os) -> (ts <> [rs], os)))
     pure (fmap (\(_, legal) -> Set.filter ((== Just wanted) . Recipient.objectOf) legal) sets)
-  Prompt.OfferedCast _ _ _ name -> do
+  Prompt.OfferedCast _ _ _ name _ -> do
     State.modify' (\(ts, os) -> (ts, os <> [name]))
     pure OptionalDecision.Exercises
   _ -> pure (S.attackTo S.bob p)

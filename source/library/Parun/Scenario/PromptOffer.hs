@@ -95,6 +95,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HandActionIndex as HandActionIndex
 import qualified Parun.Types.Keyword as Keyword.Type
+import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.LandOrNonland as LandOrNonland
 import qualified Parun.Types.LastKnown as LastKnown
@@ -496,9 +497,9 @@ offerOf namer gs prompt = case prompt of
   Prompt.ChooseTribute _ _ source count -> choosing namer prompt "options" (Just source) [("count", natural count)] yesOrNo
   Prompt.ChooseTurnUpAttachment _ _ source -> choosing namer prompt "options" (Just source) [] yesOrNo
   Prompt.ChooseUnleash _ _ source -> choosing namer prompt "options" (Just source) [] yesOrNo
-  Prompt.OfferedCast _ _ source name -> choosing namer prompt "options" (Just source) [("name", R.Text (CardName.unwrap name))] yesOrNo
+  Prompt.OfferedCast _ _ source name facing -> choosing namer prompt "options" (Just source) (("name", R.Text (CardName.unwrap name)) : Offer.faceDown namer facing) yesOrNo
   Prompt.OfferedTokenCopy _ _ source name -> choosing namer prompt "options" (Just source) [("name", R.Text (CardName.unwrap name))] yesOrNo
-  Prompt.OfferedMiracleReveal _ _ source name cost -> choosing namer prompt "options" (Just source) [("name", R.Text (CardName.unwrap name)), ("cost", payment namer cost)] yesOrNo
+  Prompt.OfferedMiracleReveal _ _ source name cost -> choosing namer prompt "options" (Just source) [("name", R.Text (CardName.unwrap name)), keywordCost namer cost] yesOrNo
   Prompt.OfferedExtra _ _ source effect -> choosing namer prompt "options" (Just source) [("effect", Reply.encode (Reply.viaCodec Codec.PlayerEffect.codec) namer effect)] yesOrNo
   -- CR 706.2b: the results in roll order, each spelled as its index, and the
   -- one cost; none picked declines.
@@ -762,6 +763,13 @@ exactly count candidates = let n = min count (Natural.length candidates) in (Jus
 -- | A yes or no, yes first.
 yesOrNo :: [OptionalDecision.OptionalDecision]
 yesOrNo = [OptionalDecision.Exercises, OptionalDecision.Declines]
+
+-- | A keyword's cost: the one it states, or what it takes off the mana cost of
+-- the face being cast (CR 118.7).
+keywordCost :: Reply.Namer -> KeywordCost.KeywordCost Keyword.Type.Keyword -> (String, R.Reply)
+keywordCost namer cost = case cost of
+  KeywordCost.Stated stated -> ("cost", payment namer stated)
+  KeywordCost.ManaCostReducedBy amount -> ("manaCostReducedBy", Reply.encode (Reply.viaCodec Codec.ManaCost.codec) namer amount)
 
 -- | A cost in ChooseToPay's spelling.
 payment :: Reply.Namer -> Cost.Type.Cost Keyword.Type.Keyword -> R.Reply

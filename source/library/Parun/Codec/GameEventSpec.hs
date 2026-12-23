@@ -51,7 +51,6 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CommittedCrime as CommittedCrime
 import qualified Parun.Types.ControlChanged as ControlChanged
 import qualified Parun.Types.Convoking as Convoking
-import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CountedAct as CountedAct
 import qualified Parun.Types.CounterChange as CounterChange
 import qualified Parun.Types.CounterKind as CounterKind
@@ -79,6 +78,7 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameExit as GameExit
 import qualified Parun.Types.HalfUnlocked as HalfUnlocked
 import qualified Parun.Types.KeptDrawUnrevealed as KeptDrawUnrevealed
+import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LandPlayed as LandPlayed
 import qualified Parun.Types.LeftTheGame as LeftTheGame
@@ -257,8 +257,8 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     Common.assertCodec
       s
       GameEvent.codec
-      (GameEvent.Revealed (Revealed.MkRevealed (PlayerId.MkPlayerId 0) (ObjectId.MkObjectId 7) (RevealCause.ForMiracle (Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = []})) ProjectedCharacteristicsSpec.testCharacteristics))
-      ("{\"type\":\"Revealed\",\"value\":{\"player\":0,\"card\":7,\"cause\":{\"type\":\"ForMiracle\",\"value\":{\"mana\":[]}},\"characteristics\":" <> ProjectedCharacteristicsSpec.testCharacteristicsJson <> "}}")
+      (GameEvent.Revealed (Revealed.MkRevealed (PlayerId.MkPlayerId 0) (ObjectId.MkObjectId 7) (RevealCause.ForMiracle (KeywordCost.ManaCostReducedBy (ManaCost.MkManaCost []))) ProjectedCharacteristicsSpec.testCharacteristics))
+      ("{\"type\":\"Revealed\",\"value\":{\"player\":0,\"card\":7,\"cause\":{\"type\":\"ForMiracle\",\"value\":{\"type\":\"ManaCostReducedBy\",\"value\":[]}},\"characteristics\":" <> ProjectedCharacteristicsSpec.testCharacteristicsJson <> "}}")
   Spec.it s "KeptDrawUnrevealed" $
     Common.assertCodec
       s

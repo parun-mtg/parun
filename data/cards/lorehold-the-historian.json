@@ -77,12 +77,15 @@
               "value": {
                 "type": "Miracle",
                 "value": {
-                  "mana": [
-                    {
-                      "type": "Generic",
-                      "value": 2
-                    }
-                  ]
+                  "type": "Stated",
+                  "value": {
+                    "mana": [
+                      {
+                        "type": "Generic",
+                        "value": 2
+                      }
+                    ]
+                  }
                 }
               }
             }
