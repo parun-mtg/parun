@@ -35,6 +35,7 @@ import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
+import qualified Parun.Engine.Players as Players
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Types.AbilityKind as AbilityKind
@@ -54,7 +55,6 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PastActivation as PastActivation
 import qualified Parun.Types.PlayerId as PlayerId
-import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RiderClause as RiderClause
 import qualified Parun.Types.Scratch as Scratch
@@ -239,18 +239,18 @@ restrictionMet pid srcId ability gs restriction =
 --
 -- CR 506.2: during combat a source that is not attacking still has a defending
 -- player, and CR 508.5a has its controller choose one when several defend, so
--- the condition holds if it holds for any one of them (Kjeldoran Guard,
--- Arcum's Sleigh). An attacking source keeps its own (CR 508.5).
+-- the condition holds if it holds for any one of them they may choose
+-- (Kjeldoran Guard, Arcum's Sleigh). An attacking source keeps its own (CR 508.5).
 -- The scenarios data/scenarios/kjeldoran-guard-* and arcums-sleigh-* prove it.
 --
--- Implementation-defined: with no defending player at all, the role names
+-- Implementation-defined: with no defending player to choose, the role names
 -- nobody.
 onlyIfHolds :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Condition.Type.Condition -> Bool
 onlyIfHolds aiming pid srcId board condition =
   let unaimed = Projection.sourceContext board (Just pid) srcId
       framed = if Map.null aiming then unaimed else Projection.framedBySlots board aiming unaimed
       holdsIn context = Condition.holds (Projection.fullView board) context board srcId condition
-   in case Turn.roleHolders PlayerRole.Defending board of
+   in case Players.defendersToChoose pid board of
         designated@(_ : _) | Foldable.null (Filter.defendingPlayers framed) -> Foldable.any (\one -> holdsIn framed {Filter.defendingPlayers = [one]}) designated
         _ -> holdsIn framed
 
