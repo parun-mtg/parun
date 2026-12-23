@@ -19,12 +19,18 @@ spec s = Spec.describe s "Parun.Codec.HostOfBound" $ do
     Common.assertCodec
       s
       HostOfBound.codec
-      (HostOfBound.MkHostOfBound {HostOfBound.slot = SlotName.MkSlotName (Text.pack "self"), HostOfBound.filter = Nothing})
+      (HostOfBound.MkHostOfBound {HostOfBound.slot = SlotName.MkSlotName (Text.pack "self"), HostOfBound.filter = Nothing, HostOfBound.leftFirst = False})
       " {\"slot\":\"self\"} "
   Spec.it s "MkHostOfBound, with a filter" $
     Common.assertCodec
       s
       HostOfBound.codec
-      (HostOfBound.MkHostOfBound {HostOfBound.slot = SlotName.MkSlotName (Text.pack "self"), HostOfBound.filter = Just (Filter.HasCardType CardType.Creature)})
+      (HostOfBound.MkHostOfBound {HostOfBound.slot = SlotName.MkSlotName (Text.pack "self"), HostOfBound.filter = Just (Filter.HasCardType CardType.Creature), HostOfBound.leftFirst = False})
       " {\"slot\":\"self\",\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
+  Spec.it s "MkHostOfBound, a host that left first" $
+    Common.assertCodec
+      s
+      HostOfBound.codec
+      (HostOfBound.MkHostOfBound {HostOfBound.slot = SlotName.MkSlotName (Text.pack "self"), HostOfBound.filter = Nothing, HostOfBound.leftFirst = True})
+      " {\"slot\":\"self\",\"leftFirst\":true} "
   Spec.it s "has a schema" $ Common.assertHasSchema s HostOfBound.codec

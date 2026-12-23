@@ -100,10 +100,7 @@
                             "value": "Creature"
                           },
                           {
-                            "type": "HasAttached",
-                            "value": {
-                              "type": "IsSource"
-                            }
+                            "type": "IsHostOfSource"
                           }
                         ]
                       },
@@ -147,10 +144,7 @@
                             "value": "Creature"
                           },
                           {
-                            "type": "HasAttached",
-                            "value": {
-                              "type": "IsSource"
-                            }
+                            "type": "IsHostOfSource"
                           }
                         ]
                       },

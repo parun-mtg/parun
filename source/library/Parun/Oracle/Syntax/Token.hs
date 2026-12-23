@@ -13,6 +13,7 @@ import qualified Data.Text as Text
 import qualified Parun.Oracle.Face as Face
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Keyword as Oracle.Keyword
+import qualified Parun.Oracle.Predefined as Predefined
 import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
@@ -28,14 +29,15 @@ import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.TypeLine as TypeLine
 
 type Grammar = Reference.Grammar
 
--- | So many tokens: "a 1/1 white Spirit creature token", "two 1/1 green
--- Saproling creature tokens", "a 1/1 ... token for each creature you control".
-tokens :: Grammar (Quantity.Quantity, Card.Card)
+-- | So many tokens: "a 1/1 white Spirit creature token", "two tapped Treasure
+-- tokens", "a 1/1 ... token for each creature you control".
+tokens :: Grammar (Quantity.Quantity, (TapState.TapState, Card.Card))
 tokens =
   let one =
         Grammar.MkGrammar
@@ -59,10 +61,25 @@ tokens =
         _ -> True
    in Grammar.choice [plain, Count.perEach plain, equal]
 
--- | One token's description. 'Parun.Oracle.Face.token' already words it, so it
--- does the rendering.
-token :: Oracle.Filter.Number -> Grammar Card.Card
+-- | One token, and whether it enters tapped (CR 110.5b).
+token :: Oracle.Filter.Number -> Grammar (TapState.TapState, Card.Card)
 token number =
+  Grammar.both
+    (Grammar.choice [Grammar.exactly "" TapState.Untapped, Grammar.exactly "tapped " TapState.Tapped])
+    (Grammar.choice [predefined number, described number])
+
+-- | "Treasure token" (CR 111.10).
+predefined :: Oracle.Filter.Number -> Grammar Card.Card
+predefined number =
+  let noun = Text.pack $ case number of
+        Oracle.Filter.Singular -> " token"
+        Oracle.Filter.Plural -> " tokens"
+   in Grammar.spelled (fmap (\(name, card) -> (name <> noun, card)) Predefined.tokens)
+
+-- | A token's description. 'Parun.Oracle.Face.token' already words it, so it does
+-- the rendering.
+described :: Oracle.Filter.Number -> Grammar Card.Card
+described number =
   let colors = Grammar.choice [Grammar.exactly "colorless" [], Grammar.listed "and" (Grammar.spelled (fmap (\c -> (Oracle.Filter.color c, c)) [minBound .. maxBound :: Color.Color]))]
       size = Grammar.both (Grammar.after Grammar.digits "/") Grammar.digits
       subtypes = Grammar.choice [Grammar.exactly "" [], Grammar.after (Grammar.separated (Grammar.word " ") subtype) " "]

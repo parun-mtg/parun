@@ -4350,7 +4350,7 @@ objectRefFilters ref = case ref of
   -- Rhuk's "all Equipment attached to that creature".
   ObjectRef.AttachedToBound (AttachedToBound.MkAttachedToBound _ f _) -> unframed [f]
   ObjectRef.AttackedBy _ -> []
-  ObjectRef.HostOfBound (HostOfBound.MkHostOfBound _ f) -> unframed (Foldable.toList f)
+  ObjectRef.HostOfBound (HostOfBound.MkHostOfBound _ f _) -> unframed (Foldable.toList f)
   -- Suffocation's "red instant or sorcery spell", matched against the damage
   -- source as it dealt the damage.
   ObjectRef.LastDamagerController f -> unframed [f]
@@ -5716,7 +5716,8 @@ blockPermissionFilters permission =
 --     clause's among them, so CR 205.2a's Filter.Shares CardType Bound answers
 --     there: CR 118.12's gate cost, over the map Resolve.Common.gateCostOf
 --     builds (Braids, Arisen Nightmare), and CR 701.21a's edict filter, through
---     Replacement.sacrificeCandidates (Fatal Grudge). Unframed until that lint
+--     Replacement.sacrificeCandidates (Fatal Grudge), and CR 608.2d's chosen
+--     permanents, through Slots.chosenCandidates. Unframed until that lint
 --     admitted it, and Unframed's posture in every other lint.
 --   * ChosenEntryHostFramed -- EntryHost.Chosen's filter on a MoveToZone or a
 --     CreateCopy, matched through Resolve.Slots.matchingFromAmong in the
@@ -6657,7 +6658,7 @@ effectFilters effect = case effect of
   -- CR 608.2i: matched against each cast's snapshot in the resolution's own
   -- context, ChoosePermanents' posture.
   Effect.ChooseCastSpell choice -> unframed [ChooseCastSpell.filter choice]
-  Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _ _ _) -> unframed [ChosenPermanents.filter choice] <> frame Unframed (foldMap quantityFilters (Resolve.chosenPermanentsQuantities choice))
+  Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _ _ _) -> [(SlotPoolFramed, ChosenPermanents.filter choice)] <> frame Unframed (foldMap quantityFilters (Resolve.chosenPermanentsQuantities choice))
   -- CR 706.2's modifier is a Quantity, so its filters are reachable here.
   Effect.RollDie rollDie -> frame Unframed (quantityFilters (RollDie.count rollDie) <> foldMap quantityFilters (RollDie.modifier rollDie))
   -- CR 705.1's number of coins is a Quantity, so its filters are reachable here.

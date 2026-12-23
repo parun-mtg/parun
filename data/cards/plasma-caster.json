@@ -98,10 +98,16 @@
                     "filter": {
                       "type": "IsBlocking",
                       "value": {
-                        "type": "HasAttached",
-                        "value": {
-                          "type": "IsSource"
-                        }
+                        "type": "Or",
+                        "value": [
+                          {
+                            "type": "IsHostOfSource"
+                          },
+                          {
+                            "type": "IsBound",
+                            "value": "thatHost"
+                          }
+                        ]
                       }
                     },
                     "pool": {

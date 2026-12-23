@@ -104,6 +104,7 @@ import qualified Parun.Types.AttachTarget as AttachTarget
 import qualified Parun.Types.AttackChoice as AttackChoice
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.Ballot as Ballot
+import qualified Parun.Types.BecomeCopy as BecomeCopy
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.Blight as Blight.Type
@@ -185,6 +186,7 @@ import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Feasibility as Feasibility
+import qualified Parun.Types.Fight as Fight
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.FromAnywhere as FromAnywhere
 import qualified Parun.Types.FromReference as FromReference
@@ -200,6 +202,7 @@ import qualified Parun.Types.GuessSubject as GuessSubject
 import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.History as History
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordFamily as KeywordFamily
@@ -3866,6 +3869,13 @@ conjuredName card = Face.name (NonEmpty.head (Card.Type.faces card))
 -- the instruction is weighed. Parun.MassEffectSpec's "CR 608.2d a GainControl to
 -- you of a slot the reveal defines is dependent on it" proves the first half.
 --
+-- Nor does a choice of whom or what the rest acts on keep the clause possible
+-- when nothing else in it is (onlyChooses): "you may have an opponent gain
+-- control of it" offers the gift, not the choosing.
+-- data/scenarios/vislor-turlough-killed-in-response-asks-for-no-opponent.json
+-- proves it. Not where the rest acts on objects the choice names (Multiple
+-- Choice's "a creature they control"), which can't be judged before it is made.
+--
 -- An EMPTY clause is not impossible, for the reason clauseIsInert gives.
 clauseIsImpossible :: Feasibility.Feasibility -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 clauseIsImpossible asked resolving source controller legal gs clause =
@@ -3879,9 +3889,22 @@ clauseIsImpossible asked resolving source controller legal gs clause =
       dependent defined effect =
         let refs = Slots.effectObjectRefs effect
          in not (Foldable.null refs) && Foldable.all (Map.null . Slots.playerRefSlots) (Slots.effectPlayerRefs effect) && Foldable.all (readsOnly defined) refs
-      independent = fmap snd (filter (\(defined, effect) -> not (dependent defined effect)) (zip definedBefore effects))
+      weighed = zip definedBefore effects
+      noneCanHappen = Foldable.all (effectIsImpossible asked resolving source controller legal gs . snd) :: [(Set.Set SlotName.SlotName, Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))] -> Bool
+      independent = filter (\(defined, effect) -> not (dependent defined effect)) weighed
+      acting = filter (not . onlyChooses . snd) weighed
+      actsOnChosen defined = Foldable.any (Foldable.any (\slot -> Set.member slot defined) . Map.keys . Slots.objectRefSlots) . Slots.effectObjectRefs
    in Foldable.any (offersForbiddenAct resolving source controller legal gs) effects
-        || (not (Foldable.null independent) && Foldable.all (effectIsImpossible asked resolving source controller legal gs) independent)
+        || (not (Foldable.null independent) && noneCanHappen independent)
+        || (not (Foldable.null acting) && not (Foldable.any (uncurry actsOnChosen) acting) && noneCanHappen acting)
+
+-- CR 608.2d: does this instruction only choose a player or permanents for its
+-- siblings to act on?
+onlyChooses :: Effect.Effect card ability -> Bool
+onlyChooses effect = case effect of
+  Effect.ChoosePlayer {} -> True
+  Effect.ChoosePermanents {} -> True
+  _ -> False
 
 -- Is this an instruction whose impossibility withholds its whole option,
 -- whatever else the option holds, where CR 609.3 would have the rest carried
@@ -3914,8 +3937,9 @@ offersForbiddenAct resolving source controller legal gs effect =
 -- at a time.
 --
 -- Impossible means the instruction NAMES its subjects and not one of them can
--- undergo it, so nothing at all happens. An instruction naming NOBODY is never
--- impossible -- an empty sweep is vacuously carried out (CR 609.3), and that is
+-- undergo it, so nothing at all happens. An instruction naming NOBODY is not
+-- impossible, unless what names nobody is a slot already bound (`emptied`) --
+-- an empty sweep is vacuously carried out (CR 609.3), and that is
 -- also what keeps a slot a sibling effect of the same clause will define (Carth
 -- the Lion's Reveal then MoveToZone) from reading as impossible while it is
 -- still unbound. The one exception is a copy of an earlier clause's slot
@@ -3939,9 +3963,18 @@ effectIsImpossible :: Feasibility.Feasibility -> ObjectId.ObjectId -> ObjectId.O
 effectIsImpossible asked resolving source controller legal gs effect =
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
-      -- The two arms' own reads: the sweep names something, and frozenAffected,
-      -- narrowed by `keep`, leaves none of it, or the duration Expiry.arm stores
-      -- has not begun.
+      -- A slot some binding fills, as against one a sibling effect of this
+      -- clause has yet to define.
+      bound slot = Map.member slot legal || Map.member slot (Slots.slotBindings resolving gs)
+      -- CR 608.2b / 702.26b: a bound slot whose objects are all illegal targets
+      -- or phased out. data/scenarios/gogo-mysterious-mime-phased-out-in-response-boosts-nothing.json
+      -- proves it.
+      emptied ref = case ref of
+        ObjectRef.InSlot slot -> bound slot && Foldable.null (Slots.objectRefObjects legal resolving controller source gs ref)
+        _ -> False
+      -- The arms' own reads: the ref's slot is emptied; or it names something,
+      -- and frozenAffected, narrowed by `keep`, leaves none of it, or the
+      -- duration Expiry.arm stores, if one is stated, has not begun.
       --
       -- Unprinted: a duration a later instruction of the resolution would begin
       -- (CR 611.2b) needs that instruction foreseen here; asked as of now, the
@@ -3949,7 +3982,8 @@ effectIsImpossible asked resolving source controller legal gs effect =
       noneCanBeHeld keep duration ref =
         let named = Slots.objectRefObjects legal resolving controller source gs ref
             held = keep (frozenAffected gs named)
-         in not (Foldable.null named) && (Foldable.null held || Foldable.all Expiry.unbegun (Expiry.arm (Just resolving) legal controller source duration gs))
+            neverStarts stated = Foldable.all Expiry.unbegun (Expiry.arm (Just resolving) legal controller source stated gs)
+         in emptied ref || (not (Foldable.null named) && (Foldable.null held || Foldable.any neverStarts duration))
       noneCanChangeLife prohibits ref =
         let named = Slots.playerRefPlayers legal resolving source controller gs ref
          in not (Foldable.null named) && Foldable.all (\pid -> prohibits pid gs) named
@@ -4049,11 +4083,17 @@ effectIsImpossible asked resolving source controller legal gs effect =
                 let named = objectRefRecipients legal resolving controller source gs (DamagePart.ref part)
                  in not (Foldable.null named) && Foldable.all undamageable named
            in not (Foldable.null (DealDamage.parts payload)) && Foldable.all onlyUndamageable (DealDamage.parts payload)
-        Effect.Fight {} -> False
+        -- CR 701.14b: a fight short of either side is none, fightSides being the
+        -- arm's own read. T'Pring, Never Parted's "you may have the chosen
+        -- creatures fight each other", proved by
+        -- data/scenarios/tpring-never-parted-draws-nothing-when-a-target-is-gone.json.
+        Effect.Fight payload ->
+          let (firsts, seconds) = fightSides resolving legal payload gs
+           in Foldable.all bound [Fight.first payload, Fight.second payload] && (Foldable.null firsts || Foldable.null seconds)
         -- Cloak of Confusion's "you may have it assign no combat damage" and Orcish
         -- Squatters' "you may gain control" (GainControl's arm): neither can be had
         -- of what has gone, nor for a duration that cannot begin (CR 611.2b).
-        Effect.ModifyTarget (ModifyTarget.MkModifyTarget duration _ ref _) -> noneCanBeHeld id duration ref
+        Effect.ModifyTarget (ModifyTarget.MkModifyTarget duration _ ref _) -> noneCanBeHeld id (Just duration) ref
         Effect.ChangeText {} -> False
         Effect.AddMana {} -> False
         Effect.Firebend {} -> False
@@ -4245,7 +4285,12 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Effect.Create {} -> False
         Effect.Conjure {} -> False
         Effect.CreateCopy {} -> False
-        Effect.BecomeCopy {} -> False
+        -- The SUBJECT alone: a departed original is still copied, off CR 608.2h's
+        -- last known information (Renegade Doppelganger's ruling of 2010-06-15),
+        -- where a departed subject is no object to change (CR 400.7).
+        -- data/scenarios/gogo-mysterious-mime-killed-in-response-boosts-nothing.json
+        -- proves it.
+        Effect.BecomeCopy payload -> noneCanBeHeld id (BecomeCopy.duration payload) (BecomeCopy.subject payload)
         -- CR 608.2d: a slot naming nothing to copy, copyStackSubjects being the
         -- arm's own read -- Psychic Rebuttal's "the spell countered this way" when
         -- the spell could not be countered. A sweep stays vacuously carried out.
@@ -4394,18 +4439,22 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Effect.EndTurn {} -> False
         Effect.EndCombatPhase {} -> False
         -- installControl's narrowing too: Guardian Beast leaves Kukemssa Pirates'
-        -- gainer nothing to take (CR 101.2), so the "may" is not offered.
+        -- gainer nothing to take (CR 101.2), so the "may" is not offered. Nor is
+        -- it with no one player to gain control, the arm's own test, unless a
+        -- sibling effect has yet to choose them (Vislor Turlough). Iroh, Tea
+        -- Master's ruling of 2025-10-02, on either target, proved by the
+        -- data/scenarios/iroh-tea-master-makes-no-ally-when-the- scenarios; and a
+        -- player who has left (CR 800.4b), proved by
+        -- data/scenarios/tahngarth-first-mate/cr-800-4b-tahngarth-first-mate-is-not-offered-to-a-player-who-has-left.json.
         Effect.GainControl (GainControl.MkGainControl duration ref _ to) ->
-          let keep = case Slots.playerRefPlayers legal resolving source controller gs to of
-                [recipient] -> controllable recipient gs
-                _ -> id
-           in noneCanBeHeld keep duration ref
+          case Slots.playerRefPlayers legal resolving source controller gs to of
+            [recipient] -> noneCanBeHeld (controllable recipient gs) (Just duration) ref
+            _ -> Foldable.all bound (Map.keys (Slots.playerRefSlots to)) || noneCanBeHeld id (Just duration) ref
         -- CR 701.12a: an exchange left with fewer than two sides, or with both
         -- under one controller, does nothing. A side's slot no instruction has
         -- bound yet is the haddock's empty sweep, never impossible.
         Effect.ExchangeControl sides ->
-          let bound slot = Map.member slot legal || Map.member slot (Slots.slotBindings resolving gs)
-           in Foldable.all bound (Map.keys (Slots.controlSidesSlots sides)) && Maybe.isNothing (exchangeSides legal resolving controller source sides gs)
+          Foldable.all bound (Map.keys (Slots.controlSidesSlots sides)) && Maybe.isNothing (exchangeSides legal resolving controller source sides gs)
         Effect.SetOwner {} -> False
         Effect.ExchangeOwnership {} -> False
         Effect.ArmDelayedTrigger {} -> False
@@ -6073,6 +6122,57 @@ controllable :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId] 
 controllable gainer gs oids =
   let barred = ObjectRestriction.uncontrollable gainer oids gs
    in filter (\oid -> Set.notMember oid barred) oids
+
+-- CR 701.14: the creatures each of a fight's slots offers it, with their
+-- powers, one apiece unless the fight is `paired` -- Damage.fight's read and
+-- effectIsImpossible's, so the "may" offered and the fight cannot disagree. A
+-- side left empty means no fight.
+--
+-- CR 701.14b is a guard on the PAIR: "if one or both creatures
+-- instructed to fight are no longer on the battlefield or are no longer
+-- creatures, NEITHER of them fights or deals damage". Its second sentence --
+-- an illegal target -- is legalOne's Nothing, CR 608.2b having already
+-- narrowed the slot.
+--
+-- Both powers read off the SAME pre-effect state, which is CR 701.14a's
+-- "each of those creatures deals damage equal to its power": a fight whose
+-- first blow shrank the second creature would read the wrong number.
+--
+-- CR 608.2h: Hop.Host is read HERE, as the effect is applied, so "equipped
+-- creature" is whatever the Equipment is attached to now, or was as it left
+-- (CR 113.7a). Proved by
+-- data/scenarios/novel-nunchaku-moved-in-response-its-new-creature-fights.json.
+fightSides :: ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Fight.Fight -> GameState.GameState -> ([(ObjectId.ObjectId, Integer)], [(ObjectId.ObjectId, Integer)])
+fightSides resolving legal (Fight.MkFight firstSlot secondSlot firstHop _ paired) gs =
+  let fighter hop named = do
+        oid <- case hop of
+          Hop.Itself -> Just named
+          Hop.Host -> Game.hostWithLastKnown named gs
+        Monad.guard (Set.member oid (GameState.battlefield gs))
+        Monad.guard (Projection.isCreatureOf oid gs)
+        power <- Projection.powerOf oid gs
+        pure (oid, power)
+      single hop slot = fighter hop =<< Recipient.objectOf =<< Slots.legalOne slot legal
+      -- A paired fight's slot names a group (Create's tokens, a loop's
+      -- members), or the targets its slot holds; each member that can fight
+      -- now (CR 701.14b) is offered for a pair.
+      group hop slot =
+        let named = maybe (Maybe.mapMaybe Recipient.objectOf (Slots.legalMany slot legal)) Foldable.toList (Slots.slotGroup slot resolving gs)
+         in Maybe.mapMaybe (fighter hop) (ListUtils.nubOrd named)
+      -- One slot named as both holds the pair itself (Rivals' Duel), and a
+      -- slot left holding one creature leaves it no pair (CR 701.14b), which
+      -- data/scenarios/rivals-duel-deals-no-damage-to-or-by-a-lone-survivor.json
+      -- proves.
+      both slot = case ListUtils.nubOrd (Maybe.mapMaybe Recipient.objectOf (Slots.legalMany slot legal)) of
+        [one, two] -> (,) <$> fighter Hop.Itself one <*> fighter Hop.Itself two
+        _ -> Nothing
+      pair =
+        if firstSlot == secondSlot
+          then both firstSlot
+          else (,) <$> single firstHop firstSlot <*> single Hop.Itself secondSlot
+   in if paired
+        then (group firstHop firstSlot, group Hop.Itself secondSlot)
+        else unzip (Maybe.maybeToList pair)
 
 -- CR 701.12a / 701.12b: the two sides a control exchange runs between, each
 -- its objects and their one controller now, or Nothing where the exchange does

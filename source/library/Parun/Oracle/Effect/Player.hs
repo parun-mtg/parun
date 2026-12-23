@@ -349,7 +349,7 @@ dealDamage context d
         -- The creature an Equipment was attached to (CR 301.5c), which the
         -- clause names after the condition it holds only if there is one
         -- (Unforge).
-        [DamagePart.MkDamagePart (ObjectRef.HostOfBound (HostOfBound.MkHostOfBound s Nothing)) q] -> do
+        [DamagePart.MkDamagePart (ObjectRef.HostOfBound (HostOfBound.MkHostOfBound s Nothing False)) q] -> do
           announced <- Target.target context s
           Just noun <- [Text.stripPrefix (Text.pack "target ") (Target.wording announced)]
           Monad.guard (noun == Text.pack "Equipment")

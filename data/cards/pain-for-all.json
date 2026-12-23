@@ -47,21 +47,10 @@
                         "value": {
                           "dealer": "enchanted",
                           "dealers": {
-                            "type": "EachMatching",
+                            "type": "HostOfBound",
                             "value": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "HasCardType",
-                                  "value": "Creature"
-                                },
-                                {
-                                  "type": "HasAttached",
-                                  "value": {
-                                    "type": "IsSource"
-                                  }
-                                }
-                              ]
+                              "leftFirst": true,
+                              "slot": "self"
                             }
                           },
                           "parts": [
