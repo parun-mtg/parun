@@ -1,6 +1,6 @@
 {
   "description": "CR 701.40a: when the creature enchanted by Soul-Strike Technique dies, its controller manifests the top card of their library",
-  "note": "The Hill Giant leaves the library face down.",
+  "note": "The Hill Giant becomes a face-down 2/2 alice controls.",
   "board": {
     "active": "alice",
     "step": "PrecombatMain",
@@ -129,6 +129,33 @@
       "step": "PrecombatMain",
       "player": "alice",
       "do": "Pass"
+    },
+    {
+      "turn": 2,
+      "step": "Upkeep",
+      "player": "bob",
+      "check": {
+        "PowerToughness": {
+          "object": "Hill Giant",
+          "power": 2,
+          "toughness": 2
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "step": "Upkeep",
+      "player": "bob",
+      "check": {
+        "View": {
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Battlefield",
+          "is": [
+            "Hill Giant"
+          ]
+        }
+      }
     },
     {
       "turn": 2,

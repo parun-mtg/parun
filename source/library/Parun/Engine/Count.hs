@@ -425,7 +425,7 @@ boundMember gs aggregation predicate oid =
 --
 findableAfterMove :: GameState.GameState -> ObjectId.ObjectId -> Bool
 findableAfterMove gs oid = case Game.lookupObject oid gs of
-  -- The id is the one that DEPARTED, which is the shape a slot bound before the
+  -- The id is one that DEPARTED, which is the shape a slot bound before the
   -- move has -- Hour of Glory's "if that creature was a God", read off the
   -- target slot after the first clause exiled it, and Soulblast's and
   -- Shadowgrange Archfiend's sacrificed creatures. Nothing is FOUND here, so CR
@@ -433,7 +433,12 @@ findableAfterMove gs oid = case Game.lookupObject oid gs of
   -- information, which CR 608.2h gives wherever it went, a hidden zone included.
   -- data/scenarios' Gravebane Zombie cases, which a CR 614 replacement puts on
   -- top of its owner's library, are the proof.
-  Nothing -> True
+  --
+  -- A discard's arrival that has moved again is still asked where it landed: no
+  -- later move defines what CR 701.9c left undefined. The
+  -- seasoned-pyromancer-makes-nothing-for-cards-library-of-leng-hid scenario
+  -- proves it.
+  Nothing -> not (wasDiscarded gs oid) || arrivedFindable gs oid
   Just _ -> arrivedFindable gs oid
 
 -- CR 701.9a: did a discard put this incarnation where it is? Event.discard
@@ -467,12 +472,13 @@ countsWithoutCharacteristics aggregation predicate =
         Aggregation.Members -> identityOnly predicate
         _ -> False
 
--- The arm above's public-zone question about an id that IS live: a binding that
--- holds the arrival.
+-- findableAfterMove's public-zone question about an id that is an ARRIVAL: the
+-- zone it is in or, once it has moved on, the zone its last known information
+-- says it left, which is where it had landed (CR 400.7).
 arrivedFindable :: GameState.GameState -> ObjectId.ObjectId -> Bool
-arrivedFindable gs oid = case Game.lookupObject oid gs of
+arrivedFindable gs oid = case Game.liveOrLastKnown Object.zone LastKnown.zone oid gs of
   Nothing -> False
-  Just object -> not (Game.isHiddenZone (Object.zone object)) || revealedArriving gs oid || revealedInPlace gs oid
+  Just zone -> not (Game.isHiddenZone zone) || revealedArriving gs oid || revealedInPlace gs oid
 
 -- Was this incarnation revealed where it lies (CR 701.20a)? A reveal moves
 -- nothing, so the slot binds the live id: Diviner's Lockbox's top card
