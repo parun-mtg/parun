@@ -122,15 +122,6 @@ event context creature c =
       thd3 (_, _, x) = x
       slotted :: [(SlotName.SlotName, String)] -> Map.Map SlotName.SlotName Text.Text
       slotted = Map.fromList . fmap (fmap Text.pack)
-      -- CR 700.7: the source is named beside the others whatever it is by then
-      -- (Zulaport Cutthroat's "this creature or another creature you control").
-      watched f = case f of
-        Filter.Type.Or [Filter.Type.IsSource, g] -> do
-          (one, that) <- described context g
-          case words one of
-            article : rest | article /= "another" -> [(self <> " or another " <> unwords rest, that)]
-            _ -> []
-        _ -> described context f
    in case c of
         -- One description of the creature for both: "blocks or becomes blocked by
         -- a creature" (Inferno Elemental).
@@ -161,7 +152,7 @@ event context creature c =
           (openings, happens, slots) <- own
           itself openings (Text.pack happens) slots (ownership c)
         TriggerCondition.Enters t@(EntersTrigger.MkEntersTrigger (ActingPermanent.Matching f) _) | t == EntersTrigger.matching f -> do
-          (one, that) <- watched f
+          (one, that) <- described context f
           -- Free: the entrant is "it" (Aether Flash) or "that creature" (Agent's
           -- Toolkit).
           word <- ["it", that]
@@ -197,7 +188,7 @@ event context creature c =
               ones <- traverse (\g -> fmap fst (described context (Filter.Type.And (g : common)))) gs
               [other ("Whenever " <> List.intercalate " or " ones <> " is put into a graveyard from the battlefield") [(becameSlot, "it"), (departedPermanent, "it")]]
         TriggerCondition.Leaves t@(LeavesTrigger.MkLeavesTrigger (LeavingPermanent.Matching f) _ _ _ _ _) | t == LeavesTrigger.dies (LeavingPermanent.Matching f) -> do
-          (one, that) <- watched f
+          (one, that) <- described context f
           word <- ["it", that, "that card"]
           -- Free: "a legendary permanent other than ~" (Yomiji, Who Bars the
           -- Way) for the source's exclusion.
