@@ -864,10 +864,14 @@ leaves bindings context before gs bearer you t event =
       -- projects nothing) or stopped being a creature is none. Its scenarios
       -- under data/scenarios prove it.
       --
-      -- Unprinted: a Fortification's or an Aura's leaves trigger asking after
-      -- its host, whose host need not be a creature (CR 301.6, 303.4b);
-      -- Parun.FilterPositionLintSpec's "CR 301.5a no card but an Equipment
-      -- asks IsHostOfSource of a leaving permanent" keeps it out of card data.
+      -- An Aura that says "enchanted creature" names no other host either
+      -- (Vampiric Embrace).
+      --
+      -- Unprinted: a leaves trigger asking after a host that need not be a
+      -- creature, a Fortification's or a wider Aura's (CR 301.6, 303.4b);
+      -- Parun.FilterPositionLintSpec's "CR 301.5a / 303.4b no card asks
+      -- IsHostOfSource of a leaving permanent unless its host is a creature"
+      -- keeps it out of card data.
       lookedBack = maybe context (\filed -> context {Filter.sourceAttachedTo = Monad.mfilter (\host -> Projection.isCreatureOf host filed) (Game.hostWithLastKnown bearer filed)}) before
       watched departed = case LeavesTrigger.permanent t of
         LeavingPermanent.Self -> departed == bearer

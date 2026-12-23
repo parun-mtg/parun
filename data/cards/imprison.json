@@ -154,10 +154,8 @@
                         "type": "Tap",
                         "value": {
                           "ref": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "IsHostOfSource"
-                            }
+                            "type": "InSlot",
+                            "value": "thatHost"
                           }
                         }
                       },
@@ -165,10 +163,8 @@
                         "type": "RemoveFromCombat",
                         "value": {
                           "removed": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "IsHostOfSource"
-                            }
+                            "type": "InSlot",
+                            "value": "thatHost"
                           },
                           "unblocking": "SoleBlockedUnblocked"
                         }

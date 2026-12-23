@@ -107,7 +107,8 @@
                           "ref": {
                             "type": "EachMatching",
                             "value": {
-                              "type": "IsHostOfSource"
+                              "type": "IsBound",
+                              "value": "thatHost"
                             }
                           },
                           "slot": "host"

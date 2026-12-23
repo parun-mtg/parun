@@ -1860,6 +1860,10 @@ exploitedCreature = SlotName.MkSlotName (Text.pack "thatExploitedCreature")
 -- An activation stamps its source's host here as well
 -- (Parun.Engine.Activate.activateAbility): Plasma Caster's ruling judges its
 -- target against the creature equipped then.
+--
+-- And an attachment's own trigger that reads it stamps the host it had as it
+-- triggered (Parun.Engine.Event.Trigger.hostIfRead): Aggression's "that
+-- creature".
 attachedHost :: SlotName.SlotName
 attachedHost = SlotName.MkSlotName (Text.pack "thatHost")
 

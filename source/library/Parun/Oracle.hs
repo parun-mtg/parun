@@ -72,7 +72,6 @@ import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
-import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -574,7 +573,11 @@ triggered context creature t
       referring <-
         after
           : (after {Target.self = Text.pack "it"} <$ Monad.guard (not (Trigger.named e) && Text.isPrefixOf (Text.pack ", if " <> Target.self after <> Text.pack " ") gate))
-            <> (after {Target.earlier = [ObjectRef.EachMatching Filter.IsHostOfSource]} <$ Monad.guard (Foldable.any (\h -> Text.isInfixOf (h <> Text.pack "'s ") (Trigger.opening e)) (Target.host context)))
+            <> do
+              h <- Target.host context
+              Monad.guard (Text.isInfixOf (h <> Text.pack "'s ") (Trigger.opening e))
+              noun <- Maybe.maybeToList (Text.stripPrefix (Text.pack "enchanted ") h)
+              pure after {Target.bound = Map.insert Target.hostSlot (Text.pack "that " <> noun) (Target.bound after)}
       stated <- Effect.modal referring (TriggeredAbility.modal t)
       -- Free: a triggered ability's opening draw leaves out its "you" or keeps
       -- it (Insight), and a draw step's draws "an additional card" (Howling
