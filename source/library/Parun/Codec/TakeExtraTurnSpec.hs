@@ -8,6 +8,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TakeExtraTurn as TakeExtraTurn
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.ExtraTurnPlacement as ExtraTurnPlacement
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -26,7 +27,8 @@ spec s = Spec.describe s "Parun.Codec.TakeExtraTurn" $ do
       ( TakeExtraTurn.MkTakeExtraTurn
           { TakeExtraTurn.player = PlayerRef.Relative PlayerRelation.You,
             TakeExtraTurn.skips = Set.empty,
-            TakeExtraTurn.count = Quantity.Literal 1
+            TakeExtraTurn.count = Quantity.Literal 1,
+            TakeExtraTurn.after = ExtraTurnPlacement.ThisTurn
           }
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"skips\":[]} "
@@ -37,7 +39,8 @@ spec s = Spec.describe s "Parun.Codec.TakeExtraTurn" $ do
       ( TakeExtraTurn.MkTakeExtraTurn
           { TakeExtraTurn.player = PlayerRef.Relative PlayerRelation.You,
             TakeExtraTurn.skips = Set.fromList [PhaseSelector.CombatPhase, PhaseSelector.BeginningPhase],
-            TakeExtraTurn.count = Quantity.Literal 1
+            TakeExtraTurn.count = Quantity.Literal 1,
+            TakeExtraTurn.after = ExtraTurnPlacement.ThisTurn
           }
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"skips\":[{\"type\":\"BeginningPhase\"},{\"type\":\"CombatPhase\"}]} "
@@ -50,8 +53,22 @@ spec s = Spec.describe s "Parun.Codec.TakeExtraTurn" $ do
       ( TakeExtraTurn.MkTakeExtraTurn
           { TakeExtraTurn.player = PlayerRef.Relative PlayerRelation.You,
             TakeExtraTurn.skips = Set.empty,
-            TakeExtraTurn.count = Quantity.InSlot (SlotName.MkSlotName (Text.pack "heads"))
+            TakeExtraTurn.count = Quantity.InSlot (SlotName.MkSlotName (Text.pack "heads")),
+            TakeExtraTurn.after = ExtraTurnPlacement.ThisTurn
           }
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"skips\":[],\"count\":{\"type\":\"InSlot\",\"value\":\"heads\"}} "
+  -- Emrakul, the Promised End: only a turn other than this one is written.
+  Spec.it s "MkTakeExtraTurn, after the taker's next turn" $
+    Common.assertCodec
+      s
+      TakeExtraTurn.codec
+      ( TakeExtraTurn.MkTakeExtraTurn
+          { TakeExtraTurn.player = PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target")),
+            TakeExtraTurn.skips = Set.empty,
+            TakeExtraTurn.count = Quantity.Literal 1,
+            TakeExtraTurn.after = ExtraTurnPlacement.TakersNextTurn
+          }
+      )
+      " {\"player\":{\"type\":\"InSlot\",\"value\":\"target\"},\"skips\":[],\"after\":\"TakersNextTurn\"} "
   Spec.it s "has a schema" $ Common.assertHasSchema s TakeExtraTurn.codec

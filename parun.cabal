@@ -1086,6 +1086,8 @@ library
     Parun.Codec.ExtraPhase
     Parun.Codec.ExtraPhaseSpec
     Parun.Codec.ExtraTurn
+    Parun.Codec.ExtraTurnPlacement
+    Parun.Codec.ExtraTurnPlacementSpec
     Parun.Codec.ExtraTurnSpec
     Parun.Codec.ExtraVotes
     Parun.Codec.ExtraVotesSpec
@@ -3438,6 +3440,7 @@ library
     Parun.Types.Exponentiation
     Parun.Types.ExtraPhase
     Parun.Types.ExtraTurn
+    Parun.Types.ExtraTurnPlacement
     Parun.Types.ExtraVotes
     Parun.Types.Face
     Parun.Types.FacedDilemma

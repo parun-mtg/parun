@@ -5,6 +5,7 @@ module Parun.Codec.PutIntoZoneTrigger where
 import qualified Data.Set as Set
 import qualified Parun.Codec.ActingPermanent as ActingPermanent
 import qualified Parun.Codec.Batching as Batching
+import qualified Parun.Codec.TriggerFrequency as TriggerFrequency
 import qualified Parun.Codec.TurnScope as TurnScope
 import qualified Parun.Codec.Zone as Zone
 import qualified Parun.JsonCodec.Codec as Codec
@@ -27,3 +28,4 @@ codec =
           <*> Fields.defaulted "scope" (PutIntoZoneTrigger.scope defaults) TurnScope.codec PutIntoZoneTrigger.scope
           <*> Fields.defaulted "duringResolution" False Common.boolean PutIntoZoneTrigger.duringResolution
           <*> Fields.defaulted "batching" (PutIntoZoneTrigger.batching defaults) Batching.codec PutIntoZoneTrigger.batching
+          <*> Fields.defaulted "frequency" (PutIntoZoneTrigger.frequency defaults) TriggerFrequency.codec PutIntoZoneTrigger.frequency

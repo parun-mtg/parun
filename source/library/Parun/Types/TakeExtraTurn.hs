@@ -3,6 +3,7 @@
 module Parun.Types.TakeExtraTurn where
 
 import qualified Data.Set as Set
+import qualified Parun.Types.ExtraTurnPlacement as ExtraTurnPlacement
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Quantity as Quantity
@@ -19,7 +20,9 @@ import qualified Parun.Types.Quantity as Quantity
 data TakeExtraTurn = MkTakeExtraTurn
   { player :: PlayerRef.PlayerRef,
     skips :: Set.Set PhaseSelector.PhaseSelector,
-    count :: Quantity.Quantity
+    count :: Quantity.Quantity,
+    -- | Which turn the extra ones follow; the codec elides ThisTurn.
+    after :: ExtraTurnPlacement.ExtraTurnPlacement
   }
   deriving (Eq, Ord, Show)
 

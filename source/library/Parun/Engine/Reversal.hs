@@ -350,6 +350,7 @@ withoutAnnouncement before entry between closed =
         exilePiles <- mapOf GameState.exilePiles
         exiledBeforeGame <- mapOf GameState.exiledBeforeGame
         extraTurns <- listOf GameState.extraTurns
+        awaitingExtraTurns <- listOf GameState.awaitingExtraTurns
         -- Written at the turn handoff and by a departure, neither of which an
         -- announcement spans.
         turnMarkers <- one GameState.turnMarkers
@@ -579,6 +580,7 @@ withoutAnnouncement before entry between closed =
               GameState.exilePiles = exilePiles,
               GameState.exiledBeforeGame = exiledBeforeGame,
               GameState.extraTurns = extraTurns,
+              GameState.awaitingExtraTurns = awaitingExtraTurns,
               GameState.turnMarkers = turnMarkers,
               GameState.parkedTurns = parkedTurns
             }

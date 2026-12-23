@@ -144,6 +144,7 @@ import qualified Parun.Codec.ExploitTriggerSpec
 import qualified Parun.Codec.ExploitedSpec
 import qualified Parun.Codec.ExponentiationSpec
 import qualified Parun.Codec.ExtraPhaseSpec
+import qualified Parun.Codec.ExtraTurnPlacementSpec
 import qualified Parun.Codec.ExtraTurnSpec
 import qualified Parun.Codec.ExtraVotesSpec
 import qualified Parun.Spec as Spec
@@ -282,6 +283,7 @@ spec s = do
   Parun.Codec.ExploitedSpec.spec s
   Parun.Codec.ExpendedSpec.spec s
   Parun.Codec.ExtraPhaseSpec.spec s
+  Parun.Codec.ExtraTurnPlacementSpec.spec s
   Parun.Codec.ExtraTurnSpec.spec s
   Parun.Codec.ExtraVotesSpec.spec s
   Parun.Codec.DamageSourcesSpec.spec s

@@ -1293,9 +1293,9 @@ chosenPlayerOf oid gs = Map.lookup PlayerChoice.ChosenPlayer =<< currentChoice C
 -- 608.2h) -- choiceWithLastKnown's two halves, so a choice written is the one
 -- read back.
 recordChoice :: Chosen.Chosen a -> Acquisition.Acquisition -> (Maybe a -> Maybe a) -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-recordChoice field acquisition change oid gs = case lookupObject oid gs of
-  Just _ -> gs {GameState.objects = Map.adjust (overObjectChoices field (Map.alter change acquisition)) oid (GameState.objects gs)}
-  Nothing -> gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.lastKnown = Map.adjust (overLastKnownChoices field (Map.alter change acquisition)) oid (Snapshots.lastKnown (GameState.snapshots gs))}}
+recordChoice field acquisition change =
+  let changed = Map.alter change acquisition
+   in overLiveOrLastKnown (overObjectChoices field changed) (overLastKnownChoices field changed)
 
 -- | CR 607.2d: the choice `field` holds on `oid` for the abilities acquired as
 -- `acquisition`, put back as `before` held it: the end of a choice that was
@@ -2633,6 +2633,14 @@ liveOrLastKnown :: (Object.Object -> a) -> (LastKnown.LastKnown -> a) -> ObjectI
 liveOrLastKnown live remembered oid gs = case lookupObject oid gs of
   Just obj -> Just (live obj)
   Nothing -> fmap remembered (Map.lookup oid (Snapshots.lastKnown (GameState.snapshots gs)))
+
+-- CR 113.7a / 608.2h: liveOrLastKnown's writer -- `live` over the object while
+-- the id names one, else `remembered` over the record filed as it left, so what
+-- is written is what is read back.
+overLiveOrLastKnown :: (Object.Object -> Object.Object) -> (LastKnown.LastKnown -> LastKnown.LastKnown) -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+overLiveOrLastKnown live remembered oid gs = case lookupObject oid gs of
+  Just _ -> gs {GameState.objects = Map.adjust live oid (GameState.objects gs)}
+  Nothing -> gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.lastKnown = Map.adjust remembered oid (Snapshots.lastKnown (GameState.snapshots gs))}}
 
 -- CR 608.2h: this object's last known information, and only when the id names
 -- nothing, so a caller falls through to its live reader (liveOrLastKnown).

@@ -2177,8 +2177,10 @@ noteBlockedBy added c = c {Combat.blockedBy = Map.unionWith Set.union (Map.filte
 -- than a creature").
 becomeBlocked :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 becomeBlocked oid gs =
-  -- CR 702.22i: the whole band becomes blocked.
-  Foldable.foldl' (flip becomeBlockedAlone) gs (oid : Set.toList (Game.bandmatesOf oid (TurnRegisters.combat (GameState.turn gs))))
+  -- CR 702.22i: the whole band becomes blocked, as one event group (CR 603.2c).
+  -- data/scenarios/card-trigger/neyith-of-the-dire-hunt-draws-once-for-a-band-an-effect-blocks.json
+  -- proves it.
+  Event.simultaneouslyPure (\g -> Foldable.foldl' (flip becomeBlockedAlone) g (oid : Set.toList (Game.bandmatesOf oid (TurnRegisters.combat (GameState.turn gs))))) gs
 
 -- becomeBlocked for one creature, its band aside.
 becomeBlockedAlone :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
@@ -2383,8 +2385,10 @@ exchangeBlocks first second gs =
         || not (couldBlock first onSecond && couldBlock second onFirst)
         then gs
         else -- CR 608.2f: one action, so every pair reads the board as it
-        -- stood BEFORE the exchange, for switchBlockers' reason.
-          Foldable.foldl' blocks (recordEffectBlocks gs moved pairs exchanged) [(first, onSecond), (second, onFirst)]
+        -- stood BEFORE the exchange, for switchBlockers' reason, and the two
+        -- creatures block as one event group
+        -- (docs/decisions/whether-tide-of-war-triggers-again-when-an-effect-makes-creatures-block.md).
+          Event.simultaneouslyPure (\g -> Foldable.foldl' blocks (recordEffectBlocks gs moved pairs g) [(first, onSecond), (second, onFirst)]) exchanged
 
 -- CR 509.3b / 509.3d: the BecameBlocking each (blocker, attacker) pair an
 -- effect's block makes records, under BlockProducer.ByEffect, read against the
@@ -2406,7 +2410,12 @@ recordEffectBlocks before after pairs gs =
 -- the event where one would not.
 recordBecameBlocking :: (ObjectSnapshot.ObjectSnapshot -> ObjectSnapshot.ObjectSnapshot -> BecameBlocking.BecameBlocking) -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 recordBecameBlocking build blocker attacker gs =
-  maybe gs (\event -> Event.recordEvent (GameEvent.BecameBlocking event) gs) (build <$> Projection.objectSnapshot blocker gs <*> Projection.objectSnapshot attacker gs)
+  maybe gs (\event -> Event.recordEvent event gs) (becameBlocking build blocker attacker gs)
+
+-- recordBecameBlocking's event, unrecorded.
+becameBlocking :: (ObjectSnapshot.ObjectSnapshot -> ObjectSnapshot.ObjectSnapshot -> BecameBlocking.BecameBlocking) -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Maybe GameEvent.GameEvent
+becameBlocking build blocker attacker gs =
+  GameEvent.BecameBlocking <$> (build <$> Projection.objectSnapshot blocker gs <*> Projection.objectSnapshot attacker gs)
 
 -- CR 506.4 with CR 509.1h's unblocking (False Orders): remove the creature from
 -- combat, and each attacker it was blocking that had become blocked by only it
@@ -2441,7 +2450,10 @@ removeUnblocking oid gs =
 -- Its events are exchangeBlocks': BecameBlocking per pair, BlocksDeclared when
 -- it was not a blocking creature (CR 509.3a), and AttackerBlocked for an
 -- attacker that was unblocked (CR 509.3c, Balduvian Warlord's 2006-07-15
--- ruling). CR 702.22h spreads the block across the attacker's band.
+-- ruling). CR 702.22h spreads the block across the attacker's band. One block,
+-- so one event group (CR 603.2c):
+-- data/scenarios/card-trigger/neyith-of-the-dire-hunt-draws-once-for-a-band-a-creature-is-made-to-block.json
+-- proves it.
 blockAttacker :: PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 blockAttacker chooser oid = do
   gs <- State.get
@@ -2498,7 +2510,7 @@ blockAttacker chooser oid = do
                     else case Defender.playerOfAttacker Projection.viewWithLastKnownAnywhere a gs of
                       Nothing -> h
                       Just defending -> Event.recordEvent (GameEvent.AttackerBlocked (AttackerBlocked.MkAttackerBlocked a defending (Map.findWithDefault Set.empty a moved))) h
-            State.put (Foldable.foldl' becameBlocked (declared (recordEffectBlocks gs moved pairs blocked)) targets)
+            State.put (Event.simultaneouslyPure (\g -> Foldable.foldl' becameBlocked (declared (recordEffectBlocks gs moved pairs g)) targets) blocked)
     _ -> pure ()
 
 -- Every creature currently IN combat: the attackers, plus every blocking
@@ -4041,9 +4053,9 @@ declareBlockers perform = do
     piled <- pileBlocksFor declarers
     -- CR 805.10c: each handing row's chooser is asked once per combat, so what
     -- one declarer's parts settle carries to the next (declarationParts).
-    Monad.void $
+    (_, declared) <-
       Foldable.foldlM
-        ( \settled pid ->
+        ( \(settled, events) pid ->
             -- CR 802.4a: those creatures can block only creatures attacking that
             -- player, a planeswalker that player controls, or a battle that player
             -- protects -- which is attackersOn's list, and is the whole of `attacking`
@@ -4058,15 +4070,24 @@ declareBlockers perform = do
             -- every opponent defends, and only the ones a creature was aimed at have
             -- an attacker on them.
             case Foldable.concatMap (\x -> attackersOn x start) (sideOf pid start) of
-              [] -> pure settled
+              [] -> pure (settled, events)
               theirs -> do
                 now <- State.get
                 (parts, settled') <- declarationParts CombatDeclaration.Blockers settled pid (fmap ((\oid -> blockerOf pid oid now) . fst) (declarableBlockers pid now))
-                attemptBlockDeclaration perform pid parts theirs Set.empty
-                pure settled'
+                made <- attemptBlockDeclaration perform pid parts theirs Set.empty
+                pure (settled', events <> made)
         )
-        piled
+        (piled, [])
         declarers
+    -- CR 509.1 / 101.4: every defending player's blocks happen simultaneously
+    -- once all have declared, so their events are one Parun.Types.EventGroup,
+    -- which CR 603.2c's batch reading needs: Neyith of the Dire Hunt's "one or
+    -- more creatures you control ... become blocked" fires once however many
+    -- players blocked. Recorded after the fold, not bracketed around it, since
+    -- a cost to block is paid within it (CR 509.1f) and is no part of the blocks.
+    -- data/scenarios/card-trigger/neyith-of-the-dire-hunt-draws-once-for-blocks-by-two-defending-players.json
+    -- proves it.
+    State.modify' (Event.simultaneouslyPure (\g -> Foldable.foldl' (flip Event.recordEvent) g declared))
     State.modify' (setPileBlocks Nothing)
     -- CR 509.1h's other half, performed once CR 509.1g has assigned the blockers:
     -- every attacking creature the declaration named no blockers for became an
@@ -4252,6 +4273,10 @@ recordDeclaredBlockers oids g =
           }
     }
 
+-- `body`'s answer, or none where `xs` is empty.
+unlessNull :: [x] -> Game.Type.Game [a] -> Game.Type.Game [a]
+unlessNull xs body = if Foldable.null xs then pure [] else body
+
 -- One attempt at CR 509.1's declaration, plus the preamble's retry --
 -- attemptAttackDeclaration's twin, and for the same reason: CR 509.1's preamble
 -- is word for word CR 508.1's, and CR 509.1b/509.1c both end "the declaration of
@@ -4265,13 +4290,17 @@ recordDeclaredBlockers oids g =
 -- forcedBlockDeclaration rather than being rewound a second time.
 --
 -- `parts` is who chooses which part (declarationParts).
-attemptBlockDeclaration :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> [(PlayerId.PlayerId, [PlayerId.PlayerId])] -> [ObjectId.ObjectId] -> Set.Set (Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId)) -> Game.Type.Game ()
+--
+-- Answers the declaration's events for declareBlockers to record beside the
+-- other defending players'; the blocks themselves are written here, so the next
+-- to declare sees them (CR 101.4b).
+attemptBlockDeclaration :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> [(PlayerId.PlayerId, [PlayerId.PlayerId])] -> [ObjectId.ObjectId] -> Set.Set (Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId)) -> Game.Type.Game [GameEvent.GameEvent]
 attemptBlockDeclaration perform pid parts attacking rejected = do
   gs <- State.get
   -- Only creatures some legal declaration contains: with none, declining is
   -- the only legal answer and there is nothing to ask.
   let candidates = declarableBlockers pid gs
-  Monad.unless (Foldable.null candidates) $ do
+  unlessNull candidates $ do
     -- CR 613.11: an effect can hand CR 509.1a's choice to another player
     -- (Odric, Master Tactician), legality and payment staying `pid`'s.
     let choosers = fmap fst parts
@@ -4386,7 +4415,7 @@ attemptBlockDeclaration perform pid parts attacking rejected = do
                   (blocker, attackers) <- Map.toList declaration
                   attacker <- Set.toList attackers
                   pure (blocker, attacker)
-            Monad.unless (Foldable.null pairs) $ do
+            unlessNull pairs $ do
               -- CR 509.1g: only a chosen creature STILL CONTROLLED by its
               -- defending player becomes blocking, since CR 509.1f's payment can
               -- sacrifice one (Ashnod's Altar). Its attacker keeps its key with
@@ -4419,14 +4448,9 @@ attemptBlockDeclaration perform pid parts attacking rejected = do
                         { TurnRegisters.combat = (TurnRegisters.combat (GameState.turn g)) {Combat.declaredBlockers = Set.difference (Combat.declaredBlockers (TurnRegisters.combat (GameState.turn g))) gone}
                         }
                   }
-              -- CR 509.1: the declaration is one turn-based action, so its events
-              -- are one Parun.Types.EventGroup, which CR 603.2c's batch reading
-              -- needs: Neyith of the Dire Hunt's "one or more creatures you
-              -- control ... become blocked" fires once for several attackers.
-              State.modify' Event.openEventGroup
               -- CR 509.1i: the declaration is a trigger event, and CR 509.2a puts what
               -- it fires onto the stack before the active player gets priority.
-              -- Recorded AFTER the state is written, and over `declaration` rather
+              -- Read AFTER the state is written, and over `declaration` rather
               -- than `merged`, since CR 509.4 makes a creature put onto the
               -- battlefield blocking never "blocked" -- which is what the
               -- producer below tells apart from the other two roads.
@@ -4455,8 +4479,9 @@ attemptBlockDeclaration perform pid parts attacking rejected = do
               -- and Aetherplasm has to be blocking already -- and read rather
               -- than written as Set.empty because the event is the record. No
               -- reader looks: both refuse BlockProducer.Declared.
-              State.modify' $ \g -> Foldable.foldl' (\h (blocker, attacker) -> recordBecameBlocking (BecameBlocking.MkBecameBlocking blocker attacker BlockProducer.Declared (Set.member attacker wasBlocked) (Map.findWithDefault Set.empty attacker (Combat.blockers (TurnRegisters.combat (GameState.turn gs2))))) blocker attacker h) g live
-              State.modify' $ \g -> Foldable.foldl' (\h (blocker, attackers) -> Event.recordEvent (GameEvent.BlocksDeclared (BlocksDeclared.MkBlocksDeclared blocker attackers)) h) g (filter (\(b, named) -> not (Set.null named) && Set.notMember b gone) (Map.toList declaration))
+              written <- State.get
+              let arrival (blocker, attacker) = becameBlocking (BecameBlocking.MkBecameBlocking blocker attacker BlockProducer.Declared (Set.member attacker wasBlocked) (Map.findWithDefault Set.empty attacker (Combat.blockers (TurnRegisters.combat (GameState.turn gs2))))) blocker attacker written
+                  blocks = fmap (GameEvent.BlocksDeclared . uncurry BlocksDeclared.MkBlocksDeclared) (filter (\(b, named) -> not (Set.null named) && Set.notMember b gone) (Map.toList declaration))
               -- CR 509.1h: the same declaration makes each attacker it named a BLOCKED
               -- creature. One event per attacker rather than per pair, which is CR
               -- 509.3c's "only once each combat for that creature" -- a real dedup,
@@ -4482,9 +4507,6 @@ attemptBlockDeclaration perform pid parts attacking rejected = do
               -- exactly that: "if the creature ... is blocked by that many
               -- creatures when blockers are declared".
               let becameBlocked = Set.difference (Set.fromList (fmap snd pairs)) wasBlocked
-              State.modify'
-                ( \g ->
-                    let defendingFor oid = Maybe.fromMaybe pid (Defender.playerOfAttacker Projection.viewWithLastKnownAnywhere oid g)
-                     in Foldable.foldl' (\h attacker -> Event.recordEvent (GameEvent.AttackerBlocked (AttackerBlocked.MkAttackerBlocked attacker (defendingFor attacker) (Map.findWithDefault Set.empty attacker merged))) h) g (Set.toList becameBlocked)
-                )
-              State.modify' Event.closeEventGroup
+                  defendingFor oid = Maybe.fromMaybe pid (Defender.playerOfAttacker Projection.viewWithLastKnownAnywhere oid written)
+                  blocked attacker = GameEvent.AttackerBlocked (AttackerBlocked.MkAttackerBlocked attacker (defendingFor attacker) (Map.findWithDefault Set.empty attacker merged))
+              pure (Maybe.mapMaybe arrival live <> blocks <> fmap blocked (Set.toList becameBlocked))

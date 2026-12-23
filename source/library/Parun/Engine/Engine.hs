@@ -2279,16 +2279,16 @@ turnAnchorOf :: GameState.GameState -> PlayerId.PlayerId
 turnAnchorOf gs = Maybe.fromMaybe (TurnRegisters.activePlayer (GameState.turn gs)) (TurnRegisters.turnAnchor (GameState.turn gs))
 
 -- CR 500.7: extra turns are added directly after the specified turn, and every
--- extra-turn effect in `data/cards/` specifies the turn it resolves in -- so
--- popping the entry here, before the seating order is consulted, is the whole of
--- "directly after". The rule's last sentence makes the store a stack, so this
--- takes its HEAD. The anchor does NOT move (see TurnRegisters.turnAnchor): CR 500.7
--- adds a turn and removes none, so the turn that would have followed still
--- follows it -- observable only when the taker is not the active player, where it
--- stops the extra turn eating that player's ordinary one. CR 800.4k applies as to
--- an ordinary turn: it does not begin, the entry is still SPENT, and both "would
--- have begun" rules still fire -- under CR 805.4 only once the taker's whole team
--- has left.
+-- extra turn joins GameState.extraTurns only during the turn it follows
+-- (dueExtraTurns) -- so popping the entry here, before the seating order is
+-- consulted, is the whole of "directly after". The rule's last sentence makes
+-- the store a stack, so this takes its HEAD. The anchor does NOT move (see
+-- TurnRegisters.turnAnchor): CR 500.7 adds a turn and removes none, so the turn
+-- that would have followed still follows it -- observable only when the taker
+-- is not the active player, where it stops the extra turn eating that player's
+-- ordinary one. CR 800.4k applies as to an ordinary turn: it does not begin,
+-- the entry is still SPENT, and both "would have begun" rules still fire --
+-- under CR 805.4 only once the taker's whole team has left.
 --
 -- CR 805.8: under the shared team turns option the taker's team takes the extra
 -- turn, which beginTurnOf's CR 805.4 answer gives it, an arm here being needed
@@ -2745,7 +2745,7 @@ newTurn extra pid gs =
       -- can learn which turn that is, and an entry whose turn has passed be
       -- retired. Applied to the UPDATED state, both answers being read off this
       -- turn's number and active player.
-      Event.settleOnsets extra . promoteControl ControlDuration.UntilTurnEnds takers $
+      Event.settleOnsets extra . promoteControl ControlDuration.UntilTurnEnds takers . dueExtraTurns pid $
         gs
           { GameState.turn =
               (GameState.turn gs)
@@ -2775,6 +2775,18 @@ newTurn extra pid gs =
             -- Parun.Engine.Stack's braces.
             GameState.control = Map.filterWithKey (\p _ -> elsewhere p) (GameState.control gs)
           }
+
+-- CR 500.7: the turn `pid` takes is the one these waiting extra turns follow, so
+-- they are now the next to be taken, the most recently created first. A skipped
+-- turn never begins and so leaves them waiting (CR 614.10a), as does a departed
+-- player's (CR 800.4k).
+dueExtraTurns :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
+dueExtraTurns pid gs =
+  let (due, waiting) = List.partition (Turn.sharesTurn gs pid . ExtraTurn.taker) (GameState.awaitingExtraTurns gs)
+   in gs
+        { GameState.extraTurns = due <> GameState.extraTurns gs,
+          GameState.awaitingExtraTurns = waiting
+        }
 
 -- CR 724.1b: each of these players' pending control of this duration becomes
 -- live as the turn or combat phase it waited for begins -- each taker's own

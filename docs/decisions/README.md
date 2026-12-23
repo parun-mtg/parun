@@ -204,6 +204,7 @@ exist and on an entry the index misses.
 - [Whether a permanent's counters are divided among simultaneous damage](whether-a-permanents-counters-are-divided-among-simultaneous-damage.md)
 - [Whether a ceiling divided across recipients meets damage a replacement adds](whether-a-ceiling-divided-across-recipients-meets-damage-a-replacement-adds.md)
 - [Camouflage's piles are block requirements](camouflages-piles-are-block-requirements.md)
+- [Whether Tide of War triggers again when an effect makes creatures block](whether-tide-of-war-triggers-again-when-an-effect-makes-creatures-block.md)
 - [Where a skipped Grand Melee turn leaves its marker](where-a-skipped-grand-melee-turn-leaves-its-marker.md)
 - [The middle seat of an even-sized Emperor team](the-middle-seat-of-an-even-sized-emperor-team.md)
 - [What Goblin Bookie's reflip is](what-goblin-bookies-reflip-is.md)
