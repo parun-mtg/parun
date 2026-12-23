@@ -3191,6 +3191,9 @@ namedTokens =
       CardName.MkCardName (Text.pack "Ajani's Pridemate"),
       -- Dáin Ironfoot's "a colorless Equipment artifact token named Axe".
       CardName.MkCardName (Text.pack "Axe"),
+      -- Nahiri, the Lithomancer's "a colorless Equipment artifact token named
+      -- Stoneforged Blade".
+      CardName.MkCardName (Text.pack "Stoneforged Blade"),
       -- Fire Navy Trebuchet's "a 2/1 colorless Construct artifact creature
       -- token with flying named Ballistic Boulder".
       CardName.MkCardName (Text.pack "Ballistic Boulder"),
