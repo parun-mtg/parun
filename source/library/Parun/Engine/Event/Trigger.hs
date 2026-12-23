@@ -466,11 +466,10 @@ standingOf gs =
       exileGrantInForce = Projection.mintingOrTriggeredGrantInForce (Keyword.exileTriggeredAbilitiesOf . Map.fromSet (const 1)) gs
       inExile = Map.fromList (Maybe.mapMaybe exileCandidate (Set.toAscList (GameState.exile gs)))
       -- CR 113.6b's zones that no source above stands in: a card in a hand, a
-      -- library or the ante zone, or a spell on the stack, whose triggered
-      -- ability STATES that it functions there (Summitfest Closing Ceremony's
-      -- covercast); `inCommand` below asks the same of the command zone. The
-      -- battlefield, graveyard and exile sources need nothing new, since
-      -- `functionsIn` answers the stated set.
+      -- library, the ante zone or the command zone, or a spell on the stack,
+      -- whose triggered ability STATES that it functions there (Summitfest
+      -- Closing Ceremony's covercast). The battlefield, graveyard and exile
+      -- sources need nothing new, since `functionsIn` answers the stated set.
       --
       -- ONE STANDING SCAN, `inExile`'s shape and for its reason: the card sits
       -- in its zone indefinitely and the event it watches names somebody else.
@@ -483,7 +482,9 @@ standingOf gs =
       -- grants a triggered ability that states its zones, so dropping it leaves
       -- the suite green.
       --
-      -- A spell the event cast is `spellCast`'s too, and a revealed miracle
+      -- The command zone's emblems, vanguards and planes are `inCommand`'s
+      -- (CR 113.6p), so they are left out here and the two stay disjoint. A
+      -- spell the event cast is `spellCast`'s too, and a revealed miracle
       -- `revealedInHand`'s; eventTriggersGiven's `candidates` lists both ahead
       -- of this, so the left bias hands that id their keyword-minted superset.
       --
@@ -499,7 +500,8 @@ standingOf gs =
         Just obj
           | statedGrantInForce || Projection.mayStateZone stating obj,
             Just face <- Projection.abilityFaceOf oid obj gs,
-            statedGrantInForce || statesHere zone face ->
+            statedGrantInForce || statesHere zone face,
+            not (zone == Zone.Command && Vanguard.functionsFromCommandZone oid gs) ->
               let pc = Projection.project oid gs
                   controller = if zone == Zone.Stack then Maybe.fromMaybe (Object.owner obj) (Projection.controllerOf oid gs) else Object.owner obj
                in case Maybe.mapMaybe (functionsIn (PC.subtypes pc) (PC.delayedAbilities pc) zone) (PC.triggeredAbilities pc) of
@@ -518,6 +520,7 @@ standingOf gs =
           ( Projection.foldZoneCards GameState.hand (Maybe.maybeToList . statedCandidate Zone.Hand (statingIn Zone.Hand)) gs
               <> Projection.foldZoneCards GameState.library (Maybe.maybeToList . statedCandidate Zone.Library (statingIn Zone.Library)) gs
               <> Maybe.mapMaybe (statedCandidate Zone.Stack (statingIn Zone.Stack)) (Game.allStacks gs)
+              <> Maybe.mapMaybe (statedCandidate Zone.Command (statingIn Zone.Command)) (Set.toAscList (GameState.command gs))
               <> Maybe.mapMaybe (statedCandidate Zone.Ante (statingIn Zone.Ante)) (Set.toAscList (GameState.ante gs))
           )
       -- CR 114.4 / CR 113.6p: "abilities of emblems function in the command zone".
@@ -535,14 +538,13 @@ standingOf gs =
       -- EMBLEMS AND VANGUARDS, where a graveyard walk takes the whole zone, for
       -- the reason Parun.Engine.CombatRestriction.inForce narrows the same walk:
       -- the command zone also holds a commander and a dungeon card, whose
-      -- abilities CR 113.6 leaves functioning on the battlefield, but for one
-      -- stating this zone (CR 113.6b, `statedCandidate`: Edgar Markov's), and
-      -- CR 309.4c mints rather than prints. Vanguard.functionsFromCommandZone
-      -- is that list (CR 113.6p), read the same way by all four walks over this
-      -- zone, and reading the rulebook's own list is not casing on an effect's
-      -- identity. CR 313.4 / CR 902.7 put the vanguard card on it in the same
-      -- words -- "its triggered abilities may trigger" -- so it takes the same
-      -- unfiltered walk and for the same reason.
+      -- abilities CR 113.6 leaves functioning on the battlefield and CR 309.4c
+      -- mints rather than prints. Vanguard.functionsFromCommandZone is that list
+      -- (CR 113.6p), read the same way by all four walks over this zone, and
+      -- reading the rulebook's own list is not casing on an effect's identity. CR
+      -- 313.4 / CR 902.7 put the vanguard card on it in the same words -- "its
+      -- triggered abilities may trigger" -- so it takes the same unfiltered walk
+      -- and for the same reason.
       --
       -- The controller is the OWNER: CR 114.2 makes an emblem both owned and
       -- controlled by the player it was created for, and createEmblem leaves
@@ -564,7 +566,7 @@ standingOf gs =
         Nothing -> Nothing
         Just obj ->
           if not (Vanguard.functionsFromCommandZone oid gs)
-            then statedCandidate Zone.Command (statingIn Zone.Command) oid
+            then Nothing
             else case Projection.abilityFaceOf oid obj gs of
               Nothing -> Nothing
               Just face -> case Face.triggeredAbilities face of
