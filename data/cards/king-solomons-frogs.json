@@ -91,13 +91,22 @@
                   {
                     "effects": [
                       {
+                        "type": "BindObjects",
+                        "value": {
+                          "objects": {
+                            "type": "InSlot",
+                            "value": "target"
+                          },
+                          "slot": "exiled"
+                        }
+                      },
+                      {
                         "type": "MoveToZone",
                         "value": {
                           "ref": {
                             "type": "InSlot",
-                            "value": "target"
+                            "value": "exiled"
                           },
-                          "slot": "exiled",
                           "zone": "Exile"
                         }
                       },

@@ -45,8 +45,34 @@
                         "value": "You"
                       },
                       "quantity": {
-                        "type": "BoundCount",
-                        "value": "returned"
+                        "type": "Count",
+                        "value": {
+                          "aggregation": {
+                            "type": "Members"
+                          },
+                          "filter": {
+                            "type": "And",
+                            "value": [
+                              {
+                                "type": "Not",
+                                "value": {
+                                  "type": "IsToken"
+                                }
+                              },
+                              {
+                                "type": "HeldBy",
+                                "value": {
+                                  "holder": "Owner",
+                                  "relation": "You"
+                                }
+                              }
+                            ]
+                          },
+                          "scope": {
+                            "type": "OverBound",
+                            "value": "returned"
+                          }
+                        }
                       }
                     }
                   }

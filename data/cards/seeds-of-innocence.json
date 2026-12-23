@@ -30,18 +30,24 @@
               {
                 "effects": [
                   {
-                    "type": "Destroy",
+                    "type": "BindObjects",
                     "value": {
-                      "permanents": {
-                        "type": "Destroyed",
-                        "value": "destroyed"
-                      },
-                      "ref": {
+                      "objects": {
                         "type": "EachMatching",
                         "value": {
                           "type": "HasCardType",
                           "value": "Artifact"
                         }
+                      },
+                      "slot": "victims"
+                    }
+                  },
+                  {
+                    "type": "Destroy",
+                    "value": {
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "victims"
                       },
                       "regenerability": "CantBeRegenerated"
                     }
@@ -76,7 +82,7 @@
                       ],
                       "ref": {
                         "type": "InSlot",
-                        "value": "destroyed"
+                        "value": "victims"
                       },
                       "slot": "victim"
                     }

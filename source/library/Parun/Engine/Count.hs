@@ -303,7 +303,8 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
         -- characteristics are undefined, so a plain count asking nothing of them
         -- (countsWithoutCharacteristics) keeps it: Flux's and Jace's Archivist's
         -- "discarded this way" under Library of Leng (data/scenarios'
-        -- windfall-counts-the-cards-library-of-leng-put-on-top).
+        -- windfall-counts-the-cards-library-of-leng-put-on-top). So does
+        -- Paradoxical Outcome's "each card returned to your hand".
         --
         -- BoundReading.BeforeMove swaps each arrival for the id it departed as,
         -- found by nothing, so read by CR 608.2h last known information:
@@ -392,18 +393,24 @@ heldByController zone = Foldable.elem zone [Zone.Battlefield, Zone.Stack]
 -- The swap ignores where a replacement sent the arrival, so a card put
 -- "into your hand" that went elsewhere still counts:
 -- docs/decisions/whether-a-commander-redirected-from-the-hand-was-put-there.md.
+-- CR 713.8e / 731.3: the cards of one melded or merged permanent departed as
+-- one id, so BeforeMove reads that permanent once where AsBound reads each
+-- card (the scenarios
+-- declaration-in-stone-investigates-once-for-a-melded-creature and
+-- paradoxical-outcome-draws-for-each-card-of-a-melded-permanent).
 boundRead :: GameState.GameState -> BoundReading.BoundReading -> [ObjectId.ObjectId] -> [ObjectId.ObjectId]
 boundRead gs reading bound = case reading of
   BoundReading.AsBound -> bound
-  BoundReading.BeforeMove -> fmap (\oid -> Maybe.fromMaybe oid (departedAs gs oid)) bound
+  BoundReading.BeforeMove -> ListUtils.nubOrd (fmap (\oid -> Maybe.fromMaybe oid (departedAs gs oid)) bound)
 
 -- CR 400.7j / 701.9c: is this bound object one the fold asks the predicate of?
--- One a later part of the effect can find, or a discard the predicate asks
--- nothing of the characteristics of. Scope.OverBound's membership, shared with
+-- One a later part of the effect can find, or any at all where the count asks
+-- nothing of characteristics: how many cards moved is known wherever they went
+-- (CR 713.8e). Scope.OverBound's membership, shared with
 -- Filter.HoldsBoundAtLeast's bake.
 boundMember :: GameState.GameState -> Aggregation.Aggregation quantity -> Filter.Type.Filter keyword -> ObjectId.ObjectId -> Bool
 boundMember gs aggregation predicate oid =
-  findableAfterMove gs oid || (countsWithoutCharacteristics aggregation predicate && wasDiscarded gs oid)
+  countsWithoutCharacteristics aggregation predicate || findableAfterMove gs oid
 
 -- CR 400.7j / CR 400.2: may a later part of the effect that moved this object
 -- FIND it? Where it landed in a public zone, which is what Game.isHiddenZone
@@ -453,9 +460,9 @@ wasDiscarded gs oid =
 
 -- CR 701.9c / 109.3: does this count ask nothing of its members' characteristics,
 -- so that a member whose characteristics are undefined still answers it? A tally
--- of members narrowed by identity and ownership alone (CR 109.3: an owner is not
--- a characteristic). Any other atom answers False, keeping CR 400.7j's gate --
--- Psychic Miasma's "a land card" among them.
+-- of members narrowed by identity, ownership and being a token alone (CR 109.3:
+-- none of them is a characteristic). Any other atom answers False, keeping CR
+-- 400.7j's gate -- Psychic Miasma's "a land card" among them.
 countsWithoutCharacteristics :: Aggregation.Aggregation quantity -> Filter.Type.Filter keyword -> Bool
 countsWithoutCharacteristics aggregation predicate =
   let identityOnly f = case f of
@@ -468,6 +475,7 @@ countsWithoutCharacteristics aggregation predicate =
         Filter.Type.HeldBy Holder.Owner _ -> True
         Filter.Type.IsBound _ -> True
         Filter.Type.IsObject _ -> True
+        Filter.Type.IsToken -> True
         _ -> False
    in case aggregation of
         Aggregation.Members -> identityOnly predicate

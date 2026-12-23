@@ -2328,8 +2328,7 @@ destroy settle resolving source controller legal chosen (Destroy.MkDestroy ref r
     State.modify' (Common.bindAmountSlot resolving slot (Natural.length destroyed))
   -- The other reading of the same printed phrase: what was "put into a
   -- graveyard this way", for Come Back Wrong's "return it to the battlefield"
-  -- to name and Volcanic Eruption's "the number of Mountains" to count. Bound
-  -- onto `resolving` and as a GROUP, which is where and how
+  -- to name. Bound onto `resolving` and as a GROUP, which is where and how
   -- MoveToZone binds its own arrivals (CR 400.7j) and the only shape every
   -- reader of a slot a destruction defines can see: slotGroup reads live
   -- GameState unconditionally, where a single binding would have to survive
@@ -2341,11 +2340,10 @@ destroy settle resolving source controller legal chosen (Destroy.MkDestroy ref r
   -- Peace), and then nothing was put into a graveyard this way. A cancelled move
   -- (CR 616.1) has no incarnation at all and is already Nothing.
   --
-  -- A token counts: CR 701.8a moves it to a graveyard, where only CR 111.7's
-  -- state-based action ends it, so it is one of Volcanic Eruption's Mountains
-  -- (data/scenarios/volcanic-eruption-deals-damage-for-each-mountain-put-into-a-graveyard.json).
-  -- A reader saying "card" is kept from it by CR 111.8, which refuses the token
-  -- the move Come Back Wrong asks (data/scenarios/board-effect's CR 111.6 case).
+  -- A token is bound too: CR 701.8a moves it to a graveyard, where only CR
+  -- 111.7's state-based action ends it. A reader saying "card" is kept from it
+  -- by CR 111.8, which refuses the token the move Come Back Wrong asks
+  -- (data/scenarios/board-effect's CR 111.6 case).
   --
   -- Nothing is bound when nothing arrives, MoveToZone's rule: no slot names an
   -- empty set, so the later clause finds an unbound slot and does nothing. What

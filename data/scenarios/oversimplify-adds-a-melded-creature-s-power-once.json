@@ -1,0 +1,168 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Graf Rats"
+          },
+          {
+            "card": "Midnight Scavengers"
+          },
+          {
+            "card": "Forest",
+            "label": "m1"
+          },
+          {
+            "card": "Forest",
+            "label": "m2"
+          },
+          {
+            "card": "Forest",
+            "label": "m3"
+          },
+          {
+            "card": "Island",
+            "label": "m4"
+          },
+          {
+            "card": "Island",
+            "label": "m5"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Oversimplify",
+            "label": "os"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Craw Wurm"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 713.8e: Oversimplify adds the power of a melded creature it exiled once",
+  "final": [
+    {
+      "PowerToughness": {
+        "object": "Fractal Token",
+        "power": 5,
+        "toughness": 5
+      }
+    },
+    {
+      "PowerToughness": {
+        "object": "Fractal Token#2",
+        "power": 6,
+        "toughness": 6
+      }
+    }
+  ],
+  "note": "Chittering Host (5/6, melded from Graf Rats and Midnight Scavengers) is alice's only creature, so her Fractal gets five counters, not ten. Bob's Craw Wurm gives his six.",
+  "timeline": [
+    {
+      "do": {
+        "Attack": []
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Chittering Host",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$m1",
+            "$m2",
+            "$m3",
+            "$m4",
+            "$m5"
+          ],
+          "object": "$os"
+        }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "OrderTimestamps": [
+          "Graf Rats",
+          "Midnight Scavengers"
+        ]
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
+    }
+  ]
+}

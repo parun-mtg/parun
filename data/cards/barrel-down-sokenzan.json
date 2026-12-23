@@ -70,8 +70,20 @@
                                 "value": 2
                               },
                               "quantity": {
-                                "type": "BoundCount",
-                                "value": "returned"
+                                "type": "Count",
+                                "value": {
+                                  "aggregation": {
+                                    "type": "Members"
+                                  },
+                                  "filter": {
+                                    "type": "And",
+                                    "value": []
+                                  },
+                                  "scope": {
+                                    "type": "OverBoundBeforeMove",
+                                    "value": "returned"
+                                  }
+                                }
                               }
                             }
                           },

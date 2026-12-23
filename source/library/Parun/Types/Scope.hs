@@ -74,7 +74,7 @@ data Scope keyword
     -- grants the find "to a public zone" (CR 400.2's list, which
     -- Parun.Engine.Game.isHiddenZone encodes), and CR 701.9c leaves a card
     -- discarded into a hidden zone with every characteristic undefined only when
-    -- it got there without being revealed. Such a discard still counts toward a
+    -- it got there without being revealed. Such a card still counts toward a
     -- tally asking nothing of characteristics (Flux's "that many";
     -- Parun.Engine.Count.countsWithoutCharacteristics).
     --
@@ -88,7 +88,7 @@ data Scope keyword
     -- is found by nothing, and the fold reads its CR 608.2h last known
     -- information wherever it went. A discard's arrival that has moved again is
     -- still asked where it landed. BoundReading.BeforeMove reads each arrival
-    -- as that departure (Flood of Tears).
+    -- as that departure, once per permanent (Flood of Tears; CR 713.8e).
     OverBound BoundReading.BoundReading SlotName.SlotName
   | -- | CR 401.2 / 404.1: the cards at this position of each library or graveyard
     -- the InZone names; no candidate in an unordered zone.

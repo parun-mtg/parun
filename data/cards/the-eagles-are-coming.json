@@ -140,13 +140,22 @@
                 },
                 "effects": [
                   {
+                    "type": "BindObjects",
+                    "value": {
+                      "objects": {
+                        "type": "InSlot",
+                        "value": "target"
+                      },
+                      "slot": "returned"
+                    }
+                  },
+                  {
                     "type": "MoveToZone",
                     "value": {
                       "ref": {
                         "type": "InSlot",
-                        "value": "target"
+                        "value": "returned"
                       },
-                      "slot": "returned",
                       "zone": "Hand"
                     }
                   }
@@ -172,13 +181,22 @@
                 },
                 "effects": [
                   {
+                    "type": "BindObjects",
+                    "value": {
+                      "objects": {
+                        "type": "InSlot",
+                        "value": "creatures"
+                      },
+                      "slot": "returned"
+                    }
+                  },
+                  {
                     "type": "MoveToZone",
                     "value": {
                       "ref": {
                         "type": "InSlot",
-                        "value": "creatures"
+                        "value": "returned"
                       },
-                      "slot": "returned",
                       "zone": "Hand"
                     }
                   }

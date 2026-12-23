@@ -55,8 +55,20 @@
                         "type": "TopOfLibraryUntil",
                         "value": {
                           "count": {
-                            "type": "BoundCount",
-                            "value": "exiled"
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "And",
+                                "value": []
+                              },
+                              "scope": {
+                                "type": "OverBoundBeforeMove",
+                                "value": "exiled"
+                              }
+                            }
                           },
                           "filter": {
                             "type": "HasCardType",

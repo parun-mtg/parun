@@ -20,8 +20,7 @@ import qualified Parun.Types.SlotName as SlotName
 --
 -- `buried` is where what the destruction put into a graveyard is written, for a
 -- later effect to NAME -- Come Back Wrong's "if a creature card is put into a
--- graveyard this way, return it to the battlefield" -- or count, tokens included
--- (Volcanic Eruption's "the number of Mountains"). Those are the CR 400.7
+-- graveyard this way, return it to the battlefield". Those are the CR 400.7
 -- incarnations minted in the graveyard, never the permanents destroyed:
 -- the permanent is gone by the time the naming clause runs, and CR 400.7 gives
 -- the card in the graveyard a fresh id.
@@ -37,7 +36,8 @@ import qualified Parun.Types.SlotName as SlotName
 -- CR 608.2h's last known information, which is what the rule asks for: the
 -- permanent is gone by the time the rider runs. Its Died reading keeps only the
 -- permanents a graveyard received, each once (Reign of Terror's "each creature
--- that died this way").
+-- that died this way", Volcanic Eruption's "the number of Mountains put into a
+-- graveyard this way"; CR 713.8e).
 --
 -- Any of the three is absent for a destruction that is not looked back at in
 -- that way.

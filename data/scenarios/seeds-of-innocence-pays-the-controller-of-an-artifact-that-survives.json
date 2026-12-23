@@ -1,0 +1,81 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Bonesplitter"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Seeds of Innocence",
+            "label": "seeds"
+          }
+        ],
+        "manaPool": "CGG",
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Darksteel Ingot"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 608.2c / 702.12b: Seeds of Innocence gains life for an indestructible artifact too",
+  "final": [
+    {
+      "Life": {
+        "life": 23,
+        "player": "bob"
+      }
+    },
+    {
+      "Life": {
+        "life": 21,
+        "player": "alice"
+      }
+    },
+    {
+      "Count": {
+        "card": "Darksteel Ingot",
+        "count": 1,
+        "player": "bob",
+        "zone": "Battlefield"
+      }
+    },
+    {
+      "Count": {
+        "card": "Bonesplitter",
+        "count": 1,
+        "player": "alice",
+        "zone": "Graveyard"
+      }
+    }
+  ],
+  "note": "\"Each of those artifacts\" is every artifact it named, not each destroyed (Divine Offering's 2013-07-01 ruling on the same shape). Bob keeps Darksteel Ingot (mana value 3) and gains 3; alice loses Bonesplitter and gains 1.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$seeds"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
