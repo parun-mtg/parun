@@ -8,7 +8,7 @@ import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.DamageR as DamageR
 import qualified Parun.Codec.Effect as Effect
 import qualified Parun.Codec.GrantedAbility as GrantedAbility
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamagePattern as DamagePattern
@@ -20,7 +20,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DamageR" $ do
   -- CR 615.1: Fog prevents all combat damage.
   Spec.it s "MkDamageR" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (DamageR.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       ( DamageR.MkDamageR
@@ -45,7 +45,7 @@ spec s = Spec.describe s "Parun.Codec.DamageR" $ do
   -- CR 615.1a: Battletide Alchemist's "you may prevent", and Nine Lives' "if a
   -- source would deal damage".
   Spec.it s "optional, and once for each source" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (DamageR.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       ( DamageR.MkDamageR
@@ -67,4 +67,4 @@ spec s = Spec.describe s "Parun.Codec.DamageR" $ do
           }
       )
       " {\"matching\":{\"whichKind\":\"Combat\"},\"optional\":true,\"eachSource\":true,\"rewrite\":{\"type\":\"PreventAll\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s (DamageR.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (DamageR.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))

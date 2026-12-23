@@ -7,7 +7,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Benchmark.Config as Config
 import qualified Parun.Benchmark.Harness as Harness
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -69,14 +69,14 @@ spec s = Spec.describe s "Parun.Benchmark.Harness" $ do
 
   Spec.describe s "resultCodec" $ do
     Spec.it s "writes allocations when known" $
-      Common.assertJsonCodec
+      CommonSpec.assertJsonCodec
         s
         (Codec.encode Harness.resultCodec)
         (Codec.decode Harness.resultCodec)
         (Harness.MkResult (Text.pack "goldfish 2p") 3 1 (Just 7))
         "{\"name\":\"goldfish 2p\",\"meanPicoseconds\":3,\"stdevPicoseconds\":1,\"allocatedBytes\":7}"
     Spec.it s "omits allocations when unknown" $
-      Common.assertJsonCodec
+      CommonSpec.assertJsonCodec
         s
         (Codec.encode Harness.resultCodec)
         (Codec.decode Harness.resultCodec)

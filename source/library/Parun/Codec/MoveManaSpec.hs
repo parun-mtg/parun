@@ -5,7 +5,7 @@ module Parun.Codec.MoveManaSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.MoveMana as MoveMana
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.MoveMana as MoveMana
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -17,7 +17,7 @@ spec s = Spec.describe s "Parun.Codec.MoveMana" $ do
   -- CR 106.13: the loser and the gainer, spelled the same way -- Drain Power's
   -- "that player loses all unspent mana and you add the mana lost this way".
   Spec.it s "MkMoveMana, both keys" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       MoveMana.codec
       ( MoveMana.MkMoveMana
@@ -29,7 +29,7 @@ spec s = Spec.describe s "Parun.Codec.MoveMana" $ do
       " {\"from\":{\"type\":\"InSlot\",\"value\":\"target\"},\"to\":{\"type\":\"Relative\",\"value\":\"You\"}} "
   -- CR 106.4: Mana Short's "that player loses all unspent mana", no one adding it.
   Spec.it s "MkMoveMana, no to" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       MoveMana.codec
       ( MoveMana.MkMoveMana
@@ -41,7 +41,7 @@ spec s = Spec.describe s "Parun.Codec.MoveMana" $ do
       " {\"from\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
   -- Pygmy Hippo's "the amount of mana that player lost this way".
   Spec.it s "MkMoveMana, a tally" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       MoveMana.codec
       ( MoveMana.MkMoveMana
@@ -51,4 +51,4 @@ spec s = Spec.describe s "Parun.Codec.MoveMana" $ do
           }
       )
       " {\"from\":{\"type\":\"InSlot\",\"value\":\"thatPlayer\"},\"tally\":\"lost\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s MoveMana.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s MoveMana.codec

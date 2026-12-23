@@ -6,7 +6,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.ReturnPermanents as ReturnPermanents
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CostAmount as CostAmount
@@ -24,7 +24,7 @@ spec s = Spec.describe s "Parun.Codec.ReturnPermanents" $ do
   -- Meloku the Clouded Mirror's one land. The count is HOW MANY, matched
   -- exactly, Parun.Codec.TapPermanents' key names over a different action.
   Spec.it s "MkReturnPermanents" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( ReturnPermanents.MkReturnPermanents
@@ -33,4 +33,4 @@ spec s = Spec.describe s "Parun.Codec.ReturnPermanents" $ do
           }
       )
       " {\"count\":{\"type\":\"Fixed\",\"value\":1},\"whichPermanents\":{\"type\":\"HasCardType\",\"value\":\"Land\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

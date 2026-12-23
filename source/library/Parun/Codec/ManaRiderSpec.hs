@@ -4,7 +4,7 @@ module Parun.Codec.ManaRiderSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ManaRider as ManaRider
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Filter as Filter
@@ -16,7 +16,7 @@ spec s = Spec.describe s "Parun.Codec.ManaRider" $ do
   -- Boseiju, Who Shelters All: the condition written out, because the printing
   -- narrows which spells the rider is about.
   Spec.it s "a condition written on the wire" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaRider.codec
       ManaRider.MkManaRider
@@ -27,7 +27,7 @@ spec s = Spec.describe s "Parun.Codec.ManaRider" $ do
   -- Delighted Halfling: no condition at all, which the codec reads as the
   -- trivial predicate and writes back as an absent key.
   Spec.it s "an absent condition is the trivial predicate" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaRider.codec
       ManaRider.MkManaRider
@@ -35,4 +35,4 @@ spec s = Spec.describe s "Parun.Codec.ManaRider" $ do
           ManaRider.effect = ManaRiderEffect.CantBeCountered
         }
       " {\"effect\":{\"type\":\"CantBeCountered\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s ManaRider.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ManaRider.codec

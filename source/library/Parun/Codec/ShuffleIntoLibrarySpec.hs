@@ -6,7 +6,7 @@ import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ShuffleIntoLibrary as ShuffleIntoLibrary
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -18,7 +18,7 @@ spec s = Spec.describe s "Parun.Codec.ShuffleIntoLibrary" $ do
   -- Riftsweeper's "its owner shuffles it into their library": the library is
   -- derived from the objects (CR 400.3), so there is no key to write.
   Spec.it s "MkShuffleIntoLibrary, library elided" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ShuffleIntoLibrary.codec
       ( ShuffleIntoLibrary.MkShuffleIntoLibrary
@@ -31,7 +31,7 @@ spec s = Spec.describe s "Parun.Codec.ShuffleIntoLibrary" $ do
   -- CR 701.24c's named library -- Dwell on the Past's "their library", which
   -- is shuffled whether or not any of the named cards arrive.
   Spec.it s "MkShuffleIntoLibrary, library named" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ShuffleIntoLibrary.codec
       ( ShuffleIntoLibrary.MkShuffleIntoLibrary
@@ -43,7 +43,7 @@ spec s = Spec.describe s "Parun.Codec.ShuffleIntoLibrary" $ do
       " {\"library\":{\"type\":\"InSlot\",\"value\":\"player\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"cards\"}} "
   -- Timetwister's "their hand and graveyard": two sets in one instruction.
   Spec.it s "MkShuffleIntoLibrary, two sets as an AllOf" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ShuffleIntoLibrary.codec
       ( ShuffleIntoLibrary.MkShuffleIntoLibrary
@@ -55,7 +55,7 @@ spec s = Spec.describe s "Parun.Codec.ShuffleIntoLibrary" $ do
       " {\"ref\":{\"type\":\"AllOf\",\"value\":[{\"type\":\"InSlot\",\"value\":\"hand\"},{\"type\":\"InSlot\",\"value\":\"graveyard\"}]}} "
   -- Winds of Change's "then draws that many": the shuffled-in cards bound.
   Spec.it s "MkShuffleIntoLibrary, slot named" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ShuffleIntoLibrary.codec
       ( ShuffleIntoLibrary.MkShuffleIntoLibrary
@@ -65,4 +65,4 @@ spec s = Spec.describe s "Parun.Codec.ShuffleIntoLibrary" $ do
           }
       )
       " {\"ref\":{\"type\":\"InSlot\",\"value\":\"hand\"},\"slot\":\"shuffled\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s ShuffleIntoLibrary.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ShuffleIntoLibrary.codec

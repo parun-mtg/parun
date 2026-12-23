@@ -5,7 +5,7 @@ module Parun.Codec.SpendManaAsThoughSpec where
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.SpendManaAsThough as SpendManaAsThough
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
@@ -20,7 +20,7 @@ spec s = Spec.describe s "Parun.Codec.SpendManaAsThough" $ do
   -- CR 609.4b, as Celestial Dawn's first clause widens white to the five
   -- colours of CR 106.1a.
   Spec.it s "a permission" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       SpendManaAsThough.codec
       ( SpendManaAsThough.MkSpendManaAsThough
@@ -34,7 +34,7 @@ spec s = Spec.describe s "Parun.Codec.SpendManaAsThough" $ do
       " {\"which\":{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"White\"}},\"asThough\":[{\"type\":\"Colored\",\"value\":\"White\"},{\"type\":\"Colored\",\"value\":\"Blue\"}],\"only\":false} "
   -- Celestial Dawn's second clause, which carries the word "only".
   Spec.it s "a restriction" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       SpendManaAsThough.codec
       ( SpendManaAsThough.MkSpendManaAsThough
@@ -48,7 +48,7 @@ spec s = Spec.describe s "Parun.Codec.SpendManaAsThough" $ do
       " {\"which\":{\"type\":\"NotOfType\",\"value\":{\"type\":\"Colored\",\"value\":\"White\"}},\"asThough\":[{\"type\":\"Colorless\"}],\"only\":true} "
   -- Vizier of the Menagerie's "to cast creature spells".
   Spec.it s "a clause about one kind of spell" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       SpendManaAsThough.codec
       ( SpendManaAsThough.MkSpendManaAsThough
@@ -62,7 +62,7 @@ spec s = Spec.describe s "Parun.Codec.SpendManaAsThough" $ do
       " {\"which\":{\"type\":\"Any\"},\"asThough\":[{\"type\":\"Colorless\"}],\"only\":false,\"scope\":{\"type\":\"Casting\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   -- North Star's "to pay that spell's mana cost".
   Spec.it s "a clause about a spell's mana cost" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       SpendManaAsThough.codec
       ( SpendManaAsThough.MkSpendManaAsThough
@@ -74,4 +74,4 @@ spec s = Spec.describe s "Parun.Codec.SpendManaAsThough" $ do
           }
       )
       " {\"which\":{\"type\":\"Any\"},\"asThough\":[{\"type\":\"Colorless\"}],\"only\":false,\"scope\":{\"type\":\"Casting\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"manaCost\":true} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s SpendManaAsThough.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s SpendManaAsThough.codec

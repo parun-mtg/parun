@@ -5,7 +5,7 @@ module Parun.Codec.PutCounterOfEachKindSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PutCounterOfEachKind as PutCounterOfEachKind
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CounterKindsFrom as CounterKindsFrom
@@ -17,7 +17,7 @@ import qualified Parun.Types.SlotName as SlotName
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PutCounterOfEachKind" $ do
   Spec.it s "MkPutCounterOfEachKind" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PutCounterOfEachKind.codec
       ( PutCounterOfEachKind.MkPutCounterOfEachKind
@@ -26,4 +26,4 @@ spec s = Spec.describe s "Parun.Codec.PutCounterOfEachKind" $ do
           }
       )
       " {\"among\":{\"type\":\"KindsOn\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"And\",\"value\":[]}}},\"ref\":{\"type\":\"OneChosenAmong\",\"value\":{\"type\":\"InSlot\",\"value\":\"fish\"}}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s PutCounterOfEachKind.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PutCounterOfEachKind.codec

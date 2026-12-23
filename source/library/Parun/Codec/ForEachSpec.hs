@@ -10,6 +10,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ForEach as ForEach
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Cost as Cost
@@ -42,7 +43,7 @@ spec s = Spec.describe s "Parun.Codec.ForEach" $ do
   -- Soulfire Eruption's shape: the swept set is the spell's own target slot,
   -- and the body's instructions read the member under the loop's name.
   Spec.it s "MkForEach" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( ForEach.MkForEach
@@ -63,7 +64,7 @@ spec s = Spec.describe s "Parun.Codec.ForEach" $ do
   -- keys are about a key being ABSENT, and CR 101.3 already makes an
   -- instruction that does nothing a no-op rather than an error.
   Spec.it s "MkForEach with an empty body" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( ForEach.MkForEach
@@ -83,7 +84,7 @@ spec s = Spec.describe s "Parun.Codec.ForEach" $ do
   -- Rule 702.116a's "for each opponent ..., you may": the one non-default
   -- membership, so the key is on the wire.
   Spec.it s "MkForEach over any number of its members" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( ForEach.MkForEach
@@ -101,7 +102,7 @@ spec s = Spec.describe s "Parun.Codec.ForEach" $ do
   -- Cleansing's "for each land, destroy that land unless any player pays 1
   -- life": CR 118.12a's gate offered per member.
   Spec.it s "MkForEach with a pay gate" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( ForEach.MkForEach
@@ -131,7 +132,7 @@ spec s = Spec.describe s "Parun.Codec.ForEach" $ do
       " {\"ref\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}},\"slot\":\"land\",\"body\":[\"destroy\"],\"payGate\":{\"payer\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"},\"cost\":{\"mana\":[],\"components\":[{\"type\":\"PayLife\",\"value\":{\"type\":\"Fixed\",\"value\":1}}]},\"branch\":\"IfNonePaid\"}} "
   -- Thieves' Auction's "starting with you".
   Spec.it s "MkForEach starting with a player" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( ForEach.MkForEach
@@ -146,4 +147,4 @@ spec s = Spec.describe s "Parun.Codec.ForEach" $ do
           }
       )
       " {\"ref\":{\"type\":\"Players\",\"value\":{\"players\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}}},\"slot\":\"chooser\",\"body\":[\"choose\"],\"order\":{\"type\":\"StartingWith\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

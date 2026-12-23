@@ -5,7 +5,7 @@ module Parun.Codec.RequireBlockSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.RequireBlock as RequireBlock
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -20,7 +20,7 @@ spec s = Spec.describe s "Parun.Codec.RequireBlock" $ do
   -- differently on purpose: only an asymmetric case catches a codec that pointed
   -- the requirement the wrong way.
   Spec.it s "MkRequireBlock, every key" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       RequireBlock.codec
       ( RequireBlock.MkRequireBlock
@@ -33,7 +33,7 @@ spec s = Spec.describe s "Parun.Codec.RequireBlock" $ do
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"blocker\":{\"type\":\"Named\",\"value\":{\"type\":\"InSlot\",\"value\":\"blocker\"}},\"attacker\":{\"type\":\"Named\",\"value\":{\"type\":\"InSlot\",\"value\":\"attacker\"}},\"arity\":\"AnySubject\"} "
   -- Both defaults, no attacker and EachSubject, are omitted.
   Spec.it s "MkRequireBlock, defaults omitted" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       RequireBlock.codec
       ( RequireBlock.MkRequireBlock
@@ -44,4 +44,4 @@ spec s = Spec.describe s "Parun.Codec.RequireBlock" $ do
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"blocker\":{\"type\":\"Named\",\"value\":{\"type\":\"InSlot\",\"value\":\"blocker\"}}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s RequireBlock.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s RequireBlock.codec

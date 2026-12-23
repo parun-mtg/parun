@@ -7,7 +7,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CardsFromHand as CardsFromHand
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardsFromHand as CardsFromHand
 import qualified Parun.Types.Color as Color
@@ -27,7 +27,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CardsFromHand" $ do
   -- CR 406.2 as a cost: Cadaverous Bloom exiles one card from your hand.
   Spec.it s "Fixed" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( CardsFromHand.MkCardsFromHand
@@ -39,7 +39,7 @@ spec s = Spec.describe s "Parun.Codec.CardsFromHand" $ do
       " {\"count\":{\"type\":\"Fixed\",\"value\":1},\"whichCards\":{\"type\":\"And\",\"value\":[]}} "
   -- CR 601.2b: March of Wretched Sorrow's "any number of black cards".
   Spec.it s "Announced" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( CardsFromHand.MkCardsFromHand
@@ -51,7 +51,7 @@ spec s = Spec.describe s "Parun.Codec.CardsFromHand" $ do
       " {\"count\":{\"type\":\"Announced\",\"value\":\"exiled\"},\"whichCards\":{\"type\":\"HasColor\",\"value\":\"Black\"}} "
   -- CR 701.20a: Sasaya, Orochi Ascendant's "Reveal your hand".
   Spec.it s "Every" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( CardsFromHand.MkCardsFromHand
@@ -63,7 +63,7 @@ spec s = Spec.describe s "Parun.Codec.CardsFromHand" $ do
       " {\"count\":{\"type\":\"Every\"},\"whichCards\":{\"type\":\"And\",\"value\":[]}} "
   -- CR 105.2: Illuminated Folio's "two cards from your hand that share a color".
   Spec.it s "Sharing" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( CardsFromHand.MkCardsFromHand
@@ -73,4 +73,4 @@ spec s = Spec.describe s "Parun.Codec.CardsFromHand" $ do
           }
       )
       " {\"count\":{\"type\":\"Fixed\",\"value\":2},\"sharing\":{\"type\":\"Color\"},\"whichCards\":{\"type\":\"And\",\"value\":[]}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

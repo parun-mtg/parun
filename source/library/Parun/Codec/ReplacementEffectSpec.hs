@@ -9,7 +9,7 @@ import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.Effect as Effect
 import qualified Parun.Codec.GrantedAbility as GrantedAbility
 import qualified Parun.Codec.ReplacementEffect as ReplacementEffect
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.AttachR as AttachR
@@ -101,7 +101,7 @@ spec s =
       codec = ReplacementEffect.codec Card.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec))
    in Spec.describe s "Parun.Codec.ReplacementEffect" $ do
         Spec.it s "ZoneChangeR (Rest in Peace, Anyones)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             codec
             ( ReplacementEffect.ZoneChangeR
@@ -127,7 +127,7 @@ spec s =
         -- The relation that distinguishes this from the shape above has to survive
         -- the wire too.
         Spec.it s "ZoneChangeR (Leyline of the Void, Opponents)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             codec
             ( ReplacementEffect.ZoneChangeR
@@ -153,14 +153,14 @@ spec s =
         -- CR 614.1c: EntryR's pattern is a bare Filter, and "as this permanent
         -- enters" is Filter.IsSource. AsCopy pins the exception-free rewrite beside it.
         Spec.it s "EntryR (Clone, IsSource + AsCopy)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             codec
             (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.IsSource (EntryRewrite.AsCopy (AsCopy.MkAsCopy (Filter.HasCardType CardType.Creature) Nothing [] False Seq.empty (CopyDomain.InZone Zone.Battlefield) Nothing CopyRecipient.ThisObject True))))
             " {\"type\":\"EntryR\",\"value\":{\"matching\":{\"type\":\"IsSource\"},\"rewrite\":{\"type\":\"AsCopy\",\"value\":{\"eligible\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}}}} "
         -- CR 208.2b: Primal Plasma's ChoiceOf, carrying P/T and keywords.
         Spec.it s "EntryR (Primal Plasma, ChoiceOf)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             codec
             ( ReplacementEffect.EntryR
@@ -177,14 +177,14 @@ spec s =
         -- CR 614.1d / 616.1b: the other-objects form, whose Filter is a real
         -- characteristic predicate rather than an identity test.
         Spec.it s "EntryR (Gather Specimens, an opponent's creature + UnderControlOf You)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             codec
             (ReplacementEffect.EntryR (EntryR.MkEntryR (Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)]) (EntryRewrite.UnderControlOf PlayerRelation.You)))
             " {\"type\":\"EntryR\",\"value\":{\"matching\":{\"type\":\"And\",\"value\":[{\"type\":\"HasCardType\",\"value\":\"Creature\"},{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"Opponent\"}}]},\"rewrite\":{\"type\":\"UnderControlOf\",\"value\":\"You\"}}} "
         -- Pattern and rewrite are both DATA, so both have to survive the trip.
         Spec.it s "DamageR (combat damage, prevented)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             codec
             (ReplacementEffect.DamageR (DamageR.MkDamageR DamagePattern.MkDamagePattern {DamagePattern.whichKind = Just DamageKind.Combat, DamagePattern.whatSource = Filter.And [], DamagePattern.whatRecipient = Nothing, DamagePattern.whoRecipient = Nothing, DamagePattern.whichRecipient = Nothing, DamagePattern.whichSource = Nothing, DamagePattern.boundRecipient = Nothing, DamagePattern.whatAmount = Nothing} DamageRewrite.PreventAll Seq.empty False False))
@@ -192,20 +192,20 @@ spec s =
         -- CR 614.15 / 614.1a: source-scoped, any kind, and a flat instead-amount
         -- rather than a prevention.
         Spec.it s "DamageR (this source's damage, set to a flat amount)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             codec
             (ReplacementEffect.DamageR (DamageR.MkDamageR DamagePattern.MkDamagePattern {DamagePattern.whichKind = Nothing, DamagePattern.whatSource = Filter.IsSource, DamagePattern.whatRecipient = Nothing, DamagePattern.whoRecipient = Nothing, DamagePattern.whichRecipient = Nothing, DamagePattern.whichSource = Nothing, DamagePattern.boundRecipient = Nothing, DamagePattern.whatAmount = Nothing} (DamageRewrite.Scale (Scaling.Exactly (Quantity.Literal 4))) Seq.empty False False))
             " {\"type\":\"DamageR\",\"value\":{\"matching\":{\"whatSource\":{\"type\":\"IsSource\"}},\"rewrite\":{\"type\":\"Scale\",\"value\":{\"type\":\"Exactly\",\"value\":{\"type\":\"Literal\",\"value\":4}}}}} "
         Spec.it s "DamageR (any source's damage, doubled)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             codec
             (ReplacementEffect.DamageR (DamageR.MkDamageR DamagePattern.MkDamagePattern {DamagePattern.whichKind = Nothing, DamagePattern.whatSource = Filter.And [], DamagePattern.whatRecipient = Nothing, DamagePattern.whoRecipient = Nothing, DamagePattern.whichRecipient = Nothing, DamagePattern.whichSource = Nothing, DamagePattern.boundRecipient = Nothing, DamagePattern.whatAmount = Nothing} (DamageRewrite.Scale (Scaling.Multiply 2)) Seq.empty False False))
             " {\"type\":\"DamageR\",\"value\":{\"matching\":{},\"rewrite\":{\"type\":\"Scale\",\"value\":{\"type\":\"Multiply\",\"value\":2}}}} "
         -- CR 614.8: regeneration, which names no subject of its own.
         Spec.it s "DestructionR (regenerate)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             codec
             (ReplacementEffect.DestructionR (DestructionR.MkDestructionR Nothing (DestructionRewrite.Regenerate Seq.Empty)))
@@ -214,7 +214,7 @@ spec s =
         -- pinned whole. Bewitching Leechcraft's printed row is in
         -- Parun.Codec.UntapRSpec.
         Spec.it s "UntapR (a stun counter's replacement)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             codec
             (ReplacementEffect.UntapR (UntapR.MkUntapR Nothing Nothing UntapRewrite.RemoveStunCounter))
@@ -224,7 +224,7 @@ spec s =
         -- whose halves round-trip in Parun.Codec.LifeLossPatternSpec and
         -- Parun.Codec.LifeLossRewriteSpec.
         Spec.it s "LifeLossR (Worship)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             codec
             ( ReplacementEffect.LifeLossR
@@ -239,14 +239,14 @@ spec s =
             " {\"type\":\"LifeLossR\",\"value\":{\"matching\":{\"whose\":{\"type\":\"You\"},\"whichCause\":\"ByDamage\"},\"rewrite\":{\"type\":\"LeaveAtLeast\",\"value\":1}}} "
         -- CR 614.1a / 120.3c: Deification, the CounterLossR producer.
         Spec.it s "CounterLossR (Deification)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             codec
             (ReplacementEffect.CounterLossR (CounterLossR.MkCounterLossR (Filter.HasCardType CardType.Planeswalker) CounterKind.Loyalty 1))
             " {\"type\":\"CounterLossR\",\"value\":{\"onWhat\":{\"type\":\"HasCardType\",\"value\":\"Planeswalker\"},\"whichKind\":{\"type\":\"Loyalty\"},\"leaveAtLeast\":1}} "
         -- CR 614.1a / 119.10: Boon Reflection, the LifeGainR producer.
         Spec.it s "LifeGainR (Boon Reflection)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             codec
             ( ReplacementEffect.LifeGainR
@@ -259,28 +259,28 @@ spec s =
             " {\"type\":\"LifeGainR\",\"value\":{\"whose\":{\"type\":\"You\"},\"rewrite\":{\"type\":\"Scaled\",\"value\":{\"type\":\"Multiply\",\"value\":2}}}} "
         -- CR 614.11 / 121.6: Words of Worship, the GainLife DrawR producer.
         Spec.it s "DrawR (Words of Worship)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             codec
             (ReplacementEffect.DrawR (DrawR.MkDrawR (ControllerRelation.Related PlayerRelation.You) False False Nothing Nothing (DrawRewrite.GainLife 5)))
             " {\"type\":\"DrawR\",\"value\":{\"whose\":{\"type\":\"You\"},\"rewrite\":{\"type\":\"GainLife\",\"value\":5}}} "
         -- CR 121.2a: Alms Collector, the one DrawCountR producer.
         Spec.it s "DrawCountR (Alms Collector)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             codec
             (ReplacementEffect.DrawCountR (DrawCountR.MkDrawCountR (ControllerRelation.Related PlayerRelation.Opponent) 2 DrawCountRewrite.EachDrawOne))
             " {\"type\":\"DrawCountR\",\"value\":{\"whose\":{\"type\":\"Opponent\"},\"atLeast\":2,\"rewrite\":\"EachDrawOne\"}} "
         -- CR 701.17a: Bruvac the Grandiloquent.
         Spec.it s "InstructionR (Bruvac the Grandiloquent)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             codec
             (ReplacementEffect.InstructionR (InstructionR.MkInstructionR PlayerInstruction.MillCards (ControllerRelation.Related PlayerRelation.Opponent) (InstructionRewrite.Scaled (Scaling.Multiply 2))))
             " {\"type\":\"InstructionR\",\"value\":{\"instruction\":\"MillCards\",\"whose\":{\"type\":\"Opponent\"},\"rewrite\":{\"type\":\"Scaled\",\"value\":{\"type\":\"Multiply\",\"value\":2}}}} "
         -- CR 706.6: Pixie Guide.
         Spec.it s "DieRollR (Pixie Guide)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             codec
             (ReplacementEffect.DieRollR (DieRollR.MkDieRollR (ControllerRelation.Related PlayerRelation.You) DieRollRewrite.ExtraIgnoringLowest))
@@ -288,42 +288,42 @@ spec s =
         -- The Unstable FAQ: Steamflogger Boss, its Filter trimmed to the subtype,
         -- with Leader, Super-Genius's instruction and rewrite.
         Spec.it s "PerformerR" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             codec
             (ReplacementEffect.PerformerR (PerformerR.MkPerformerR PlayerInstruction.Connive (Filter.HasSubtype Subtype.Rigger) (InstructionRewrite.PerformFirst PlayerInstruction.DrawCards)))
             " {\"type\":\"PerformerR\",\"value\":{\"instruction\":\"Connive\",\"performer\":{\"type\":\"HasSubtype\",\"value\":\"Rigger\"},\"rewrite\":{\"type\":\"PerformFirst\",\"value\":\"DrawCards\"}}} "
         -- CR 106.12b: Naked Singularity's Plains.
         Spec.it s "ManaR (Naked Singularity)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             codec
             (ReplacementEffect.ManaR (ManaR.MkManaR (Filter.HasSubtype Subtype.Plains) (Just (ManaInstead.OfType (ManaType.Colored Color.Red) ColorWording.Unwritten)) ManaScale.Keeps Nothing ManaProducer.TappedForMana PlayerRelation.AnyPlayer ManaFilter.Any))
             " {\"type\":\"ManaR\",\"value\":{\"matching\":{\"type\":\"HasSubtype\",\"value\":\"Plains\"},\"produces\":{\"type\":\"OfType\",\"value\":{\"manaType\":{\"type\":\"Colored\",\"value\":\"Red\"}}}}} "
         -- CR 701.6a / 614.1a: Guile, its effects left out.
         Spec.it s "CounteringR (Guile)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             codec
             (ReplacementEffect.CounteringR (CounteringR.MkCounteringR (ControllerRelation.Related PlayerRelation.You) Seq.empty))
             " {\"type\":\"CounteringR\",\"value\":{\"whose\":{\"type\":\"You\"},\"instead\":[]}} "
         -- CR 701.31 / 614.1a: Susan Foreman.
         Spec.it s "PlaneswalkR (Susan Foreman)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             codec
             (ReplacementEffect.PlaneswalkR (PlaneswalkR.MkPlaneswalkR (ControllerRelation.Related PlayerRelation.You) Nothing PlaneswalkRewrite.ArrangeTopTwo))
             " {\"type\":\"PlaneswalkR\",\"value\":{\"whose\":{\"type\":\"You\"},\"rewrite\":{\"type\":\"ArrangeTopTwo\"}}} "
         -- CR 701.22a: Eligeth, Crossroads Augur.
         Spec.it s "InstructionR (Eligeth, Crossroads Augur)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             codec
             (ReplacementEffect.InstructionR (InstructionR.MkInstructionR PlayerInstruction.Scry (ControllerRelation.Related PlayerRelation.You) InstructionRewrite.DrawInstead))
             " {\"type\":\"InstructionR\",\"value\":{\"instruction\":\"Scry\",\"whose\":{\"type\":\"You\"},\"rewrite\":{\"type\":\"DrawInstead\"}}} "
         -- A fixed kind, a real filter, and CR 614.16's AddMore.
         Spec.it s "CounterR (Hardened Scales)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             codec
             ( ReplacementEffect.CounterR
@@ -345,7 +345,7 @@ spec s =
         -- matches every permanent. An absent whichKind key is what that Nothing
         -- means.
         Spec.it s "CounterR (Doubling Season, whichKind omitted)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             codec
             ( ReplacementEffect.CounterR
@@ -365,7 +365,7 @@ spec s =
             " {\"type\":\"CounterR\",\"value\":{\"matching\":{\"subject\":{\"type\":\"ByEffect\"},\"whose\":{\"type\":\"You\"},\"onWhat\":{\"type\":\"And\",\"value\":[]}},\"scaling\":{\"type\":\"Multiply\",\"value\":2}}} "
         -- Pattern and scaling are both DATA, so both have to survive the trip.
         Spec.it s "TokenR (Doubling Season, tokens)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             codec
             (ReplacementEffect.TokenR (TokenR.MkTokenR TokenPattern.MkTokenPattern {TokenPattern.creator = ControllerRelation.Related PlayerRelation.AnyPlayer, TokenPattern.whose = ControllerRelation.Related PlayerRelation.You, TokenPattern.whatToken = Filter.And [], TokenPattern.effectsOnly = False, TokenPattern.firstEachTurn = False} (Just (Scaling.Multiply 2)) Nothing False False))
@@ -373,7 +373,7 @@ spec s =
         -- CR 614.1b: the payload is the pattern's keys, and a plain skip's
         -- defaulted `rewrite` key is left off.
         Spec.it s "PhaseR (Eon Hub, symmetric skip)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             codec
             (ReplacementEffect.PhaseR (PhaseR.MkPhaseR PhasePattern.MkPhasePattern {PhasePattern.whichPhase = SkipWindow.PartOfTurn (PhaseSelector.Step (Phase.Beginning BeginningStep.Upkeep)), PhasePattern.whosePhase = ControllerRelation.Related PlayerRelation.AnyPlayer} PhaseRewrite.Skip))
@@ -382,7 +382,7 @@ spec s =
         -- SkipPhase arm produces and no card authors (#437). The codec has to
         -- carry it either way.
         Spec.it s "PhaseR (Fatigue, player-scoped skip)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             codec
             (ReplacementEffect.PhaseR (PhaseR.MkPhaseR PhasePattern.MkPhasePattern {PhasePattern.whichPhase = SkipWindow.PartOfTurn (PhaseSelector.Step (Phase.Beginning BeginningStep.DrawStep)), PhasePattern.whosePhase = ControllerRelation.Among (Set.singleton (PlayerId.MkPlayerId 1))} PhaseRewrite.Skip))
@@ -390,7 +390,7 @@ spec s =
         -- The whole-phase selector, once Resolve has baked the player its resolution
         -- named -- the shape a bare Phase cannot spell (CR 500.1).
         Spec.it s "PhaseR (Stonehorn Dignitary, whole-phase skip)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             codec
             (ReplacementEffect.PhaseR (PhaseR.MkPhaseR PhasePattern.MkPhasePattern {PhasePattern.whichPhase = SkipWindow.PartOfTurn PhaseSelector.CombatPhase, PhasePattern.whosePhase = ControllerRelation.Among (Set.singleton (PlayerId.MkPlayerId 1))} PhaseRewrite.Skip))
@@ -398,7 +398,7 @@ spec s =
         -- CR 614.10b: Time Vault's optional whole-turn skip and its action, the
         -- rewrite beside the pattern's keys.
         Spec.it s "PhaseR (Time Vault, optional skip with an action)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             codec
             (ReplacementEffect.PhaseR (PhaseR.MkPhaseR PhasePattern.MkPhasePattern {PhasePattern.whichPhase = SkipWindow.WholeTurn TurnKind.AnyTurn, PhasePattern.whosePhase = ControllerRelation.Related PlayerRelation.You} (PhaseRewrite.MaySkipFor (Seq.singleton (Effect.Type.Proliferate Nothing)))))
@@ -407,30 +407,30 @@ spec s =
         -- +1/+1 counter on it". Minted by Parun.Engine.Keyword rather than written by a
         -- card, and it round-trips anyway -- every arm of this type does.
         Spec.it s "TurnUpR (megamorph, CR 702.37b)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             codec
             (ReplacementEffect.TurnUpR (TurnUpR.MkTurnUpR Filter.IsSource (Just TurnUpProcedure.Morph) Nothing (TurnUpRewrite.WithCounters (WithCounters.one CounterKind.PlusOnePlusOne (Quantity.Literal 1)))))
             " {\"type\":\"TurnUpR\",\"value\":{\"matching\":{\"type\":\"IsSource\"},\"requiring\":\"Morph\",\"rewrite\":{\"type\":\"WithCounters\",\"value\":[{\"kind\":{\"type\":\"PlusOnePlusOne\"},\"count\":{\"type\":\"Literal\",\"value\":1}}]}}} "
         -- CR 701.3a: Dinosaur Headdress's "as this Equipment becomes attached".
         Spec.it s "AttachR (Dinosaur Headdress)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             codec
             (ReplacementEffect.AttachR (AttachR.MkAttachR Filter.IsSource (AttachRewrite.AsCopy (AsCopy.MkAsCopy (Filter.HasCardType CardType.Creature) Nothing [] False Seq.empty (CopyDomain.InPile ExiledPile.CraftMaterials) Nothing CopyRecipient.ItsHost False))))
             " {\"type\":\"AttachR\",\"value\":{\"matching\":{\"type\":\"IsSource\"},\"rewrite\":{\"type\":\"AsCopy\",\"value\":{\"eligible\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"among\":{\"type\":\"InPile\",\"value\":{\"type\":\"CraftMaterials\"}},\"recipient\":\"ItsHost\",\"optional\":false}}}} "
         -- CR 701.27i: Sephiroth, One-Winged Angel's "as this creature transforms".
         Spec.it s "TransformR (Sephiroth, One-Winged Angel)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             codec
             (ReplacementEffect.TransformR (TransformR.MkTransformR Filter.IsSource (TransformRewrite.RunEffects (Seq.singleton (Effect.Type.Proliferate Nothing)))))
             " {\"type\":\"TransformR\",\"value\":{\"matching\":{\"type\":\"IsSource\"},\"rewrite\":{\"type\":\"RunEffects\",\"value\":[{\"type\":\"Proliferate\"}]}}} "
         -- CR 701.32b: Bow to My Command's "as you set this scheme in motion".
         Spec.it s "SetInMotionR (Bow to My Command)" $
-          Common.assertCodec
+          CommonSpec.assertCodec
             s
             codec
             (ReplacementEffect.SetInMotionR PlayerRelation.Opponent)
             " {\"type\":\"SetInMotionR\",\"value\":\"Opponent\"} "
-        Spec.it s "has a schema" $ Common.assertHasSchema s codec
+        Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

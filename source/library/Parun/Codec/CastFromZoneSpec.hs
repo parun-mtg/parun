@@ -9,6 +9,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CastFromZone as CastFromZone
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastFromZone as CastFromZone
@@ -47,7 +48,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
   -- Yawgmoth's Will's shape: your own graveyard, every card in it.
   Spec.it s "MkCastFromZone, both keys" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastFromZone.codec
       ( CastFromZone.MkCastFromZone
@@ -72,7 +73,7 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
       " {\"from\":{\"zone\":\"Graveyard\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"}},\"matching\":{\"type\":\"And\",\"value\":[]}} "
   -- Sen Triplets' shape: the hand of the player a target slot named.
   Spec.it s "a slot names whose zone" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastFromZone.codec
       ( CastFromZone.MkCastFromZone
@@ -99,7 +100,7 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
   -- turn. The key the two cases above omit, which is what says the default is a
   -- default and not the only value that decodes.
   Spec.it s "a once-each-turn budget" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastFromZone.codec
       ( CastFromZone.MkCastFromZone
@@ -125,7 +126,7 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
   -- Serra Paragon's shape: your own graveyard, once during each of your turns,
   -- a land played or a spell cast.
   Spec.it s "a play verb" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastFromZone.codec
       ( CastFromZone.MkCastFromZone
@@ -151,7 +152,7 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
   -- Shaman's Trance's shape: other players' graveyards, played from as though
   -- they were yours (CR 609.4a).
   Spec.it s "as though yours" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastFromZone.codec
       ( CastFromZone.MkCastFromZone
@@ -176,7 +177,7 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
       " {\"from\":{\"zone\":\"Graveyard\",\"player\":{\"type\":\"Relative\",\"value\":\"AnotherPlayer\"}},\"matching\":{\"type\":\"And\",\"value\":[]},\"verb\":\"Play\",\"asThoughYours\":true} "
   -- Tinybones, Bauble Burglar's rider.
   Spec.it s "a spending rider" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastFromZone.codec
       ( CastFromZone.MkCastFromZone
@@ -202,7 +203,7 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
   -- Dawnhand Dissident's shape: the cards exiled with it, for three counters
   -- removed from among your creatures on top of the spell's other costs.
   Spec.it s "a linked pool and an additional cost" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastFromZone.codec
       ( CastFromZone.MkCastFromZone
@@ -228,7 +229,7 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
   -- Urianger Augurelt's Play Arcanum: cards exiled with the source, played this
   -- turn, and a spell cast this way costs {2} less (CR 601.2f).
   Spec.it s "a reduction" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastFromZone.codec
       ( CastFromZone.MkCastFromZone
@@ -254,7 +255,7 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
   -- Zaffai and the Tempests: once during each of your turns, an instant or
   -- sorcery from your hand without paying its mana cost (CR 118.9).
   Spec.it s "an alternative cost" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastFromZone.codec
       ( CastFromZone.MkCastFromZone
@@ -280,7 +281,7 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
   -- Leonardo, Sewer Samurai: a creature cast this way enters with a finality
   -- counter (CR 614.1d).
   Spec.it s "entry counters" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastFromZone.codec
       ( CastFromZone.MkCastFromZone
@@ -306,7 +307,7 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
   -- Edgar, Master Machinist: an artifact cast this way enters tapped (CR
   -- 614.1d).
   Spec.it s "entering tapped" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastFromZone.codec
       ( CastFromZone.MkCastFromZone
@@ -332,7 +333,7 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
   -- The Tomb of Aclazotz: a creature cast this way enters with a finality
   -- counter and is a Vampire in addition to its other types (CR 205.1b).
   Spec.it s "added creature types" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastFromZone.codec
       ( CastFromZone.MkCastFromZone
@@ -358,7 +359,7 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
   -- Maralen, Fae Ascendant's shape: a mana value compared against a count
   -- read for the permission's source (CR 109.5).
   Spec.it s "a computed bound" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastFromZone.codec
       ( CastFromZone.MkCastFromZone
@@ -384,7 +385,7 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
   -- The Great Work: instant and sorcery spells from any graveyard, each
   -- exiled instead of being put into a graveyard (CR 614.1a).
   Spec.it s "exiled instead" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastFromZone.codec
       ( CastFromZone.MkCastFromZone
@@ -410,7 +411,7 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
   -- The Holodeck: a permanent card from your graveyard or from outside the
   -- game (CR 400.11), once during each of your turns.
   Spec.it s "outside the game" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastFromZone.codec
       ( CastFromZone.MkCastFromZone
@@ -435,7 +436,7 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
       " {\"from\":{\"zone\":\"Graveyard\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"}},\"matching\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"limit\":\"OnceEachOfYourTurns\",\"verb\":\"Play\",\"outsideTheGame\":true} "
   -- Wish: a card you own from outside the game, opening no zone (CR 400.11).
   Spec.it s "outside the game alone" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CastFromZone.codec
       ( CastFromZone.MkCastFromZone
@@ -494,4 +495,4 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
       s
       (Either.isLeft (Codec.decode CastFromZone.codec =<< Common.parse (Text.pack "{\"from\":{\"zone\":\"Library\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"}},\"matching\":{\"type\":\"And\",\"value\":[]},\"pool\":{\"type\":\"TopCard\"}}")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ Common.assertHasSchema s CastFromZone.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CastFromZone.codec

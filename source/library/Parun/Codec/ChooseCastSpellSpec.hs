@@ -5,7 +5,7 @@ module Parun.Codec.ChooseCastSpellSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ChooseCastSpell as ChooseCastSpell
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChooseCastSpell as ChooseCastSpell
@@ -15,7 +15,7 @@ import qualified Parun.Types.SlotName as SlotName
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ChooseCastSpell" $ do
   Spec.it s "MkChooseCastSpell, a sorcery spell (Backdraft)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ChooseCastSpell.codec
       ( ChooseCastSpell.MkChooseCastSpell
@@ -25,4 +25,4 @@ spec s = Spec.describe s "Parun.Codec.ChooseCastSpell" $ do
           }
       )
       " {\"filter\":{\"type\":\"HasCardType\",\"value\":\"Sorcery\"},\"player\":\"caster\",\"spell\":\"sorcery\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s ChooseCastSpell.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ChooseCastSpell.codec

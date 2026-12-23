@@ -5,7 +5,7 @@ module Parun.Codec.PermanentWasSacrificedSpec where
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PermanentWasSacrificed as PermanentWasSacrificed
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CastUnderWay as CastUnderWay
 import qualified Parun.Types.ObjectId as ObjectId
@@ -17,7 +17,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PermanentWasSacrificed" $ do
   -- CR 701.21a.
   Spec.it s "MkPermanentWasSacrificed, both keys" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PermanentWasSacrificed.codec
       ( PermanentWasSacrificed.MkPermanentWasSacrificed
@@ -30,7 +30,7 @@ spec s = Spec.describe s "Parun.Codec.PermanentWasSacrificed" $ do
       " {\"player\":0,\"permanent\":1} "
   -- CR 702.82b.
   Spec.it s "MkPermanentWasSacrificed, devoured" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PermanentWasSacrificed.codec
       ( PermanentWasSacrificed.MkPermanentWasSacrificed
@@ -43,7 +43,7 @@ spec s = Spec.describe s "Parun.Codec.PermanentWasSacrificed" $ do
       " {\"player\":0,\"permanent\":1,\"cause\":\"Devour\"} "
   -- CR 601.2.
   Spec.it s "MkPermanentWasSacrificed, while casting" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       PermanentWasSacrificed.codec
       ( PermanentWasSacrificed.MkPermanentWasSacrificed
@@ -54,4 +54,4 @@ spec s = Spec.describe s "Parun.Codec.PermanentWasSacrificed" $ do
           }
       )
       " {\"player\":0,\"permanent\":1,\"whileCasting\":[{\"player\":0,\"keywords\":[]}]} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s PermanentWasSacrificed.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PermanentWasSacrificed.codec

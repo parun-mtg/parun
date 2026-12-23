@@ -8,6 +8,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Layout as Layout
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Layout as Layout
@@ -15,70 +16,70 @@ import qualified Parun.Types.Layout as Layout
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Layout" $ do
   Spec.it s "Normal" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Layout.codec
       Layout.Normal
       " {\"type\":\"Normal\"} "
   -- CR 709.1.
   Spec.it s "Split" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Layout.codec
       Layout.Split
       " {\"type\":\"Split\"} "
   -- CR 709.5.
   Spec.it s "Room" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Layout.codec
       Layout.Room
       " {\"type\":\"Room\"} "
   -- CR 710.1.
   Spec.it s "Flip" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Layout.codec
       Layout.Flip
       " {\"type\":\"Flip\"} "
   -- CR 716.1.
   Spec.it s "Adventure" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Layout.codec
       Layout.Adventure
       " {\"type\":\"Adventure\"} "
   -- CR 721.1.
   Spec.it s "Omen" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Layout.codec
       Layout.Omen
       " {\"type\":\"Omen\"} "
   -- CR 723.1.
   Spec.it s "Preparation" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Layout.codec
       Layout.Preparation
       " {\"type\":\"Preparation\"} "
   -- CR 712.2.
   Spec.it s "Transforming" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Layout.codec
       Layout.Transforming
       " {\"type\":\"Transforming\"} "
   -- CR 712.3.
   Spec.it s "ModalDoubleFaced" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Layout.codec
       Layout.ModalDoubleFaced
       " {\"type\":\"ModalDoubleFaced\"} "
   -- CR 713.1.
   Spec.it s "Meld" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Layout.codec
       (Layout.Meld (CardName.MkCardName (Text.pack "Graf Rats")))
@@ -100,4 +101,4 @@ spec s = Spec.describe s "Parun.Codec.Layout" $ do
       (Either.isLeft (Common.parse (Text.pack " \"Planar\" ") >>= Codec.decode Layout.codec))
       "expected an unknown layout tag to fail to decode"
   Spec.it s "has a schema" $
-    Common.assertHasSchema s Layout.codec
+    CommonSpec.assertHasSchema s Layout.codec

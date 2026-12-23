@@ -4,398 +4,398 @@ module Parun.Codec.SubtypeSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Subtype as Subtype
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Subtype as Subtype
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Subtype" $ do
   Spec.it s "Mountain" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Mountain
       " \"Mountain\" "
   Spec.it s "Swamp" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Swamp
       " \"Swamp\" "
   Spec.it s "Forest" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Forest
       " \"Forest\" "
   Spec.it s "Island" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Island
       " \"Island\" "
   Spec.it s "Plains" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Plains
       " \"Plains\" "
   Spec.it s "Goblin" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Goblin
       " \"Goblin\" "
   Spec.it s "Warrior" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Warrior
       " \"Warrior\" "
   Spec.it s "Human" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Human
       " \"Human\" "
   Spec.it s "Bird" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Bird
       " \"Bird\" "
   Spec.it s "Ogre" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Ogre
       " \"Ogre\" "
   Spec.it s "Centaur" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Centaur
       " \"Centaur\" "
   Spec.it s "Cat" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Cat
       " \"Cat\" "
   Spec.it s "Dinosaur" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Dinosaur
       " \"Dinosaur\" "
   Spec.it s "Beast" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Beast
       " \"Beast\" "
   Spec.it s "Rat" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Rat
       " \"Rat\" "
   Spec.it s "Elephant" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Elephant
       " \"Elephant\" "
   Spec.it s "Myr" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Myr
       " \"Myr\" "
   Spec.it s "Skeleton" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Skeleton
       " \"Skeleton\" "
   Spec.it s "Wall" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Wall
       " \"Wall\" "
   Spec.it s "Wizard" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Wizard
       " \"Wizard\" "
   Spec.it s "Shapeshifter" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Shapeshifter
       " \"Shapeshifter\" "
   Spec.it s "Lhurgoyf" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Lhurgoyf
       " \"Lhurgoyf\" "
   Spec.it s "Arcane" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Arcane
       " \"Arcane\" "
   Spec.it s "Barbarian" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Barbarian
       " \"Barbarian\" "
   Spec.it s "Zombie" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Zombie
       " \"Zombie\" "
   Spec.it s "Fungus" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Fungus
       " \"Fungus\" "
   Spec.it s "Elemental" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Elemental
       " \"Elemental\" "
   Spec.it s "Rogue" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Rogue
       " \"Rogue\" "
   Spec.it s "Hag" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Hag
       " \"Hag\" "
   Spec.it s "Warlock" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Warlock
       " \"Warlock\" "
   Spec.it s "Soldier" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Soldier
       " \"Soldier\" "
   Spec.it s "Phyrexian" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Phyrexian
       " \"Phyrexian\" "
   Spec.it s "Elf" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Elf
       " \"Elf\" "
   Spec.it s "Nightmare" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Nightmare
       " \"Nightmare\" "
   Spec.it s "Horse" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Horse
       " \"Horse\" "
   Spec.it s "Aura" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Aura
       " \"Aura\" "
   Spec.it s "Equipment" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Equipment
       " \"Equipment\" "
   Spec.it s "Scout" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Scout
       " \"Scout\" "
   Spec.it s "Artificer" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Artificer
       " \"Artificer\" "
   Spec.it s "Troll" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Troll
       " \"Troll\" "
   Spec.it s "Nomad" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Nomad
       " \"Nomad\" "
   Spec.it s "Shaman" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Shaman
       " \"Shaman\" "
   Spec.it s "Demon" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Demon
       " \"Demon\" "
   Spec.it s "Cleric" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Cleric
       " \"Cleric\" "
   Spec.it s "Illusion" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Illusion
       " \"Illusion\" "
   Spec.it s "Spirit" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Spirit
       " \"Spirit\" "
   Spec.it s "Angel" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Angel
       " \"Angel\" "
   Spec.it s "Insect" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Insect
       " \"Insect\" "
   Spec.it s "Berserker" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Berserker
       " \"Berserker\" "
   Spec.it s "Thopter" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Thopter
       " \"Thopter\" "
   Spec.it s "Dragon" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Dragon
       " \"Dragon\" "
   Spec.it s "Unicorn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Unicorn
       " \"Unicorn\" "
   Spec.it s "Curse" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Curse
       " \"Curse\" "
   Spec.it s "Desert" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Desert
       " \"Desert\" "
   Spec.it s "Faerie" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Faerie
       " \"Faerie\" "
   Spec.it s "Rhino" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Rhino
       " \"Rhino\" "
   Spec.it s "Jace" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Jace
       " \"Jace\" "
   Spec.it s "Wraith" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Wraith
       " \"Wraith\" "
   Spec.it s "Golem" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Golem
       " \"Golem\" "
   Spec.it s "Turtle" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Turtle
       " \"Turtle\" "
   Spec.it s "Mongoose" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Mongoose
       " \"Mongoose\" "
   Spec.it s "Frog" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Frog
       " \"Frog\" "
   Spec.it s "Vampire" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Vampire
       " \"Vampire\" "
   Spec.it s "Dryad" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Dryad
       " \"Dryad\" "
   Spec.it s "Knight" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Subtype.codec
       Subtype.Knight
@@ -403,6 +403,6 @@ spec s = Spec.describe s "Parun.Codec.Subtype" $ do
   -- Exhaustive where the literals above are representative: Arm.enum derives
   -- the arm list from the type, so this is what would catch a constructor the
   -- derivation missed or two that encode alike.
-  Spec.it s "round trips every constructor" $ Common.assertEnumCodec s Subtype.codec
+  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s Subtype.codec
   Spec.it s "has a schema" $
-    Common.assertHasSchema s Subtype.codec
+    CommonSpec.assertHasSchema s Subtype.codec

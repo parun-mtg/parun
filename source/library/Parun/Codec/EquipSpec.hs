@@ -8,7 +8,7 @@ import qualified Parun.Codec.Equip as Equip
 import qualified Parun.Codec.EquipTarget as EquipTarget
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostComponent as CostComponent
@@ -30,7 +30,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Equip" $ do
   -- CR 702.6a: plain equip, so quality is Nothing and the target is elided.
   Spec.it s "MkEquip" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Equip.MkEquip
@@ -46,7 +46,7 @@ spec s = Spec.describe s "Parun.Codec.Equip" $ do
   -- CR 107.3c: Bludgeon Brawl's "equip {X} ... where X is that artifact's mana
   -- value".
   Spec.it s "MkEquip with a defined X" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Equip.MkEquip
@@ -61,7 +61,7 @@ spec s = Spec.describe s "Parun.Codec.Equip" $ do
       " {\"cost\":{\"mana\":[{\"type\":\"Variable\"}]},\"definedX\":\"ManaValue\",\"quality\":null} "
   -- CR 702.6c: Dúnedain Blade's "Equip Human {1}".
   Spec.it s "MkEquip with a quality" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Equip.MkEquip
@@ -76,7 +76,7 @@ spec s = Spec.describe s "Parun.Codec.Equip" $ do
       " {\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]},\"quality\":{\"type\":\"HasSubtype\",\"value\":\"Human\"}} "
   -- CR 702.6e: Luxior, Giada's Gift's "Equip planeswalker {1}".
   Spec.it s "MkEquip onto a planeswalker" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Equip.MkEquip
@@ -91,7 +91,7 @@ spec s = Spec.describe s "Parun.Codec.Equip" $ do
       " {\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]},\"quality\":null,\"target\":\"Planeswalker\"} "
   -- CR 602.5b: Leather Armor's "Equip {0}. Activate only once each turn."
   Spec.it s "MkEquip limited each turn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Equip.MkEquip
@@ -104,13 +104,13 @@ spec s = Spec.describe s "Parun.Codec.Equip" $ do
           }
       )
       " {\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":0}]},\"quality\":null,\"timesEachTurn\":1} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec
   -- Arm.enum derives the target's arms from the type, so this is what would
   -- catch two constructors that encode alike.
-  Spec.it s "round trips every target" $ Common.assertEnumCodec s EquipTarget.codec
+  Spec.it s "round trips every target" $ CommonSpec.assertEnumCodec s EquipTarget.codec
   -- CR 602.2b: a choice inside the cost, Bloodthorn Flail's shape.
   Spec.it s "MkEquip with a cost choice" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( Equip.MkEquip

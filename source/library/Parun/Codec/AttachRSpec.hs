@@ -6,6 +6,7 @@ import qualified Data.Sequence as Seq
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AttachR as AttachR
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.AttachR as AttachR
@@ -21,7 +22,7 @@ spec s = Spec.describe s "Parun.Codec.AttachR" $ do
   -- Dinosaur Headdress's "as this Equipment becomes attached to a creature,
   -- choose an exiled creature card used to craft this Equipment".
   Spec.it s "MkAttachR (Dinosaur Headdress)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (AttachR.codec Common.text Common.text)
       ( AttachR.MkAttachR
@@ -30,4 +31,4 @@ spec s = Spec.describe s "Parun.Codec.AttachR" $ do
           }
       )
       " {\"matching\":{\"type\":\"IsSource\"},\"rewrite\":{\"type\":\"AsCopy\",\"value\":{\"eligible\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"among\":{\"type\":\"InPile\",\"value\":{\"type\":\"CraftMaterials\"}},\"recipient\":\"ItsHost\",\"optional\":false}}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s (AttachR.codec Common.text Common.text)
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (AttachR.codec Common.text Common.text)

@@ -6,7 +6,7 @@ import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CounterChange as CounterChange
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CounterChange as CounterChange
 import qualified Parun.Types.CounterKind as CounterKind
@@ -22,7 +22,7 @@ spec s = Spec.describe s "Parun.Codec.CounterChange" $ do
   -- both a Natural and deliberately differ here -- a symmetric fixture would
   -- round-trip a codec that swapped them.
   Spec.it s "MkCounterChange, every key" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CounterChange.codec
       ( CounterChange.MkCounterChange
@@ -38,4 +38,4 @@ spec s = Spec.describe s "Parun.Codec.CounterChange" $ do
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
           <> ",\"controller\":0,\"owner\":0,\"zone\":\"Battlefield\"},\"remover\":2} "
       )
-  Spec.it s "has a schema" $ Common.assertHasSchema s CounterChange.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CounterChange.codec

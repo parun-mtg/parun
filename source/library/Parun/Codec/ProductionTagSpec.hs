@@ -4,7 +4,7 @@ module Parun.Codec.ProductionTagSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ProductionTag as ProductionTag
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ProductionTag as ProductionTag
@@ -14,22 +14,22 @@ import qualified Parun.Types.Supertype as Supertype
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ProductionTag" $ do
   Spec.it s "Supertype" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ProductionTag.codec
       (ProductionTag.Supertype Supertype.Snow)
       " {\"Supertype\":\"Snow\"} "
   Spec.it s "Subtype" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ProductionTag.codec
       (ProductionTag.Subtype Subtype.Cave)
       " {\"Subtype\":\"Cave\"} "
   Spec.it s "CardType" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ProductionTag.codec
       (ProductionTag.CardType CardType.Creature)
       " {\"CardType\":\"Creature\"} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s ProductionTag.codec
+    CommonSpec.assertHasSchema s ProductionTag.codec

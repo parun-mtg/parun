@@ -8,6 +8,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CostReduction as CostReduction
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.CastWindow as CastWindow
@@ -33,7 +34,7 @@ spec s = Spec.describe s "Parun.Codec.CostReduction" $ do
   -- CR 601.2f, as Thrasta, Tempest's Roar costs {3} less for each other spell
   -- cast this turn.
   Spec.it s "MkCostReduction" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CostReduction.codec
       ( CostReduction.MkCostReduction
@@ -56,7 +57,7 @@ spec s = Spec.describe s "Parun.Codec.CostReduction" $ do
   -- CR 601.2f, as Ertai's Scorn costs {U} less if an opponent cast two or more
   -- spells this turn.
   Spec.it s "with a condition" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CostReduction.codec
       ( CostReduction.MkCostReduction
@@ -73,7 +74,7 @@ spec s = Spec.describe s "Parun.Codec.CostReduction" $ do
   -- CR 601.2c / 601.2f, as Bury in Books costs {2} less if it targets an
   -- attacking creature.
   Spec.it s "with a target filter" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CostReduction.codec
       ( CostReduction.MkCostReduction
@@ -89,7 +90,7 @@ spec s = Spec.describe s "Parun.Codec.CostReduction" $ do
       " {\"amount\":[{\"type\":\"Generic\",\"value\":2}],\"perEach\":{\"type\":\"Literal\",\"value\":1},\"whichTargets\":{\"type\":\"IsAttacking\"}} "
   -- CR 601.2f, as Dragon's Prey costs {2} more if it targets a Dragon.
   Spec.it s "costing more" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CostReduction.codec
       ( CostReduction.MkCostReduction
@@ -106,7 +107,7 @@ spec s = Spec.describe s "Parun.Codec.CostReduction" $ do
   -- CR 601.2c / 601.2f, a sentence costing {8} more unless the spell targets a
   -- Dragon, Mavinda, Students' Advocate's shape.
   Spec.it s "unless it targets" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CostReduction.codec
       ( CostReduction.MkCostReduction
@@ -122,7 +123,7 @@ spec s = Spec.describe s "Parun.Codec.CostReduction" $ do
       " {\"amount\":[{\"type\":\"Generic\",\"value\":8}],\"perEach\":{\"type\":\"Literal\",\"value\":1},\"whichTargets\":{\"type\":\"HasSubtype\",\"value\":\"Dragon\"},\"noneTargeted\":true,\"direction\":\"More\"} "
   -- CR 601.2f, as Phyrexian Purge costs 3 life more for each target.
   Spec.it s "adding life" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CostReduction.codec
       ( CostReduction.MkCostReduction
@@ -142,4 +143,4 @@ spec s = Spec.describe s "Parun.Codec.CostReduction" $ do
       s
       (Either.isLeft (Codec.decode CostReduction.codec =<< Common.parse (Text.pack "{\"amount\":[],\"components\":[{\"type\":\"PayLife\",\"value\":{\"type\":\"Fixed\",\"value\":3}}],\"perEach\":{\"type\":\"Literal\",\"value\":1}}")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ Common.assertHasSchema s CostReduction.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CostReduction.codec

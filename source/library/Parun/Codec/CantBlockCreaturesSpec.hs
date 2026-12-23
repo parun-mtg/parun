@@ -4,7 +4,7 @@ module Parun.Codec.CantBlockCreaturesSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CantBlockCreatures as CantBlockCreatures
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.CantBlockCreatures as CantBlockCreatures
@@ -20,7 +20,7 @@ spec s = Spec.describe s "Parun.Codec.CantBlockCreatures" $ do
   -- The two creature-naming keys differ on purpose, so a codec swapping them
   -- fails.
   Spec.it s "MkCantBlockCreatures, unless elided" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CantBlockCreatures.codec
       ( CantBlockCreatures.MkCantBlockCreatures
@@ -31,4 +31,4 @@ spec s = Spec.describe s "Parun.Codec.CantBlockCreatures" $ do
           }
       )
       " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"attackers\":{\"type\":\"Measures\",\"value\":{\"measure\":\"Power\",\"comparison\":\"GreaterThan\",\"operand\":{\"type\":\"OfSource\",\"value\":\"Power\"}}}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s CantBlockCreatures.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CantBlockCreatures.codec

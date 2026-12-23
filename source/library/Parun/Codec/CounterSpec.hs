@@ -5,7 +5,7 @@ module Parun.Codec.CounterSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Counter as Counter
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.CounterDestination as CounterDestination
@@ -22,7 +22,7 @@ spec s = Spec.describe s "Parun.Codec.Counter" $ do
   -- InSlot, and CR 701.6a's count is bound only where a later effect reads it,
   -- so the key is absent here and present below.
   Spec.it s "MkCounter, no bound slot: the key is omitted" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Counter.codec
       (Counter.MkCounter (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) Nothing Nothing Nothing)
@@ -30,7 +30,7 @@ spec s = Spec.describe s "Parun.Codec.Counter" $ do
   -- Swift Silence's "counter all other spells. Draw a card for each spell
   -- countered this way".
   Spec.it s "MkCounter, a swept set and a bound slot" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Counter.codec
       (Counter.MkCounter (ObjectRef.EachSpell (Filter.Not Filter.IsSource)) (Just (SlotName.MkSlotName (Text.pack "countered"))) Nothing Nothing)
@@ -38,7 +38,7 @@ spec s = Spec.describe s "Parun.Codec.Counter" $ do
   -- Green Slime's "if a permanent's ability is countered this way, destroy that
   -- permanent": the countered abilities' sources, bound for the Destroy to name.
   Spec.it s "MkCounter, a targeted ability and its sources bound" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Counter.codec
       (Counter.MkCounter (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "ability"))) Nothing (Just (SlotName.MkSlotName (Text.pack "permanent"))) Nothing)
@@ -46,9 +46,9 @@ spec s = Spec.describe s "Parun.Codec.Counter" $ do
   -- Delay's "exile it ... instead of putting it into its owner's graveyard":
   -- the exiled cards bound for the time counters and the suspend grant.
   Spec.it s "MkCounter, countered into exile with the exiled cards bound" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Counter.codec
       (Counter.MkCounter (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) Nothing Nothing (Just (CounterDestination.MkCounterDestination Zone.Exile (CounteredEnd.Stated LibraryPosition.Bottom) Nothing (Just (SlotName.MkSlotName (Text.pack "delayed"))))))
       " {\"ref\":{\"type\":\"InSlot\",\"value\":\"spell\"},\"instead\":{\"zone\":\"Exile\",\"slot\":\"delayed\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s Counter.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Counter.codec

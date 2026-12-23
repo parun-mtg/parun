@@ -23,6 +23,7 @@ import qualified Parun.Json.String as String
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.JsonSchema.Define as Define
 import qualified Parun.JsonSchema.Validate as Validate
 import qualified Parun.Registry as Registry
@@ -97,7 +98,7 @@ checkFile s root schema path = do
               -- rather than printing both cards whole.
               let encoded = Codec.encode Printing.codec p
               Spec.assertEqWith s (path <> ": re-encoded, then on file") (differences "$" encoded value) []
-              Spec.assertEqWith s path (Common.sortKeys encoded) (Common.sortKeys value)
+              Spec.assertEqWith s path (CommonSpec.sortKeys encoded) (CommonSpec.sortKeys value)
               -- And the other way: the printing's encoding decodes back to it,
               -- straight and through the text it renders to.
               Spec.assertEqWith s (path <> ": round trip") (Codec.decode Printing.codec encoded) (Right p)

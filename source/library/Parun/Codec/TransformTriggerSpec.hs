@@ -4,7 +4,7 @@ module Parun.Codec.TransformTriggerSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TransformTrigger as TransformTrigger
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.Filter as Filter
@@ -14,10 +14,10 @@ import qualified Parun.Types.TransformTrigger as TransformTrigger
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TransformTrigger" $ do
   Spec.it s "writes no key for the defaults" $
-    Common.assertCodec s TransformTrigger.codec TransformTrigger.defaultValue " {} "
+    CommonSpec.assertCodec s TransformTrigger.codec TransformTrigger.defaultValue " {} "
   -- Howlpack Piper's "transforms into Wildsong Howler", its own name.
   Spec.it s "round-trips a Self subject into itself" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TransformTrigger.codec
       TransformTrigger.defaultValue {TransformTrigger.intoItself = True}
@@ -26,9 +26,9 @@ spec s = Spec.describe s "Parun.Codec.TransformTrigger" $ do
   -- keys: intoItself beside a Matching subject is unprinted
   -- (Parun.Types.TransformTrigger), and the case above carries it.
   Spec.it s "round-trips a Matching subject" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       TransformTrigger.codec
       TransformTrigger.defaultValue {TransformTrigger.permanent = ActingPermanent.Matching (Filter.Not (Filter.HasSubtype Subtype.Human))}
       " {\"permanent\":{\"type\":\"Matching\",\"value\":{\"type\":\"Not\",\"value\":{\"type\":\"HasSubtype\",\"value\":\"Human\"}}}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s TransformTrigger.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s TransformTrigger.codec

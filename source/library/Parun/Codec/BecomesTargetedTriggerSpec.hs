@@ -5,7 +5,7 @@ module Parun.Codec.BecomesTargetedTriggerSpec where
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.BecomesTargetedTrigger as BecomesTargetedTrigger
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.Batching as Batching
@@ -25,10 +25,10 @@ import qualified Parun.Types.Zone as Zone
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.BecomesTargetedTrigger" $ do
   Spec.it s "writes no key for the defaults" $
-    Common.assertCodec s BecomesTargetedTrigger.codec BecomesTargetedTrigger.defaultValue " {} "
+    CommonSpec.assertCodec s BecomesTargetedTrigger.codec BecomesTargetedTrigger.defaultValue " {} "
   -- Ward's: only the relation narrowed.
   Spec.it s "round-trips a Self subject with an opponent's relation" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       BecomesTargetedTrigger.codec
       BecomesTargetedTrigger.defaultValue {BecomesTargetedTrigger.relation = PlayerRelation.Opponent}
@@ -38,7 +38,7 @@ spec s = Spec.describe s "Parun.Codec.BecomesTargetedTrigger" $ do
   -- Hunter's stack beside the battlefield, valiant's first time each turn,
   -- Mirror-Shield Hoplite's backup ability, Brine Comber's Aura spell.
   Spec.it s "round-trips every field" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       BecomesTargetedTrigger.codec
       ( BecomesTargetedTrigger.MkBecomesTargetedTrigger
@@ -55,4 +55,4 @@ spec s = Spec.describe s "Parun.Codec.BecomesTargetedTrigger" $ do
           }
       )
       " {\"subject\":{\"type\":\"PlayerOrPermanent\",\"value\":{\"player\":\"You\",\"permanent\":{\"type\":\"Matching\",\"value\":{\"type\":\"And\",\"value\":[{\"type\":\"HasCardType\",\"value\":\"Creature\"},{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}}]}}}},\"relation\":\"Opponent\",\"kinds\":[\"ActivatedAbility\",\"TriggeredAbility\"],\"batching\":\"OneOrMore\",\"zones\":[\"Battlefield\",\"Stack\"],\"frequency\":\"FirstTimeEachTurn\",\"sourceKeyword\":\"Backup\",\"sourceFilter\":{\"type\":\"HasSubtype\",\"value\":\"Aura\"},\"exceptChangedBy\":{\"type\":\"HasSubtype\",\"value\":\"Aura\"},\"chosenOnly\":true} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s BecomesTargetedTrigger.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s BecomesTargetedTrigger.codec

@@ -5,7 +5,7 @@ module Parun.Codec.GuessSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Guess as Guess
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Guess as Guess
 import qualified Parun.Types.GuessSubject as GuessSubject
@@ -17,7 +17,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Guess" $ do
   -- The Toymaker's Trap's "an opponent guesses which number you chose".
   Spec.it s "MkGuess" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Guess.codec
       Guess.MkGuess
@@ -26,4 +26,4 @@ spec s = Spec.describe s "Parun.Codec.Guess" $ do
           Guess.right = SlotName.MkSlotName (Text.pack "right")
         }
       " {\"subject\":{\"type\":\"SecretNumber\",\"value\":{\"least\":1,\"most\":5,\"slot\":\"guessed\"}},\"guesser\":{\"type\":\"InSlot\",\"value\":\"guesser\"},\"right\":\"right\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s Guess.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Guess.codec

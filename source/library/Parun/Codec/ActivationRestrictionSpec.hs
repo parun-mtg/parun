@@ -4,7 +4,7 @@ module Parun.Codec.ActivationRestrictionSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ActivationRestriction as ActivationRestriction
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
 import qualified Parun.Types.Aggregation as Aggregation
@@ -30,7 +30,7 @@ import qualified Parun.Types.Zone as Zone
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ActivationRestriction" $ do
   Spec.it s "SorcerySpeed" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActivationRestriction.codec
       ActivationRestriction.SorcerySpeed
@@ -38,7 +38,7 @@ spec s = Spec.describe s "Parun.Codec.ActivationRestriction" $ do
   -- A stepped window (CR 511.1) beside a phase one (CR 500.1):
   -- Parun.Types.PhaseSelector spans both, so the arm has to carry both.
   Spec.it s "DuringPhase, Desert's end-of-combat rider" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActivationRestriction.codec
       ( ActivationRestriction.DuringPhase
@@ -51,7 +51,7 @@ spec s = Spec.describe s "Parun.Codec.ActivationRestriction" $ do
   -- The arm's second axis: the SAME window under each scope, so a codec that
   -- dropped the scope would collapse this and the previous case into one.
   Spec.it s "DuringPhase, Llanowar Augur's controller's-turn upkeep" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActivationRestriction.codec
       ( ActivationRestriction.DuringPhase
@@ -63,7 +63,7 @@ spec s = Spec.describe s "Parun.Codec.ActivationRestriction" $ do
       " {\"type\":\"DuringPhase\",\"value\":{\"window\":{\"type\":\"Step\",\"value\":{\"type\":\"Beginning\",\"value\":\"Upkeep\"}},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}}}} "
   -- The PhaseSelector's stepless arm: a phase that HAS steps, named whole.
   Spec.it s "DuringPhase, Jade Statue's combat-phase rider" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActivationRestriction.codec
       ( ActivationRestriction.DuringPhase
@@ -78,7 +78,7 @@ spec s = Spec.describe s "Parun.Codec.ActivationRestriction" $ do
   -- turn". Rendered payload-tagged, so a decoder cannot confuse it with the
   -- windowed arm.
   Spec.it s "DuringTurn, Lavinia's opponent's-turn rider" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActivationRestriction.codec
       (ActivationRestriction.DuringTurn (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.Opponent)))
@@ -86,7 +86,7 @@ spec s = Spec.describe s "Parun.Codec.ActivationRestriction" $ do
   -- CR 602.5's second clause, and the arm that made this type a list: Kongming's
   -- Contraptions prints it beside the DuringPhase above.
   Spec.it s "AttackedThisStep" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActivationRestriction.codec
       ActivationRestriction.AttackedThisStep
@@ -94,7 +94,7 @@ spec s = Spec.describe s "Parun.Codec.ActivationRestriction" $ do
   -- Trap Runner's "activate only during combat after blockers are declared"
   -- (CR 506.8b through CR 506.8g).
   Spec.it s "AfterBlockersDeclared" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActivationRestriction.codec
       ActivationRestriction.AfterBlockersDeclared
@@ -102,14 +102,14 @@ spec s = Spec.describe s "Parun.Codec.ActivationRestriction" $ do
   -- Save Point's "activate only during combat before combat damage has been
   -- dealt" (CR 506.8 through CR 506.8g).
   Spec.it s "DuringCombatBefore" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActivationRestriction.codec
       (ActivationRestriction.DuringCombatBefore CombatStep.CombatDamage)
       " {\"type\":\"DuringCombatBefore\",\"value\":\"CombatDamage\"} "
   -- Capricious Sorcerer's "before attackers are declared" (CR 506.8a).
   Spec.it s "BeforeStep" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActivationRestriction.codec
       (ActivationRestriction.BeforeStep (Phase.Combat CombatStep.DeclareAttackers))
@@ -117,7 +117,7 @@ spec s = Spec.describe s "Parun.Codec.ActivationRestriction" $ do
   -- CR 602.5 over a fact about the board rather than a window: Barbarian Ring's
   -- "Activate only if there are seven or more cards in your graveyard".
   Spec.it s "OnlyIf, Barbarian Ring's threshold rider" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActivationRestriction.codec
       ( ActivationRestriction.OnlyIf
@@ -139,7 +139,7 @@ spec s = Spec.describe s "Parun.Codec.ActivationRestriction" $ do
   -- CR 602.5b's counted rider, which CR 702.177a's exhaust rewrites into:
   -- Greenbelt Guardian's "Activate only once".
   Spec.it s "TimesEver" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActivationRestriction.codec
       (ActivationRestriction.TimesEver 1)
@@ -147,29 +147,29 @@ spec s = Spec.describe s "Parun.Codec.ActivationRestriction" $ do
   -- CR 602.5b's own example, the same rider timed per turn: Locust Swarm's
   -- "Activate only once each turn".
   Spec.it s "TimesEachTurn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActivationRestriction.codec
       (ActivationRestriction.TimesEachTurn 1)
       " {\"type\":\"TimesEachTurn\",\"value\":1} "
   -- Goblin Bookie's "Activate only any time it makes sense".
   Spec.it s "DuringThrow" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActivationRestriction.codec
       ActivationRestriction.DuringThrow
       " {\"type\":\"DuringThrow\"} "
   -- Rhystic Cave's "Activate only as an instant".
   Spec.it s "InstantSpeed" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActivationRestriction.codec
       ActivationRestriction.InstantSpeed
       " {\"type\":\"InstantSpeed\"} "
   Spec.it s "SpendOnly" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActivationRestriction.codec
       (ActivationRestriction.SpendOnly ManaSpecification.ChosenColor)
       " {\"type\":\"SpendOnly\",\"value\":{\"type\":\"ChosenColor\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s ActivationRestriction.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ActivationRestriction.codec

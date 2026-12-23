@@ -4,7 +4,7 @@ module Parun.Codec.ExilePlayPermissionSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ExilePlayPermission as ExilePlayPermission
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
 import qualified Parun.Types.Expiry as Expiry
@@ -25,7 +25,7 @@ spec s = Spec.describe s "Parun.Codec.ExilePlayPermission" $ do
   -- reads, so the two arms are written out separately below rather than left to
   -- one case.
   Spec.it s "CR 716.3d's Adventure permission" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ExilePlayPermission.codec
       ExilePlayPermission.MkExilePlayPermission
@@ -51,7 +51,7 @@ spec s = Spec.describe s "Parun.Codec.ExilePlayPermission" $ do
   -- granted permission lasting until end of turn, mana of any type spendable on
   -- it.
   Spec.it s "a granted permission with CR 118.14's rider" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ExilePlayPermission.codec
       ExilePlayPermission.MkExilePlayPermission
@@ -78,7 +78,7 @@ spec s = Spec.describe s "Parun.Codec.ExilePlayPermission" $ do
   -- alternative cost of nothing. The two riders are independent, so this one
   -- carries CR 118.14's default.
   Spec.it s "a granted permission with CR 118.9's waiver" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ExilePlayPermission.codec
       ExilePlayPermission.MkExilePlayPermission
@@ -102,7 +102,7 @@ spec s = Spec.describe s "Parun.Codec.ExilePlayPermission" $ do
       " {\"player\":5,\"source\":6,\"expiry\":{\"type\":\"Never\"},\"spending\":\"AsProduced\",\"alternativeCost\":{\"type\":\"InsteadOfManaCost\",\"value\":[]},\"condition\":null,\"origin\":\"Granted\",\"verb\":\"Play\",\"increase\":0,\"increaseUnless\":null,\"landEnters\":\"Untapped\",\"spellEnters\":\"Untapped\",\"budget\":null,\"keywords\":[],\"resolution\":null,\"matching\":{\"type\":\"And\",\"value\":[]}} "
   -- Lightstall Inquisitor's: CR 601.2f's increase and CR 614.1d's tapped entry.
   Spec.it s "a granted permission with Lightstall Inquisitor's riders" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ExilePlayPermission.codec
       ExilePlayPermission.MkExilePlayPermission
@@ -125,4 +125,4 @@ spec s = Spec.describe s "Parun.Codec.ExilePlayPermission" $ do
         }
       " {\"player\":7,\"source\":8,\"expiry\":{\"type\":\"Never\"},\"spending\":\"AsProduced\",\"alternativeCost\":null,\"condition\":null,\"origin\":\"Granted\",\"verb\":\"Play\",\"increase\":1,\"increaseUnless\":null,\"landEnters\":\"Tapped\",\"spellEnters\":\"Untapped\",\"budget\":null,\"keywords\":[],\"resolution\":9,\"matching\":{\"type\":\"And\",\"value\":[]}} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s ExilePlayPermission.codec
+    CommonSpec.assertHasSchema s ExilePlayPermission.codec

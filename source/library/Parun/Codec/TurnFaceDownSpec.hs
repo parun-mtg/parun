@@ -7,6 +7,7 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TurnFaceDown as TurnFaceDown
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.FaceDownCharacteristics as FaceDownCharacteristics
@@ -20,14 +21,14 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TurnFaceDown" $ do
   -- Backslide: CR 708.2a supplies the list, so the key is omitted.
   Spec.it s "MkTurnFaceDown, no listed characteristics: the key is omitted" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (TurnFaceDown.codec Common.text)
       (TurnFaceDown.MkTurnFaceDown (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) FaceDownCharacteristics.defaultValue)
       " {\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
   -- Cyber Conversion: CR 708.2's listed set, written.
   Spec.it s "MkTurnFaceDown, a listed set: the key is written" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (TurnFaceDown.codec Common.text)
       ( TurnFaceDown.MkTurnFaceDown
@@ -42,4 +43,4 @@ spec s = Spec.describe s "Parun.Codec.TurnFaceDown" $ do
             }
       )
       " {\"characteristics\":{\"typeLine\":{\"subtypes\":[\"Cyberman\"],\"types\":[\"Artifact\",\"Creature\"]}},\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s (TurnFaceDown.codec Common.text)
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (TurnFaceDown.codec Common.text)

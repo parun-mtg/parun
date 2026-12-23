@@ -4,7 +4,7 @@ module Parun.Codec.LifeLossPatternSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.LifeLossPattern as LifeLossPattern
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.LifeLossCause as LifeLossCause
@@ -15,7 +15,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.LifeLossPattern" $ do
   -- Worship: "your life total", "damage that would reduce" it.
   Spec.it s "MkLifeLossPattern" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       LifeLossPattern.codec
       LifeLossPattern.MkLifeLossPattern
@@ -27,7 +27,7 @@ spec s = Spec.describe s "Parun.Codec.LifeLossPattern" $ do
   -- means, and Nothing what one that says nothing about the cause does, so both
   -- keys are omitted.
   Spec.it s "an all-default value omits every optional key" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       LifeLossPattern.codec
       LifeLossPattern.MkLifeLossPattern
@@ -35,4 +35,4 @@ spec s = Spec.describe s "Parun.Codec.LifeLossPattern" $ do
           LifeLossPattern.whichCause = Nothing
         }
       " {} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s LifeLossPattern.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s LifeLossPattern.codec

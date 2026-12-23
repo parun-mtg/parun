@@ -4,7 +4,7 @@ module Parun.Codec.ActiveObjectProhibitionSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ActiveObjectProhibition as ActiveObjectProhibition
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ActiveObjectProhibition as ActiveObjectProhibition
 import qualified Parun.Types.CardType as CardType
@@ -22,7 +22,7 @@ spec s = Spec.describe s "Parun.Codec.ActiveObjectProhibition" $ do
   -- CR 602.5. `source` and the named id are both ObjectIds and differ, so a
   -- swap cannot pass.
   Spec.it s "a permanent whose abilities can't be activated" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActiveObjectProhibition.codec
       ActiveObjectProhibition.MkActiveObjectProhibition
@@ -36,7 +36,7 @@ spec s = Spec.describe s "Parun.Codec.ActiveObjectProhibition" $ do
       " {\"source\":1,\"controller\":4,\"timestamp\":2,\"expiry\":{\"type\":\"AtCleanup\"},\"what\":{\"type\":\"Activate\"},\"affected\":{\"type\":\"Named\",\"value\":3}} "
   -- CR 611.2c: a class, inert until that player's untap step (Exhaustion).
   Spec.it s "a class that doesn't untap during a player's untap step" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActiveObjectProhibition.codec
       ActiveObjectProhibition.MkActiveObjectProhibition
@@ -49,4 +49,4 @@ spec s = Spec.describe s "Parun.Codec.ActiveObjectProhibition" $ do
         }
       " {\"source\":1,\"controller\":4,\"timestamp\":2,\"expiry\":{\"type\":\"DuringUntapStepOf\",\"value\":5},\"what\":{\"type\":\"Untap\",\"value\":\"UntapStep\"},\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s ActiveObjectProhibition.codec
+    CommonSpec.assertHasSchema s ActiveObjectProhibition.codec

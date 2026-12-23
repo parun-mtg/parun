@@ -8,6 +8,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ChooseBetween as ChooseBetween
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 
@@ -17,7 +18,7 @@ spec s = Spec.describe s "Parun.Codec.ChooseBetween" $ do
   -- are a Natural, so the fixture uses different numbers on purpose: only an
   -- asymmetric case catches a codec that swapped the bounds.
   Spec.it s "MkChooseBetween, both keys" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ChooseBetween.codec
       (ChooseBetween.MkChooseBetween 1 2)
@@ -25,7 +26,7 @@ spec s = Spec.describe s "Parun.Codec.ChooseBetween" $ do
   -- The one invariant Parun.Types.ChooseBetween states and this decoder keeps.
   -- Equal bounds are legal; only a minimum ABOVE the maximum is not.
   Spec.it s "accepts equal bounds" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ChooseBetween.codec
       (ChooseBetween.MkChooseBetween 2 2)
@@ -35,4 +36,4 @@ spec s = Spec.describe s "Parun.Codec.ChooseBetween" $ do
       s
       (Either.isLeft (Common.parse (Text.pack " {\"least\":2,\"most\":1} ") >>= Codec.decode ChooseBetween.codec))
       "expected a decode failure"
-  Spec.it s "has a schema" $ Common.assertHasSchema s ChooseBetween.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ChooseBetween.codec

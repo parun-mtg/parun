@@ -9,6 +9,7 @@ import qualified Parun.Codec.CountersFromPermanents as CountersFromPermanents
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CostAmount as CostAmount
@@ -33,7 +34,7 @@ spec s = Spec.describe s "Parun.Codec.CountersFromPermanents" $ do
   -- SINGULAR -- where TapPermanents' `whichPermanents` narrows a set of objects,
   -- this narrows the one permanent they come off.
   Spec.it s "MkCountersFromPermanents" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( CountersFromPermanents.MkCountersFromPermanents
@@ -49,7 +50,7 @@ spec s = Spec.describe s "Parun.Codec.CountersFromPermanents" $ do
   -- creatures: the spread is written only where it is not the one-permanent
   -- default.
   Spec.it s "FromAmong" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( CountersFromPermanents.MkCountersFromPermanents
@@ -63,7 +64,7 @@ spec s = Spec.describe s "Parun.Codec.CountersFromPermanents" $ do
       " {\"count\":{\"type\":\"Fixed\",\"value\":3},\"kind\":{\"type\":\"OfAnyKind\"},\"whichPermanent\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"spread\":\"FromAmong\"} "
   -- Hankyu's "Remove all aim counters".
   Spec.it s "Every" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( CountersFromPermanents.MkCountersFromPermanents
@@ -78,7 +79,7 @@ spec s = Spec.describe s "Parun.Codec.CountersFromPermanents" $ do
   -- Rift Elemental's "a permanent you control or suspended card you own":
   -- exile's cards beside the permanents, written only where there is a partner.
   Spec.it s "partner" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( CountersFromPermanents.MkCountersFromPermanents
@@ -110,4 +111,4 @@ spec s = Spec.describe s "Parun.Codec.CountersFromPermanents" $ do
       s
       (Either.isLeft (Codec.decode codec =<< Common.parse (Text.pack "{\"count\":{\"type\":\"Fixed\",\"value\":3},\"kind\":{\"type\":\"OfKind\",\"value\":{\"type\":\"Stun\"}},\"whichPermanent\":{\"type\":\"IsSource\"},\"spread\":\"FromAmongAtMost\"}")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

@@ -6,7 +6,7 @@ import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ManaSymbol as ManaSymbol
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Hybrid as Hybrid
@@ -17,34 +17,34 @@ import qualified Parun.Types.ManaType as ManaType
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ManaSymbol" $ do
   Spec.it s "Generic" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaSymbol.codec
       (ManaSymbol.Generic 2)
       " {\"type\":\"Generic\",\"value\":2} "
   Spec.it s "OfType" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaSymbol.codec
       (ManaSymbol.OfType (ManaType.Colored Color.Red))
       " {\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Red\"}} "
   -- CR 107.4e's two-halves shape, e.g. {W/U}.
   Spec.it s "Hybrid" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaSymbol.codec
       (ManaSymbol.Hybrid (Hybrid.MkHybrid (ManaType.Colored Color.White) (ManaType.Colored Color.Blue)))
       " {\"type\":\"Hybrid\",\"value\":{\"left\":{\"type\":\"Colored\",\"value\":\"White\"},\"right\":{\"type\":\"Colored\",\"value\":\"Blue\"}}} "
   -- CR 107.4e's {2/B} shape.
   Spec.it s "MonocoloredHybrid" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaSymbol.codec
       (ManaSymbol.MonocoloredHybrid (ManaType.Colored Color.Black))
       " {\"type\":\"MonocoloredHybrid\",\"value\":{\"type\":\"Colored\",\"value\":\"Black\"}} "
   -- CR 107.4f: {G/P}, colored not by a ManaType but by a bare Color.
   Spec.it s "Phyrexian" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaSymbol.codec
       (ManaSymbol.Phyrexian Color.Green)
@@ -53,7 +53,7 @@ spec s = Spec.describe s "Parun.Codec.ManaSymbol" $ do
   -- Sage's, and the discriminating leg is what separates it from the arm above
   -- -- a hybrid Phyrexian symbol and a plain one must not share an encoding.
   Spec.it s "HybridPhyrexian" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaSymbol.codec
       (ManaSymbol.HybridPhyrexian (HybridPhyrexian.MkHybridPhyrexian Color.Green Color.Blue))
@@ -71,22 +71,22 @@ spec s = Spec.describe s "Parun.Codec.ManaSymbol" $ do
       "and the printed order survives the round trip"
   -- CR 107.4h's {S}: nullary, unlike every other payload-carrying arm above.
   Spec.it s "Snow" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaSymbol.codec
       ManaSymbol.Snow
       " {\"type\":\"Snow\"} "
   Spec.it s "Variable" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaSymbol.codec
       ManaSymbol.Variable
       " {\"type\":\"Variable\"} "
   Spec.it s "ConfinedX" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaSymbol.codec
       (ManaSymbol.ConfinedX (Set.fromList [ManaType.Colored Color.Black, ManaType.Colored Color.Red]))
       " {\"type\":\"ConfinedX\",\"value\":[{\"type\":\"Colored\",\"value\":\"Black\"},{\"type\":\"Colored\",\"value\":\"Red\"}]} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s ManaSymbol.codec
+    CommonSpec.assertHasSchema s ManaSymbol.codec

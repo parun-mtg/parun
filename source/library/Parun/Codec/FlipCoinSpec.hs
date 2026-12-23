@@ -5,7 +5,7 @@ module Parun.Codec.FlipCoinSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.FlipCoin as FlipCoin
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CoinReading as CoinReading
 import qualified Parun.Types.FlipCoin as FlipCoin
@@ -21,7 +21,7 @@ spec s = Spec.describe s "Parun.Codec.FlipCoin" $ do
   -- of Rabid Sheep: both defaults elide, so this is the wire form every earlier
   -- card already carries.
   Spec.it s "MkFlipCoin" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       FlipCoin.codec
       FlipCoin.MkFlipCoin
@@ -34,7 +34,7 @@ spec s = Spec.describe s "Parun.Codec.FlipCoin" $ do
         }
       " {\"slot\":\"flip\"} "
   Spec.it s "several coins read for their faces" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       FlipCoin.codec
       FlipCoin.MkFlipCoin
@@ -48,7 +48,7 @@ spec s = Spec.describe s "Parun.Codec.FlipCoin" $ do
       " {\"count\":{\"type\":\"Coins\",\"value\":{\"type\":\"Literal\",\"value\":5}},\"reading\":\"Heads\",\"slot\":\"flip\"} "
   -- Both tallies of one instruction (Mutalith Vortex Beast).
   Spec.it s "a flip read for its wins and its losses" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       FlipCoin.codec
       FlipCoin.MkFlipCoin
@@ -62,7 +62,7 @@ spec s = Spec.describe s "Parun.Codec.FlipCoin" $ do
       " {\"misses\":\"lost\",\"slot\":\"won\"} "
   -- A target opponent's own flip.
   Spec.it s "a flip by a player a slot names" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       FlipCoin.codec
       FlipCoin.MkFlipCoin
@@ -76,7 +76,7 @@ spec s = Spec.describe s "Parun.Codec.FlipCoin" $ do
       " {\"flipper\":{\"type\":\"InSlot\",\"value\":\"target\"},\"misses\":\"theirTails\",\"reading\":\"Heads\",\"slot\":\"theirHeads\"} "
   -- Rakdos, the Showstopper's: one coin for each object a ref names.
   Spec.it s "a coin for each object" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       FlipCoin.codec
       FlipCoin.MkFlipCoin
@@ -88,4 +88,4 @@ spec s = Spec.describe s "Parun.Codec.FlipCoin" $ do
           FlipCoin.each = Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "them")))
         }
       " {\"each\":{\"type\":\"InSlot\",\"value\":\"them\"},\"misses\":\"tails\",\"reading\":\"Heads\",\"slot\":\"heads\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s FlipCoin.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s FlipCoin.codec

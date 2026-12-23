@@ -7,7 +7,7 @@ import qualified Data.Word as Word
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.BecameBlocking as BecameBlocking
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.BecameBlocking as BecameBlocking
 import qualified Parun.Types.BlockProducer as BlockProducer
@@ -22,7 +22,7 @@ spec s = Spec.describe s "Parun.Codec.BecameBlocking" $ do
   -- on purpose: only an asymmetric case catches a codec that had the attacker
   -- blocking the blocker.
   Spec.it s "MkBecameBlocking, both keys" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       BecameBlocking.codec
       ( BecameBlocking.MkBecameBlocking
@@ -38,7 +38,7 @@ spec s = Spec.describe s "Parun.Codec.BecameBlocking" $ do
       (" {\"blocker\":1,\"attacker\":2,\"blockerSnapshot\":" <> snapshotJson 1 <> ",\"attackerSnapshot\":" <> snapshotJson 2 <> "} ")
   -- CR 509.4's producer, the one that writes the key.
   Spec.it s "MkBecameBlocking, put onto the battlefield blocking" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       BecameBlocking.codec
       ( BecameBlocking.MkBecameBlocking
@@ -59,7 +59,7 @@ spec s = Spec.describe s "Parun.Codec.BecameBlocking" $ do
   -- set names an id that is neither of the other two, for the same reason the
   -- first case names two.
   Spec.it s "MkBecameBlocking, put onto the battlefield blocking an already-blocked attacker" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       BecameBlocking.codec
       ( BecameBlocking.MkBecameBlocking
@@ -76,7 +76,7 @@ spec s = Spec.describe s "Parun.Codec.BecameBlocking" $ do
   -- The effect road, whose producer carries the attacker's blockers after the
   -- effect: a fourth id, so a codec reading it into blockersBefore disagrees.
   Spec.it s "MkBecameBlocking, made to block by an effect" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       BecameBlocking.codec
       ( BecameBlocking.MkBecameBlocking
@@ -90,7 +90,7 @@ spec s = Spec.describe s "Parun.Codec.BecameBlocking" $ do
           }
       )
       (" {\"blocker\":1,\"attacker\":2,\"producer\":{\"type\":\"ByEffect\",\"value\":[4]},\"attackerWasBlocked\":true,\"blockersBefore\":[3],\"blockerSnapshot\":" <> snapshotJson 1 <> ",\"attackerSnapshot\":" <> snapshotJson 2 <> "} ")
-  Spec.it s "has a schema" $ Common.assertHasSchema s BecameBlocking.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s BecameBlocking.codec
 
 -- CR 509.3f: each creature as it stood at the block.
 snapshot :: Word.Word64 -> ObjectSnapshot.ObjectSnapshot

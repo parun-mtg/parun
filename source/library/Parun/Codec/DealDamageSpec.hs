@@ -9,6 +9,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.DealDamage as DealDamage
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.DamagePart as DamagePart
 import qualified Parun.Types.DealDamage as DealDamage
@@ -27,7 +28,7 @@ spec s = Spec.describe s "Parun.Codec.DealDamage" $ do
   -- CR 120.1: this much damage to the objects or players the one clause names,
   -- from the resolving object's own source (CR 113.7) when no dealer is written.
   Spec.it s "MkDealDamage, no dealer" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       DealDamage.codec
       ( DealDamage.MkDealDamage
@@ -52,7 +53,7 @@ spec s = Spec.describe s "Parun.Codec.DealDamage" $ do
   -- sentence says them -- over the SEVERAL clauses one instruction may name,
   -- which CR 608.2f deals as one batch, and whose amounts may differ (Char).
   Spec.it s "MkDealDamage, two clauses at different amounts plus every optional key" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       DealDamage.codec
       ( DealDamage.MkDealDamage
@@ -80,7 +81,7 @@ spec s = Spec.describe s "Parun.Codec.DealDamage" $ do
   -- CR 615.12's unpreventable, said of one instruction's damage (Volcano
   -- Hellion).
   Spec.it s "MkDealDamage, unpreventable" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       DealDamage.codec
       ( DealDamage.MkDealDamage
@@ -103,7 +104,7 @@ spec s = Spec.describe s "Parun.Codec.DealDamage" $ do
   -- CR 608.2h's sweep of dealers, each bound under the dealer slot's name
   -- (Judgment of Alexander).
   Spec.it s "MkDealDamage, a sweep of dealers" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       DealDamage.codec
       ( DealDamage.MkDealDamage
@@ -141,4 +142,4 @@ spec s = Spec.describe s "Parun.Codec.DealDamage" $ do
       s
       (Either.isLeft (Codec.decode DealDamage.codec =<< Common.parse (Text.pack "{\"parts\":[],\"excess\":\"ToRecipientController\",\"unpreventable\":true}")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ Common.assertHasSchema s DealDamage.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s DealDamage.codec

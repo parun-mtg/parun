@@ -2,8 +2,9 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 
 -- | The codec's base module: the tagged-object convention, the element-generic
--- combinators, the field combinators, and the spec assertions every per-type
--- module is written in terms of. Encoding and decoding themselves live in
+-- combinators, and the field combinators every per-type module is written in
+-- terms of. The assertions their specs share are in
+-- @Parun.JsonCodec.CommonSpec@, so that no codec imports a spec. Encoding and decoding themselves live in
 -- 'Parun.Json.Value'; this module adapts them to the codec's @Either Text@ error
 -- channel.
 --
@@ -21,13 +22,13 @@
 --
 -- 'Value.object' and 'asObject' trade in 'Pair.Pair' lists so fields can be written
 -- in a readable order rather than an alphabetical one. That order is
--- incidental: JSON objects are unordered, and 'sortKeys' exists to compare two
--- values regardless of it.
+-- incidental: JSON objects are unordered, and
+-- @Parun.JsonCodec.CommonSpec.sortKeys@ exists to compare two values regardless
+-- of it.
 module Parun.JsonCodec.Common where
 
 import Control.Monad ((>=>))
 import qualified Data.Bifunctor as Bifunctor
-import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
@@ -38,7 +39,6 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Typeable as Typeable
 import qualified Data.Word as Word
-import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Decimal as Decimal
 import qualified Parun.Extra.Builder as Builder
@@ -56,8 +56,6 @@ import qualified Parun.JsonSchema.Define as Define
 import qualified Parun.JsonSchema.Name as Name
 import qualified Parun.JsonSchema.Pattern as Pattern
 import qualified Parun.JsonSchema.Schema as Schema
-import qualified Parun.JsonSchema.Validate as Validate
-import qualified Parun.Spec as Spec
 import qualified Parun.Zepto as Zepto
 
 -- Tagged objects -------------------------------------------------------------
@@ -71,24 +69,6 @@ tagged t mv =
 
 nullary :: String -> Value.Value
 nullary t = tagged t Nothing
-
--- Normalization --------------------------------------------------------------
-
--- | Recursively sorts every object's keys, so that two values differing only in
--- key order compare equal. Arrays are deliberately left alone: JSON arrays
--- /are/ ordered, and the codec relies on that. Duplicate keys are not merged;
--- 'List.sortOn' is stable and the extraction helpers take the first match, so
--- the two agree.
-sortKeys :: Value.Value -> Value.Value
-sortKeys value = case value of
-  Value.Array a -> Value.Array . Array.MkArray . fmap sortKeys $ Array.unwrap a
-  Value.Object o ->
-    Value.Object
-      . Object.MkObject
-      . List.sortOn (String.unwrap . Pair.name)
-      . fmap (\p -> Pair.MkPair (Pair.name p) (sortKeys (Pair.value p)))
-      $ Object.unwrap o
-  _ -> value
 
 -- Rendering and parsing ------------------------------------------------------
 
@@ -180,61 +160,6 @@ defaultedField ::
 defaultedField k d f ps = case lookupPair k ps of
   Nothing -> Right d
   Just v -> f v
-
--- Assertions -----------------------------------------------------------------
-
--- | Asserts both directions of a codec against one JSON literal, which is the
--- shape almost every case in a @Parun.Codec.XSpec@ takes.
-assertJsonCodec ::
-  (Stack.HasCallStack, Monad m, Eq a, Show a) =>
-  Spec.Spec m n ->
-  (a -> Value.Value) ->
-  (Value.Value -> Either Text.Text a) ->
-  a ->
-  String ->
-  m ()
-assertJsonCodec s enc dec x j = Stack.withFrozenCallStack $ do
-  assertToJson s enc x j
-  assertFromJson s dec j x
-
-assertFromJson ::
-  (Stack.HasCallStack, Monad m, Eq a, Eq b, Show a, Show b) =>
-  Spec.Spec m n ->
-  (Value.Value -> Either a b) ->
-  String ->
-  b ->
-  m ()
-assertFromJson s f j x = Stack.withFrozenCallStack $ do
-  v <- assertJson s j
-  Spec.assertEq s (f v) (Right x)
-
--- | Compares 'sortKeys'-normalized values, because key order is not a property
--- the codec has. The failure renders both sides as JSON rather than as
--- 'Value.Value', so a mismatch can be pasted back into the literal.
-assertToJson ::
-  (Stack.HasCallStack, Monad m) =>
-  Spec.Spec m n ->
-  (a -> Value.Value) ->
-  a ->
-  String ->
-  m ()
-assertToJson s f x j = Stack.withFrozenCallStack $ do
-  v <- assertJson s j
-  Spec.assertBool
-    s
-    (sortKeys (f x) == sortKeys v)
-    ("encoded " <> Text.unpack (render (f x)) <> " but the literal says " <> j)
-
--- | Goes through 'parse' rather than parsing itself, so a literal with trailing
--- garbage is a test failure instead of silently parsing as its prefix.
-assertJson ::
-  (Stack.HasCallStack, Monad m) =>
-  Spec.Spec m n ->
-  String ->
-  m Value.Value
-assertJson s j = Stack.withFrozenCallStack $ case parse (Text.pack j) of
-  Left e -> Spec.assertFailure s $ "invalid JSON: " <> show j <> ": " <> show e
-  Right v -> pure v
 
 -- Bundles --------------------------------------------------------------------
 --
@@ -602,8 +527,8 @@ naturalKeyPattern =
 --
 -- Total, because 'textMap' takes a total unwrap. A key codec that writes
 -- something other than an integer falls back to the JSON rendering, which
--- cannot match 'naturalKeyPattern', so 'assertMatchesSchema' catches it rather
--- than the wire format quietly changing shape.
+-- cannot match 'naturalKeyPattern', so @CommonSpec.assertMatchesSchema@ catches
+-- it rather than the wire format quietly changing shape.
 naturalKeyText :: Codec.Codec k -> k -> Text.Text
 naturalKeyText c k =
   let value = Codec.encode c k
@@ -623,86 +548,3 @@ naturalKeyText c k =
 -- is rejected, which is what 'textMap''s comment refuses to allow.
 naturalKeyValue :: Codec.Codec k -> Text.Text -> Either Text.Text k
 naturalKeyValue c = parse >=> Codec.decode c
-
--- | A JSON object literal with members appended: @withMembers "{\"a\":1}"
--- "\"b\":2"@ is @{"a":1,"b":2}@. A base that is not an object literal yields
--- text no decoder accepts, so the assertion reading it fails.
-withMembers :: String -> String -> String
-withMembers base members = case List.unsnoc base of
-  Just ("{", '}') -> "{" <> members <> "}"
-  Just (open, '}') -> open <> "," <> members <> "}"
-  _ -> "withMembers: not an object literal: " <> base
-
--- | 'assertJsonCodec' against a bundle rather than a loose pair, plus the
--- assertion only a bundle can make: that the encoder writes what the schema
--- claims. The schema assertion runs FIRST so that nothing ahead of it can
--- absorb a schema defect and report itself instead.
-assertCodec ::
-  (Stack.HasCallStack, Monad m, Eq a, Show a) =>
-  Spec.Spec m n ->
-  Codec.Codec a ->
-  a ->
-  String ->
-  m ()
-assertCodec s c x j = Stack.withFrozenCallStack $ do
-  assertMatchesSchema s c x
-  assertJsonCodec s (Codec.encode c) (Codec.decode c) x j
-
--- | Validates a codec's own encoding of a value against its own schema. This is
--- the pairing 'assertHasSchema' cannot make: a schema that renders is not a
--- schema that describes what the encoder writes.
-assertMatchesSchema ::
-  (Stack.HasCallStack, Applicative m) =>
-  Spec.Spec m n ->
-  Codec.Codec a ->
-  a ->
-  m ()
-assertMatchesSchema s c x =
-  Stack.withFrozenCallStack $
-    Spec.assertEqWith
-      s
-      "schema"
-      (Validate.validate (Define.run (Codec.schema c)) (Codec.encode c x))
-      []
-
--- | Round-trips EVERY constructor of an all-nullary type through its codec, and
--- asserts that no two of them encode alike.
---
--- The exhaustive counterpart to the hand-written literal assertions beside it,
--- which are representative rather than complete -- Parun.Codec.SubtypeSpec covers
--- a fraction of its type. What it pins is the property 'Parun.JsonCodec.Arm.enum'
--- actually rests on: every constructor survives the trip, and the derived tags
--- are distinct. It cannot pin the tag STRINGS without restating 'show', which is
--- what the literal assertions are for.
-assertEnumCodec ::
-  forall m n a.
-  (Stack.HasCallStack, Monad m, Bounded a, Enum a, Eq a, Show a) =>
-  Spec.Spec m n ->
-  Codec.Codec a ->
-  m ()
-assertEnumCodec s c = Stack.withFrozenCallStack $ assertValuesCodec s c ([minBound .. maxBound] :: [a])
-
--- | 'assertEnumCodec' over the given values: for a type with a payload, a
--- hand-written list of them.
-assertValuesCodec :: (Stack.HasCallStack, Monad m, Eq a, Show a) => Spec.Spec m n -> Codec.Codec a -> [a] -> m ()
-assertValuesCodec s c values = Stack.withFrozenCallStack $ do
-  let encoded = fmap (render . Codec.encode c) values
-  Spec.assertEq s (traverse (Codec.decode c . Codec.encode c) values) (Right values)
-  Spec.assertEq s (Foldable.length (Set.fromList encoded)) (Foldable.length encoded)
-
--- | Forces a codec's schema and checks only that it is an object. It asserts
--- nothing about the content, so editing a schema never edits a test -- but a
--- bottom fails here, and a definition that fails to terminate fails on the
--- suite's timeout. 'Define.toValue' applies 'Value.Object' before its list spine
--- is demanded, so pattern-matching the value (as 'asObject' alone does) forces
--- only the outer tag, not the @$defs@ bodies inside it; rendering to text and
--- parsing it back walks the whole tree, which is what actually forces those.
--- What the schema SAYS is checked by 'assertMatchesSchema', against a value the
--- codec encoded.
-assertHasSchema :: (Stack.HasCallStack, Applicative m) => Spec.Spec m n -> Codec.Codec a -> m ()
-assertHasSchema s c =
-  Stack.withFrozenCallStack $
-    Spec.assertBool
-      s
-      (Either.isRight (asObject =<< parse (render (Define.toValue (Define.run (Codec.schema c))))))
-      "expected the schema to be an object"

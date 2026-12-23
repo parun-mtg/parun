@@ -4,7 +4,7 @@ module Parun.Codec.BlockPermissionSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.BlockPermission as BlockPermission
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Aggregation as Aggregation
@@ -31,7 +31,7 @@ spec s = Spec.describe s "Parun.Codec.BlockPermission" $ do
   -- Echo Circlet's shape (CR 301.5f): the equipped creature is the one that may
   -- block one creature more than CR 509.1a allows.
   Spec.it s "MkBlockPermission" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       BlockPermission.codec
       (BlockPermission.MkBlockPermission Affected.Attached (Just (Quantity.Literal 1)) Nothing)
@@ -39,14 +39,14 @@ spec s = Spec.describe s "Parun.Codec.BlockPermission" $ do
   -- Palace Guard's: "any number of creatures", an explicit null rather than an
   -- absent key.
   Spec.it s "an unbounded permission" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       BlockPermission.codec
       (BlockPermission.MkBlockPermission (Affected.Matching Filter.IsSource) Nothing Nothing)
       " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}},\"additional\":null} "
   -- Entourage of Trest's: "as long as you're the monarch" (CR 611.3a, 726.1).
   Spec.it s "a gated permission" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       BlockPermission.codec
       ( BlockPermission.MkBlockPermission
@@ -58,7 +58,7 @@ spec s = Spec.describe s "Parun.Codec.BlockPermission" $ do
   -- Kemba's Legion's: the arity itself is counted (CR 301.5a), so "additional"
   -- holds a whole Quantity rather than a number.
   Spec.it s "a counted permission" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       BlockPermission.codec
       ( BlockPermission.MkBlockPermission
@@ -75,4 +75,4 @@ spec s = Spec.describe s "Parun.Codec.BlockPermission" $ do
           Nothing
       )
       " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}},\"additional\":{\"type\":\"Count\",\"value\":{\"aggregation\":{\"type\":\"Members\"},\"filter\":{\"type\":\"And\",\"value\":[{\"type\":\"HasSubtype\",\"value\":\"Equipment\"},{\"type\":\"IsAttachedTo\",\"value\":{\"type\":\"Source\"}}]},\"scope\":{\"type\":\"InZone\",\"value\":{\"zone\":\"Battlefield\",\"player\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}}}}}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s BlockPermission.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s BlockPermission.codec

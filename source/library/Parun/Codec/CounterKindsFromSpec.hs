@@ -5,7 +5,7 @@ module Parun.Codec.CounterKindsFromSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CounterKindsFrom as CounterKindsFrom
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CounterKindsFrom as CounterKindsFrom
 import qualified Parun.Types.Filter as Filter
@@ -16,16 +16,16 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CounterKindsFrom" $ do
   -- Exotic Pets' "among creatures you control".
   Spec.it s "KindsOn" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CounterKindsFrom.codec
       (CounterKindsFrom.KindsOn (ObjectRef.EachMatching (Filter.And [])))
       " {\"type\":\"KindsOn\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"And\",\"value\":[]}}} "
   -- Aragorn, Company Leader's "those kinds of counters".
   Spec.it s "KindsBound" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CounterKindsFrom.codec
       (CounterKindsFrom.KindsBound (SlotName.MkSlotName (Text.pack "thoseKinds")))
       " {\"type\":\"KindsBound\",\"value\":\"thoseKinds\"} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s CounterKindsFrom.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CounterKindsFrom.codec

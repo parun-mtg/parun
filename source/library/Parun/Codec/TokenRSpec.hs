@@ -11,7 +11,7 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.TokenR as TokenR
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
@@ -35,7 +35,7 @@ spec s = Spec.describe s "Parun.Codec.TokenR" $ do
   let codec = TokenR.codec Card.codec
   -- CR 614.16: Doubling Season doubles the tokens you create.
   Spec.it s "MkTokenR" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( TokenR.MkTokenR
@@ -49,7 +49,7 @@ spec s = Spec.describe s "Parun.Codec.TokenR" $ do
       " {\"matching\":{\"whose\":{\"type\":\"You\"}},\"scaling\":{\"type\":\"Multiply\",\"value\":2}} "
   -- CR 616.1b: Crafty Cutpurse takes the tokens an opponent would have.
   Spec.it s "a change of control" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( TokenR.MkTokenR
@@ -63,7 +63,7 @@ spec s = Spec.describe s "Parun.Codec.TokenR" $ do
       " {\"matching\":{\"whose\":{\"type\":\"Opponent\"}},\"underYourControl\":true} "
   -- CR 614.1a: Queen Allenal of Ruadach appends a token and scales nothing.
   Spec.it s "an append with no scaling" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( TokenR.MkTokenR
@@ -77,7 +77,7 @@ spec s = Spec.describe s "Parun.Codec.TokenR" $ do
       " {\"matching\":{\"whose\":{\"type\":\"You\"},\"whatToken\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"plus\":{\"type\":\"One\",\"value\":{\"faces\":[{\"name\":\"Soldier Token\",\"typeLine\":{\"types\":[\"Creature\"]}}]}}} "
   -- CR 614.1a: Chatterfang, Squirrel General appends one per token created.
   Spec.it s "an append sized by the event" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( TokenR.MkTokenR
@@ -91,7 +91,7 @@ spec s = Spec.describe s "Parun.Codec.TokenR" $ do
       " {\"matching\":{\"whose\":{\"type\":\"You\"}},\"plus\":{\"type\":\"ThatMany\",\"value\":{\"faces\":[{\"name\":\"Soldier Token\",\"typeLine\":{\"types\":[\"Creature\"]}}]}}} "
   -- CR 614.1a: Draconic Visitor swaps the matched tokens for its own.
   Spec.it s "a substitute" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( TokenR.MkTokenR
@@ -105,7 +105,7 @@ spec s = Spec.describe s "Parun.Codec.TokenR" $ do
       " {\"matching\":{\"whose\":{\"type\":\"You\"},\"whatToken\":{\"type\":\"HasCardType\",\"value\":\"Artifact\"}},\"plus\":{\"type\":\"Instead\",\"value\":{\"type\":\"OneOf\",\"value\":[{\"faces\":[{\"name\":\"Soldier Token\",\"typeLine\":{\"types\":[\"Creature\"]}}]}]}}} "
   -- CR 614.1a: Academy Manufactor makes every kind it lists.
   Spec.it s "a substitute of each kind" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( TokenR.MkTokenR
@@ -119,7 +119,7 @@ spec s = Spec.describe s "Parun.Codec.TokenR" $ do
       " {\"matching\":{\"whose\":{\"type\":\"You\"},\"whatToken\":{\"type\":\"HasCardType\",\"value\":\"Artifact\"}},\"plus\":{\"type\":\"Instead\",\"value\":{\"type\":\"EachOf\",\"value\":[{\"faces\":[{\"name\":\"Soldier Token\",\"typeLine\":{\"types\":[\"Creature\"]}}]}]}}} "
   -- CR 614.1a / 707.2: Mirrormind Crown's optional, once-a-turn copies.
   Spec.it s "an optional first-each-turn substitute of copies" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       codec
       ( TokenR.MkTokenR
@@ -131,7 +131,7 @@ spec s = Spec.describe s "Parun.Codec.TokenR" $ do
           }
       )
       " {\"matching\":{\"whose\":{\"type\":\"You\"},\"firstEachTurn\":true},\"plus\":{\"type\":\"InsteadCopies\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"optional\":true} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec
 
 -- A one-face creature token with every other field at the value
 -- Parun.Codec.Face's decoder defaults it to; Parun.Codec.CardSpec's bareFace.

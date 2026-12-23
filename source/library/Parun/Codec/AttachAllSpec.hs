@@ -4,7 +4,7 @@ module Parun.Codec.AttachAllSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AttachAll as AttachAll
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AttachAll as AttachAll
 import qualified Parun.Types.CardType as CardType
@@ -16,7 +16,7 @@ spec s = Spec.describe s "Parun.Codec.AttachAll" $ do
   -- CR 701.3a: the movers are an ObjectRef and the one destination a Filter, so
   -- the two keys carry different kinds and both are required.
   Spec.it s "MkAttachAll, both keys" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AttachAll.codec
       ( AttachAll.MkAttachAll
@@ -25,4 +25,4 @@ spec s = Spec.describe s "Parun.Codec.AttachAll" $ do
           }
       )
       " {\"subjects\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Artifact\"}},\"destination\":{\"type\":\"IsSource\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s AttachAll.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AttachAll.codec

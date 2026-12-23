@@ -4,7 +4,7 @@ module Parun.Codec.LoggedEventSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.LoggedEvent as LoggedEvent
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.EventGroup as EventGroup
@@ -20,7 +20,7 @@ spec s = Spec.describe s "Parun.Codec.LoggedEvent" $ do
   -- not pass: CR 608.2f's groups are what tell one "single event" from the next,
   -- and a log that lost them could not be replayed into the same trigger scan.
   Spec.it s "an event and the group it belongs to" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       LoggedEvent.codec
       LoggedEvent.MkLoggedEvent
@@ -29,4 +29,4 @@ spec s = Spec.describe s "Parun.Codec.LoggedEvent" $ do
         }
       " {\"group\":1,\"event\":{\"type\":\"StepBegan\",\"value\":{\"phase\":{\"type\":\"Ending\",\"value\":\"EndStep\"},\"player\":0}}} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s LoggedEvent.codec
+    CommonSpec.assertHasSchema s LoggedEvent.codec

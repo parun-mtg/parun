@@ -8,7 +8,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Prevention as Prevention
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CandidateId as CandidateId
 import qualified Parun.Types.Effect as Effect
@@ -27,7 +27,7 @@ spec s = Spec.describe s "Parun.Codec.Prevention" $ do
   -- CR 615.13 with no CR 615.5 rider, which is what all but a handful of
   -- preventions look like.
   Spec.it s "a plain prevention" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Prevention.codec
       Prevention.MkPrevention
@@ -47,7 +47,7 @@ spec s = Spec.describe s "Parun.Codec.Prevention" $ do
   -- CR 615.5: the rider rides the prevention rather than the row that fired it,
   -- because a CR 615.7 shield spent to zero is dropped in the same application.
   Spec.it s "a prevention carrying CR 615.5's additional effect" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       Prevention.codec
       Prevention.MkPrevention
@@ -80,4 +80,4 @@ spec s = Spec.describe s "Parun.Codec.Prevention" $ do
           <> ",\"rider\":{\"effects\":[{\"type\":\"Proliferate\"}],\"targets\":{\"target\":[{\"type\":\"ToCreature\",\"value\":7}]},\"controller\":1,\"source\":9}} "
       )
   Spec.it s "has a schema" $
-    Common.assertHasSchema s Prevention.codec
+    CommonSpec.assertHasSchema s Prevention.codec

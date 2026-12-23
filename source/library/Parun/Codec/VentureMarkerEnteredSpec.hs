@@ -4,7 +4,7 @@ module Parun.Codec.VentureMarkerEnteredSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.VentureMarkerEntered as VentureMarkerEntered
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
@@ -16,7 +16,7 @@ spec s = Spec.describe s "Parun.Codec.VentureMarkerEntered" $ do
   -- CR 309.4c. The dungeon's id is carried because a room index alone names
   -- nothing.
   Spec.it s "MkVentureMarkerEntered, every key" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       VentureMarkerEntered.codec
       ( VentureMarkerEntered.MkVentureMarkerEntered
@@ -26,4 +26,4 @@ spec s = Spec.describe s "Parun.Codec.VentureMarkerEntered" $ do
           }
       )
       " {\"player\":0,\"dungeon\":1,\"room\":0} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s VentureMarkerEntered.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s VentureMarkerEntered.codec

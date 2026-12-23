@@ -6,7 +6,7 @@ import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Filter as Filter.Codec
 import qualified Parun.Codec.RuleAbilities as RuleAbilities
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ActivationProhibition as ActivationProhibition
 import qualified Parun.Types.Affected as Affected
@@ -98,6 +98,6 @@ testRuleAbilitiesJson =
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.RuleAbilities" $ do
   Spec.it s "MkRuleAbilities, every one of the sixteen lists populated" $
-    Common.assertCodec s RuleAbilities.codec testRuleAbilities testRuleAbilitiesJson
+    CommonSpec.assertCodec s RuleAbilities.codec testRuleAbilities testRuleAbilitiesJson
   Spec.it s "an empty bundle omits every key" $
-    Common.assertCodec s RuleAbilities.codec mempty " {} "
+    CommonSpec.assertCodec s RuleAbilities.codec mempty " {} "

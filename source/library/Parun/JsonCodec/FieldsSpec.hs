@@ -7,6 +7,7 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Spec as Spec
 
@@ -63,23 +64,23 @@ wrappedCodec =
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.JsonCodec.Fields" $ do
   Spec.it s "writes a required field" $
-    Common.assertCodec s codec MkExample {size = 1, label = Nothing} " {\"size\":1} "
+    CommonSpec.assertCodec s codec MkExample {size = 1, label = Nothing} " {\"size\":1} "
 
   Spec.it s "writes a defaulted field only when it differs" $
-    Common.assertCodec s codec MkExample {size = 1, label = Just 2} " {\"size\":1,\"label\":2} "
+    CommonSpec.assertCodec s codec MkExample {size = 1, label = Just 2} " {\"size\":1,\"label\":2} "
 
   Spec.it s "reads an explicit null as the default" $
-    Common.assertFromJson s (Codec.decode codec) " {\"size\":1,\"label\":null} " MkExample {size = 1, label = Nothing}
+    CommonSpec.assertFromJson s (Codec.decode codec) " {\"size\":1,\"label\":null} " MkExample {size = 1, label = Nothing}
 
   Spec.it s "has a schema" $
-    Common.assertHasSchema s codec
+    CommonSpec.assertHasSchema s codec
 
   Spec.it s "contramap writes a nested record's fields into its parent's object" $
-    Common.assertCodec s wrappedCodec MkWrapped {name = Text.pack "x", inner = MkExample {size = 1, label = Just 2}} " {\"name\":\"x\",\"size\":1,\"label\":2} "
+    CommonSpec.assertCodec s wrappedCodec MkWrapped {name = Text.pack "x", inner = MkExample {size = 1, label = Just 2}} " {\"name\":\"x\",\"size\":1,\"label\":2} "
 
   Spec.describe s "objectWith" $ do
     Spec.it s "round trips a value the check accepts" $
-      Common.assertCodec s codecWith MkExample {size = 1, label = Nothing} " {\"size\":1} "
+      CommonSpec.assertCodec s codecWith MkExample {size = 1, label = Nothing} " {\"size\":1} "
 
     Spec.it s "rejects a value the check rejects" $
       Spec.assertBool

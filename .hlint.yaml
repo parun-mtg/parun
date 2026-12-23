@@ -201,7 +201,6 @@
   - {name: *json_codec, within: *benchmark}
   - {name: *play, within: *benchmark}
   - {name: *registry, within: *benchmark}
-  - {name: *spec, within: *benchmark}
   - {name: *types, within: *benchmark}
   # What browser imports.
   - {name: *engine, within: *browser}
@@ -220,23 +219,18 @@
   - {name: *json, within: *codec}
   - {name: *json_codec, within: *codec}
   - {name: *json_schema, within: *codec}
-  - {name: *spec, within: *codec}
   - {name: *types, within: *codec}
   # What command-line imports.
   - {name: *exceptions, within: *command_line}
   - {name: *extra, within: *command_line}
-  - {name: *spec, within: *command_line}
   - {name: *trustworthy, within: *command_line}
   - {name: *types, within: *command_line}
-  # What decimal imports.
-  - {name: *spec, within: *decimal}
   # What engine imports.
   - {name: *extra, within: *engine}
   - {name: *types, within: *engine}
   # What entropy imports.
   - {name: *exceptions, within: *entropy}
   - {name: *extra, within: *entropy}
-  - {name: *spec, within: *entropy}
   # What executable imports.
   - {name: *benchmark, within: *executable}
   - {name: *codec, within: *executable}
@@ -254,8 +248,6 @@
   - {name: *test, within: *executable}
   - {name: *trustworthy, within: *executable}
   - {name: *types, within: *executable}
-  # What extra imports.
-  - {name: *spec, within: *extra}
   # What interpreter imports.
   - {name: *engine, within: *interpreter}
   - {name: *exceptions, within: *interpreter}
@@ -264,30 +256,25 @@
   # What json imports.
   - {name: *decimal, within: *json}
   - {name: *extra, within: *json}
-  - {name: *spec, within: *json}
   - {name: *zepto, within: *json}
   # What json-codec imports.
   - {name: *decimal, within: *json_codec}
   - {name: *extra, within: *json_codec}
   - {name: *json, within: *json_codec}
   - {name: *json_schema, within: *json_codec}
-  - {name: *spec, within: *json_codec}
   - {name: *zepto, within: *json_codec}
   # What json-pointer imports.
   - {name: *extra, within: *json_pointer}
   - {name: *json, within: *json_pointer}
-  - {name: *spec, within: *json_pointer}
   - {name: *zepto, within: *json_pointer}
   # What json-schema imports.
   - {name: *decimal, within: *json_schema}
   - {name: *extra, within: *json_schema}
   - {name: *json, within: *json_schema}
   - {name: *json_pointer, within: *json_schema}
-  - {name: *spec, within: *json_schema}
   - {name: *uri, within: *json_schema}
   # What oracle imports.
   - {name: *extra, within: *oracle}
-  - {name: *spec, within: *oracle}
   - {name: *types, within: *oracle}
   # What play imports.
   - {name: *codec, within: *play}
@@ -301,7 +288,6 @@
   - {name: *oracle, within: *play}
   - {name: *registry, within: *play}
   - {name: *scenario, within: *play}
-  - {name: *spec, within: *play}
   - {name: *trustworthy, within: *play}
   - {name: *types, within: *play}
   # What registry imports.
@@ -325,8 +311,6 @@
   - {name: *registry, within: *scenario}
   - {name: *trustworthy, within: *scenario}
   - {name: *types, within: *scenario}
-  # What slug imports.
-  - {name: *spec, within: *slug}
   # What test imports.
   - {name: *benchmark, within: *test}
   - {name: *codec, within: *test}
@@ -346,7 +330,6 @@
   - {name: *registry, within: *test}
   - {name: *scenario, within: *test}
   - {name: *slug, within: *test}
-  - {name: *spec, within: *test}
   - {name: *trustworthy, within: *test}
   - {name: *types, within: *test}
   - {name: *uri, within: *test}
@@ -356,7 +339,6 @@
   - {name: *exceptions, within: *types}
   # What uri imports.
   - {name: *extra, within: *uri}
-  - {name: *spec, within: *uri}
   # What web imports.
   - {name: *codec, within: *web}
   - {name: *engine, within: *web}
@@ -368,11 +350,11 @@
   - {name: *play, within: *web}
   - {name: *registry, within: *web}
   - {name: *scenario, within: *web}
-  - {name: *spec, within: *web}
   - {name: *types, within: *web}
   - {name: *uri, within: *web}
-  # What zepto imports.
-  - {name: *spec, within: *zepto}
+  # What imports spec: every layer's specs, the codec specs' aggregators and the
+  #   test suite, never the code under test.
+  - {name: *spec, within: ["**.*Spec", Parun.CodecSpec.**, Parun.Support, Parun.Test.**]}
   # The executables' Main modules.
   - {name: *executable, within: [Main]}
   - {name: *browser, within: [Exports]}

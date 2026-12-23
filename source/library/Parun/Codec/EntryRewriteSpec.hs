@@ -12,7 +12,7 @@ import qualified Parun.Codec.Effect as Effect
 import qualified Parun.Codec.EntryRewrite as EntryRewrite
 import qualified Parun.Codec.GrantedAbility as GrantedAbility
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ActOnPermanents as ActOnPermanents
 import qualified Parun.Types.AsCopy as AsCopy
@@ -66,14 +66,14 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
   -- CR 707.5: Clone becomes a copy as it enters, excepting nothing -- so the
   -- exception list is omitted and only the eligible filter is written.
   Spec.it s "AsCopy (Clone)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.AsCopy (AsCopy.MkAsCopy (Filter.HasCardType CardType.Creature) Nothing [] False Seq.empty (CopyDomain.InZone Zone.Battlefield) Nothing CopyRecipient.ThisObject True))
       " {\"type\":\"AsCopy\",\"value\":{\"eligible\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   -- CR 707.9b / 707.9d: Quicksilver Gargantuan's "except it's 7/7".
   Spec.it s "AsCopy with an exception (Quicksilver Gargantuan)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.AsCopy (AsCopy.MkAsCopy (Filter.HasCardType CardType.Creature) Nothing [CopyClause.MkCopyClause Nothing [CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness 7 7))] Nothing False] False Seq.empty (CopyDomain.InZone Zone.Battlefield) Nothing CopyRecipient.ThisObject True))
@@ -81,7 +81,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
   -- The narrowed set the widening exists for (#1512): Copy Enchantment's "any
   -- enchantment", where Clone's is "any creature".
   Spec.it s "AsCopy with a narrower eligible set (Copy Enchantment)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.AsCopy (AsCopy.MkAsCopy (Filter.HasCardType CardType.Enchantment) Nothing [] False Seq.empty (CopyDomain.InZone Zone.Battlefield) Nothing CopyRecipient.ThisObject True))
@@ -89,7 +89,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
   -- CR 208.2b: two P/T-and-keyword choices, enough to show the keyword union
   -- isn't lost on the wire.
   Spec.it s "ChoiceOf (Primal Plasma)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       ( EntryRewrite.ChoiceOf
@@ -101,7 +101,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
   -- CR 614.1c with CR 705.2: the same two shapes picked by a coin instead of by
   -- a player, keyed by face rather than listed.
   Spec.it s "ChoiceByCoinFlip (Molten Sentry)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       ( EntryRewrite.ChoiceByCoinFlip
@@ -113,14 +113,14 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
       " {\"type\":\"ChoiceByCoinFlip\",\"value\":{\"heads\":{\"power\":5,\"toughness\":2,\"keywords\":[{\"type\":\"Haste\"}]},\"tails\":{\"power\":2,\"toughness\":5,\"keywords\":[{\"type\":\"Defender\"}]}}} "
   -- CR 614.1c: an as-enters choice of a quality.
   Spec.it s "ChooseQuality (Tablet of the Guilds)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.ChooseQuality PlayerRelation.You (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 2 2) ColorlessOption.ColorsOnly Nothing))
       " {\"type\":\"ChooseQuality\",\"value\":{\"quality\":{\"type\":\"Colors\",\"value\":{\"least\":2,\"most\":2}}}} "
   -- CR 614.1c: an as-enters choice made by an opponent.
   Spec.it s "ChooseQuality by an opponent (Callous Oppressor)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.ChooseQuality PlayerRelation.Opponent (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.CreatureType [] Nothing))
@@ -128,7 +128,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
   -- CR 702.155b / 715.3b: read ahead's pair of intrinsic abilities as one
   -- rewrite, payload-free because rule 715.2d reads the bound off the Saga.
   Spec.it s "ReadAhead (Love Song of Night and Day)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       EntryRewrite.ReadAhead
@@ -136,7 +136,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
   -- CR 614.1c / 102.3: an as-enters player choice, narrowed by its relation --
   -- Booby Trap's "choose an opponent".
   Spec.it s "ChoosePlayer (Booby Trap)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.ChoosePlayer PlayerRelation.Opponent)
@@ -145,7 +145,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
   -- which cards' names may be chosen -- Null Chamber's "other than a basic land
   -- card name", which is a supertype and a card type together.
   Spec.it s "ChooseCardNames (Null Chamber)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.ChooseCardNames (Filter.Not (Filter.And [Filter.HasSupertype Supertype.Basic, Filter.HasCardType CardType.Land])))
@@ -153,21 +153,21 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
   -- CR 614.1c / 201.4a: the one-chooser twin, whose restriction Runed Halo
   -- leaves empty.
   Spec.it s "ChooseQuality of a card name (Runed Halo)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.ChooseQuality PlayerRelation.You (ChosenQuality.CardName (Filter.And [])))
       " {\"type\":\"ChooseQuality\",\"value\":{\"quality\":{\"type\":\"CardName\",\"value\":{\"type\":\"And\",\"value\":[]}}}} "
   -- CR 614.1c / 306.5b: a planeswalker's intrinsic entry-with-counters rewrite.
   Spec.it s "WithCounters (planeswalker loyalty)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.WithCounters (WithCounters.one CounterKind.Loyalty (Quantity.Literal 3)))
       " {\"type\":\"WithCounters\",\"value\":[{\"kind\":{\"type\":\"Loyalty\"},\"count\":{\"type\":\"Literal\",\"value\":3}}]} "
   -- CR 614.1c: Boot Nipper's choice of one counter kind from a pool of two.
   Spec.it s "ChoiceOfCounters (Boot Nipper)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.ChoiceOfCounters (ChoiceOfCounters.MkChoiceOfCounters (WithCounters.MkWithCounters (Map.fromList [(CounterKind.Keyword Keyword.Deathtouch, Quantity.Literal 1), (CounterKind.Keyword Keyword.Lifelink, Quantity.Literal 1)])) 1))
@@ -176,7 +176,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
   -- (see #3288). A set of keywords, since "with first strike and trample"
   -- (Cetavolver) is one clause naming two.
   Spec.it s "EntersWith (Faerie Squadron)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.EntersWith (EntersWith.MkEntersWith (Just (WithCounters.one CounterKind.PlusOnePlusOne (Quantity.Literal 2))) (Set.singleton Keyword.Flying) Seq.empty Set.empty))
@@ -185,7 +185,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
   -- halves. Minted from a keyword rather than written by a card, and round-tripped
   -- anyway, because every arm of this type is.
   Spec.it s "Riot (Zhur-Taa Goblin)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       EntryRewrite.Riot
@@ -194,7 +194,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
   -- payload-free for the same reason. Encoded distinctly from Riot, since a
   -- transcript of one must not decode as the other.
   Spec.it s "Unleash (Gore-House Chainwalker)" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       EntryRewrite.Unleash
@@ -205,7 +205,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
   -- distinctly from Unleash, since a transcript of one must not decode as the
   -- other.
   Spec.it s "Sunburst (Suntouched Myr)" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       EntryRewrite.Sunburst
@@ -214,7 +214,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
   -- CR 702.43a / 702.44c: Modular--Sunburst's rewrite, distinct from Sunburst's,
   -- whose counter kind forks on card type.
   Spec.it s "ModularSunburst (Arcbound Wanderer)" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       EntryRewrite.ModularSunburst
@@ -226,7 +226,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
   -- Rule 702.54b's X is the same arm with no number, since the sum it names is
   -- the board's rather than the card's.
   Spec.it s "Bloodthirst (Bloodrage Vampire)" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.Bloodthirst (Just 1))
@@ -235,7 +235,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
       s
       (Codec.encode (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec))) (EntryRewrite.Bloodthirst (Just 1)) /= Codec.encode (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec))) (EntryRewrite.WithCounters (WithCounters.one CounterKind.PlusOnePlusOne (Quantity.Literal 1))))
       "bloodthirst 1 is not an unconditional +1/+1 counter"
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.Bloodthirst Nothing)
@@ -247,7 +247,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
   -- CR 702.104a: tribute's rewrite, whose payload is rule 702.104a's printed N.
   -- Bloodthirst's shape above with no Nothing in it, tribute having no X form.
   Spec.it s "Tribute (Snake of the Golden Grove)" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.Tribute 3)
@@ -261,7 +261,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
   -- 702.150a's "two" is the rule's. Encoded distinctly from Bloodthirst, which
   -- carries the same Natural and means something else entirely.
   Spec.it s "Compleated (Tamiyo, Compleated Sage)" $ do
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.Compleated 1)
@@ -272,27 +272,27 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
       "one Phyrexian symbol paid with life is not bloodthirst 1"
   -- CR 614.1c / 119.4: paying any amount of life as it enters, uncapped.
   Spec.it s "PayAnyLife (Phyrexian Processor)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.PayAnyLife Nothing)
       " {\"type\":\"PayAnyLife\"} "
   -- The cap a printing states, a Quantity.
   Spec.it s "PayAnyLife with a cap" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.PayAnyLife (Just (Quantity.Literal 2)))
       " {\"type\":\"PayAnyLife\",\"value\":{\"type\":\"Literal\",\"value\":2}} "
   -- CR 614.1d: the tap-state rewrite, one bare tag per state.
   Spec.it s "Tapped (Zof Bloodbog)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.EntersTapState TapState.Tapped)
       " {\"type\":\"Tapped\"} "
   Spec.it s "Untapped (Spelunking)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.EntersTapState TapState.Untapped)
@@ -300,13 +300,13 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
   -- CR 723.3a: the enters-prepared rewrite, payload-free because the rule fixes
   -- the designation and CR 723.3c the copy it mints.
   Spec.it s "Prepared (Pompous Battlemage)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       EntryRewrite.Prepared
       " {\"type\":\"Prepared\"} "
   Spec.it s "EntersAttacking (Kira Nerys, Firebrand)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       EntryRewrite.EntersAttacking
@@ -315,7 +315,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
   -- because the rule fixes every half -- which face comes from the card's layout,
   -- and the condition from the game's designation.
   Spec.it s "EntersTransformed (Infestation Expert)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       EntryRewrite.EntersTransformed
@@ -323,7 +323,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
   -- CR 614.1c: the same tap-state rewrite with a price on avoiding it, which is
   -- card text rather than a rule's, so unlike Tapped above it carries a payload.
   Spec.it s "OrTapped (Razorgrass Field)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.OrTapped (OrTapped.MkOrTapped (EntryPrice.PayLife 3) Nothing Nothing))
@@ -331,13 +331,13 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
   -- CR 616.1b: a control rewrite, carrying the recipient's relation to the
   -- source's controller.
   Spec.it s "UnderControlOf (Captive Audience)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.UnderControlOf PlayerRelation.Opponent)
       " {\"type\":\"UnderControlOf\",\"value\":\"Opponent\"} "
   Spec.it s "RevealAnyNumber (Arsenal Thresher)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.RevealAnyNumber (RevealAnyNumber.MkRevealAnyNumber (Filter.HasCardType CardType.Artifact) 1 CoEntering.Revealable))
@@ -347,7 +347,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
   -- "any number of permanents", the empty conjunction -- and the counter kind the
   -- count buys.
   Spec.it s "ActOnPermanents (Shimatsu the Bloodcloaked)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents (Filter.And []) (Just CounterKind.PlusOnePlusOne) (Quantity.Literal 1) (EntryAct.Sacrifice SacrificeCause.Ordinary) EntryExtent.AnyNumber Nothing))
@@ -356,14 +356,14 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
   -- a characteristic-defining ability instead (CR 208.2a), so the second element
   -- is null. Its criterion is the narrowing one -- an untapped Forest (CR 110.5).
   Spec.it s "ActOnPermanents with no counters (Wood Elemental)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents (Filter.And [Filter.HasSubtype Subtype.Forest, Filter.Not Filter.IsTapped]) Nothing (Quantity.Literal 1) (EntryAct.Sacrifice SacrificeCause.Ordinary) EntryExtent.AnyNumber Nothing))
       " {\"type\":\"ActOnPermanents\",\"value\":{\"act\":{\"type\":\"Sacrifice\",\"value\":\"Ordinary\"},\"each\":{\"type\":\"Literal\",\"value\":1},\"filter\":{\"type\":\"And\",\"value\":[{\"type\":\"HasSubtype\",\"value\":\"Forest\"},{\"type\":\"Not\",\"value\":{\"type\":\"IsTapped\"}}]},\"kind\":null}} "
   -- CR 614.1a / 614.12: Heart of Yavimaya's "sacrifice a Forest instead".
   Spec.it s "PayToEnter (Heart of Yavimaya)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.PayToEnter (PayToEnter.MkPayToEnter 1 (Filter.HasSubtype Subtype.Forest) PayToEnterBy.Sacrificing))
@@ -371,7 +371,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
   -- CR 614.1c / 614.14: an as-enters exile, carrying the criterion the exiled
   -- card must match -- Living Lore's "an instant or sorcery card".
   Spec.it s "ExileFromGraveyard (Living Lore)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.ExileFromGraveyard (ExileFromGraveyard.MkExileFromGraveyard {ExileFromGraveyard.filter = Filter.Or [Filter.HasCardType CardType.Instant, Filter.HasCardType CardType.Sorcery], ExileFromGraveyard.players = PlayerScope.Related PlayerRelation.You, ExileFromGraveyard.count = HowMany.one, ExileFromGraveyard.orGraveyard = False, ExileFromGraveyard.kinds = [], ExileFromGraveyard.each = Quantity.Literal 1}))
@@ -380,7 +380,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
   -- must match -- Grifter's Blade's "a creature you control it could be attached
   -- to", CR 701.3a's atom written by the card.
   Spec.it s "EntersAttachedTo (Grifter's Blade)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.EntersAttachedTo (Filter.And [Filter.HasCardType CardType.Creature, Filter.CanHostSubject]))
@@ -389,7 +389,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
   -- four cards". Its "if it was kicked" is NOT here: that clause rides
   -- Parun.Types.PrintedReplacement one level up (CR 611.3a).
   Spec.it s "RunEffects (Monstrous War-Leech)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.RunEffects EntryRun.AsEnters (Seq.fromList [Effect.Type.Mill (Mill.MkMill (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 4) Nothing Nothing)]))
@@ -397,7 +397,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
   -- CR 614.1a: the same effects run after the entry, by the player who put
   -- the permanent there -- Land Equilibrium's "then sacrifices a land".
   Spec.it s "ThenPutterRuns" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.RunEffects EntryRun.ThenByPutter (Seq.fromList [Effect.Type.Mill (Mill.MkMill (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 4) Nothing Nothing)]))
@@ -405,16 +405,16 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
   -- CR 614.1c: one ability's rewrites in printed order, Multiversal Passage's
   -- choice and then its life payment.
   Spec.it s "InOrder (Multiversal Passage)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.InOrder False (EntryRewrite.ChooseQuality PlayerRelation.You (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.BasicLandType [] Nothing) :| [EntryRewrite.OrTapped (OrTapped.MkOrTapped (EntryPrice.PayLife 2) Nothing Nothing)]))
       " {\"type\":\"InOrder\",\"value\":[{\"type\":\"ChooseQuality\",\"value\":{\"quality\":{\"type\":\"Subtype\",\"value\":{\"family\":\"BasicLandType\"}}}},{\"type\":\"OrTapped\",\"value\":{\"price\":{\"type\":\"PayLife\",\"value\":2}}}]} "
   -- CR 614.1c: the same sequence behind one "you may".
   Spec.it s "InOrder, optional (Mariposa Military Base)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.InOrder True (EntryRewrite.EntersTapState TapState.Tapped :| [EntryRewrite.Prepared]))
       " {\"type\":\"MayInOrder\",\"value\":[{\"type\":\"Tapped\"},{\"type\":\"Prepared\"}]} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))

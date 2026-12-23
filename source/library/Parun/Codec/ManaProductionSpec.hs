@@ -5,7 +5,7 @@ module Parun.Codec.ManaProductionSpec where
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ManaProduction as ManaProduction
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
@@ -26,94 +26,94 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ManaProduction" $ do
   Spec.it s "OfType" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaProduction.codec
       (ManaProduction.OfType (ManaType.Colored Color.Green))
       " {\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Green\"}} "
   Spec.it s "OneOf" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaProduction.codec
       (ManaProduction.OneOf (ManaAmong.MkManaAmong (Set.fromList [ManaType.Colored Color.Red, ManaType.Colored Color.Green]) ColorSpread.OneColor))
       " {\"type\":\"OneOf\",\"value\":{\"types\":[{\"type\":\"Colored\",\"value\":\"Red\"},{\"type\":\"Colored\",\"value\":\"Green\"}]}} "
   Spec.it s "AnyColor" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaProduction.codec
       (ManaProduction.AnyColor ColorSpread.OneColor)
       " {\"type\":\"AnyColor\"} "
   Spec.it s "AnyColor in any combination" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaProduction.codec
       (ManaProduction.AnyColor ColorSpread.AnyCombination)
       " {\"type\":\"AnyColor\",\"value\":\"AnyCombination\"} "
   Spec.it s "Chosen" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaProduction.codec
       ManaProduction.Chosen
       " {\"type\":\"Chosen\"} "
   Spec.it s "SnowSymbol" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaProduction.codec
       ManaProduction.SnowSymbol
       " {\"type\":\"SnowSymbol\"} "
   Spec.it s "Noted whole" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaProduction.codec
       (ManaProduction.Noted Nothing)
       " {\"type\":\"Noted\"} "
   Spec.it s "Noted one of a type" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaProduction.codec
       (ManaProduction.Noted (Just ColorSpread.OneColor))
       " {\"type\":\"Noted\",\"value\":\"OneColor\"} "
   Spec.it s "CouldProduce" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaProduction.codec
       (ManaProduction.CouldProduce (CouldProduce.MkCouldProduce (Filter.HasCardType CardType.Land) ManaFilter.Any))
       " {\"type\":\"CouldProduce\",\"value\":{\"among\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"types\":{\"type\":\"Any\"}}} "
   Spec.it s "Pooled" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaProduction.codec
       (ManaProduction.Pooled (ManaCount.MkManaCount (PlayerRef.Relative PlayerRelation.You) ManaFilter.Any))
       " {\"type\":\"Pooled\",\"value\":{\"filter\":{\"type\":\"Any\"},\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
   Spec.it s "ColorAmong" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaProduction.codec
       (ManaProduction.ColorAmong (ColorAmong.MkColorAmong (Filter.HasCardType CardType.Land) (Just ColorSpread.OneColor)))
       " {\"type\":\"ColorAmong\",\"value\":{\"among\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"spread\":\"OneColor\"}} "
   Spec.it s "ManaCostOf" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaProduction.codec
       (ManaProduction.ManaCostOf (ManaCostOf.MkManaCostOf (Filter.HasCardType CardType.Land) CostSymbols.ColoredSymbols))
       " {\"type\":\"ManaCostOf\",\"value\":{\"among\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"symbols\":\"ColoredSymbols\"}} "
   Spec.it s "ProducedByTapped" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaProduction.codec
       ManaProduction.ProducedByTapped
       " {\"type\":\"ProducedByTapped\"} "
   Spec.it s "InCommanderIdentity" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaProduction.codec
       ManaProduction.InCommanderIdentity
       " {\"type\":\"InCommanderIdentity\"} "
   Spec.it s "Circled" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ManaProduction.codec
       ManaProduction.Circled
       " {\"type\":\"Circled\"} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s ManaProduction.codec
+    CommonSpec.assertHasSchema s ManaProduction.codec

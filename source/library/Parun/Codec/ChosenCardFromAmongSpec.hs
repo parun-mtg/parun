@@ -6,7 +6,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ChosenCardFromAmong as ChosenCardFromAmong
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
@@ -28,7 +28,7 @@ spec s = Spec.describe s "Parun.Codec.ChosenCardFromAmong" $ do
   -- slot names the group an earlier clause bound, and the Filter narrows what may
   -- be picked out of it.
   Spec.it s "MkChosenCardFromAmong, the two required keys" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ChosenCardFromAmong.codec
       ( ChosenCardFromAmong.MkChosenCardFromAmong
@@ -49,7 +49,7 @@ spec s = Spec.describe s "Parun.Codec.ChosenCardFromAmong" $ do
   -- Uncovered Clues' "up to two" and Animal Magnetism's opponent: the two keys
   -- the defaults above leave off the wire entirely.
   Spec.it s "MkChosenCardFromAmong, count and chooser" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ChosenCardFromAmong.codec
       ( ChosenCardFromAmong.MkChosenCardFromAmong
@@ -69,7 +69,7 @@ spec s = Spec.describe s "Parun.Codec.ChosenCardFromAmong" $ do
       " {\"slot\":\"revealed\",\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"count\":{\"type\":\"UpTo\",\"value\":{\"type\":\"Literal\",\"value\":2}},\"chooser\":{\"type\":\"InSlot\",\"value\":\"opponent\"}} "
   -- Fact or Fiction: an opponent separates, and you take a pile (CR 700.3).
   Spec.it s "MkChosenCardFromAmong, a pile chooser" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ChosenCardFromAmong.codec
       ( ChosenCardFromAmong.MkChosenCardFromAmong
@@ -90,7 +90,7 @@ spec s = Spec.describe s "Parun.Codec.ChosenCardFromAmong" $ do
   -- Curator of Destinies: you separate into a face-up and a face-down pile, and
   -- an opponent takes one (CR 700.3).
   Spec.it s "MkChosenCardFromAmong, a face-up pile" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ChosenCardFromAmong.codec
       ( ChosenCardFromAmong.MkChosenCardFromAmong
@@ -110,7 +110,7 @@ spec s = Spec.describe s "Parun.Codec.ChosenCardFromAmong" $ do
       " {\"slot\":\"looked\",\"filter\":{\"type\":\"And\",\"value\":[]},\"count\":{\"type\":\"UpTo\"},\"pileChooser\":{\"type\":\"Relative\",\"value\":\"Opponent\"},\"faceUpPile\":true} "
   -- Getaway Barrel's "a random creature card from among them".
   Spec.it s "MkChosenCardFromAmong, at random" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ChosenCardFromAmong.codec
       ( ChosenCardFromAmong.MkChosenCardFromAmong
@@ -131,7 +131,7 @@ spec s = Spec.describe s "Parun.Codec.ChosenCardFromAmong" $ do
   -- Michelangelo's Technique's "up to two creature cards with total mana value
   -- 6 or less".
   Spec.it s "MkChosenCardFromAmong, a total" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ChosenCardFromAmong.codec
       ( ChosenCardFromAmong.MkChosenCardFromAmong
@@ -152,7 +152,7 @@ spec s = Spec.describe s "Parun.Codec.ChosenCardFromAmong" $ do
   -- Sanar, Innovative First-Year's "for each of those colors, you may exile a
   -- card of that color".
   Spec.it s "MkChosenCardFromAmong, a card per color" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ChosenCardFromAmong.codec
       ( ChosenCardFromAmong.MkChosenCardFromAmong
@@ -173,7 +173,7 @@ spec s = Spec.describe s "Parun.Codec.ChosenCardFromAmong" $ do
   -- Rip, Spawn Hunter's "any number of creature and/or Vehicle cards with
   -- different powers from among them".
   Spec.it s "MkChosenCardFromAmong, picks kept apart" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ChosenCardFromAmong.codec
       ( ChosenCardFromAmong.MkChosenCardFromAmong
@@ -194,7 +194,7 @@ spec s = Spec.describe s "Parun.Codec.ChosenCardFromAmong" $ do
   -- Deliver Unto Evil's "an opponent chooses two of them ... put the rest into
   -- your hand".
   Spec.it s "MkChosenCardFromAmong, the rest" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ChosenCardFromAmong.codec
       ( ChosenCardFromAmong.MkChosenCardFromAmong
@@ -212,4 +212,4 @@ spec s = Spec.describe s "Parun.Codec.ChosenCardFromAmong" $ do
           }
       )
       " {\"slot\":\"cards\",\"filter\":{\"type\":\"And\",\"value\":[]},\"count\":{\"type\":\"Exactly\",\"value\":{\"type\":\"Literal\",\"value\":2}},\"chooser\":{\"type\":\"Relative\",\"value\":\"Opponent\"},\"rest\":true} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s ChosenCardFromAmong.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ChosenCardFromAmong.codec

@@ -9,7 +9,7 @@ import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.DestructionRewrite as DestructionRewrite
 import qualified Parun.Codec.Effect as Effect
 import qualified Parun.Codec.GrantedAbility as GrantedAbility
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DestructionRewrite as DestructionRewrite
@@ -22,14 +22,14 @@ import qualified Parun.Types.SlotName as SlotName
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DestructionRewrite" $ do
   Spec.it s "Regenerate" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (DestructionRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (DestructionRewrite.Regenerate Seq.Empty)
       " {\"type\":\"Regenerate\"} "
   -- Debt of Loyalty's rider.
   Spec.it s "Regenerate with a rider" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (DestructionRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (DestructionRewrite.Regenerate (Seq.fromList [Effect.Type.Sacrifice (SacrificeEffect.MkSacrificeEffect (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) Sacrificer.EffectController Nothing Nothing)]))
@@ -38,21 +38,21 @@ spec s = Spec.describe s "Parun.Codec.DestructionRewrite" $ do
   -- never authored on a card, so this codec is the only place its wire form is
   -- pinned.
   Spec.it s "RemoveShieldCounter" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (DestructionRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       DestructionRewrite.RemoveShieldCounter
       " {\"type\":\"RemoveShieldCounter\"} "
   -- CR 702.89a. Engine-minted, so pinned here as the shield counter is.
   Spec.it s "UmbraArmor" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (DestructionRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       DestructionRewrite.UmbraArmor
       " {\"type\":\"UmbraArmor\"} "
   -- Pyramids' bare heal omits the value.
   Spec.it s "Heal without a counter kind" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (DestructionRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (DestructionRewrite.Heal Nothing)
@@ -60,17 +60,17 @@ spec s = Spec.describe s "Parun.Codec.DestructionRewrite" $ do
   -- Dr. McCoy, Surly Surgeon's "remove all +1/+1 counters from it and all damage
   -- already dealt to it is healed".
   Spec.it s "Heal with a counter kind" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (DestructionRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (DestructionRewrite.Heal (Just CounterKind.PlusOnePlusOne))
       " {\"type\":\"Heal\",\"value\":{\"type\":\"PlusOnePlusOne\"}} "
   -- Crackling Emergence's "instead sacrifice this Aura".
   Spec.it s "RunEffects" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       (DestructionRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (DestructionRewrite.RunEffects (Seq.fromList [Effect.Type.Sacrifice (SacrificeEffect.MkSacrificeEffect (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) Sacrificer.EffectController Nothing Nothing)]))
       " {\"type\":\"RunEffects\",\"value\":[{\"type\":\"Sacrifice\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"self\"}}}]} "
   Spec.it s "has a schema" $
-    Common.assertHasSchema s (DestructionRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
+    CommonSpec.assertHasSchema s (DestructionRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))

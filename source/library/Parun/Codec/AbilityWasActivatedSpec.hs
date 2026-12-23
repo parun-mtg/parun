@@ -6,7 +6,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AbilityWasActivated as AbilityWasActivated
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityFacts as AbilityFacts
 import qualified Parun.Types.AbilityKind as AbilityKind
@@ -23,7 +23,7 @@ import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AbilityWasActivated" $ do
   Spec.it s "MkAbilityWasActivated, every key" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AbilityWasActivated.codec
       ( AbilityWasActivated.MkAbilityWasActivated
@@ -39,7 +39,7 @@ spec s = Spec.describe s "Parun.Codec.AbilityWasActivated" $ do
   -- cost with no mana, no activationCost key; an unstamped, unnamed ability, no
   -- keyword or name key.
   Spec.it s "MkAbilityWasActivated, no stack object" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       AbilityWasActivated.codec
       ( AbilityWasActivated.MkAbilityWasActivated
@@ -51,4 +51,4 @@ spec s = Spec.describe s "Parun.Codec.AbilityWasActivated" $ do
           }
       )
       " {\"player\":1,\"source\":3,\"kind\":\"ManaAbility\",\"loyalty\":\"NonLoyaltyAbility\",\"costs\":[\"EveryCost\"]} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s AbilityWasActivated.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AbilityWasActivated.codec

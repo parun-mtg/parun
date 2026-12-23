@@ -8,6 +8,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CounterPattern as CounterPattern
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ControllerRelation as ControllerRelation
@@ -22,7 +23,7 @@ spec s = Spec.describe s "Parun.Codec.CounterPattern" $ do
   -- A fixed kind, a real filter, and CR 614.1's passive subject -- the clause
   -- names neither an effect nor a player.
   Spec.it s "Hardened Scales (a fixed kind, a real filter)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CounterPattern.codec
       CounterPattern.MkCounterPattern
@@ -37,7 +38,7 @@ spec s = Spec.describe s "Parun.Codec.CounterPattern" $ do
   -- whichKind = Nothing means ANY kind, never "no kind", and the trivial filter
   -- matches every permanent. An omitted key is what that Nothing means.
   Spec.it s "Doubling Season (any kind, the trivial filter)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CounterPattern.codec
       CounterPattern.MkCounterPattern
@@ -52,7 +53,7 @@ spec s = Spec.describe s "Parun.Codec.CounterPattern" $ do
   -- CR 109.5: whichKind's Nothing and whose's Related AnyPlayer are both what a pattern
   -- that says nothing means, so only the two required keys survive.
   Spec.it s "an all-default value omits every optional key" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CounterPattern.codec
       CounterPattern.MkCounterPattern
@@ -67,7 +68,7 @@ spec s = Spec.describe s "Parun.Codec.CounterPattern" $ do
   -- CR 122.6: Vorinclex, Monstrous Raider's halving clause -- narrowed by who is
   -- PUTTING the counters, and reaching players as well as permanents.
   Spec.it s "Vorinclex (a putter relation, and players too)" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CounterPattern.codec
       CounterPattern.MkCounterPattern
@@ -87,4 +88,4 @@ spec s = Spec.describe s "Parun.Codec.CounterPattern" $ do
       s
       (Either.isLeft (Codec.decode CounterPattern.codec =<< Common.parse (Text.pack " {\"onWhat\":{\"type\":\"And\",\"value\":[]}} ")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ Common.assertHasSchema s CounterPattern.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CounterPattern.codec

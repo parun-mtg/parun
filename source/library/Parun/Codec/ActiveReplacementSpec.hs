@@ -8,7 +8,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ActiveReplacement as ActiveReplacement
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActiveReplacement as ActiveReplacement
@@ -72,7 +72,7 @@ spec s = Spec.describe s "Parun.Codec.ActiveReplacement" $ do
   -- rider, and no CR 603.7c slot snapshot. `origin` is Other, which is CR
   -- 614.15's "other replacement effects".
   Spec.it s "a bare floating row" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActiveReplacement.codec
       ActiveReplacement.MkActiveReplacement
@@ -101,7 +101,7 @@ spec s = Spec.describe s "Parun.Codec.ActiveReplacement" $ do
   -- two recipients, an object and a player, so an encoder writing only one is
   -- caught.
   Spec.it s "a row carrying a clause, a rider and a slot snapshot" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       ActiveReplacement.codec
       ActiveReplacement.MkActiveReplacement
@@ -141,4 +141,4 @@ spec s = Spec.describe s "Parun.Codec.ActiveReplacement" $ do
           <> ",\"slots\":{\"that spell\":[{\"type\":\"ToPlayer\",\"value\":9},{\"type\":\"ToObject\",\"value\":8}]},\"choices\":{\"colors\":[\"White\"]}} "
       )
   Spec.it s "has a schema" $
-    Common.assertHasSchema s ActiveReplacement.codec
+    CommonSpec.assertHasSchema s ActiveReplacement.codec

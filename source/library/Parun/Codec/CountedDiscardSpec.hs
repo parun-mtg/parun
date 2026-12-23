@@ -5,7 +5,7 @@ module Parun.Codec.CountedDiscardSpec where
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CountedDiscard as CountedDiscard
-import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CountedDiscard as CountedDiscard
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -18,7 +18,7 @@ spec s = Spec.describe s "Parun.Codec.CountedDiscard" $ do
   -- The bound slot is ELIDED when absent, so this is byte-identical to what the
   -- two-field record wrote before the slot existed.
   Spec.it s "MkCountedDiscard, both keys" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CountedDiscard.codec
       ( CountedDiscard.MkCountedDiscard
@@ -30,7 +30,7 @@ spec s = Spec.describe s "Parun.Codec.CountedDiscard" $ do
       )
       " {\"player\":{\"type\":\"InSlot\",\"value\":\"player\"},\"quantity\":{\"type\":\"Literal\",\"value\":1}} "
   Spec.it s "MkCountedDiscard, with the discarded slot" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CountedDiscard.codec
       ( CountedDiscard.MkCountedDiscard
@@ -42,7 +42,7 @@ spec s = Spec.describe s "Parun.Codec.CountedDiscard" $ do
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"Opponent\"},\"quantity\":{\"type\":\"Literal\",\"value\":1},\"discarded\":\"discarded\"} "
   Spec.it s "MkCountedDiscard, revealed" $
-    Common.assertCodec
+    CommonSpec.assertCodec
       s
       CountedDiscard.codec
       ( CountedDiscard.MkCountedDiscard
@@ -53,4 +53,4 @@ spec s = Spec.describe s "Parun.Codec.CountedDiscard" $ do
           }
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"},\"quantity\":{\"type\":\"Literal\",\"value\":1},\"revealed\":true} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s CountedDiscard.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CountedDiscard.codec
