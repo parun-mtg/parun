@@ -861,15 +861,16 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- only the types noted for the copied ability
         -- (docs/decisions/a-type-noted-for-an-earlier-copy-of-volos-journal-is-not-counted.md).
         Quantity.ChosenSubtypes -> fmap (\oid -> maybe 0 (toInteger . Foldable.length) (Game.choiceWithLastKnown Chosen.Subtype (Count.readerAcquisition context oid gs) oid gs)) mOid
-        -- CR 607.2e: the source's note, Nothing where none was noted (CR
-        -- 607.5a), which a comparison reads as False and a life gain as none.
-        Quantity.NotedNumber NoteReading.Latest -> case Filter.source context >>= (\x -> Map.lookup x (GameState.notes gs)) of
+        -- CR 607.2e: what the reader's own pair noted (CR 607.5), Nothing where
+        -- it noted nothing (CR 607.5a), which a comparison reads as False and a
+        -- life gain as none.
+        Quantity.NotedNumber NoteReading.Latest -> case Filter.source context >>= (\x -> Game.noteUnder (Count.readerAcquisition context x gs) x gs) of
           Just (Noted.NotedNumber n) -> Just n
           _ -> Nothing
         -- CR 607.1 / 109.5: the running total for the one player named, so a
         -- new controller reads none of what the old one lost (Soulgorger
         -- Orgg).
-        Quantity.NotedNumber (NoteReading.TotalFor ref) -> case (playersOf ref, Filter.source context >>= (\x -> Map.lookup x (GameState.notes gs))) of
+        Quantity.NotedNumber (NoteReading.TotalFor ref) -> case (playersOf ref, Filter.source context >>= (\x -> Game.noteUnder (Count.readerAcquisition context x gs) x gs)) of
           (Just [pid], Just (Noted.NotedTally tally)) -> Map.lookup pid tally
           _ -> Nothing
         -- CR 607.2e / 607.5: only what the ability the source has now noted,

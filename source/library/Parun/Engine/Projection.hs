@@ -2151,6 +2151,13 @@ sourceContext :: GameState.GameState -> Maybe PlayerId.PlayerId -> ObjectId.Obje
 sourceContext gs perspective source =
   framedBy source gs (Filter.contextIn gs perspective (Just source))
 
+-- sourceContext as the ability of `source` named `reader` reads it: that name
+-- (Filter.reader) and the choices, exiles and notes of the acquisition it came
+-- with (CR 607.5, Game.acquisitionFor).
+sourceContextFor :: Maybe AbilityName.AbilityName -> GameState.GameState -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Context
+sourceContextFor reader gs perspective source =
+  (framedWith (SourceContext.choicesOf (Game.acquisitionFor reader source gs) source gs) source gs (Filter.contextIn gs perspective (Just source))) {Filter.reader = reader}
+
 -- SourceContext.framedBy through the projection plus withCharacteristicsOf:
 -- every source-derived field.
 framedBy :: ObjectId.ObjectId -> GameState.GameState -> Filter.Context -> Filter.Context

@@ -3121,7 +3121,7 @@ xValue reader pid oid gs = xValueIn (xContext reader pid oid gs) oid gs
 
 -- xValue's context: `oid` as the ability named `reader` reads it.
 xContext :: Maybe AbilityName.AbilityName -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Filter.Context
-xContext reader pid oid gs = (Projection.sourceContext gs (Just pid) oid) {Filter.reader = reader}
+xContext reader pid oid gs = Projection.sourceContextFor reader gs (Just pid) oid
 
 xValueIn :: Filter.Context -> ObjectId.ObjectId -> GameState.GameState -> Quantity.Type.Quantity -> Natural.Type.Natural
 xValueIn context oid gs quantity =

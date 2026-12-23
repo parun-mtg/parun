@@ -595,7 +595,7 @@ addMana resolving source controller legal (ManaAddition.MkManaAddition ref produ
             ManaUnit.restrictions = Set.fromList (Maybe.maybeToList restriction),
             ManaUnit.rider = rider,
             ManaUnit.spendTrigger = Production.spendTriggerOf (Slots.resolvingAbilityName resolving gs0) controller source gs0 =<< whenSpent,
-            ManaUnit.sourceChoices = Production.sourceChoicesOf source gs0,
+            ManaUnit.sourceChoices = Production.sourceChoicesOf (Game.readingAcquisition resolving source gs0 source) source gs0,
             ManaUnit.sourceLastExiled = Production.lastExiledWith (Slots.resolvingAbilityName resolving gs0) (Game.readingAcquisition resolving source gs0 source) source gs0,
             ManaUnit.producer = Production.producerOf sourceHere source gs0,
             ManaUnit.undecided = False
@@ -1488,8 +1488,9 @@ exileHandThenDraw settle controller = do
   -- reflexive after it.
   Monad.when (Foldable.length got < Foldable.length handIds) Common.fallShort
 
--- CR 607.2e: a note filed against the SOURCE, whose linked ability reads it
--- back. ManaSpent's is the ACTIVATION's CR 602.2b payment, recorded on the
+-- CR 607.2e: a note filed against the SOURCE, under the acquisition the noting
+-- ability came with (CR 607.5), whose linked ability reads it back.
+-- ManaSpent's is the ACTIVATION's CR 602.2b payment, recorded on the
 -- ability object as Object.manaSpent (ManaProduction.Noted); Ice Cauldron's
 -- ruling counts the mana spent and not X, so a cost reduction changes nothing.
 -- Number's is its quantity evaluated now (Quantity.NotedNumber): Sigarda's
@@ -1500,6 +1501,7 @@ exileHandThenDraw settle controller = do
 -- undetermined number notes nothing, leaving the earlier note.
 noteFor :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> NoteKind.NoteKind -> Game.Type.Game ()
 noteFor resolving source controller legal kind = do
+  acquisition <- State.gets (\gs -> Game.readingAcquisition resolving source gs source)
   let viewOf = Slots.effectViewOf resolving source legal
       contextOf gs = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
   noted <- case kind of
@@ -1511,13 +1513,13 @@ noteFor resolving source controller legal kind = do
       pure (Noted.NotedNumber <$> Quantity.evaluateFor (viewOf gs) (contextOf gs) gs resolving source quantity)
     NoteKind.Number quantity (Just ref) -> do
       gs <- State.get
-      let earlier = case Map.lookup source (GameState.notes gs) of
+      let earlier = case Game.noteUnder acquisition source gs of
             Just (Noted.NotedTally tally) -> tally
             _ -> Map.empty
           numberFor pid = (,) pid <$> Common.evaluateForRecipient (viewOf gs) (contextOf gs) gs resolving source pid quantity
           numbers = Map.fromList (Maybe.mapMaybe numberFor (Slots.playerRefPlayers legal resolving source controller gs ref))
       pure (if Map.null numbers then Nothing else Just (Noted.NotedTally (Map.unionWith (+) earlier numbers)))
-  Foldable.for_ noted $ \value -> State.modify' (\gs -> gs {GameState.notes = Map.insert source value (GameState.notes gs)})
+  Foldable.for_ noted $ \value -> State.modify' (\gs -> gs {GameState.notes = Map.insertWith Map.union source (Map.singleton acquisition value) (GameState.notes gs)})
 
 -- CR 728.1/728.1a: restart the game, with this ability's controller as the new
 -- starting player; the rebuild lives in Setup, reached through a generic opcode
