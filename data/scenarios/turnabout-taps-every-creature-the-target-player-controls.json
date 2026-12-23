@@ -45,14 +45,19 @@
             "card": "Mountain",
             "label": "mtn",
             "tapped": false
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "bears",
+            "tapped": true
           }
         ]
       }
     ],
     "step": "PrecombatMain"
   },
-  "description": "Turnabout: choose creature, tap all untapped permanents of that type the target player controls",
-  "note": "Alice's own Hill Giant is not bob's, and the chosen type is the only one affected.",
+  "description": "CR 608.2d: Turnabout, as it resolves: choose creature, tap all untapped permanents of that type the target player controls",
+  "note": "Bob has both a tapped and an untapped creature, so either half could be chosen. Alice's own Hill Giant is not bob's, and the chosen type is the only one affected.",
   "timeline": [
     {
       "do": {
@@ -74,14 +79,7 @@
       "turn": 1
     },
     {
-      "do": {
-        "Answer": {
-          "prompt": "ChooseModes",
-          "with": [
-            0
-          ]
-        }
-      },
+      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
@@ -98,7 +96,12 @@
       "turn": 1
     },
     {
-      "do": "Pass",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseClause",
+          "with": 1
+        }
+      },
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
@@ -130,6 +133,17 @@
         "Tapped": {
           "object": "$agiant",
           "tapped": false
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Tapped": {
+          "object": "$bears",
+          "tapped": true
         }
       },
       "player": "alice",

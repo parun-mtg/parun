@@ -104,7 +104,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702.37e, 603.2: when Shaper Parasite is turned face up, target creature gets +2/-2 until end of turn",
+  "description": "CR 702.37e, 603.2, 608.2d: when Shaper Parasite is turned face up, target creature gets +2/-2 until end of turn, chosen as the ability resolves",
   "note": "Hill Giant 3/3 becomes 5/1; Grizzly Bears elsewhere is untouched.",
   "timeline": [
     {
@@ -127,21 +127,8 @@
       "step": "PrecombatMain",
       "turn": 1,
       "do": {
-        "Answer": {
-          "prompt": "ChooseModes",
-          "with": [
-            0
-          ]
-        }
-      }
-    },
-    {
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1,
-      "do": {
         "ChooseTargets": {
-          "boosted": [
+          "target": [
             "$giant"
           ]
         }
@@ -152,6 +139,17 @@
       "step": "PrecombatMain",
       "turn": 1,
       "do": "Pass"
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseClause",
+          "with": 0
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
       "player": "alice",

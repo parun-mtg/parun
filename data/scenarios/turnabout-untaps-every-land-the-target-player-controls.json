@@ -45,14 +45,19 @@
             "card": "Mountain",
             "label": "mtn",
             "tapped": true
+          },
+          {
+            "card": "Forest",
+            "label": "frst",
+            "tapped": false
           }
         ]
       }
     ],
     "step": "PrecombatMain"
   },
-  "description": "Turnabout: choose land, untap all tapped permanents of that type the target player controls",
-  "note": "Alice's own Hill Giant is not bob's, and the chosen type is the only one affected.",
+  "description": "CR 608.2d: Turnabout, as it resolves: choose land, untap all tapped permanents of that type the target player controls",
+  "note": "Bob has both a tapped and an untapped land, so either half could be chosen. Alice's own Hill Giant is not bob's, and the chosen type is the only one affected.",
   "timeline": [
     {
       "do": {
@@ -74,14 +79,7 @@
       "turn": 1
     },
     {
-      "do": {
-        "Answer": {
-          "prompt": "ChooseModes",
-          "with": [
-            1
-          ]
-        }
-      },
+      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
@@ -98,7 +96,12 @@
       "turn": 1
     },
     {
-      "do": "Pass",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseClause",
+          "with": 2
+        }
+      },
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
@@ -129,6 +132,17 @@
       "check": {
         "Tapped": {
           "object": "$agiant",
+          "tapped": false
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Tapped": {
+          "object": "$frst",
           "tapped": false
         }
       },

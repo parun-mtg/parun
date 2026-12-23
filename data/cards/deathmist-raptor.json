@@ -94,12 +94,13 @@
                     ],
                     "optionality": {
                       "type": "Optional"
+                    },
+                    "orElse": {
+                      "siblings": [
+                        1
+                      ]
                     }
-                  }
-                ]
-              },
-              {
-                "clauses": [
+                  },
                   {
                     "effects": [
                       {
@@ -122,6 +123,11 @@
                     ],
                     "optionality": {
                       "type": "Optional"
+                    },
+                    "orElse": {
+                      "siblings": [
+                        0
+                      ]
                     }
                   }
                 ]

@@ -160,12 +160,16 @@
                           }
                         }
                       }
-                    ]
-                  }
-                ]
-              },
-              {
-                "clauses": [
+                    ],
+                    "optionality": {
+                      "type": "Optional"
+                    },
+                    "orElse": {
+                      "siblings": [
+                        1
+                      ]
+                    }
+                  },
                   {
                     "effects": [
                       {
@@ -193,18 +197,19 @@
                           }
                         }
                       }
-                    ]
+                    ],
+                    "optionality": {
+                      "type": "Optional"
+                    },
+                    "orElse": {
+                      "siblings": [
+                        0
+                      ]
+                    }
                   }
                 ]
               }
-            ],
-            "selection": {
-              "type": "ChooseOptionally",
-              "value": {
-                "type": "ChooseExactly",
-                "value": 1
-              }
-            }
+            ]
           }
         }
       ],

@@ -6,6 +6,15 @@
         "battlefield": [
           {
             "card": "Plague Boiler",
+            "counters": [
+              {
+                "key": {
+                  "type": "Named",
+                  "value": "plague"
+                },
+                "value": 1
+              }
+            ],
             "label": "boiler"
           },
           {
@@ -81,7 +90,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Plague Boiler's {1}{B}{G} puts a plague counter on it or removes one, by the mode chosen",
+  "description": "CR 608.2d, 700.2: Plague Boiler's {1}{B}{G} puts a plague counter on it or removes one, chosen as it resolves and so after bob could respond",
   "timeline": [
     {
       "do": {
@@ -93,13 +102,38 @@
             "$i1",
             null
           ],
-          "modes": [
-            0
-          ],
           "object": "$boiler"
         }
       },
       "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            [
+              "alice",
+              "ChooseManaSource"
+            ],
+            [
+              "alice",
+              "ChooseManaSource"
+            ],
+            [
+              "alice",
+              "ChooseManaSource"
+            ],
+            [
+              "alice",
+              "ChooseExtraManaSource"
+            ]
+          ],
+          "of": "Asked"
+        }
+      },
+      "player": "bob",
       "step": "PrecombatMain",
       "turn": 1
     },
@@ -110,9 +144,20 @@
       "turn": 1
     },
     {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseClause",
+          "with": 0
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "check": {
         "Counters": {
-          "count": 1,
+          "count": 2,
           "kind": {
             "type": "Named",
             "value": "plague"
@@ -133,9 +178,6 @@
             "$f2",
             "$i2"
           ],
-          "modes": [
-            1
-          ],
           "object": "$boiler"
         }
       },
@@ -150,9 +192,20 @@
       "turn": 1
     },
     {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseClause",
+          "with": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "check": {
         "Counters": {
-          "count": 0,
+          "count": 1,
           "kind": {
             "type": "Named",
             "value": "plague"
