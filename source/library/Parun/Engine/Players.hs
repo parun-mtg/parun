@@ -16,6 +16,7 @@ import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Defender as Defender
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Activator as Activator
@@ -207,16 +208,23 @@ chooseOne chooser source promise =
 -- @you@'s requires of @named@: the seat itself while it plays, else a player
 -- @you@ choose ('standIns').
 answering :: PlayerId.PlayerId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game (Maybe PlayerId.PlayerId)
-answering you source seat = State.gets (standIns you seat) >>= chooseOne you source Nothing
+answering you source seat = State.gets (standIns you source seat) >>= chooseOne you source Nothing
 
 -- | CR 800.4g: the players @you@ may choose to answer for @seat@: that seat
 -- alone while it plays; else another opponent where it was one of @you@'s (CR
 -- 801.5c's nearest where none is in range), or anyone where no opponent is
--- left. 'Game.stillPlaying' has already dropped the seat that left.
-standIns :: PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
-standIns you seat gs =
-  let opponents = chooserOffer you gs PlayerRelation.Opponent
-      replacements = if Game.areOpponents gs you seat && not (Foldable.null opponents) then opponents else offer you gs PlayerRelation.AnyPlayer
+-- left. 'Game.stillPlaying' has already dropped the seat that left. A planar
+-- @source@ offers the whole table (CR 801.18); the scenario
+-- planechase/cr-801-18-immersturm-s-may-passes-to-an-opponent-outside-the-planar-range
+-- proves it.
+standIns :: PlayerId.PlayerId -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
+standIns you source seat gs =
+  let among ranged relation =
+        if Plane.exemptFromRange source gs
+          then Maybe.fromMaybe [] (relatedAmong (Game.stillPlaying gs) (Just you) gs relation)
+          else ranged you gs relation
+      opponents = among chooserOffer PlayerRelation.Opponent
+      replacements = if Game.areOpponents gs you seat && not (Foldable.null opponents) then opponents else among offer PlayerRelation.AnyPlayer
    in if Foldable.elem seat (Game.stillPlaying gs) then [seat] else replacements
 
 -- | The players a PlayerRef names, in PlayerId order (Together's part by part), or Nothing where the

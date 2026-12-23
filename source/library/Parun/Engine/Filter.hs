@@ -1635,9 +1635,9 @@ data Context = MkContext
     -- CR 800.5 / 103.1: the players still in the game in seating order, each
     -- seated to the left of the one before and the first to the left of the
     -- last, for ControllerRelation.Neighbor. Filled by contextIn, uncut
-    -- by range: what an out-of-range neighbor controls is itself out of range
-    -- (CR 801.2d), which the filter's reader cuts. Empty, every Neighbor names
-    -- nobody.
+    -- by range: the filter's reader cuts the object matched, which an
+    -- out-of-range neighbor controls in range only as a battle a player in
+    -- range protects (CR 801.2d). Empty, every Neighbor names nobody.
     seated :: [PlayerId.PlayerId],
     -- The player the surrounding effect is CURRENTLY BEING APPLIED TO, for the
     -- atom that asks (HeldByRecipient) --
