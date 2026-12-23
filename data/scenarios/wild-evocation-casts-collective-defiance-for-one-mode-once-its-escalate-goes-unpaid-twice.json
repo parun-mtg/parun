@@ -143,6 +143,34 @@
       "turn": 1
     },
     {
+      "check": {
+        "View": {
+          "is": {
+            "kind": "ChooseModes",
+            "offer": {
+              "source": "Collective Defiance",
+              "names": [
+                "Target player discards all the cards in their hand, then draws that many cards.",
+                "Collective Defiance deals 4 damage to target creature.",
+                "Collective Defiance deals 3 damage to target opponent or planeswalker."
+              ],
+              "least": 1,
+              "most": 1,
+              "among": [
+                0,
+                1,
+                2
+              ]
+            }
+          },
+          "of": "Prompt"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
       "do": {
         "Answer": {
           "prompt": "ChooseModes",

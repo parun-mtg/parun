@@ -697,8 +697,8 @@ withOptionalAdditions pid oid gs candidate =
    in Foldable.foldl' variants [candidate] (PlayerEffect.spellOptionalAdditions pid oid board)
 
 -- | The optional-cost declarations castability is asked under, for a target as
--- for the total (Cast.payableDeclaring): none, or one of the spell's optional additional
--- costs (CR 118.8b) declared once.
+-- for the total (Cast.payableDeclaring): none, or one of the spell's optional
+-- additional costs (CR 118.8b) declared once.
 --
 -- Unprinted: a reduction read off two optional costs declared together, or one
 -- declared more than once, would need those combinations here too.

@@ -4997,7 +4997,8 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
       -- CR 601.2b / 601.2c / 601.2e: the X's `candidate` is priced at, less each
       -- at which one of `aimed` would have no legal target under the optional
       -- costs `paid` (fillingXs), and each none of `ways` admits (admittedXs).
-      -- The scenarios *-under-glarb-is-not-offered-a-* prove the last.
+      -- The scenarios *-under-glarb-is-not-offered-a-* prove the last for a mode,
+      -- a kicker and a buyback; for the cost paid (payableUnder) it is a FENCE.
       xsAiming aimed ways candidate paid cost =
         let board = Cost.stampPaidCosts paid sid (announcingBoard candidate)
             fillsAt x =
