@@ -148,6 +148,8 @@ library
     Parun.Codec.AbilityWatchSpec
     Parun.Codec.Acquisition
     Parun.Codec.AcquisitionSpec
+    Parun.Codec.ActedOn
+    Parun.Codec.ActedOnSpec
     Parun.Codec.ActingPermanent
     Parun.Codec.ActingPermanentSpec
     Parun.Codec.ActivatedAbility
@@ -1582,6 +1584,8 @@ library
     Parun.Codec.PaidExpiry
     Parun.Codec.PaidExpirySpec
     Parun.Codec.PaidResource
+    Parun.Codec.PairedAction
+    Parun.Codec.PairedActionSpec
     Parun.Codec.Pairing
     Parun.Codec.PairingSpec
     Parun.Codec.PairwiseFrame
@@ -2164,6 +2168,8 @@ library
     Parun.Codec.TextWordSpec
     Parun.Codec.TheseDiscard
     Parun.Codec.TheseDiscardSpec
+    Parun.Codec.ThrownBeside
+    Parun.Codec.ThrownBesideSpec
     Parun.Codec.ThrowResult
     Parun.Codec.ThrowResultSpec
     Parun.Codec.Timed
@@ -2591,6 +2597,7 @@ library
     Parun.Engine.Target
     Parun.Engine.TargetRestriction
     Parun.Engine.TextWord
+    Parun.Engine.Throwing
     Parun.Engine.TimeTravel
     Parun.Engine.Turn
     Parun.Engine.UntapRestriction
@@ -2874,6 +2881,7 @@ library
     Parun.Types.AbilityWatch
     Parun.Types.AbilityWord
     Parun.Types.Acquisition
+    Parun.Types.ActedOn
     Parun.Types.ActingPermanent
     Parun.Types.Action
     Parun.Types.ActivatedAbility
@@ -3508,6 +3516,7 @@ library
     Parun.Types.KindStep
     Parun.Types.Label
     Parun.Types.LandAllowance
+    Parun.Types.LandedThrow
     Parun.Types.LandOrNonland
     Parun.Types.LandPlayed
     Parun.Types.LastKnown
@@ -3699,6 +3708,7 @@ library
     Parun.Types.OwnershipChange
     Parun.Types.PaidExpiry
     Parun.Types.PaidResource
+    Parun.Types.PairedAction
     Parun.Types.Pairing
     Parun.Types.PairwiseFrame
     Parun.Types.Parity
@@ -4054,6 +4064,7 @@ library
     Parun.Types.Threshold
     Parun.Types.Throw
     Parun.Types.ThrowKind
+    Parun.Types.ThrownBeside
     Parun.Types.ThrowResult
     Parun.Types.Ties
     Parun.Types.Timed

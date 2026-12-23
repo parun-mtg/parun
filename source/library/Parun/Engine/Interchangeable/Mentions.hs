@@ -66,6 +66,7 @@ import qualified Data.Set as Set
 import qualified Parun.Engine.Binding as Binding.Engine
 import qualified Parun.Engine.Children as Children
 import qualified Parun.Types.AbilityAct as AbilityAct
+import qualified Parun.Types.ActedOn as ActedOn
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.ActivationProhibition as ActivationProhibition
@@ -401,7 +402,7 @@ filterNames asking criterion = case criterion of
   Filter.AttackedInControllersLastTurn -> keyed asking
   Filter.LeftLibraryThisTurn how -> keyed asking <> case how of LibraryDeparture.Drawn -> mempty; LibraryDeparture.LastDrawn -> mempty; LibraryDeparture.Milled -> history asking HistoryRead.Mills
   Filter.CantPayKeywordCost _ -> contextNames asking
-  Filter.CrewedThisTurn crewer -> keyed asking <> history asking HistoryRead.Crews <> actorNames asking crewer
+  Filter.ActedOnThisTurn (ActedOn.MkActedOn action actor) -> keyed asking <> history asking (HistoryRead.PairedActs action) <> actorNames asking actor
   Filter.ConvokedSourceThisTurn -> keyed asking <> history asking HistoryRead.Convokes <> history asking HistoryRead.Moves
   Filter.TappedToPaySourceThisTurn _ -> keyed asking <> history asking HistoryRead.TapsToPay
   Filter.DealtDamageThisTurn _ nested _ _ -> keyed asking <> history asking HistoryRead.Damage <> foldMap (filterNames asking) nested

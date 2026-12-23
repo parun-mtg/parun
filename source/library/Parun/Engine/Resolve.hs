@@ -430,6 +430,7 @@ resolveSpellWith runSubgame oid = do
                               legalHere = instanceView (Map.mapWithKey legalSlot (Binding.targetsOf gateBindings))
                               boundHere = Map.keysSet (instanceView (Set.empty <$ gateBindings))
                           gated <- gateHolds effectController oid oid (instanceView (gateTargets slots legalSlot gateBindings)) gateBindings limb
+                          let act = asCostWhenNamed indexedClauses limbIdx (Common.applyClause (Resolve.Effect.settleWith runSubgame) oid oid applyOne limb)
                           before <- State.get
                           (_, _, admitted, answers2) <-
                             if gated
@@ -438,10 +439,10 @@ resolveSpellWith runSubgame oid = do
                                   limb
                                   (exercises (namedByCouldnt indexedClauses limbIdx) oid oid effectController idx limbIdx boundHere legalHere (Just facing) Set.empty Seq.empty limb)
                                   Seq.empty
-                                  (payGateAdmits runSubgame oid oid effectController idx limbIdx (instanceView (Map.mapWithKey legalSlot (Binding.targetsOf (Object.bindings obj)))) (Just facing) Set.empty answers limb)
+                                  (payGateAdmits runSubgame oid oid effectController idx limbIdx (instanceView (Map.mapWithKey legalSlot (Binding.targetsOf (Object.bindings obj)))) (Just facing) Set.empty answers act limb)
                                   answers
                               else pure (False, Seq.empty, False, answers)
-                          Monad.when admitted (asCostWhenNamed indexedClauses limbIdx (Common.applyClause (Resolve.Effect.settleWith runSubgame) oid oid applyOne limb))
+                          Monad.when (admitted && not (clauseJoinsPayments limb)) act
                           after <- State.get
                           pure (answers2, recordTaken limb admitted before after limbIdx ran)
                   -- CR 608.2e's clause is the unit all four gates cover, so each
@@ -503,6 +504,7 @@ resolveSpellWith runSubgame oid = do
                                   -- earlier clauses bound (CR 608.2c). Both maps are projected into THIS
                                   -- instance's view (CR 700.2d) after legality is decided,
                                   -- since deciding it after the rename would miss in `slots`.
+                                  let act = asCostWhenNamed indexedClauses cIdx (Common.applyClause (Resolve.Effect.settleWith runSubgame) oid oid applyOne clause)
                                   before <- State.get
                                   (taken, made, admitted, answers2) <-
                                     if branch
@@ -523,11 +525,12 @@ resolveSpellWith runSubgame oid = do
                                                   seats
                                                   committed
                                                   answersIn
+                                                  act
                                                   clause
                                               )
                                               answersIn
                                       else pure (False, prior, False, answersIn)
-                                  Monad.when admitted (asCostWhenNamed indexedClauses cIdx (Common.applyClause (Resolve.Effect.settleWith runSubgame) oid oid applyOne clause))
+                                  Monad.when (admitted && not (clauseJoinsPayments clause)) act
                                   after <- State.get
                                   pure ((answers2, recordTaken clause admitted before after cIdx ranIn), made, taken)
                             (answers2, ran2) <- mayPass oid oid effectController legalNowForMay announced clause attempt (answers, ran)
@@ -807,16 +810,14 @@ finishSpell settle oid face controller =
       -- copy put on the stack rather than cast (CR 707.10), which rule 702.88a's
       -- "was cast" excludes.
       --
-      -- "YOUR hand" is the owner test beside it: CR 400.3 makes every hand its
-      -- owner's, so the spell came out of its controller's own hand exactly when the
-      -- card's owner is the player resolving it (CR 109.5). Sen Triplets' "you may
-      -- play lands and cast spells from that player's hand" is the board that tells
+      -- "YOUR hand" is the test beside it, whose hand that was (CR 109.5).
+      -- Sen Triplets' "you may play lands and cast spells from that player's hand" is the board that tells
       -- the two apart, and data/scenarios/cast-restriction/cr-702-88a-a-rebound-spell-alice-casts-out-of-bob-s-hand-is-not-exiled.json
       -- is what proves it.
       reboundApplies gs =
         Keyword.Engine.hasRebound (Map.keysSet (Projection.keywordsOf oid gs))
           && maybe False fromOwnHand (Game.lookupObject oid gs)
-      fromOwnHand obj = Object.castFrom obj == Just (CastOrigin.FromZone Zone.Hand) && Object.owner obj == controller
+      fromOwnHand obj = Object.castFrom obj == Just (CastOrigin.FromZone Zone.Hand) && Object.castFromPileOf obj == Just controller
       -- Never for CR 716.3d's duration, as long as the card stays exiled: what ends
       -- it is CR 400.7 -- leaving exile mints a new incarnation, and newIncarnation clears
       -- the field.
@@ -953,6 +954,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
                       let legalHere = instanceView (Map.mapWithKey legalSlot (Binding.targetsOf gateBindings))
                           boundHere = Map.keysSet (instanceView (Set.empty <$ gateBindings))
                       gated <- gateHolds effectController stackId srcId (instanceView (gateTargets slots legalSlot gateBindings)) gateBindings limb
+                      let act = asCostWhenNamed indexedClauses limbIdx (Common.applyClause (Resolve.Effect.settleWith runSubgame) stackId srcId applyOne limb)
                       before <- State.get
                       (_, _, admitted, answers2) <-
                         if gated
@@ -961,10 +963,10 @@ resolveChosenModes runSubgame stackId srcId modes = do
                               limb
                               (exercises (namedByCouldnt indexedClauses limbIdx) stackId srcId effectController idx limbIdx boundHere legalHere (Just facing) Set.empty Seq.empty limb)
                               Seq.empty
-                              (payGateAdmits runSubgame stackId srcId effectController idx limbIdx (instanceView legal) (Just facing) Set.empty answers limb)
+                              (payGateAdmits runSubgame stackId srcId effectController idx limbIdx (instanceView legal) (Just facing) Set.empty answers act limb)
                               answers
                           else pure (False, Seq.empty, False, answers)
-                      Monad.when admitted (asCostWhenNamed indexedClauses limbIdx (Common.applyClause (Resolve.Effect.settleWith runSubgame) stackId srcId applyOne limb))
+                      Monad.when (admitted && not (clauseJoinsPayments limb)) act
                       after <- State.get
                       pure (answers2, recordTaken limb admitted before after limbIdx ran)
                in -- CR 608.2e's clause is what each gate covers. Run only when
@@ -1027,6 +1029,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
                                   -- printed order (mayAndGate), the cost against the
                                   -- START-of-resolution slots, to which Common.gateCostOf
                                   -- adds those earlier clauses bound (CR 608.2c).
+                                  let act = asCostWhenNamed indexedClauses cIdx (Common.applyClause (Resolve.Effect.settleWith runSubgame) stackId srcId applyOne clause)
                                   before <- State.get
                                   (taken, made, admitted, answers2) <-
                                     if branch
@@ -1035,10 +1038,10 @@ resolveChosenModes runSubgame stackId srcId modes = do
                                           clause
                                           (exercises (namedByCouldnt indexedClauses cIdx) stackId srcId effectController idx cIdx boundNowForMay legalNowForMay seats committed prior clause)
                                           prior
-                                          (payGateAdmits runSubgame stackId srcId effectController idx cIdx (instanceView legal) seats committed answersIn clause)
+                                          (payGateAdmits runSubgame stackId srcId effectController idx cIdx (instanceView legal) seats committed answersIn act clause)
                                           answersIn
                                       else pure (False, prior, False, answersIn)
-                                  Monad.when admitted (asCostWhenNamed indexedClauses cIdx (Common.applyClause (Resolve.Effect.settleWith runSubgame) stackId srcId applyOne clause))
+                                  Monad.when (admitted && not (clauseJoinsPayments clause)) act
                                   after <- State.get
                                   pure ((answers2, recordTaken clause admitted before after cIdx ranIn), made, taken)
                             (answers2, ran2) <- mayPass stackId srcId effectController legalNowForMay announced clause attempt (answers, ran)
@@ -1618,6 +1621,7 @@ villainousPass resolving source controller idx legal orElse limbs performLimb ac
 -- player may" names the whole table. Barbarian Bully's "unless a player has"
 -- asks every seat too, not until one accepts:
 -- docs/decisions/whether-unless-a-player-has-it-deal-damage-asks-every-player.md.
+-- Only MayPass.UntilAccepted ends the asking there (Sin Prodder).
 -- Each of them is asked through
 -- Decide.deciderFor, so a player controlled under CR 724.1 has their controller
 -- answer.
@@ -1675,7 +1679,7 @@ exercises couldnt resolving source controller idx cIdx bound legal announced com
   impossible <- State.gets (\gs -> Common.clauseIsImpossible asked resolving source controller legal gs clause)
   case Clause.optionality clause of
     Optionality.Mandatory -> pure (not (couldnt && impossible), prior)
-    Optionality.Optional asker _
+    Optionality.Optional asker pass
       | impossible || clauseIsInert (Set.insert Binding.mayPlayers bound) legal clause -> pure (False, prior)
       | otherwise -> do
           gs <- State.get
@@ -1685,25 +1689,29 @@ exercises couldnt resolving source controller idx cIdx bound legal announced com
               able pid =
                 Set.member pid committed
                   || not (Common.clauseIsImpossible asked resolving source controller (Map.insert Binding.mayPlayers (Set.singleton (Recipient.ToPlayer pid)) legal) gs clause)
+              acceptedAmong answered =
+                Set.fromList
+                  ( do
+                      (pid, OptionalDecision.Exercises) <- Foldable.toList (Seq.drop (Seq.length prior) answered)
+                      pure pid
+                  )
           -- CR 101.4b: each seat is told the answers the seats before it gave.
           answers <-
             Foldable.foldlM
-              ( \made pid -> do
-                  gs1 <- State.get
-                  decision <-
-                    if Set.member pid committed
-                      then pure OptionalDecision.Exercises
-                      else Game.choose (Prompt.ChooseOptional (Decide.deciderFor pid gs1) pid resolving idx cIdx made)
-                  pure (made |> (pid, decision))
+              ( \made pid ->
+                  if pass == MayPass.UntilAccepted && not (Set.null (acceptedAmong made))
+                    then pure made
+                    else do
+                      gs1 <- State.get
+                      decision <-
+                        if Set.member pid committed
+                          then pure OptionalDecision.Exercises
+                          else Game.choose (Prompt.ChooseOptional (Decide.deciderFor pid gs1) pid resolving idx cIdx made)
+                      pure (made |> (pid, decision))
               )
               prior
               (filter able (Common.announcedOnly announced (Common.apnapDecidersOf asker legal resolving source controller gs)))
-          let accepted =
-                Set.fromList
-                  ( do
-                      (pid, OptionalDecision.Exercises) <- Foldable.toList (Seq.drop (Seq.length prior) answers)
-                      pure pid
-                  )
+          let accepted = acceptedAmong answers
           State.modify' (bindPlayersSlot resolving Binding.mayPlayers accepted)
           pure (not (Set.null accepted), answers)
 
@@ -1731,7 +1739,8 @@ mayAndGate clause ask unasked offer unoffered = case (Clause.payGate clause, Cla
     pure (taken, m, admitted, g)
 
 -- CR 101.4 / 608.2e: put a clause's "may" to its seats and carry the clause
--- out. Under MayPass.AllSeatsFirst that is `attempt` once, over `announced`.
+-- out. Under MayPass.AllSeatsFirst and MayPass.UntilAccepted (`exercises`) that
+-- is `attempt` once, over `announced`.
 -- Under MayPass.SeatBySeat a ruling sets CR 608.2e's order aside and each seat
 -- answers and acts before the next is asked (Círdan the Shipwright's of
 -- 2023-06-16), so `attempt` runs once per seat, `thoseWhoMay` holding that seat
@@ -1849,20 +1858,34 @@ clauseIsInert bound legal clause =
 -- made falls through and makes it, the named clause having failed its own CR
 -- 701.46a "if" or CR 603.5 "may". A chosen X is named once per offer, before
 -- it (Common.chooseGateX).
-payGateAdmits :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> ModeIndex.ModeIndex -> ClauseIndex.ClauseIndex -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe (Set.Set PlayerId.PlayerId) -> Set.Set PlayerId.PlayerId -> Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural)) -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game (Bool, Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural)))
-payGateAdmits runSubgame resolving source controller idx cIdx legal announced committed answers clause = case Clause.payGate clause of
+--
+-- `act` carries the clause out, run here and not by the caller where
+-- clauseJoinsPayments says.
+payGateAdmits :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> ModeIndex.ModeIndex -> ClauseIndex.ClauseIndex -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe (Set.Set PlayerId.PlayerId) -> Set.Set PlayerId.PlayerId -> Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural)) -> Game.Type.Game () -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game (Bool, Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural)))
+payGateAdmits runSubgame resolving source controller idx cIdx legal announced committed answers act clause = case Clause.payGate clause of
   Nothing -> pure (True, answers)
   Just gate -> do
     let offerAt = Maybe.fromMaybe cIdx (PayGate.offeredAt gate)
+        selectedBy = Common.branchSelects (PayGate.branch gate)
+        stamp asked = State.modify' (bindPlayersSlot resolving Binding.gatePlayers (selectedBy asked))
+        perform asked = stamp asked *> Monad.unless (Set.null (selectedBy asked)) act
+        joins = clauseJoinsPayments clause
     (asked, answers2) <- case Map.lookup offerAt answers of
-      Just recorded -> pure (recorded, answers)
+      Just recorded -> (recorded, answers) <$ (if joins then perform recorded else stamp recorded)
       Nothing -> do
         Common.chooseGateX resolving source controller legal gate
-        recorded <- Resolve.Effect.payGatePaid runSubgame resolving source controller (PayOffer.AtClause idx cIdx) legal announced committed gate
+        recorded <- Resolve.Effect.payGatePaid runSubgame resolving source controller (PayOffer.AtClause idx cIdx) legal announced committed (if joins then Just perform else Nothing) gate
+        Monad.unless joins (stamp recorded)
         pure (recorded, Map.insert offerAt recorded answers)
-    let selected = Common.branchSelects (PayGate.branch gate) asked
-    State.modify' (bindPlayersSlot resolving Binding.gatePlayers selected)
-    pure (not (Set.null selected), answers2)
+    pure (not (Set.null (selectedBy asked)), answers2)
+
+-- Whether payGateAdmits carries this clause out itself, in the event of the
+-- payments its offer brought (Common.joinsPayments). Never beside a "may",
+-- which is asked after the payment (mayAndGate).
+clauseJoinsPayments :: Clause.Clause card ability -> Bool
+clauseJoinsPayments clause =
+  Clause.optionality clause == Optionality.Mandatory
+    && Foldable.any (\gate -> Common.joinsPayments gate (Foldable.toList (Clause.effects clause))) (Clause.payGate clause)
 
 -- The no-subgame mode executor: every direct caller, and any path that cannot
 -- reach a PlaySubgame.

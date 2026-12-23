@@ -1050,6 +1050,7 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
                         -- (Filter.WasCastFrom). data/scenarios/planechase/cr-707-10-a-double-major-copy-of-a-caldaia-blitzed-giant-gets-neither-haste-nor-sacrifice.json
                         -- is the proof.
                         Object.castFrom = Nothing,
+                        Object.castFromPileOf = Nothing,
                         -- CR 702.143c's foretold spell is one that "was a foretold
                         -- card before it was cast", and a copy was neither a card
                         -- nor cast (CR 707.10), so it was not foretold.

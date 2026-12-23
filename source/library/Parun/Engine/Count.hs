@@ -83,6 +83,7 @@ import qualified Parun.Types.Discarded as Discarded
 import qualified Parun.Types.DistinctOf as DistinctOf
 import qualified Parun.Types.Enlisted as Enlisted
 import qualified Parun.Types.EventShape as EventShape
+import qualified Parun.Types.Exploited as Exploited
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.FilterPerspective as FilterPerspective
@@ -109,6 +110,7 @@ import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
+import qualified Parun.Types.PairedAction as PairedAction
 import qualified Parun.Types.PastActivation as PastActivation
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
@@ -184,8 +186,11 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
    in case Count.Type.scope count of
         Scope.InZone (InZone.MkInZone zone ref) -> do
           pids <- playersFor viewOf context gs (zoneHolder context ref)
-          let ids = residents viewOf zone pids gs
-              kept = Maybe.mapMaybe (\oid -> fmap ((,) (Just oid)) (keep predicate context (viewOf oid))) ids
+          let onceAttached = if zone == Zone.Battlefield then lastAttached viewOf context gs predicate else Map.empty
+              here = filter (\oid -> Map.notMember oid onceAttached) (residents viewOf zone pids gs)
+              inRange view = Foldable.any (\pid -> Foldable.elem pid pids) (Filter.controller view)
+              candidates = fmap (\oid -> (oid, viewOf oid)) here <> fmap (fmap Just) (Map.toList (Map.filter inRange onceAttached))
+              kept = Maybe.mapMaybe (\(oid, view) -> fmap ((,) (Just oid)) (keep predicate context view)) candidates
           pure (aggregate quantityOf (Filter.evaluatedView context) aggregation kept)
         -- CR 608.2i: the event log. Views of the object that MOVED come from each
         -- event's stored snapshot (CR 608.2h last-known information), never from a
@@ -362,6 +367,19 @@ residents viewOf zone pids gs
   | heldByController zone = filter (\oid -> Foldable.any (\pid -> Foldable.elem pid pids) (viewOf oid >>= Filter.controller)) (Game.ownedMembers zone Nothing gs)
   | Foldable.elem zone [Zone.Library, Zone.Graveyard, Zone.Hand, Zone.Exile] = Foldable.concatMap (\pid -> Game.cardsIn zone pid gs) pids
   | otherwise = Foldable.concatMap (\pid -> Game.zoneMembers zone pid gs) pids
+
+-- CR 608.2h / 113.7a: what was attached to each departed host the filter
+-- anchors its candidates to, as the host's record says it left, each seated on
+-- that host again: CR 704.5m has buried an Aura and CR 704.5n unattached an
+-- Equipment by the time a trigger resolves. An attacher still here is read as
+-- it is now, one gone too as it last was. A host still on the battlefield is
+-- read live, by the residents. The kemba-killed-in-response-* and
+-- valduk-killed-in-response-* scenarios prove it.
+lastAttached :: ViewOf -> Filter.Context -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> Map.Map ObjectId.ObjectId Filter.View
+lastAttached viewOf context gs predicate =
+  let seated host attacher = fmap (\view -> (attacher, view {Filter.attachedTo = Just (Recipient.ToObject host)})) (orLastZoned viewOf gs attacher)
+      attachers host = foldMap (Set.toList . LastKnown.attached) (Game.lastKnownOf host gs)
+   in Map.fromList (foldMap (\host -> Maybe.mapMaybe (seated host) (attachers host)) (Filter.requiredHosts context predicate))
 
 -- CR 108.4 / 110.2: the zones whose objects have controllers, so whose copy of
 -- the zone holds one is a question of control rather than of ownership.
@@ -1119,7 +1137,7 @@ snapshotView viewOf context gs shape event = case event of
   -- which it can -- CR 601.2i's trigger is checked while the spell is still
   -- there. The CHARACTERISTICS, that is: Game.ownerWithLastKnown reads the live object
   -- for the one field a snapshot cannot carry, wherever there still is one.
-  GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell snapshot _ from _ paid lapsed _ _ _) ->
+  GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell snapshot _ from pile _ paid lapsed _ _ _) ->
     let -- CR 113.6 / 604.2: on the stack. A regression fence: nothing in
         -- data/cards/ asks a cast whether it had an activated ability.
         --
@@ -1131,7 +1149,7 @@ snapshotView viewOf context gs shape event = case event of
         -- CR 601.2b: the costs announced for it are the event's too, so Vine
         -- Gecko's "the first kicked spell" sees an earlier kicked cast
         -- (data/scenarios/vine-gecko-discounts-only-the-first-kicked-spell-each-turn.json).
-        castView = (viewOfSnapshot False (Just caster) (Game.ownerWithLastKnown spell gs) False Map.empty Zone.Stack Zone.Battlefield lapsed snapshot) {Filter.castFrom = Just (Game.castOrigin from), Filter.paidCosts = paid, Filter.isCard = maybe False Game.sourceIsCard (Game.sourceOfWithLastKnown spell gs), Filter.doubleFaced = maybe False Card.isDoubleFaced (Game.cardOfWithLastKnown spell gs), Filter.identity = Just spell}
+        castView = (viewOfSnapshot False (Just caster) (Game.ownerWithLastKnown spell gs) False Map.empty Zone.Stack Zone.Battlefield lapsed snapshot) {Filter.castFrom = Just (Game.castOrigin from), Filter.castFromPileOf = pile, Filter.paidCosts = paid, Filter.isCard = maybe False Game.sourceIsCard (Game.sourceOfWithLastKnown spell gs), Filter.doubleFaced = maybe False Card.isDoubleFaced (Game.cardOfWithLastKnown spell gs), Filter.identity = Just spell}
      in case shape of
           -- CR 601.2a: "that player becomes its controller", so the caster the event
           -- recorded IS the view's controller and Filter.HeldBy Holder.Controller You answers "a
@@ -1711,7 +1729,7 @@ lastKnownView peers oid gs lastKnown =
           -- Zoned as Projection.View.viewOfCharacteristics' is. A regression
           -- fence: no card asks it of an arrival that has left again.
           Filter.beforeMoveView = departedAs gs oid >>= orLastZoned peers gs,
-          Filter.crewedThisTurn = crewedThisTurn oid gs,
+          Filter.actedOnThisTurn = actedOnThisTurn oid gs,
           -- CR 601.2i: a countered spell keeps its place in the turn's casts.
           Filter.castOrdinal = Game.castOrdinalOf oid gs,
           Filter.convokedThisTurn = convokedThisTurn oid gs,
@@ -1908,21 +1926,24 @@ actedThisTurn oid gs =
         _ -> Nothing
    in Set.fromList (Maybe.mapMaybe (actOf . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))
 
--- CR 702.122c / 608.2i: the Vehicles this object crewed this turn -- the half of
--- the relation one object can answer; Parun.Engine.Filter's CrewedThisTurn
--- compares a candidate's against the source, or the source's against the
--- candidate.
+-- CR 702.122c / 702.110b / 608.2i: what this object crewed or exploited this
+-- turn -- the half of the relation one object can answer; Parun.Engine.Filter's
+-- ActedOnThisTurn compares a candidate's against the source, or the source's
+-- against the candidate.
 -- GameEvent.Crewed is written as the cost is paid, so a crew ability that never
--- resolves still leaves the relation behind.
-crewedThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Set.Set ObjectId.ObjectId
-crewedThisTurn oid gs =
-  let crewedByIt event = case event of
+-- resolves still leaves the relation behind. An exploited creature is named as
+-- the permanent it was (CR 400.7).
+actedOnThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Set.Set (PairedAction.PairedAction, ObjectId.ObjectId)
+actedOnThisTurn oid gs =
+  let doneByIt event = case event of
         GameEvent.Crewed crewed
-          | Set.member oid (Crewing.crewedBy crewed) -> Just (Crewing.vehicle crewed)
+          | Set.member oid (Crewing.crewedBy crewed) -> Just (PairedAction.Crew, Crewing.vehicle crewed)
+        GameEvent.Exploited exploit
+          | Exploited.exploiter exploit == oid -> Just (PairedAction.Exploit, Exploited.exploited exploit)
         _ -> Nothing
-   in Set.fromList (Maybe.mapMaybe (crewedByIt . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))
+   in Set.fromList (Maybe.mapMaybe (doneByIt . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))
 
--- CR 602.2b / 601.2h: crewedThisTurn over every tap cost, for the sources
+-- CR 602.2b / 601.2h: actedOnThisTurn over every tap cost, for the sources
 -- whose abilities this object was tapped to pay for, each beside the keyword
 -- whose cost it was (CR 702.171c's saddling).
 tappedToPayThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Set.Set (ObjectId.ObjectId, Maybe KeywordFamily.KeywordFamily)
@@ -2159,6 +2180,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       -- cannot say where a cast came from either -- `zone` above's reason. The
       -- SpellCast arm supplies it off the event, as it does the owner.
       Filter.castFrom = Nothing,
+      Filter.castFromPileOf = Nothing,
       Filter.castBy = Nothing,
       Filter.landPlayedBy = Nothing,
       Filter.protector = Nothing,
@@ -2231,7 +2253,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       Filter.discardedThisTurn = False,
       -- CR 702.122c relates two OBJECTS, and this view describes a snapshot
       -- rather than one -- `leftLibraryThisTurn` above's reason again.
-      Filter.crewedThisTurn = Set.empty,
+      Filter.actedOnThisTurn = Set.empty,
       Filter.convokedThisTurn = Set.empty,
       Filter.tappedToPayThisTurn = Set.empty,
       Filter.countersMovedThisTurn = Map.empty,

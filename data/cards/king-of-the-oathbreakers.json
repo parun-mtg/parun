@@ -49,18 +49,26 @@
                 "value": {
                   "type": "Matching",
                   "value": {
-                    "type": "And",
+                    "type": "Or",
                     "value": [
                       {
-                        "type": "HasSubtype",
-                        "value": "Spirit"
+                        "type": "IsSource"
                       },
                       {
-                        "type": "HeldBy",
-                        "value": {
-                          "holder": "Controller",
-                          "relation": "You"
-                        }
+                        "type": "And",
+                        "value": [
+                          {
+                            "type": "HasSubtype",
+                            "value": "Spirit"
+                          },
+                          {
+                            "type": "HeldBy",
+                            "value": {
+                              "holder": "Controller",
+                              "relation": "You"
+                            }
+                          }
+                        ]
                       }
                     ]
                   }
@@ -98,18 +106,26 @@
               "permanent": {
                 "type": "Matching",
                 "value": {
-                  "type": "And",
+                  "type": "Or",
                   "value": [
                     {
-                      "type": "HasSubtype",
-                      "value": "Spirit"
+                      "type": "IsSource"
                     },
                     {
-                      "type": "HeldBy",
-                      "value": {
-                        "holder": "Controller",
-                        "relation": "You"
-                      }
+                      "type": "And",
+                      "value": [
+                        {
+                          "type": "HasSubtype",
+                          "value": "Spirit"
+                        },
+                        {
+                          "type": "HeldBy",
+                          "value": {
+                            "holder": "Controller",
+                            "relation": "You"
+                          }
+                        }
+                      ]
                     }
                   ]
                 }

@@ -133,7 +133,8 @@ data LastKnown = MkLastKnown
     -- it sits beside the projection for `controller`'s reason.
     --
     -- CR 603.10a's look-back for LeavingPermanent.Attached, and CR
-    -- 608.2h's for Parun.Types.ObjectRef's AttachedToBound, its two readers --
+    -- 608.2h's for Parun.Types.ObjectRef's AttachedToBound and for a count of
+    -- what is attached to a host (Parun.Engine.Count.lastAttached) --
     -- off the HOST rather than the bearer because that is the only
     -- side the answer survives on: the SBA batch that kills the host buries an
     -- Aura (CR 704.5m) and clears an Equipment's link (CR 704.5n) before CR

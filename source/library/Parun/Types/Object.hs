@@ -885,6 +885,10 @@ data Object = MkObject
     -- from outside the game (CR 400.11, Parun.Engine.Game.zoneOf), and forgotten
     -- by newIncarnation but for CR 400.7d's move, Parun.Engine.Event's carry.
     castFrom :: Maybe CastOrigin.CastOrigin,
+    -- | CR 400.1 / 601.2a: whose hand, library or graveyard `castFrom` was,
+    -- written and carried with it: not the owner's for a copy cast from
+    -- another player's (CR 707.12, 112.2a). Nothing for a shared zone.
+    castFromPileOf :: Maybe PlayerId.PlayerId,
     -- | CR 400.7d / 601.2a: who cast the spell this permanent was, written by
     -- that same carry. Nothing for every other object, a spell's caster being
     -- its enteredUnder. Read by Parun.Engine.Filter's Holder.Caster.
@@ -1216,6 +1220,7 @@ new o s z t =
       manaSpentOnX = Nothing,
       -- Nothing writes it back: no permanent reads it.
       castFrom = Nothing,
+      castFromPileOf = Nothing,
       castBy = Nothing,
       -- The land play's move writes it back (Parun.Engine.Event.Core's mkObj).
       landPlayedBy = Nothing,

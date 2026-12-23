@@ -72,8 +72,16 @@
               "permanent": {
                 "type": "Matching",
                 "value": {
-                  "type": "HasCardType",
-                  "value": "Artifact"
+                  "type": "Or",
+                  "value": [
+                    {
+                      "type": "IsSource"
+                    },
+                    {
+                      "type": "HasCardType",
+                      "value": "Artifact"
+                    }
+                  ]
                 }
               }
             }

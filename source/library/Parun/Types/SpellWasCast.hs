@@ -48,6 +48,9 @@ data SpellWasCast = MkSpellWasCast
     -- copy or a card (Parun.Engine.Event.Outside.offerOutside) cast from outside the
     -- game (CR 400.11), which was in no zone.
     zone :: Maybe Zone.Zone,
+    -- | CR 400.1: whose hand, library or graveyard `zone` was, copied off
+    -- Object.castFromPileOf for `zone`'s reason.
+    pileOf :: Maybe PlayerId.PlayerId,
     -- | CR 601.2b: the keyword whose cost the spell was cast for, copied off
     -- Object.castUsing as it became cast, since CR 400.7 leaves no object to
     -- read it off later -- CR 702.185c's "a spell was warped this turn"

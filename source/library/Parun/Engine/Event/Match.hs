@@ -1463,7 +1463,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                 (_, Just damaged) -> maybe False (Foldable.elem damaged) (namedIn (damagerContext ev) ref)
               DamageRecipient.Permanent cardType qualifier ->
                 let dealt = Filter.dealtTargetsContext (DamageEvent.dealtByTargets ev) bearerContext {Filter.boundAmounts = Map.insert Binding.eventAmount amount (Filter.boundAmounts bearerContext)}
-                 in Set.member cardType (Projection.damagedCardTypes gs target)
+                 in Set.member cardType (DamageEvent.recipientCardTypes ev)
                       && maybe False (\oid -> maybe False (\view -> Filter.matches dealt (Count.lastZoned gs oid view) qualifier) (Event.Binding.postEventView board atEvent gs oid)) (Recipient.objectOf target)
    in case cond of
         TriggerCondition.Enters t -> enters bearerContext board atEvent gs bearer you t event
@@ -1490,12 +1490,10 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- and Akki does not flip" proves the relation, and data/scenarios/event-trigger's
         -- "Teysa ignores combat damage dealt to another player" a bystander's.
         --
-        -- A permanent recipient's card type is read off Projection.damagedCardTypes
-        -- rather than a Recipient.ToCreature test: the tag is the classification made
-        -- where the recipient was built, so an attacked permanent that is a
-        -- planeswalker and a creature is still dealt damage as a creature, and the tag
-        -- is unioned in, CR 608.2h's last known information for a recipient the damage
-        -- killed.
+        -- A permanent recipient's card types are the ones stamped on the event as
+        -- the damage was dealt (DamageEvent.recipientCardTypes), since state-based
+        -- actions may have moved it by now (CR 603.10). Scenario
+        -- psychic-frog-draws-for-a-creature-planeswalker-its-combat-damage-killed.
         TriggerCondition.DealsDamage watched -> case event of
           GameEvent.DamageDealt ev ->
             damageBy (Filter.withDealtTargets (ProjectionView.viewOfRecipient (Event.Binding.postEventView board atEvent gs) gs) ev) (DamageTrigger.actor watched) (DamageEvent.source ev)
@@ -2060,9 +2058,12 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                 (LifeDirection.Lost, GameEvent.LifeLost change) -> admits change
                 _ -> False
         -- CR 603.2 / 122.6: counters of the kind moved the trigger's way on the
-        -- holder. The bearer by id, or a permanent the Filter admits, read through
-        -- viewWithLastKnown (CR 608.2h) so the CR 704.5f victim a -1/-1 counter made
+        -- holder. The bearer by id, or a permanent the Filter admits, read off the
+        -- event's own board sample (CR 603.10), so a later instruction that animates
+        -- or steals it changes nothing and the CR 704.5f victim a -1/-1 counter made
         -- still matches; the bearer frames that match as the Filter.Context's source.
+        -- data/scenarios/trigger's Crawling Barrens and Press into Service scenarios
+        -- prove it.
         -- A player holder is admitted only by the holder's relation, read against
         -- `you` (All Will Be One's "a permanent or player").
         --
@@ -2086,7 +2087,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
           Just (holder, before, after) ->
             ( case (CounterTrigger.holder counterTrigger, holder) of
                 (CounterHolder.Self, _) -> holder == Right bearer
-                (CounterHolder.Permanent f _, Right oid) -> maybe False (\view -> Filter.matches bearerContext view f) (Projection.viewWithLastKnown oid gs oid)
+                (CounterHolder.Permanent f _, Right oid) -> maybe False (\view -> Filter.matches bearerContext view f) (Event.Binding.postEventView board atEvent gs oid)
                 (CounterHolder.Permanent _ players, Left pid) -> maybe False (\relation -> PlayerRelation.holds (Game.teams gs) relation you pid) players
             )
               && case (CounterTrigger.motion counterTrigger, CounterTrigger.threshold counterTrigger, holder) of
@@ -2199,7 +2200,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                 ActingPermanent.Self -> Just 1
                 ActingPermanent.Matching f -> castOrdinal bearerContext f fromZone caster spell gs
            in case event of
-                GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell _ _ castFrom _ _ _ link _ permission) -> case Game.lookupObject spell gs of
+                GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell _ _ castFrom _ _ _ _ link _ permission) -> case Game.lookupObject spell gs of
                   Nothing -> False
                   Just _ ->
                     -- Curse of Shaken Faith's "or copies a spell" watches no cast, a

@@ -31,6 +31,7 @@ codec =
       <*> Fields.required "characteristics" ProjectedCharacteristics.codec SpellWasCast.characteristics
       <*> Fields.defaulted "announcedColors" Set.empty (Common.set Color.codec) SpellWasCast.announcedColors
       <*> Fields.defaulted "zone" Nothing (Common.maybe Zone.codec) SpellWasCast.zone
+      <*> Fields.defaulted "pileOf" Nothing (Common.maybe PlayerId.codec) SpellWasCast.pileOf
       <*> Fields.defaulted "castUsing" Nothing (Common.maybe Keyword.codec) SpellWasCast.castUsing
       <*> Fields.defaulted "paidCosts" Map.empty (Common.keyedList (Common.keyValue Keyword.codec (Common.keyedList (Common.keyValue KeywordInstance.codec Common.natural)))) SpellWasCast.paidCosts
       <*> Fields.defaulted "lapsedGrants" Set.empty (Common.set Condition.codec) SpellWasCast.lapsedGrants

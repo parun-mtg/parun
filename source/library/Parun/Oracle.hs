@@ -425,7 +425,7 @@ described face =
         <> grouped Spell (Face.spell face) spell
         <> each Activated (also (activated context context) (worded . Ability.Activated)) (Face.activatedAbilities face)
         <> each CastingRestriction castingRestriction (Face.castingRestrictions face)
-        <> each Triggered (also (triggered context (Set.member CardType.Creature (TypeLine.types (Face.typeLine face))) (fmap (Text.unpack . Text.toLower . Text.pack . show) (Set.toList (TypeLine.types (Face.typeLine face))))) (worded . Ability.Triggered)) (Face.triggeredAbilities face)
+        <> each Triggered (also (triggered context (Set.member CardType.Creature (TypeLine.types (Face.typeLine face)))) (worded . Ability.Triggered)) (Face.triggeredAbilities face)
         <> each DeckLimit (deckLimit self) (Maybe.maybeToList (Face.deckLimit face))
         <> each Static countsAsNamed (Set.toList (Face.countsAsNamedFor face))
         <> (Monad.guard unread *> [MkDescribed Unread (show rest) []])
@@ -538,7 +538,7 @@ grantedText context a =
    in case a of
         -- Only the grants whose words are checked against a card are spelled
         -- out: a creature's damage, and the cost of unattaching the granter.
-        GrantedAbility.Triggered t | isDamage (TriggeredAbility.condition t) -> filter (Text.isPrefixOf (Text.pack "Whenever this creature deals damage,")) (triggered this True [] t)
+        GrantedAbility.Triggered t | isDamage (TriggeredAbility.condition t) -> filter (Text.isPrefixOf (Text.pack "Whenever this creature deals damage,")) (triggered this True t)
         GrantedAbility.Activated ab | Foldable.any isUnattach (Cost.Type.components (ActivatedAbility.cost ab)) -> activated context this ab
         _ -> []
 
@@ -547,13 +547,13 @@ grantedText context a =
 -- (Fire Imp), and with an intervening "if" clause between them (CR 603.4).
 -- A limit, a name, a trigger from another zone, or a condition checked on
 -- trigger only ("This ability triggers only if") is not spelled out here.
-triggered :: Target.Context -> Bool -> [String] -> TriggeredAbility.TriggeredAbility Card.Card Continuous.Ability -> [Text.Text]
-triggered context creature kinds t
+triggered :: Target.Context -> Bool -> TriggeredAbility.TriggeredAbility Card.Card Continuous.Ability -> [Text.Text]
+triggered context creature t
   | Maybe.isNothing (TriggeredAbility.name t),
     TriggeredAbility.limit t == TriggerLimit.Unlimited,
     TriggeredAbility.checked t == InterveningCheck.OnTriggerAndResolution,
     Set.null (TriggeredAbility.functionsFrom t) = ListUtils.nubOrd $ do
-      e <- Trigger.event context creature kinds (TriggeredAbility.condition t)
+      e <- Trigger.event context creature (TriggeredAbility.condition t)
       -- Free once the event has named the source: "it" (Fire Imp) or the
       -- source's own name (Crimson Roc's "this creature").
       named <- if Trigger.named e then [Text.pack "it", Target.self context] else [Target.self context]

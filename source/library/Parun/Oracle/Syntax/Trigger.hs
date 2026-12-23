@@ -187,16 +187,11 @@ recurring =
       deals kind recipients = TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self kind (Set.fromList (fmap (DamageRecipient.Player . PlayerRef.Relative) recipients)) Comparison.AtLeast 0 TriggerFrequency.EveryTime Batching.EachOccurrence)
       combat = Just DamageKind.Combat
       life direction = TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger direction PlayerRelation.You (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Batching.EachOccurrence TriggerFrequency.EveryTime Nothing Nothing Nothing)
-      permanent slot verb make match = Reference.noting (\c s -> s {Scope.called = foldMap nounsOf (match c), Scope.kindred = filter (not . Foldable.null . nounsOf) (foldMap Noun.conjuncts (match c)), Scope.whom = theirs slot (foldMap Noun.conjuncts (match c))}) . about [slot] $ Grammar.embed make match (Grammar.after (Grammar.choice [Cost.articled Noun.Permanent, included, Reference.laxly whole]) (" " <> verb))
+      permanent slot verb make match = Reference.noting (\c s -> s {Scope.called = foldMap nounsOf (match c), Scope.kindred = filter (not . Foldable.null . nounsOf) (foldMap Noun.conjuncts (match c)), Scope.whom = theirs slot (foldMap Noun.conjuncts (match c))}) . about [slot] $ Grammar.embed make match (Grammar.after (Grammar.choice [Cost.articled Noun.Permanent, included]) (" " <> verb))
       -- "That player", of a creature an opponent controls.
       theirs slot fs = Monad.guard (Foldable.elem (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)) fs) *> Just (PlayerRef.HolderOfBound Holder.Controller Hop.Itself slot)
       another = Noun.filtered (Grammar.before (Reference.self <> " or another ") (Noun.phrase Noun.Permanent Oracle.Filter.Singular))
-      -- "~ or another Ally you control", said of an Ally, is any of them.
-      whole = Grammar.admitting (\s f -> Foldable.all (among (Scope.kinds s)) (Noun.conjuncts f)) another
-      among kinds f = case f of
-        Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You) -> True
-        Filter.Or fs -> Foldable.any (among kinds) fs
-        _ -> Set.member f kinds
+      -- The source is named whatever it is by then (CR 700.7).
       included =
         Grammar.partial
           (\f -> Just (Filter.Or [Filter.IsSource, f]))
@@ -213,6 +208,7 @@ recurring =
             )
             (Grammar.after another (" " <> verb))
       entering = (TriggerCondition.Enters . EntersTrigger.matching, \c -> case c of TriggerCondition.Enters t | ActingPermanent.Matching f <- EntersTrigger.permanent t -> Just f; _ -> Nothing)
+      turning = (TriggerCondition.TurnedFaceUp . TurnedFaceUpTrigger.matching, \c -> case c of TriggerCondition.TurnedFaceUp t | ActingPermanent.Matching f <- TurnedFaceUpTrigger.permanent t, t == TurnedFaceUpTrigger.matching f -> Just f; _ -> Nothing)
       dying = (TriggerCondition.Leaves . LeavesTrigger.dies . LeavingPermanent.Matching, \c -> case c of TriggerCondition.Leaves t | LeavingPermanent.Matching f <- LeavesTrigger.permanent t -> Just f; _ -> Nothing)
    in Grammar.choice
         [ attacking (own "attacks" attacks),
@@ -266,6 +262,7 @@ recurring =
           Grammar.exactly "you attack" (TriggerCondition.Attacks (AttackTrigger.Declaration (DeclarationTrigger.MkDeclarationTrigger PlayerRelation.You Nothing TriggerFrequency.EveryTime Nothing))),
           uncurry (permanent Target.becameSlot "enters") entering,
           uncurry (apart "enters" enters) entering,
+          uncurry (permanent Target.becameSlot "is turned face up") turning,
           departing Trigger.departedPermanent $ uncurry (permanent Target.becameSlot "dies") (fmap (\match c -> Monad.mfilter aboutCreatures (match c)) dying),
           departing Trigger.departedPermanent $ uncurry (apart "dies" (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self))) dying,
           departing Trigger.departedPermanent $ uncurry (permanent Target.becameSlot "is put into a graveyard from the battlefield") dying,

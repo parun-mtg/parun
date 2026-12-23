@@ -616,7 +616,10 @@ resampleEntry oid gs = case Game.entryGroup oid gs of
 -- CR 603.4: file `gs` as the board after every unscanned event that has none
 -- yet (Snapshots.boardAfterEvent). Called where an event is over with whatever
 -- else its instruction or action does: as each instruction of a resolution
--- finishes (CR 608.2c, Resolve.applyEffectWith), as each part of a cost is paid
+-- finishes (CR 608.2c, Resolve.applyEffectWith), as each draw, manifest and
+-- cloak of a sequence finishes (CR 121.2, 701.40e, 701.58e), before what an
+-- event's "until" returns or phases in (CR 610.3, MoveDuration.returnDue; CR
+-- 610.4, Phasing.phaseInDue), as each part of a cost is paid
 -- (CR 601.2h, Cost.payInOrder), as each spell is cast (CR 601.2i,
 -- Cast.castProposed), as each land is played (CR 305.1, Cast.playLand) and
 -- before each state-based action check
@@ -2386,7 +2389,7 @@ eventTriggersGiven scope standing events gs =
       -- proves it. The delayed declarations are the projection's too
       -- (CR 707.2); the face only gates a spell with a card behind it.
       spellCast event = case event of
-        GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell _ _ _ _ _ _ _ _ _) -> case Game.faceOf spell gs of
+        GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell _ _ _ _ _ _ _ _ _ _) -> case Game.faceOf spell gs of
           Nothing -> Map.empty
           Just _ ->
             let pc = Projection.project spell gs

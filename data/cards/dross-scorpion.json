@@ -30,15 +30,23 @@
               "permanent": {
                 "type": "Matching",
                 "value": {
-                  "type": "And",
+                  "type": "Or",
                   "value": [
                     {
-                      "type": "HasCardType",
-                      "value": "Artifact"
+                      "type": "IsSource"
                     },
                     {
-                      "type": "HasCardType",
-                      "value": "Creature"
+                      "type": "And",
+                      "value": [
+                        {
+                          "type": "HasCardType",
+                          "value": "Artifact"
+                        },
+                        {
+                          "type": "HasCardType",
+                          "value": "Creature"
+                        }
+                      ]
                     }
                   ]
                 }

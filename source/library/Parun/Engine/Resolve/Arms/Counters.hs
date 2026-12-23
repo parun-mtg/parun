@@ -50,6 +50,7 @@ import qualified Parun.Engine.Event.Meld as Event
 import qualified Parun.Engine.Event.Outside as Event
 import qualified Parun.Engine.Event.Propose as Event
 import qualified Parun.Engine.Event.Record as Event
+import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Forage as Forage
@@ -128,6 +129,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KindStep as KindStep
+import qualified Parun.Types.LandedThrow as LandedThrow
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
@@ -1735,8 +1737,8 @@ chaosEnsues resolving source controller legal ref = case ref of
 
 -- CR 901.9: the resolving controller rolls the planar die, which CR 901.9's
 -- cost does not count.
-rollPlanarDie :: (Throw.Throw -> Game.Type.Game [Natural.Type.Natural]) -> PlayerId.PlayerId -> Game.Type.Game ()
-rollPlanarDie thrown = Planechase.rollFor thrown PlanarRollCause.Instruction
+rollPlanarDie :: (Throw.Throw -> Game.Type.Game (LandedThrow.LandedThrow [Natural.Type.Natural])) -> PlayerId.PlayerId -> Game.Type.Game ()
+rollPlanarDie throw = Planechase.rollFor throw PlanarRollCause.Instruction
 
 abandon :: ObjectId.ObjectId -> Game.Type.Game ()
 abandon = Archenemy.abandon
@@ -1798,7 +1800,9 @@ learn settle resolving source controller = Learn.learn settle controller resolvi
 -- the order Prompt.Shuffle answers when the payload shuffles them (Expose the
 -- Culprit's face-down pile). A cloak takes only a card not yet on the
 -- battlefield (CR 701.58a "a card"), so a named card goes to the first
--- instructed player alone. An EMPTY LIBRARY cloaks nothing: CR 701.58a names a
+-- instructed player alone. The board each cloak leaves is filed before the next
+-- (CR 603.4): data/scenarios/trigger's Hide in Plain Sight scenario proves it.
+-- An EMPTY LIBRARY cloaks nothing: CR 701.58a names a
 -- card, and CR 609.3 leaves the rest of the effect to do as much as it can.
 cloak :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Cloak.Type.Cloak -> Game.Type.Game ()
 cloak settle resolving source controller legal chosen (Cloak.Type.MkCloak who cards shuffled mSlot) = do
@@ -1811,7 +1815,7 @@ cloak settle resolving source controller legal chosen (Cloak.Type.MkCloak who ca
     Just batch@(_ : _ : _) | shuffled -> Just . Game.honourShuffle batch <$> Game.ask (Prompt.Shuffle batch)
     _ -> pure asked
   let uncloaked card g = maybe False ((/= Zone.Battlefield) . Object.zone) (Game.lookupObject card g)
-      cloakEach cloaker = fmap Foldable.concat . traverse (\card -> State.gets (uncloaked card) >>= \ok -> if ok then Cloak.cloak settle cloaker card else pure [])
+      cloakEach cloaker = fmap Foldable.concat . traverse (\card -> State.gets (uncloaked card) >>= \ok -> if ok then Cloak.cloak settle cloaker card <* State.modify' Trigger.fileBoards else pure [])
   cloaked <- Traversable.for (inApnapOrder who) $ \cloaker -> case ordered of
     Nothing -> State.gets (take 1 . Game.cardsIn Zone.Library cloaker) >>= cloakEach cloaker
     Just named -> cloakEach cloaker named
@@ -1823,7 +1827,9 @@ cloak settle resolving source controller legal chosen (Cloak.Type.MkCloak who ca
 --
 -- Each time is its own action and its own event, never one CR 608.2f batch:
 -- CR 701.62b's trigger fires for each, and Valgavoth's Onslaught's ruling has a
--- "one or more creatures enter" trigger fire for each manifest. The slot
+-- "one or more creatures enter" trigger fire for each manifest. So the board
+-- each leaves is filed before the next (CR 603.4), which data/scenarios/trigger's
+-- Valgavoth's Onslaught scenario proves. The slot
 -- gathers every permanent manifested, the Blight arm's one/many split.
 manifestDread :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ManifestDread.Type.ManifestDread -> Game.Type.Game ()
 manifestDread settle resolving source controller legal (ManifestDread.Type.MkManifestDread ref quantity mSlot) = do
@@ -1834,7 +1840,7 @@ manifestDread settle resolving source controller legal (ManifestDread.Type.MkMan
   manifested <- Traversable.for (filter (\x -> Set.member x named) (Game.apnapOrder gs)) $ \pid ->
     case Common.evaluateForRecipient viewOf context gs resolving source pid quantity of
       Nothing -> pure [] -- unevaluable quantity: no-op (the powerOf posture)
-      Just n -> Foldable.concat <$> Monad.replicateM (Integer.toIntSaturating (max 0 n)) (ManifestDread.manifestDread settle source pid)
+      Just n -> Foldable.concat <$> Monad.replicateM (Integer.toIntSaturating (max 0 n)) (ManifestDread.manifestDread settle source pid <* State.modify' Trigger.fileBoards)
   Common.bindObjects resolving mSlot (Foldable.concat manifested)
 
 -- CR 701.49: the whole keyword action, which Parun.Engine.Dungeon owns.

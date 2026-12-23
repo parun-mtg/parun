@@ -83,6 +83,7 @@ import qualified Parun.Engine.Restamp as Restamp
 import qualified Parun.Engine.Saga as Saga
 import qualified Parun.Engine.SpaceSculptor as SpaceSculptor
 import qualified Parun.Engine.Target as Target
+import qualified Parun.Engine.Throwing as Throwing
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Visibility as Visibility
 import qualified Parun.Extra.Integer as Integer
@@ -176,6 +177,7 @@ import qualified Parun.Types.InstructionRewrite as InstructionRewrite
 import qualified Parun.Types.KeepOneOfTop as KeepOneOfTop
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.LandOrNonland as LandOrNonland
+import qualified Parun.Types.LandedThrow as LandedThrow
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeGainR as LifeGainR
@@ -1176,7 +1178,7 @@ apply settle batch applied batchPrevented candidate event =
         -- coin/cr-705-1-goblin-bookie-reflips-molten-sentry-s-entry-flip are the
         -- proof. A roll a modifier carries past 20 picks neither shape: Pokey's
         -- ruling (2024-11-08), the instruction "doesn't see heads nor tails".
-        (face, _) <- flipOneCoin settle flipper Nothing statements
+        face <- flipOneCoin settle flipper statements
         let picked = flip fmap face $ \landed -> case landed of
               CoinFace.Heads -> EntryFlip.heads entryFlip
               CoinFace.Tails -> EntryFlip.tails entryFlip
@@ -3649,7 +3651,7 @@ apply settle batch applied batchPrevented candidate event =
     -- one", applied to EACH coin of the flip -- its ruling's "this replaces each
     -- individual coin flip" -- so a second Thumb leaves four coins of which one
     -- is kept. Left STANDING, the WouldPerform arm above and for its reason.
-    -- Which coin is ignored is not decided here: `Flip.settleCoins` flips
+    -- Which coin is ignored is not decided here: `Flip.flipSettled` flips
     -- them all and asks the flipper which face to keep, the order the Thumb's
     -- own ruling requires -- "you will know the results of all simultaneous
     -- flips before choosing which to ignore".
@@ -3662,7 +3664,7 @@ apply settle batch applied batchPrevented candidate event =
     -- extra coins become extra dice, of which one is still kept. One "you may"
     -- for the whole event:
     -- docs/decisions/whether-pokeys-swap-is-one-choice-for-the-units-a-replacement-added.md.
-    -- `flipOneCoin` throws the roll it settles to and reads the face back.
+    -- `proposeFlips` throws the roll it settles to and reads the face back.
     (ReplacementEffect.InstructionR row, ProposedEvent.WouldThrow throw) -> case InstructionR.rewrite row of
       InstructionRewrite.Scaled scaling -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
@@ -3692,7 +3694,7 @@ apply settle batch applied batchPrevented candidate event =
     --
     -- WHICH roll is ignored is not decided here. The rewrite says how many dice
     -- the instruction throws and how many of the lowest go, and
-    -- Resolve.Effect.throwDice throws them all before Parun.Engine.Dice.ignoreLowest
+    -- Resolve.Effect.throwSettled throws them all before Parun.Engine.Dice.ignoreLowest
     -- takes any -- the order CR 706.6 requires, since the lowest roll is not
     -- known until every die has come up.
     (ReplacementEffect.DieRollR (DieRollR.MkDieRollR _ rewrite), ProposedEvent.WouldThrow throw) -> case rewrite of
@@ -4514,17 +4516,21 @@ resolveLifeLoss settle = resolveLifeLossSpent settle Nothing Set.empty
 --
 -- `asOf` is applyReplacementsIn's: Just the board a damage batch began in, so a
 -- row's condition is judged before the event, never on a result of it already
--- written (Parun.Engine.Damage.processDamage); Nothing everywhere else.
+-- written (Parun.Engine.Damage.processDamage). Elsewhere it is the board of the
+-- event the loss is part of, where one is open (Caused.asPartOf): what a payment
+-- took at the same time still says whether life can be lost. The scenario
+-- rottenmouth-viper-s-life-loss-is-one-event-with-the-sacrifices proves it.
 resolveLifeLossSpent :: Settle.Settle -> Maybe GameState.GameState -> Set.Set CandidateId.CandidateId -> LifeLossCause.LifeLossCause -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game Natural.Type.Natural
 resolveLifeLossSpent settle asOf spent cause pid n =
   if n == 0
     then pure 0
     else do
-      gs <- State.get
-      if PlayerEffect.prohibitsLosingLife pid gs
+      live <- State.get
+      let board = Foldable.asum [asOf, EnclosingEvent.board <$> Snapshots.enclosingEvent (GameState.snapshots live)]
+      if PlayerEffect.prohibitsLosingLife pid (Maybe.fromMaybe live board)
         then pure 0
         else do
-          outcome <- applyReplacementsIn settle asOf Set.empty spent (ProposedEvent.WouldLoseLife cause pid n)
+          outcome <- applyReplacementsIn settle board Set.empty spent (ProposedEvent.WouldLoseLife cause pid n)
           pure (maybe 0 snd (outcome >>= Replacement.asLifeLoss))
 
 -- resolveLifeLossSpent's gain side, for a gain a replacement substitutes: its
@@ -4541,53 +4547,49 @@ resolveLifeGainSpent settle spent cause pid n =
           outcome <- applyReplacementsIn settle Nothing Set.empty spent (ProposedEvent.WouldGainLife cause pid n)
           pure (maybe 0 snd (outcome >>= Replacement.asLifeGain))
 
--- CR 705.1's flip of ONE coin. The ONE road every flip in the engine takes:
--- Parun.Engine.Resolve's Effect.FlipCoin arm calls it once per coin its
--- instruction names, Parun.Engine.Cost's CostComponent.FlipCoin arm calls it
--- through `flipWinLoseCoin` (Karplusan Minotaur), and the
--- EntryRewrite.ChoiceByCoinFlip arm above calls it for the flip a permanent makes
--- as it enters (Molten Sentry).
+-- CR 705.1's flips, one for each of `calls`, made at once by one player. The
+-- ONE road every flip in the engine takes: Parun.Engine.Event.Propose's
+-- `flipTogether`, for the coins an instruction or a cost flips
+-- (Karplusan Minotaur), and `flipOneCoin`, for the
+-- EntryRewrite.ChoiceByCoinFlip arm above's flip a permanent makes as it enters
+-- (Molten Sentry).
 --
 -- HERE rather than in Parun.Engine.Coin, which holds the rest of rule 705, because
 -- the flip is a replaceable event: CR 614's loop lives in this module and this
 -- module imports Parun.Engine.Coin, so the funnel has to sit on this side of that
 -- edge -- proposeUntap, resolveLifeGain and drawCardSpentReturning's position exactly.
 --
--- Answers the face the instruction reads and whether an effect STATES the
+-- Each flip is its own event for CR 614's loop, so Pokey, the Scallywagg is
+-- offered once per coin of an instruction, and the loop is run for every flip
+-- before any coin lands (CR 608.2f). Answers the throws they settled to, which
+-- the caller lands together (Parun.Engine.Throwing): the coins as one, and a roll
+-- made instead as its own. Each answers, by the flip's place in `calls`, the
+-- face the instruction reads and whether an effect STATES the
 -- flipper wins it (CR 705.3). The caller decides what a win means for its own
 -- kind of flip; a flip that CR 705.2's first sentence leaves winnerless still
 -- takes the stated win, since Edgar, King of Figaro's ruling says its ability
 -- "can cause you to win coin flips that would ordinarily have no winner".
 --
--- `called` is the face the flipper called, where the instruction is CR 705.2's
--- win/lose kind (`flipWinLoseCoin`); `settleCoins` records the CR 705.1 event
--- with the outcome it gives.
+-- `calls` holds the face the flipper called, where the instruction is CR 705.2's
+-- win/lose kind; `flipSettled` makes the CR 705.1 event with the outcome it
+-- gives, recorded here as each throw's last step. `owned` is `flipSettled`'s.
 --
--- Takes a Maybe seat because the entry road's flipper comes from
--- Projection.controllerOf, which is a Maybe. No seat means no replacement can
--- apply -- CR 614.1a's rows for this class are all about a particular player --
--- so the flip is settled with the one coin rule 705.1 gives it, and no event is
--- recorded rather than a seat being conjured.
---
--- Where CR 614.6 replaced the flip with a die roll (Pokey, the Scallywagg), the
+-- Where CR 614.6 replaced a flip with a die roll (Pokey, the Scallywagg), the
 -- face is the one that roll is read as, Nothing for a result outside Pokey's
 -- 1-20 -- its ruling's "doesn't see heads nor tails". No coin was flipped, so no
 -- CR 705.3 statement applies and no CoinFlipped is recorded; the roll records
 -- its own events, through `throw`. Where Pokey's other ability then flipped a
 -- coin for that d20 -- its ruling's "the nonsense stops there" -- the coin
--- stands for the d20 and is called, `settleCoins`' posture.
+-- stands for the d20 and is called, `flipSettled`'s posture.
 --
 -- `settle` carries the caller's CR 706 road for that roll (Settle.throwRecorded)
 -- and its CR 705.1 window over the coins flipped (Settle.reflipWindow; see
--- `settleCoins`), which this module cannot reach. A road with no thrower
+-- `flipSettled`), which this module cannot reach. A road with no thrower
 -- carries Nothing, and the substitution is then kept out of CR 616.1's offer
 -- through Replacement.allocatedOut, a share of 0 in the loop's allowances.
-flipOneCoin :: Settle.Settle -> Maybe PlayerId.PlayerId -> Maybe CoinFace.CoinFace -> [StatedFlip.StatedFlip] -> Game.Type.Game (Maybe CoinFace.CoinFace, Bool)
-flipOneCoin settle mFlipper called stated = case mFlipper of
-  Nothing -> do
-    face <- Game.ask Prompt.FlipCoin
-    pure (Just (Maybe.fromMaybe face (Coin.statedFace stated)), Foldable.any StatedFlip.wins stated)
-  Just pid -> do
+proposeFlips :: Settle.Settle -> PlayerId.PlayerId -> Bool -> [Maybe CoinFace.CoinFace] -> [StatedFlip.StatedFlip] -> Game.Type.Game [Game.Type.Game (LandedThrow.LandedThrow [(Natural.Type.Natural, (Maybe CoinFace.CoinFace, Bool))])]
+proposeFlips settle pid owned calls stated = do
+  proposals <- Traversable.for (zip [0 ..] calls) $ \(place, called) -> do
     gs <- State.get
     let proposed = Throw.MkThrow {Throw.thrower = pid, Throw.kind = ThrowKind.Coins, Throw.units = Seq.singleton 1, Throw.ignored = 0, Throw.instead = False}
         kept :: Replacement.Allowances
@@ -4602,21 +4604,46 @@ flipOneCoin settle mFlipper called stated = case mFlipper of
     -- InstructionRewrite.DrawInstead on a scry alone. A row that cancelled a
     -- flip would be WRONG here, not merely defended against -- CR 614.6's flip
     -- would not happen, and this still flips one coin.
-    let settled = Maybe.fromMaybe proposed (outcome >>= Replacement.asThrow)
-    case (Throw.kind settled, Settle.throwRecorded settle) of
-      (ThrowKind.Dice _, Just thrower) -> do
-        results <- thrower settled
-        pure (Flip.faceOfRoll results, False)
+    pure (place, called, Maybe.fromMaybe proposed (outcome >>= Replacement.asThrow))
+  let rolls = do
+        (place, _, settled) <- proposals
+        ThrowKind.Dice _ <- [Throw.kind settled]
+        Just thrower <- [Settle.throwRecorded settle]
+        pure (place, thrower settled)
+      rolled = Set.fromList (fmap fst rolls)
       -- A roll with no thrower is unreachable, `kept` above being what keeps it
       -- out; were it reached, its units would be flipped as coins.
-      _ -> do
-        faces <- Flip.settleCoins (Settle.reflipWindow settle) pid settled called stated
-        Foldable.for_ faces (\(_, _, flipped) -> State.modify' (Record.recordEvent flipped))
-        -- Exactly one face: a flip names one coin, and every unit a row adds
-        -- comes with an ignore (Parun.Types.Throw).
-        pure $ case faces of
-          [(face, wins, _)] -> (Just face, wins)
-          _ -> (Nothing, False)
+      flips = filter (\(place, _, _) -> Set.notMember place rolled) proposals
+      -- Exactly one face: a flip names one coin, and every unit a row adds
+      -- comes with an ignore (Parun.Types.Throw).
+      read_ faces = case faces of
+        [(face, wins, _)] -> (Just face, wins)
+        _ -> (Nothing, False)
+  coins <-
+    if Foldable.null flips
+      then pure []
+      else do
+        land <- Flip.flipSettled (Settle.reflipWindow settle) pid owned stated (fmap (\(_, called, settled) -> (settled, called)) flips)
+        pure . pure . flip fmap land . LandedThrow.finishing $ \faces -> do
+          Foldable.for_ (Foldable.concat faces) (\(_, _, flipped) -> State.modify' (Record.recordEvent flipped))
+          pure (zip (fmap (\(place, _, _) -> place) flips) (fmap read_ faces))
+  pure (coins <> fmap (\(place, land) -> fmap (LandedThrow.finishing (\results -> pure [(place, (Flip.faceOfRoll results, False))])) land) rolls)
+
+-- | One coin nobody calls, on its own (`proposeFlips`).
+--
+-- Takes a Maybe seat because the entry road's flipper comes from
+-- Projection.controllerOf, which is a Maybe. No seat means no replacement can
+-- apply -- CR 614.1a's rows for this class are all about a particular player --
+-- so the flip is settled with the one coin rule 705.1 gives it, and no event is
+-- recorded rather than a seat being conjured.
+flipOneCoin :: Settle.Settle -> Maybe PlayerId.PlayerId -> [StatedFlip.StatedFlip] -> Game.Type.Game (Maybe CoinFace.CoinFace)
+flipOneCoin settle mFlipper stated = case mFlipper of
+  Nothing -> do
+    face <- Game.ask Prompt.FlipCoin
+    pure (Just (Maybe.fromMaybe face (Coin.statedFace stated)))
+  Just pid -> do
+    settled <- proposeFlips settle pid False [Nothing] stated >>= Throwing.together
+    pure (Maybe.listToMaybe (Foldable.concat settled) >>= fst . snd)
 
 -- CR 614.1a: an InstructionR's or a PerformerR's rewrite of a WouldPerform,
 -- spending the row (CR 614.5); `apply`'s two arms say what each rewrite does.
@@ -5336,7 +5363,7 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
               resolvedOnto = carrying == CarryOver.Carried && dest == Zone.Battlefield
               -- CR 707.10: a copy of a spell was not cast, so its `castFrom` is
               -- Nothing and no caster is stamped either (Holder.PlayedBy).
-              (carriedFrom, carriedBy) = if resolvedOnto then (Object.castFrom obj, under <* Object.castFrom obj) else (Nothing, Nothing)
+              (carriedFrom, carriedPile, carriedBy) = if resolvedOnto then (Object.castFrom obj, Object.castFromPileOf obj, under <* Object.castFrom obj) else (Nothing, Nothing, Nothing)
               arriving = case (Object.source obj, dest) of
                 (Source.OfSpellCopy printingId, Zone.Battlefield) -> becomesToken printingId
                 (Source.OfCardCopy printingId, Zone.Battlefield) | fromZone == Zone.Stack -> becomesToken printingId
@@ -5516,6 +5543,7 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
                     -- permanent. `paidCosts`' gate; a controller who isn't the
                     -- caster is the filter's to answer (Holder.Caster).
                     Object.castFrom = carriedFrom,
+                    Object.castFromPileOf = carriedPile,
                     Object.castBy = carriedBy,
                     -- CR 305.1: who played it as a land, `under` (CR 110.2), the
                     -- one door passing CarryOver.Played being the land play's.
@@ -6597,12 +6625,16 @@ divertEntry sources batch from oid =
 -- CR 614.6: a draw is noted (Record.noteWouldDraw) once it and all made in its
 -- place are done, so the first of those is still the turn's first; see
 -- docs/decisions/whether-a-draw-made-in-the-first-draws-place-is-reed-richards-first-time.md.
+--
+-- CR 603.4: and the board each draw left is filed before the next one, or a
+-- connive's discard, changes it. data/scenarios/trigger's two Starving Revenant
+-- scenarios prove it.
 drawSeries :: DrawKind.DrawKind -> Settle.Settle -> Set.Set CandidateId.CandidateId -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game [ObjectId.ObjectId]
 drawSeries first settle spent pid n =
   let one kind = do
         playing <- State.gets (Foldable.elem pid . Game.stillPlaying)
         if playing
-          then drawCardSpentReturning kind settle spent pid <* Settle.queued settle <* State.modify' (Record.noteWouldDraw pid kind)
+          then drawCardSpentReturning kind settle spent pid <* Settle.queued settle <* State.modify' (Trigger.fileBoards . Record.noteWouldDraw pid kind)
           else pure Nothing
    in Maybe.catMaybes <$> traverse one (List.genericTake n (first : List.repeat DrawKind.Other))
 

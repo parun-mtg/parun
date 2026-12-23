@@ -48,7 +48,8 @@
                 "value": {
                   "type": "Not",
                   "value": {
-                    "type": "ControllerIsOwner"
+                    "type": "ControllerIs",
+                    "value": "Owner"
                   }
                 }
               }

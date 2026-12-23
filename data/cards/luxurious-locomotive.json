@@ -104,9 +104,12 @@
                                     "type": "Members"
                                   },
                                   "filter": {
-                                    "type": "CrewedThisTurn",
+                                    "type": "ActedOnThisTurn",
                                     "value": {
-                                      "type": "Candidate"
+                                      "action": "Crew",
+                                      "actor": {
+                                        "type": "Candidate"
+                                      }
                                     }
                                   },
                                   "scope": {
@@ -128,9 +131,12 @@
                                     "type": "Members"
                                   },
                                   "filter": {
-                                    "type": "CrewedThisTurn",
+                                    "type": "ActedOnThisTurn",
                                     "value": {
-                                      "type": "Candidate"
+                                      "action": "Crew",
+                                      "actor": {
+                                        "type": "Candidate"
+                                      }
                                     }
                                   },
                                   "scope": {

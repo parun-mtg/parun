@@ -21,6 +21,7 @@ import qualified Parun.Engine.WordSwap as WordSwap
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityFacts as AbilityFacts
 import qualified Parun.Types.AbilityKind as AbilityKind
+import qualified Parun.Types.ActedOn as ActedOn
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.Actor as Actor
 import qualified Parun.Types.AloneAmong as AloneAmong
@@ -74,6 +75,7 @@ import qualified Parun.Types.NameChooser as NameChooser
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OtherCandidates as OtherCandidates
+import qualified Parun.Types.PairedAction as PairedAction
 import qualified Parun.Types.Parity as Parity
 import qualified Parun.Types.ParityOperand as ParityOperand
 import qualified Parun.Types.PlayerId as PlayerId
@@ -131,6 +133,7 @@ blackCreature =
       -- the WasCastFrom cases below build their own view rather than reuse this
       -- one -- and here the field is the Nothing every uncast object carries.
       Filter.castFrom = Nothing,
+      Filter.castFromPileOf = Nothing,
       Filter.castBy = Nothing,
       Filter.landPlayedBy = Nothing,
       Filter.protector = Nothing,
@@ -174,7 +177,7 @@ blackCreature =
       Filter.arrivalThisCombat = Nothing,
       Filter.enteredUnderThisTurn = Nothing,
       Filter.discardedThisTurn = False,
-      Filter.crewedThisTurn = Set.empty,
+      Filter.actedOnThisTurn = Set.empty,
       Filter.convokedThisTurn = Set.empty,
       Filter.tappedToPayThisTurn = Set.empty,
       Filter.countersMovedThisTurn = Map.empty,
@@ -263,6 +266,7 @@ devoidBigCreature =
       Filter.owner = Nothing,
       Filter.zone = Nothing,
       Filter.castFrom = Nothing,
+      Filter.castFromPileOf = Nothing,
       Filter.castBy = Nothing,
       Filter.landPlayedBy = Nothing,
       Filter.protector = Nothing,
@@ -304,7 +308,7 @@ devoidBigCreature =
       Filter.arrivalThisCombat = Nothing,
       Filter.enteredUnderThisTurn = Nothing,
       Filter.discardedThisTurn = False,
-      Filter.crewedThisTurn = Set.empty,
+      Filter.actedOnThisTurn = Set.empty,
       Filter.convokedThisTurn = Set.empty,
       Filter.tappedToPayThisTurn = Set.empty,
       Filter.countersMovedThisTurn = Map.empty,
@@ -897,11 +901,11 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       Spec.assertBool s (not (Filter.matches (sourced [Color.Black]) colorless (Filter.Type.Shares Trait.Color Anchor.Source))) "colourless candidate"
       Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.Shares Trait.Color Anchor.Source))) "no source colours"
 
-  Spec.it s "ControllerIsOwner compares the two seats, never two absences" $ do
+  Spec.it s "ControllerIs compares the two seats, never two absences" $ do
     let owned = blackCreature {Filter.owner = Filter.controller blackCreature}
-    Spec.assertBool s (Filter.matches self owned Filter.Type.ControllerIsOwner) "its owner controls it"
-    Spec.assertBool s (not (Filter.matches self blackCreature Filter.Type.ControllerIsOwner)) "another player controls it"
-    Spec.assertBool s (not (Filter.matches self aPlayer Filter.Type.ControllerIsOwner)) "a player has neither"
+    Spec.assertBool s (Filter.matches self owned (Filter.Type.ControllerIs Holder.Owner)) "its owner controls it"
+    Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.ControllerIs Holder.Owner))) "another player controls it"
+    Spec.assertBool s (not (Filter.matches self aPlayer (Filter.Type.ControllerIs Holder.Owner))) "a player has neither"
 
   -- CR 202.3 read for parity: Void Winnower's "spells with even mana values",
   -- whose reminder text settles the boundary -- "(Zero is even.)"
@@ -2140,45 +2144,48 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
   -- and the context together rather than one flag. Vehicle 11 is the source on
   -- every case below and Vehicle 12 the one the candidate crewed instead, so
   -- "crewed it" and "crewed a Vehicle" answer differently here.
-  Spec.describe s "CrewedThisTurn" $ do
-    let crewedBy ns = blackCreature {Filter.crewedThisTurn = Set.fromList (fmap ObjectId.MkObjectId ns)}
+  Spec.describe s "ActedOnThisTurn" $ do
+    let crewedBy ns = blackCreature {Filter.actedOnThisTurn = Set.fromList (fmap ((,) PairedAction.Crew . ObjectId.MkObjectId) ns)}
         asked n = self {Filter.source = Just (ObjectId.MkObjectId n)}
 
     Spec.it s "matches a creature that crewed the source this turn" $ do
-      Spec.assertBool s (Filter.matches (asked 11) (crewedBy [11]) (Filter.Type.CrewedThisTurn Actor.Candidate)) "crewed it"
+      Spec.assertBool s (Filter.matches (asked 11) (crewedBy [11]) (Filter.Type.ActedOnThisTurn (ActedOn.MkActedOn PairedAction.Crew Actor.Candidate))) "crewed it"
 
     Spec.it s "does not match a creature that crewed another Vehicle" $ do
-      Spec.assertBool s (not (Filter.matches (asked 11) (crewedBy [12]) (Filter.Type.CrewedThisTurn Actor.Candidate))) "crewed something else"
+      Spec.assertBool s (not (Filter.matches (asked 11) (crewedBy [12]) (Filter.Type.ActedOnThisTurn (ActedOn.MkActedOn PairedAction.Crew Actor.Candidate)))) "crewed something else"
 
     Spec.it s "does not match a creature that crewed nothing" $ do
-      Spec.assertBool s (not (Filter.matches (asked 11) blackCreature (Filter.Type.CrewedThisTurn Actor.Candidate))) "crewed nothing"
+      Spec.assertBool s (not (Filter.matches (asked 11) blackCreature (Filter.Type.ActedOnThisTurn (ActedOn.MkActedOn PairedAction.Crew Actor.Candidate)))) "crewed nothing"
 
     -- Membership and not one crewing: CR 702.122c's relation admits a creature
     -- that paid for two crew abilities this turn, and each Vehicle asks for
     -- itself.
     Spec.it s "matches on any of several crewings" $ do
-      Spec.assertBool s (Filter.matches (asked 11) (crewedBy [11, 12]) (Filter.Type.CrewedThisTurn Actor.Candidate)) "the first Vehicle"
-      Spec.assertBool s (Filter.matches (asked 12) (crewedBy [11, 12]) (Filter.Type.CrewedThisTurn Actor.Candidate)) "and the second"
+      Spec.assertBool s (Filter.matches (asked 11) (crewedBy [11, 12]) (Filter.Type.ActedOnThisTurn (ActedOn.MkActedOn PairedAction.Crew Actor.Candidate))) "the first Vehicle"
+      Spec.assertBool s (Filter.matches (asked 12) (crewedBy [11, 12]) (Filter.Type.ActedOnThisTurn (ActedOn.MkActedOn PairedAction.Crew Actor.Candidate))) "and the second"
 
     -- The vacuous direction: with no source there is no "it" for the relation's
     -- other end, whatever the candidate crewed.
     Spec.it s "is vacuously false where the context has no source" $ do
-      Spec.assertBool s (not (Filter.matches self (crewedBy [11]) (Filter.Type.CrewedThisTurn Actor.Candidate))) "no source"
+      Spec.assertBool s (not (Filter.matches self (crewedBy [11]) (Filter.Type.ActedOnThisTurn (ActedOn.MkActedOn PairedAction.Crew Actor.Candidate)))) "no source"
 
     -- CR 702.122b crews with a CREATURE, and a player is not one.
     Spec.it s "a player candidate is vacuously false" $ do
-      Spec.assertBool s (not (Filter.matches (asked 11) aPlayer (Filter.Type.CrewedThisTurn Actor.Candidate))) "player"
+      Spec.assertBool s (not (Filter.matches (asked 11) aPlayer (Filter.Type.ActedOnThisTurn (ActedOn.MkActedOn PairedAction.Crew Actor.Candidate)))) "player"
 
     -- The Source crewer turns the relation round: creature 11 is the source,
     -- the candidate a Vehicle it crewed or not, read off the context.
     Spec.it s "a Source crewer matches a Vehicle the source crewed this turn" $ do
-      let crewing ns = (asked 11) {Filter.sourceCrewed = Set.fromList (fmap ObjectId.MkObjectId ns)}
+      let crewing ns = (asked 11) {Filter.sourceActedOn = Set.fromList (fmap ((,) PairedAction.Crew . ObjectId.MkObjectId) ns)}
           vehicle n = blackCreature {Filter.identity = Just (ObjectId.MkObjectId n)}
-          byIt = Filter.Type.CrewedThisTurn Actor.Source
+          byIt = Filter.Type.ActedOnThisTurn (ActedOn.MkActedOn PairedAction.Crew Actor.Source)
+          exploitedByIt = Filter.Type.ActedOnThisTurn (ActedOn.MkActedOn PairedAction.Exploit Actor.Source)
       Spec.assertBool s (Filter.matches (crewing [12]) (vehicle 12) byIt) "crewed by it"
       Spec.assertBool s (not (Filter.matches (crewing [13]) (vehicle 12) byIt)) "it crewed another Vehicle"
       Spec.assertBool s (not (Filter.matches (asked 11) (vehicle 12) byIt)) "it crewed nothing"
       Spec.assertBool s (not (Filter.matches (crewing [12]) (crewedBy [11]) byIt)) "the candidate crewed it instead"
+      -- CR 702.110b: one action's relation never answers for the other's.
+      Spec.assertBool s (not (Filter.matches (crewing [12]) (vehicle 12) exploitedByIt)) "crewed, not exploited"
 
   -- CR 702.51c relates TWO objects, the sibling above's shape: object 21 is the
   -- source on every case below and object 22 the one the candidate convoked
@@ -2213,7 +2220,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     Spec.it s "a player candidate is vacuously false" $ do
       Spec.assertBool s (not (Filter.matches (asked 21) aPlayer Filter.Type.ConvokedSourceThisTurn)) "player"
 
-  -- CR 602.2b / 702.171c, the CrewedThisTurn group's shape: source 31 is the
+  -- CR 602.2b / 702.171c, the ActedOnThisTurn group's shape: source 31 is the
   -- source and 32 the one the candidate paid for instead. The keyword cases
   -- are the saddle narrowing, and the last case the separation from crew, in
   -- both directions.
@@ -2245,8 +2252,8 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       Spec.assertBool s (not (Filter.matches (asked 31) aPlayer anyAbility)) "player"
 
     Spec.it s "saddling is not crewing, nor crewing saddling" $ do
-      Spec.assertBool s (not (Filter.matches (asked 31) (paidFor [(31, saddle)]) (Filter.Type.CrewedThisTurn Actor.Candidate))) "a saddler did not crew it"
-      Spec.assertBool s (not (Filter.matches (asked 31) (blackCreature {Filter.crewedThisTurn = Set.singleton (ObjectId.MkObjectId 31)}) saddled)) "a crewer did not saddle it"
+      Spec.assertBool s (not (Filter.matches (asked 31) (paidFor [(31, saddle)]) (Filter.Type.ActedOnThisTurn (ActedOn.MkActedOn PairedAction.Crew Actor.Candidate)))) "a saddler did not crew it"
+      Spec.assertBool s (not (Filter.matches (asked 31) (blackCreature {Filter.actedOnThisTurn = Set.singleton (PairedAction.Crew, ObjectId.MkObjectId 31)}) saddled)) "a crewer did not saddle it"
 
   Spec.describe s "DealtDamageThisTurn" $ do
     Spec.it s "matches a view whose history says so" $ do
@@ -2317,7 +2324,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     Spec.it s "is not implied by being dealt damage" $ do
       Spec.assertBool s (not (Filter.matches self (aPlayer {Filter.dealtDamageThisTurn = [aDamage]}) Filter.Type.LostLifeThisTurn)) "dealt damage"
 
-  -- CR 120.1, the CrewedThisTurn group's split: object 31 is the source,
+  -- CR 120.1, the ActedOnThisTurn group's split: object 31 is the source,
   -- player 0 the perspective, and player 1 someone else. Parun.DamageSpec's
   -- Brine Hag and Reciprocate cases are where a real board fills the field.
   Spec.describe s "DealtDamageTo" $ do

@@ -171,17 +171,6 @@
     {
       "do": {
         "Answer": {
-          "prompt": "CallCoin",
-          "with": "Heads"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Answer": {
           "prompt": "FlipCoin",
           "with": "Tails"
         }
@@ -193,30 +182,8 @@
     {
       "do": {
         "Answer": {
-          "prompt": "CallCoin",
-          "with": "Heads"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Answer": {
           "prompt": "FlipCoin",
           "with": "Tails"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Answer": {
-          "prompt": "CallCoin",
-          "with": "Heads"
         }
       },
       "player": "alice",

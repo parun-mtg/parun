@@ -10,6 +10,8 @@ data Holder
     Owner
   | -- | CR 400.7d / 601.2a: who cast the spell this permanent was.
     Caster
+  | -- | CR 400.1 / 601.2a: whose hand, library or graveyard it was cast from.
+    CastFromPile
   | -- | CR 305.1 / 601.2a: who played it, as a land or by casting it (the
     -- glossary's "Play", 2).
     PlayedBy

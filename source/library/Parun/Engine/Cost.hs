@@ -45,7 +45,6 @@ import qualified Parun.Engine.BoundSlots as BoundSlots
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Claim as Claim
-import qualified Parun.Engine.Coin as Coin
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.CostAdjustments as CostAdjustments.Engine
@@ -136,6 +135,7 @@ import qualified Parun.Types.Claim as Claim.Type
 import qualified Parun.Types.ClaimAxis as ClaimAxis
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
+import qualified Parun.Types.CoinReading as CoinReading
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ComputedLife as ComputedLife
@@ -1353,9 +1353,12 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
               -- its own printed cost. Reached only for that face, so each zone arm
               -- below is otherwise exactly as it was.
               --
-              -- Rule 702.146a's cost is offered in a GRAVEYARD and nowhere else,
-              -- which is the clause rule 702.162a does not state; a disturb card's
-              -- back face proposed from a hand is therefore offered nothing and is
+              -- Rule 702.146a's cost is offered in the caster's GRAVEYARD (`yours`)
+              -- and nowhere else: the scenario
+              -- havengul-lich-casts-an-opponent-s-baithook-angler-but-not-disturbed
+              -- proves whose. The zone is the clause rule 702.162a does not state; a
+              -- disturb card's back face proposed from a hand is therefore offered
+              -- nothing and is
               -- not castable, where its front face is priced by the `_` arm below
               -- like any other card in a hand.
               --
@@ -1366,7 +1369,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
               -- face had a mana cost would be the card that told the two apart.
               orConverted zoneCandidates =
                 if isConvertedFace
-                  then converted <> (if Game.zoneOf oid gs == Just Zone.Graveyard then disturbed else [])
+                  then converted <> (if Game.zoneOf oid gs == Just Zone.Graveyard && yours then disturbed else [])
                   else zoneCandidates
               -- CR 118.9a / 601.2b: the keyword alternatives ride BESIDE the printed
               -- cost, wherever the permission that lets the card be cast admits
@@ -1577,8 +1580,11 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                         <> heldCost
                         -- CR 601.3: rule 702.185a's cost names the hand, so only a
                         -- permission naming warp (Timeline Culler's "using its warp
-                        -- ability") offers it here.
-                        <> filter usingPermitted warped
+                        -- ability") offers it here, and only out of "your
+                        -- graveyard": the scenario
+                        -- tinybones-the-pickpocket-offers-an-opponent-s-timeline-culler-no-warp-cost
+                        -- proves it.
+                        <> ifYours (filter usingPermitted warped)
                 -- CR 702.170d: a PLOTTED card is cast "without paying its mana
                 -- cost", CR 118.9's alternative cost, and only while rule
                 -- 702.170d permits the cast: one made under another permission
@@ -1671,8 +1677,10 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                   | permission : _ <- openHeld,
                     Just alternative <- ExilePlayPermission.alternativeCost permission ->
                       [untagged (permissionCost alternative face)]
-                -- CR 702.185a: warp names the hand, `warped`'s note.
-                Just Zone.Hand -> ordinary <> warped
+                -- CR 702.185a: warp names "your hand", `warped`'s note. The
+                -- scenario sen-triplets-offers-no-warp-cast-out-of-an-opponent-s-hand
+                -- proves whose.
+                Just Zone.Hand | Game.pileHolderOf oid gs == Just pid -> ordinary <> warped
                 _ -> ordinary
    in case Game.lookupLayerOne oid gs of
         Nothing -> []
@@ -3655,11 +3663,15 @@ yourGraveyard = PlayerScope.Related PlayerRelation.You
 -- leave the MoveThisFrom component nothing to exile.
 materialCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 materialCandidates slots pid oid criterion gs =
+  materialsAmong (List.sort (Projection.controls pid gs)) slots pid oid criterion gs
+    <> exileCandidates slots pid oid yourGraveyard criterion gs
+
+-- Those of these objects meeting an ExileMaterials criterion, `oid` never one.
+materialsAmong :: [ObjectId.ObjectId] -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
+materialsAmong objects slots pid oid criterion gs =
   let context = Projection.framedBy oid gs (Projection.contextWithSlots gs (Just pid) (Just oid) slots)
       viewOf = Projection.viewsOf gs
-      matches candidate = candidate /= oid && Filter.matches context (viewOf candidate) criterion
-   in filter matches (List.sort (Projection.controls pid gs))
-        <> exileCandidates slots pid oid yourGraveyard criterion gs
+   in filter (\candidate -> candidate /= oid && Filter.matches context (viewOf candidate) criterion) objects
 
 -- CR 702.167a's [materials] as a list, "a Dinosaur, a Merfolk, a Pirate, and a
 -- Vampire": whether these objects meet every criterion, each by a different
@@ -4738,8 +4750,9 @@ paymentClaimsOfGiven board slots pid oid components gs = claimsOfGiven board slo
 -- cards or permanents one reveals, beholds, puts counters on or exiles from
 -- wherever they are.
 --
--- A card a mana ability sacrifices is still there for a craft or a forage, in
--- the graveyard they also draw on, and a token is not (CR 111.7).
+-- A card a mana ability sacrifices or discards is there for a craft or a forage,
+-- in the graveyard they also draw on, and a token is not (CR 111.7). None is
+-- milled for mana (CR 605.1a).
 stayingOf :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> GameState.GameState -> [Claim.Type.Claim]
 stayingOf board slots pid oid components gs =
   let staying candidates n = Claim.Type.MkClaim {Claim.Type.axis = ClaimAxis.Staying, Claim.Type.pool = Set.fromList candidates, Claim.Type.count = n, Claim.Type.selection = Nothing}
@@ -4756,19 +4769,24 @@ stayingOf board slots pid oid components gs =
         CostComponent.BeholdAndExile criterion -> Just (staying (beholdCandidates Nothing Zone.Hand slots pid oid criterion gs) 1)
         CostComponent.Blight blight -> Just (staying (maybe (Blight.payable pid gs) (\chosen -> plainCounterPool board slots oid chosen pid gs) (BlightCost.plain blight)) 1)
         CostComponent.ExileMaterials materials ->
-          let (cards, others) = List.partition survives (materialCandidates slots pid oid (ExileMaterials.whichObjects materials) gs)
+          let criterion = ExileMaterials.whichObjects materials
+              others = filter (\candidate -> Set.notMember candidate arriving) (materialCandidates slots pid oid criterion gs)
+              cards = materialsAmong (Set.toList arriving) slots pid oid criterion gs
            in Just (staying others (Natural.minusSaturating (ExileMaterials.count materials) (Natural.length cards)))
         CostComponent.Forage foods
-          | Set.size (Set.union (Set.fromList (Forage.exileCandidates pid gs)) (Set.filter survives sacrificeable)) >= 3 -> Nothing
+          | Set.size (Set.union (Set.fromList (Forage.exileCandidates pid gs)) arriving) >= 3 -> Nothing
           | otherwise -> Just (staying (filter (admitsFood pid oid foods gs) (Forage.foodCandidates pid gs)) 1)
         _ -> Nothing
-      -- A permanent whose card its owner's graveyard, this player's, would hold.
-      survives candidate = not (Game.isToken candidate gs) && Game.zoneOf candidate gs == Just Zone.Battlefield && fmap Object.owner (Game.lookupObject candidate gs) == Just pid
-      -- What this player's mana abilities could take.
-      sacrificeable =
+      -- The cards this player's mana abilities could put into their graveyard,
+      -- each from the battlefield or a hand; one exiled for mana is not among them.
+      arriving =
         let (pcs, off) = Projection.projectBoard gs
             capacity = midPayment (manaActivationsGiven (PlayerEffect.applying pid gs))
-         in Mana.takeable (Mana.supplySourcesGiven capacity (Projection.controlGrants gs) pcs off pid gs)
+            sources = Mana.supplySourcesGiven capacity (Projection.controlGrants gs) pcs off pid gs
+            filling source = filter ManaAbility.costFillsGraveyard (Foldable.concatMap (Cost.components . ManaOption.cost) (Production.manaOptionsOf (Just pid) source gs))
+            filled source = Set.unions (Maybe.mapMaybe (\component -> fmap Claim.Type.pool (claimOfGiven board Map.empty pid source component gs)) (filling source))
+         in Set.filter joins (Set.intersection (Mana.takeable sources) (Set.unions (fmap filled (Mana.sourceIds sources))))
+      joins candidate = not (Game.isToken candidate gs) && Foldable.elem (Game.zoneOf candidate gs) [Just Zone.Battlefield, Just Zone.Hand] && fmap Object.owner (Game.lookupObject candidate gs) == Just pid
    in (if rootedIn components then (staying [oid] 1 :) else id) (Maybe.mapMaybe candidatesOf components)
 
 -- CR 118.3: a player can't pay a cost without the resources to pay it fully. The
@@ -10271,7 +10289,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
     admitted <- State.gets (admitsFood pid oid foods)
     did <- Forage.forage (ManaAbilityPerformer.settle perform) admitted pid oid
     pure (if did then bindsNothing else Payment.Unpaid)
-  -- CR 705.1's flip as a payment, through Event.flipWinLoseCoin so a cost's coin
+  -- CR 705.1's flip as a payment, through Event.flipTogether so a cost's coin
   -- is the same CR 705.1 event an effect's coin is -- Karplusan Minotaur's own
   -- two triggers watch the flip its cumulative upkeep pays.
   --
@@ -10288,8 +10306,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- coin/cr-614-6-pokey-rolls-a-d20-to-pay-karplusan-minotaur-s-cumulative-upkeep
   -- is the proof.
   CostComponent.FlipCoin -> do
-    statements <- Coin.statementsFor (Just pid)
-    _ <- Event.flipWinLoseCoin (ManaAbilityPerformer.settle perform) pid statements
+    _ <- Event.flipTogether (ManaAbilityPerformer.settle perform) CoinReading.Wins False [(pid, 1)]
     pure bindsNothing
   -- CR 702.174a's first ability, paid by naming the opponent the gift is
   -- promised to, through Prompt.ChooseOpponent carrying the promise it records,

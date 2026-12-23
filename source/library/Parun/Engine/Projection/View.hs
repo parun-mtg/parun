@@ -192,6 +192,7 @@ viewOfCardLapsed lapsed face =
           -- CR 601.2a: a printed FACE was never cast, so WasCastFrom is vacuously
           -- False against it -- `zone` above's reason.
           Filter.castFrom = Nothing,
+          Filter.castFromPileOf = Nothing,
           Filter.castBy = Nothing,
           Filter.landPlayedBy = Nothing,
           Filter.protector = Nothing,
@@ -260,7 +261,7 @@ viewOfCardLapsed lapsed face =
           -- CR 702.122c relates a creature to a Vehicle it crewed, and this
           -- builder describes a printed FACE rather than either --
           -- `leftLibraryThisTurn` above's reason.
-          Filter.crewedThisTurn = Set.empty,
+          Filter.actedOnThisTurn = Set.empty,
           -- CR 702.51c relates a creature to a spell it convoked, and this
           -- builder describes a printed FACE rather than either -- the field
           -- above's reason.
@@ -603,6 +604,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- are the only place the answer exists. Nothing for an id naming nothing
       -- and for every object that was never cast.
       Filter.castFrom = Object.castFrom =<< Game.lookupObject oid gs,
+      Filter.castFromPileOf = Object.castFromPileOf =<< Game.lookupObject oid gs,
       -- CR 400.7d off the OBJECT beside it: the caster is a second stamp, which
       -- a controller CR 616.1 rewrote on entry does not move (Gather Specimens).
       Filter.castBy = Game.casterOf oid gs,
@@ -850,7 +852,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       Filter.enteredUnderThisTurn = Game.enteredUnderThisTurn oid controller gs,
       Filter.discardedThisTurn = Game.discardedThisTurn Nothing oid gs,
       Filter.beforeMoveView = Count.departedAs gs oid >>= Count.orLastZoned peers gs,
-      Filter.crewedThisTurn = Count.crewedThisTurn oid gs,
+      Filter.actedOnThisTurn = Count.actedOnThisTurn oid gs,
       Filter.convokedThisTurn = Count.convokedThisTurn oid gs,
       Filter.tappedToPayThisTurn = Count.tappedToPayThisTurn oid gs,
       Filter.countersMovedThisTurn = Count.countersMovedThisTurn oid gs,

@@ -74,7 +74,7 @@
                     {
                       "type": "HeldBy",
                       "value": {
-                        "holder": "Owner",
+                        "holder": "CastFromPile",
                         "relation": "You"
                       }
                     },

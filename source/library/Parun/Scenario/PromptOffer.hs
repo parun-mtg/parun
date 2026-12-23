@@ -128,6 +128,7 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.ReplacementEntry as ReplacementEntry
 import qualified Parun.Types.Reply as R
 import qualified Parun.Types.RollAdjustment as RollAdjustment
+import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SearchPlace as SearchPlace
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
@@ -135,6 +136,7 @@ import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.TallyShare as TallyShare
 import qualified Parun.Types.TargetCount as TargetCount
 import qualified Parun.Types.ThrowResult as ThrowResult
+import qualified Parun.Types.ThrownBeside as ThrownBeside
 import qualified Parun.Types.TriggerEntry as TriggerEntry
 import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
@@ -257,7 +259,7 @@ offerOf namer gs prompt = case prompt of
       prompt
       "options"
       Nothing
-      ( [("results", R.Array (fmap R.Number (NonEmpty.toList results))), ("amount", natural amount)] <> do
+      ( [("results", R.Array (fmap R.Number (NonEmpty.toList results))), ("amount", natural amount)] <> thrownBeside namer gs <> do
           Just c <- [cost]
           pure ("cost", payment namer c)
       )
@@ -360,7 +362,11 @@ offerOf namer gs prompt = case prompt of
   Prompt.ChooseConjuredCard _ _ names -> choosing namer prompt "options" Nothing [] (NonEmpty.toList names)
   -- CR 807.5b: the turn markers, by number, whose stacks the seat holds priority for.
   Prompt.ChooseTurnMarker _ _ markers -> choosing namer prompt "options" Nothing [] (NonEmpty.toList markers)
-  Prompt.ChooseCoinResult _ _ faces -> choosing namer prompt "options" Nothing [] (NonEmpty.toList faces)
+  -- CR 608.2f: the flips made at once, and which of them this one is, where
+  -- there is more than one.
+  Prompt.ChooseCoinResult _ _ faces flips place ->
+    let together = if Foldable.length flips > 1 then [("flips", R.Array (fmap (R.Array . fmap (snd . thrown . ThrowResult.CoinCameUp)) flips)), ("place", natural place)] else []
+     in choosing namer prompt "options" Nothing (together <> thrownBeside namer gs) (NonEmpty.toList faces)
   Prompt.ChooseDefender _ _ players -> choosing namer prompt "players" Nothing [] (NonEmpty.toList players)
   Prompt.ChooseRingBearer _ _ candidates -> choosing namer prompt "options" Nothing [] (NonEmpty.toList candidates)
   Prompt.ChooseBolster _ _ source candidates -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList candidates)
@@ -491,7 +497,7 @@ offerOf namer gs prompt = case prompt of
     subset
       namer
       Nothing
-      ( [("results", R.Array (fmap natural (NonEmpty.toList results)))] <> do
+      ( [("results", R.Array (fmap natural (NonEmpty.toList results)))] <> thrownBeside namer gs <> do
           Just c <- [cost]
           pure ("cost", payment namer c)
       )
@@ -506,7 +512,7 @@ offerOf namer gs prompt = case prompt of
           prompt
           "options"
           Nothing
-          ( [thrown landed, ("results", R.Array (fmap (snd . thrown) (NonEmpty.toList dice))), ("place", natural index)] <> do
+          ( [thrown landed, ("results", R.Array (fmap (snd . thrown) (NonEmpty.toList dice))), ("place", natural index)] <> thrownBeside namer gs <> do
               Just c <- [cost]
               pure ("cost", payment namer c)
           )
@@ -520,7 +526,7 @@ offerOf namer gs prompt = case prompt of
   -- CR 706.2b: each modifier by the object stating it and the die it
   -- reaches, its natural result and its place in the roll as Rethrow's
   -- `result` and `place`, null for none and for the whole roll.
-  Prompt.ChooseRollModifier _ _ modifiers -> indexing namer prompt Nothing [] (fmap (\(stated, die) -> fields [("source", maybe R.Null (object namer) stated), ("result", maybe R.Null (natural . snd) die), ("place", maybe R.Null (natural . fst) die)]) (NonEmpty.toList modifiers))
+  Prompt.ChooseRollModifier _ _ modifiers -> indexing namer prompt Nothing (thrownBeside namer gs) (fmap (\(stated, die) -> fields [("source", maybe R.Null (object namer) stated), ("result", maybe R.Null (natural . snd) die), ("place", maybe R.Null (natural . fst) die)]) (NonEmpty.toList modifiers))
   -- CR 123.5c: each object by its card's name.
   Prompt.KeepHand _ _ hands -> indexing namer prompt Nothing [] (fmap (objects namer) (NonEmpty.toList hands))
   Prompt.ChooseStickerKeeper _ _ printings -> indexing namer prompt Nothing [] (fmap (R.Text . printingName gs) (NonEmpty.toList printings))
@@ -541,13 +547,15 @@ offerOf namer gs prompt = case prompt of
       namer
       prompt
       source
-      ( do
-          Monad.guard (Foldable.any (\(_, thrower, events, _) -> not (Foldable.null events) || thrower /= roller) results)
-          List.singleton
-            ( "carries",
-              R.Array
-                (fmap (\(_, thrower, events, rerolls) -> fields ([("thrower", Reply.encode Reply.player namer thrower), ("events", R.Array (fmap (delayedEvent namer (Driver.deciderOf prompt)) events))] <> (Monad.guard (not (Foldable.null rerolls)) *> [("rerolls", R.Array (fmap natural rerolls))]))) (NonEmpty.toList results))
-            )
+      ( ( do
+            Monad.guard (Foldable.any (\(_, thrower, events, _) -> not (Foldable.null events) || thrower /= roller) results)
+            List.singleton
+              ( "carries",
+                R.Array
+                  (fmap (\(_, thrower, events, rerolls) -> fields ([("thrower", Reply.encode Reply.player namer thrower), ("events", R.Array (fmap (delayedEvent namer (Driver.deciderOf prompt)) events))] <> (Monad.guard (not (Foldable.null rerolls)) *> [("rerolls", R.Array (fmap natural rerolls))]))) (NonEmpty.toList results))
+              )
+        )
+          <> thrownBeside namer gs
       )
       (fmap (\(n, _, _, _) -> natural n) (NonEmpty.toList results))
   -- CR 701.48a: each branch, then neither.
@@ -794,6 +802,13 @@ thrown landed = case landed of
   ThrowResult.DieCameUp result -> ("result", natural result)
   ThrowResult.CoinCameUp face -> ("face", R.Text (Text.pack (show face)))
 
+-- | CR 608.2f: what was thrown at the same time as the throw a question is
+-- over, each throw's results beside its thrower; no field where nothing was.
+thrownBeside :: Reply.Namer -> GameState.GameState -> [(String, R.Reply)]
+thrownBeside namer gs = case Foldable.toList (Scratch.thrownBeside (GameState.scratch gs)) of
+  [] -> []
+  throws -> [("beside", R.Array (fmap (\throw -> fields [("thrower", Reply.encode Reply.player namer (ThrownBeside.thrower throw)), ("results", R.Array (fmap (snd . thrown) (ThrownBeside.results throw)))]) throws))]
+
 choosing :: Reply.Namer -> Prompt.Prompt r -> String -> Maybe ObjectId.ObjectId -> [(String, R.Reply)] -> [r] -> R.Reply
 choosing namer prompt key source told = listing namer key source told . fmap (Reply.encode (Reply.shapeOf prompt) namer)
 
@@ -909,9 +924,9 @@ triggerEntry namer gs entry =
         TriggerSource.OfObject oid
           | Maybe.isJust (Game.lookupObject oid gs) ->
               let c = Projection.project oid gs
-               in (object namer oid, Oracle.triggered (Oracle.contextOf (snapshotName c) []) (Set.member CardType.Creature (ProjectedCharacteristics.cardTypes c)) [] ability)
+               in (object namer oid, Oracle.triggered (Oracle.contextOf (snapshotName c) []) (Set.member CardType.Creature (ProjectedCharacteristics.cardTypes c)) ability)
           | otherwise -> (object namer oid, [])
-        TriggerSource.Sourceless -> (R.Null, Oracle.triggered (Oracle.contextOf Text.empty []) False [] ability)
+        TriggerSource.Sourceless -> (R.Null, Oracle.triggered (Oracle.contextOf Text.empty []) False ability)
    in fields (("source", source) : fmap (\text -> ("text", R.Text text)) (take 1 texts))
 
 -- | CR 702.51a / 702.66a / 702.126a: the keywords of the spell `payer` is

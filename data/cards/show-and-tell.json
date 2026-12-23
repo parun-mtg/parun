@@ -23,68 +23,51 @@
               {
                 "effects": [
                   {
-                    "type": "ForEach",
+                    "type": "MoveToZone",
                     "value": {
-                      "body": [
-                        {
-                          "type": "MoveToZone",
-                          "value": {
-                            "ref": {
-                              "type": "ChosenCardInHand",
-                              "value": {
-                                "count": {
-                                  "type": "UpTo",
-                                  "value": {
-                                    "type": "Literal",
-                                    "value": 1
-                                  }
-                                },
-                                "filter": {
-                                  "type": "Or",
-                                  "value": [
-                                    {
-                                      "type": "HasCardType",
-                                      "value": "Artifact"
-                                    },
-                                    {
-                                      "type": "HasCardType",
-                                      "value": "Creature"
-                                    },
-                                    {
-                                      "type": "HasCardType",
-                                      "value": "Enchantment"
-                                    },
-                                    {
-                                      "type": "HasCardType",
-                                      "value": "Land"
-                                    }
-                                  ]
-                                },
-                                "player": {
-                                  "type": "InSlot",
-                                  "value": "chooser"
-                                }
-                              }
-                            },
-                            "riders": {
-                              "under": {
-                                "type": "EachOwner"
-                              }
-                            },
-                            "zone": "Battlefield"
-                          }
-                        }
-                      ],
                       "ref": {
-                        "type": "Players",
+                        "type": "ChosenCardInHand",
                         "value": {
-                          "players": {
+                          "count": {
+                            "type": "UpTo",
+                            "value": {
+                              "type": "Literal",
+                              "value": 1
+                            }
+                          },
+                          "filter": {
+                            "type": "Or",
+                            "value": [
+                              {
+                                "type": "HasCardType",
+                                "value": "Artifact"
+                              },
+                              {
+                                "type": "HasCardType",
+                                "value": "Creature"
+                              },
+                              {
+                                "type": "HasCardType",
+                                "value": "Enchantment"
+                              },
+                              {
+                                "type": "HasCardType",
+                                "value": "Land"
+                              }
+                            ]
+                          },
+                          "player": {
                             "type": "Relative",
                             "value": "AnyPlayer"
                           }
                         }
                       },
-                      "slot": "chooser"
+                      "riders": {
+                        "under": {
+                          "type": "EachOwner"
+                        }
+                      },
+                      "zone": "Battlefield"
                     }
                   }
                 ]

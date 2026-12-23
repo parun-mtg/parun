@@ -482,6 +482,7 @@ view naming request screen =
              [Element.el "p" ["playing"] [Element.attr "role" (Text.pack "note")] [Html.text (Text.pack "You're playing " <> Wording.player naming (Question.seat (Request.question request)) <> Text.pack ".")]]
          )
       <> fmap (\p -> Element.el "p" ["controlling"] [Element.attr "role" (Text.pack "note")] [Html.text (Text.pack "You're deciding for " <> Wording.player naming p <> Text.pack ", whom you control.")]) (Maybe.maybeToList (Question.for (Request.question request)))
+      <> fmap nudge (Offer.besideNotes naming (Question.offer (Request.question request)))
       <> form naming request (written screen) (selected screen) (focus screen) (query screen)
 
 -- | The newest turn begun since the seat last decided, unless it never has:
@@ -2069,6 +2070,8 @@ headingOf shown request =
         "ChooseReplacement" -> Just (Text.pack "Choose the replacement effect that applies first.")
         -- CR 706.2b.
         "ChooseRollModifier" -> Just (Text.pack "Choose the modifier to apply to the roll next.")
+        -- CR 705.1, Krark's Thumb.
+        "ChooseCoinResult" -> Just (Text.pack "Choose the coin to keep." <> Offer.flipsNote offer)
         -- CR 706.4.
         "ChooseDieResult" -> Just (Text.pack "Choose the result to use.")
         "ChooseHalf" -> Just (Text.pack "Choose a door of " <> self <> Text.pack ".")
