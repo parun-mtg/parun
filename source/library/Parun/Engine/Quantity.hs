@@ -2252,9 +2252,9 @@ controlGainedThisTurn gs pid oid current =
 --
 -- Land plays read CR 305.2a's own tally, GameState.landsPlayed, which only an
 -- active player's turn clears (Engine.openTurn): for anyone else it holds their
--- last turn's plays, and CR 305.3 makes this turn's 0. Kept because the CR
--- states it: no pool card reads another player's land plays (Fastbond reads its
--- controller's, on their turn), so dropping the gate leaves the suite green.
+-- last turn's plays, and CR 305.3 makes this turn's 0. The scenario
+-- river-of-tears-adds-blue-on-an-opponents-turn-after-a-land-on-its-controllers
+-- proves the gate.
 -- Excluding an origin, they fold the log's GameEvent.LandPlayed instead, which
 -- names the zone (CR 305.1).
 tallied :: Count.ViewOf -> Filter.Context -> TurnTally.TurnTally -> PlayerId.PlayerId -> GameState.GameState -> Integer

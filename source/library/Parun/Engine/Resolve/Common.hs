@@ -2002,7 +2002,7 @@ preventionRider chosen controller source kind obligation riderEffects =
 -- source it watches. Nothing on a side means EVERY recipient or every source,
 -- which is DamagePattern's own reading of the field. Dovin, Hand of Control's
 -- "-1: prevent all damage that would be dealt to and dealt BY target permanent"
--- is one row of each, so no row today names both -- nothing here forbids one.
+-- is one row of each; Circle of Protection: Red's one row names both.
 --
 -- The source half carries both halves of CR 615.9 -- the printed properties and
 -- the id -- so a row cannot be given an id without the recheck that goes with
@@ -2014,11 +2014,10 @@ preventionRider chosen controller source kind obligation riderEffects =
 -- written on the card and asking nobody to choose (Scarecrow's "by creatures
 -- with flying"). It reaches the same DamagePattern field as the pair's filter
 -- above, so a caller writing both gets their conjunction; `And []` on either
--- side drops out rather than nesting. No card in data/cards/ writes both.
--- Effect.PreventAllDamage and Effect.RedirectDamage (Kjeldoran Royal Guard's
--- "by unblocked creatures") pass a non-trivial one; no card in data/cards/
--- pairs CR 609.7b's properties with CR 615.7's countdown or CR 615.8's single
--- instance (Circle of Solace would), so those two opcodes carry no such field.
+-- side drops out rather than nesting. Desperate Gambit writes both. All four
+-- opcodes carry the field: Kjeldoran Royal Guard's "by unblocked creatures" is a
+-- redirection's, Circle of Solace's chosen type CR 615.8's single instance's and
+-- Torrent of Lava's "by Torrent of Lava" CR 615.7's countdown's.
 --
 -- `resolving` is the object resolving, which picks the acquisition the duration
 -- reads its source's choices under (Expiry.arm, Game.readingAcquisition).

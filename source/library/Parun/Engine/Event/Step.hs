@@ -157,14 +157,10 @@ rejoinUnmoved covered rest = case (covered, rest) of
 -- A later rewrite that moves the destination back OUT of exile clears the link:
 -- no card arrives in exile for the rule to speak of. One that leaves an
 -- already-exile destination alone changes nothing, since the earlier row is
--- still what caused the exile. Neither of those two arms is exercised, and not
--- by a claim about Magic: no ReplacementEffect.ZoneChangeR in data/cards/ names
--- exile -- or nothing, which admits every zone -- as the `whenDestination` it
--- watches, so none can fire on a destination an earlier row already moved into
--- exile, and no board can stack two of them into a rewrite chain that leaves it
--- again. A printed row watching exile, or one naming no destination at all
--- (CR 702.34a's "instead of putting it anywhere else" is the wording), would
--- refute that and reach both arms. Only the first has a producer.
+-- still what caused the exile. Neither of those two arms is proven: beside Rest
+-- in Peace, Yawgmoth's Testament's row watching exile reaches the first, and Whip
+-- of Erebos's, naming no destination, the second, but no test reads the link
+-- after either.
 --
 -- CR 903.9b's offer is not a second way to reach them either: it only ever moves
 -- a destination of hand or library into the command zone, never into or out of

@@ -6361,11 +6361,10 @@ canPayComponentGiven board slots pid oid component gs = case component of
   --
   -- WITHOUT CR 101.2's prohibition, deliberately: an effect saying a permanent
   -- can't be sacrificed says nothing about returning it to its owner's hand, and
-  -- reading that guard here would refuse a cost the rules allow. UNPROVEN --
-  -- data/cards/garland-royal-kidnapper.json is the pool's one producer of a
-  -- sacrifice restriction and it reaches only creatures its controller does not
-  -- own, so no board here can hold a prohibited Grinning Ignus. A declared
-  -- reading, not a tested one.
+  -- reading that guard here would refuse a cost the rules allow.
+  -- data/scenarios/mana's
+  -- cr-118-1-grinning-ignus-that-can-t-be-sacrificed-still-returns-for-its-cost
+  -- proves it.
   CostComponent.ReturnThis ->
     Set.member oid (GameState.battlefield gs)
       && Projection.controllerOf oid gs == Just pid

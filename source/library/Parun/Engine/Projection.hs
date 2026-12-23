@@ -687,10 +687,10 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
         -- koh-the-face-stealer-has-no-static-keyword-of-the-chosen-card proves.
         --
         -- LoseKeyword, LoseKeywordFamily and CantHaveKeyword below take a
-        -- recorded keyword, and CR 113.11's bar here keeps one out. Unproven:
-        -- no card in data/cards/ names in one of them a keyword with a
-        -- battlefield activated or triggered ability (`jq` over the three
-        -- payloads, 2026-11-13); "loses flanking" would.
+        -- recorded keyword, which the scenario
+        -- barbed-foliage-takes-the-flanking-koh-the-face-stealer-borrowed
+        -- proves of the first, and CR 113.11's bar here keeps one out. Unproven
+        -- of the bar and the other two.
         --
         -- CR 602.1b: with them the "this ability costs {1} less to activate"
         -- of each, part of the ability and kept as a player ability beside it
@@ -801,8 +801,9 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
                   -- test wipes a card carrying a granted one.
                   PC.grantedSpendManaAsThough = wiped (PC.grantedSpendManaAsThough pc),
                   -- The same for a granted static ability: only an EARLIER grant is
-                  -- gone. Unproven: no card in data/cards/ grants a static ability
-                  -- to a permanent an ability wipe reaches.
+                  -- gone;
+                  -- cr-613-7-an-artifact-land-loses-the-static-ability-dan-lewis-gave-it
+                  -- in data/scenarios/blood-sun proves it.
                   PC.grantedStaticAbilities = wiped (PC.grantedStaticAbilities pc),
                   -- The same for a granted rule ability;
                   -- urban-burgeoning-s-land-stays-tapped-once-alpine-moon-names-it
@@ -1153,9 +1154,10 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
 -- condition counts over. Named by id, so a granter that has since changed
 -- zones is a different object and is not found (CR 400.7).
 -- data/scenarios' Trusty Boomerang files prove the object and its Heliod's
--- Punishment files the condition. The triggered arm shares the bake, which no
--- card in data/cards reaches; Spare Dagger would. A slot-named position is
--- readsGranter's.
+-- Punishment files the condition. The triggered arm shares the bake,
+-- unproven there: Animal Friend's "other than Animal Friend" reaches it, but
+-- dropping it leaves that card's scenarios green. A slot-named position is
+-- readsGranter's, and Spare Dagger's payment, no effect, is not descended into.
 --
 -- Unprinted: the name in a target slot's filter, judged before
 -- Binding.setGranter binds the slot, or in a quoted ability, where this does
@@ -8044,7 +8046,9 @@ intrinsicReplacementsOf announcedX phyrexianLifePaid castUsing pc =
        )
     -- CR 310.4b's intrinsic defense counters -- CR 306.5b's clause one rule
     -- number over, keyed on the projected card type and lost the same way.
-    -- Unproven: no card in data/cards/ strips a battle as it enters.
+    -- data/scenarios/battle's
+    -- cr-310-4b-a-battle-titania-s-song-strips-as-it-enters-gets-no-defense-counters
+    -- proves it.
     <> ( if Set.member CardType.Battle (PC.cardTypes pc) && not (Set.member AbilityKind.NonManaAbility (PC.lostAbilities pc))
            then
              fmap

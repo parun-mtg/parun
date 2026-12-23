@@ -895,13 +895,15 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
                   -- as much as possible". The clamp is load-bearing --
                   -- Event.removeCounters saturates where Event.putCounters does not,
                   -- so an unclamped pair would place more counters than it took off
-                  -- -- and PROVEN by the AnyNumber arm below: no card in the corpus
-                  -- writes a count the object it reads cannot cover, but a PLAYER's
-                  -- answer is under no such constraint, so Parun.MoveCounterSpec's
+                  -- -- and PROVEN by the AnyNumber arm below, where a PLAYER's
+                  -- answer may ask for more than there is: Parun.MoveCounterSpec's
                   -- "an answer asking for more counters than the permanent has"
-                  -- case is where the two differ. It also subsumes rule 122.5's
+                  -- case. It also subsumes rule 122.5's
                   -- second impossibility, a kind the first object does not have at
-                  -- all: `onFrom` answers zero and nothing crosses.
+                  -- all: `onFrom` answers zero and nothing crosses, which
+                  -- data/scenarios/move-counter's
+                  -- cr-122-5-simic-guildmage-moves-no-counter-off-a-creature-without-one
+                  -- proves.
                   --
                   -- The REMOVAL half alone, reporting per kind what it took off
                   -- THIS first object. The placement half is deliberately not here:

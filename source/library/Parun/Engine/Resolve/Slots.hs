@@ -1714,10 +1714,10 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- is a READ: the instruction's own Quantity may name a slot an earlier effect
   -- of this same resolution bound, CR 608.2c following the list in written order.
   --
-  -- A SHAPE CORRECTION, not a tested behaviour: every modifier in data/cards/ is
-  -- a Count naming no slot (Diviner's Portent) and every count is a Literal
-  -- (Valiant Endeavor), so leaving this Map.empty leaves the suite green. A card whose roll added "the number of cards you drew this
-  -- way" would refute that. The same holds of the two arms below.
+  -- A SHAPE CORRECTION, not a tested behaviour: Neverwinter Hydra's count reads X
+  -- and Gale's Redirection's modifier the exiled spell, but leaving this
+  -- Map.empty leaves those cards' scenarios green. The same holds of the two arms
+  -- below.
   Effect.RollDie rollDie -> quantitySlots (RollDie.count rollDie) <> maybe Map.empty quantitySlots (RollDie.modifier rollDie)
   -- And a DEFINITION too, on top of the slots the coin count reads.
   Effect.FlipCoin flipCoin -> case FlipCoin.count flipCoin of

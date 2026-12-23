@@ -371,11 +371,10 @@ mergeComponents permanent =
         Source.OfTrigger _ -> Nothing
         Source.OfEmblem _ -> Nothing
         Source.OfSpellCopy _ -> Nothing
-        -- No copy of a card parun mints is on the battlefield to be merged INTO -- CR
-        -- 723.3c's stays in exile, and CR 707.12's producers in data/cards/ copy
-        -- instant and sorcery cards alone -- and CR 702.140c's mutating spell is a
-        -- creature spell rather than a copy of a card, so no road reaches this arm. A
-        -- card offering a copy of a PERMANENT card would refute the first half.
+        -- No copy of a card parun mints is on the battlefield to be merged INTO: CR
+        -- 723.3c's stays in exile, and a cast copy of a permanent card (Shiko,
+        -- Paragon of the Way) becomes a token as it resolves (CR 608.3f,
+        -- Parun.Engine.Event.Core).
         Source.OfCardCopy _ -> Nothing
         Source.OfInherentTrigger _ -> Nothing
 
@@ -396,11 +395,10 @@ mergingComponent :: Object.Object -> Maybe MergeComponent.MergeComponent
 mergingComponent spell = case Object.source spell of
   Source.OfCard pid -> Just (MergeComponent.OfCard (Game.componentCardOf spell pid))
   Source.OfSpellCopy pid -> Just (MergeComponent.OfToken pid)
-  -- A copy of a card is a spell once cast, and no such spell parun mints is a
-  -- mutating creature spell: CR 723.3c's "has only the characteristics of that
-  -- permanent's prepare spell" leaves rule 702.140a's mutate out, and CR 707.12's
-  -- producers in data/cards/ copy instant and sorcery cards alone. CR 731.2's
-  -- list names a card and a copy and no third thing.
+  -- Not implemented: merging a cast copy of a card with mutate (Nashi, Moon's
+  -- Legacy; Kaervek, the Punisher), which CR 731.2's "card or copy" admits
+  -- (#14848). CR 723.3c's copy has only the characteristics of a prepare spell,
+  -- so it never has mutate.
   Source.OfCardCopy _ -> Nothing
   Source.OfMeld _ -> Nothing
   Source.OfMerge _ -> Nothing

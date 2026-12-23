@@ -1305,9 +1305,10 @@ backFace card =
 --     first Example), and falls out of the layout being read off the object's
 --     stored card rather than off the projection.
 --   * CR 701.27e: "the face that permanent would transform into is an
---     instant or sorcery face" -- read off the face this would land on. No card
---     in the pool has such a back face, so that guard is written for the cost of
---     one type-line read rather than exercised.
+--     instant or sorcery face" -- read off the face this would land on.
+--     data/scenarios/modal-double-faced's
+--     cr-701-27e-a-creature-whose-back-face-is-an-instant-does-not-transform
+--     proves it.
 --
 -- Not read here, and the reason this answers a NAME rather than performing the
 -- turn: CR 701.27g ignores the instruction outright when the permanent has

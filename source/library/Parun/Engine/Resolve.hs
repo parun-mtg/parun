@@ -1442,9 +1442,10 @@ orElseLimbs cIdx orElse = NonEmpty.sort (cIdx :| Set.toList (Set.delete cIdx (Or
 --
 -- No drain follows the bracket: a limb putting a land would leave Land
 -- Equilibrium's sacrifice (Resolve.Effect.runEntryEffects) for the next
--- instruction's. Every plain group in data/cards/ (2026-12-20) creates tokens
--- or taps; none puts a land. The same pool leaves Common.observeAction nothing
--- to see here; it runs because CR 608.2f makes the group one action.
+-- instruction's; no plain group in data/cards/ (2026-12-23) puts one.
+-- Common.observeAction runs because CR 608.2f makes the group one action.
+-- Unproven: Essence Filter destroying Control Magic gives it something to see,
+-- but its group is the spell's last action.
 --
 -- Plain means mandatory and unconditional, with no cost paid on resolution and
 -- no "If you do" (CR 118.12): such a limb has no decline or payment to take
@@ -1763,9 +1764,10 @@ mayPass resolving source controller legal announced clause attempt acc0 = case C
 -- slotsOf, and slotsAreExhaustive is what says slotsOf is the WHOLE of it -- an
 -- opcode that reads more than its slots (ArmDelayedTrigger, CR 726.2's
 -- ControllerOfSource) answers False there and so is never called inert. That
--- conjunct is a REGRESSION FENCE rather than a proven behaviour: no optional
--- clause in data/cards/ holds such an opcode, so dropping it leaves the suite
--- green.
+-- conjunct is a REGRESSION FENCE rather than a proven behaviour: an optional
+-- clause holding such an opcode (Sneak Attack, Astral Slide, Dawn of the Dead)
+-- opens with a move that keeps it from being inert, so dropping the conjunct
+-- leaves those cards' scenarios green.
 --
 -- "Dead" is per SLOT and takes both maps, because a slot's binding need not be a
 -- target at all: a TARGET slot is dead once CR 608.2b has emptied it, and any
