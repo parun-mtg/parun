@@ -3147,11 +3147,19 @@ granterUnreachedOffends face =
 -- (Binding.grantingPermanent, CR 201.5a) anywhere but a token's
 -- characteristic-defining abilities, where Projection.bakeCreator does not
 -- descend. No printing has the shape, so this keeps it out of card data.
+--
+-- A name inside an ability the minted face's static ability grants is that face
+-- itself, the granter (CR 201.5a): Toggo's Rock.
 creatorUnreachedOffends :: Face.Face Card.Type.Card -> Bool
 creatorUnreachedOffends face =
-  let reachable (kind, minted) = case kind of
-        CardSpec.MintedToken -> minted {Face.characteristicPT = Nothing}
-        _ -> minted
+  let lends = Foldable.all grantsAbility . StaticAbility.modifications
+      grantsAbility modification = case modification of
+        Modification.GainAbility _ -> True
+        _ -> False
+      unlent minted = minted {Face.staticAbilities = filter (not . lends) (Face.staticAbilities minted)}
+      reachable (kind, minted) = case kind of
+        CardSpec.MintedToken -> unlent minted {Face.characteristicPT = Nothing}
+        _ -> unlent minted
       names = (> 0) . FilterPositionLintSpec.jsonAtoms (SlotName.unwrap Binding.grantingPermanent) . CardSpec.encodeFace . reachable
    in Foldable.any names (CardSpec.mintedFacesTagged face)
 
