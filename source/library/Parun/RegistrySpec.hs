@@ -385,7 +385,8 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
     S.withCorpusDir "characteristics" (zip files contents) $ \root -> do
       read' <- Registry.readRoot root
       let registry :: Registry.Registry IO
-          registry = Registry.withCharacteristics root (fmap (fmap Registry.parseCharacteristics) read') (Registry.registryOver root (fmap (fmap Registry.parseCard) read'))
+          loaded = fmap (fmap Registry.parseCard) read'
+          registry = Registry.withCharacteristics root loaded (fmap (fmap Registry.parseCharacteristics) read') (Registry.registryOver root loaded)
           gs = Setup.emptyGame S.bothPlayers
           names f = fmap (List.sort . Interpreter.referenceNames gs NameReading.OffStack f)
           -- Spy Kit's; devoid's and a colour indicator's colour; changeling's
@@ -413,7 +414,7 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
       read' <- Registry.readRoot root
       let corpus = InvalidCorpus.MkInvalidCorpus {InvalidCorpus.root = root, InvalidCorpus.problems = ["read whole"]}
           registry :: Registry.Registry IO
-          registry = (Registry.withCharacteristics root (fmap (fmap Registry.parseCharacteristics) read') (Registry.registryOver root [])) {Registry.cards = pure (Left corpus)}
+          registry = (Registry.withCharacteristics root [] (fmap (fmap Registry.parseCharacteristics) read') (Registry.registryOver root [])) {Registry.cards = pure (Left corpus)}
           gs = Setup.emptyGame S.bothPlayers
           nonland = Filter.Not (Filter.HasCardType CardType.Land)
           allowed = fmap (CardName.MkCardName . Text.pack) ["Cabal Therapy", "Chittering Host", "Graf Rats", "Growing Rites of Itlimoc", "Midnight Scavengers", "Wane", "Wax"]
@@ -423,6 +424,32 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
       Spec.assertEqWith s "a random name's" (Set.toList (Set.fromList drawn)) allowed
       whole <- Interpreter.cardNames registry gs S.alice (Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost (Operand.Literal 1)))
       Spec.assertEqWith s "a restriction characteristics don't decide reads the cards whole" whole (Left corpus)
+
+  -- Swamp's file fails if parsed whole, so an answer read no more of the pool
+  -- than its characteristics and the cards holding the name.
+  Spec.it s "CR 201.4e / 723.5 a chosen name no one card owns is found without reading every card whole" $ do
+    let files = ["blossom-blessed-angel-seed-suture.json", "emergency-phytomedic-seed-suture.json", "graf-rats.json", "midnight-scavengers.json", "swamp.json"]
+        name = CardName.MkCardName . Text.pack
+    contents <- traverse (S.committedJson dataRoot) files
+    piker <- S.pikerJson dataRoot
+    S.withCorpusDir "chosen-names" (("misfiled.json", piker) : zip files contents) $ \root -> do
+      read' <- Registry.readRoot root
+      let loaded = fmap (\(path, bytes) -> (path, if path == root <> "/swamp.json" then Left (Text.pack "read whole") else Registry.parseCard bytes)) read'
+          registry :: Registry.Registry IO
+          registry = Registry.withCharacteristics root loaded (fmap (fmap Registry.parseCharacteristics) read') (Registry.registryOver root loaded)
+          chosen = fmap (fmap (fmap Face.name)) . Interpreter.chosenFace registry . name
+      melded <- chosen "Chittering Host"
+      Spec.assertEqWith s "a combined back face" melded (Right (Just (name "Chittering Host")))
+      shared <- Interpreter.chosenCard registry (name "Seed Suture")
+      whole <- Registry.named registry "Blossom-Blessed Angel"
+      Spec.assertEqWith s "a shared prepare spell's card, whole" shared whole
+      Spec.assertEqWith s "which holds the name" (fmap (fmap faceNames) shared) (Right (Just (fmap name ["Blossom-Blessed Angel", "Seed Suture"])))
+      misfiled <- Registry.named registry "Goblin Piker"
+      Spec.assertEqWith s "a misfiled card" (fmap (fmap faceNames) misfiled) (Right (Just [name "Goblin Piker"]))
+      unknown <- chosen "No Such Card"
+      Spec.assertEqWith s "no card's name" unknown (Right Nothing)
+      pooled <- problemsOf s "the pool read whole" (Registry.cards registry)
+      Spec.assertEqWith s "and Swamp does fail read whole" pooled [root <> "/swamp.json: read whole"]
 
   Spec.it s "loadBundle answers what loadRoot does over the same files" $ do
     piker <- S.pikerJson dataRoot
