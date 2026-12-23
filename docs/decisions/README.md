@@ -74,6 +74,7 @@ exist and on an entry the index misses.
 - [Whether "each creature and each planeswalker" reaches a permanent twice](whether-each-creature-and-each-planeswalker-reaches-a-permanent-twice.md)
 - [How a life floor treats a loss in the same damage event](how-a-life-floor-treats-a-loss-in-the-same-damage-event.md)
 - [How teammates' life floors share one damage event](how-teammates-life-floors-share-one-damage-event.md)
+- [Whose counters a replacement of two putters' total changes](whose-counters-a-replacement-of-two-putters-total-changes.md)
 - [Whether a lifelink gain's replacement loss joins the damage's loss](whether-a-lifelink-gains-replacement-loss-joins-the-damages-loss.md)
 - [How much life a replaced payment pays](how-much-life-a-replaced-payment-pays.md)
 - [Whether infect and toxic from one source give poison once](whether-infect-and-toxic-from-one-source-give-poison-once.md)

@@ -57,5 +57,8 @@
   `hedron-field-purists-spent-earlier-stay-applied-to-a-part-moved-onto-an-unhit-creature`,
   and a floor's passage read as no answer at
   `Parun.Engine.Replacement.earlierAnswer`, proved by
-  `temple-altisaurs-prevent-all-of-a-part-moved-onto-a-dinosaur-they-let-1-through-to`.
-- **Issue**: #2586, #6251, #6267, #11783, #11788, #11791, #11810.
+  `temple-altisaurs-prevent-all-of-a-part-moved-onto-a-dinosaur-they-let-1-through-to`;
+  and a trampler's damage to the planeswalker blocking it, assigned to it as
+  both, at `Parun.Engine.Damage.dealWave`, proved by
+  `torbran-adds-to-a-trampler-s-damage-to-the-planeswalker-blocking-it-once`.
+- **Issue**: #2586, #6251, #6267, #11783, #11788, #11791, #11810, #15005.

@@ -116,44 +116,42 @@ proposeUntap oid = do
 --
 -- Records GameEvent.PlayerCountersPut, putCounters' CountersPut for a player,
 -- which a counter trigger whose holder admits players reads (All Will Be One).
-putPlayerCounters :: [(CounterCause.CounterCause, PlayerId.PlayerId, Map.Map PlayerCounterKind.PlayerCounterKind Natural.Type.Natural)] -> Game.Type.Game [Map.Map PlayerCounterKind.PlayerCounterKind Natural.Type.Natural]
+putPlayerCounters :: [(PlayerId.PlayerId, Map.Map CounterCause.CounterCause (Map.Map PlayerCounterKind.PlayerCounterKind Natural.Type.Natural))] -> Game.Type.Game ()
 putPlayerCounters placements = do
-  settled <- Traversable.for placements $ \(cause, pid, asked) -> do
+  settled <- Traversable.for placements $ \(pid, asked) -> do
     -- CR 101.2 with CR 122.1: a player an effect in force says can't get counters
     -- gets none (Solemnity, Melira, Sylvok Outcast). putCountersTogether's gate on
     -- the player axis, ahead of CR 616.1's loop for CR 614.17c's reason.
-    allowed <- State.gets (\gs -> Map.filterWithKey (\kind _ -> not (PlayerEffect.prohibitsCounters pid kind gs)) asked)
-    resolved <- if Map.null allowed then pure Nothing else resolvePlayerCounters cause pid allowed
+    allowed <- State.gets (\gs -> Map.filter (not . Map.null) (fmap (Map.filterWithKey (\kind _ -> not (PlayerEffect.prohibitsCounters pid kind gs))) asked))
+    resolved <- if Map.null allowed then pure Nothing else resolvePlayerCounters pid allowed
     -- Past the gate, a prohibition in force now is one this placement's own
     -- replacement installed.
-    ownBars <- State.gets (\gs -> foldMap (\(target, kinds) -> Set.filter (\kind -> PlayerEffect.prohibitsCounters target kind gs) (Map.keysSet kinds)) resolved)
-    pure (cause, resolved, ownBars)
-  Traversable.for settled $ \(cause, resolved, ownBars) -> case resolved of
-    Nothing -> pure Map.empty
-    Just (target, kinds) -> do
-      -- Zero is the guard putCounters puts on its own write, and the two
-      -- shrinking scalings are what make it reachable here: half of one
-      -- counter, rounded down, and one counter minus one, are replacements
-      -- that remove the event.
-      landing <- State.gets (\gs -> Map.filterWithKey (\kind n -> n > 0 && (Set.member kind ownBars || not (PlayerEffect.prohibitsCounters target kind gs))) kinds)
-      -- CR 810.10: the counters happen to the player and land on their
-      -- team's shared count, which every sharer holds (Game.counterSharers).
-      --
-      -- One event per kind, for the player the placement named: the sharers' count
-      -- is one count (CR 810.10), so "before" is the target's.
-      Foldable.for_ (Map.toAscList landing) $ \(settledKind, settledCount) ->
+    ownBars <- State.gets (\gs -> foldMap (\(target, shares) -> Set.filter (\kind -> PlayerEffect.prohibitsCounters target kind gs) (foldMap Map.keysSet shares)) resolved)
+    pure (resolved, ownBars)
+  Foldable.for_ settled $ \(resolved, ownBars) -> Foldable.for_ resolved $ \(target, shares) -> do
+    -- Zero is the guard putCounters puts on its own write, and the two
+    -- shrinking scalings are what make it reachable here: half of one
+    -- counter, rounded down, and one counter minus one, are replacements
+    -- that remove the event.
+    landing <- State.gets (\gs -> fmap (Map.filterWithKey (\kind n -> n > 0 && (Set.member kind ownBars || not (PlayerEffect.prohibitsCounters target kind gs)))) shares)
+    -- CR 810.10: the counters happen to the player and land on their
+    -- team's shared count, which every sharer holds (Game.counterSharers).
+    --
+    -- One event per putter and kind, for the player the placement named: the
+    -- sharers' count is one count (CR 810.10), so "before" is the target's.
+    Foldable.for_ (Map.toAscList landing) $ \(cause, kinds) ->
+      Foldable.for_ (Map.toAscList kinds) $ \(settledKind, settledCount) ->
         State.modify' $ \gs ->
           let bump p = p {Player.counters = Map.insertWith (+) settledKind settledCount (Player.counters p)}
               before = maybe 0 (Map.findWithDefault 0 settledKind . Player.counters) (Map.lookup target (GameState.players gs))
               placed = PlayerCountersPlaced.MkPlayerCountersPlaced (CounterCause.putter cause) target settledKind before (before + settledCount)
            in Record.recordEvent (GameEvent.PlayerCountersPut placed) gs {GameState.players = Foldable.foldl' (flip (Map.adjust bump)) (GameState.players gs) (Game.counterSharers settledKind target gs)}
-      pure landing
 
 -- CR 122.1: resolveCounters for a player recipient, and read the same way -- the
 -- cause rides the event and the rows decide which causes they reach.
-resolvePlayerCounters :: CounterCause.CounterCause -> PlayerId.PlayerId -> Map.Map PlayerCounterKind.PlayerCounterKind Natural.Type.Natural -> Game.Type.Game (Maybe (PlayerId.PlayerId, Map.Map PlayerCounterKind.PlayerCounterKind Natural.Type.Natural))
-resolvePlayerCounters cause pid kinds = do
-  outcome <- Core.applyReplacements (ProposedEvent.WouldPutPlayerCounters cause pid kinds)
+resolvePlayerCounters :: PlayerId.PlayerId -> Map.Map CounterCause.CounterCause (Map.Map PlayerCounterKind.PlayerCounterKind Natural.Type.Natural) -> Game.Type.Game (Maybe (PlayerId.PlayerId, Map.Map CounterCause.CounterCause (Map.Map PlayerCounterKind.PlayerCounterKind Natural.Type.Natural)))
+resolvePlayerCounters pid shares = do
+  outcome <- Core.applyReplacements (ProposedEvent.WouldPutPlayerCounters pid shares)
   pure (outcome >>= Replacement.asPlayerCounters)
 
 -- CR 120.3c / 120.3h / 120.4c: settle how many counters of a kind damage

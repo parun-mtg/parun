@@ -14,7 +14,9 @@
   a hit it doesn't reach still meets the other. An effect worded "if a source
   would deal damage" (Nine Lives) is a choice for each source, one speaking of
   one damaged creature (Vigor) a choice for each creature, and a "may" keeps its
-  own answers.
+  own answers. A shield counter (CR 122.1c) is one of these effects. A
+  prevention chosen for damage that can't be prevented (CR 615.12) applies to
+  every hit, and the effect chosen after it then meets them all.
 - **Rejected**: Once per attacker: the text of each effect defines the event it
   looks for (CR 700.1), here everything dealt at once, so the first applied
   leaves the second nothing to modify (CR 616.1f). One choice only for two
@@ -24,6 +26,9 @@
   "two-gideons-sacrifices-are-one-choice-for-a-player-and-their-creature",
   "force-bubble-beside-pariah-is-one-choice-for-simultaneous-combat-damage",
   "two-palisade-giants-ask-once-and-the-damage-ends-on-the-one-applied-last",
-  "nine-lives-beside-pariah-is-a-choice-for-each-source" and
-  "two-vigors-are-a-choice-for-each-damaged-creature".
-- **Issue**: #14769.
+  "nine-lives-beside-pariah-is-a-choice-for-each-source",
+  "two-vigors-are-a-choice-for-each-damaged-creature",
+  "a-shield-counter-chosen-over-palisade-giant-prevents-both-simultaneous-hits"
+  and
+  "angel-of-suffering-chosen-before-pariah-mills-for-every-unpreventable-hit".
+- **Issue**: #14769, #15005.

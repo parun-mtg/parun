@@ -1424,8 +1424,8 @@ processDamage settle events = do
       -- 702.164c: the counters a damage event CAUSES, placed through
       -- Event.putCountersTogether and Event.putPlayerCounters -- CR 122.6's two
       -- funnels -- so a counter replacement reaches them (Vorinclex, Monstrous Raider). This
-      -- answers one event's shares, keyed by putter and recipient; `addedUp` below
-      -- makes the batch's placements of them.
+      -- answers one event's shares, each under its recipient and cause;
+      -- `addedUp` below makes the batch's placements of them.
       --
       -- Not an arm of markOne, because those funnels are Game actions and the fold
       -- above is pure. That is the whole reason for the split: the three rules are
@@ -1480,7 +1480,7 @@ processDamage settle events = do
               Nothing -> []
               Just putter ->
                 let cause = CounterCause.ByRule putter
-                    onObject oid = [Left ((cause, oid), minusOnes)]
+                    onObject oid = [Left (oid, Map.singleton cause minusOnes)]
                  in case DamageEvent.target ev of
                       -- markOne's arms, one for one: every object-shaped recipient
                       -- routes through onObject, whose own gate is the card types.
@@ -1490,25 +1490,23 @@ processDamage settle events = do
                       Recipient.ToPlaneswalker oid -> onObject oid
                       Recipient.ToBattle oid -> onObject oid
                       Recipient.ToObject oid -> onObject oid
-                      Recipient.ToPlayer pid -> [Right ((cause, pid), poison)]
+                      Recipient.ToPlayer pid -> [Right (pid, Map.singleton cause poison)]
                       Recipient.ToPile _ -> []
-      -- CR 510.2: the batch's counters of one putter on one recipient are one
-      -- placement, so a replacement applies to their total once (CR 614.5;
+      -- CR 510.2: the batch's counters on one recipient are one placement, by
+      -- each putter's share, so a replacement applies to it once (CR 614.5;
       -- Vizier of Remedies' ruling of 2017-04-18). In first-appearance order.
       -- Proved by the scenarios
       -- cr-510-2-vizier-of-remedies-saves-one-counter-from-two-infect-blockers and
-      -- cr-510-2-winding-constrictor-adds-one-poison-counter-for-two-infect-attackers.
-      --
-      -- Not implemented: adding up the counters of two putters, teammates whose
-      -- sources damage one recipient together (#15007).
+      -- cr-510-2-winding-constrictor-adds-one-poison-counter-for-two-infect-attackers,
+      -- and for two teammates' sources by their team pairs.
       --
       -- A zero is dropped: CR 122.6 has no zero placement to replace, and raising
       -- one would let a Uses.Once counter replacement be spent on an event that
       -- never happened -- a fence, no printing in the pool having one to spend.
-      addedUp shares =
-        let totals = Map.fromListWith (+) shares
+      addedUp kind shares =
+        let totals = fmap (Map.filter (> 0)) (Map.fromListWith (Map.unionWith (+)) shares)
          in Maybe.mapMaybe
-              (\key -> (,) key <$> Monad.mfilter (> 0) (Map.lookup key totals))
+              (\key -> (,) key . fmap (Map.singleton kind) <$> Monad.mfilter (not . Map.null) (Map.lookup key totals))
               (ListUtils.nubOrd (fmap fst shares))
   -- CR 120.3f: lifelink damage gains its source's controller that much life, IN
   -- ADDITION to the damage's other results. A pass of its own over the same
@@ -1722,10 +1720,8 @@ processDamage settle events = do
   -- observe the board between the fold above and this pass -- which is why it
   -- reads `board` rather than the state it is running against.
   let (onObjects, onPlayers) = Either.partitionEithers (Foldable.concatMap counterResults survivors)
-      objectPlacements = addedUp onObjects
-  Foldable.for_ (ListUtils.nubOrd (fmap (fst . fst) objectPlacements)) $ \cause ->
-    Event.putCountersTogether Nothing cause (fmap (\((_, oid), n) -> (oid, Map.singleton CounterKind.MinusOneMinusOne n)) (filter ((== cause) . fst . fst) objectPlacements))
-  Monad.void (Event.putPlayerCounters (fmap (\((cause, pid), n) -> (cause, pid, Map.singleton PlayerCounterKind.Poison n)) (addedUp onPlayers)))
+  Monad.void (Event.putSharesTogether Nothing (addedUp CounterKind.MinusOneMinusOne onObjects))
+  Event.putPlayerCounters (addedUp PlayerCounterKind.Poison onPlayers)
   -- CR 615.5: "the rest of the effect takes place immediately afterward". This
   -- module cannot run it -- Parun.Engine.Resolve depends on this one -- so the
   -- applications that carry an additional effect are QUEUED and Resolve drains
@@ -1891,8 +1887,14 @@ dealCombatDamage settle = do
 -- bracket has closed. Per WAVE and not per combat: CR 510.4's second combat
 -- damage step is a second step, so a double striker that connects in both is
 -- two occurrences.
+--
+-- A creature blocked by the planeswalker it attacks assigns it damage as each
+-- (CR 702.19b), which is one event, joined ahead of its replacements (CR 614.5;
+-- docs/decisions/whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md).
+-- Proved by the scenario
+-- torbran-adds-to-a-trampler-s-damage-to-the-planeswalker-blocking-it-once.
 dealWave :: Settle.Settle -> (ObjectId.ObjectId -> Bool) -> Game.Type.Game ()
 dealWave settle assigns = do
   assignment <- gatherCombatDamage assigns
-  (_, gains) <- Event.simultaneously (processDamage settle assignment)
+  (_, gains) <- Event.simultaneously (processDamage settle (Replacement.oneEventPerRecipient assignment))
   recordLifelinkGains gains

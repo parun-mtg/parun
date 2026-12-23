@@ -1148,8 +1148,8 @@ batchPartition cond bindings =
         -- Flayer) is one occurrence per miller. A trigger naming no player stamps
         -- none, so The Wise Mothman's batch stays whole (its ruling).
         TriggerCondition.Mills _ -> seat Binding.triggerPlayer
-        -- CR 603.2c: a kind-free EachPermanent is one occurrence per permanent, and
-        -- per player (All Will Be One's ruling), its kinds' records joined
+        -- CR 603.2c: an EachPermanent is one occurrence per permanent, and per
+        -- player (All Will Be One's ruling), its kinds' and putters' records joined
         -- (batchBindings sums "that many"). A Self holder and an EachBatch stamp
         -- neither key, so the split leaves them whole.
         TriggerCondition.CountersChange _ -> object Binding.became <> seat Binding.triggerPlayer
