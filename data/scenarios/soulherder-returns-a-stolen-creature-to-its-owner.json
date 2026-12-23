@@ -107,6 +107,14 @@
     },
     {
       "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "Attack": []
+      }
+    },
+    {
+      "turn": 1,
       "step": "EndStep",
       "player": "alice",
       "do": "Pass"

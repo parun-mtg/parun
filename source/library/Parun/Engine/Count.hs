@@ -437,7 +437,8 @@ findableAfterMove gs oid = case Game.lookupObject oid gs of
   -- A discard's arrival that has moved again is still asked where it landed: no
   -- later move defines what CR 701.9c left undefined. The
   -- seasoned-pyromancer-makes-nothing-for-cards-library-of-leng-hid scenario
-  -- proves it.
+  -- proves it. Asking wasDiscarded first is a fence: no test binds another
+  -- departure from a hidden zone.
   Nothing -> not (wasDiscarded gs oid) || arrivedFindable gs oid
   Just _ -> arrivedFindable gs oid
 

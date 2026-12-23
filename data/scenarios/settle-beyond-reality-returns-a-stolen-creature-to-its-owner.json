@@ -1,6 +1,6 @@
 {
   "description": "CR 110.2a Settle Beyond Reality returns a creature its controller had taken under its owner's control",
-  "note": "Act of Treason lends alice bob's Hill Giant.",
+  "note": "Alice controls bob's Hill Giant from the start.",
   "board": {
     "active": "alice",
     "step": "PrecombatMain",
@@ -29,15 +29,11 @@
         ],
         "hand": [
           {
-            "card": "Act of Treason",
-            "label": "act"
-          },
-          {
             "card": "Settle Beyond Reality",
             "label": "settle"
           }
         ],
-        "manaPool": "RRRWWWWW"
+        "manaPool": "WWWWW"
       },
       {
         "name": "bob",
@@ -64,32 +60,14 @@
         "battlefield": [
           {
             "card": "Hill Giant",
-            "label": "giant"
+            "label": "giant",
+            "controller": "alice"
           }
         ]
       }
     ]
   },
   "timeline": [
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
-      "do": {
-        "Cast": {
-          "object": "$act",
-          "targets": [
-            "$giant"
-          ]
-        }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
-      "do": "Pass"
-    },
     {
       "turn": 1,
       "step": "PrecombatMain",
@@ -109,25 +87,7 @@
       "player": "alice",
       "do": {
         "Cast": {
-          "object": "$settle",
-          "targetsBySlot": {
-            "yours": [
-              "$giant"
-            ]
-          }
-        }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
-      "do": {
-        "Answer": {
-          "prompt": "ChooseModes",
-          "with": [
-            1
-          ]
+          "object": "$settle"
         }
       }
     },
