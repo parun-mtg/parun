@@ -6,6 +6,7 @@ import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.DurationEvent as DurationEvent
 import qualified Parun.Types.NextStepOf as NextStepOf
 import qualified Parun.Types.NextWindowOf as NextWindowOf
+import qualified Parun.Types.PhaseAnchor as PhaseAnchor
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.UntilPaid as UntilPaid
@@ -77,9 +78,9 @@ data Duration
     -- taken first.
     DuringThatExtraTurn
   | -- | CR 611.2a / 500.8: "during that combat phase", the combat phase the
-    -- same resolution added (Bumi, Unleashed), stored as
+    -- same resolution added after this anchor (Bumi, Unleashed), stored as
     -- Expiry.DuringAddedCombatPhase.
-    DuringThatCombatPhase
+    DuringThatCombatPhase PhaseAnchor.PhaseAnchor
   | -- | CR 611.2b: "for as long as ...". The duration has a BEGINNING as well as
     -- an end -- "if the 'for as long as' duration never starts, the effect does
     -- nothing" -- which is why Parun.Engine.Expiry.arm returns a Maybe. The

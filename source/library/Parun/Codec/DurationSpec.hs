@@ -25,6 +25,7 @@ import qualified Parun.Types.NextStepOf as NextStepOf
 import qualified Parun.Types.NextWindow as NextWindow
 import qualified Parun.Types.NextWindowOf as NextWindowOf
 import qualified Parun.Types.Phase as Phase
+import qualified Parun.Types.PhaseAnchor as PhaseAnchor
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
@@ -120,12 +121,12 @@ spec s = Spec.describe s "Parun.Codec.Duration" $ do
       " {\"type\":\"DuringThatExtraTurn\"} "
   -- CR 611.2a / 500.8: the combat phase the same resolution added (Bumi,
   -- Unleashed).
-  Spec.it s "DuringThatCombatPhase" $
+  Spec.it s "DuringThatCombatPhase names the anchor the combat phase was added after" $
     Common.assertCodec
       s
       Duration.codec
-      Duration.DuringThatCombatPhase
-      " {\"type\":\"DuringThatCombatPhase\"} "
+      (Duration.DuringThatCombatPhase PhaseAnchor.ThisMainPhase)
+      " {\"type\":\"DuringThatCombatPhase\",\"value\":\"ThisMainPhase\"} "
   -- CR 611.2b, carrying its Condition.
   Spec.it s "ForAsLongAs carries its condition" $
     Common.assertCodec

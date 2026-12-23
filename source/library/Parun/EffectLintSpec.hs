@@ -5756,7 +5756,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- The REJECTING direction: Bumi's restriction with no phase added.
   Spec.it s "the lint itself catches that combat phase with no phase added after its anchor" $ do
     bumi <- S.printingOf s registry "Bumi, Unleashed"
-    let restriction = Effect.ForbidAttack (ForbidAttack.MkForbidAttack Duration.DuringThatCombatPhase (RestrictedCreatures.Matching (Filter.Type.HasCardType CardType.Creature)) Nothing)
+    let restriction = Effect.ForbidAttack (ForbidAttack.MkForbidAttack (Duration.DuringThatCombatPhase PhaseAnchor.ThisPhase) (RestrictedCreatures.Matching (Filter.Type.HasCardType CardType.Creature)) Nothing)
         planted = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton restriction)}
     Spec.assertBool s (not (CardSpec.anyFace (thatCombatPhaseOffends . CardSpec.survey) (Printing.card bumi))) "the real Bumi, Unleashed is accepted"
     Spec.assertBool s ((thatCombatPhaseOffends . CardSpec.survey) planted) "a restriction naming no added phase is rejected"
@@ -5891,9 +5891,8 @@ spec s registry corpus pool = Spec.describe s "Parun.Engine.Card" $ do
 -- the combat phase their own resolution added after an anchor
 -- (Parun.Engine.Turn.addedCombatPhase reads the first one scheduled after it),
 -- so a face writing either with no AddPhases after that anchor holding an
--- ExtraCombat would name another combat phase, and offends. The duration's
--- anchor is the phase under way. Counted against the ENCODED face for
--- untilUsedOffends' reason.
+-- ExtraCombat would name another combat phase, and offends. A duration on a
+-- carrier askingDurations misses is windowOffends'.
 thatCombatPhaseOffends :: CardSpec.Surveyed -> Bool
 thatCombatPhaseOffends card =
   let effects = CardSpec.surveyedAuthoredEffects card
@@ -5903,7 +5902,10 @@ thatCombatPhaseOffends card =
       armedAfter effect = case effect of
         Effect.ArmDelayedTrigger arm | Onset.FromThatCombatPhase anchor <- ArmDelayedTrigger.onset arm -> [anchor]
         _ -> []
-      during = Monad.guard (CardSpec.surveyedAtoms (Text.pack "DuringThatCombatPhase") card /= 0) *> [PhaseAnchor.ThisPhase]
+      duringAfter duration = case duration of
+        Duration.DuringThatCombatPhase anchor -> [anchor]
+        _ -> []
+      during = foldMap duringAfter (askingDurations (CardSpec.surveyedFace card))
    in Foldable.any (\anchor -> not (Foldable.any (addsCombatAfter anchor) effects)) (during <> foldMap armedAfter effects)
 
 -- CR 611.2a: a "during X's next turn" duration arms a window that
@@ -6153,7 +6155,7 @@ begunWindows card =
         Duration.DuringNextOf _ -> True
         Duration.DuringYourNextTurn -> True
         Duration.DuringThatExtraTurn -> True
-        Duration.DuringThatCombatPhase -> True
+        Duration.DuringThatCombatPhase _ -> True
         _ -> False
    in Foldable.length (filter window (askingDurations card))
 

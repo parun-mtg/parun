@@ -45,6 +45,7 @@ import qualified Parun.Engine.Event.Choice as Event
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Counters as Event
 import qualified Parun.Engine.Event.Counterspell as Event
+import qualified Parun.Engine.Event.Delayed as Event
 import qualified Parun.Engine.Event.Life as Event
 import qualified Parun.Engine.Event.Meld as Event
 import qualified Parun.Engine.Event.Outside as Event
@@ -2295,14 +2296,18 @@ phaseOut resolving source controller legal payload = do
 
 -- CR 500.8: add the phases directly after the specified phase
 -- (Turn.splicePhases), or none when the turn holds no such phase, or when
--- "you get" them on another player's turn (CR 500.10a).
+-- "you get" them on another player's turn (CR 500.10a). A combat phase already
+-- named by its place in the schedule keeps its name (Turn.recountCombatPhase).
 addPhases :: PlayerId.PlayerId -> AddPhases.AddPhases -> Game.Type.Game ()
 addPhases controller added =
   State.modify' $ \gs ->
     let turn = GameState.turn gs
         elsewhere = AddPhases.grant added == PhaseGrant.YouGet && TurnRegisters.activePlayer turn /= controller
-        spliced = Turn.splicePhases added (Turn.mainPhasesBegun gs) (TurnRegisters.phase turn) (TurnRegisters.remaining turn)
-     in if elsewhere then gs else maybe gs (\phases -> gs {GameState.turn = turn {TurnRegisters.remaining = phases}}) spliced
+        begun = Turn.mainPhasesBegun gs
+        spliced = Turn.splicePhases added begun (TurnRegisters.phase turn) (TurnRegisters.remaining turn)
+        recount = Turn.recountCombatPhase added begun (TurnRegisters.phase turn) (TurnRegisters.remaining turn)
+        extended phases = Event.recountCombatPhases recount (Expiry.recountCombatPhases recount gs {GameState.turn = turn {TurnRegisters.remaining = phases}})
+     in if elsewhere then gs else maybe gs extended spliced
 
 -- CR 500.9: add the step directly after the one this is resolving in, which is
 -- the head of `remaining`.

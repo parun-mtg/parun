@@ -3169,7 +3169,7 @@ durationChildren c duration = case duration of
   Duration.DuringNextOf (NextWindowOf.MkNextWindowOf window whose) -> fmap Duration.DuringNextOf (NextWindowOf.MkNextWindowOf window <$> durationPlayer c whose)
   Duration.DuringYourNextTurn -> pure duration
   Duration.DuringThatExtraTurn -> pure duration
-  Duration.DuringThatCombatPhase -> pure duration
+  Duration.DuringThatCombatPhase _ -> pure duration
   Duration.ForAsLongAs condition limit -> (\x -> Duration.ForAsLongAs x limit) <$> durationCondition c condition
   Duration.UntilEndOfCombat -> pure duration
   Duration.UntilEndOfCombatOnYourNextTurn -> pure duration

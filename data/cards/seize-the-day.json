@@ -52,6 +52,7 @@
                   {
                     "type": "AddPhases",
                     "value": {
+                      "after": "ThisMainPhase",
                       "phases": [
                         "ExtraCombat",
                         "ExtraMain"

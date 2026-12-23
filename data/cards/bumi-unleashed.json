@@ -169,7 +169,8 @@
                             }
                           },
                           "duration": {
-                            "type": "DuringThatCombatPhase"
+                            "type": "DuringThatCombatPhase",
+                            "value": "ThisPhase"
                           }
                         }
                       }
