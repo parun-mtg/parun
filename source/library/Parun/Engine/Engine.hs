@@ -2689,6 +2689,8 @@ closeTurn gs =
                 -- the next turn, for every object.
                 TurnRegisters.instructionsTakenThisTurn = Seq.empty,
                 TurnRegisters.rollsThisTurn = Seq.empty,
+                -- CR 607.2e's "noted for it this turn", for every object.
+                TurnRegisters.notedThisTurn = Map.empty,
                 -- Cleared with the log they describe, as the boards below are.
                 TurnRegisters.scannedThrough = 0,
                 TurnRegisters.damageScannedThrough = 0,

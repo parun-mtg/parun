@@ -329,6 +329,7 @@ withoutAnnouncement before entry between closed =
         freeCastsUsedThisTurn <- mapOfSets (TurnRegisters.freeCastsUsedThisTurn . GameState.turn)
         instructionsTakenThisTurn <- seqOf (TurnRegisters.instructionsTakenThisTurn . GameState.turn)
         rollsThisTurn <- seqOf (TurnRegisters.rollsThisTurn . GameState.turn)
+        notedThisTurn <- mapOfSets (TurnRegisters.notedThisTurn . GameState.turn)
         triggeredThisGame <- seqOf (History.triggeredThisGame . GameState.history)
         pendingControl <- mapOf GameState.pendingControl
         control <- mapOf GameState.control
@@ -433,6 +434,7 @@ withoutAnnouncement before entry between closed =
                     TurnRegisters.freeCastsUsedThisTurn = freeCastsUsedThisTurn,
                     TurnRegisters.instructionsTakenThisTurn = instructionsTakenThisTurn,
                     TurnRegisters.rollsThisTurn = rollsThisTurn,
+                    TurnRegisters.notedThisTurn = notedThisTurn,
                     TurnRegisters.turnResume = turnResume,
                     TurnRegisters.turnAnchor = turnAnchor,
                     TurnRegisters.extraTurnUnderWay = extraTurnUnderWay,

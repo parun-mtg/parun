@@ -144,6 +144,7 @@ testCharacteristics =
       PC.tapCounts = Map.fromList [(TapKeyword.Crew, [(Filter.HasSubtype Subtype.Vehicle, TapCount.GreaterBy 2), (Filter.HasSubtype Subtype.Vehicle, TapCount.Multiplied 3)]), (TapKeyword.Station, [(Filter.HasSubtype Subtype.Spacecraft, TapCount.UsingToughness)])],
       PC.loyaltyIsToughness = True,
       PC.lethalDamage = Set.fromList [LethalDamage.MeasuredByPower, LethalDamage.DealtByOneSource],
+      PC.notesExiled = True,
       -- Parun.Codec.FaceSpec's own values for the four cost fields.
       PC.additionalCosts = [CostComponent.TapThis],
       PC.additionalCostChoices = [CostChoice.MkCostChoice (Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.TapThis] :| [Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) []])],
@@ -228,6 +229,7 @@ testCharacteristicsJson =
     <> "\"tapCounts\":[{\"key\":\"Crew\",\"value\":[{\"key\":{\"type\":\"HasSubtype\",\"value\":\"Vehicle\"},\"value\":{\"type\":\"GreaterBy\",\"value\":2}},{\"key\":{\"type\":\"HasSubtype\",\"value\":\"Vehicle\"},\"value\":{\"type\":\"Multiplied\",\"value\":3}}]},{\"key\":\"Station\",\"value\":[{\"key\":{\"type\":\"HasSubtype\",\"value\":\"Spacecraft\"},\"value\":{\"type\":\"UsingToughness\"}}]}],"
     <> "\"loyaltyIsToughness\":true,"
     <> "\"lethalDamage\":[\"MeasuredByPower\",\"DealtByOneSource\"],"
+    <> "\"notesExiled\":true,"
     <> "\"additionalCosts\":[{\"type\":\"TapThis\"}],"
     <> "\"additionalCostChoices\":[[{\"components\":[{\"type\":\"TapThis\"}],\"mana\":[]},{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}]],"
     <> "\"optionalCosts\":[{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]},\"limit\":1}],"
@@ -304,6 +306,7 @@ minimalCharacteristics =
       PC.tapCounts = Map.empty,
       PC.loyaltyIsToughness = False,
       PC.lethalDamage = Set.empty,
+      PC.notesExiled = False,
       PC.additionalCosts = [],
       PC.additionalCostChoices = [],
       PC.optionalCosts = [],

@@ -411,6 +411,7 @@ import qualified Parun.Types.NextStepOf as NextStepOf
 import qualified Parun.Types.NextWindowOf as NextWindowOf
 import qualified Parun.Types.Ninjutsu as Ninjutsu
 import qualified Parun.Types.NoteKind as NoteKind
+import qualified Parun.Types.NoteReading as NoteReading
 import qualified Parun.Types.NumberGuess as NumberGuess
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectDamage as ObjectDamage
@@ -1009,7 +1010,10 @@ quantityChildren children quantity =
         Quantity.ChosenColorsItIs -> pure quantity
         Quantity.ChosenSubtypes -> pure quantity
         Quantity.ChosenNumber chooser -> fmap Quantity.ChosenNumber (traverse (player children) chooser)
-        Quantity.NotedNumber reader -> fmap Quantity.NotedNumber (traverse (player children) reader)
+        Quantity.NotedNumber reading -> case reading of
+          NoteReading.Latest -> pure quantity
+          NoteReading.TotalFor ref -> fmap (Quantity.NotedNumber . NoteReading.TotalFor) (player children ref)
+          NoteReading.GreatestThisTurn -> pure quantity
         Quantity.ManaSpent _ -> pure quantity
         Quantity.WasToken -> pure quantity
         Quantity.WasAttacking _ -> pure quantity
@@ -4266,6 +4270,7 @@ modificationChildren c modification = case modification of
   Modification.GrantsController _ -> pure modification
   Modification.TapsCounting keywords count -> (\x -> Modification.TapsCounting x count) <$> traverse (modificationFilter c) keywords
   Modification.LoyaltyIsToughness -> pure modification
+  Modification.NotesExiled -> pure modification
   Modification.LethalDamage _ -> pure modification
   Modification.Goaded _ -> pure modification
   Modification.Intensify quantity -> Modification.Intensify <$> modificationQuantity c quantity

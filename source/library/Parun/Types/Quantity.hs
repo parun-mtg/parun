@@ -42,6 +42,7 @@ import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.ManaSymbolKind as ManaSymbolKind
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.NameStickerTest as NameStickerTest
+import qualified Parun.Types.NoteReading as NoteReading
 import qualified Parun.Types.ObjectDamage as ObjectDamage
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerCounterTally as PlayerCounterTally
@@ -254,8 +255,8 @@ data Quantity
     ChosenNumber (Maybe PlayerRef.PlayerRef)
   | -- | CR 607.2d / 607.2e: how many subtypes the object this quantity is evaluated against has had chosen or noted for it, none reading 0 (Volo, Itinerant Scholar).
     ChosenSubtypes
-  | -- | CR 607.2e: the number last noted for the source (Noted.NotedNumber; Sigarda's Splendor); with a reference, CR 607.1's running total for the one player it names (Noted.NotedTally; Soulgorger Orgg). Undefined (CR 607.5a) answers nothing.
-    NotedNumber (Maybe PlayerRef.PlayerRef)
+  | -- | CR 607.2e: a number noted for the source; see Parun.Types.NoteReading.
+    NotedNumber NoteReading.NoteReading
   | -- | CR 601.2h \/ 702.191a: how many mana were spent to pay for the object this
     -- quantity is evaluated against -- rule 702.191a's "the amount of mana spent
     -- to cast that spell".

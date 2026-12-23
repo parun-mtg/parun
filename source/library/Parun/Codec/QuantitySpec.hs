@@ -70,6 +70,7 @@ import qualified Parun.Types.ManaSymbolKind as ManaSymbolKind
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.NameStickerTest as NameStickerTest
 import qualified Parun.Types.NoteFold as NoteFold
+import qualified Parun.Types.NoteReading as NoteReading
 import qualified Parun.Types.ObjectDamage as ObjectDamage
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerAction as PlayerAction
@@ -554,15 +555,8 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
     Common.assertCodec
       s
       Quantity.codec
-      (Quantity.NotedNumber Nothing)
-      " {\"type\":\"NotedNumber\"} "
-  -- CR 607.1: one player's running total, the arm above's tag with a value.
-  Spec.it s "NotedNumber for a player" $
-    Common.assertCodec
-      s
-      Quantity.codec
-      (Quantity.NotedNumber (Just (PlayerRef.Relative PlayerRelation.You)))
-      " {\"type\":\"NotedNumber\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
+      (Quantity.NotedNumber NoteReading.Latest)
+      " {\"type\":\"NotedNumber\",\"value\":{\"type\":\"Latest\"}} "
   Spec.it s "ChosenSubtypes" $
     Common.assertCodec
       s
