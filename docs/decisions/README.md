@@ -65,6 +65,7 @@ exist and on an entry the index misses.
 - [Thick-Skinned Goblin and an echo whose permanent is gone](thick-skinned-goblin-and-an-echo-whose-permanent-is-gone.md)
 - [Whose ability "from sources your opponents control" names](whose-ability-from-sources-your-opponents-control-names.md)
 - [Which objects a cast trigger's "those creatures" names](which-objects-a-cast-triggers-those-creatures-names.md)
+- [Whether changing the target keeps one target](whether-changing-the-target-keeps-one-target.md)
 - [Whether a concession restarts the pass count](whether-a-concession-restarts-the-pass-count.md)
 - [Whether a cost paid on resolution is an effect](whether-a-cost-paid-on-resolution-is-an-effect.md)
 - [Whether "unless a player has it deal damage" asks every player](whether-unless-a-player-has-it-deal-damage-asks-every-player.md)

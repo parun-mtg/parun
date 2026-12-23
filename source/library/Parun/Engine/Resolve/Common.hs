@@ -3663,7 +3663,7 @@ retargetOne reaim picked source oid = do
 -- change of target that draws a card the spell refuses leaves the old target,
 -- so the spell resolves" proves the refused draw.
 --
--- `named` narrows every new target, under either count, to the recipients it
+-- `named` narrows every new target, under any count, to the recipients it
 -- admits (Ricochet's "to the player with the lowest result", Chef's Kiss's
 -- "can't be you or a permanent you control"). The scenario "CR 115.7a Ricochet
 -- moves both of Ashling's Command's target words off the one player" proves the
@@ -3679,8 +3679,8 @@ retargetOne reaim picked source oid = do
 -- jointly illegal leaves every target unchanged, a REGRESSION FENCE: no
 -- test drives it. data/scenarios/grip-of-chaos and
 -- data/scenarios/chefs-kiss prove the draw. Unprinted:
--- AtRandom under One; Parun.EffectLintSpec's "no card changes one target at
--- random" keeps it out of card data.
+-- AtRandom under One or EveryAlike; Parun.EffectLintSpec's "no card changes one
+-- target, or every target alike, at random" keeps both out of card data.
 changeTargetsFor :: ChangeCount.ChangeCount -> (Recipient.Recipient -> Bool) -> CardSelection.CardSelection -> ObjectId.ObjectId -> PlayerId.PlayerId -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 changeTargetsFor count named selection source chooser controller oid = do
   gs <- State.get
@@ -3693,6 +3693,8 @@ changeTargetsFor count named selection source chooser controller oid = do
         another old recipients = Recipient.withoutReferents recipients old
         refused = Target.jointlyIllegal (Slots.resolvingKind oid gs) (Slots.resolvingAbilityName oid gs) (Slots.resolvingRequirements oid gs) (Just controller) seed aimer slots
         already = refused current gs
+        -- The recipients one target of `slot` can move to, none it holds among them.
+        swapsIn slot olds = Set.filter named (Target.inChooserRange source chooser gs (another olds (Map.findWithDefault Set.empty slot fresh)))
         causes picked = Foldable.or (Map.mapWithKey (\slot r -> not (Set.isSubsetOf r (Map.findWithDefault Set.empty slot already))) (refused picked gs))
         rebind divide picked = do
           rebound <- divide (Object.bindings obj) picked
@@ -3719,8 +3721,7 @@ changeTargetsFor count named selection source chooser controller oid = do
       -- takes the first, Game.chooseAmong's posture. The Spellskite scenario
       -- answering its targets unchanged proves it.
       ChangeCount.One -> do
-        let swapsIn slot olds = Set.filter named (Target.inChooserRange source chooser gs (another olds (Map.findWithDefault Set.empty slot fresh)))
-            options =
+        let options =
               Set.toList . Set.fromList $
                 do
                   (slot, olds) <- Map.toList current
@@ -3736,6 +3737,31 @@ changeTargetsFor count named selection source chooser controller oid = do
           first : _ -> do
             answer <- Game.choose (Prompt.ChooseTargets (Decide.deciderFor chooser gs) chooser oid asked)
             rebind (reaimDivisions chooser oid Map.empty) (if Foldable.elem answer options then answer else first)
+      -- docs/decisions/whether-changing-the-target-keeps-one-target.md: each
+      -- OPTION moves every slot to one recipient legal in all of them, matched
+      -- by referent since two slots can tag it differently, with CR 115.7e's
+      -- final set legal. So one slot is asked for them all. No option means
+      -- nothing changes, a lone one is taken unasked, and an answer that is no
+      -- option takes the first, as under One: the change is mandatory
+      -- (Torchling's ruling of 2007-02-01). The count comparison is a
+      -- REGRESSION FENCE: a spell targeting only one thing holds one target
+      -- per slot. data/scenarios/target's Torchling and Silver Wyvern cases
+      -- prove the rest.
+      ChangeCount.EveryAlike -> Foldable.for_ (Map.lookupMin (Map.mapWithKey swapsIn current)) $ \(asked, offered) -> do
+        let options = Map.mapMaybe alike (Map.fromSet id offered)
+            alike new = do
+              picked <- traverse (fmap Set.singleton . Foldable.find (Recipient.sameReferent new)) (Map.mapWithKey swapsIn current)
+              Monad.guard (fmap Set.size picked == fmap Set.size current && Foldable.all Set.null (refused picked gs))
+              pure picked
+        case Map.elems options of
+          [] -> pure ()
+          [only] -> rebind (changeDivisions chooser oid) only
+          first : _ -> do
+            answer <- Game.choose (Prompt.ChooseTargets (Decide.deciderFor chooser gs) chooser oid (Map.singleton asked (1, Map.keysSet options)))
+            let chosen = do
+                  new <- Set.lookupMin =<< Map.lookup asked answer
+                  Map.lookup new options
+            rebind (changeDivisions chooser oid) (Maybe.fromMaybe first chosen)
       ChangeCount.Every | selection == CardSelection.AtRandom -> do
         let offer slot old = (Natural.length old, Set.toAscList (Target.inChooserRange source chooser gs (Set.filter named (Map.findWithDefault Set.empty slot fresh))))
             asked = Map.filter (\(n, offered) -> Natural.length offered >= n) (Map.mapWithKey offer current)
