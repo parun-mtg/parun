@@ -61,11 +61,13 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 --
 -- Wherever there is a list to empty, that list is the whole record of a strip:
 -- CR 305.7's and CR 613.1f's removals leave the ability fields below EMPTY, and
--- every reader sees the strip without having to know it happened. The one
--- exception is `lostAbilities`, for the abilities with no list: the
+-- every reader sees the strip without having to know it happened. Two fields
+-- are the exceptions. `lostAbilities` is for the abilities with no list: the
 -- intrinsic ones the rules mint from the type line rather than store -- CR
 -- 305.6's mana ability, CR 306.5b's loyalty, CR 310.4b's defense, CR 310.12b's
--- Siege trigger and CR 715.3's lore counter.
+-- Siege trigger and CR 715.3's lore counter. `lostRulesText` is for the lists
+-- the fold leaves full, whose readers gate them by CR 305.7
+-- (Parun.Engine.Projection.liveAfterLayers).
 data ProjectedCharacteristics = MkProjectedCharacteristics
   { -- | CR 201.1: the object's names after the layer fold. Copiable (CR 707.2),
     -- which is what earns them a place here rather than a read of the printed
@@ -350,6 +352,8 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     -- gideon-blackblade/cr-613-1f-cast-under-humility-on-his-turn-enters-with-no-loyalty
     -- the entry rows.
     lostAbilities :: Set.Set AbilityKind.AbilityKind,
+    -- | CR 305.7: did an effect set this land's subtype, taking the abilities of its rules text? Not copiable, for lostAbilities' reason.
+    lostRulesText :: Bool,
     -- | CR 113.11: the keywords this object can't have. Written by the layer-6
     -- fold, so not copiable (CR 707.2).
     barredKeywords :: Set.Set (KeywordDesignator.KeywordDesignator Keyword.Keyword),

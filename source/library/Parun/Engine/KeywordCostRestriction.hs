@@ -68,7 +68,7 @@ prohibited part candidates gs =
         -- Every permanent in almost every game.
         [] -> []
         restrictions ->
-          if (Foldable.null setEffs || Projection.liveAfterLayers setEffs source gs)
+          if Projection.liveAfterLayers setEffs source gs
             && not (removed source)
             then Foldable.concatMap (fromRestriction source (Projection.readerTextChanges source gs)) restrictions
             else []
