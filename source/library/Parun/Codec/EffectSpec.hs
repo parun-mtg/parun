@@ -172,6 +172,7 @@ import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.LoopMembers as LoopMembers
+import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.MakeForetold as MakeForetold
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
@@ -1302,7 +1303,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
               ForEach.individually = True,
               ForEach.payGate = Nothing,
               ForEach.outcomes = Map.empty,
-              ForEach.startingWith = Nothing
+              ForEach.order = LoopOrder.Apnap
             }
       )
       " {\"type\":\"ForEach\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"victims\"},\"slot\":\"victim\",\"body\":[{\"type\":\"DealDamage\",\"value\":{\"parts\":[{\"ref\":{\"type\":\"InSlot\",\"value\":\"victim\"},\"quantity\":{\"type\":\"AgainstSlot\",\"value\":{\"slot\":\"exiled\",\"quantity\":{\"type\":\"Measure\",\"value\":\"ManaValue\"}}}}]}}],\"individually\":true}} "

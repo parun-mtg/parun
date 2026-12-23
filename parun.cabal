@@ -1344,6 +1344,8 @@ library
     Parun.Codec.LookedSpec
     Parun.Codec.LoopMembers
     Parun.Codec.LoopMembersSpec
+    Parun.Codec.LoopOrder
+    Parun.Codec.LoopOrderSpec
     Parun.Codec.LoopPick
     Parun.Codec.LoopPickSpec
     Parun.Codec.LoopTally
@@ -3562,6 +3564,7 @@ library
     Parun.Types.Lookback
     Parun.Types.Looked
     Parun.Types.LoopMembers
+    Parun.Types.LoopOrder
     Parun.Types.LoopPick
     Parun.Types.LoopTally
     Parun.Types.LoopTrail

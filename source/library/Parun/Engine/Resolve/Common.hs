@@ -1697,12 +1697,19 @@ forEachOrder resolving start chooserFor recipients = do
       seatOf = recipientSeat gs
       rank recipient = maybe last_ (\pid -> Maybe.fromMaybe last_ (List.elemIndex pid order)) (seatOf recipient)
       groups = List.groupBy (\a b -> rank a == rank b) (List.sortOn (\recipient -> (rank recipient, recipient)) recipients)
-      pick group = case group of
-        first_ : _ : _ | Just chooser <- chooserFor (seatOf first_) -> do
-          answer <- Game.choose (Prompt.OrderForEach (Decide.deciderFor chooser gs) chooser resolving group)
-          pure (Game.permute group answer)
-        _ -> pure group
+      pick group = case Maybe.listToMaybe group >>= chooserFor . seatOf of
+        Just chooser -> askOrder resolving chooser id group
+        Nothing -> pure group
   fmap Foldable.concat (traverse pick groups)
+
+-- The order `chooser` puts these in, each shown as the recipient it stands for
+-- (Prompt.OrderForEach). Fewer than two have one order, so nobody is asked.
+askOrder :: ObjectId.ObjectId -> PlayerId.PlayerId -> (a -> Recipient.Recipient) -> [a] -> Game.Type.Game [a]
+askOrder resolving chooser shown members = case members of
+  _ : _ : _ -> do
+    gs <- State.get
+    fmap (Game.permute members) (Game.choose (Prompt.OrderForEach (Decide.deciderFor chooser gs) chooser resolving (fmap shown members)))
+  _ -> pure members
 
 -- WHOSE a recipient is: a player recipient is that seat, an object's is its
 -- controller (CR 110.2) -- and CR 608.2h's last known information for an object
@@ -2693,7 +2700,8 @@ chooseCardsInHand offered resolving source controller legal (ChosenCardInHand.Mk
 -- (CR 105.1) of the permanents a ColorAmong's Filter matches, read here off the
 -- projection, or every card type (CR 205.2a), or those among a CardType tally's
 -- members. A card of two of them answers for either (CR 105.2b, 205.2a).
--- Shared by chooseCardFromAmong and chooseCardsInHand.
+-- Shared by chooseCardFromAmong, chooseCardsInHand and a CR 608.2g offer
+-- (CastRepetition.OnePer).
 onePerAdmits :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> OnePer.OnePer -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> Bool
 onePerAdmits legal resolving source controller gs per =
   let viewOf = Slots.effectViewOf resolving source legal gs
@@ -2704,6 +2712,11 @@ onePerAdmits legal resolving source controller gs per =
         OnePer.ColorAmong among ->
           let palette = foldMap colorsOf (Slots.battlefieldMatching legal resolving controller source gs among)
            in \taken oid -> distinctlyAssigned (fmap (Set.toList . Set.intersection palette . colorsOf) (oid : taken))
+        -- The player whose the card is (CR 108.3), and so whose library or
+        -- graveyard gave it (CR 400.3): Jetsam, The Ur-Sphinx.
+        OnePer.Owner ->
+          let ownersOf oid = foldMap (pure . Object.owner) (Game.lookupObject oid gs)
+           in \taken oid -> distinctlyAssigned (fmap ownersOf (oid : taken))
         OnePer.CardType among ->
           let present (KeywordTally.MkKeywordTally within inner) cardType = maybe False (> 0) (weighs source (Quantity.Type.Count (Count.Type.MkCount within (Filter.Type.And [inner, Filter.Type.HasCardType cardType]) Aggregation.Members)))
               answerable = maybe id (\tally -> Set.intersection (Set.fromList (List.filter (present tally) [minBound .. maxBound]))) among
@@ -3359,12 +3372,7 @@ copyForEachTargets controller copier resolving source legal original candidateRe
       other candidate = not (Foldable.any (Recipient.sameReferent candidate) targeted)
       candidates = filter other (objectRefRecipients legal resolving controller source live candidateRef)
       picks = foldMap (\seat -> Slots.copyRetargets seat original gs candidates) caster
-  ordered <- case picks of
-    _ : _ : _ -> do
-      answer <- Game.choose (Prompt.OrderForEach (Decide.deciderFor copier live) copier resolving (fmap fst picks))
-      pure (Game.permute picks answer)
-    _ -> pure picks
-  pure (fmap snd ordered)
+  fmap (fmap snd) (askOrder resolving copier fst picks)
 
 -- CR 707.10c: "the player may leave any number of the targets unchanged, even if
 -- those targets would be illegal. If the player chooses to change some or all of

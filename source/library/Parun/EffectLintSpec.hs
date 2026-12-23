@@ -3666,6 +3666,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         byColor per = case per of
           OnePer.ColorAmong _ -> True
           OnePer.CardType _ -> False
+          OnePer.Owner -> False
         keptApart ref = case ref of
           ObjectRef.ChosenCardFromAmong chosen -> not (Set.null (ChosenCardFromAmong.differentIn chosen))
           _ -> False

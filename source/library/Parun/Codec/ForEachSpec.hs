@@ -19,6 +19,7 @@ import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.LoopMembers as LoopMembers
+import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PayBranch as PayBranch
@@ -54,7 +55,7 @@ spec s = Spec.describe s "Parun.Codec.ForEach" $ do
             ForEach.individually = True,
             ForEach.payGate = Nothing,
             ForEach.outcomes = Map.empty,
-            ForEach.startingWith = Nothing
+            ForEach.order = LoopOrder.Apnap
           }
       )
       " {\"ref\":{\"type\":\"InSlot\",\"value\":\"victims\"},\"slot\":\"victim\",\"body\":[\"first\",\"second\"],\"individually\":true} "
@@ -75,7 +76,7 @@ spec s = Spec.describe s "Parun.Codec.ForEach" $ do
             ForEach.individually = False,
             ForEach.payGate = Nothing,
             ForEach.outcomes = Map.empty,
-            ForEach.startingWith = Nothing
+            ForEach.order = LoopOrder.Apnap
           }
       )
       " {\"ref\":{\"type\":\"Players\",\"value\":{\"players\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}}},\"slot\":\"victim\",\"body\":[]} "
@@ -93,7 +94,7 @@ spec s = Spec.describe s "Parun.Codec.ForEach" $ do
             ForEach.individually = False,
             ForEach.payGate = Nothing,
             ForEach.outcomes = Map.empty,
-            ForEach.startingWith = Nothing
+            ForEach.order = LoopOrder.Apnap
           }
       )
       " {\"ref\":{\"type\":\"Players\",\"value\":{\"players\":{\"type\":\"Relative\",\"value\":\"Opponent\"}}},\"members\":\"AnyNumber\",\"slot\":\"opponent\",\"body\":[\"mint\"]} "
@@ -124,7 +125,7 @@ spec s = Spec.describe s "Parun.Codec.ForEach" $ do
                     PayGate.marks = Map.empty
                   },
             ForEach.outcomes = Map.empty,
-            ForEach.startingWith = Nothing
+            ForEach.order = LoopOrder.Apnap
           }
       )
       " {\"ref\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}},\"slot\":\"land\",\"body\":[\"destroy\"],\"payGate\":{\"payer\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"},\"cost\":{\"mana\":[],\"components\":[{\"type\":\"PayLife\",\"value\":{\"type\":\"Fixed\",\"value\":1}}]},\"branch\":\"IfNonePaid\"}} "
@@ -141,8 +142,8 @@ spec s = Spec.describe s "Parun.Codec.ForEach" $ do
             ForEach.individually = False,
             ForEach.payGate = Nothing,
             ForEach.outcomes = Map.empty,
-            ForEach.startingWith = Just (PlayerRef.Relative PlayerRelation.You)
+            ForEach.order = LoopOrder.StartingWith (PlayerRef.Relative PlayerRelation.You)
           }
       )
-      " {\"ref\":{\"type\":\"Players\",\"value\":{\"players\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}}},\"slot\":\"chooser\",\"body\":[\"choose\"],\"startingWith\":{\"type\":\"Relative\",\"value\":\"You\"}} "
+      " {\"ref\":{\"type\":\"Players\",\"value\":{\"players\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}}},\"slot\":\"chooser\",\"body\":[\"choose\"],\"order\":{\"type\":\"StartingWith\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
   Spec.it s "has a schema" $ Common.assertHasSchema s codec

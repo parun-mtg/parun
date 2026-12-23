@@ -184,6 +184,7 @@ import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.LoopMembers as LoopMembers
+import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.MadnessCost as MadnessCost
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
@@ -2569,7 +2570,7 @@ encore cost =
               ForEach.individually = False,
               ForEach.payGate = Nothing,
               ForEach.outcomes = Map.empty,
-              ForEach.startingWith = Nothing
+              ForEach.order = LoopOrder.Apnap
             }
       hasted =
         Effect.ModifyTarget
@@ -6178,7 +6179,7 @@ myriad =
               ForEach.individually = False,
               ForEach.payGate = Nothing,
               ForEach.outcomes = Map.empty,
-              ForEach.startingWith = Nothing
+              ForEach.order = LoopOrder.Apnap
             }
       arm =
         Effect.ArmDelayedTrigger

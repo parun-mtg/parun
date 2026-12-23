@@ -26,5 +26,7 @@ spec s = Spec.describe s "Parun.Codec.OnePer" $ do
       OnePer.codec
       (OnePer.CardType (Just (KeywordTally.MkKeywordTally (Scope.InHistory (EventShape.SpellCast CastWindow.ThisTurn)) (Filter.Not (Filter.HasCardType CardType.Creature)))))
       " {\"type\":\"CardType\",\"value\":{\"scope\":{\"type\":\"InHistory\",\"value\":{\"type\":\"SpellCast\",\"value\":\"ThisTurn\"}},\"filter\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}}} "
+  Spec.it s "Owner" $
+    Common.assertCodec s OnePer.codec OnePer.Owner " {\"type\":\"Owner\"} "
   Spec.it s "has a schema" $
     Common.assertHasSchema s OnePer.codec
