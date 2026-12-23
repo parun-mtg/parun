@@ -1,0 +1,24 @@
+{
+  "description": "CR 707.2, 400.7g: a Double Major copy of a Hill Giant cast for the warp Tannuk grants doesn't have warp, so at the next end step only the card is exiled",
+  "note": "The granted warp follows the card onto the stack (CR 400.7g) and is no copiable value.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {"name": "alice", "manaPool": "RRR", "battlefield": [{"card": "Forest", "label": "f1"}, {"card": "Island", "label": "i1"}, {"card": "Tannuk, Steadfast Second"}], "hand": [{"card": "Hill Giant", "label": "giant"}, {"card": "Double Major", "label": "major"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$giant", "cost": [{"type": "Generic", "value": 2}, {"type": "OfType", "value": {"type": "Colored", "value": "Red"}}], "mana": [null]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$major", "mana": ["$f1", "$i1"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Battlefield", "card": "Hill Giant", "count": 2}}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": []}},
+    {"turn": 1, "step": "EndStep", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "EndStep", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Battlefield", "card": "Hill Giant", "count": 1}}},
+    {"turn": 1, "step": "EndStep", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Exile", "card": "Hill Giant", "count": 1}}}
+  ]
+}

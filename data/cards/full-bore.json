@@ -47,27 +47,72 @@
               },
               {
                 "condition": {
-                  "type": "Compares",
-                  "value": {
-                    "comparison": "AtLeast",
-                    "measured": {
-                      "type": "AgainstSlot",
+                  "type": "All",
+                  "value": [
+                    {
+                      "type": "Compares",
                       "value": {
-                        "quantity": {
-                          "type": "CastUsing",
+                        "comparison": "AtLeast",
+                        "measured": {
+                          "type": "AgainstSlot",
                           "value": {
-                            "type": "OfFamily",
-                            "value": "Warp"
+                            "quantity": {
+                              "type": "CastUsing",
+                              "value": {
+                                "type": "OfFamily",
+                                "value": "Warp"
+                              }
+                            },
+                            "slot": "target"
                           }
                         },
-                        "slot": "target"
+                        "threshold": {
+                          "type": "Literal",
+                          "value": 1
+                        }
                       }
                     },
-                    "threshold": {
-                      "type": "Literal",
-                      "value": 1
+                    {
+                      "type": "Compares",
+                      "value": {
+                        "comparison": "AtLeast",
+                        "measured": {
+                          "type": "Count",
+                          "value": {
+                            "aggregation": {
+                              "type": "Members"
+                            },
+                            "filter": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "IsBound",
+                                  "value": "target"
+                                },
+                                {
+                                  "type": "WasCastFrom"
+                                }
+                              ]
+                            },
+                            "scope": {
+                              "type": "InZone",
+                              "value": {
+                                "player": {
+                                  "type": "Relative",
+                                  "value": "AnyPlayer"
+                                },
+                                "zone": "Battlefield"
+                              }
+                            }
+                          }
+                        },
+                        "threshold": {
+                          "type": "Literal",
+                          "value": 1
+                        }
+                      }
                     }
-                  }
+                  ]
                 },
                 "effects": [
                   {

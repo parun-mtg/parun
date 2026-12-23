@@ -1,0 +1,27 @@
+{
+  "description": "CR 707.10: a Twincast copy of Haunting Hymn wasn't cast, so its target discards two cards and the original's four",
+  "note": "Careful Consideration's ruling (2021-03-19) reads the same words: the copy wasn't cast at all.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {"name": "alice", "manaPool": "BBBBBB", "battlefield": [{"card": "Island", "label": "i1"}, {"card": "Island", "label": "i2"}], "hand": [{"card": "Haunting Hymn", "label": "hymn"}, {"card": "Twincast", "label": "twincast"}]},
+      {"name": "bob", "hand": [{"card": "Forest", "label": "bob-forest"}, {"card": "Swamp", "label": "bob-swamp"}, {"card": "Plains", "label": "bob-plains"}, {"card": "Mountain", "label": "bob-mountain"}, {"card": "Ornithopter", "label": "bob-ornithopter"}, {"card": "Memnite", "label": "bob-memnite"}]},
+      {"name": "carol", "hand": [{"card": "Forest", "label": "carol-forest"}, {"card": "Swamp", "label": "carol-swamp"}, {"card": "Plains", "label": "carol-plains"}, {"card": "Mountain", "label": "carol-mountain"}, {"card": "Ornithopter", "label": "carol-ornithopter"}, {"card": "Memnite", "label": "carol-memnite"}]}
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$hymn", "targets": ["$bob"], "mana": [null]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$twincast", "mana": ["$i1", "$i2"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"ChooseTargets": {"target": ["$carol"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "carol", "do": {"Answer": {"prompt": "ChooseDiscard", "with": ["$carol-forest", "$carol-swamp"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "carol", "zone": "Hand", "card": "Swamp", "count": 0}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "carol", "zone": "Hand", "card": "Plains", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": {"Answer": {"prompt": "ChooseDiscard", "with": ["$bob-forest", "$bob-swamp", "$bob-plains", "$bob-mountain"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Hand", "card": "Mountain", "count": 0}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Hand", "card": "Ornithopter", "count": 1}}}
+  ]
+}

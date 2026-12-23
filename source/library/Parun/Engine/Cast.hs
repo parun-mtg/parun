@@ -4450,19 +4450,19 @@ isCastAnnouncementQuantity q = case q of
   Quantity.CastUsing _ -> True
   _ -> False
 
--- The Condition built ENTIRELY from such quantities, or from a phase window --
--- Any/All fold the same way Condition.holds itself does, so a mixed clause (none
--- print one) is not mistaken for a safe one. A window is decided at announcement
--- because the phase cannot change while the spell is on the stack (CR 500.2), so
--- the text defines the number of targets (CR 601.2c): Return to Dust's "if you
--- cast this spell during your main phase", proved by its scenarios under
--- data/scenarios/.
+-- The Condition built ENTIRELY from such quantities -- Any/All fold the same way
+-- Condition.holds itself does, so a mixed clause is not mistaken for a safe one.
+-- A phase window is not one: CR 601.2c lets a spell go without a target only for
+-- a cost or mode chosen for it, so Return to Dust "can always target a second
+-- artifact or enchantment" (ruling, 2021-03-19), proved by its scenarios under
+-- data/scenarios/. The window's own arm is a regression fence: that card's
+-- condition also asks whether it was cast, which is not such a quantity.
 isCastAnnouncementCondition :: Condition.Type.Condition -> Bool
 isCastAnnouncementCondition condition = case condition of
   Condition.Type.Compares c -> isCastAnnouncementQuantity (Compares.measured c) && isCastAnnouncementQuantity (Compares.threshold c)
   Condition.Type.Any conditions -> Foldable.all isCastAnnouncementCondition conditions
   Condition.Type.All conditions -> Foldable.all isCastAnnouncementCondition conditions
-  Condition.Type.During _ -> True
+  Condition.Type.During _ -> False
   Condition.Type.IsNumber _ measured -> isCastAnnouncementQuantity measured
 
 -- CR 702.33g/702.113b: does a clause's printed "if" hold ALREADY, at CR
@@ -4528,9 +4528,8 @@ fileCastBoard sid gs =
 --     CastUsing Overload clauses (one at 0, one at >=1) trim the SAME way
 --     castOverloaded did, through the general mechanism rather than a keyword
 --     name.
---   * Condition.During answers True, the conservative "applies" default: with
---     no board read here, an optional slot it gates stays on offer, and
---     Cast.castProposed's clauseAppliesAt trims it against the live turn.
+--   * Condition.During answers True, the conservative "applies" default, and
+--     is never asked: isCastAnnouncementCondition does not pass a window.
 holdsForCandidate :: Maybe Keyword.Type.Keyword -> Integer -> Condition.Type.Condition -> Bool
 holdsForCandidate castFor paid condition = case condition of
   Condition.Type.Compares c -> case (candidateQuantity castFor paid (Compares.measured c), candidateQuantity castFor paid (Compares.threshold c)) of

@@ -3792,6 +3792,12 @@ beamMeUpCosts keywords =
 -- ask the latter, so sneak stays. Parun.ScenarioSpec's "CR 707.10 a Double
 -- Major copy of a web-slung Scarlet Spider was not cast using web-slinging"
 -- proves it.
+--
+-- Warp stays: CR 702.185a's exile asks whether its cost was paid, and Full
+-- Bore's "was cast for its warp cost" asks beside it whether the creature was
+-- cast (Filter.WasCastFrom). The scenario
+-- full-bore-gives-no-trample-or-haste-to-a-token-copy-of-a-warped-spell proves
+-- both.
 copiedCastUsing :: Maybe Keyword.Keyword -> Maybe Keyword.Keyword
 copiedCastUsing castUsing = case castUsing of
   Just (Keyword.Escape _) -> Nothing

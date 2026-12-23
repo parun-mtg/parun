@@ -1,5 +1,5 @@
 {
-  "description": "CR 707.2 a copy of a spliced spell does not have the spliced text",
+  "description": "CR 707.10, 702.47a a copy of a spliced spell has the spliced text, so a Desperate Ritual with another spliced onto it and its copy add twelve red",
   "board": {
     "active": "alice",
     "step": "PrecombatMain",
@@ -161,6 +161,39 @@
           "of": "ManaPool",
           "player": "alice",
           "is": [
+            {
+              "manaType": {
+                "type": "Colored",
+                "value": "Red"
+              },
+              "tags": [],
+              "retention": "Ordinary",
+              "restriction": null,
+              "rider": null,
+              "sourceChoices": null
+            },
+            {
+              "manaType": {
+                "type": "Colored",
+                "value": "Red"
+              },
+              "tags": [],
+              "retention": "Ordinary",
+              "restriction": null,
+              "rider": null,
+              "sourceChoices": null
+            },
+            {
+              "manaType": {
+                "type": "Colored",
+                "value": "Red"
+              },
+              "tags": [],
+              "retention": "Ordinary",
+              "restriction": null,
+              "rider": null,
+              "sourceChoices": null
+            },
             {
               "manaType": {
                 "type": "Colored",

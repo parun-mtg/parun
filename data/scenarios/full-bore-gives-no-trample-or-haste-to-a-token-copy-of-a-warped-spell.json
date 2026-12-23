@@ -1,0 +1,38 @@
+{
+  "description": "CR 707.10, 702.185c: a Double Major token of a warped Germinating Wurm wasn't cast, so Full Bore gives it only +3/+2; its warp cost was still paid, so it is exiled at the next end step too",
+  "note": "CR 702.185a's exile asks whether the warp cost was paid, which CR 707.10 copies; Full Bore asks whether the creature was cast for it.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {"name": "alice", "battlefield": [{"card": "Mountain", "label": "m1"}, {"card": "Mountain", "label": "m2"}, {"card": "Mountain", "label": "m3"}, {"card": "Island", "label": "i1"}], "manaPool": "GGG", "hand": [{"card": "Germinating Wurm", "label": "wurm"}, {"card": "Double Major", "label": "major"}, {"card": "Full Bore", "label": "bore1"}, {"card": "Full Bore", "label": "bore2"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$wurm", "cost": [{"type": "Generic", "value": 1}, {"type": "OfType", "value": {"type": "Colored", "value": "Green"}}], "mana": [null]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$major", "mana": ["$i1", null]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Battlefield", "card": "Germinating Wurm", "count": 2}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$bore1", "mana": ["$m1", null], "targets": ["Germinating Wurm#1"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$bore2", "mana": ["$m2", null], "targets": ["Germinating Wurm#2"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "Germinating Wurm#1", "power": 8, "toughness": 7}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Keywords": {"object": "Germinating Wurm#1", "keyword": {"type": "Trample"}, "count": 0}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Keywords": {"object": "Germinating Wurm#1", "keyword": {"type": "Haste"}, "count": 0}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "Germinating Wurm#2", "power": 8, "toughness": 7}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Keywords": {"object": "Germinating Wurm#2", "keyword": {"type": "Trample"}, "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Keywords": {"object": "Germinating Wurm#2", "keyword": {"type": "Haste"}, "count": 1}}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": []}},
+    {"turn": 1, "step": "EndStep", "player": "alice", "do": {"OrderTriggers": ["departed Germinating Wurm#3", "spell of $wurm"]}},
+    {"turn": 1, "step": "EndStep", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "EndStep", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "EndStep", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Battlefield", "card": "Germinating Wurm", "count": 0}}},
+    {"turn": 1, "step": "EndStep", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Exile", "card": "Germinating Wurm", "count": 1}}}
+  ]
+}

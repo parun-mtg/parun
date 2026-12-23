@@ -1063,11 +1063,16 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
                           -- card before it was cast", and a copy was neither a card
                           -- nor cast (CR 707.10), so it was not foretold.
                           Object.foretold = Nothing,
-                          -- CR 707.2: "text-changing effects ... are not copied",
-                          -- and CR 702.47c makes splice one, so the copy has only
-                          -- the printed text. Parun.CastSpec's Twincast splice case
-                          -- is the proof.
-                          Object.spliced = Seq.empty,
+                          -- CR 707.2: a keyword another object granted the spell
+                          -- (CR 400.7g) is no copiable value. The scenario
+                          -- tannuk-steadfast-seconds-warp-is-not-copied-so-a-double-major-token-stays
+                          -- is the proof. Object.spliced comes over: splicing is a
+                          -- choice made while casting (CR 601.2b, 707.10), and
+                          -- Everdream's ruling (2019-06-14) gives the copy the
+                          -- spliced text, which the scenario
+                          -- cr-707-10-a-copy-of-a-spliced-spell-has-the-spliced-text
+                          -- proves.
+                          Object.castGrants = [],
                           -- CR 123.1: stickers are not copiable. A regression
                           -- fence: no unit-1 board copies a stickered spell.
                           Object.stickers = Seq.empty,

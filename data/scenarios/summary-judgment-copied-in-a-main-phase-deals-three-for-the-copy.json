@@ -1,0 +1,22 @@
+{
+  "description": "CR 707.10: a Twincast copy of Summary Judgment wasn't cast, so it deals 3 damage and the original 5",
+  "note": "Ruling 2024-01-12: the copy gets no addendum bonus.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {"name": "alice", "manaPool": "WW", "battlefield": [{"card": "Island", "label": "i1"}, {"card": "Island", "label": "i2"}], "hand": [{"card": "Summary Judgment", "label": "judgment"}, {"card": "Twincast", "label": "twincast"}]},
+      {"name": "bob", "battlefield": [{"card": "Colossal Dreadmaw", "label": "dreadmaw", "tapped": true}, {"card": "Ancient Brontodon", "label": "brontodon", "tapped": true}]}
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$judgment", "targets": ["$dreadmaw"], "mana": [null]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$twincast", "mana": ["$i1", "$i2"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"ChooseTargets": {"target": ["$brontodon"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Damage": {"object": "$brontodon", "damage": 3}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Damage": {"object": "$dreadmaw", "damage": 5}}}
+  ]
+}

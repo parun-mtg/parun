@@ -3886,6 +3886,12 @@ acquireChoices copiedSpell acquisition mOriginal subject =
           -- acquires the chosen number" is the proof.
           Object.chosenNumber = maybe Map.empty (\o -> maybe Map.empty (Map.singleton acquisition) (Map.lookup (Object.acquisition o) (Object.chosenNumber o))) mOriginal,
           Object.boughtBack = Foldable.any Object.boughtBack mOriginal,
+          -- The cards spliced onto the original (CR 601.2b), whose targets came
+          -- over with the bindings. With no original on the stack the subject's
+          -- own splice stands, a text change made to it (CR 702.47c). The
+          -- scenario "CR 707.2 a spell that becomes a copy of a spliced spell
+          -- acquires the spliced text" is the proof.
+          Object.spliced = maybe (Object.spliced subject) Object.spliced mOriginal,
           Object.unannounced = Maybe.isNothing mOriginal,
           Object.castUsing = mOriginal >>= Object.castUsing,
           Object.castInstance = mOriginal >>= Object.castInstance
