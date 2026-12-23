@@ -1641,7 +1641,7 @@ processDamage settle events = do
           pure (counterLossOf oid result)
       )
       ( \(oid, kind, n) -> do
-          settled <- Event.resolveCounterLoss settle (Just board) oid kind n
+          settled <- Event.resolveCounterLoss settle (Just (Game.eventBoard board)) oid kind n
           pure (oid, kind, settled)
       )
   -- CR 608.2i: each surviving event is RECORDED, not enqueued. Sba consumes by

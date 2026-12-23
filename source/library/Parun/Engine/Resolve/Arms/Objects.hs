@@ -49,7 +49,6 @@ import qualified Parun.Engine.Prepare as Prepare
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Quantity as Quantity
-import qualified Parun.Engine.QuantitySlot as QuantitySlot
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Resolve.Common as Common
 import qualified Parun.Engine.Resolve.Slots as Slots
@@ -1439,22 +1438,21 @@ replace resolving source controller legal (Replace.MkReplace duration uses origi
                     }
              in gs1 {GameState.stored = (GameState.stored gs1) {StoredEffects.replacements = active : StoredEffects.replacements (GameState.stored gs1)}}
 
--- A row's number naming a slot is the one this resolution settled, so it is
--- written down as the row is installed: the slot dies with the resolution
--- (Common.bindAmountSlot).
--- CR 608.2h: Power Leak's ceiling, "where X is the amount of mana that player
--- paid this way". CR 107.3a: Aladdin's Lamp's look count, and Taii Wakeen,
--- Perfect Shot's "plus X". The scenarios
--- power-leak-still-prevents-when-the-aura-has-left,
+-- CR 608.2h / 611.2d: a row's number is determined once, as this resolution
+-- installs the row; one that cannot be determined is left standing. A slot it
+-- names dies with the resolution (Common.bindAmountSlot): Power Leak's ceiling,
+-- "where X is the amount of mana that player paid this way". CR 107.3a:
+-- Aladdin's Lamp's look count, and Taii Wakeen, Perfect Shot's "plus X". The
+-- scenarios power-leak-still-prevents-when-the-aura-has-left,
 -- aladdins-lamp-keeps-its-x-after-it-has-left and
--- taii-wakeen-adds-x-to-noncombat-damage-after-it-has-left prove them. An entry row's
--- counter count is settled likewise, reading the spell rather than the
--- permanent: docs/decisions/whose-mana-value-runadis-x-reads.md.
+-- taii-wakeen-adds-x-to-noncombat-damage-after-it-has-left prove them. An entry
+-- row's counter count is settled likewise, reading the spell rather than the
+-- permanent (docs/decisions/whose-mana-value-runadis-x-reads.md), and the board
+-- before the entry, proved by
+-- torgal-a-fine-hound-counts-dogs-and-wolves-as-its-trigger-resolves.
 bakeAmount :: (Quantity.Type.Quantity -> Maybe Integer) -> ReplacementEffect.ReplacementEffect card ability effect -> ReplacementEffect.ReplacementEffect card ability effect
 bakeAmount evaluate re =
-  let settled quantity
-        | Set.null (QuantitySlot.slots quantity) = Nothing
-        | otherwise = Quantity.Type.Literal <$> evaluate quantity
+  let settled = fmap Quantity.Type.Literal . evaluate
    in case re of
         ReplacementEffect.DamageR damage@DamageR.MkDamageR {DamageR.rewrite = DamageRewrite.PreventUpTo span_ quantity}
           | Just literal <- settled quantity ->
