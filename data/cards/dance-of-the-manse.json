@@ -27,21 +27,6 @@
           {
             "clauses": [
               {
-                "effects": [
-                  {
-                    "type": "MoveToZone",
-                    "value": {
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "target"
-                      },
-                      "slot": "returned",
-                      "zone": "Battlefield"
-                    }
-                  }
-                ]
-              },
-              {
                 "condition": {
                   "type": "Compares",
                   "value": {
@@ -58,47 +43,65 @@
                 },
                 "effects": [
                   {
-                    "type": "ModifyTarget",
+                    "type": "MoveToZone",
                     "value": {
-                      "duration": {
-                        "type": "Indefinite"
-                      },
-                      "modification": {
-                        "type": "CardType",
-                        "value": {
-                          "cardType": "Creature",
-                          "mode": "InAddition"
-                        }
-                      },
                       "ref": {
                         "type": "InSlot",
-                        "value": "returned"
-                      }
-                    }
-                  },
-                  {
-                    "type": "ModifyTarget",
-                    "value": {
-                      "duration": {
-                        "type": "Indefinite"
+                        "value": "target"
                       },
-                      "modification": {
-                        "type": "SetBasePowerToughness",
-                        "value": {
-                          "power": {
-                            "type": "Literal",
-                            "value": 4
+                      "riders": {
+                        "characteristics": [
+                          {
+                            "type": "CardType",
+                            "value": {
+                              "cardType": "Creature",
+                              "mode": "InAddition"
+                            }
                           },
-                          "toughness": {
-                            "type": "Literal",
-                            "value": 4
+                          {
+                            "type": "SetBasePowerToughness",
+                            "value": {
+                              "power": {
+                                "type": "Literal",
+                                "value": 4
+                              },
+                              "toughness": {
+                                "type": "Literal",
+                                "value": 4
+                              }
+                            }
                           }
-                        }
+                        ]
                       },
+                      "zone": "Battlefield"
+                    }
+                  }
+                ]
+              },
+              {
+                "condition": {
+                  "type": "Compares",
+                  "value": {
+                    "comparison": "LessThan",
+                    "measured": {
+                      "type": "InSlot",
+                      "value": "X"
+                    },
+                    "threshold": {
+                      "type": "Literal",
+                      "value": 6
+                    }
+                  }
+                },
+                "effects": [
+                  {
+                    "type": "MoveToZone",
+                    "value": {
                       "ref": {
                         "type": "InSlot",
-                        "value": "returned"
-                      }
+                        "value": "target"
+                      },
+                      "zone": "Battlefield"
                     }
                   }
                 ]

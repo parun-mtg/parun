@@ -29,6 +29,17 @@
                         "type": "InSlot",
                         "value": "target"
                       },
+                      "riders": {
+                        "characteristics": [
+                          {
+                            "type": "CreatureSubtype",
+                            "value": {
+                              "mode": "InAddition",
+                              "subtype": "Spirit"
+                            }
+                          }
+                        ]
+                      },
                       "slot": "returned",
                       "zone": "Battlefield"
                     }
@@ -45,25 +56,6 @@
                       "quantity": {
                         "type": "Literal",
                         "value": 1
-                      },
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "returned"
-                      }
-                    }
-                  },
-                  {
-                    "type": "ModifyTarget",
-                    "value": {
-                      "duration": {
-                        "type": "Indefinite"
-                      },
-                      "modification": {
-                        "type": "CreatureSubtype",
-                        "value": {
-                          "mode": "InAddition",
-                          "subtype": "Spirit"
-                        }
                       },
                       "ref": {
                         "type": "InSlot",

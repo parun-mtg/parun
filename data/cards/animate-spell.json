@@ -37,53 +37,6 @@
       ],
       "name": "Animate Spell",
       "oracleText": "Flash\nEnchant instant or sorcery spell on the stack\nWhen Animate Spell becomes attached to an instant or sorcery, put that card onto the battlefield under its owner's control. It's a creature in addition to its other types with power and toughness each equal to its mana value.\nWhen Animate Spell leaves the battlefield, enchanted card's owner sacrifices it unless they cast it.",
-      "staticAbilities": [
-        {
-          "affected": {
-            "type": "Matching",
-            "value": {
-              "type": "And",
-              "value": [
-                {
-                  "type": "HasAttached",
-                  "value": {
-                    "type": "IsSource"
-                  }
-                },
-                {
-                  "type": "Not",
-                  "value": {
-                    "type": "HasCardType",
-                    "value": "Creature"
-                  }
-                }
-              ]
-            }
-          },
-          "modifications": [
-            {
-              "type": "CardType",
-              "value": {
-                "cardType": "Creature",
-                "mode": "InAddition"
-              }
-            },
-            {
-              "type": "SetBasePowerToughness",
-              "value": {
-                "power": {
-                  "type": "Measure",
-                  "value": "ManaValue"
-                },
-                "toughness": {
-                  "type": "Measure",
-                  "value": "ManaValue"
-                }
-              }
-            }
-          ]
-        }
-      ],
       "triggeredAbilities": [
         {
           "condition": {
@@ -123,6 +76,40 @@
                           },
                           "riders": {
                             "admitsInstantOrSorcery": true,
+                            "characteristics": [
+                              {
+                                "type": "CardType",
+                                "value": {
+                                  "cardType": "Creature",
+                                  "mode": "InAddition"
+                                }
+                              },
+                              {
+                                "type": "SetBasePowerToughness",
+                                "value": {
+                                  "power": {
+                                    "type": "AgainstSlot",
+                                    "value": {
+                                      "quantity": {
+                                        "type": "Measure",
+                                        "value": "ManaValue"
+                                      },
+                                      "slot": "thatHost"
+                                    }
+                                  },
+                                  "toughness": {
+                                    "type": "AgainstSlot",
+                                    "value": {
+                                      "quantity": {
+                                        "type": "Measure",
+                                        "value": "ManaValue"
+                                      },
+                                      "slot": "thatHost"
+                                    }
+                                  }
+                                }
+                              }
+                            ],
                             "under": {
                               "type": "Owner"
                             }
