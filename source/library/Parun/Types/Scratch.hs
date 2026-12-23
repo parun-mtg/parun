@@ -146,8 +146,9 @@ data Scratch = MkScratch
     -- activated during the action opens and closes inside this one.
     actionTops :: !(Maybe (Map.Map PlayerId.PlayerId ObjectId.ObjectId)),
     -- | CR 101.4b: Nothing outside a Parun.Types.ForEach loop; inside one, the
-    -- permanents each ChoosePermanents of it has picked so far, beside who
-    -- picked them, which a later pick's prompt carries where its chooser may
+    -- permanents each ChoosePermanents or PlayerSacrifices of it has picked so
+    -- far, beside who picked them, and what the earlier payers of its offers
+    -- took or chose (Parun.Engine.Resolve.Common.announcing), which a later pick's prompt carries where its chooser may
     -- know them (Parun.Engine.Resolve.Common.earlierPicks).
     loopPicks :: !(Maybe (Seq.Seq LoopPick.LoopPick)),
     -- | CR 608.2d: the names of the enclosing Parun.Types.ForEach loops whose
@@ -155,6 +156,10 @@ data Scratch = MkScratch
     -- states by that name is a player's choice (BecameTarget.chosen).
     -- Empty at every priority window.
     choosingLoops :: !(Set.Set SlotName.SlotName),
+    -- | CR 608.2f: Nothing outside a loop whose one action is a loss of life;
+    -- inside one, each player's losses so far, which happen together as it ends
+    -- (Parun.Engine.Resolve.Common.poolingLosses).
+    pooledLosses :: !(Maybe (Map.Map PlayerId.PlayerId (Seq.Seq Natural.Natural))),
     -- | CR 706.2 / 705.1: what the die whose modification step is open, or the
     -- coin just flipped, came up, while Parun.Engine.Resolve.Effect offers to
     -- throw it again; Nothing otherwise.

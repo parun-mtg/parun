@@ -734,9 +734,14 @@ loop :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId 
 loop settle asOf batch diverting allowances applied0 prevented exiledBy shuffling arriving split event = do
   gs <- State.get
   let -- CR 614.4 / 614.12: an entry's rows are read off the live board, which
-      -- holds the entering permanent, with what left in the same event.
+      -- holds the entering permanent, with what left in the same event. So is
+      -- damage dealt in an event that took something first
+      -- (Resolve.Common.joinsPayments): the scenario
+      -- osseous-sticktwister-s-damage-is-doubled-by-a-furnace-of-rath-sacrificed-beside-it
+      -- proves it.
       gathered = case event of
         ProposedEvent.WouldEnter _ -> withDeparted gs
+        ProposedEvent.WouldDealDamage _ | Maybe.isNothing asOf -> withDeparted gs
         _ -> asOf
       -- One walk of the board's rows for both collections below when they
       -- read the same board; see #11568.
@@ -3344,7 +3349,7 @@ apply settle batch applied batchPrevented candidate event =
                 if Life.canPayLife payer n now
                   then Game.choose (Prompt.ChooseToPay (Decide.deciderFor payer now) payer source PayOffer.InsteadOfDraw cost earlier)
                   else pure PaymentDecision.Declines
-              pure (earlier |> (payer, if decision == PaymentDecision.Pays then PayerAnswer.Paid cost Set.empty else PayerAnswer.Declined))
+              pure (earlier |> (payer, if decision == PaymentDecision.Pays then PayerAnswer.Paid cost Set.empty else PayerAnswer.Declined Set.empty))
         Foldable.traverse_ (Reveal.reveal RevealCause.Ordinary pid) revealed
         answers <- Foldable.foldlM ask Seq.empty (filter (/= pid) (Game.apnapOrder gs))
         let payers = do
@@ -4957,7 +4962,7 @@ batchBoard oid asOf gs = case asOf of
 -- CR 608.2f / 614.4 / 614.17a: the live board with the permanents an earlier
 -- instruction of the event under way took off the battlefield
 -- (EnclosingEvent.departed) put back: their effects existed before the event, so
--- an entry it contains is subject to them. Nothing where there are none. What a
+-- an entry or damage it contains is subject to them. Nothing where there are none. What a
 -- batch mate's own entry takes (devour) is not among them, each member's
 -- replacements being applied in turn (CR 616.1g). The scenarios
 -- goblin-welder-sacrificing-orb-of-dreams-returns-an-artifact-tapped and

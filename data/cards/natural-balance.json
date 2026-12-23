@@ -115,77 +115,13 @@
                     "value": {
                       "body": [
                         {
-                          "type": "Search",
+                          "type": "BindPlayers",
                           "value": {
-                            "destination": "Battlefield",
-                            "filter": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "HasCardType",
-                                  "value": "Land"
-                                },
-                                {
-                                  "type": "HasSupertype",
-                                  "value": "Basic"
-                                }
-                              ]
-                            },
-                            "owner": {
+                            "players": {
                               "type": "InSlot",
                               "value": "player"
                             },
-                            "quantity": {
-                              "type": "Plus",
-                              "value": {
-                                "left": {
-                                  "type": "Literal",
-                                  "value": 5
-                                },
-                                "right": {
-                                  "type": "Negate",
-                                  "value": {
-                                    "type": "Count",
-                                    "value": {
-                                      "aggregation": {
-                                        "type": "Members"
-                                      },
-                                      "filter": {
-                                        "type": "And",
-                                        "value": [
-                                          {
-                                            "type": "HasCardType",
-                                            "value": "Land"
-                                          },
-                                          {
-                                            "type": "HeldByBound",
-                                            "value": {
-                                              "holder": "Controller",
-                                              "slot": "player"
-                                            }
-                                          }
-                                        ]
-                                      },
-                                      "scope": {
-                                        "type": "InZone",
-                                        "value": {
-                                          "player": {
-                                            "type": "Relative",
-                                            "value": "AnyPlayer"
-                                          },
-                                          "zone": "Battlefield"
-                                        }
-                                      }
-                                    }
-                                  }
-                                }
-                              }
-                            },
-                            "searcher": {
-                              "type": "InSlot",
-                              "value": "player"
-                            },
-                            "upTo": true
+                            "slot": "searchers"
                           }
                         }
                       ],
@@ -218,6 +154,87 @@
                     }
                   }
                 ]
+              },
+              {
+                "effects": [
+                  {
+                    "type": "Search",
+                    "value": {
+                      "destination": "Battlefield",
+                      "filter": {
+                        "type": "And",
+                        "value": [
+                          {
+                            "type": "HasCardType",
+                            "value": "Land"
+                          },
+                          {
+                            "type": "HasSupertype",
+                            "value": "Basic"
+                          }
+                        ]
+                      },
+                      "owner": {
+                        "type": "Candidate"
+                      },
+                      "quantity": {
+                        "type": "Plus",
+                        "value": {
+                          "left": {
+                            "type": "Literal",
+                            "value": 5
+                          },
+                          "right": {
+                            "type": "Negate",
+                            "value": {
+                              "type": "Count",
+                              "value": {
+                                "aggregation": {
+                                  "type": "Members"
+                                },
+                                "filter": {
+                                  "type": "And",
+                                  "value": [
+                                    {
+                                      "type": "HasCardType",
+                                      "value": "Land"
+                                    },
+                                    {
+                                      "type": "HeldByRecipient",
+                                      "value": "Controller"
+                                    }
+                                  ]
+                                },
+                                "scope": {
+                                  "type": "InZone",
+                                  "value": {
+                                    "player": {
+                                      "type": "Relative",
+                                      "value": "AnyPlayer"
+                                    },
+                                    "zone": "Battlefield"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "searcher": {
+                        "type": "EachInSlot",
+                        "value": "thoseWhoMay"
+                      },
+                      "upTo": true
+                    }
+                  }
+                ],
+                "optionality": {
+                  "type": "Optional",
+                  "value": {
+                    "type": "EachInSlot",
+                    "value": "searchers"
+                  }
+                }
               }
             ]
           }

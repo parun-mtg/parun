@@ -169,7 +169,14 @@
             "kind": "ChooseSacrifices",
             "offer": {
               "source": "Fade Away",
-              "earlier": [],
+              "earlier": [
+                [
+                  "alice",
+                  [
+                    "$magic"
+                  ]
+                ]
+              ],
               "least": 1,
               "most": 1,
               "among": [

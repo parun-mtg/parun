@@ -90,7 +90,9 @@ data ForEach effect = MkForEach
     -- Parun.Engine.Resolve.Effect.loopOffers). Every offer for every member
     -- is made before the first body runs, in CR 101.4's APNAP
     -- order over the payers (each payer's offers in member order), since the
-    -- offers are the choices and the body the action (CR 608.2e). Nothing is the
+    -- offers are the choices and the body the action (CR 608.2e) -- but for an
+    -- `individually` processed loop, which offers and acts member by member
+    -- (Sword-Point Diplomacy). Nothing is the
     -- ungated loop. PayGate.offeredAt is not read here: a loop offers its own.
     -- Proved by Parun.ResolveSpec's "an offer per member" group (Cleansing).
     payGate :: Maybe PayGate.PayGate,

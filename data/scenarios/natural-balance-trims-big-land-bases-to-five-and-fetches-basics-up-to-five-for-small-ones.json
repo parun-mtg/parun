@@ -250,6 +250,22 @@
       "step": "PrecombatMain",
       "player": "bob",
       "do": {
+        "ChooseOptional": "Exercises"
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "carol",
+      "do": {
+        "ChooseOptional": "Exercises"
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "do": {
         "Answer": {
           "prompt": "Search",
           "with": [

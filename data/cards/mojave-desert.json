@@ -18,50 +18,54 @@
                   {
                     "effects": [
                       {
+                        "type": "Search",
+                        "value": {
+                          "destination": "BattlefieldTapped",
+                          "filter": {
+                            "type": "Or",
+                            "value": [
+                              {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Land"
+                                  },
+                                  {
+                                    "type": "HasSupertype",
+                                    "value": "Basic"
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "HasSubtype",
+                                "value": "Desert"
+                              }
+                            ]
+                          },
+                          "owner": {
+                            "type": "Candidate"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 2
+                          },
+                          "searcher": {
+                            "type": "Relative",
+                            "value": "AnyPlayer"
+                          },
+                          "slot": "found",
+                          "upTo": true
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "effects": [
+                      {
                         "type": "ForEach",
                         "value": {
                           "body": [
-                            {
-                              "type": "Search",
-                              "value": {
-                                "destination": "BattlefieldTapped",
-                                "filter": {
-                                  "type": "Or",
-                                  "value": [
-                                    {
-                                      "type": "And",
-                                      "value": [
-                                        {
-                                          "type": "HasCardType",
-                                          "value": "Land"
-                                        },
-                                        {
-                                          "type": "HasSupertype",
-                                          "value": "Basic"
-                                        }
-                                      ]
-                                    },
-                                    {
-                                      "type": "HasSubtype",
-                                      "value": "Desert"
-                                    }
-                                  ]
-                                },
-                                "owner": {
-                                  "type": "Candidate"
-                                },
-                                "quantity": {
-                                  "type": "Literal",
-                                  "value": 2
-                                },
-                                "searcher": {
-                                  "type": "InSlot",
-                                  "value": "player"
-                                },
-                                "slot": "found",
-                                "upTo": true
-                              }
-                            },
                             {
                               "type": "Create",
                               "value": {
@@ -116,8 +120,20 @@
                                           "type": "Members"
                                         },
                                         "filter": {
-                                          "type": "HasSubtype",
-                                          "value": "Desert"
+                                          "type": "And",
+                                          "value": [
+                                            {
+                                              "type": "HasSubtype",
+                                              "value": "Desert"
+                                            },
+                                            {
+                                              "type": "HeldByBound",
+                                              "value": {
+                                                "holder": "Controller",
+                                                "slot": "player"
+                                              }
+                                            }
+                                          ]
                                         },
                                         "scope": {
                                           "type": "OverBound",

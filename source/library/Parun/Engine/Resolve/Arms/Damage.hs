@@ -908,15 +908,17 @@ search settle performManaAbility runSubgame resolving source controller legal (S
             ownersFor searcher = case ownerRef of
               PlayerRef.Candidate -> [searcher]
               _ -> inApnapOrder ownerRef
-            -- How many cards this search may find (CR 701.23a), evaluated ONCE
-            -- before the loop: the card prints one instruction with one count
-            -- however many zones it names, so a two-zone search caps the two
-            -- together. An unevaluable or non-positive quantity comes
-            -- out as 0. A search that states no count at all -- Mana Severance's
+            -- How many cards this searcher may find (CR 701.23a), one count
+            -- however many zones the card names, so a two-zone search caps the
+            -- two together. PER SEARCHER (Common.evaluateForRecipient), every
+            -- count off the same `gs0`: Winds of Abandon's "for each creature
+            -- exiled this way, its controller searches", which the scenarios
+            -- winds-of-abandon-overloaded-* prove. An unevaluable or
+            -- non-positive quantity comes out as 0. A search that states no count at all -- Mana Severance's
             -- "any number of land cards" -- comes out as Nothing, and is bounded
             -- by what the searched zones hold, which is CR 701.23a's "all cards
             -- in that zone".
-            cap = fmap evaluateCap quantity
+            capFor searcher = fmap (maybe 0 Integer.toNaturalSaturating . Common.evaluateForRecipient (Slots.effectViewOf resolving source legal gs0) (Slots.effectContext gs0 resolving controller source legal (Slots.slotBindings resolving gs0)) gs0 resolving source searcher) quantity
             -- Search.portion: the cards of the library the card itself names,
             -- a top count (Assemble the Team) read once on the same board (CR
             -- 608.2h), or the library cards a slot names (Phyrexian Portal's
@@ -948,6 +950,7 @@ search settle performManaAbility runSubgame resolving source controller legal (S
               Just n | n > 0 -> Integer.toNaturalSaturating n
               _ -> 0
         decisions <- fmap Foldable.concat . Traversable.for searchers $ \searcher -> Traversable.for (ownersFor searcher) $ \owner -> do
+          let cap = capFor searcher
           -- CR 101.2: a player who can't search libraries does not, and finds
           -- nothing there. Asked BEFORE CR 601.3's offer below, which is made
           -- WHILE SEARCHING. The rest of the instruction still happens -- CR

@@ -758,13 +758,14 @@ payment :: Reply.Namer -> Cost.Type.Cost Keyword.Type.Keyword -> R.Reply
 payment = Reply.encode (Reply.viaCodec (Codec.Cost.codec Codec.Keyword.codec))
 
 -- | CR 101.4b: each earlier payer of one offer beside what they answered:
--- null for declining, or the option paid and the objects it took.
+-- null for declining, or the option paid and the objects it took, no option
+-- beside the objects a player who declined chose for what follows.
 payerAnswers :: Reply.Namer -> Seq.Seq (PlayerId.PlayerId, PayerAnswer.PayerAnswer) -> R.Reply
 payerAnswers namer =
   let paid answer = case answer of
-        PayerAnswer.Declined -> Nothing
-        PayerAnswer.Paid cost taken -> Just (cost, taken)
-   in Reply.encode (Reply.seqOf (Reply.pairOf Reply.player (Reply.maybeOf (Reply.pairOf (Reply.viaCodec (Codec.Cost.codec Codec.Keyword.codec)) (Reply.setOf Reply.object))))) namer . fmap (fmap paid)
+        PayerAnswer.Declined chosen -> if Set.null chosen then Nothing else Just (Nothing, chosen)
+        PayerAnswer.Paid cost taken -> Just (Just cost, taken)
+   in Reply.encode (Reply.seqOf (Reply.pairOf Reply.player (Reply.maybeOf (Reply.pairOf (Reply.maybeOf (Reply.viaCodec (Codec.Cost.codec Codec.Keyword.codec))) (Reply.setOf Reply.object))))) namer . fmap (fmap paid)
 
 -- | A prompt's source where it has one, what else the seat is told, and
 -- under @key@ its items: the options `choosing` spells, or under @"order"@
