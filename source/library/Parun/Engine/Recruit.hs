@@ -167,7 +167,7 @@ soldierToken =
 --    projection: the hand incarnation is gone by then, and a double-faced card in
 --    a graveyard has only its front face's characteristics (CR 712.6a). One
 --    discarded unrevealed into a hidden zone has no type to answer with (CR
---    701.9c).
+--    701.9c; docs/decisions/whether-a-hidden-discard-is-a-nonland-card.md).
 --
 -- CR 609.3 rather than CR 608.2d: an empty library or an empty hand makes a
 -- step do as much as possible rather than stopping the action, so

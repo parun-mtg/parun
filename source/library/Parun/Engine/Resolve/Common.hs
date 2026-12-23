@@ -6151,7 +6151,8 @@ exploreOne settle resolving oid = do
 -- projection, exploreOne's reading: the hand incarnation is gone by then, and a
 -- double-faced card in a graveyard has only its front face's characteristics
 -- (CR 712.6a). A card discarded unrevealed into a hidden zone is no nonland
--- card, its type being undefined (CR 701.9c); the
+-- card, its type being undefined (CR 701.9c;
+-- docs/decisions/whether-a-hidden-discard-is-a-nonland-card.md); the
 -- hypnotic-grifter-gets-no-counter-* scenario proves it.
 conniveOne :: Settle.Settle -> Natural.Type.Natural -> ObjectId.ObjectId -> Game.Type.Game ()
 conniveOne settle proposed oid = Monad.when (proposed > 0) $ do

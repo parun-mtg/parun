@@ -501,7 +501,8 @@ identityOnly f = case f of
 
 -- CR 701.9c: may this Filter be asked of a discarded card? One asking a
 -- characteristic of a card discarded unrevealed into a hidden zone has no
--- answer, "nonland" no more than "land". The waste-not-gives-nothing-*,
+-- answer, "nonland" no more than "land":
+-- docs/decisions/whether-a-hidden-discard-is-a-nonland-card.md. The waste-not-gives-nothing-*,
 -- waste-not-makes-a-zombie-* and archfiend-of-ifnir-triggers-* scenarios prove
 -- it.
 answersOf :: GameState.GameState -> Filter.Type.Filter keyword -> ObjectId.ObjectId -> Bool
