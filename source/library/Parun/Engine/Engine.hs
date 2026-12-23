@@ -332,10 +332,12 @@ passPriorityFrom gs pid =
 -- made, the actions happen simultaneously". Beside theirs, what a
 -- UntapHold.DuringOthersSteps rule untaps of a non-active player's permanents
 -- (Seedborn Muse, Horizon Boughs) joins the same simultaneous untap, with no
--- choice in it (its ruling of 2007-07-15). None of the carriers above holds it back or is spent
--- by it: each is worded against its controller's own untap step, which this
--- one is not (its ruling of 2004-10-04). UntapHold.Never is the exception,
--- worded against every untap and asked in Event.proposeUntap. A stun counter
+-- choice in it (its ruling of 2007-07-15). A carrier above worded against its
+-- controller's own untap step neither holds it back nor is spent by it, this
+-- step not being that one (its ruling of 2004-10-04). Two are not so worded:
+-- UntapRestriction.heldWholeStep names every permanent in the step (Blinding
+-- Beam), and UntapHold.Never, worded against every untap, is asked in
+-- Event.proposeUntap. A stun counter
 -- (CR 122.1d) still takes it, any untap being its event.
 --
 -- Beside the untap, and not instead of it, the permanents an active player
@@ -356,7 +358,8 @@ untapAll settle actives = do
               (UntapHold.DuringOthersSteps _, named) <- UntapRestriction.gathered (Projection.projectAll gs) others gs
               pure named
           )
-      untapping = Foldable.concatMap fst determined <> filter (\x -> Set.member x extended) others
+      heldBack = UntapRestriction.heldWholeStep others gs
+      untapping = Foldable.concatMap fst determined <> filter (\x -> Set.member x extended && not (Set.member x heldBack)) others
       held = Foldable.concatMap snd determined
       countDown obj = obj {Object.doesNotUntapFor = Object.doesNotUntapFor obj - 1}
       returning = do

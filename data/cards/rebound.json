@@ -25,6 +25,7 @@
                   {
                     "type": "ChangeTargets",
                     "value": {
+                      "count": "EveryAlike",
                       "objects": {
                         "type": "InSlot",
                         "value": "spell"

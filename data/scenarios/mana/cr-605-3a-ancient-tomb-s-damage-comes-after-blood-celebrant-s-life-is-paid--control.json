@@ -1,0 +1,85 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Elves of Deep Shadow",
+            "label": "elf",
+            "ready": true
+          },
+          {
+            "card": "Blood Celebrant",
+            "label": "cel",
+            "ready": true
+          },
+          {
+            "card": "Ancient Tomb",
+            "label": "tomb"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Gray Ogre",
+            "label": "spell"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "life": 1,
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 605.3a Ancient Tomb's damage comes after Blood Celebrant's life is paid (control)",
+  "note": "The first file's board at 1 life: the Elves take it before the Celebrant asks for one.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $elf",
+            "ActivateManaAbility $tomb"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

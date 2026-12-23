@@ -446,17 +446,17 @@ arrangedAlready cards gs =
 -- CR 614.12b / 608.2f: run a one-member-at-a-time move of `members` onto the
 -- battlefield with every member not yet moved visible to the entry choices of
 -- the ones moved before it (Scratch.enteringPending). `under` is the player
--- they enter under, Nothing for each member's owner -- changeZoneEnteringIn's
+-- each enters under, Nothing for its owner -- changeZoneEnteringIn's
 -- reading of the same move. Saved and restored, so a move nested inside an
 -- entry leaves the outer one's members pending. The outermost scope also
 -- notes the first id it mints (Scratch.enteringSince, CR 614.13a).
-amongPending :: Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> Game.Type.Game a -> Game.Type.Game a
+amongPending :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> [ObjectId.ObjectId] -> Game.Type.Game a -> Game.Type.Game a
 amongPending under members body = do
   gs <- State.get
   let saved = Scratch.enteringPending (GameState.scratch gs)
       savedSince = Scratch.enteringSince (GameState.scratch gs)
       since = Maybe.fromMaybe (Bookkeeping.nextObjectId (GameState.bookkeeping gs)) savedSince
-      enteringUnder member = fmap (\obj -> (member, Maybe.fromMaybe (Object.owner obj) under)) (Game.lookupObject member gs)
+      enteringUnder member = fmap (\obj -> (member, Maybe.fromMaybe (Object.owner obj) (under member))) (Game.lookupObject member gs)
   State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.enteringPending = saved <> Map.fromList (Maybe.mapMaybe enteringUnder members), Scratch.enteringSince = Just since}})
   result <- body
   State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.enteringPending = saved, Scratch.enteringSince = savedSince}})
@@ -507,10 +507,10 @@ amongPending under members body = do
 -- one card per batch, does not call it. The cr-616-1 Second Harvest pair in
 -- data/scenarios/entry-replacement proves the token road, and its cr-616-1
 -- Foggy Swamp Visions pair a ForEach's separate creations (enteringAtOnce).
-orderEntries :: Maybe PlayerId.PlayerId -> Set.Set ObjectId.ObjectId -> [ObjectId.ObjectId] -> Game.Type.Game [ObjectId.ObjectId]
+orderEntries :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> Set.Set ObjectId.ObjectId -> [ObjectId.ObjectId] -> Game.Type.Game [ObjectId.ObjectId]
 orderEntries under arriving members = do
   gs <- State.get
-  let seatOf oid = fmap (\obj -> Maybe.fromMaybe (Object.owner obj) under) (Game.lookupObject oid gs)
+  let seatOf oid = fmap (\obj -> Maybe.fromMaybe (Object.owner obj) (under oid)) (Game.lookupObject oid gs)
       seated = do
         oid <- members
         Just seat <- [seatOf oid]

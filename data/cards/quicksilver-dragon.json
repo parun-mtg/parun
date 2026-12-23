@@ -19,6 +19,50 @@
               {
                 "clauses": [
                   {
+                    "condition": {
+                      "type": "Compares",
+                      "value": {
+                        "comparison": "AtLeast",
+                        "measured": {
+                          "type": "Count",
+                          "value": {
+                            "aggregation": {
+                              "type": "Members"
+                            },
+                            "filter": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "Measures",
+                                  "value": {
+                                    "comparison": "Exactly",
+                                    "measure": "TargetCount",
+                                    "operand": {
+                                      "type": "Literal",
+                                      "value": 1
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "TargetsOnlyOne",
+                                  "value": {
+                                    "type": "IsSource"
+                                  }
+                                }
+                              ]
+                            },
+                            "scope": {
+                              "type": "OverBound",
+                              "value": "spell"
+                            }
+                          }
+                        },
+                        "threshold": {
+                          "type": "Literal",
+                          "value": 1
+                        }
+                      }
+                    },
                     "effects": [
                       {
                         "type": "ChangeTargets",
@@ -56,12 +100,6 @@
                 ],
                 "targetSlots": {
                   "spell": {
-                    "filter": {
-                      "type": "TargetsOnlyOne",
-                      "value": {
-                        "type": "IsSource"
-                      }
-                    },
                     "pool": {
                       "type": "Spells"
                     }

@@ -2,6 +2,7 @@
 
 module Parun.Codec.CostAmount where
 
+import qualified Parun.Codec.PlayerRelation as PlayerRelation
 import qualified Parun.Codec.SlotName as SlotName
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
@@ -13,10 +14,12 @@ codec =
   Arm.tagged
     tagOf
     [ Arm.payload "Fixed" Common.natural CostAmount.Fixed (\x -> case x of CostAmount.Fixed y -> Just y; _ -> Nothing),
-      Arm.payload "Announced" SlotName.codec CostAmount.Announced (\x -> case x of CostAmount.Announced y -> Just y; _ -> Nothing)
+      Arm.payload "Announced" SlotName.codec CostAmount.Announced (\x -> case x of CostAmount.Announced y -> Just y; _ -> Nothing),
+      Arm.payload "PlayerCount" PlayerRelation.codec CostAmount.PlayerCount (\x -> case x of CostAmount.PlayerCount y -> Just y; _ -> Nothing)
     ]
 
 tagOf :: CostAmount.CostAmount -> String
 tagOf x = case x of
   CostAmount.Fixed {} -> "Fixed"
   CostAmount.Announced {} -> "Announced"
+  CostAmount.PlayerCount {} -> "PlayerCount"

@@ -6,6 +6,7 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.ForbiddenCausing as ForbiddenCausing
 import qualified Parun.Types.ForbiddenPayment as ForbiddenPayment
+import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LimitedAct as LimitedAct
 
 -- | What Parun.Types.PlayerEffect's Cant arm says a player can't do (CR 101.2):
@@ -19,15 +20,16 @@ data ForbiddenAct
     -- the scenario cr-119-7-bob-s-giant-cindermaw-stops-alice-gaining-anything
     -- proves it.
     GainLife
-  | -- | CR 119.8 / Platinum Emperion.
+  | -- | CR 119.8 / Platinum Emperion; CR 120.3a / Archon of Coronation: losing
+    -- life for this cause, or for any where Nothing.
     --
     -- Damage is still DEALT to such a player -- CR 120.3a's RESULT is what does
     -- not happen -- and CR 119.8's last sentence makes a pay-life cost
     -- unpayable. The scenarios
     -- cr-119-8-alice-s-platinum-emperion-takes-the-3-damage-without-the-3-life and
     -- cr-119-8-alice-s-platinum-emperion-makes-greed-s-cost-unpayable prove the
-    -- two.
-    LoseLife
+    -- two, and data\/scenarios\/archon-of-coronation-* prove one cause's.
+    LoseLife (Maybe LifeLossCause.LifeLossCause)
   | -- | CR 101.2 / Spirit of the Labyrinth, Keen-Eared Sentry: doing the act
     -- more than this many times each turn; Draw at 0 is Mornsong Aria's "can't
     -- draw cards" (CR 121.3).

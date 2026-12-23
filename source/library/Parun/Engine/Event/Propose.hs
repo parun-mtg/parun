@@ -178,14 +178,16 @@ resolveCounterLoss settle asOf oid kind n =
 -- Teammates share a life total (CR 810.9), so each one's loss counts for the
 -- other's floor (CR 810.9a, 120.4d). Every proposal is written first; each
 -- player's own comes back off while it settles, so a teammate's loss counts
--- settled if settled already and as proposed if not. Players settle in APNAP
--- order (CR 101.4):
+-- settled if settled already and as proposed if not. A loss that can't happen is
+-- never proposed: data/scenarios/team/cr-810-9-archon-of-coronation-* proves it.
+-- Players settle in APNAP order (CR 101.4):
 -- docs/decisions/how-teammates-life-floors-share-one-damage-event.md.
 settleLosses :: Settle.Settle -> GameState.GameState -> LifeLossCause.LifeLossCause -> Map.Map PlayerId.PlayerId Natural.Type.Natural -> Game.Type.Game [(PlayerId.PlayerId, Natural.Type.Natural)]
 settleLosses settle board cause owed = do
   let lose pid n = State.modify' (Game.adjustLife pid (negate n))
-  Foldable.for_ (Map.toList owed) (\(pid, total) -> lose pid (toInteger total))
-  Traversable.for (List.sortOn (Replacement.seatOf (Game.apnapOrder board) . fst) (Map.toList owed)) $ \(pid, total) -> do
+      proposed = Map.mapWithKey (\pid n -> if PlayerEffect.prohibitsLosingLife cause pid board then 0 else n) owed
+  Foldable.for_ (Map.toList proposed) (\(pid, total) -> lose pid (toInteger total))
+  Traversable.for (List.sortOn (Replacement.seatOf (Game.apnapOrder board) . fst) (Map.toList proposed)) $ \(pid, total) -> do
     lose pid (negate (toInteger total))
     n <- Core.resolveLifeLossSpent settle (Just board) Set.empty cause pid total
     lose pid (toInteger n)

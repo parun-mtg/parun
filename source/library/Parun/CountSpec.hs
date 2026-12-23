@@ -316,7 +316,7 @@ spec s registry = Spec.describe s "Parun.Engine.Count" $ do
         countOver window filter' = S.countOf viewOf (Filter.contextFor Teams.none (Just S.alice) Nothing) gs (Count.Type.MkCount (Scope.InHistory (EventShape.AttackerDeclared window)) filter' Aggregation.Members)
     Spec.assertEqWith s "this combat declared one attacker" (countOver AttackWindow.ThisCombat (Filter.Type.And [])) (Just 1)
     Spec.assertEqWith s "and not as a Vehicle" (countOver AttackWindow.ThisCombat (Filter.Type.HasSubtype Subtype.Vehicle)) (Just 0)
-    Spec.assertEqWith s "this turn declared three" (countOver AttackWindow.ThisTurn (Filter.Type.And [])) (Just 3)
+    Spec.assertEqWith s "this turn declared two, x once" (countOver AttackWindow.ThisTurn (Filter.Type.And [])) (Just 2)
 
   Spec.it s "Relative AnyPlayer folds every player's copy" $ do
     -- The first case's board with the HeldBy Controller conjunct dropped: all

@@ -83,36 +83,73 @@
                 "clauses": [
                   {
                     "condition": {
-                      "type": "Compares",
-                      "value": {
-                        "comparison": "AtLeast",
-                        "measured": {
-                          "type": "Count",
+                      "type": "All",
+                      "value": [
+                        {
+                          "type": "Compares",
                           "value": {
-                            "aggregation": {
-                              "type": "Members"
-                            },
-                            "filter": {
-                              "type": "IsBound",
-                              "value": "became"
-                            },
-                            "scope": {
-                              "type": "InZone",
+                            "comparison": "AtLeast",
+                            "measured": {
+                              "type": "Count",
                               "value": {
-                                "player": {
-                                  "type": "Relative",
-                                  "value": "AnyPlayer"
+                                "aggregation": {
+                                  "type": "Members"
                                 },
-                                "zone": "Graveyard"
+                                "filter": {
+                                  "type": "IsBound",
+                                  "value": "became"
+                                },
+                                "scope": {
+                                  "type": "InZone",
+                                  "value": {
+                                    "player": {
+                                      "type": "Relative",
+                                      "value": "AnyPlayer"
+                                    },
+                                    "zone": "Graveyard"
+                                  }
+                                }
                               }
+                            },
+                            "threshold": {
+                              "type": "Literal",
+                              "value": 1
                             }
                           }
                         },
-                        "threshold": {
-                          "type": "Literal",
-                          "value": 1
+                        {
+                          "type": "Compares",
+                          "value": {
+                            "comparison": "AtLeast",
+                            "measured": {
+                              "type": "Count",
+                              "value": {
+                                "aggregation": {
+                                  "type": "Members"
+                                },
+                                "filter": {
+                                  "type": "And",
+                                  "value": []
+                                },
+                                "scope": {
+                                  "type": "InZone",
+                                  "value": {
+                                    "player": {
+                                      "type": "Relative",
+                                      "value": "You"
+                                    },
+                                    "zone": "Library"
+                                  }
+                                }
+                              }
+                            },
+                            "threshold": {
+                              "type": "Literal",
+                              "value": 6
+                            }
+                          }
                         }
-                      }
+                      ]
                     },
                     "effects": [
                       {

@@ -7,6 +7,9 @@ module Parun.Types.ChangeCount where
 data ChangeCount
   = -- | Every target or none of them: CR 115.7a's "change the target(s)".
     Every
+  | -- | Every target or none of them, each to the same new target: "change the
+    -- target" of a spell that targets only one object or player (CR 115.9c).
+    EveryAlike
   | -- | Exactly one, of the chooser's choosing: CR 115.7b's "change a target".
     One
   deriving (Bounded, Enum, Eq, Ord, Show)

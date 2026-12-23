@@ -53,7 +53,7 @@ loyaltyAmountOf component = case component of
   CostComponent.RemoveLoyaltyFromThis (CostAmount.Fixed n) -> Just (negate (toInteger n))
   -- Nothing until CR 601.2b substitutes it; `isLoyaltyComponent` classifies it
   -- all the same.
-  CostComponent.RemoveLoyaltyFromThis (CostAmount.Announced _) -> Nothing
+  CostComponent.RemoveLoyaltyFromThis _ -> Nothing
   CostComponent.TapThis -> Nothing
   CostComponent.UntapThis -> Nothing
   CostComponent.ExertThis -> Nothing

@@ -265,6 +265,7 @@ import qualified Parun.Types.EntryAttack as EntryAttack
 import qualified Parun.Types.EntryBlock as EntryBlock
 import qualified Parun.Types.EntryController as EntryController
 import qualified Parun.Types.EntryCounter as EntryCounter
+import qualified Parun.Types.EntryDivision as EntryDivision
 import qualified Parun.Types.EntryFlip as EntryFlip
 import qualified Parun.Types.EntryHost as EntryHost
 import qualified Parun.Types.EntryOption as EntryOption
@@ -1056,7 +1057,7 @@ quantityChildren children quantity =
         -- Filter.soleInSlot, which declines a slot naming several.
         Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot name inner) -> fmap Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot <$> slot children SlotArity.One name <*> redirected children inner)
         -- CR 607.2a's pile is a relation on the board, named by no slot.
-        Quantity.AgainstExiledPile (AgainstExiledPile.MkAgainstExiledPile pile inner) -> fmap (Quantity.AgainstExiledPile . AgainstExiledPile.MkAgainstExiledPile pile) (redirected children inner)
+        Quantity.AgainstExiledPile (AgainstExiledPile.MkAgainstExiledPile pile criterion inner) -> fmap Quantity.AgainstExiledPile (AgainstExiledPile.MkAgainstExiledPile pile <$> nest children criterion <*> redirected children inner)
         Quantity.AgainstLastCardExiledWith (AgainstLastCardExiledWith.MkAgainstLastCardExiledWith criterion inner) -> fmap Quantity.AgainstLastCardExiledWith (AgainstLastCardExiledWith.MkAgainstLastCardExiledWith <$> nest children criterion <*> redirected children inner)
         Quantity.StationMeasure -> pure quantity
         Quantity.ControllerGranted _ -> pure quantity
@@ -1261,7 +1262,7 @@ effectChildren c effect = case effect of
           <*> pure upTo
           <*> pure destination
           <*> fmap Map.fromList (traverse (\(kind, count) -> (,) <$> onCounterKind c kind <*> onQuantity c count) (Map.toList counters))
-          <*> traverse (entryControllerChildren (onPlayer c)) under
+          <*> traverse (entryControllerChildren (onPlayer c) (onSlot c)) under
           <*> traverse (onSlot c) subject
           <*> traverse (onSlot c) named
           <*> traverse (onSlot c) handSlot
@@ -2520,6 +2521,7 @@ costAmountChildren :: (Applicative f) => CostChildren keyword f -> CostAmount.Co
 costAmountChildren c amount = case amount of
   CostAmount.Fixed _ -> pure amount
   CostAmount.Announced announced -> CostAmount.Announced <$> costSlot c announced
+  CostAmount.PlayerCount _ -> pure amount
 
 -- | How many objects a component takes: only an exact amount holds a child.
 objectCountChildren :: (Applicative f) => CostChildren keyword f -> ObjectCount.ObjectCount -> f ObjectCount.ObjectCount
@@ -2711,7 +2713,7 @@ playerEffectChildren c effect = case effect of
       (\f -> PlayerEffect.Cant (ForbiddenAct.PayToCastOrActivate (ForbiddenPayment.Sacrificing f) which)) <$> playerFilter c criterion
     ForbiddenAct.PayToCastOrActivate ForbiddenPayment.PayingLife _ -> pure effect
     ForbiddenAct.GainLife -> pure effect
-    ForbiddenAct.LoseLife -> pure effect
+    ForbiddenAct.LoseLife _ -> pure effect
     ForbiddenAct.MoreThanEachTurn {} -> pure effect
     ForbiddenAct.BecomeMonarch -> pure effect
     ForbiddenAct.CausedTo (ForbiddenCausing.MkForbiddenCausing act cause kind matching) ->
@@ -4622,7 +4624,7 @@ entryRidersChildren c (EntryRiders.MkEntryRiders tapped attacking blocking trans
         <*> traverse block blocking
         <*> pure transformed
         <*> traverseEntryCounters counters
-        <*> entryControllerChildren (copyPlayer c) under
+        <*> entryControllerChildren (copyPlayer c) (copySlot c) under
         <*> pure exiledFaceDown
         <*> traverse host attachedTo
         <*> traverse (faceDownStateChildren c) faceDown
@@ -4641,12 +4643,13 @@ searchPortionChildren c portion = case portion of
   SearchPortion.Among named -> SearchPortion.Among <$> onSlot c named
 
 -- | Who puts an entry there and whose control it is under (CR 110.2a): the
--- named player, by the walk's player visit. An owner is left as it is.
-entryControllerChildren :: (Applicative f) => (PlayerRef.PlayerRef -> f PlayerRef.PlayerRef) -> EntryController.EntryController -> f EntryController.EntryController
-entryControllerChildren onWho u = case u of
+-- named players and slot, by the walk's visits. An owner is left as it is.
+entryControllerChildren :: (Applicative f) => (PlayerRef.PlayerRef -> f PlayerRef.PlayerRef) -> (SlotName.SlotName -> f SlotName.SlotName) -> EntryController.EntryController -> f EntryController.EntryController
+entryControllerChildren onWho onNamed u = case u of
   EntryController.Instructed who -> EntryController.Instructed <$> onWho who
   EntryController.EachOwner -> pure u
   EntryController.Stated who -> EntryController.Stated <$> traverse onWho who
+  EntryController.Divided (EntryDivision.MkEntryDivision putter named under) -> fmap EntryController.Divided (EntryDivision.MkEntryDivision <$> onWho putter <*> onNamed named <*> onWho under)
 
 -- | A face-down state's listing (CR 708.2). Why it is face down and the events
 -- turning it up are left as they are.

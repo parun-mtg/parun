@@ -907,8 +907,9 @@ search settle performManaAbility runSubgame resolving source controller legal (S
             --
             -- Unprinted: a search's EntryController naming anything but a
             -- player's control -- an owner's, which hands the find to the owner
-            -- of the zones searched, or an instructed player or each owner,
-            -- either of whom would put it there in the searcher's place;
+            -- of the zones searched, an instructed player or each owner,
+            -- either of whom would put it there in the searcher's place, or a
+            -- division, whose slot the search has yet to bind;
             -- Parun.EffectLintSpec keeps them out of card data.
             underFor searcher owner = case underRef of
               Just (EntryController.Stated (Just who)) -> case inApnapOrder who of
@@ -917,6 +918,7 @@ search settle performManaAbility runSubgame resolving source controller legal (S
               Just (EntryController.Stated Nothing) -> owner
               Just (EntryController.Instructed _) -> searcher
               Just EntryController.EachOwner -> searcher
+              Just (EntryController.Divided _) -> searcher
               Nothing -> searcher
             ownersFor searcher = case ownerRef of
               PlayerRef.Candidate -> [searcher]
@@ -1454,8 +1456,14 @@ search settle performManaAbility runSubgame resolving source controller legal (S
         -- aether-searcher-does-not-shuffle-after-searching-only-the-hand and
         -- prishes-wanderings-under-ashiok-shuffles-but-counters-nothing are the
         -- proof.
-        Foldable.for_ librarySlot $ \slot ->
-          Monad.unless (Foldable.null searchedLibraries) (State.modify' (Common.bindPlayerSlot resolving slot (Set.fromList searchedLibraries)))
+        --
+        -- Added to those an earlier search of this resolution bound there: a
+        -- clause run once per seat (MayPass.SeatBySeat) searches once for
+        -- each, and "each player who searched their library this way" is all of
+        -- them (Rootweaver Druid's scenarios).
+        Foldable.for_ librarySlot $ \slot -> do
+          earlier <- State.gets (Map.findWithDefault Set.empty slot . Filter.slotPlayers . searchContext)
+          Monad.unless (Foldable.null searchedLibraries) (State.modify' (Common.bindPlayerSlot resolving slot (Set.union earlier (Set.fromList searchedLibraries))))
 
 -- Exile every card in every graveyard as ONE event (CR 608.2f), so "one or
 -- more cards leave your graveyard" fires once (CR 603.2c). "Every graveyard"

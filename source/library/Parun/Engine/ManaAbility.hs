@@ -1102,6 +1102,13 @@ slotFromRef effect = case effect of
   Effect.ChooseNewTargets _ -> Nothing
   Effect.ChangeTargets _ -> Nothing
 
+-- CR 119.3: could this effect of a mana ability raise a life total
+-- (Pristine Talisman)?
+gainsLife :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
+gainsLife effect = case effect of
+  Effect.GainLife {} -> True
+  _ -> False
+
 -- CR 605.1a's fourth clause, asked of one effect: does it move a card to or from
 -- a library? The 2026-08-07 update added the clause, and `isManaAbility` folds
 -- this over an ability's effects to answer it.

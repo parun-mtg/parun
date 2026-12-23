@@ -455,8 +455,9 @@ data Quantity
   | -- | Read the inner quantity against the object that slot names rather than
     -- the effect's source (CR 113.7); Nothing when the slot names no object.
     AgainstSlot (AgainstSlot.AgainstSlot Quantity)
-  | -- | CR 607.2a: the inner quantity read against each card in one of this
-    -- quantity's source's linked piles, summed (CR 607.3); an empty pile reads 0.
+  | -- | CR 607.2a: the inner quantity read against each card the filter matches
+    -- in one of this quantity's source's linked piles, summed (CR 607.3); 0
+    -- when none does.
     AgainstExiledPile (AgainstExiledPile.AgainstExiledPile Quantity)
   | -- | CR 607.2a / 613.7d: the inner quantity read against the card this
     -- quantity's source exiled LAST among those the filter matches (Duplicant);

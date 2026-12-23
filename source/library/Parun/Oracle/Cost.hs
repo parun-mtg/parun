@@ -357,6 +357,7 @@ component self named c =
             (CounterSpread.FromAmongAtMost, _) -> []
             (_, ObjectCount.Exactly (CostAmount.Fixed n)) -> counted word (toInteger n)
             (_, ObjectCount.Exactly (CostAmount.Announced _)) -> [Text.pack "X " <> word <> Text.pack "counters"]
+            (_, ObjectCount.Exactly (CostAmount.PlayerCount _)) -> []
           from <- case (f, spread) of
             (Filter.Type.IsSource, _) -> [self]
             (_, CounterSpread.FromOne) -> some 1 permanent =<< Filter.phrase f named

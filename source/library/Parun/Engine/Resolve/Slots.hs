@@ -171,6 +171,7 @@ import qualified Parun.Types.EntersWith as EntersWith
 import qualified Parun.Types.EntryAttack as EntryAttack
 import qualified Parun.Types.EntryBlock as EntryBlock
 import qualified Parun.Types.EntryController as EntryController
+import qualified Parun.Types.EntryDivision as EntryDivision
 import qualified Parun.Types.EntryHost as EntryHost
 import qualified Parun.Types.EntryPrice as EntryPrice
 import qualified Parun.Types.EntryR as EntryR
@@ -519,10 +520,10 @@ createQuantities create =
 -- The slots an entry rider READS: CR 509.4's specified block
 -- (EntryBlock.Specified), CR 303.4i's
 -- attachment, CR 508.4's
--- specified attack (EntryAttack.SameAs, EntryAttack.ThatPlayer) and CR
--- 702.116a's narrowed one (EntryAttack.UnderPlayer); every other rider is a
--- flag or a Quantity
--- (riderQuantities above). Each read singly -- CR 509.4 names one attacking
+-- specified attack (EntryAttack.SameAs, EntryAttack.ThatPlayer), CR
+-- 702.116a's narrowed one (EntryAttack.UnderPlayer) and CR 110.2a's division
+-- (EntryController.Divided); every other rider is a flag or a Quantity
+-- (riderQuantities above). Each but the division read singly -- CR 509.4 names one attacking
 -- creature, CR 303.4i one host, CR 702.49c one returned creature, CR 702.116a
 -- one player. The attachment at arity One even though its printing writes "up to
 -- one target" (Preston Garvey, Minuteman): the arity is how MANY the effect may
@@ -545,13 +546,14 @@ riderPlayerRefs riders =
         Nothing -> []
    in instructed <> chooser
 
--- CR 110.2a's named player, the one reference an entry's putter or control
--- holds. An owner is none.
+-- CR 110.2a's named players, the references an entry's putter and control
+-- hold. An owner is none.
 entryControllerRefs :: EntryController.EntryController -> [PlayerRef.PlayerRef]
 entryControllerRefs under = case under of
   EntryController.Instructed who -> [who]
   EntryController.EachOwner -> []
   EntryController.Stated who -> Maybe.maybeToList who
+  EntryController.Divided (EntryDivision.MkEntryDivision putter _ other) -> [putter, other]
 
 riderSlots :: EntryRiders.EntryRiders count ability -> Map.Map SlotName.SlotName SlotArity.SlotArity
 riderSlots riders =
@@ -572,7 +574,13 @@ riderSlots riders =
         Just (EntryHost.Specified slot) -> oneSlot slot
         Just (EntryHost.Chosen _ _ filter_) -> filterSlotsOf filter_
         Nothing -> Map.empty
-   in joinSlots [attacked, blocked, hosted, foldMap oneSlot (EntryRiders.countersOf riders)]
+      -- CR 110.2a's objects handed to another player.
+      divided = case EntryRiders.under riders of
+        EntryController.Instructed _ -> Map.empty
+        EntryController.EachOwner -> Map.empty
+        EntryController.Stated _ -> Map.empty
+        EntryController.Divided division -> Map.singleton (EntryDivision.slot division) SlotArity.Many
+   in joinSlots [attacked, blocked, hosted, divided, foldMap oneSlot (EntryRiders.countersOf riders)]
 
 -- The slots a PlayerRef reads. InSlot, HolderOfBound, OwnersOfExiledBy,
 -- ChosenPlayerOfBound, RelativeToBound and Attacking name one at arity One, EachInSlot,

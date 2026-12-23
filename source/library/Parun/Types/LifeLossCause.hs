@@ -18,7 +18,8 @@ module Parun.Types.LifeLossCause where
 -- about a proposed loss says where it came from, the player and the amount being
 -- identical either way. Only the caller knows.
 --
--- Read by Parun.Engine.Replacement.applies, and off the GameEvent.LifeLost it
+-- Read by Parun.Engine.Replacement.applies, by
+-- Parun.Engine.PlayerEffect.prohibitsLosingLife, and off the GameEvent.LifeLost it
 -- stamps (Parun.Types.LifeChange's cause) by Parun.Engine.Event.Match's
 -- LifeChanges arm, for Font of Agonies' "whenever you pay life". WRITTEN by
 -- whichever caller reaches Parun.Engine.Event.Core.resolveLifeLoss, and for the effect

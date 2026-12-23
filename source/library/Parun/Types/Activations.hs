@@ -31,6 +31,10 @@ data Activations = MkActivations
     claims :: [Claim.Claim],
     -- | CR 119.4: the life one activation pays.
     life :: Natural.Natural,
+    -- | CR 119.3: the life the ability's own effects take from its player as one
+    -- activation resolves (Ancient Tomb), which the supply model reads only
+    -- where a payment spends life (Parun.Engine.Mana.sourceTold).
+    harms :: Natural.Natural,
     -- | CR 107.14: the energy one activation pays.
     energy :: Natural.Natural,
     -- | CR 118.3: the counters one activation removes.
