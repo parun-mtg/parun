@@ -1456,14 +1456,8 @@ search settle performManaAbility runSubgame resolving source controller legal (S
         -- aether-searcher-does-not-shuffle-after-searching-only-the-hand and
         -- prishes-wanderings-under-ashiok-shuffles-but-counters-nothing are the
         -- proof.
-        --
-        -- Added to those an earlier search of this resolution bound there: a
-        -- clause run once per seat (MayPass.SeatBySeat) searches once for
-        -- each, and "each player who searched their library this way" is all of
-        -- them (Rootweaver Druid's scenarios).
-        Foldable.for_ librarySlot $ \slot -> do
-          earlier <- State.gets (Map.findWithDefault Set.empty slot . Filter.slotPlayers . searchContext)
-          Monad.unless (Foldable.null searchedLibraries) (State.modify' (Common.bindPlayerSlot resolving slot (Set.union earlier (Set.fromList searchedLibraries))))
+        Foldable.for_ librarySlot $ \slot ->
+          Monad.unless (Foldable.null searchedLibraries) (State.modify' (Common.bindPlayerSlot resolving slot (Set.fromList searchedLibraries)))
 
 -- Exile every card in every graveyard as ONE event (CR 608.2f), so "one or
 -- more cards leave your graveyard" fires once (CR 603.2c). "Every graveyard"

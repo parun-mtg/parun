@@ -5522,6 +5522,19 @@ rescopeRun resolving bodyDefined gs0 =
                 (GameState.objects gs)
           }
 
+-- CR 608.2c: one player's run of a process each player goes through in turn. It
+-- starts from what the slots in `bound` held before the first run (rescopeRun),
+-- and what it binds joins what the runs before it bound (joinRuns), for an
+-- instruction after the process to name. Takes the pre-process state.
+scopedRun :: ObjectId.ObjectId -> Set.Set SlotName.SlotName -> GameState.GameState -> Game.Type.Game a -> Game.Type.Game a
+scopedRun resolving bound gs0 run = do
+  let produced = producedAcross resolving bound gs0
+  earlier <- State.gets produced
+  State.modify' (rescopeRun resolving bound gs0)
+  result <- run
+  State.modify' (\gs -> joinRuns resolving [produced gs, earlier] gs)
+  pure result
+
 -- CR 701.8b: bind how many permanents a destruction actually destroyed into
 -- `slot` on `resolving`, readable as Quantity.InSlot. Binds a NUMBER, which
 -- rides the binding field CR 601.2b's chosen X rides.
