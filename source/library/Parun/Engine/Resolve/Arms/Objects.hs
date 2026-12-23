@@ -1428,8 +1428,8 @@ replace resolving source controller legal (Replace.MkReplace duration uses origi
              in gs1 {GameState.stored = (GameState.stored gs1) {StoredEffects.replacements = active : StoredEffects.replacements (GameState.stored gs1)}}
 
 -- A row's number naming a slot is the one this resolution settled, so it is
--- written down as the row is installed: the slot dies with the resolution, and
--- a source that already left never held it (CR 113.7a, Common.bindAmountSlot).
+-- written down as the row is installed: the slot dies with the resolution
+-- (Common.bindAmountSlot).
 -- CR 608.2h: Power Leak's ceiling, "where X is the amount of mana that player
 -- paid this way". CR 107.3a: Aladdin's Lamp's look count, and Taii Wakeen,
 -- Perfect Shot's "plus X". The scenarios

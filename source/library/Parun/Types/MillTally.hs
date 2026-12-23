@@ -15,7 +15,7 @@ import qualified Parun.Types.SlotName as SlotName
 -- the effect, not a characteristic of a card (CR 109.3).
 --
 -- Two fields because the rule asks two things. `slot` is where the number goes,
--- read back as Quantity.InSlot off the effect's source, which is the same
+-- read back as Quantity.InSlot off the resolving object, which is the same
 -- binding Parun.Engine.Resolve's Destroy arm writes for Bane of Progress' "for
 -- each permanent destroyed this way". `filter` is which of the milled cards
 -- count, because no rule in the pool tallies ALL of them: rule 729.1 says

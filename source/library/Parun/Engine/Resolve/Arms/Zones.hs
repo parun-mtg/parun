@@ -1217,14 +1217,6 @@ forEach settle applyEffectWith loopOffers runSubgame resolving source controller
             -- player's own iteration paid. Never a name this body defines.
             earlier = Map.filter (Maybe.isJust . Binding.Type.perMember) (Map.withoutKeys (bindingsOf gsRun) bodyDefined)
             inherited member = Map.mapMaybe (\binding -> fmap (\n -> binding {Binding.Type.amount = Just n}) (Map.lookup member =<< Binding.Type.perMember binding)) earlier
-            -- An amount is read back off `source` ahead of the resolving object
-            -- (Common.bindAmountSlot), so a member's amounts are put there as well
-            -- for its step, and the inherited ones taken back off as the loop ends.
-            onSource f gs =
-              if source == resolving
-                then gs
-                else gs {GameState.objects = Map.adjust (\o -> o {Object.bindings = f (Object.bindings o)}) source (GameState.objects gs)}
-            amountsOf = Map.mapMaybe (fmap Binding.toAmount . Binding.Type.amount)
         -- CR 101.4b: the body's picks are recorded for its later prompts
         -- (Damage.choosePermanents). An outer loop's record is the one a nested
         -- loop adds to, and only the loop that opened a record closes it.
@@ -1296,7 +1288,6 @@ forEach settle applyEffectWith loopOffers runSubgame resolving source controller
                       resolving
                       (GameState.objects gs)
                 }
-            sourceBefore = Map.restrictKeys (maybe Map.empty Object.bindings (Game.lookupObject source gsRun)) (Map.keysSet earlier)
             -- CR 608.2c: one instruction for one member, through the SAME step a
             -- clause's own instructions run through. CR 603.12's "happened" is a
             -- question about THIS member's instruction before, so the fold's
@@ -1305,7 +1296,7 @@ forEach settle applyEffectWith loopOffers runSubgame resolving source controller
             -- reflexive is that opponent's own tap, not the previous opponent's.
             step member (made, asked) effect = do
               let mine = Map.unions [Map.findWithDefault Map.empty member made, inherited member, forOthers member made]
-              State.modify' (onSource (Map.union (amountsOf mine)) . rescope mine)
+              State.modify' (rescope mine)
               answer <-
                 Common.applyClauseStep
                   resolving
@@ -1431,7 +1422,7 @@ forEach settle applyEffectWith loopOffers runSubgame resolving source controller
         (made, _) <- (if individually then memberMajor else actionMajor) (Map.empty, Map.empty)
         setChoosing loopsBefore
         let accumulated = Foldable.foldl' (\acc member -> Map.unionWith Common.joinAcross acc (fmap (ofMember member) (Map.findWithDefault Map.empty member made))) Map.empty members
-        State.modify' (bindAcross accumulated . rescope Map.empty . onSource (\bindings -> Map.union sourceBefore (Map.withoutKeys bindings (Map.keysSet earlier))))
+        State.modify' (bindAcross accumulated . rescope Map.empty)
         -- CR 608.2c: an instruction after the loop names its object members as a
         -- group, Ezuri's Predation's "those creatures" (Slots.boundSlots already
         -- counts the name as defined). A player member stays the loop's own.
@@ -1466,7 +1457,7 @@ forEach settle applyEffectWith loopOffers runSubgame resolving source controller
       Monad.when (Maybe.isNothing joined) (perform answered)
 
 -- CR 608.2f over numbers: the bound read once off the pre-loop board, and each
--- number bound on the source (bindAmountSlot) for its iteration's body to
+-- number bound (bindAmountSlot) for its iteration's body to
 -- read. One action, so ForEach's bracket: one event group, and one CR 613.7m
 -- batch for everything the loop puts onto the battlefield. Parun.RestampSpec's
 -- Ornate Imitations board proves the batch.
@@ -1499,7 +1490,7 @@ forEachNumber applyLoopBody numberOffers runSubgame resolving source controller 
               [(_, Just action)] -> Common.onOneBoard action
               _ -> id
         runs <- Event.simultaneously . Event.together . onOneBoard . Traversable.for numbers $ \(n, they) -> do
-          State.modify' (Common.bindAmountSlot resolving source slot n . rescope)
+          State.modify' (Common.bindAmountSlot resolving slot n . rescope)
           applyLoopBody runSubgame resolving source controller (Map.union they legal) (Map.union they chosen) bodyDefined body
           State.gets produced
         State.modify' (Common.overHolderBindings resolving (Map.union (Map.unionsWith Common.joinAcross runs)) . rescope)
@@ -1871,7 +1862,7 @@ mill settle resolving source controller legal (Mill.MkMill ref quantity mTally m
     let tallyContext = Slots.effectContext gs2 resolving controller source legal (Slots.slotBindings resolving gs2)
         viewOfMilled = Projection.viewsOf gs
         counted oid = Filter.matches tallyContext (viewOfMilled oid) (MillTally.filter tally)
-    State.modify' (Common.bindAmountSlot resolving source (MillTally.slot tally) (Natural.length (filter counted milled)))
+    State.modify' (Common.bindAmountSlot resolving (MillTally.slot tally) (Natural.length (filter counted milled)))
 
 -- CR 701.20a: show the named cards to every player. CR 701.20b keeps them where
 -- they are, so the GameEvent.Revealed the funnel appends IS the whole effect.
@@ -1946,11 +1937,9 @@ lookAt resolving source controller legal chosen (LookAt.MkLookAt ref slot looker
   Common.bindObjects resolving (Just slot) named
 
 -- CR 608.2c: Parun.Types.Guess. `right` is cleared first, so where no guess is
--- made neither "guessed right" nor "guessed wrong" holds: bindAmountSlot writes
--- the source too, where an earlier resolution's outcome (a double striker's
--- first trigger) would otherwise be read. A fence: every later clause of The
--- Toymaker's Trap hangs off its "If you do", so no board in the pool observes
--- the clear.
+-- made neither "guessed right" nor "guessed wrong" holds. A fence: every later
+-- clause of The Toymaker's Trap hangs off its "If you do", so no board in the
+-- pool observes the clear.
 --
 -- Cards are named first and bound -- Master of Predicaments' "choose a card in
 -- your hand" is the ref's CR 608.2d question, asked through askingObjects like
@@ -1970,8 +1959,8 @@ lookAt resolving source controller legal chosen (LookAt.MkLookAt ref slot looker
 guess :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Guess.Guess -> Game.Type.Game ()
 guess resolving source controller legal chosen (Guess.MkGuess subject guesser right) = do
   let clear obj = obj {Object.bindings = Map.delete right (Object.bindings obj)}
-      outcome correct = State.modify' (Common.bindAmountSlot resolving source right (if correct then 1 else 0))
-  State.modify' (\gs -> gs {GameState.objects = Map.adjust clear resolving (Map.adjust clear source (GameState.objects gs))})
+      outcome correct = State.modify' (Common.bindAmountSlot resolving right (if correct then 1 else 0))
+  State.modify' (\gs -> gs {GameState.objects = Map.adjust clear resolving (GameState.objects gs)})
   case subject of
     GuessSubject.Cards (CardGuess.MkCardGuess cards over slot proposition) -> do
       named <- Common.askingObjects Common.Present Nothing resolving source controller legal chosen cards
@@ -2000,7 +1989,7 @@ guess resolving source controller legal chosen (Guess.MkGuess subject guesser ri
           guessed <- Event.askNumber least (Just most) earlier pid source
           Foldable.for_ guessed $ \n -> do
             Event.announce pid source [AnnouncedChoice.MkNumberGuess n]
-            State.modify' (Common.bindAmountSlot resolving source slot n)
+            State.modify' (Common.bindAmountSlot resolving slot n)
             outcome (SecretChoice.choice secret == AnnouncedChoice.MkNumber n)
         Event.revealSecretChoice acquisition secret
 
@@ -2132,7 +2121,7 @@ fateseal resolving source controller legal (PlayerQuantity.MkPlayerQuantity ref 
 clash :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Clash.Clash -> Game.Type.Game ()
 clash resolving source controller payload = do
   (won, opponent) <- Common.clash resolving source controller
-  State.modify' (Common.bindAmountSlot resolving source (Clash.slot payload) won)
+  State.modify' (Common.bindAmountSlot resolving (Clash.slot payload) won)
   Foldable.for_ ((,) <$> Clash.opponent payload <*> opponent) $ \(slot, pid) ->
     State.modify' (Common.bindPlayerSlot resolving slot (Set.singleton pid))
 
@@ -2361,7 +2350,7 @@ loseLife settle resolving source controller legal (LifeLoss.MkLifeLoss ref quant
   -- so a player whose loss was stopped contributes nothing: the scenario
   -- soulgorger-orgg-under-platinum-emperion-gains-back-only-the-life-actually-lost
   -- proves it.
-  Foldable.for_ mTally $ \slot -> State.modify' (Common.bindAmountSlot resolving source slot lost)
+  Foldable.for_ mTally $ \slot -> State.modify' (Common.bindAmountSlot resolving slot lost)
 
 -- CR 119.3's other half, LoseLife's mirror but for the sign. The `n > 0` guard
 -- is CR 119.9: a gain of 0 is no life gain event to trigger on.
@@ -2420,9 +2409,9 @@ gainLife settle resolving source controller legal (PlayerQuantity.MkPlayerQuanti
 -- loss counts), and 0 where the exchange did not happen or did not lower it.
 -- Bound even at 0, LoseLife's tally's posture. The four mister-negative-*
 -- scenarios are the proof.
-exchangeLifeTotals :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> LifeExchange.LifeExchange -> Game.Type.Game ()
-exchangeLifeTotals settle resolving source controller legal (LifeExchange.MkLifeExchange sides mTally) =
-  let tallied lost = Foldable.for_ mTally $ \slot -> State.modify' (Common.bindAmountSlot resolving source slot (Integer.toNaturalSaturating lost))
+exchangeLifeTotals :: Settle.Settle -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> LifeExchange.LifeExchange -> Game.Type.Game ()
+exchangeLifeTotals settle resolving controller legal (LifeExchange.MkLifeExchange sides mTally) =
+  let tallied lost = Foldable.for_ mTally $ \slot -> State.modify' (Common.bindAmountSlot resolving slot (Integer.toNaturalSaturating lost))
    in do
         gs <- State.get
         case Common.lifeExchange controller legal gs sides of
@@ -2959,7 +2948,7 @@ vote resolving source controller legal (Vote.MkVote starter choices secret upToO
               Monad.guard (chosen == word)
               pure voter
             perVoter = Map.fromList (fmap (\voter -> (Recipient.ToPlayer voter, Natural.length (filter (== voter) votedFor))) voters)
-        State.modify' (Common.bindAmountSlot resolving source word (Natural.length votedFor))
+        State.modify' (Common.bindAmountSlot resolving word (Natural.length votedFor))
         State.modify' (Common.overHolderBindings resolving (Map.adjust (\binding -> binding {Binding.Type.perMember = Just perVoter}) word))
     -- CR 701.38b's players: every player still in the game, less the voter
     -- for Mob Verdict's "another player". A voter left with no candidate casts
@@ -3017,5 +3006,5 @@ bid resolving source controller legal (Bid.MkBid opening others highBidSlot high
             then auction answer bidder (after bidder)
             else auction high holder rest
   (high, winner) <- auction start controller (after controller)
-  State.modify' (Common.bindAmountSlot resolving source highBidSlot high)
+  State.modify' (Common.bindAmountSlot resolving highBidSlot high)
   State.modify' (Common.bindPlayerSlot resolving highBidderSlot (Set.singleton winner))

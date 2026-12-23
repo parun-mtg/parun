@@ -254,7 +254,7 @@ counter settle resolving source controller legal (Counter.MkCounter ref mSlot mS
   -- was countered, so a spell that can't be countered gives no copy (the
   -- card's ruling). data/scenarios/psychic-rebuttal-* prove both.
   Foldable.for_ mSlot $ \slot -> do
-    State.modify' (Common.bindAmountSlot resolving source slot (Natural.length countered))
+    State.modify' (Common.bindAmountSlot resolving slot (Natural.length countered))
     Monad.unless (Foldable.null countered) (State.modify' (Common.overHolderBindings resolving (Map.insertWith Binding.mergeBinding slot (Binding.toObjects (Seq.fromList countered)))))
   -- Delay's "exile it with three time counters on it": the cards the
   -- countering put into the destination, bound onto `resolving` as a GROUP,
@@ -666,7 +666,7 @@ removeCounters resolving source controller legal (RemoveCounters.MkRemoveCounter
   -- for an unevaluable quantity.
   let evaluable = if Foldable.null targets then Maybe.isJust (Quantity.evaluateFor viewOf context gs resolving source quantity) else not (Foldable.null asked)
   Monad.when evaluable . Foldable.for_ mTally $ \tally ->
-    State.modify' (Common.bindAmountSlot resolving source tally (Foldable.sum (fmap (\(target, n) -> min n (present target)) asked)))
+    State.modify' (Common.bindAmountSlot resolving tally (Foldable.sum (fmap (\(target, n) -> min n (present target)) asked)))
 
 removeCountersAmong :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> RemoveCountersAmong.RemoveCountersAmong -> Game.Type.Game ()
 removeCountersAmong resolving source controller legal (RemoveCountersAmong.MkRemoveCountersAmong count fromRef which mTally) = do
@@ -756,7 +756,7 @@ removeCountersAmong resolving source controller legal (RemoveCountersAmong.MkRem
           pure (Foldable.sum (fmap Foldable.sum offered) + fromPlayers)
         RemovalCount.Exactly quantity -> divideAll CounterSpread.FromAmong (asked quantity)
   -- Bound even where nothing came off, Effect.RemoveCounters' posture.
-  Foldable.for_ mTally $ \tally -> State.modify' (Common.bindAmountSlot resolving source tally removed)
+  Foldable.for_ mTally $ \tally -> State.modify' (Common.bindAmountSlot resolving tally removed)
 
 moveCounters :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> MoveCounters.MoveCounters -> Game.Type.Game ()
 moveCounters resolving source controller legal (MoveCounters.MkMoveCounters fromRef kinds mSlot toRef) = do
@@ -1330,7 +1330,7 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
   -- as Quantity.InSlot -- Destroy's `slot` above in every respect, bound onto
   -- this effect's SOURCE and bound even when nothing moved, since zero is an
   -- answer where an unbound slot would leave the rider's gate unevaluable.
-  Foldable.for_ mSlot $ \slot -> State.modify' (Common.bindAmountSlot resolving source slot moved)
+  Foldable.for_ mSlot $ \slot -> State.modify' (Common.bindAmountSlot resolving slot moved)
 
 -- CR 701.34a: choose any number of permanents and/or players that have a
 -- counter, then give each one more of every kind it already has. "That have
@@ -1887,7 +1887,7 @@ removePlayerCounters resolving source controller legal (RemovePlayerCounters.MkR
   -- The tally is what the players lost, Leeches' "that much", bound even where
   -- nothing came off, RemoveCountersAmong's posture: Mutated Cultist sums one
   -- per kind.
-  Foldable.for_ mTally $ \slot -> State.modify' (Common.bindAmountSlot resolving source slot (Foldable.sum lost))
+  Foldable.for_ mTally $ \slot -> State.modify' (Common.bindAmountSlot resolving slot (Foldable.sum lost))
 
 -- CR 107.14 / 119.4 / 118.3: "you may pay any amount of {E}", "of life", "of
 -- {R}" or "of mana", or "{1}{W} any number of times". The payer
@@ -1969,7 +1969,7 @@ payAny settle payMana resolving source controller legal (PayAny.MkPayAny resourc
   -- Bound onto this effect's SOURCE even when nothing was paid, Effect.Destroy's
   -- count for its reason: zero is an answer, where an unbound slot would leave a
   -- later clause's quantity unevaluable instead.
-  State.modify' (Common.bindAmountSlot resolving source slot paid)
+  State.modify' (Common.bindAmountSlot resolving slot paid)
   Monad.when linked $
     State.modify' (\g -> Game.recordChoice Chosen.Number (Game.readingAcquisition resolving source g source) (const (Just (pure paid))) source g)
 
@@ -1998,7 +1998,7 @@ chooseNumber resolving source controller legal (ChooseNumber.MkChooseNumber slot
           let viewOf = Slots.effectViewOf resolving source legal g
               context = Slots.effectContext g resolving controller source legal (Slots.slotBindings resolving g)
            in fmap (Just . Integer.toNaturalSaturating) (Quantity.evaluateFor viewOf context g resolving source quantity)
-      bind n = State.modify' (Common.bindAmountSlot resolving source slot n)
+      bind n = State.modify' (Common.bindAmountSlot resolving slot n)
   case selection of
     CardSelection.AtRandom -> Foldable.for_ (Monad.join (bound gs0)) $ \most ->
       case most of
@@ -2031,7 +2031,7 @@ bindAmount resolving source controller legal (BindAmount.MkBindAmount quantity s
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
   Foldable.for_ (Quantity.evaluateFor viewOf context gs resolving source quantity) $ \n ->
-    State.modify' (Common.bindAmountSlot resolving source slot (Integer.toNaturalSaturating n))
+    State.modify' (Common.bindAmountSlot resolving slot (Integer.toNaturalSaturating n))
 
 -- CR 608.2c: the players read once, here, and bound even where they are
 -- nobody, so a later instruction reading the slot names nobody rather than
@@ -2283,7 +2283,7 @@ phaseOut resolving source controller legal payload = do
       phased oid = Set.member oid (GameState.battlefield gs) && Map.member oid (GameState.phasedOut after)
       tally = Natural.length (Set.filter phased named)
   -- Bound on `source`, Destroy's `slot`.
-  State.put (maybe after (\slot -> Common.bindAmountSlot resolving source slot tally after) (PhaseOut.slot payload))
+  State.put (maybe after (\slot -> Common.bindAmountSlot resolving slot tally after) (PhaseOut.slot payload))
 
 -- CR 500.8: add the phases directly after the specified phase
 -- (Turn.splicePhases), or none when the turn holds no such phase, or when
