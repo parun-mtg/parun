@@ -1489,7 +1489,9 @@ forEach settle applyEffectWith loopOffers announce runSubgame resolving source c
 -- number bound (bindAmountSlot) for its iteration's body to
 -- read. One action, so ForEach's bracket: one event group, and one CR 613.7m
 -- batch for everything the loop puts onto the battlefield. Parun.RestampSpec's
--- Ornate Imitations board proves the batch.
+-- Ornate Imitations board proves the batch. An `individually` processed loop's
+-- numbers are actions of their own (CR 608.2c), so it opens no bracket, and each
+-- number's body keeps its own events.
 --
 -- What the body binds is rescoped per number and joined across them as the
 -- loop ends, ForEach's CR 608.2c reading: Elrond of the White Council's "each
@@ -1497,7 +1499,7 @@ forEach settle applyEffectWith loopOffers announce runSubgame resolving source c
 -- cr-701-38d-elrond-s-two-fellowship-votes-by-one-voter-are-two-picks proves
 -- it.
 forEachNumber :: Settle.Settle -> (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Consequence.Consequence [(Natural.Type.Natural, (Set.Set PlayerId.PlayerId, [Response.Response]))] -> [Natural.Type.Natural] -> PayGate.PayGate -> Game.Type.Game ()) -> (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ForEachNumber.ForEachNumber (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
-forEachNumber settle applyLoopBody numberOffers announce runSubgame resolving source controller legal chosen (ForEachNumber.MkForEachNumber upTo slot body gate) = do
+forEachNumber settle applyLoopBody numberOffers announce runSubgame resolving source controller legal chosen (ForEachNumber.MkForEachNumber upTo slot body gate individually) = do
   gs0 <- State.get
   let viewOf = Slots.effectViewOf resolving source legal gs0
       context = Slots.effectContext gs0 resolving controller source legal (Slots.slotBindings resolving gs0)
@@ -1518,7 +1520,8 @@ forEachNumber settle applyLoopBody numberOffers announce runSubgame resolving so
             onOneBoard = case Common.loopActions (Foldable.toList body) of
               [(_, Just action)] -> Common.onOneBoard settle action
               _ -> id
-        runs <- Event.simultaneously . Event.together . onOneBoard . Traversable.for numbers $ \(n, (they, given)) -> do
+            bracket = if individually then id else Event.simultaneously . Event.together . onOneBoard
+        runs <- bracket . Traversable.for numbers $ \(n, (they, given)) -> do
           State.modify' (Common.bindAmountSlot resolving slot n . rescope)
           Replay.replaying given $ applyLoopBody runSubgame resolving source controller (Map.union they legal) (Map.union they chosen) bodyDefined body
           State.gets produced

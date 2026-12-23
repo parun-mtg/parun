@@ -12,7 +12,9 @@
   blight, endure's counter, Goldberry, River-Daughter's move or Sphinx-Bone
   Wand's charge counter. A replacement naming a player (Vorinclex, Monstrous
   Raider) or any counter (Hardened Scales) still applies, and the "[effect]"
-  half's tokens are still doubled.
+  half's tokens are still doubled. That covers the cost unchanged: counters or
+  tokens another replacement has modified are its effect's, so Doubling Season
+  then applies (CR 614.16).
 - **Rejected**: An effect, by CR 609.1's broad definition: it equally admits an
   activation cost's result, which the rulings refuse, and needs their "costs
   aren't effects" to stop at costs paid before resolution. Splitting by moment

@@ -40,10 +40,25 @@ spec s = Spec.describe s "Parun.Codec.ForEachNumber" $ do
           { ForEachNumber.upTo = Quantity.InSlot (SlotName.MkSlotName (Text.pack "X")),
             ForEachNumber.slot = SlotName.MkSlotName (Text.pack "number"),
             ForEachNumber.body = Seq.fromList [Text.pack "first", Text.pack "second"],
-            ForEachNumber.payGate = Nothing
+            ForEachNumber.payGate = Nothing,
+            ForEachNumber.individually = False
           }
       )
       " {\"upTo\":{\"type\":\"InSlot\",\"value\":\"X\"},\"slot\":\"number\",\"body\":[\"first\",\"second\"]} "
+  -- Expansion Algorithm's "proliferate X times".
+  Spec.it s "MkForEachNumber processed individually" $
+    Common.assertCodec
+      s
+      codec
+      ( ForEachNumber.MkForEachNumber
+          { ForEachNumber.upTo = Quantity.InSlot (SlotName.MkSlotName (Text.pack "X")),
+            ForEachNumber.slot = SlotName.MkSlotName (Text.pack "number"),
+            ForEachNumber.body = Seq.singleton (Text.pack "proliferate"),
+            ForEachNumber.payGate = Nothing,
+            ForEachNumber.individually = True
+          }
+      )
+      " {\"upTo\":{\"type\":\"InSlot\",\"value\":\"X\"},\"slot\":\"number\",\"body\":[\"proliferate\"],\"individually\":true} "
   -- Delaying Shield's "for each delay counter removed this way, you lose 1
   -- life unless you pay {1}{W}": CR 118.12a's gate offered per number.
   Spec.it s "MkForEachNumber with a pay gate" $
@@ -67,7 +82,8 @@ spec s = Spec.describe s "Parun.Codec.ForEachNumber" $ do
                     PayGate.x = Nothing,
                     PayGate.offeredAt = Nothing,
                     PayGate.marks = Map.empty
-                  }
+                  },
+            ForEachNumber.individually = False
           }
       )
       " {\"upTo\":{\"type\":\"InSlot\",\"value\":\"removed\"},\"slot\":\"number\",\"body\":[\"lose\"],\"payGate\":{\"payer\":{\"type\":\"Relative\",\"value\":\"You\"},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]},\"branch\":\"IfNotPaid\"}} "

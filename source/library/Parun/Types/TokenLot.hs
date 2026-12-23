@@ -19,7 +19,8 @@ data TokenLot = MkTokenLot
     count :: Natural.Natural,
     -- | CR 614.16: an effect makes this lot -- a resolving spell's or
     -- ability's, or another replacement effect's. False for CR 118.12's cost,
-    -- which is no effect (Library of Leng's ruling).
+    -- which is no effect (Library of Leng's ruling), until a replacement
+    -- changes the lot.
     byEffect :: Bool,
     -- | The die each token of this lot IS (Parun.Types.Create's `die`), which
     -- Parun.Engine.Game.tokenOfLot stamps on it. Nothing for a lot a

@@ -30,6 +30,7 @@
                               "type": "Proliferate"
                             }
                           ],
+                          "individually": true,
                           "slot": "number",
                           "upTo": {
                             "type": "Count",
