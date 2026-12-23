@@ -42,8 +42,9 @@ import qualified Parun.Types.Keyword as Keyword
 --
 -- NOT a targeting restriction. CR 702.5a gives the ENCHANT ability both jobs, and
 -- this is neither of them: an Aura spell may still target a permanent that
--- refuses it, and it still resolves and enters attached (CR 608.3c) before CR
--- 704.5m buries it. Protection is the only quality that also forbids the
+-- refuses it, and it still resolves, though the Aura then never enters
+-- (docs/decisions/whether-an-aura-spell-enters-attached-to-a-permanent-that-cant-be-enchanted.md).
+-- Protection is the only quality that also forbids the
 -- targeting, and it says so in a clause of its own (CR 702.16b). Goblin
 -- Brawler's Gatherer ruling says as much outright -- "you can activate an equip
 -- ability that targets Goblin Brawler, but the Equipment will fail to move onto

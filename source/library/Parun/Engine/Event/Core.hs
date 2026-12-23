@@ -6365,6 +6365,8 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
                   -- other zone carries no attachment for CR 701.3a to have made.
                   Monad.when (fromZone == Zone.Battlefield) $
                     Foldable.for_ (Object.attachedTo obj) (Caused.unattach lki oid)
+                  -- CR 701.3d's "the object leaves the zone it was in", the host's end.
+                  Monad.when (fromZone == Zone.Battlefield) (Caused.unbestowFrom lki oid)
                   seenArriving <- State.gets (Visibility.seenByEveryone newId)
                   causer <- State.gets (Scratch.causing . GameState.scratch)
                   removing_ <- State.gets (Scratch.removing . GameState.scratch)

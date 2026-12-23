@@ -219,21 +219,19 @@ committedCrime announced source criminal chosen =
 
 -- CR 701.3d: record that `subject` BECAME UNATTACHED from `host`. The funnel every
 -- route rule 701.3d lists goes through, so a condition watching for one sees them
--- all: `Core.attach` for a move to another host, Parun.Engine.Sba's CR 704.5n and
--- CR 702.103f folds for a detach that leaves the permanent on the battlefield, and
--- this module's zone-change funnel for the attachment leaving the battlefield --
--- which is also how the HOST leaving its zone and CR 800.4a's departing player are
--- reached, an Aura following its host into the graveyard under CR 704.5m and an
--- Equipment detaching under CR 704.5n's dead-host reading.
+-- all: `Core.attach` for a move to another host, `detachIn` below for a detach that
+-- leaves the permanent on the battlefield, and Core's zone-change funnel for the
+-- attachment leaving the battlefield. The HOST leaving its zone reaches a bestowed
+-- Aura through `unbestowFrom` below; any other attachment, and CR 800.4a's
+-- departing player, waits for the state-based check, an Aura following its host
+-- into the graveyard under CR 704.5m and an Equipment detaching under CR 704.5n's
+-- dead-host reading.
 --
 -- Records only; the WRITE to Object.attachedTo stays at each site, because the
 -- three do different things with it -- one overwrites it, one clears it, one lets
 -- CR 400.7 take the whole object away.
 --
 -- Not called by Parun.Engine.Phasing, which is CR 702.26j.
---
--- `detach` below, Effect.Unattach's funnel, is a fourth route, clearing the
--- field as the Sba fold does.
 --
 -- CR 603.10c: `before`, the board ahead of the site's write, is filed as the one
 -- the event looks back to (fileBoardBefore), which is what CR 603.2d's
@@ -252,13 +250,43 @@ unattach before subject host =
       . Record.fileBoardBefore before
 
 -- CR 701.3d: move `subject` off whatever it is attached to, leaving it on the
--- battlefield. Attached to nothing, nothing happens and no event is recorded.
+-- battlefield. Attached to nothing, no event is recorded.
 detach :: ObjectId.ObjectId -> Game.Type.Game ()
 detach subject = do
   gs <- State.get
-  Foldable.for_ (Game.lookupObject subject gs >>= Object.attachedTo) $ \host -> do
-    State.put gs {GameState.objects = Map.adjust (\o -> o {Object.attachedTo = Nothing}) subject (GameState.objects gs)}
-    unattach gs subject host
+  detachIn gs subject
+
+-- `detach` within a larger event that began on the board `before`, which is
+-- what CR 603.10c looks back to (`unattach`). The host is read live, so a
+-- permanent the same event already unattached records nothing twice.
+--
+-- CR 702.103f: a bestowed Aura that becomes unattached ceases to be bestowed,
+-- in the same write, and whatever it is by then:
+-- docs/decisions/whether-a-bestowed-permanent-that-is-no-aura-as-it-comes-off-its-host-stays-bestowed.md.
+-- That ends CR 702.103b's three modifications, which the projection mints from
+-- the field (Projection.bestowGathered). One way: CR 702.103a's choice is made
+-- only while casting.
+detachIn :: GameState.GameState -> ObjectId.ObjectId -> Game.Type.Game ()
+detachIn before subject = do
+  gs <- State.get
+  State.put gs {GameState.objects = Map.adjust (\o -> o {Object.attachedTo = Nothing, Object.bestowed = False}) subject (GameState.objects gs)}
+  Foldable.for_ (Game.lookupObject subject gs >>= Object.attachedTo) (unattach before subject)
+
+-- CR 701.3d / 702.103f: `host` is leaving its zone, so each bestowed Aura on it
+-- becomes unattached and is a creature at once, for the rest of the resolution
+-- to see (CR 608.2c). An Aura leaving in the same event still leaves as one: its
+-- last known information is the event's board's. The scenarios
+-- aura/cr-702-103f-a-bestowed-aura-is-a-creature-for-the-rest-of-the-spell-that-destroyed-its-host
+-- and aura/cr-704-8-a-bestowed-aura-destroyed-with-its-host-dies-as-no-creature
+-- prove both.
+--
+-- Every other attachment's unattachment waits for the state-based check that
+-- acts on it (Parun.Engine.Sba), since it stays what it was until then.
+unbestowFrom :: GameState.GameState -> ObjectId.ObjectId -> Game.Type.Game ()
+unbestowFrom before host = do
+  gs <- State.get
+  Foldable.for_ (Game.attachments host gs) $ \oid ->
+    Monad.when (Foldable.any Object.bestowed (Game.lookupObject oid gs)) (detachIn before oid)
 
 -- CR 611.1 / 613.11: does a rules-modifying continuous effect stop this spell or
 -- ability from being countered (Spider-Punk, Prowling Serpopard)? The victim's

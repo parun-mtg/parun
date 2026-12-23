@@ -159,7 +159,6 @@ codec =
       <*> Fields.defaulted "acquisition" (Object.acquisition defaults) Acquisition.codec Object.acquisition
       <*> Fields.defaulted "paidCosts" (Object.paidCosts defaults) (Common.keyedList (Common.keyValue Keyword.codec (Common.keyedList (Common.keyValue KeywordInstance.codec Common.natural)))) Object.paidCosts
       <*> Fields.defaulted "tributePaid" (Object.tributePaid defaults) Common.boolean Object.tributePaid
-      <*> Fields.defaulted "attachedInDefiance" (Object.attachedInDefiance defaults) Common.boolean Object.attachedInDefiance
       <*> Fields.defaulted "bestowed" (Object.bestowed defaults) Common.boolean Object.bestowed
       <*> Fields.defaulted "mutating" (Object.mutating defaults) Common.boolean Object.mutating
       <*> Fields.defaulted "prototyped" (Object.prototyped defaults) Common.boolean Object.prototyped

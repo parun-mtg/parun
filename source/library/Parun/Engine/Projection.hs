@@ -824,9 +824,9 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
                   PC.counterability = if nonMana then Counterability.Counterable else PC.counterability pc,
                   PC.copyability = if nonMana then Copyability.Copyable else PC.copyability pc,
                   -- CR 702.5a makes enchant an ability, so CR 613.1f's removal takes
-                  -- it with the rest. Unproven: Humility reaches only creatures, and
-                  -- though Titania's Song and Tamiyo's Compleation wipe noncreature
-                  -- permanents, dropping this line leaves the suite green.
+                  -- it with the rest. The scenario
+                  -- aura/cr-704-5m-an-aura-that-loses-its-enchant-ability-is-buried
+                  -- proves it.
                   PC.enchant = wiped (PC.enchant pc),
                   -- CR 601.3's permission is an ability too; the scenario
                   -- kethis-the-hidden-hand-permission-is-lost-to-a-later-yixlid-jailer
