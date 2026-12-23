@@ -16,6 +16,6 @@ data EntryRefusal
     Unhosted
   | -- | CR 614.17d: an entry prohibition names it as it would exist on the battlefield.
     Prohibited
-  | -- | CR 614.6: a zone-change redirect sends it to this zone and end instead.
-    Diverted Zone.Zone LibraryPosition.LibraryPosition
+  | -- | CR 614.6: a zone-change redirect sends it to this zone and end instead, shuffling that library where True (CR 701.24a).
+    Diverted Zone.Zone LibraryPosition.LibraryPosition Bool
   deriving (Eq, Ord, Show)

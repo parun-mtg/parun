@@ -280,7 +280,7 @@ enteringFrom from oid = ProposedEvent.WouldChangeZone (ZoneChange.MkZoneChange o
 -- An entry a CR 614.6 redirect took, which runEntry has placed when minted.
 isDiverted :: EntryRefusal.EntryRefusal -> Bool
 isDiverted refusal = case refusal of
-  EntryRefusal.Diverted _ _ -> True
+  EntryRefusal.Diverted {} -> True
   EntryRefusal.Unpaid -> False
   EntryRefusal.Unhosted -> False
   EntryRefusal.Prohibited -> False

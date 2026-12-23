@@ -24,6 +24,7 @@ import qualified Parun.Engine.Event.Mint as Mint
 import qualified Parun.Engine.Event.Outside as Outside
 import qualified Parun.Engine.Event.Record as Record
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Restamp as Restamp
@@ -284,6 +285,11 @@ createTokens settle controller shapes die tapped entering attached marks = do
                 beside = Set.fromList (toks <> waiting)
                 amid tok = Game.entryBoard (Game.amidEntry Nothing (Game.entryBatch beside tok g) tok g)
              in filter (\tok -> EntryRestriction.prohibited tok Zone.Battlefield (amid tok)) toks
+          -- CR 111.5's last sentence: a copy of an instant or sorcery card (CR
+          -- 304.4, 307.4), read off the copied values and not the card behind
+          -- them, which a face-down permanent's 2/2 may be. Proved by the four
+          -- scenarios entry-restriction/cr-111-5-*-instant-card*.
+          copiesSpellCard lot = Foldable.any (Keyword.isSpellCard . PC.cardTypes . TokenCopy.values) (TokenLot.copy lot)
       -- CR 111.5: "if a spell or ability would create a token, but a rule or
       -- effect states that a permanent with one or more of that token's
       -- characteristics can't enter the battlefield, the token is not created."
@@ -316,7 +322,7 @@ createTokens settle controller shapes die tapped entering attached marks = do
         judged <- mintLot controller controller original
         refused <- State.gets (\g -> not (Foldable.null (barredIn g judged)))
         State.put unjudged
-        pure (not refused)
+        pure (not (refused || copiesSpellCard original))
       resolved <- if Foldable.null creatable then pure Nothing else resolveTokens controller (Seq.fromList creatable)
       made <- case resolved of
         Nothing -> pure []

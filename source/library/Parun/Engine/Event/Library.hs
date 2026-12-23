@@ -72,6 +72,19 @@ shuffleAroundArrivals pid = do
   shuffleLibraryExcept (tops <> bottoms) pid
   State.modify' (\g -> g {GameState.library = Map.adjust regroup pid (GameState.library g)})
 
+-- CR 701.24a / 608.2f: the shuffle of a redirect that took an entry (Don't
+-- Blink), its cards now in `pid`'s library. "If one or more creatures would
+-- enter" is one shuffle for all that enter together, so inside an open event it
+-- waits for the event to close (Scratch.pendingShuffles, which
+-- Resolve.Common.runPendingShuffles spends once per library). Proved by the
+-- scenario dont-blink-shuffles-two-creatures-entering-together-in-one-shuffle.
+shuffleForEntry :: PlayerId.PlayerId -> Game.Type.Game ()
+shuffleForEntry pid = do
+  open <- State.gets Record.eventOpen
+  if open
+    then State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.pendingShuffles = Scratch.pendingShuffles (GameState.scratch gs) Seq.|> pid}})
+    else shuffleLibrary pid
+
 -- shuffleLibrary leaving `leftOut` out: CR 701.24b's found cards, which "aren't
 -- included in the shuffle, even though they remain in the library". They keep
 -- their places, and are not reordered, so none of them becomes a new object.

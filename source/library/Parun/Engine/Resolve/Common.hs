@@ -406,7 +406,8 @@ intoCombat attacking blocking made = do
 -- made follow them (Resolve.Effect.runEntryEffects), then shuffles each library
 -- once. The scenario
 -- cr-614-6-natural-balance-shuffles-in-the-land-wheel-of-sun-and-moon-put-on-the-bottom
--- proves it. Run where those effects are, after the instruction rather than
+-- proves it. So does a redirected entry's shuffle (Event.shuffleForEntry). Run
+-- where those effects are, after the instruction rather than
 -- the pass: Mojave Desert's Snake precedes its shuffle, which no board
 -- observes.
 runPendingShuffles :: Game.Type.Game ()

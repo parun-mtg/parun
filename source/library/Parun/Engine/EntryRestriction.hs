@@ -14,8 +14,7 @@
 --
 -- FOUR places ask. Parun.Engine.Event.Core.runEntry asks of the permanent as it
 -- would exist on the battlefield (CR 614.17d), before and after CR 616.1's entry
--- loop, for every entry but a meld's; Event.meld asks of the melded permanent
--- the same way, before its entry loop, and rolls the meld back on a refusal.
+-- loop.
 -- Parun.Engine.Event.Core.changeZoneAttaching is the funnel every battlefield MOVE
 -- reaches -- a resolving permanent spell, a resolving Effect.MoveToZone, a land
 -- play, a search that puts a card onto the battlefield, CR 701.40a's manifest --
@@ -61,7 +60,7 @@ import qualified Parun.Types.Zone as Zone
 -- which entry is being judged: Parun.Engine.Event.Core.changeZoneAttaching asks after CR
 -- 616.1's replacement loop has settled the event (CR 614.6), where the object is
 -- still in the zone it is leaving, Event.runEntry about an object materialized on
--- the battlefield but still entering from `origin` (Event.meld likewise), and
+-- the battlefield but still entering from `origin`, and
 -- Event.createTokens about a token that is already on the battlefield -- see there for why that reading also decides
 -- which printings can reach a token at all.
 prohibited :: ObjectId.ObjectId -> Zone.Zone -> GameState.GameState -> Bool
