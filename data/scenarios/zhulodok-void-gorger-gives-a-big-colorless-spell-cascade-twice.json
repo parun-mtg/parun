@@ -1,0 +1,242 @@
+{
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Zhulodok, Void Gorger",
+      "label": "z",
+      "ready": true
+     },
+     {
+      "card": "Wastes",
+      "label": "w1",
+      "ready": true
+     },
+     {
+      "card": "Wastes",
+      "label": "w2",
+      "ready": true
+     },
+     {
+      "card": "Wastes",
+      "label": "w3",
+      "ready": true
+     },
+     {
+      "card": "Wastes",
+      "label": "w4",
+      "ready": true
+     },
+     {
+      "card": "Wastes",
+      "label": "w5",
+      "ready": true
+     },
+     {
+      "card": "Wastes",
+      "label": "w6",
+      "ready": true
+     },
+     {
+      "card": "Wastes",
+      "label": "w7",
+      "ready": true
+     },
+     {
+      "card": "Wastes",
+      "label": "w8",
+      "ready": true
+     }
+    ],
+    "hand": [
+     {
+      "card": "Darksteel Monolith",
+      "label": "mono"
+     }
+    ],
+    "library": [
+     {
+      "card": "Grizzly Bears"
+     },
+     {
+      "card": "Gray Ogre"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "description": "CR 702.85c: two instances of cascade trigger separately for a colorless spell of mana value 7 or greater cast from hand",
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$mono",
+     "mana": [
+      "$w1",
+      "$w2",
+      "$w3",
+      "$w4",
+      "$w5",
+      "$w6",
+      "$w7",
+      "$w8"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "OrderTriggers": [
+     "Darksteel Monolith",
+     "Darksteel Monolith"
+    ]
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Keywords": {
+     "object": "Darksteel Monolith",
+     "keyword": {
+      "type": "Cascade"
+     },
+     "count": 2
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "OfferedCast",
+     "with": "Exercises"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "OfferedCast",
+     "with": "Exercises"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Grizzly Bears",
+     "count": 1,
+     "player": "alice",
+     "zone": "Battlefield"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Gray Ogre",
+     "count": 1,
+     "player": "alice",
+     "zone": "Battlefield"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Darksteel Monolith",
+     "count": 1,
+     "player": "alice",
+     "zone": "Battlefield"
+    }
+   }
+  }
+ ]
+}

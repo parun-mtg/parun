@@ -1,0 +1,219 @@
+{
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Chandra, Legacy of Fire",
+      "label": "chandra",
+      "counters": [
+       {
+        "key": {
+         "type": "Loyalty"
+        },
+        "value": 3
+       }
+      ]
+     },
+     {
+      "card": "Jace Beleren",
+      "label": "jace",
+      "counters": [
+       {
+        "key": {
+         "type": "Loyalty"
+        },
+        "value": 3
+       }
+      ]
+     },
+     {
+      "card": "Mountain",
+      "label": "m",
+      "ready": true
+     }
+    ],
+    "hand": [],
+    "library": [
+     {
+      "card": "Shock"
+     },
+     {
+      "card": "Forest"
+     },
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "description": "CR 122.1 / 606.3: Chandra's 0 removes a counter from each chosen permanent and exiles that many cards to play this turn",
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$chandra",
+     "ability": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseAnyNumberOfPermanents",
+     "with": [
+      "$chandra",
+      "$jace"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Counters": {
+     "object": "$chandra",
+     "kind": {
+      "type": "Loyalty"
+     },
+     "count": 2
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Counters": {
+     "object": "$jace",
+     "kind": {
+      "type": "Loyalty"
+     },
+     "count": 2
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Shock",
+     "count": 1,
+     "player": "alice",
+     "zone": "Exile"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Forest",
+     "count": 1,
+     "player": "alice",
+     "zone": "Exile"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Swamp",
+     "count": 0,
+     "player": "alice",
+     "zone": "Exile"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "Shock",
+     "targets": [
+      "$bob"
+     ],
+     "mana": [
+      "$m"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Life": {
+     "player": "bob",
+     "life": 18
+    }
+   }
+  }
+ ]
+}

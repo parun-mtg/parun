@@ -1371,12 +1371,24 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                   (Keyword.disturbCosts front)
               -- The converted face's candidates REPLACE the zone's own list rather
               -- than joining it: the back face is a candidate at all only because
-              -- rule 702.162a's or rule 702.146a's permission put it there, so that
-              -- permission's cost is the only route to casting it. CR 712.8 makes
+              -- rule 702.162a's or rule 702.146a's ability put it there, so that
+              -- ability's cost is the only route to casting it. CR 712.8 makes
               -- the FRONT face the default and CR 712.8a names the transformed cast
               -- as the way to a back face; no rule offers a nonmodal back face for
               -- its own printed cost. Reached only for that face, so each zone arm
               -- below is otherwise exactly as it was.
+              --
+              -- CR 118.9a: rule 702.162a's cost is an alternative one, so it is
+              -- offered only where a permission names no cost of its own
+              -- (opensAnyCost), or with retrace's discard added (CR 118.9d,
+              -- usingGraveyardKeyword). The scenarios
+              -- underworld-breach-does-not-cast-ratchet-converted,
+              -- green-goblin-does-not-cast-ratchet-or-starscream-converted,
+              -- a-plotted-ratchet-is-not-cast-converted,
+              -- a-foretold-ratchet-is-not-cast-converted,
+              -- an-airbent-ratchet-is-not-cast-converted,
+              -- golos-free-cast-of-an-exiled-ratchet-is-not-converted and
+              -- retrace-casts-ratchet-converted-by-discarding-a-land prove it.
               --
               -- Rule 702.146a's cost is offered in the caster's GRAVEYARD (`yours`)
               -- and nowhere else: the scenario
@@ -1394,7 +1406,10 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
               -- face had a mana cost would be the card that told the two apart.
               orConverted zoneCandidates =
                 if isConvertedFace
-                  then converted <> (if Game.zoneOf oid gs == Just Zone.Graveyard && yours then disturbed else [])
+                  then
+                    usingGraveyardKeyword converted
+                      <> (if opensAnyCost face then converted else [])
+                      <> (if Game.zoneOf oid gs == Just Zone.Graveyard && yours then disturbed else [])
                   else zoneCandidates
               -- CR 118.9a / 601.2b: the keyword alternatives ride BESIDE the printed
               -- cost, wherever the permission that lets the card be cast admits

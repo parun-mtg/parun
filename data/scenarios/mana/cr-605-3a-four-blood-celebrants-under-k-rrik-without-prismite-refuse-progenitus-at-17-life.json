@@ -1,0 +1,115 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ashnod's Altar",
+            "label": "ashnods1",
+            "ready": true
+          },
+          {
+            "card": "K'rrik, Son of Yawgmoth",
+            "label": "krrik1",
+            "ready": true
+          },
+          {
+            "card": "Blood Celebrant",
+            "label": "blood1",
+            "ready": true
+          },
+          {
+            "card": "Blood Celebrant",
+            "label": "blood2",
+            "ready": true
+          },
+          {
+            "card": "Blood Celebrant",
+            "label": "blood3",
+            "ready": true
+          },
+          {
+            "card": "Blood Celebrant",
+            "label": "blood4",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "label": "memnite1",
+            "ready": true
+          },
+          {
+            "card": "Manaforge Cinder",
+            "label": "manaforge1",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "swamp1",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Progenitus",
+            "label": "spell"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "life": 17,
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 605.3a four Blood Celebrants under K'rrik beside Ashnod's Altar and Manaforge Cinder cannot pay for Progenitus at 17 life",
+  "note": "The Swamp and Manaforge Cinder make four of the ten, and the white, blue and green are 3 life each: 18. Refused quickly: no share of a Celebrant's activations over positions goes past the count its life allows.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $ashnods1",
+            "ActivateManaAbility $blood1",
+            "ActivateManaAbility $blood2",
+            "ActivateManaAbility $blood3",
+            "ActivateManaAbility $blood4",
+            "ActivateManaAbility $manaforge1",
+            "ActivateManaAbility $swamp1"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

@@ -827,7 +827,7 @@ gathered :: GameState.GameState -> [(ObjectId.ObjectId, [(TextWord.TextWord, Tex
 gathered gs =
   let -- Hoisted out of the walk as AttackRequirement.instances hoists them, and
       -- both unforced until some permanent actually declares a restriction.
-      setEffs = Projection.setLandSubtypeEffects gs
+      anySetter = Projection.anySetsLandSubtype gs
       removed = Projection.namedAbilityRemoval gs
       removedAfter = Projection.abilityRemovalAfter gs
       -- CR 702: the restrictions rule 702 gives a permanent for HOLDING A
@@ -958,7 +958,7 @@ gathered gs =
       -- grant is not generated from rules text, and what a layer-6 removal costs a
       -- RULES-granted ability is a timestamp question that only the printed rows
       -- can settle with a bare bit.
-      keepsRulesText source = Projection.liveAfterLayers setEffs source gs
+      keepsRulesText source = Projection.liveAfterLayers anySetter source gs
       --
       -- The CR 613.1f half is asked per ROW, by the row's name
       -- (RuleAbilities.Engine.nameOf): a removal naming one restriction
@@ -981,12 +981,12 @@ gathered gs =
             -- about, as `keepsAbilities` above. Why CR 613.6 cannot rescue a
             -- restriction that has started to apply is argued in
             -- BlockRequirement.instances, as is why CR 613.11 also lets the CR
-            -- 305.7 gate be liveAfterLayers rather than liveGiven.
+            -- 305.7 gate, liveAfterLayers, read the finished projection.
             case filter (keepsAbilities source) restrictions of
               [] -> []
               kept ->
                 -- CR 612.1's word swap over the source's own text, computed HERE
-                -- rather than hoisted beside setEffs: readerTextChanges folds
+                -- rather than hoisted beside anySetter: readerTextChanges folds
                 -- the whole continuous-effect list, and the empty case above
                 -- already turned away every permanent that prints no restriction,
                 -- so the fold runs once per restriction-bearing permanent instead

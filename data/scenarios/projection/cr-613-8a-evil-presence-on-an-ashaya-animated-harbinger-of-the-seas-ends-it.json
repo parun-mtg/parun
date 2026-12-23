@@ -1,0 +1,70 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ashaya, Soul of the Wild",
+            "counters": [
+              {
+                "key": {
+                  "type": "PlusOnePlusOne"
+                },
+                "value": 1
+              }
+            ],
+            "label": "ashaya"
+          },
+          {
+            "card": "Harbinger of the Seas",
+            "label": "harbinger"
+          },
+          {
+            "card": "Reliquary Tower",
+            "label": "tower"
+          },
+          {
+            "attached": "harbinger",
+            "card": "Evil Presence"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 305.7/613.8a Evil Presence on a Harbinger of the Seas Ashaya made a land removes its ability before it applies",
+  "note": "Ashaya's effect applies first and makes the Harbinger a land. The Harbinger's effect then depends on the Aura's, which removes its ability (CR 305.7, 613.8a), so it never starts.",
+  "timeline": [
+    {
+      "check": {
+        "Subtypes": {
+          "object": "$tower",
+          "subtypes": []
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Subtypes": {
+          "object": "$harbinger",
+          "subtypes": [
+            "Merfolk",
+            "Swamp",
+            "Wizard"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

@@ -4,6 +4,7 @@ module Parun.Codec.VoteObjects where
 
 import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.Keyword as Keyword
+import qualified Parun.Codec.PlayerScope as PlayerScope
 import qualified Parun.Codec.SlotName as SlotName
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -19,3 +20,4 @@ codec =
       <$> Fields.required "filter" (Filter.codec Keyword.codec) VoteObjects.filter
       <*> Fields.required "slot" SlotName.codec VoteObjects.slot
       <*> Fields.defaulted "anyVotes" False Common.boolean VoteObjects.anyVotes
+      <*> Fields.optional "graveyards" PlayerScope.codec VoteObjects.graveyards

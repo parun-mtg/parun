@@ -1,0 +1,122 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ashnod's Altar",
+            "label": "ashnods1",
+            "ready": true
+          },
+          {
+            "card": "K'rrik, Son of Yawgmoth",
+            "label": "krrik1",
+            "ready": true
+          },
+          {
+            "card": "Blood Celebrant",
+            "label": "blood1",
+            "ready": true
+          },
+          {
+            "card": "Blood Celebrant",
+            "label": "blood2",
+            "ready": true
+          },
+          {
+            "card": "Blood Celebrant",
+            "label": "blood3",
+            "ready": true
+          },
+          {
+            "card": "Blood Celebrant",
+            "label": "blood4",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "label": "memnite1",
+            "ready": true
+          },
+          {
+            "card": "Manaforge Cinder",
+            "label": "manaforge1",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "swamp1",
+            "ready": true
+          },
+          {
+            "card": "Prismite",
+            "label": "prismite1",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Progenitus",
+            "label": "spell"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "life": 20,
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 605.3a four Blood Celebrants under K'rrik beside Ashnod's Altar, Manaforge Cinder and Prismite pay for Progenitus at 20 life",
+  "note": "Six mana cost 3 life each, three come from Manaforge Cinder and one from the Swamp. Offered quickly: the player's life is what limits the Celebrants, so the walk tries one for all of them.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $spell",
+            "ActivateManaAbility $ashnods1",
+            "ActivateManaAbility $blood1",
+            "ActivateManaAbility $blood2",
+            "ActivateManaAbility $blood3",
+            "ActivateManaAbility $blood4",
+            "ActivateManaAbility $manaforge1",
+            "ActivateManaAbility $swamp1",
+            "ActivateManaAbility $prismite1"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

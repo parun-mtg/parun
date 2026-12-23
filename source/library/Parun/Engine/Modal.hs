@@ -513,6 +513,31 @@ fewest selection = case selection of
   ModeSelection.ChooseBetween range -> ModeSelection.ChooseExactly (ChooseBetween.least range)
   _ -> selection
 
+-- CR 601.4: does this instruction still wait on what is announced after the
+-- modes, or on a number to be computed (settle)?
+unsettled :: ModeSelection.ModeSelection -> Bool
+unsettled selection = case selection of
+  ModeSelection.ChooseInstead _ -> True
+  ModeSelection.ChooseExactlyWithRepeats q -> Maybe.isNothing (settledCount q)
+  ModeSelection.ChooseUpTo q -> Maybe.isNothing (settledCount q)
+  ModeSelection.ChooseOptionally inner -> unsettled inner
+  ModeSelection.ChooseExactly _ -> False
+  ModeSelection.ChooseBetween _ -> False
+  ModeSelection.ChooseBetweenWithRepeats _ -> False
+  ModeSelection.ChooseExactlyAtRandom _ -> False
+  ModeSelection.ChoosePawprintsWithRepeats _ -> False
+
+-- CR 601.4: an unsettled instruction narrowed to the one size these answers
+-- have, where they agree on one; any other instruction is left as it is.
+narrowedTo :: [Seq.Seq ModeIndex.ModeIndex] -> ModeSelection.ModeSelection -> ModeSelection.ModeSelection
+narrowedTo answers selection = case ListUtils.nubOrd (fmap Natural.length answers) of
+  [n]
+    | unsettled selection ->
+        if allowsRepeatsIn selection
+          then ModeSelection.ChooseExactlyWithRepeats (Quantity.Literal (toInteger n))
+          else ModeSelection.ChooseExactly n
+  _ -> selection
+
 -- CR 601.2b: the X that choosing these modes leaves its caster, where "Choose X"
 -- makes X their number and so the modes chosen before it the only value it may
 -- take. Nothing where X is still a choice.

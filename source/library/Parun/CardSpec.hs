@@ -3191,6 +3191,9 @@ namedTokens =
       CardName.MkCardName (Text.pack "Ajani's Pridemate"),
       -- Dáin Ironfoot's "a colorless Equipment artifact token named Axe".
       CardName.MkCardName (Text.pack "Axe"),
+      -- Nahiri, the Lithomancer's "a colorless Equipment artifact token named
+      -- Stoneforged Blade".
+      CardName.MkCardName (Text.pack "Stoneforged Blade"),
       -- Fire Navy Trebuchet's "a 2/1 colorless Construct artifact creature
       -- token with flying named Ballistic Boulder".
       CardName.MkCardName (Text.pack "Ballistic Boulder"),
@@ -4625,7 +4628,7 @@ modificationFilters amounts modification = case modification of
     CostKeyword.Scavenge -> []
     CostKeyword.Unearth -> []
     CostKeyword.Embalm -> []
-    CostKeyword.Encore -> []
+    CostKeyword.Encore _ -> []
     CostKeyword.Disguise -> []
     CostKeyword.Blitz -> []
     CostKeyword.Harmonize -> []
@@ -5142,7 +5145,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.BlocksFromPiles -> []
   PlayerEffect.YouChoose _ _ -> []
   PlayerEffect.ExilesFoundWhileSearching -> []
-  PlayerEffect.CantAttackWithCreatures -> []
+  PlayerEffect.CantAttackWithCreatures _ -> []
   -- CR 508.1h: the taxed creatures, a counted share's and an "as long as"'s
   -- Filters, as ruleAbilitiesFilters reads a printed cost's.
   PlayerEffect.CostToAttack cost ->
@@ -6406,8 +6409,8 @@ effectFilters effect = case effect of
   -- resolution's slots (Fatal Grudge).
   Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ who f also quantity _ _) -> unframed (Foldable.toList who) <> fmap ((,) SlotPoolFramed) (f : also) <> frame Unframed (quantityFilters quantity)
   -- Unframed: rule 701.38b's listed choices are judged against each candidate
-  -- on the battlefield, which is neither an attach destination nor a target
-  -- slot.
+  -- on the battlefield or in a graveyard, which is neither an attach
+  -- destination nor a target slot.
   Effect.Bid bid -> frame Unframed (quantityFilters (Bid.opening bid))
   Effect.Vote (Vote.MkVote _ choices _ _) -> case choices of
     VoteChoices.Objects objects -> unframed [VoteObjects.filter objects]

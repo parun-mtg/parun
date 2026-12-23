@@ -1598,6 +1598,8 @@ library
     Parun.Codec.OutsidePickSpec
     Parun.Codec.OwnedZone
     Parun.Codec.OwnedZoneSpec
+    Parun.Codec.OwnPrice
+    Parun.Codec.OwnPriceSpec
     Parun.Codec.PaidExpiry
     Parun.Codec.PaidExpirySpec
     Parun.Codec.PaidResource
@@ -3771,6 +3773,7 @@ library
     Parun.Types.OutsidePick
     Parun.Types.OwnedZone
     Parun.Types.OwnershipChange
+    Parun.Types.OwnPrice
     Parun.Types.PaidExpiry
     Parun.Types.PaidResource
     Parun.Types.PairedAction

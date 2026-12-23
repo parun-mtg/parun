@@ -1844,7 +1844,7 @@ groupingChildren c grouping = case grouping of
 -- slots, or the players' slot.
 voteChoicesChildren :: (Applicative f) => EffectChildren card ability f -> VoteChoices.VoteChoices -> f VoteChoices.VoteChoices
 voteChoicesChildren c choices = case choices of
-  VoteChoices.Objects (VoteObjects.MkVoteObjects filter_ named anyVotes) -> fmap VoteChoices.Objects (VoteObjects.MkVoteObjects <$> onFilter c filter_ <*> onSlot c named <*> pure anyVotes)
+  VoteChoices.Objects (VoteObjects.MkVoteObjects filter_ named anyVotes graveyards) -> fmap VoteChoices.Objects (VoteObjects.MkVoteObjects <$> onFilter c filter_ <*> onSlot c named <*> pure anyVotes <*> pure graveyards)
   VoteChoices.Words slots -> fmap VoteChoices.Words (traverse (onSlot c) slots)
   VoteChoices.Players (VotePlayers.MkVotePlayers another named) -> fmap (VoteChoices.Players . VotePlayers.MkVotePlayers another) (onSlot c named)
 
@@ -2741,7 +2741,7 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.YouChoose _ _ -> pure effect
   PlayerEffect.BlocksFromPiles -> pure effect
   PlayerEffect.ExilesFoundWhileSearching -> pure effect
-  PlayerEffect.CantAttackWithCreatures -> pure effect
+  PlayerEffect.CantAttackWithCreatures _ -> pure effect
   PlayerEffect.CostToAttack cost -> PlayerEffect.CostToAttack <$> playerAttackCost c cost
   PlayerEffect.CostToBlock cost -> PlayerEffect.CostToBlock <$> playerBlockCost c cost
   PlayerEffect.CantCastMatching filter_ amount -> PlayerEffect.CantCastMatching <$> playerFilter c filter_ <*> traverse (playerQuantity c) amount
@@ -4268,7 +4268,7 @@ modificationChildren c modification = case modification of
       CostKeyword.Scavenge -> pure costKeyword
       CostKeyword.Unearth -> pure costKeyword
       CostKeyword.Embalm -> pure costKeyword
-      CostKeyword.Encore -> pure costKeyword
+      CostKeyword.Encore _ -> pure costKeyword
       CostKeyword.Disguise -> pure costKeyword
       CostKeyword.Blitz -> pure costKeyword
       CostKeyword.Harmonize -> pure costKeyword
