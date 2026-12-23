@@ -89,7 +89,7 @@
     "step": "PrecombatMain",
     "turn": 1
   },
-  "description": "CR 708.2a, 400.7, 702.37, 613.4c: {U} exiles Shorecrasher Elemental and returns it to the battlefield face down under its owner's control, and {1} gives it +1/-1 or -1/+1 until end of turn",
+  "description": "CR 708.2a, 400.7, 702.37, 613.4c: {U} exiles Shorecrasher Elemental and returns it to the battlefield face down under its owner's control, and {1} gives it +1/-1 or -1/+1, chosen as it resolves (CR 608.2d) until end of turn",
   "note": "The Elemental returns as a face-down 2/2 colorless creature with no abilities; the name count shows only the other Elemental still answers to the name. A second Elemental shows the pump: +1/-1 makes the 3/3 a 4/2 and -1/+1 then returns it to 3/3.",
   "timeline": [
     {
@@ -146,9 +146,6 @@
             "$i2",
             null
           ],
-          "modes": [
-            0
-          ],
           "object": "$pump"
         }
       },
@@ -158,6 +155,17 @@
     },
     {
       "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseClause",
+          "with": 0
+        }
+      },
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
@@ -181,9 +189,6 @@
           "mana": [
             "$i3"
           ],
-          "modes": [
-            1
-          ],
           "object": "$pump"
         }
       },
@@ -193,6 +198,17 @@
     },
     {
       "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseClause",
+          "with": 1
+        }
+      },
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
