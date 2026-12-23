@@ -36,12 +36,12 @@ import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Quotient as Quotient
 import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.SoleDesignation as SoleDesignation
-import qualified Parun.Types.TurnRole as TurnRole
 import qualified Parun.Types.TurnTally as TurnTally
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
@@ -186,8 +186,8 @@ declaring =
       theirs :: Grammar ((Comparison.Comparison, Integer), Noun.Conjunct) -> Grammar Condition.Condition
       theirs =
         Grammar.embed
-          (\((comparison, k), f) -> compares (count (with (Filter.ControlledByRole TurnRole.Defending) f)) comparison k)
-          (\c -> case c of Condition.Compares (Compares.MkCompares (Quantity.Count n) comparison (Quantity.Literal k)) -> fmap ((,) (comparison, k)) (without (Filter.ControlledByRole TurnRole.Defending) (Count.Type.filter n)); _ -> Nothing)
+          (\((comparison, k), f) -> compares (count (with (Filter.ControlledByRole PlayerRole.Defending) f)) comparison k)
+          (\c -> case c of Condition.Compares (Compares.MkCompares (Quantity.Count n) comparison (Quantity.Literal k)) -> fmap ((,) (comparison, k)) (without (Filter.ControlledByRole PlayerRole.Defending) (Count.Type.filter n)); _ -> Nothing)
       one :: Grammar ((Comparison.Comparison, Integer), Noun.Conjunct)
       one = Grammar.partial (\f -> Just ((Comparison.AtLeast, 1), f)) (\(n, f) -> Monad.guard (n == (Comparison.AtLeast, 1)) *> Just f) (Cost.articled Noun.Permanent)
       outnumbering r literal =
@@ -197,8 +197,8 @@ declaring =
           (Grammar.before "you control more " (Grammar.after many (" than " <> literal)))
    in Grammar.choice
         [ theirs (Grammar.before "defending player controls " (Grammar.choice [one, Grammar.both (Grammar.after quantifier " ") many])),
-          outnumbering TurnRole.Defending "defending player",
-          outnumbering TurnRole.Active "attacking player",
+          outnumbering PlayerRole.Defending "defending player",
+          outnumbering PlayerRole.Active "attacking player",
           -- What a rule on blocking it asks, when it attacks already (CR 506.5).
           Grammar.exactly "it's attacking alone" (compares (count (Filter.IsAttacking Nothing)) Comparison.AtMost 1)
         ]
