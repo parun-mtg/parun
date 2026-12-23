@@ -212,7 +212,7 @@ viewOfCardLapsed lapsed face =
           -- CR 508.1b: a printed face attacks nothing, for the reason above.
           Filter.attackingPlayer = Nothing,
           -- CR 508.1b: nor any planeswalker, for the same reason.
-          Filter.attackingPlaneswalkerController = Nothing,
+          Filter.attackingPlaneswalker = Nothing,
           -- CR 310.9d: nor any battle, for the same reason.
           Filter.attackingBattle = Nothing,
           Filter.blocking = False,
@@ -701,7 +701,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- makes it safe here: `viewUpTo` already calls it for the candidate's own
       -- controller from INSIDE the CR 613 layer fold, so asking it for one more
       -- object re-enters nothing that `peers` guards against.
-      Filter.attackingPlaneswalkerController = case Map.lookup oid (Combat.attackers (TurnRegisters.combat (GameState.turn gs))) of
+      Filter.attackingPlaneswalker = case Map.lookup oid (Combat.attackers (TurnRegisters.combat (GameState.turn gs))) of
         Just target@(AttackTarget.OfPlaneswalker pw)
           | Set.notMember oid (Combat.attackingNothing (TurnRegisters.combat (GameState.turn gs))),
             Set.member pw (GameState.battlefield gs),
@@ -720,7 +720,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
             Map.notMember oid (Combat.attackedControlledBy (TurnRegisters.combat (GameState.turn gs)))
               || Foldable.any (Set.member CardType.Battle . Filter.cardTypes) (peers pw)
               || controllerOf pw gs == Battle.protectorOf pw gs ->
-              controllerOf pw gs
+              fmap ((,) pw) (controllerOf pw gs)
         -- CR 506.4e: a battle announcement whose permanent stopped being a
         -- battle but is still a planeswalker its protector controls, the second
         -- disjunct of Parun.Engine.Combat.targetStillAttacked's battle arm. A
@@ -735,7 +735,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
             controllerOf pw gs == Battle.protectorOf pw gs,
             Foldable.any (\defending -> controllerOf pw gs == Just defending) (Defender.defendingPlayers gs),
             Foldable.any (Set.member CardType.Planeswalker . Filter.cardTypes) (peers pw) ->
-              controllerOf pw gs
+              fmap ((,) pw) (controllerOf pw gs)
         _ -> Nothing,
       -- CR 508.1b: the SAME map's last arm, followed to the attacked battle's
       -- own view through `peers`, whose holders IsAttackingBattle reads.

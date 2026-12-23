@@ -2213,7 +2213,8 @@ readsCastBoard pc =
 -- information once it has left (viewWithLastKnownAnywhere): CR 608.2b's
 -- re-check and CR 608.2h's effects alike: the fields the source-comparison
 -- atoms read (Filter.Measures' OfSource and OfSourceCounters operands and
--- Filter.Shares Source's colours, names, sectors and creature types).
+-- Filter.Shares Source's colours, names, sectors, creature types and attacked
+-- player or planeswalker).
 -- Leaves every other field alone, so CR 509.1b's pairwise restrictions, framed
 -- by the creature being compared rather than by an ability's source, take these
 -- and not its choices.
@@ -2234,6 +2235,7 @@ withCharacteristicsFrom view object gs context =
       Filter.sourceSectors = foldMap (Sector.sectorsIn . Filter.designations) view,
       Filter.sourceNames = foldMap Filter.names view,
       Filter.sourceCreatureTypes = foldMap (Set.filter Subtype.isCreatureType . Filter.subtypes) view,
+      Filter.sourceAttacked = foldMap Filter.attackTargets view,
       Filter.sourceDealtDamage = Count.dealtDamageTo object gs,
       Filter.sourceDealtDamageEarlier = Count.dealtDamageEarlier object gs,
       Filter.sourceActedOn = Count.actedOnThisTurn object gs,
@@ -2293,7 +2295,7 @@ standingAt atEvent oid view
             { Filter.attacking = Filter.attacking stood,
               Filter.attackingAlone = Filter.attackingAlone stood,
               Filter.attackingPlayer = Filter.attackingPlayer stood,
-              Filter.attackingPlaneswalkerController = Filter.attackingPlaneswalkerController stood,
+              Filter.attackingPlaneswalker = Filter.attackingPlaneswalker stood,
               Filter.attackingBattle = Filter.attackingBattle stood,
               Filter.blocking = Filter.blocking stood,
               Filter.blockingAlone = Filter.blockingAlone stood,
@@ -5545,6 +5547,8 @@ traitReads trait = case trait of
   Trait.CardType _ -> Set.singleton Types
   -- Measure.ManaValue's reading, and for its reason.
   Trait.ManaValue -> Set.empty
+  -- IsAttackingPlaneswalker's, and a regression fence for its reason.
+  Trait.Attacked -> Set.fromList [Controller, Types]
 
 -- Which aspects a Filter reads. Exhaustive on purpose: a new Filter arm reading
 -- a projected characteristic must be classified here, or CR 613.8a would
@@ -5916,7 +5920,7 @@ filterReads f = case f of
 -- Whether a Filter's answer can turn on ANOTHER object's projection: the seven
 -- Filter.View fields viewOfCharacteristics fills through `peers` --
 -- attachedToView, attachedViews, blockedViews, blocksThisTurn,
--- attackingPlaneswalkerController, attackingBattle and
+-- attackingPlaneswalker, attackingBattle and
 -- activatedAbilityCosts -- and the
 -- OfEachOtherCandidate operand's Filter.Context.candidateMeasures, since
 -- Filter.matches reads no other channel into a second object and every other
@@ -5994,7 +5998,8 @@ filterReadsPeers f = case f of
   -- own come from its partial, so no PEER is projected.
   -- A group anchor reads every view of its pool (Filter.Context.battlefieldViews,
   -- graveyardViews, exiledViews, castViews), and Host the candidate's attachedToView.
-  Filter.Type.Shares _ anchor -> anchorReadsPeers anchor
+  -- The attacked planeswalker is a peer, as IsAttackingPlaneswalker's is.
+  Filter.Type.Shares trait anchor -> trait == Trait.Attacked || anchorReadsPeers anchor
   Filter.Type.HasSubtype _ -> False
   Filter.Type.ProducesColorOf _ -> False
   Filter.Type.CouldProduceTypeOf _ -> True

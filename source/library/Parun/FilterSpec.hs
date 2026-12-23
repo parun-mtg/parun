@@ -149,7 +149,7 @@ blackCreature =
       Filter.attacking = False,
       Filter.attackingAlone = Set.empty,
       Filter.attackingPlayer = Nothing,
-      Filter.attackingPlaneswalkerController = Nothing,
+      Filter.attackingPlaneswalker = Nothing,
       Filter.attackingBattle = Nothing,
       Filter.declaredAttackedBy = Set.empty,
       Filter.blocking = False,
@@ -280,7 +280,7 @@ devoidBigCreature =
       Filter.attacking = False,
       Filter.attackingAlone = Set.empty,
       Filter.attackingPlayer = Nothing,
-      Filter.attackingPlaneswalkerController = Nothing,
+      Filter.attackingPlaneswalker = Nothing,
       Filter.attackingBattle = Nothing,
       Filter.declaredAttackedBy = Set.empty,
       Filter.blocking = False,
@@ -1852,7 +1852,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
           blackCreature
             { Filter.attacking = True,
               Filter.attackingPlayer = Nothing,
-              Filter.attackingPlaneswalkerController = Just (PlayerId.MkPlayerId 0)
+              Filter.attackingPlaneswalker = Just (ObjectId.MkObjectId 90, PlayerId.MkPlayerId 0)
             }
 
     Spec.it s "matches a creature attacking the perspective" $ do
@@ -1918,7 +1918,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     let attackingPlaneswalkerOf pid =
           blackCreature
             { Filter.attacking = True,
-              Filter.attackingPlaneswalkerController = Just (PlayerId.MkPlayerId pid)
+              Filter.attackingPlaneswalker = Just (ObjectId.MkObjectId 90, PlayerId.MkPlayerId pid)
             }
         attackingPlayer pid = blackCreature {Filter.attacking = True, Filter.attackingPlayer = Just (PlayerId.MkPlayerId pid)}
 
@@ -1969,7 +1969,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
               Filter.attackingBattle = Just (blackCreature {Filter.protector = Just (PlayerId.MkPlayerId pid)})
             }
         attackingPlayer pid = blackCreature {Filter.attacking = True, Filter.attackingPlayer = Just (PlayerId.MkPlayerId pid)}
-        attackingPlaneswalkerOf pid = blackCreature {Filter.attacking = True, Filter.attackingPlaneswalkerController = Just (PlayerId.MkPlayerId pid)}
+        attackingPlaneswalkerOf pid = blackCreature {Filter.attacking = True, Filter.attackingPlaneswalker = Just (ObjectId.MkObjectId 90, PlayerId.MkPlayerId pid)}
 
     Spec.it s "matches a creature attacking a battle the perspective protects" $ do
       Spec.assertBool s (Filter.matches self (attackingBattleOf 0) (Filter.Type.IsAttackingBattle Holder.Protector PlayerRelation.You)) "attacking your battle"
