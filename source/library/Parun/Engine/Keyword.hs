@@ -5295,7 +5295,7 @@ boundColorSlot trait anchor = case (trait, anchor) of
 -- answers Nothing. Sharing a value with some member of a pool is having one of
 -- the pool's values, so an anchor whose pool may hold the candidate itself
 -- loses nothing in the bake. A static grant answered none grants nothing
--- instead (Parun.Engine.Projection's grantsNothing).
+-- instead (qualityAdmitsNothing).
 withShared :: (Trait.Trait -> Anchor.Anchor (Filter.Filter Keyword.Keyword) -> Maybe [Filter.Filter Keyword.Keyword]) -> Keyword.Keyword -> Keyword.Keyword
 withShared shared keyword = case keyword of
   Keyword.Protection protection
@@ -5303,6 +5303,24 @@ withShared shared keyword = case keyword of
       Just qualities <- shared trait anchor ->
         Keyword.Protection protection {Protection.quality = Filter.Or qualities}
   _ -> keyword
+
+-- CR 607.5a: is this a baked keyword whose quality the bake left empty -- a
+-- choice never made (withChoices), or "each of" no values (withShared) -- so
+-- that granting it grants no ability? Haktos the Unscarred's ruling
+-- (2020-01-24), "grants it no protection abilities", and Earnest Fellowship's
+-- (2004-10-04), "a creature with no color does not gain any Protection
+-- ability".
+qualityAdmitsNothing :: Keyword.Keyword -> Bool
+qualityAdmitsNothing keyword =
+  let empty quality = case quality of
+        Filter.Or qualities -> Foldable.all empty qualities
+        Filter.And qualities -> Foldable.any empty qualities
+        _ -> False
+   in case keyword of
+        Keyword.Protection protection -> empty (Protection.quality protection)
+        Keyword.Hexproof quality -> Foldable.any empty quality
+        Keyword.Landwalk criterion -> empty criterion
+        _ -> False
 
 -- The attachment prohibitions one keyword states.
 mintedAttachRestrictionsFor :: Keyword.Keyword -> [AttachRestriction.AttachRestriction]

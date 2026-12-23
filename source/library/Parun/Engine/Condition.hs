@@ -34,10 +34,13 @@
 module Parun.Engine.Condition where
 
 import qualified Data.Foldable as Foldable
+import qualified Data.Functor.Const as Const
 import qualified Data.Map.Strict as Map
+import qualified Data.Monoid as Monoid
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Binding as Binding
+import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
@@ -92,6 +95,22 @@ holds viewOf context gs oid condition =
             (Filter.perspective context)
         -- An unanswerable quantity is False, as for one comparison.
         Condition.Type.IsNumber kind measured -> maybe False (isNumber kind) (evaluate measured)
+
+-- CR 607.5a: does the condition count by a choice the context's source never
+-- made (Filter.readsUndefinedChoice)? A state trigger's then never triggers.
+readsUndefinedChoice :: Filter.Context -> Condition.Type.Condition -> Bool
+readsUndefinedChoice context =
+  let any_ f = Const.Const . Monoid.Any . f
+      quantityReads quantity =
+        Monoid.getAny
+          ( Const.getConst
+              ( Children.quantityChildren
+                  (Children.descendingQuantities (any_ quantityReads)) {Children.nest = any_ (Filter.readsUndefinedChoice context)}
+                  quantity
+              )
+          )
+      visitors = Children.conditionLeaves {Children.conditionQuantity = any_ quantityReads, Children.conditionNested = any_ (readsUndefinedChoice context)}
+   in Monoid.getAny . Const.getConst . Children.conditionChildren visitors
 
 -- Is the number of this kind? Primality by trial division, since a game's
 -- numbers are small; zero is even (Parun.Types.Parity).

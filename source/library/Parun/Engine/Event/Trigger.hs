@@ -3624,8 +3624,11 @@ stateTriggersOn given gs =
         let context = Projection.sourceContext gs (Just ctrl) oid
             -- Which objects meet the state: Nothing for the bearer, Just each
             -- watched permanent the Filter admits, the condition judged against
-            -- it with the ability's source as its context.
+            -- it with the ability's source as its context. None does where the
+            -- condition reads a choice never made for the source (CR 607.5a;
+            -- Lurebound Scarecrow's ruling, 2008-05-01).
             meeting (StateTrigger.MkStateTrigger subject cond) = case subject of
+              _ | Condition.readsUndefinedChoice context cond -> []
               ActingPermanent.Self -> Nothing <$ Monad.guard (Condition.holds (Projection.fullView gs) context gs oid cond)
               ActingPermanent.Matching f ->
                 fmap Just (filter (\x -> maybe False (\view -> Filter.matches context view f) (Projection.fullView gs x) && Condition.holds (Projection.fullView gs) context gs x cond) (Set.toList (GameState.battlefield gs)))
